@@ -4,6 +4,7 @@
     <IsPackable>false</IsPackable>
     <!-- These tests exercise the AppHost's existing AddProject resource model. -->
     <NoWarn>$(NoWarn);CS0618</NoWarn>
+    <_UseTenantsCatalogPackageBuild Condition="'$(UseNuGetDeps)' == 'true' and '$(HexalithSourceMappingHash)' == ''">true</_UseTenantsCatalogPackageBuild>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,7 +13,7 @@
     <ProjectReference Include="../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
     <ProjectReference Include="../tools/Task36FoldObserver/Task36FoldObserver.csproj" ReferenceOutputAssembly="false" IsAspireProjectResource="false" />
     <!-- Aspire registers the Tenants runtime with SuppressBuild; compile its selected owner for catalog model tests. -->
-    <ProjectReference Include="$(HexalithTenantsRoot)/src/Hexalith.Tenants/Hexalith.Tenants.csproj" ReferenceOutputAssembly="false" IsAspireProjectResource="false" SetConfiguration="Configuration=$(Configuration)" Condition="'$(HexalithTenantsRoot)' != ''" />
+    <ProjectReference Include="$(HexalithTenantsRoot)/src/Hexalith.Tenants/Hexalith.Tenants.csproj" ReferenceOutputAssembly="false" IsAspireProjectResource="false" SetConfiguration="Configuration=$(Configuration)" Condition="'$(HexalithTenantsRoot)' != '' and '$(_UseTenantsCatalogPackageBuild)' != 'true'" />
     <!-- Referencing the AppHost (IsAspireProjectResource=false so this test project is not itself an Aspire
          resource) generates the Projects.Hexalith_Folders_AppHost metadata type the testing builder boots. -->
     <ProjectReference Include="..\..\src\Hexalith.Folders.AppHost\Hexalith.Folders.AppHost.csproj">
@@ -42,9 +43,19 @@
   <!-- The CI solution can map out-of-solution project references to Debug even when this
        test project is built in Release. The catalog model loads the selected host output. -->
   <Target Name="BuildSelectedTenantsCatalogOwner" AfterTargets="Build" Condition="'$(HexalithTenantsRoot)' != ''">
-    <MSBuild Projects="$(HexalithTenantsRoot)/src/Hexalith.Tenants/Hexalith.Tenants.csproj"
-             Targets="Build"
-             Properties="Configuration=$(Configuration);BuildingSolutionFile=false;ShouldUnsetParentConfigurationAndPlatform=false"
+    <PropertyGroup>
+      <_TenantsCatalogOwnerProject>$(HexalithTenantsRoot)/src/Hexalith.Tenants/Hexalith.Tenants.csproj</_TenantsCatalogOwnerProject>
+      <_TenantsCatalogOwnerProperties>Configuration=$(Configuration);BuildingSolutionFile=false;ShouldUnsetParentConfigurationAndPlatform=false</_TenantsCatalogOwnerProperties>
+      <_TenantsCatalogOwnerProperties Condition="'$(_UseTenantsCatalogPackageBuild)' == 'true'">$(_TenantsCatalogOwnerProperties);UseNuGetDeps=true;HexalithEventStoreVersion=$(HexalithEventStoreVersion)</_TenantsCatalogOwnerProperties>
+    </PropertyGroup>
+    <!-- NuGet traverses project references without their per-edge build properties.
+         Restore the independent Tenants host on the same package version as the AppHost. -->
+    <MSBuild Projects="$(_TenantsCatalogOwnerProject)" Targets="Restore"
+             Condition="'$(_UseTenantsCatalogPackageBuild)' == 'true'"
+             Properties="$(_TenantsCatalogOwnerProperties);ExcludeRestorePackageImports=true"
+             RemoveProperties="CurrentSolutionConfigurationContents" />
+    <MSBuild Projects="$(_TenantsCatalogOwnerProject)" Targets="Build"
+             Properties="$(_TenantsCatalogOwnerProperties)"
              RemoveProperties="CurrentSolutionConfigurationContents" />
   </Target>
 
