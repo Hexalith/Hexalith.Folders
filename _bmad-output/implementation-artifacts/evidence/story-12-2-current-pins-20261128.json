@@ -1,0 +1,576 @@
+{
+  "story": "12.2",
+  "status": "in-progress",
+  "configuration": "Debug, source project references",
+  "eventstore_catalog_build_version": "5.6.0",
+  "revisions": {
+    ".": "57a310e4b0d098b6900eab1622204a3662b806f6",
+    "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+    "references/Hexalith.Builds": "aebabdadadffa108801992253c7910f37437b115",
+    "references/Hexalith.CiCd": "95deeacbb6601f67d8f78d2bcded6392fd1cbba4",
+    "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+    "references/Hexalith.EventStore": "afc2c4db98366f202feb6f9b90d8ce81078465d1",
+    "references/Hexalith.FrontComposer": "a3b198b9f1b16e72956c16f2a2c0aee19ffcfd08",
+    "references/Hexalith.McpCli": "d8f36fe933e12b605144e6c6e12cf4faaec38cc3",
+    "references/Hexalith.Memories": "860a9622559a7fdaac2838250cc504b9cc39303c",
+    "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+    "references/Hexalith.Platform": "5b2102ec4cb11b008ab904cb26c8deb550f5c62c",
+    "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+    "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+    "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+  },
+  "command": "run-with-temp .artifacts/story-12-2-current-pins-VjKzzk/run-sm4-final.sh current",
+  "provider_launchers": {
+    "recorded_launcher_sha256": "3d0255b6d0262a2420a3cbd42e8f35fda04c09e3560fc886f912922c49e95320",
+    "pinned_launcher_sha256": "3380eb45883078970830cfc337a4d8d3355f5c40e214e3ea24a77413de6ea8fa",
+    "shared_provider_jar_sha256": "83009556552b986cfcb9b6f4c4515a6551af6e338a7fc761f423d59819cc1a08",
+    "java_and_pom_unchanged": true,
+    "comparison_run": "current",
+    "pinned_launcher_runs": [
+      "current-folder",
+      "current-history",
+      "current-pinned-operational"
+    ]
+  },
+  "builds": {
+    "Folders solution": {
+      "passed": true,
+      "warnings": 1,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-build.log",
+        "sha256": "e12237a467177034576d2b97cca850bdd739432f5942f9a7c95878789df4178c"
+      }
+    },
+    "Memories server": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-memories.log",
+        "sha256": "e6094b1770d8cac5226af6e63e0eb5c38d4f8e3874efc904c17211cc41c6cd69"
+      }
+    },
+    "Lifecycle observer": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-observer.log",
+        "sha256": "77e923cbd70db471307863a81bb4a4465eea09c21130189f6dc07900b204872e"
+      }
+    },
+    "EventStore Server tests": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/reviewed-eventstore-Server-build.log",
+        "sha256": "1172656645088845b8511a3a203ff6760bf176a1ad8c755fc03f829913d78b58"
+      }
+    },
+    "EventStore Contracts tests": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/reviewed-eventstore-Contracts-build.log",
+        "sha256": "ce00e6d1c8f6fe4566dcf957f671cbca55e6eb1c0e5964408eb61ee91be57275"
+      }
+    }
+  },
+  "frozen_story_sha256": "ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f",
+  "protected_file_sha256": {
+    "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": "d29afa3ca0649744e84413c37bfbb41c9de0bd106160c900cb2a8c8e970c1b82",
+    "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": "2ae3113138f54e35fa0137e72eabc0dd26f486159f418273a0b24b6e8687258d",
+    "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": "f5e8767ad02d57441dc3c46f1366e72eb77853fc9c6c0371555a73e1efd1babc"
+  },
+  "axis3b_files_match_sealed_source_and_tests": 8,
+  "producer_audits": {
+    "current": {
+      "copies": 236,
+      "frozen_unchanged": true,
+      "protected_files_unchanged": true,
+      "issues": 0,
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-producers-audit.json",
+        "sha256": "c84a53b14bd4f2fff71e5e51883fd7afb727728626daaf4d09005d93df6a0493"
+      }
+    },
+    "current-pinned-operational": {
+      "copies": 236,
+      "frozen_unchanged": true,
+      "protected_files_unchanged": true,
+      "issues": 0,
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-pinned-operational-producers-audit.json",
+        "sha256": "7a9f5e87940f09a1398ffb16818e3a1763425673806bd956183cd5fc8a80fe88"
+      }
+    }
+  },
+  "measured_runs": [
+    {
+      "label": "current",
+      "class": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+      "provider_launcher": "previously accepted launcher",
+      "exit_code": 0,
+      "utc_start": "2026-11-28T16:51:54.911958+00:00",
+      "utc_end": "2026-11-28T16:57:15.895811+00:00",
+      "explicit_fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "source_or_head_drift": [],
+      "working_tree_status_changes": [],
+      "runtime_file_drift": [],
+      "resources_remaining": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-private.xml",
+        "sha256": "249a9fc32b0918252e8fc9dd81f24b47fb1dfd8f00cd15c13582ffc6f325a965"
+      },
+      "harness_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-receipt.json",
+        "sha256": "837f174ad1ebe4629bab0a70293722d9fdaf728563474a977635e836cf89d77e"
+      },
+      "run_owned_enrollments": 1,
+      "forgejo_image_ids": [
+        "sha256:7c4e1db440be7b2ca685b49d0d7864cdd78e92431f531bf7893659def8200fc5"
+      ],
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "assembly_seconds": 292.003,
+      "test_seconds": 216.211,
+      "matching_loaded_observations": 588,
+      "loaded_observation_issues": 0,
+      "loaded_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-loaded-audit.json",
+        "sha256": "5639e11f1a9e80c2fcfd0a36474d3ec3fd15a374eee52041b29a52f32f15217f"
+      },
+      "host_one_minute_load": {
+        "mean": 10.466,
+        "min": 3.85,
+        "max": 16.24,
+        "samples": 24
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 1344.219,
+          "p95_ms": 3691.385,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 1288.879,
+          "p95_ms": 2082.78,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 243.601,
+          "p95_ms": 316.868,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "binding_request_observations": [
+        {
+          "endpoint_ms": 3353,
+          "fenced_actor_rpc_ms": [
+            2025
+          ],
+          "admission_ms": [
+            666
+          ],
+          "catalog_http_starts_including_background": {
+            "eventstore GET": 178,
+            "eventstore POST": 88,
+            "folders GET": 34,
+            "folders POST": 17
+          }
+        }
+      ],
+      "binding_contained_invocations": [
+        {
+          "binding_endpoint_ms": 3353,
+          "contained_invocations": [
+            {
+              "domain_service_invocation_ms": 1424,
+              "contained_native_source_metadata_ms": [
+                164,
+                155,
+                227,
+                275,
+                252
+              ],
+              "metadata_calls_nonoverlapping": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "current-folder",
+      "class": "Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests",
+      "provider_launcher": "current Platform source",
+      "exit_code": 0,
+      "utc_start": "2026-11-28T16:57:41.160257+00:00",
+      "utc_end": "2026-11-28T17:00:09.287911+00:00",
+      "explicit_fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "source_or_head_drift": [],
+      "working_tree_status_changes": [],
+      "runtime_file_drift": [],
+      "resources_remaining": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-folder-private.xml",
+        "sha256": "2cb8751c25ee79a66e45189a5477474c8ca6b917d1e1c96d83936266eb00a624"
+      },
+      "harness_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-folder-receipt.json",
+        "sha256": "00af5723cf2b41865e7f34818cd16aea9ad778fca3e39f1317de097c643745be"
+      },
+      "run_owned_enrollments": 1,
+      "forgejo_image_ids": [
+        "sha256:7c4e1db440be7b2ca685b49d0d7864cdd78e92431f531bf7893659def8200fc5"
+      ],
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "assembly_seconds": 121.857,
+      "test_seconds": 59.913,
+      "matching_loaded_observations": 320,
+      "loaded_observation_issues": 0,
+      "loaded_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-folder-loaded-audit.json",
+        "sha256": "6aecd297e218361b9a95908e418ed335226936036db6c139fb7588bf28b93417"
+      },
+      "host_one_minute_load": {
+        "mean": 3.958,
+        "min": 3.01,
+        "max": 5.38,
+        "samples": 12
+      }
+    },
+    {
+      "label": "current-history",
+      "class": "Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests",
+      "provider_launcher": "current Platform source",
+      "exit_code": 0,
+      "utc_start": "2026-11-28T17:00:34.142222+00:00",
+      "utc_end": "2026-11-28T17:29:23.528006+00:00",
+      "explicit_fixture_selection": {
+        "FOLDERS_BOUNDED_HISTORY_ORIGINAL_SOURCE": "1",
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "source_or_head_drift": [],
+      "working_tree_status_changes": [],
+      "runtime_file_drift": [],
+      "resources_remaining": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-history-private.xml",
+        "sha256": "e5c424c0bd45ad21f34f84bb6efdbc0ea09f2279a9927bc01cfb44a0cad73dd3"
+      },
+      "harness_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-history-receipt.json",
+        "sha256": "5c67cbd807fef0539dfc63f10faf530f9bc67fe74b036b1f261cb3e05e022e40"
+      },
+      "run_owned_enrollments": 1,
+      "forgejo_image_ids": [
+        "sha256:7c4e1db440be7b2ca685b49d0d7864cdd78e92431f531bf7893659def8200fc5"
+      ],
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "assembly_seconds": 1700.515,
+      "test_seconds": 1636.439,
+      "matching_loaded_observations": 401,
+      "loaded_observation_issues": 0,
+      "loaded_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-history-loaded-audit.json",
+        "sha256": "1f1e4520dde114d5f33c1d1963e83eceafaf8bbf0fe7db2736b41718fbca8988"
+      },
+      "host_one_minute_load": {
+        "mean": 7.024,
+        "min": 2.7,
+        "max": 11.58,
+        "samples": 117
+      },
+      "capacity": {
+        "initial_positions": 10001,
+        "grown_positions": 10002,
+        "retained_values": 80717,
+        "max_retained_value_bytes": 9098,
+        "max_identity_bytes": 9098,
+        "max_sdk_checkpoint_bytes": 575,
+        "replaced_processes": [
+          "eventstore",
+          "folders",
+          "folders-workers",
+          "folders-workers-replica"
+        ]
+      }
+    },
+    {
+      "label": "current-pinned-operational",
+      "class": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+      "provider_launcher": "current Platform source",
+      "exit_code": 0,
+      "utc_start": "2026-11-28T17:34:30.649597+00:00",
+      "utc_end": "2026-11-28T17:40:49.479470+00:00",
+      "explicit_fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "source_or_head_drift": [],
+      "working_tree_status_changes": [],
+      "runtime_file_drift": [],
+      "resources_remaining": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-pinned-operational-private.xml",
+        "sha256": "682be2469f0a51a096d19c03f4c363a8908f20676ac64abf3cdb2d9b8ff2cd71"
+      },
+      "harness_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-pinned-operational-receipt.json",
+        "sha256": "143ef7698aca7586bef18a7c7462ff69d029f3a5564f6be8bbe5cc76593bd459"
+      },
+      "run_owned_enrollments": 1,
+      "forgejo_image_ids": [
+        "sha256:7c4e1db440be7b2ca685b49d0d7864cdd78e92431f531bf7893659def8200fc5"
+      ],
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "assembly_seconds": 350.117,
+      "test_seconds": 262.025,
+      "matching_loaded_observations": 610,
+      "loaded_observation_issues": 0,
+      "loaded_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-pinned-operational-loaded-audit.json",
+        "sha256": "2a052128d61c058621e95a679aa51d740324b8064e39ff88cc926b6e7f7c116f"
+      },
+      "host_one_minute_load": {
+        "mean": 19.186,
+        "min": 9.72,
+        "max": 26.87,
+        "samples": 28
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 2516.289,
+          "p95_ms": 3620.407,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 1383.934,
+          "p95_ms": 1794.007,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 273.291,
+          "p95_ms": 352.552,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "binding_request_observations": [
+        {
+          "endpoint_ms": 3336,
+          "fenced_actor_rpc_ms": [
+            2152
+          ],
+          "admission_ms": [
+            607
+          ],
+          "catalog_http_starts_including_background": {
+            "eventstore GET": 170,
+            "eventstore POST": 76,
+            "folders GET": 36,
+            "folders POST": 19
+          }
+        }
+      ],
+      "binding_contained_invocations": [
+        {
+          "binding_endpoint_ms": 3336,
+          "contained_invocations": [
+            {
+              "domain_service_invocation_ms": 1419,
+              "contained_native_source_metadata_ms": [
+                152,
+                207,
+                234,
+                207,
+                307
+              ],
+              "metadata_calls_nonoverlapping": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "focused_suites": [
+    {
+      "suite": "Folders operational status, authorization and provider binding",
+      "counts": {
+        "total": 289,
+        "passed": 289,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-folders-Tests.xml",
+        "sha256": "45cf285f72bd21603b2d687e4c7d523bb63fb56313fc36933c2e41ab8ec7ccb7"
+      }
+    },
+    {
+      "suite": "Folders request authorization and host composition",
+      "counts": {
+        "total": 50,
+        "passed": 50,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-folders-Server.Tests.xml",
+        "sha256": "c82bd93054cbf244146180b1fec7d0b85e88f6ecb22f0e547cf81dd7fb71aa8a"
+      }
+    },
+    {
+      "suite": "Folders PD10 contract checks",
+      "counts": {
+        "total": 27,
+        "passed": 27,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/current-folders-Contracts.Tests.xml",
+        "sha256": "3b3993a74819e756984b3c27d502ca66c86a4bc2789ed47f99ee2c4bf5977aed"
+      }
+    },
+    {
+      "suite": "EventStore command routing and fences",
+      "counts": {
+        "total": 379,
+        "passed": 379,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/reviewed-eventstore-Server.xml",
+        "sha256": "0ef775cfaaa5bb1801cfc12b8a610b88e219ea501a34ddb362d5b22fbea04227"
+      }
+    },
+    {
+      "suite": "EventStore routing contracts",
+      "counts": {
+        "total": 234,
+        "passed": 234,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not-run": 0
+      },
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-VjKzzk/reviewed-eventstore-Contracts.xml",
+        "sha256": "ce4e14d37c3fe8e5e859fd0eea0dc99d618fa3d56341e8829a12f027fea39844"
+      }
+    }
+  ],
+  "matrix_receipt": {
+    "path": ".artifacts/story-12-2-current-pins-VjKzzk/final-matrix-audit.json",
+    "sha256": "d80441e943d84e5843b88a222f7eb1537b3a0e6aa62721aff5a6e58e55343db0"
+  },
+  "pending_pd10_inventory": {
+    "artifact_count": 1752,
+    "candidate_set_sha256": "f782b4b4e83d835c9070342631f9e9bee47195a05ef3a650910e92778b2d3d0b",
+    "manifest": {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml",
+      "sha256": "b8bae03f13a6fbce2b2e59d62977de119200d32cc68450dafaba782182d10d26"
+    }
+  },
+  "pinned_launcher_component_controls": {
+    "path": ".artifacts/story-12-2-current-pins-VjKzzk/pinned-launcher-controls.log",
+    "sha256": "0a1798f92d59f09b49ee85e7d42d09d8075a5d4fb10067010bb1fb8efe013b7f"
+  },
+  "orchestration_log": {
+    "path": ".artifacts/story-12-2-current-pins-VjKzzk/orchestrate.log",
+    "sha256": "558d38e9c3ad55d4d40cbab16ca3048e77043d89ddbf42f2912235056e721ecb"
+  },
+  "wrapper_exit_code": 0,
+  "disposable_checkout_removed": true,
+  "matrix_rows_passed": [
+    "delivery_and_replay",
+    "task_closure",
+    "conflict_and_crash",
+    "denial_and_storage",
+    "retention"
+  ],
+  "open_gates": {
+    "sm4": "Command acknowledgement p95 exceeded the 1000 ms budget in both operational runs. Status-read p95 met the 500 ms budget in both. Worker delivery is a separate diagnostic.",
+    "platform": "The recorded owner acceptance for the disposable workload authority is bound to 3848af49f9afc91b174b4c716751fe49cb15dbba. The current pin changes the launcher and has fresh source evidence.",
+    "release": "Package publication, mixed-version authority compatibility, staging and deployed-consumer evidence remain open.",
+    "governance_and_review": "PD10/A6b governance and independent whole-story acceptance remain open."
+  },
+  "pinned_launcher_control_attempts": [
+    "The initial focused invocation stopped on build-provider-first because the provider JAR was absent.",
+    "Five controls passed in a disposable component copy with the audited JAR and unchanged Java and Maven inputs."
+  ]
+}

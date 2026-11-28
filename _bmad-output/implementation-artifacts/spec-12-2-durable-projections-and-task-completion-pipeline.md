@@ -4081,3 +4081,19 @@ The technical HTTP command and native actor receivers share one durable fence fo
 The reviewed source passed 613 focused EventStore cases and 366 focused Folders cases, including all five frozen matrix rows and the PD10 inventory checks. The unchanged strict operational durability class passed in 261.015 seconds with no failures or skips. All 236 producer copies and 633 loaded assembly observations matched. Source and runtime hashes stayed stable, and teardown removed every observed owned resource.
 
 Command acknowledgement measured 1,165.999 ms p50 and 1,631.051 ms p95 against the 1,000 ms budget. Status reads measured 249.364 ms p50 and 270.486 ms p95 against the 500 ms budget. Worker delivery measured 1,029.136 ms p50 and 1,698.679 ms p95 against the 1,000 ms diagnostic target. EventStore catalog traffic overlapping the repository binding fell from 186 GET and 118 POST starts to 109 GET and 51 POST starts, including background traffic. The runs had different host loads. SM4 command acknowledgement and Story 12.2 remain in progress. The current co-sourced cohort is qualified for this test scope, and mixed-version authority writers remain a release qualification item. [Axis 3B evidence](evidence/story-12-2-sm4-3b-20261128.json)
+
+### Current pinned-source requalification — 2026-11-28
+
+The current Folders, EventStore, FrontComposer and Platform pins passed Debug source qualification using the checked-in EventStore 5.6.0 catalog. The six Axis 3B implementation files, two associated test files, three protected acceptance classes and frozen spec block match their recorded hashes. The solution build emitted one existing Tenants Aspire obsolete-API warning. All 979 focused Folders and EventStore cases passed with zero skips, covering all five frozen matrix rows. All 1,752 pending PD10 inventory entries still match.
+
+The current Platform launcher passed operational durability, folder durability and bounded-history acceptance with zero failures or skips. The bounded-history run used the synthetic original-primary source, grew from 10,001 to 10,002 positions and recovered after four host process replacements. The two producer audits each matched 236 copies and all 1,919 loaded assembly observations matched, including the comparison run with the November 26 launcher. Source and runtime files stayed stable. Each run left zero observed owned processes, containers or directories, and the wrapper removed the disposable checkout.
+
+| Metric | Budget | Current launcher p95 | November 26 launcher comparison p95 |
+| --- | ---: | ---: | ---: |
+| Command acknowledgement | 1,000 ms | 3,620.407 ms | 3,691.385 ms |
+| Status read | 500 ms | 352.552 ms | 316.868 ms |
+| Worker delivery diagnostic | 1,000 ms | 1,794.007 ms | 2,082.780 ms |
+
+In the current-launcher run, a 3,336 ms repository-binding response included a 2,152 ms fenced actor call and 607 ms of admission. Five sequential source-metadata calls took 1,107 ms inside the 1,419 ms domain-service invocation. The runs had different host loads. SM4 command acknowledgement remains open under the existing authority checks and budget.
+
+Story 12.2 remains in progress. The recorded Platform owner acceptance names the earlier Platform pin. Current-pin owner acceptance, package publication, mixed-version authority compatibility, staging and deployed-consumer evidence, PD10/A6b governance, and independent whole-story acceptance are open. [Current pinned-source evidence](evidence/story-12-2-current-pins-20261128.json)
