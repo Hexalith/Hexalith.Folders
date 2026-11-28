@@ -6,6 +6,9 @@
     <Hexalith2BuildPackageProps>$(MSBuildThisFileDirectory)../Hexalith.Builds/Props/Directory.Packages.props</Hexalith2BuildPackageProps>
     <Hexalith3BuildPackageProps>$(MSBuildThisFileDirectory)../../Hexalith.Builds/Props/Directory.Packages.props</Hexalith3BuildPackageProps>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <!-- EventStore 5.7.0 retains the delivery marker after a rejected tenant projection write,
+         so the same revocation cannot be applied when Dapr redelivers it. -->
+    <HexalithEventStoreVersion Condition="'$(HexalithEventStoreVersion)' == ''">5.6.0</HexalithEventStoreVersion>
     <HexalithMcpCliVersion Condition="'$(HexalithMcpCliVersion)' == ''">4.0.0</HexalithMcpCliVersion>
   </PropertyGroup>
   <!-- Import the required Hexalith.Packages.props file. -->
