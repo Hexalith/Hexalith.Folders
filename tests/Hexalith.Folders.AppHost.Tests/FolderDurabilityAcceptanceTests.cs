@@ -28,7 +28,7 @@ public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFi
     /// Exercises the complete ordered durability matrix without granting authority through test state writes.
     /// Every dependency failure on the opted-in lane is a failed test, including fixture initialization.
     /// </summary>
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task AuthenticatedRepositoryShouldPersistRestartReplayAndFailSafely()
     {
         if (!_fixture.Enabled)

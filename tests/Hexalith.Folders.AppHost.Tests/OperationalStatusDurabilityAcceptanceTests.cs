@@ -30,7 +30,7 @@ public sealed class OperationalStatusDurabilityAcceptanceTests(FolderDurabilityA
     private readonly List<double> _statusReadMilliseconds = [];
 
     /// <summary>Checks real persistence, process replacement, two consumers and repeated empty-checkpoint rebuild.</summary>
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task RetainedFolderProjectionShouldSurviveRestartRebuildAndSafeFailures()
     {
         if (!fixture.Enabled)

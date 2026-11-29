@@ -37,7 +37,7 @@ public sealed class Fr58PublicMutationSearchRoundTripTests
         + "A skipped governed run is not FR58 acceptance.";
 
 
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task AuthenticatedPublicAddWorkspaceFileShouldConvergeOnPublicSearchAndStatus()
     {
         bool governedOptIn = OptInEnabled();

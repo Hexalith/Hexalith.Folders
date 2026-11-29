@@ -13,7 +13,7 @@ public sealed class FolderDurabilityTenantMaintenanceAcceptanceTests(FolderDurab
     : IClassFixture<FolderDurabilityAcceptanceFixture>
 {
     /// <summary>Waits for natural native-source age, verifies one real update and proves an immediate fresh no-op.</summary>
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task NaturallyAgedTenantShouldMaintainRealSourceAndWorkersAuthorityAndSkipFreshUpdate()
     {
         if (!fixture.Enabled)

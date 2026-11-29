@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: f7339991e95ca74ea4de90ece5b1287b3ddaecd921a4ccd09281c4e352341034
+candidate_set_sha256: 4e1b7351d57b3f08ed53f87a2da9ea9a1e07e92efbc527a021bdb397a18a9ea8
 artifact_count: 1753
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -4838,8 +4838,8 @@ artifacts:
     sha256: 973a068fb30dca17298a25aba7731605fd65ae2f042e50aa29a10867e81ad1b5
   - path: "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceAcceptanceTests.cs"
     kind: file
-    bytes: 6625
-    sha256: 35698e6a4434bddd2ead8ecdf611b8dcbd0ac19469adb3b7d3695cc7104311a8
+    bytes: 6642
+    sha256: 33df2e557c2b0497da1bd36ca3b2aef6c04ef654265b7fdb3513924ee5906bd1
   - path: "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceTests.cs"
     kind: file
     bytes: 22929
@@ -6530,8 +6530,8 @@ artifacts:
     sha256: 91a09c18fdcc8ca0b4fb458e4c85a77d004038c05f08b19ec15469ea66586370
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoLiveEvidenceTests.cs"
     kind: file
-    bytes: 22449
-    sha256: 3897a39a40868001f2cf8b9d782da472a777c94e06f91960e36ec3bafe57019a
+    bytes: 22466
+    sha256: 3aa12917c31b7afc440bf1e2be871fb6dbdc946c5455d0aafd10741013884cf0
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoManifestAndDriftTests.cs"
     kind: file
     bytes: 25862
@@ -6554,8 +6554,8 @@ artifacts:
     sha256: 394d327ffc69d076bee65fb985252f1c583c459b5271045bf398295af5d21bd6
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoSmartHttpGitTransportIntegrationTests.cs"
     kind: file
-    bytes: 38390
-    sha256: 3c8115ba8f9c72d003b8ae6656de51fc7ed66b93e4febc5bef56d092c826c090
+    bytes: 38407
+    sha256: 8cbd0e56d1b42434267956f7c1d5cbea3fd8745c7d28ada7c43edf08a57524ff
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoSmartHttpGitTransportTests.cs"
     kind: file
     bytes: 41724

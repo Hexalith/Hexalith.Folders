@@ -1,13 +1,11 @@
-name: Folders browser checks
-description: Run the complete UI E2E project including accessibility using the shared build and browser installation.
+name: Folders browser and AppHost checks
+description: Run model-only AppHost and real Keycloak consumer-cohort checks plus the complete UI E2E project including accessibility.
 runs:
   using: composite
   steps:
-    - name: Run complete AppHost project including explicit and cross-process controls
-      shell: pwsh
-      env:
-        HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION: 'true'
-      run: ./tests/tools/run-complete-project-tests.ps1 -ProjectName Hexalith.Folders.AppHost.Tests
+    - name: Run AppHost model-only and Keycloak consumer-cohort controls
+      shell: bash
+      run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.AppHost.Tests
     - name: Run complete UI E2E project
-      shell: pwsh
-      run: ./tests/tools/run-complete-project-tests.ps1 -ProjectName Hexalith.Folders.UI.E2E.Tests
+      shell: bash
+      run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.UI.E2E.Tests

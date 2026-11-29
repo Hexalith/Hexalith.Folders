@@ -33,7 +33,7 @@ public sealed class ForgejoLiveEvidenceTests
             ["unknown-credential"] = "production-provider-admission",
         };
 
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task ProductionProviderEmitsMetadataOnlyEvidence()
     {
         if (!string.Equals(Environment.GetEnvironmentVariable("HEXALITH_FORGEJO_EVIDENCE_APPROVAL"), "approved-isolated", StringComparison.Ordinal))

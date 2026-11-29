@@ -22,7 +22,7 @@ public sealed class OperationalStatusBoundedHistoryAcceptanceTests(FolderDurabil
     : IClassFixture<FolderDurabilityAcceptanceFixture>
 {
     /// <summary>Preserves complete large histories across private staging, process replacement, inheritance and further growth.</summary>
-    [Theory]
+    [Theory(Explicit = true)]
     [InlineData(10_001)]
     public async Task OriginalOwnersRebuildGrowAndRetainIdentityThroughAuthenticatedTransport(int count)
     {

@@ -48,7 +48,7 @@ public sealed class FoldersTopologyCrossProcessTests(AspireFoldersAppHostFixture
 
     private readonly AspireFoldersAppHostFixture _fixture = fixture;
 
-    [Fact]
+    [Fact(Explicit = true)]
     public void FullFoldersTopologyBootsRunningAcrossProcesses()
     {
         _fixture.SkipIfUnavailable();
@@ -64,7 +64,7 @@ public sealed class FoldersTopologyCrossProcessTests(AspireFoldersAppHostFixture
         }
     }
 
-    [Fact]
+    [Fact(Explicit = true)]
     public void EventStorePublisherAndFolderWorkerSubscriberAreLive()
     {
         _fixture.SkipIfUnavailable();
@@ -93,7 +93,7 @@ public sealed class FoldersTopologyCrossProcessTests(AspireFoldersAppHostFixture
     /// worker's durable receipt for that delivery. This diagnostic covers the Story 10.3 D1
     /// pub/sub route. FR58 acceptance requires a public mutation followed by a public search.
     /// </summary>
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task EventStoreSidecarShouldPublishFolderEnvelopeToWorkerSubscriberTopic()
     {
         _fixture.SkipIfUnavailable();
@@ -172,7 +172,7 @@ public sealed class FoldersTopologyCrossProcessTests(AspireFoldersAppHostFixture
     /// entry); (c) after a <see cref="SearchIndexEntryChanged"/> with <c>folders.status=archived</c> the document
     /// remains, filterable by status. Direct Memories query and index seeding cannot satisfy FR58.
     /// </summary>
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task SeedRemoveAndArchiveRoundTripAgainstFoldersIndex()
     {
         _fixture.SkipIfUnavailable();

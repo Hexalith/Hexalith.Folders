@@ -4,8 +4,8 @@ runs:
   using: composite
   steps:
     - name: Check provider classification and redaction
-      shell: pwsh
-      run: ./tests/tools/run-nightly-drift-gates.ps1 -ProviderProfile pinned-snapshots
+      shell: bash
+      run: python3 -B tests/tools/run_nightly_drift_gates.py --provider-profile pinned-snapshots
     - name: Run real Forgejo Alpine smart HTTP smoke
-      shell: pwsh
-      run: ./tests/tools/run-forgejo-smart-http-alpine-smoke.ps1
+      shell: bash
+      run: python3 -B tests/tools/run_forgejo_smart_http_alpine_smoke.py

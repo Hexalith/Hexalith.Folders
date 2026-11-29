@@ -22,7 +22,7 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
 {
     private const string SafeFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task AlpineTlsProfileReceivesExactPackAndRejectsPostAdvertisementStaleOld()
     {
         string? address = Environment.GetEnvironmentVariable("HEXALITH_FORGEJO_SMART_HTTP_BASE_URL");

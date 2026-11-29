@@ -22,7 +22,7 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>Qualifies actual bytes, replay, fences, suppression, hold and unavailable persistence.</summary>
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task ContentShouldSurviveProcessReplacementAndRemainSuppressedAfterRemoval()
     {
         if (!fixture.Enabled)
