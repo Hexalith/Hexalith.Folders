@@ -46,10 +46,10 @@
     <PropertyGroup>
       <_TenantsCatalogOwnerProject>$(HexalithTenantsRoot)/src/Hexalith.Tenants/Hexalith.Tenants.csproj</_TenantsCatalogOwnerProject>
       <_TenantsCatalogOwnerProperties>Configuration=$(Configuration);BuildingSolutionFile=false;ShouldUnsetParentConfigurationAndPlatform=false</_TenantsCatalogOwnerProperties>
-      <_TenantsCatalogOwnerProperties Condition="'$(_UseTenantsCatalogPackageBuild)' == 'true'">$(_TenantsCatalogOwnerProperties);UseNuGetDeps=true</_TenantsCatalogOwnerProperties>
+      <_TenantsCatalogOwnerProperties Condition="'$(_UseTenantsCatalogPackageBuild)' == 'true'">$(_TenantsCatalogOwnerProperties);UseNuGetDeps=true;HexalithEventStoreVersion=$(HexalithEventStoreVersion)</_TenantsCatalogOwnerProperties>
     </PropertyGroup>
     <!-- NuGet traverses project references without their per-edge build properties.
-         Restore the independent Tenants host and let it evaluate the shared EventStore catalog. -->
+         Restore the independent Tenants host on the same package version as the AppHost. -->
     <MSBuild Projects="$(_TenantsCatalogOwnerProject)" Targets="Restore"
              Condition="'$(_UseTenantsCatalogPackageBuild)' == 'true'"
              Properties="$(_TenantsCatalogOwnerProperties);ExcludeRestorePackageImports=true"
