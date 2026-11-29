@@ -1,0 +1,1205 @@
+{
+  "story": "12.2",
+  "evidence_type": "sm4_command_acknowledgement_continuation",
+  "generated_utc": "2026-11-28T23:08:22.998338+00:00",
+  "story_status": "in-progress",
+  "sm4_status": {
+    "status_read_p95_budget_ms": 500.0,
+    "status_read_p95_ms": 135.791,
+    "status_read_passes": true,
+    "command_acknowledgement_p95_budget_ms": 1000.0,
+    "command_acknowledgement_p95_ms": 692.762,
+    "command_acknowledgement_passes": true,
+    "owner_approved_package": "Option B (bounded + change-token-invalidated host-observation reuse) + pragmatic Option A (active-generation sharing on POST /process & active-generation openings + single-alias DiscoverExistingAuthorityAsync short-circuit)"
+  },
+  "build_settings": {
+    "configuration": "Debug",
+    "UseHexalithProjectReferences": true,
+    "UseNuGetDeps": false,
+    "HexalithEventStoreVersion": "5.7.0",
+    "EnablePrivateCatalogInvocationProof": true,
+    "VersionSuffix": "story12-2-qualification",
+    "fixture_flags": {
+      "HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION": "true",
+      "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+    }
+  },
+  "current_revisions": {
+    ".": "e6b2c914af26b8da1367058cc436ea6859b9a6e8",
+    "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+    "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+    "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+    "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+    "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+    "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+    "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+    "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+    "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+    "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+    "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+    "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+    "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+  },
+  "invariants": {
+    "parent_frozen_sha256": "ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f",
+    "protected_bodies": {
+      "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": "d29afa3ca0649744e84413c37bfbb41c9de0bd106160c900cb2a8c8e970c1b82",
+      "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": "2ae3113138f54e35fa0137e72eabc0dd26f486159f418273a0b24b6e8687258d",
+      "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": "f5e8767ad02d57441dc3c46f1366e72eb77853fc9c6c0371555a73e1efd1babc"
+    },
+    "frozen_matrix_rows": {
+      "delivery_and_replay": true,
+      "task_closure": true,
+      "conflict_and_crash": true,
+      "denial_and_storage": true,
+      "retention": true
+    },
+    "pd10_manifest_path": "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml",
+    "pd10_manifest_sha256": "847e61f47345a1407d84a56b086386852dd8a75de3dc832976f80113da8a0e78"
+  },
+  "review_summary": {
+    "round_1_in_scope_fixes": {
+      "layers": [
+        "blind-hunter",
+        "edge-case-hunter",
+        "verification-gap"
+      ],
+      "total_findings": 19,
+      "intent_gap": 0,
+      "bad_spec": 0,
+      "patch_root_groups": 12,
+      "deferred_preexisting": 1
+    },
+    "round_2_option_ba": {
+      "layers": [
+        "blind-hunter",
+        "edge-case-hunter",
+        "verification-gap"
+      ],
+      "total_findings": 26,
+      "intent_gap": 0,
+      "bad_spec": 0,
+      "rejected_false": 1,
+      "patch_root_groups": 11,
+      "deferred": 0
+    }
+  },
+  "test_suites": {
+    "focused-eventstore-contracts.xml": {
+      "total": 234,
+      "passed": 234,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 0.317,
+      "sha256": "61a1594c87f63ae52d63c27505859c3c4b2e15ec6822b84138fe17272f243c0f"
+    },
+    "focused-eventstore-server.xml": {
+      "total": 239,
+      "passed": 239,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 24.924,
+      "sha256": "8a38936e74f64d49c9ef931243e25657fe8f6cb8338bb61a6361cb73218bb4ee"
+    },
+    "focused-folders-Tests.xml": {
+      "total": 2630,
+      "passed": 2628,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 2,
+      "time_s": 106.42,
+      "sha256": "69f543cc3465f1e6354899706d704817dfafa03d1a34ed12ac8fe78a2f994cef"
+    },
+    "focused-folders-contracts.xml": {
+      "total": 789,
+      "passed": 789,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 49.721,
+      "sha256": "24353ce41e253bb67377bde12e3b8a114295f885296f41a031b88f48ab1dbcfb"
+    },
+    "focused-folders-server.xml": {
+      "total": 1626,
+      "passed": 1615,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 253.837,
+      "sha256": "4cb357c711684210a9744d8c69c3461d4e6f04474b7bc13691d088cba5430ef3"
+    },
+    "option-b-eventstore-focused.xml": {
+      "total": 191,
+      "passed": 191,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 16.186,
+      "sha256": "3cb43a9dce3c8596739acbef53e4b86d881bf281274c72759072ee6e29889225"
+    },
+    "option-b-eventstore-routing.xml": {
+      "total": 1621,
+      "passed": 1613,
+      "failed": 8,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 169.202,
+      "sha256": "d717a1d86ef772c44094bdbc48180af7a64e27aeddd9f68332e02e15795ece78"
+    },
+    "option-ba-eventstore-focused.xml": {
+      "total": 289,
+      "passed": 289,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 24.773,
+      "sha256": "495391266c721d7fe337d31b0de95f893a5547533302ab6490935d5565e18aae"
+    },
+    "option-ba-postreview-eventstore-contracts.xml": {
+      "total": 234,
+      "passed": 234,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 0.308,
+      "sha256": "f33013ee070f6a9f5504b4da6ca2515d4b013297b00e718643503f19b53c898f"
+    },
+    "option-ba-postreview-eventstore.xml": {
+      "total": 410,
+      "passed": 410,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 30.653,
+      "sha256": "78ae164598560826a027287bb1535b68c3e31d971497c7f977448398f578b2a4"
+    },
+    "option-ba-postreview-folders-contracts.xml": {
+      "total": 27,
+      "passed": 27,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 5.013,
+      "sha256": "ca0ac680ca19c535628e7792d37242ff39ef11270b3f1dfe8515d0ca3441edcc"
+    },
+    "option-ba-postreview-folders-focused.xml": {
+      "total": 58,
+      "passed": 58,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 2.898,
+      "sha256": "65075a1f16b87bfbab97d601eb12e39b39cadbf2a90524bc22bab531fe0e26b4"
+    },
+    "postreview-eventstore-contracts.xml": {
+      "total": 234,
+      "passed": 234,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 0.356,
+      "sha256": "53e5edca20298c5d1824173e28dc3bd1276076686b500f8a3e173ace0bde9b08"
+    },
+    "postreview-eventstore-server.xml": {
+      "total": 241,
+      "passed": 241,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 29.404,
+      "sha256": "4f93f709bccb56f2653751571d9efaa2929706b867c83c518c67da2d65d6a41e"
+    },
+    "postreview-folders-contracts.xml": {
+      "total": 27,
+      "passed": 27,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 5.873,
+      "sha256": "54fbcdadc7cbe238b8b283b6f39c72230a8d6043d9c73355b9e2c97bbe1e57cc"
+    },
+    "postreview-folders-focused.xml": {
+      "total": 58,
+      "passed": 58,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 2.918,
+      "sha256": "1308dc98e752a68caaab0570a673a049657f2aee524638ca9f30e40e22854e8e"
+    },
+    "postreview-folders-server.xml": {
+      "total": 77,
+      "passed": 77,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 102.776,
+      "sha256": "1dca2ce87a81efd5c3d54f4e0648c3b4c1b41538a879eb4a1d28510843225224"
+    }
+  },
+  "live_qualification_runs": {
+    "baseline": {
+      "revisions": {
+        ".": "45fb85d387471720528f98689082bc62eab19d72",
+        "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+        "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+        "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+        "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+        "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+        "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+        "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+        "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+        "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+        "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+        "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+        "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+        "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+      },
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_s": 301.932,
+      "host_load_1m": {
+        "start": 12.21,
+        "mean": 13.314,
+        "min": 10.94,
+        "max": 15.76,
+        "samples": 27
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 1782.11,
+          "p95_ms": 2816.821,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 1035.386,
+          "p95_ms": 1789.281,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 290.363,
+          "p95_ms": 339.725,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "bind_repository_critical_path": {
+        "binding_endpoint_ms": 2528,
+        "domain_service_invocation_ms": 1177,
+        "native_source_metadata_count": 5,
+        "native_source_metadata_ms": [
+          175,
+          243,
+          177,
+          144,
+          198
+        ],
+        "native_source_metadata_sum_ms": 937,
+        "metadata_calls_nonoverlapping": true,
+        "stages_ms": {
+          "SubmitAcquire": 0,
+          "Admission": 446,
+          "ExecutionBegin": 48,
+          "ProjectionActivation": 3,
+          "RouterAcquire": 0,
+          "FencedActorRpc": 1684,
+          "RouterRelease": 0,
+          "Routing": 1684,
+          "StatusRead": 0,
+          "ArchiveRead": 0,
+          "ExecutionFence": 103,
+          "ArchiveWrite": 1,
+          "CorrelationWrite": 3,
+          "ActivityTracking": 2,
+          "StreamTracking": 10,
+          "AdmissionCompletion": 90,
+          "SubmitRelease": 0
+        },
+        "overlapping_catalog_http_starts_including_background": {
+          "eventstore GET": 127,
+          "eventstore POST": 64,
+          "folders GET": 35,
+          "folders POST": 18
+        }
+      },
+      "audits": {
+        "producers": 236,
+        "producer_issues": 0,
+        "sdk_variant_issues": 0,
+        "missing_changed_compile_inputs": [],
+        "unexpected_compile_documents_count": 0,
+        "asset_issues_count": 0,
+        "parent_frozen_unchanged": true,
+        "protected_bodies": {
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+        },
+        "loaded_observed_rows": 606,
+        "loaded_issues": 0,
+        "source_or_head_drift": [],
+        "runtime_file_drift": [],
+        "owned_cleanup_empty": true,
+        "unattributed_containers_count": 1
+      },
+      "private_xml_sha256": "43e96752c5d753518cb27fd91379334d85b761a121217eefd199f891bc6e96d7"
+    },
+    "baseline-quiet": {
+      "revisions": {
+        ".": "52004556c53a9ca1f7615b83761487d3094893ad",
+        "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+        "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+        "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+        "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+        "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+        "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+        "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+        "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+        "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+        "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+        "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+        "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+        "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+      },
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_s": 266.276,
+      "host_load_1m": {
+        "start": 3.51,
+        "mean": 6.544,
+        "min": 3.47,
+        "max": 9.63,
+        "samples": 19
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 1193.986,
+          "p95_ms": 1776.564,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 1249.553,
+          "p95_ms": 1403.069,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 271.893,
+          "p95_ms": 395.866,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "bind_repository_critical_path": {
+        "binding_endpoint_ms": 1500,
+        "domain_service_invocation_ms": 670,
+        "native_source_metadata_count": 5,
+        "native_source_metadata_ms": [
+          100,
+          94,
+          95,
+          107,
+          100
+        ],
+        "native_source_metadata_sum_ms": 496,
+        "metadata_calls_nonoverlapping": true,
+        "stages_ms": {
+          "SubmitAcquire": 0,
+          "Admission": 306,
+          "ExecutionBegin": 56,
+          "ProjectionActivation": 3,
+          "RouterAcquire": 0,
+          "FencedActorRpc": 945,
+          "RouterRelease": 0,
+          "Routing": 946,
+          "StatusRead": 1,
+          "ArchiveRead": 0,
+          "ExecutionFence": 54,
+          "ArchiveWrite": 1,
+          "CorrelationWrite": 2,
+          "ActivityTracking": 1,
+          "StreamTracking": 11,
+          "AdmissionCompletion": 64,
+          "SubmitRelease": 0
+        },
+        "overlapping_catalog_http_starts_including_background": {
+          "eventstore GET": 108,
+          "eventstore POST": 51,
+          "folders GET": 36,
+          "folders POST": 19
+        }
+      },
+      "audits": {
+        "producers": 236,
+        "producer_issues": 0,
+        "sdk_variant_issues": 0,
+        "missing_changed_compile_inputs": [],
+        "unexpected_compile_documents_count": 0,
+        "asset_issues_count": 0,
+        "parent_frozen_unchanged": true,
+        "protected_bodies": {
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+        },
+        "loaded_observed_rows": 603,
+        "loaded_issues": 0,
+        "source_or_head_drift": [],
+        "runtime_file_drift": [],
+        "owned_cleanup_empty": true,
+        "unattributed_containers_count": 0
+      },
+      "private_xml_sha256": "da02377f4ef11f8635a90c9c937ad65f16732a2b409f8eb4179799117e0ea3f8"
+    },
+    "candidate": {
+      "revisions": {
+        ".": "52004556c53a9ca1f7615b83761487d3094893ad",
+        "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+        "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+        "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+        "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+        "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+        "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+        "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+        "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+        "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+        "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+        "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+        "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+        "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+      },
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_s": 259.827,
+      "host_load_1m": {
+        "start": 10.92,
+        "mean": 6.075,
+        "min": 3.3,
+        "max": 10.92,
+        "samples": 21
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 974.429,
+          "p95_ms": 1648.467,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 1010.267,
+          "p95_ms": 1657.214,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 181.453,
+          "p95_ms": 192.153,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "bind_repository_critical_path": {
+        "binding_endpoint_ms": 1168,
+        "domain_service_invocation_ms": 472,
+        "native_source_metadata_count": 4,
+        "native_source_metadata_ms": [
+          68,
+          65,
+          71,
+          81
+        ],
+        "native_source_metadata_sum_ms": 285,
+        "metadata_calls_nonoverlapping": true,
+        "stages_ms": {
+          "SubmitAcquire": 0,
+          "Admission": 178,
+          "ExecutionBegin": 37,
+          "ProjectionActivation": 1,
+          "RouterAcquire": 0,
+          "FencedActorRpc": 789,
+          "RouterRelease": 0,
+          "Routing": 789,
+          "StatusRead": 0,
+          "ArchiveRead": 0,
+          "ExecutionFence": 42,
+          "ArchiveWrite": 1,
+          "CorrelationWrite": 3,
+          "ActivityTracking": 2,
+          "StreamTracking": 13,
+          "AdmissionCompletion": 35,
+          "SubmitRelease": 0
+        },
+        "overlapping_catalog_http_starts_including_background": {
+          "eventstore POST": 32,
+          "eventstore GET": 81,
+          "folders GET": 12,
+          "folders POST": 3
+        }
+      },
+      "audits": {
+        "producers": 236,
+        "producer_issues": 0,
+        "sdk_variant_issues": 0,
+        "missing_changed_compile_inputs": [],
+        "unexpected_compile_documents_count": 0,
+        "asset_issues_count": 0,
+        "parent_frozen_unchanged": true,
+        "protected_bodies": {
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+        },
+        "loaded_observed_rows": 578,
+        "loaded_issues": 0,
+        "source_or_head_drift": [],
+        "runtime_file_drift": [],
+        "owned_cleanup_empty": true,
+        "unattributed_containers_count": 0
+      },
+      "private_xml_sha256": "0d9238fe46b7c95ec38b6a5a5a2c71e7f1ac0191b4a5a967d7e1bf68cedd321a"
+    },
+    "candidate-quiet": {
+      "revisions": {
+        ".": "52004556c53a9ca1f7615b83761487d3094893ad",
+        "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+        "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+        "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+        "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+        "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+        "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+        "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+        "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+        "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+        "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+        "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+        "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+        "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+      },
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_s": 299.356,
+      "host_load_1m": {
+        "start": 3.97,
+        "mean": 10.43,
+        "min": 3.97,
+        "max": 15.12,
+        "samples": 21
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 1651.117,
+          "p95_ms": 2359.098,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 1263.322,
+          "p95_ms": 2213.861,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 184.737,
+          "p95_ms": 222.97,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "bind_repository_critical_path": {
+        "binding_endpoint_ms": 2148,
+        "domain_service_invocation_ms": 766,
+        "native_source_metadata_count": 4,
+        "native_source_metadata_ms": [
+          179,
+          120,
+          142,
+          136
+        ],
+        "native_source_metadata_sum_ms": 577,
+        "metadata_calls_nonoverlapping": true,
+        "stages_ms": {
+          "SubmitAcquire": 0,
+          "Admission": 397,
+          "ExecutionBegin": 32,
+          "ProjectionActivation": 2,
+          "RouterAcquire": 0,
+          "FencedActorRpc": 1262,
+          "RouterRelease": 0,
+          "Routing": 1263,
+          "StatusRead": 0,
+          "ArchiveRead": 1,
+          "ExecutionFence": 170,
+          "ArchiveWrite": 4,
+          "CorrelationWrite": 3,
+          "ActivityTracking": 3,
+          "StreamTracking": 10,
+          "AdmissionCompletion": 97,
+          "SubmitRelease": 0
+        },
+        "overlapping_catalog_http_starts_including_background": {
+          "eventstore GET": 96,
+          "eventstore POST": 37,
+          "folders GET": 16,
+          "folders POST": 6
+        }
+      },
+      "audits": {
+        "producers": 236,
+        "producer_issues": 0,
+        "sdk_variant_issues": 0,
+        "missing_changed_compile_inputs": [],
+        "unexpected_compile_documents_count": 0,
+        "asset_issues_count": 0,
+        "parent_frozen_unchanged": true,
+        "protected_bodies": {
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+        },
+        "loaded_observed_rows": 637,
+        "loaded_issues": 0,
+        "source_or_head_drift": [],
+        "runtime_file_drift": [],
+        "owned_cleanup_empty": true,
+        "unattributed_containers_count": 0
+      },
+      "private_xml_sha256": "64e8b0db01dd2f128e4390a086c17f6d94804f26abf06dea59b2dcc0097d515f"
+    },
+    "candidate-postreview": {
+      "revisions": {
+        ".": "e6b2c914af26b8da1367058cc436ea6859b9a6e8",
+        "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+        "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+        "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+        "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+        "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+        "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+        "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+        "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+        "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+        "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+        "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+        "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+        "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+      },
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_s": 294.015,
+      "host_load_1m": {
+        "start": 16.98,
+        "mean": 14.454,
+        "min": 13.05,
+        "max": 16.98,
+        "samples": 21
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 1862.456,
+          "p95_ms": 2203.222,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 1225.463,
+          "p95_ms": 2139.296,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 195.332,
+          "p95_ms": 248.485,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "bind_repository_critical_path": {
+        "binding_endpoint_ms": 2046,
+        "domain_service_invocation_ms": 614,
+        "native_source_metadata_count": 4,
+        "native_source_metadata_ms": [
+          144,
+          73,
+          143,
+          85
+        ],
+        "native_source_metadata_sum_ms": 445,
+        "metadata_calls_nonoverlapping": true,
+        "stages_ms": {
+          "SubmitAcquire": 0,
+          "Admission": 388,
+          "ExecutionBegin": 92,
+          "ProjectionActivation": 3,
+          "RouterAcquire": 0,
+          "FencedActorRpc": 1166,
+          "RouterRelease": 0,
+          "Routing": 1167,
+          "StatusRead": 0,
+          "ArchiveRead": 0,
+          "ExecutionFence": 81,
+          "ArchiveWrite": 1,
+          "CorrelationWrite": 2,
+          "ActivityTracking": 1,
+          "StreamTracking": 10,
+          "AdmissionCompletion": 96,
+          "SubmitRelease": 0
+        },
+        "overlapping_catalog_http_starts_including_background": {
+          "eventstore GET": 92,
+          "eventstore POST": 35,
+          "folders GET": 12,
+          "folders POST": 3
+        }
+      },
+      "audits": {
+        "producers": 236,
+        "producer_issues": 0,
+        "sdk_variant_issues": 0,
+        "missing_changed_compile_inputs": [],
+        "unexpected_compile_documents_count": 0,
+        "asset_issues_count": 0,
+        "parent_frozen_unchanged": true,
+        "protected_bodies": {
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+        },
+        "loaded_observed_rows": 638,
+        "loaded_issues": 0,
+        "source_or_head_drift": [],
+        "runtime_file_drift": [],
+        "owned_cleanup_empty": true,
+        "unattributed_containers_count": 0
+      },
+      "private_xml_sha256": "0ceff6fb93807b5269449fc65c2b06dd6aeae71f46c8cca73bf4dd025b3ac3cd"
+    },
+    "candidate-option-b": {
+      "revisions": {
+        ".": "e6b2c914af26b8da1367058cc436ea6859b9a6e8",
+        "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+        "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+        "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+        "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+        "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+        "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+        "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+        "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+        "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+        "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+        "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+        "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+        "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+      },
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_s": 268.511,
+      "host_load_1m": {
+        "start": 3.47,
+        "mean": 12.485,
+        "min": 3.47,
+        "max": 19.15,
+        "samples": 19
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 708.179,
+          "p95_ms": 1190.242,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 280.863,
+          "p95_ms": 1870.659,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 107.12,
+          "p95_ms": 314.872,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "bind_repository_critical_path": {
+        "binding_endpoint_ms": 667,
+        "domain_service_invocation_ms": 358,
+        "native_source_metadata_count": 4,
+        "native_source_metadata_ms": [
+          29,
+          50,
+          37,
+          36
+        ],
+        "native_source_metadata_sum_ms": 152,
+        "metadata_calls_nonoverlapping": true,
+        "stages_ms": {
+          "SubmitAcquire": 0,
+          "Admission": 57,
+          "ExecutionBegin": 11,
+          "ProjectionActivation": 1,
+          "RouterAcquire": 0,
+          "FencedActorRpc": 497,
+          "RouterRelease": 0,
+          "Routing": 497,
+          "StatusRead": 0,
+          "ArchiveRead": 0,
+          "ExecutionFence": 11,
+          "ArchiveWrite": 1,
+          "CorrelationWrite": 4,
+          "ActivityTracking": 2,
+          "StreamTracking": 12,
+          "AdmissionCompletion": 15,
+          "SubmitRelease": 0
+        },
+        "overlapping_catalog_http_starts_including_background": {
+          "eventstore GET": 62,
+          "eventstore POST": 19,
+          "folders GET": 10,
+          "folders POST": 2
+        }
+      },
+      "audits": {
+        "producers": 236,
+        "producer_issues": 0,
+        "sdk_variant_issues": 0,
+        "missing_changed_compile_inputs": [],
+        "unexpected_compile_documents_count": 0,
+        "asset_issues_count": 0,
+        "parent_frozen_unchanged": true,
+        "protected_bodies": {
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+        },
+        "loaded_observed_rows": 610,
+        "loaded_issues": 0,
+        "source_or_head_drift": [],
+        "runtime_file_drift": [],
+        "owned_cleanup_empty": true,
+        "unattributed_containers_count": 0
+      },
+      "private_xml_sha256": "21d9b5b571feba2fa1d46ac9f850859ec0d127badab929d2f9fea6ef30d5566c"
+    },
+    "candidate-option-ba": {
+      "revisions": {
+        ".": "e6b2c914af26b8da1367058cc436ea6859b9a6e8",
+        "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+        "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+        "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+        "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+        "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+        "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+        "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+        "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+        "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+        "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+        "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+        "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+        "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+      },
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_s": 408.882,
+      "host_load_1m": {
+        "start": 23.89,
+        "mean": 38.426,
+        "min": 23.89,
+        "max": 45.37,
+        "samples": 29
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 1687.54,
+          "p95_ms": 2512.798,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 1976.694,
+          "p95_ms": 3801.318,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 296.966,
+          "p95_ms": 494.635,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "bind_repository_critical_path": {
+        "binding_endpoint_ms": 2151,
+        "domain_service_invocation_ms": 997,
+        "native_source_metadata_count": 4,
+        "native_source_metadata_ms": [
+          295,
+          75,
+          50,
+          209
+        ],
+        "native_source_metadata_sum_ms": 629,
+        "metadata_calls_nonoverlapping": true,
+        "stages_ms": {
+          "SubmitAcquire": 0,
+          "Admission": 341,
+          "ExecutionBegin": 30,
+          "ProjectionActivation": 23,
+          "RouterAcquire": 0,
+          "FencedActorRpc": 1417,
+          "RouterRelease": 0,
+          "Routing": 1417,
+          "StatusRead": 1,
+          "ArchiveRead": 2,
+          "ExecutionFence": 139,
+          "ArchiveWrite": 1,
+          "CorrelationWrite": 2,
+          "ActivityTracking": 2,
+          "StreamTracking": 8,
+          "AdmissionCompletion": 34,
+          "SubmitRelease": 0
+        },
+        "overlapping_catalog_http_starts_including_background": {
+          "eventstore POST": 30,
+          "eventstore GET": 78,
+          "folders GET": 11,
+          "folders POST": 2
+        }
+      },
+      "audits": {
+        "producers": 236,
+        "producer_issues": 0,
+        "sdk_variant_issues": 0,
+        "missing_changed_compile_inputs": [],
+        "unexpected_compile_documents_count": 0,
+        "asset_issues_count": 0,
+        "parent_frozen_unchanged": true,
+        "protected_bodies": {
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+        },
+        "loaded_observed_rows": 544,
+        "loaded_issues": 0,
+        "source_or_head_drift": [],
+        "runtime_file_drift": [],
+        "owned_cleanup_empty": true,
+        "unattributed_containers_count": 6
+      },
+      "private_xml_sha256": "1a7be231f636eabf456b48ad9df7c26c386da08dea500fc6ccaa698349dc6f77"
+    },
+    "candidate-option-ba-final": {
+      "revisions": {
+        ".": "e6b2c914af26b8da1367058cc436ea6859b9a6e8",
+        "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+        "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+        "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+        "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+        "references/Hexalith.EventStore": "74b251e87f625b3453c36cd03d3ec7c991277485",
+        "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+        "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+        "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+        "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+        "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+        "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+        "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+        "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+      },
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_s": 238.319,
+      "host_load_1m": {
+        "start": 5.9,
+        "mean": 7.487,
+        "min": 5.9,
+        "max": 8.96,
+        "samples": 17
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 457.977,
+          "p95_ms": 692.762,
+          "p95_budget_ms": 1000.0,
+          "over_budget": false
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 206.695,
+          "p95_ms": 1588.21,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 80.628,
+          "p95_ms": 135.791,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "bind_repository_critical_path": {
+        "binding_endpoint_ms": 528,
+        "domain_service_invocation_ms": 267,
+        "native_source_metadata_count": 4,
+        "native_source_metadata_ms": [
+          29,
+          34,
+          26,
+          25
+        ],
+        "native_source_metadata_sum_ms": 114,
+        "metadata_calls_nonoverlapping": true,
+        "stages_ms": {
+          "SubmitAcquire": 0,
+          "Admission": 48,
+          "ExecutionBegin": 9,
+          "ProjectionActivation": 2,
+          "RouterAcquire": 0,
+          "FencedActorRpc": 381,
+          "RouterRelease": 0,
+          "Routing": 382,
+          "StatusRead": 0,
+          "ArchiveRead": 0,
+          "ExecutionFence": 15,
+          "ArchiveWrite": 1,
+          "CorrelationWrite": 2,
+          "ActivityTracking": 1,
+          "StreamTracking": 10,
+          "AdmissionCompletion": 29,
+          "SubmitRelease": 0
+        },
+        "overlapping_catalog_http_starts_including_background": {
+          "eventstore GET": 48,
+          "eventstore POST": 12,
+          "folders GET": 11,
+          "folders POST": 2
+        }
+      },
+      "audits": {
+        "producers": 236,
+        "producer_issues": 0,
+        "sdk_variant_issues": 0,
+        "missing_changed_compile_inputs": [],
+        "unexpected_compile_documents_count": 0,
+        "asset_issues_count": 0,
+        "parent_frozen_unchanged": true,
+        "protected_bodies": {
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+          "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+        },
+        "loaded_observed_rows": 630,
+        "loaded_issues": 0,
+        "source_or_head_drift": [],
+        "runtime_file_drift": [],
+        "owned_cleanup_empty": true,
+        "unattributed_containers_count": 0
+      },
+      "private_xml_sha256": "2eb1b385b458baf00c3b9d5b0ae66a3c50a017f27ba77988de6941c43bfde8a3"
+    }
+  },
+  "matched_quiet_comparison": {
+    "baseline_label": "baseline-quiet",
+    "final_candidate_label": "candidate-option-ba-final",
+    "baseline_mean_load_1m": 6.544,
+    "final_candidate_mean_load_1m": 7.487,
+    "command_acknowledgement_p50_ms": {
+      "baseline": 1193.986,
+      "final_candidate": 457.977,
+      "delta_pct": -61.6
+    },
+    "command_acknowledgement_p95_ms": {
+      "baseline": 1776.564,
+      "final_candidate": 692.762,
+      "delta_pct": -61.0
+    },
+    "status_read_p95_ms": {
+      "baseline": 395.866,
+      "final_candidate": 135.791,
+      "delta_pct": -65.7
+    },
+    "workers_operational_delivery_p50_ms": {
+      "baseline": 1249.553,
+      "final_candidate": 206.695,
+      "delta_pct": -83.5
+    },
+    "bind_repository_endpoint_ms": {
+      "baseline": 1500,
+      "final_candidate": 528,
+      "delta_pct": -64.8
+    },
+    "bind_repository_process_ms": {
+      "baseline": 670,
+      "final_candidate": 267,
+      "delta_pct": -60.1
+    },
+    "bind_repository_native_source_metadata_count": {
+      "baseline": 5,
+      "final_candidate": 4
+    },
+    "bind_repository_native_source_metadata_sum_ms": {
+      "baseline": 496,
+      "final_candidate": 114,
+      "delta_pct": -77.0
+    },
+    "bind_repository_folders_catalog_posts": {
+      "baseline": 19,
+      "final_candidate": 2,
+      "delta_pct": -89.5
+    },
+    "bind_repository_eventstore_catalog_posts": {
+      "baseline": 51,
+      "final_candidate": 12,
+      "delta_pct": -76.5
+    }
+  },
+  "remaining_open_gates": [
+    "Current-pin Platform owner acceptance",
+    "Package publication",
+    "Mixed-version authority compatibility qualification",
+    "Staging and deployed-consumer evidence",
+    "PD10/A6b governance",
+    "Independent whole-story acceptance"
+  ]
+}

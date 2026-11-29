@@ -1,9 +1,12 @@
 using System.Text.Json;
 using Hexalith.EventStore.Testing.Fakes;
+using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
+using Hexalith.Folders.Testing.Providers;
 using Hexalith.Folders.Tests.OperationalStatus;
 using Microsoft.Extensions.Options;
 using Shouldly;
@@ -273,5 +276,464 @@ public sealed class DurableProviderBindingTests
             [ProviderBindingConfigurationEvidence.Create(1, "source", Configured())], TestContext.Current.CancellationToken));
         error.Message.ShouldContain("advanced");
         await Should.ThrowAsync<InvalidOperationException>(() => reader.GetAsync(new("tenant-a", "binding-a", "corr"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task VerifiedProviderBindingScopeConsumesOnceRejectsMismatchesAndFallsBackAfterDisposeAsync()
+    {
+        OrganizationProviderBinding binding = TargetConfiguredBinding();
+        CountingBindingReader reader = new(binding);
+        CountingBindingReader foreignReader = new(binding);
+        ConfiguredProviderRepositoryTargetResolver resolver = new(reader);
+        ProviderRepositoryBindingTargetResolutionRequest matching = new(
+            "tenant-a", "tenant-a", "binding-a", "repository-binding", "opaque-repository",
+            "fingerprint", "branch-policy", "authz", "corr-1");
+
+        using (VerifiedProviderBindingScope.Enter(reader, binding, "corr-1"))
+        {
+            // Mismatched tenant, organization, bindingRef, or correlationId never consumes the scope and falls back to reader.GetAsync.
+            _ = await resolver.ResolveBindingAsync(matching with { ManagedTenantId = "tenant-b" }, TestContext.Current.CancellationToken);
+            reader.Calls.ShouldBe(1);
+            _ = await resolver.ResolveBindingAsync(matching with { OrganizationId = "org-other" }, TestContext.Current.CancellationToken);
+            reader.Calls.ShouldBe(2);
+            _ = await resolver.ResolveBindingAsync(matching with { ProviderBindingRef = "binding-other" }, TestContext.Current.CancellationToken);
+            reader.Calls.ShouldBe(3);
+            _ = await resolver.ResolveBindingAsync(matching with { CorrelationId = "corr-other" }, TestContext.Current.CancellationToken);
+            reader.Calls.ShouldBe(4);
+
+            // Exact matching request consumes the single-use scope with zero reader calls.
+            ProviderRepositoryTargetResolutionResult reused = await resolver.ResolveBindingAsync(matching, TestContext.Current.CancellationToken);
+            reused.Target.ShouldNotBeNull().Owner.ShouldBe("owner");
+            reused.Target.RepositoryName.ShouldBe("repository");
+            reader.Calls.ShouldBe(4);
+
+            // Second consumption in the same scope falls back to reader.GetAsync.
+            ProviderRepositoryTargetResolutionResult second = await resolver.ResolveBindingAsync(matching, TestContext.Current.CancellationToken);
+            second.Target.ShouldNotBeNull().Owner.ShouldBe("owner");
+            reader.Calls.ShouldBe(5);
+        }
+
+        // Mismatched issuing reader provenance never consumes the scope and falls back to the resolver's own reader.
+        using (VerifiedProviderBindingScope.Enter(foreignReader, binding, "corr-foreign-reader"))
+        {
+            ProviderRepositoryTargetResolutionResult resolved = await resolver.ResolveBindingAsync(
+                matching with { CorrelationId = "corr-foreign-reader" }, TestContext.Current.CancellationToken);
+            resolved.Target.ShouldNotBeNull().Owner.ShouldBe("owner");
+            reader.Calls.ShouldBe(6);
+            foreignReader.Calls.ShouldBe(0);
+            VerifiedProviderBindingScope.TryConsume(
+                foreignReader, "tenant-a", "tenant-a", "binding-a", "corr-foreign-reader", out OrganizationProviderBinding? stillPresent)
+                .ShouldBeTrue();
+            stillPresent.ShouldBeSameAs(binding);
+        }
+
+        // Post-dispose reuse is invalidated and falls back to reader.GetAsync.
+        IDisposable disposedScope = VerifiedProviderBindingScope.Enter(reader, binding, "corr-2");
+        disposedScope.Dispose();
+        ProviderRepositoryTargetResolutionResult afterDispose = await resolver.ResolveBindingAsync(
+            matching with { CorrelationId = "corr-2" }, TestContext.Current.CancellationToken);
+        afterDispose.Target.ShouldNotBeNull();
+        reader.Calls.ShouldBe(7);
+
+        // Pre-cancelled token throws OperationCanceledException (even with blank fingerprint) without consuming the active scope.
+        using (CancellationTokenSource cancelled = new())
+        {
+            await cancelled.CancelAsync();
+            using (VerifiedProviderBindingScope.Enter(reader, binding, "corr-cancel"))
+            {
+                await Should.ThrowAsync<OperationCanceledException>(() =>
+                    resolver.ResolveBindingAsync(
+                        matching with { CorrelationId = "corr-cancel", AuthorizationEvidenceFingerprint = "" },
+                        cancelled.Token).AsTask());
+                await Should.ThrowAsync<OperationCanceledException>(() =>
+                    resolver.ResolveBindingAsync(
+                        matching with { CorrelationId = "corr-cancel" },
+                        cancelled.Token).AsTask());
+                reader.Calls.ShouldBe(7);
+
+                // The unconsumed scope still serves a non-cancelled matching request with 0 reader calls.
+                ProviderRepositoryTargetResolutionResult afterCancel = await resolver.ResolveBindingAsync(
+                    matching with { CorrelationId = "corr-cancel" }, TestContext.Current.CancellationToken);
+                afterCancel.Target.ShouldNotBeNull();
+                reader.Calls.ShouldBe(7);
+            }
+        }
+
+        // Policy/ref validation still runs on a consumed binding (non-configured status still fails closed with 0 reader calls).
+        OrganizationProviderBinding unconfigured = binding with { ConfiguredStatus = "disabled" };
+        using (VerifiedProviderBindingScope.Enter(reader, unconfigured, "corr-3"))
+        {
+            ProviderRepositoryTargetResolutionResult rejected = await resolver.ResolveBindingAsync(
+                matching with { CorrelationId = "corr-3" }, TestContext.Current.CancellationToken);
+            rejected.Target.ShouldBeNull();
+            reader.Calls.ShouldBe(7);
+        }
+
+        // LIFO nested consumption preserves the unconsumed outer scope after the inner scope disposes.
+        OrganizationProviderBinding outerBinding = binding with { ProviderBindingRef = "binding-outer" };
+        OrganizationProviderBinding innerBinding = binding with { ProviderBindingRef = "binding-inner" };
+        using (VerifiedProviderBindingScope.Enter(reader, outerBinding, "corr-lifo-outer"))
+        {
+            using (VerifiedProviderBindingScope.Enter(reader, innerBinding, "corr-lifo-inner"))
+            {
+                VerifiedProviderBindingScope.TryConsume(
+                    reader, "tenant-a", "tenant-a", "binding-inner", "corr-lifo-inner", out OrganizationProviderBinding? innerHit)
+                    .ShouldBeTrue();
+                innerHit.ShouldBeSameAs(innerBinding);
+                // Second inner attempt must fail and must not fall through to outer while inner is active.
+                VerifiedProviderBindingScope.TryConsume(
+                    reader, "tenant-a", "tenant-a", "binding-inner", "corr-lifo-inner", out _)
+                    .ShouldBeFalse();
+                VerifiedProviderBindingScope.TryConsume(
+                    reader, "tenant-a", "tenant-a", "binding-outer", "corr-lifo-outer", out _)
+                    .ShouldBeFalse();
+            }
+
+            // Outer scope is restored and still consumable once after inner disposal.
+            VerifiedProviderBindingScope.TryConsume(
+                reader, "tenant-a", "tenant-a", "binding-outer", "corr-lifo-outer", out OrganizationProviderBinding? outerHit)
+                .ShouldBeTrue();
+            outerHit.ShouldBeSameAs(outerBinding);
+        }
+
+        // Out-of-order disposal skips already-disposed outer links without clobbering active inner or grandparent scopes.
+        IDisposable grand = VerifiedProviderBindingScope.Enter(reader, outerBinding, "corr-grand");
+        IDisposable middle = VerifiedProviderBindingScope.Enter(reader, binding, "corr-middle");
+        IDisposable leaf = VerifiedProviderBindingScope.Enter(reader, innerBinding, "corr-leaf");
+        middle.Dispose();
+        VerifiedProviderBindingScope.TryConsume(
+            reader, "tenant-a", "tenant-a", "binding-inner", "corr-leaf", out OrganizationProviderBinding? leafConsumed)
+            .ShouldBeTrue();
+        leafConsumed.ShouldBeSameAs(innerBinding);
+        leaf.Dispose();
+        // Skipping disposed middle restores grand cleanly.
+        VerifiedProviderBindingScope.TryConsume(
+            reader, "tenant-a", "tenant-a", "binding-outer", "corr-grand", out OrganizationProviderBinding? grandConsumed)
+            .ShouldBeTrue();
+        grandConsumed.ShouldBeSameAs(outerBinding);
+        grand.Dispose();
+
+        // Concurrent TryConsume contention admits at most one winner.
+        using (VerifiedProviderBindingScope.Enter(reader, binding, "corr-concurrent"))
+        {
+            const int contenders = 16;
+            using CountdownEvent ready = new(contenders);
+            using ManualResetEventSlim go = new(false);
+            Task<bool>[] attempts = Enumerable.Range(0, contenders).Select(index => Task.Run(() =>
+            {
+                _ = index;
+                ready.Signal();
+                go.Wait(TestContext.Current.CancellationToken);
+                return VerifiedProviderBindingScope.TryConsume(
+                    reader, "tenant-a", "tenant-a", "binding-a", "corr-concurrent", out OrganizationProviderBinding? _);
+            }, TestContext.Current.CancellationToken)).ToArray();
+            ready.Wait(TestContext.Current.CancellationToken);
+            go.Set();
+            bool[] outcomes = await Task.WhenAll(attempts);
+            outcomes.Count(static won => won).ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public async Task ProviderReadinessServiceDoesNotExposeScopeWhenRepositoryTargetIsNullAndInvalidatesOnExceptionAsync()
+    {
+        DateTimeOffset now = new(2026, 11, 28, 10, 0, 0, TimeSpan.Zero);
+        OrganizationProviderBinding binding = TargetConfiguredBinding();
+        CountingBindingReader reader = new(binding);
+        bool scopeVisibleWithoutTarget = false;
+        ScopeProbingDiscoveryProvider noTargetProvider = new(
+            onDiscover: req =>
+            {
+                req.RepositoryTarget.ShouldBeNull();
+                scopeVisibleWithoutTarget = VerifiedProviderBindingScope.TryConsume(
+                    reader, binding.ManagedTenantId, binding.OrganizationId, binding.ProviderBindingRef, req.CorrelationId, out _);
+            },
+            throwOnDiscover: false);
+        ProviderReadinessValidationService noTargetService = CreateReadinessService(reader, noTargetProvider, now);
+
+        ProviderReadinessValidationRequest noTargetRequest = new(
+            "tenant-a",
+            "principal-a",
+            "binding-a",
+            ProviderReadinessRequestedCapability.ExistingRepositoryBinding,
+            "corr-no-target",
+            EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a", [ProviderReadinessValidationService.ReadActionToken]),
+            new Dictionary<string, string?>(StringComparer.Ordinal));
+
+        ProviderReadinessValidationResult noTargetResult = await noTargetService.ValidateAsync(noTargetRequest, TestContext.Current.CancellationToken);
+        noTargetResult.Status.ShouldBe("ready");
+        scopeVisibleWithoutTarget.ShouldBeFalse();
+        reader.Calls.ShouldBe(1);
+
+        // When discovery throws while RepositoryTarget is non-null, unwinding invalidates the scope cleanly.
+        CountingBindingReader throwingReader = new(binding);
+        ScopeProbingDiscoveryProvider throwingProvider = new(onDiscover: null, throwOnDiscover: true);
+        ProviderReadinessValidationService throwingService = CreateReadinessService(throwingReader, throwingProvider, now);
+        string fingerprint = FolderCommandValidator.ExternalRepositoryRefFingerprint("tenant-a", "binding-a", "opaque-repository");
+        ProviderReadinessValidationRequest targetRequest = new(
+            "tenant-a",
+            "principal-a",
+            "binding-a",
+            ProviderReadinessRequestedCapability.WorkspacePreparation,
+            "corr-throw-prep",
+            EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a", [ProviderReadinessValidationService.ReadActionToken]),
+            new Dictionary<string, string?>(StringComparer.Ordinal))
+        {
+            BoundFolderId = "folder-a",
+            BoundRepositoryBindingId = "repo-binding-a",
+            BoundBranchRefPolicyRef = "branch-policy",
+            BoundExternalRepositoryRefFingerprint = fingerprint,
+        };
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            throwingService.ValidateAsync(targetRequest, TestContext.Current.CancellationToken));
+        VerifiedProviderBindingScope.TryConsume(
+            throwingReader, binding.ManagedTenantId, binding.OrganizationId, binding.ProviderBindingRef, "corr-throw-prep", out _)
+            .ShouldBeFalse();
+        ConfiguredProviderRepositoryTargetResolver fallbackResolver = new(throwingReader);
+        _ = await fallbackResolver.ResolveBindingAsync(
+            new("tenant-a", "tenant-a", "binding-a", "repo-binding-a", "opaque-repository", fingerprint, "branch-policy", "authz", "corr-throw-prep"),
+            TestContext.Current.CancellationToken);
+        throwingReader.Calls.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task PrepareWorkspaceReadinessReusesVerifiedBindingAndCallsBindingReaderOnceAsync()
+    {
+        DateTimeOffset now = new(2026, 11, 28, 10, 0, 0, TimeSpan.Zero);
+        OrganizationProviderBinding binding = TargetConfiguredBinding();
+        CountingBindingReader reader = new(binding);
+        ConfiguredProviderRepositoryTargetResolver targetResolver = new(reader);
+        TargetResolvingDiscoveryProvider provider = new(targetResolver, resolveCount: 1);
+        ProviderReadinessValidationService service = CreateReadinessService(reader, provider, now);
+
+        string fingerprint = FolderCommandValidator.ExternalRepositoryRefFingerprint("tenant-a", "binding-a", "opaque-repository");
+        ProviderReadinessValidationRequest request = new(
+            "tenant-a",
+            "principal-a",
+            "binding-a",
+            ProviderReadinessRequestedCapability.WorkspacePreparation,
+            "corr-prep-1",
+            EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a", [ProviderReadinessValidationService.ReadActionToken]),
+            new Dictionary<string, string?>(StringComparer.Ordinal))
+        {
+            BoundFolderId = "folder-a",
+            BoundRepositoryBindingId = "repo-binding-a",
+            BoundBranchRefPolicyRef = "branch-policy",
+            BoundExternalRepositoryRefFingerprint = fingerprint,
+        };
+
+        ProviderReadinessValidationResult result = await service.ValidateAsync(request, TestContext.Current.CancellationToken);
+        result.Code.ShouldBe(ProviderReadinessResultCode.Allowed);
+        result.Status.ShouldBe("ready");
+        provider.LastTarget.ShouldNotBeNull().Owner.ShouldBe("owner");
+        reader.Calls.ShouldBe(1);
+
+        // A second resolution inside the same discovery call proves single-use fallback to reader.GetAsync.
+        CountingBindingReader secondReader = new(binding);
+        ConfiguredProviderRepositoryTargetResolver secondTargetResolver = new(secondReader);
+        TargetResolvingDiscoveryProvider doubleResolveProvider = new(secondTargetResolver, resolveCount: 2);
+        ProviderReadinessValidationService secondService = CreateReadinessService(secondReader, doubleResolveProvider, now);
+
+        ProviderReadinessValidationResult secondResult = await secondService.ValidateAsync(
+            request with { CorrelationId = "corr-prep-2" }, TestContext.Current.CancellationToken);
+        secondResult.Code.ShouldBe(ProviderReadinessResultCode.Allowed);
+        secondResult.Status.ShouldBe("ready");
+        secondReader.Calls.ShouldBe(2);
+    }
+
+    private static OrganizationProviderBinding TargetConfiguredBinding()
+    {
+        ProviderBindingConfigured configured = WithFingerprint(Configured() with
+        {
+            ProviderKind = "github",
+            NamingPolicy = new("target-policy", new Dictionary<string, string>
+            {
+                ["external_repository_ref"] = "opaque-repository",
+                ["repository_owner"] = "owner",
+                ["repository_name"] = "repository",
+                ["repository_visibility"] = "private",
+            }),
+            BranchPolicy = new("branch-policy", new Dictionary<string, string>
+            {
+                ["default_branch"] = "main",
+                ["selected_ref"] = "main",
+                ["require_protected_ref"] = "false",
+            }),
+        });
+        return new(
+            configured.ManagedTenantId,
+            configured.OrganizationId,
+            configured.ProviderBindingRef,
+            configured.ProviderKind,
+            configured.CredentialReferenceId,
+            configured.NamingPolicy,
+            configured.BranchPolicy,
+            configured.CorrelationId,
+            configured.TaskId,
+            configured.IdempotencyKey,
+            configured.IdempotencyFingerprint,
+            configured.ConfiguredStatus,
+            configured.OccurredAt);
+    }
+
+    private static ProviderReadinessValidationService CreateReadinessService(
+        IProviderReadinessBindingReader bindingReader,
+        IGitProvider provider,
+        DateTimeOffset now)
+    {
+        InMemoryFolderTenantAccessProjectionStore tenants = new();
+        tenants.SaveAsync(new FolderTenantAccessProjection
+        {
+            TenantId = "tenant-a",
+            Enabled = true,
+            Principals = new Dictionary<string, FolderTenantPrincipalEvidence>(StringComparer.Ordinal)
+            {
+                ["principal-a"] = new("principal-a", "Member"),
+            },
+            Watermark = 7,
+            ProjectionWatermark = "tenant-a:7",
+            LastEventTimestamp = now.AddSeconds(-30),
+        }).GetAwaiter().GetResult();
+        FixedClock clock = new(now);
+        TenantAccessAuthorizer authorizer = new(
+            tenants,
+            clock,
+            new TenantAccessOptions
+            {
+                MutationFreshnessBudget = TimeSpan.FromMinutes(5),
+                DiagnosticStalenessBudget = TimeSpan.FromMinutes(5),
+            });
+        ProviderCapabilityDiscoveryService discovery = new(
+            new AllowingCapabilityAuthorizer(now),
+            new FixedCapabilityResolver(provider),
+            new InMemoryProviderCapabilityEvidenceStore());
+        return new(authorizer, bindingReader, discovery, new InMemoryProviderReadinessEvidenceStore(), clock);
+    }
+
+    private sealed class CountingBindingReader(OrganizationProviderBinding binding) : IProviderReadinessBindingReader
+    {
+        public int Calls { get; private set; }
+
+        public Task<OrganizationProviderBinding?> GetAsync(
+            ProviderReadinessBindingReadRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult<OrganizationProviderBinding?>(binding);
+        }
+    }
+
+    private sealed class TargetResolvingDiscoveryProvider(
+        IProviderRepositoryTargetResolver targetResolver,
+        int resolveCount) : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public ProviderRepositoryResolvedTarget? LastTarget { get; private set; }
+
+        public async Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            request.RepositoryTarget.ShouldNotBeNull();
+            for (int index = 0; index < resolveCount; index++)
+            {
+                ProviderRepositoryTargetResolutionResult resolved = await targetResolver
+                    .ResolveBindingAsync(request.RepositoryTarget, cancellationToken)
+                    .ConfigureAwait(false);
+                resolved.IsSuccess.ShouldBeTrue();
+                LastTarget = resolved.Target;
+            }
+
+            return await FakeGitProvider.WithOperationRows(
+                ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.ReadinessValidation),
+                ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.ProviderSupportEvidence),
+                ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.WorkspacePreparation))
+                .DiscoverCapabilitiesAsync(request, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class AllowingCapabilityAuthorizer(DateTimeOffset now) : IProviderCapabilityAuthorizer
+    {
+        public Task<ProviderCapabilityAuthorizationResult> AuthorizeAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(ProviderCapabilityAuthorizationResult.Allowed(
+                new ProviderAuthorizationEvidenceSnapshot("authz-cap-fresh", now, "fresh")));
+    }
+
+    private sealed class FixedCapabilityResolver(IGitProvider provider) : IProviderCapabilityResolver
+    {
+        public Task<IGitProvider?> ResolveAsync(
+            string providerFamily,
+            string providerKey,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<IGitProvider?>(provider);
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : IUtcClock
+    {
+        public DateTimeOffset UtcNow => now;
+    }
+
+    private sealed class ScopeProbingDiscoveryProvider(
+        Action<ProviderCapabilityDiscoveryRequest>? onDiscover,
+        bool throwOnDiscover) : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            onDiscover?.Invoke(request);
+            if (throwOnDiscover)
+            {
+                throw new InvalidOperationException("Simulated discovery failure.");
+            }
+
+            return FakeGitProvider.WithOperationRows(
+                ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.ReadinessValidation),
+                ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.ProviderSupportEvidence),
+                ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.RepositoryBinding),
+                ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.WorkspacePreparation))
+                .DiscoverCapabilitiesAsync(request, cancellationToken);
+        }
+
+        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => throw new NotSupportedException();
     }
 }

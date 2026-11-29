@@ -447,6 +447,144 @@ public sealed class FolderRepositoryBindingGateTests
         resolver.ProviderCalls.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task BindAsyncWithConfiguredTargetResolverReusesVerifiedBindingAndPreservesAllThreeAuthorizationChecks()
+    {
+        OrganizationProviderBinding configuredBinding = TargetConfiguredBinding();
+        RecordingProviderBindingReader bindingReader = new(configuredBinding);
+        ConfiguredProviderRepositoryTargetResolver targetResolver = new(bindingReader);
+        RecordingFolderPermissionEvidenceProvider permissionProvider = new();
+        TargetResolvingBindingGitProvider gitProvider = new(targetResolver, resolveCount: 1);
+        RecordingFolderRepository repository = SeededRepository();
+        RepositoryBindingService service = new(
+            AuthorizationService(permissionProvider),
+            new RecordingRepositoryBindingReadinessValidator(ReadinessReady()),
+            bindingReader,
+            new RecordingProviderCapabilityResolver(gitProvider),
+            repository,
+            new FixedTimeProvider(Now));
+
+        FolderResult result = await service.BindAsync(Request(), TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.Accepted);
+        gitProvider.LastTarget.ShouldNotBeNull().Owner.ShouldBe("owner-a");
+        gitProvider.LastTarget.RepositoryName.ShouldBe("repo-a");
+        // Reduced from 2 (RepositoryBindingService + ConfiguredProviderRepositoryTargetResolver) to 1.
+        bindingReader.Calls.ShouldBe(1);
+        // All three Org ACL / Folder ACL checks (AuthorizeAsync + pre-provider + post-provider ReauthorizeMutationAsync) remain intact.
+        permissionProvider.Calls.ShouldBe(3);
+
+        // Post-dispose call outside BindAsync must fall back to bindingReader.GetAsync.
+        ProviderRepositoryTargetResolutionResult afterBind = await targetResolver.ResolveBindingAsync(
+            new ProviderRepositoryBindingTargetResolutionRequest(
+                "tenant-a", "tenant-a", "provider-binding-a", "repo-binding-a",
+                "external-repository-a", "fingerprint", "branch-ref-policy-a", "authz", "correlation-a"),
+            TestContext.Current.CancellationToken);
+        afterBind.IsSuccess.ShouldBeTrue();
+        bindingReader.Calls.ShouldBe(2);
+
+        // Second target resolution inside the same provider call proves single-use fallback to bindingReader.GetAsync.
+        RecordingProviderBindingReader secondReader = new(configuredBinding);
+        ConfiguredProviderRepositoryTargetResolver secondResolver = new(secondReader);
+        TargetResolvingBindingGitProvider doubleResolveProvider = new(secondResolver, resolveCount: 2);
+        RepositoryBindingService secondService = new(
+            AuthorizationService(),
+            new RecordingRepositoryBindingReadinessValidator(ReadinessReady()),
+            secondReader,
+            new RecordingProviderCapabilityResolver(doubleResolveProvider),
+            SeededRepository(),
+            new FixedTimeProvider(Now));
+
+        FolderResult secondResult = await secondService.BindAsync(
+            Request(idempotencyKey: "idempotency-bind-double"), TestContext.Current.CancellationToken);
+        secondResult.Code.ShouldBe(FolderResultCode.Accepted);
+        secondReader.Calls.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task EndToEndReadinessThroughRepositoryBindingToConfiguredTargetResolverCallsBindingReaderOnce()
+    {
+        OrganizationProviderBinding configuredBinding = TargetConfiguredBinding();
+        RecordingProviderBindingReader sharedReader = new(configuredBinding);
+        ConfiguredProviderRepositoryTargetResolver targetResolver = new(sharedReader);
+        RecordingFolderPermissionEvidenceProvider permissionProvider = new();
+        EndToEndTargetResolvingGitProvider gitProvider = new(targetResolver);
+        RecordingProviderCapabilityResolver capabilityResolver = new(gitProvider);
+        ProviderCapabilityDiscoveryService discoveryService = new(
+            new AllowingProviderCapabilityAuthorizer(Now),
+            capabilityResolver,
+            new InMemoryProviderCapabilityEvidenceStore());
+        ProviderReadinessValidationService readinessService = new(
+            new TenantAccessAuthorizer(
+                TenantStore(),
+                new FixedUtcClock(Now),
+                new TenantAccessOptions
+                {
+                    MutationFreshnessBudget = TimeSpan.FromMinutes(5),
+                    DiagnosticStalenessBudget = TimeSpan.FromMinutes(5),
+                }),
+            sharedReader,
+            discoveryService,
+            new InMemoryProviderReadinessEvidenceStore(),
+            new FixedUtcClock(Now));
+        RepositoryBindingService service = new(
+            AuthorizationService(permissionProvider),
+            new ProviderReadinessRepositoryBindingValidator(readinessService),
+            sharedReader,
+            capabilityResolver,
+            SeededRepository(),
+            new FixedTimeProvider(Now));
+
+        FolderResult result = await service.BindAsync(Request(), TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.Accepted);
+        gitProvider.LastTarget.ShouldNotBeNull().Owner.ShouldBe("owner-a");
+        gitProvider.LastTarget.RepositoryName.ShouldBe("repo-a");
+        // Entire chain: ProviderReadinessValidationService -> WithResolvedBinding(binding, sharedReader)
+        // -> RepositoryBindingService -> VerifiedProviderBindingScope -> ConfiguredProviderRepositoryTargetResolver
+        // executes exactly 1 binding reader call.
+        sharedReader.Calls.ShouldBe(1);
+        permissionProvider.Calls.ShouldBe(3);
+
+        // Foreign validator attaching a different issuing reader cannot bypass RepositoryBindingService's own _bindingReader.
+        RecordingProviderBindingReader ownReader = new(configuredBinding);
+        RecordingProviderBindingReader foreignReader = new(configuredBinding);
+        ConfiguredProviderRepositoryTargetResolver ownResolver = new(ownReader);
+        TargetResolvingBindingGitProvider ownProvider = new(ownResolver, resolveCount: 1);
+        ProviderReadinessValidationResult foreignAttached = ReadinessReady().WithResolvedBinding(
+            configuredBinding with { CredentialReferenceId = "foreign-cred" },
+            foreignReader);
+        RepositoryBindingService foreignCheckedService = new(
+            AuthorizationService(),
+            new RecordingRepositoryBindingReadinessValidator(foreignAttached),
+            ownReader,
+            new RecordingProviderCapabilityResolver(ownProvider),
+            SeededRepository(),
+            new FixedTimeProvider(Now));
+
+        FolderResult foreignResult = await foreignCheckedService.BindAsync(
+            Request(idempotencyKey: "idempotency-foreign-reader"), TestContext.Current.CancellationToken);
+        foreignResult.Code.ShouldBe(FolderResultCode.Accepted);
+        ownReader.Calls.ShouldBe(1);
+        foreignReader.Calls.ShouldBe(0);
+
+        // Exception unwinding from provider.ValidateRepositoryBindingAsync invalidates the active scope.
+        RecordingProviderBindingReader throwingReader = new(configuredBinding);
+        RepositoryBindingService throwingService = new(
+            AuthorizationService(),
+            new RecordingRepositoryBindingReadinessValidator(ReadinessReady()),
+            throwingReader,
+            new RecordingProviderCapabilityResolver(new ThrowingBindingGitProvider()),
+            SeededRepository(),
+            new FixedTimeProvider(Now));
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            throwingService.BindAsync(Request(idempotencyKey: "idempotency-throw"), TestContext.Current.CancellationToken));
+        VerifiedProviderBindingScope.TryConsume(
+            throwingReader, "tenant-a", "tenant-a", "provider-binding-a", "correlation-a", out _)
+            .ShouldBeFalse();
+    }
+
     private static async Task<ProviderRepositoryBindingRequest> BindForgejoAsync(
         IReadOnlyDictionary<string, string> namingMetadata,
         IReadOnlyDictionary<string, string> branchMetadata)
@@ -598,7 +736,8 @@ public sealed class FolderRepositoryBindingGateTests
         return repository;
     }
 
-    private static LayeredFolderAuthorizationService AuthorizationService()
+    private static LayeredFolderAuthorizationService AuthorizationService(
+        RecordingFolderPermissionEvidenceProvider? permissions = null)
         => new(
             new TenantAccessAuthorizer(
                 TenantStore(),
@@ -608,7 +747,7 @@ public sealed class FolderRepositoryBindingGateTests
                     MutationFreshnessBudget = TimeSpan.FromMinutes(5),
                     DiagnosticStalenessBudget = TimeSpan.FromMinutes(5),
                 }),
-            new RecordingFolderPermissionEvidenceProvider(),
+            permissions ?? new RecordingFolderPermissionEvidenceProvider(),
             new RecordingEventStoreAuthorizationValidator(),
             new RecordingDaprPolicyEvidenceProvider(),
             new FixedUtcClock(Now));
@@ -713,12 +852,17 @@ public sealed class FolderRepositoryBindingGateTests
 
     private sealed class RecordingFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider
     {
+        public int Calls { get; private set; }
+
         public Task<FolderPermissionEvidenceResult> GetEvidenceAsync(
             FolderPermissionEvidenceRequest request,
             CancellationToken cancellationToken = default)
-            => Task.FromResult(FolderPermissionEvidenceResult.Allowed(
+        {
+            Calls++;
+            return Task.FromResult(FolderPermissionEvidenceResult.Allowed(
                 "folder-a:7",
                 organizationId: "tenant-a"));
+        }
     }
 
     private sealed class RecordingEventStoreAuthorizationValidator : IEventStoreAuthorizationValidator
@@ -770,5 +914,164 @@ public sealed class FolderRepositoryBindingGateTests
             ProviderCapabilityProfile current,
             ProviderCapabilityProfile candidate)
             => throw new NotSupportedException();
+    }
+
+    private static OrganizationProviderBinding TargetConfiguredBinding()
+        => Binding() with
+        {
+            NamingPolicy = new OrganizationProviderBindingPolicy(
+                "naming-policy-a",
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["external_repository_ref"] = "external-repository-a",
+                    ["repository_owner"] = "owner-a",
+                    ["repository_name"] = "repo-a",
+                    ["repository_visibility"] = "private",
+                }),
+            BranchPolicy = new OrganizationProviderBindingPolicy(
+                "branch-ref-policy-a",
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["default_branch"] = "main",
+                    ["selected_ref"] = "main",
+                    ["require_protected_ref"] = "false",
+                }),
+        };
+
+    private sealed class TargetResolvingBindingGitProvider(
+        IProviderRepositoryTargetResolver targetResolver,
+        int resolveCount) : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public ProviderRepositoryResolvedTarget? LastTarget { get; private set; }
+
+        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public async Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            for (int index = 0; index < resolveCount; index++)
+            {
+                ProviderRepositoryTargetResolutionResult resolved = await targetResolver.ResolveBindingAsync(
+                    new ProviderRepositoryBindingTargetResolutionRequest(
+                        request.ManagedTenantId,
+                        request.OrganizationId,
+                        request.ProviderBindingRef,
+                        request.RepositoryBindingId,
+                        request.ExternalRepositoryRef,
+                        request.ExternalRepositoryRefFingerprint,
+                        request.BranchRefPolicyRef,
+                        request.AuthorizationEvidence.Fingerprint,
+                        request.CorrelationId),
+                    cancellationToken).ConfigureAwait(false);
+                resolved.IsSuccess.ShouldBeTrue();
+                LastTarget = resolved.Target;
+            }
+
+            return await FakeGitProvider.GitHubLike()
+                .ValidateRepositoryBindingAsync(request, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class EndToEndTargetResolvingGitProvider(
+        IProviderRepositoryTargetResolver targetResolver) : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public ProviderRepositoryResolvedTarget? LastTarget { get; private set; }
+
+        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => FakeGitProvider.GitHubLike().DiscoverCapabilitiesAsync(request, cancellationToken);
+
+        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public async Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            ProviderRepositoryTargetResolutionResult resolved = await targetResolver.ResolveBindingAsync(
+                new ProviderRepositoryBindingTargetResolutionRequest(
+                    request.ManagedTenantId,
+                    request.OrganizationId,
+                    request.ProviderBindingRef,
+                    request.RepositoryBindingId,
+                    request.ExternalRepositoryRef,
+                    request.ExternalRepositoryRefFingerprint,
+                    request.BranchRefPolicyRef,
+                    request.AuthorizationEvidence.Fingerprint,
+                    request.CorrelationId),
+                cancellationToken).ConfigureAwait(false);
+            resolved.IsSuccess.ShouldBeTrue();
+            LastTarget = resolved.Target;
+            return await FakeGitProvider.GitHubLike()
+                .ValidateRepositoryBindingAsync(request, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class ThrowingBindingGitProvider : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("Simulated provider validation failure.");
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class AllowingProviderCapabilityAuthorizer(DateTimeOffset now) : IProviderCapabilityAuthorizer
+    {
+        public Task<ProviderCapabilityAuthorizationResult> AuthorizeAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(ProviderCapabilityAuthorizationResult.Allowed(
+                new ProviderAuthorizationEvidenceSnapshot("authz-cap-fresh", now, "fresh")));
     }
 }

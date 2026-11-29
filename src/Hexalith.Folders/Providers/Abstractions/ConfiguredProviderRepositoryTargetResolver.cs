@@ -17,24 +17,33 @@ internal sealed class ConfiguredProviderRepositoryTargetResolver(IProviderReadin
         ProviderRepositoryBindingTargetResolutionRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(request.AuthorizationEvidenceFingerprint)) return Missing();
         OrganizationProviderBinding? binding;
-        try
+        if (!VerifiedProviderBindingScope.TryConsume(
+            reader,
+            request.ManagedTenantId,
+            request.OrganizationId,
+            request.ProviderBindingRef,
+            request.CorrelationId,
+            out binding))
         {
-            binding = await reader.GetAsync(new(request.ManagedTenantId, request.ProviderBindingRef,
-                request.CorrelationId), cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (failure is not OperationCanceledException)
-        {
-            return ProviderRepositoryTargetResolutionResult.Failure(ProviderFailureCategory.ProviderUnavailable,
-                "provider_binding_authority_unavailable");
+            try
+            {
+                binding = await reader.GetAsync(new(request.ManagedTenantId, request.ProviderBindingRef,
+                    request.CorrelationId), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                return ProviderRepositoryTargetResolutionResult.Failure(ProviderFailureCategory.ProviderUnavailable,
+                    "provider_binding_authority_unavailable");
+            }
         }
         if (binding is null || binding.ManagedTenantId != request.ManagedTenantId
             || binding.OrganizationId != request.OrganizationId || binding.ProviderBindingRef != request.ProviderBindingRef
             || binding.ConfiguredStatus != "configured"
             || binding.BranchPolicy.PolicyRef != request.BranchRefPolicyRef
-            || Value(binding.NamingPolicy, "external_repository_ref") != request.ExternalRepositoryRef
-            || string.IsNullOrWhiteSpace(request.AuthorizationEvidenceFingerprint))
+            || Value(binding.NamingPolicy, "external_repository_ref") != request.ExternalRepositoryRef)
             return Missing();
         string? owner = Value(binding.NamingPolicy, "repository_owner");
         string? name = Value(binding.NamingPolicy, "repository_name");

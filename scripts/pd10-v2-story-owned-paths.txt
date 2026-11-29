@@ -1186,6 +1186,7 @@ src/Hexalith.Folders/Queries/ProviderReadiness/ProviderSupportEvidenceQueryResul
 src/Hexalith.Folders/Queries/ProviderReadiness/ProviderSupportEvidenceReadModelRequest.cs
 src/Hexalith.Folders/Queries/ProviderReadiness/ProviderSupportEvidenceReadModelResult.cs
 src/Hexalith.Folders/Queries/ProviderReadiness/ProviderSupportEvidenceReadModelStatus.cs
+src/Hexalith.Folders/Queries/ProviderReadiness/VerifiedProviderBindingScope.cs
 src/shared/AdapterCore/AdapterInvocation.cs
 src/shared/AdapterCore/BearerTransportPolicy.cs
 src/shared/AdapterCore/CredentialSources.cs

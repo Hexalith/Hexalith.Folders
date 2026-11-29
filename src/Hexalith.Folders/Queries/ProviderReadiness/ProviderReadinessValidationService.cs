@@ -243,13 +243,26 @@ public sealed partial class ProviderReadinessValidationService(
             correlationId) with
         { RepositoryTarget = RepositoryTarget(binding, request, tenantAccess, principalId, correlationId) };
 
-        ProviderCapabilityDiscoveryResult discovery = await _discoveryService.DiscoverCapabilitiesAsync(
-            discoveryRequest,
-            cancellationToken).ConfigureAwait(false);
+        ProviderCapabilityDiscoveryResult discovery;
+        if (discoveryRequest.RepositoryTarget is not null)
+        {
+            using (VerifiedProviderBindingScope.Enter(_bindingReader, binding, correlationId))
+            {
+                discovery = await _discoveryService.DiscoverCapabilitiesAsync(
+                    discoveryRequest,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            discovery = await _discoveryService.DiscoverCapabilitiesAsync(
+                discoveryRequest,
+                cancellationToken).ConfigureAwait(false);
+        }
 
         ProviderReadinessValidationResult result = discovery.IsSuccess
             ? MapProfile(discovery.Profile!, request.RequestedCapability, correlationId, tenantAccess.ProjectionWatermark)
-                .WithResolvedBinding(binding)
+                .WithResolvedBinding(binding, _bindingReader)
             : MapFailure(discovery, providerBindingRef, tenantAccess.ProjectionWatermark);
 
         await StoreAsync(

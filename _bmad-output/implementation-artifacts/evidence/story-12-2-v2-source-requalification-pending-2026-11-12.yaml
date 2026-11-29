@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: a70eb363718f716fbb7d82768ed1321f9c69f10a692d67bbc7d2da9db05074f4
-artifact_count: 1752
+candidate_set_sha256: e81d354235dea1da12cfc496f86602db632d5f9ce5a463999fbd7d0ab6d2cce6
+artifact_count: 1753
 artifacts:
   - path: ".github/workflows/ci.yml"
     kind: file
@@ -118,8 +118,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 126202
-    sha256: 7f14d03d34f436c0a5cb1b93409b448a1ba8cb18dcd2713a9775e672c3f1a59c
+    bytes: 126281
+    sha256: 05bc71e24423be72928ab62e0718f0f3f91f3c0a702eb71a94d71b1025e222d5
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -2278,8 +2278,8 @@ artifacts:
     sha256: 8b5a4603974e2b0f4668d7cc84fc6c8e80c7cda662f972102e6424594b6b74be
   - path: "src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs"
     kind: file
-    bytes: 22405
-    sha256: 74f08a572d62dc3902f4dbbb1446748b945f159ef1ca9fee357fa728a2f2f996
+    bytes: 23270
+    sha256: a21572b1521aa62cc0043544235af87de10201bf01e6c3ff54b95081db7168b4
   - path: "src/Hexalith.Folders/Aggregates/Folder/RepositoryBound.cs"
     kind: file
     bytes: 378
@@ -3178,8 +3178,8 @@ artifacts:
     sha256: e5bd8fbdfbcf27dee575477e9955636e07b393585e0b20241e2377e839b8ec00
   - path: "src/Hexalith.Folders/Providers/Abstractions/ConfiguredProviderRepositoryTargetResolver.cs"
     kind: file
-    bytes: 3852
-    sha256: f4c10c6647aecb26a7392f586f8fcd4c121de782aabf3b8aeec3bbde44311c39
+    bytes: 4135
+    sha256: 732fb0fbc1d4502f1e02d943ebad2e6a08747ec276e487e3d097104f395dec01
   - path: "src/Hexalith.Folders/Providers/Abstractions/DefaultProviderCapabilityResolver.cs"
     kind: file
     bytes: 1438
@@ -4730,12 +4730,12 @@ artifacts:
     sha256: 432b704f8922c938b57c52d812306b1f70d036b92cd0704ee7f1246299543839
   - path: "src/Hexalith.Folders/Queries/ProviderReadiness/ProviderReadinessValidationResult.cs"
     kind: file
-    bytes: 1947
-    sha256: b02a9663034eaa2a619ad3cf856a05b24829c4ea419e65e39f44f6e738e87d6d
+    bytes: 3254
+    sha256: 672ede51332f592967c4e7e66ce3aac447d60e82211a049d00a24bd8ecc0c5df
   - path: "src/Hexalith.Folders/Queries/ProviderReadiness/ProviderReadinessValidationService.cs"
     kind: file
-    bytes: 42276
-    sha256: 398e40a5f2f50b09092beed049af4296bec071b7f0754be37b49569860c49e11
+    bytes: 42737
+    sha256: ec97a8de997fed6867cd59834bc143dcd02086167dd2da511b587773d2f67dfb
   - path: "src/Hexalith.Folders/Queries/ProviderReadiness/ProviderSupportEvidenceItem.cs"
     kind: file
     bytes: 187
@@ -4772,6 +4772,10 @@ artifacts:
     kind: file
     bytes: 168
     sha256: 3c77f5cc5af45d27941cc7706e26ba10878261b9c1b1d665a9709800f34e80eb
+  - path: "src/Hexalith.Folders/Queries/ProviderReadiness/VerifiedProviderBindingScope.cs"
+    kind: file
+    bytes: 5729
+    sha256: eaacb7a40af3befc496da7e7b08ca374ff997e63a2321b16e8b3fad62f9f24f3
   - path: "src/shared/AdapterCore/AdapterInvocation.cs"
     kind: file
     bytes: 2067
@@ -6110,8 +6114,8 @@ artifacts:
     sha256: 0edc8758b23b66e1f17efe501cb16ed24e85acc14d3dd64ca32e37f2525b967f
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderRepositoryBindingGateTests.cs"
     kind: file
-    bytes: 38187
-    sha256: 856037dd10a928188b490d6587e8f11c7701cc90f50fe14d43f9a06b35b5a639
+    bytes: 53439
+    sha256: dfcb1d3185832d3f65e22a5e79f1c7bcd5d4b7a9a2381788560b076d4747bd66
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderStateTransitionsTests.cs"
     kind: file
     bytes: 19242
@@ -6770,8 +6774,8 @@ artifacts:
     sha256: 71a06a8d9aa8de98050950587620f2fb35ad0be4a5fee8a4444995ab329570cd
   - path: "tests/Hexalith.Folders.Tests/Queries/ProviderReadiness/DurableProviderBindingTests.cs"
     kind: file
-    bytes: 17592
-    sha256: 4917ccc18520bda2df56047b25a63745ff477ba4f0dd2785c66d647d75ed0787
+    bytes: 41784
+    sha256: 5bd587384dc31734b6d80b23d38222ac6b29290b9d8a56214da857ef354382c2
   - path: "tests/Hexalith.Folders.UI.Tests/AuditTrailPageTests.cs"
     kind: file
     bytes: 32609

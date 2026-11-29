@@ -135,13 +135,24 @@ public sealed class RepositoryBindingService(
             return FolderResult.Rejected(command, MapReadiness(readiness));
         }
 
-        OrganizationProviderBinding? binding = readiness.TryGetResolvedBinding() is { } resolvedBinding
+        OrganizationProviderBinding? binding;
+        IProviderReadinessBindingReader? verifiedScopeReader;
+        if (readiness.TryGetResolvedBinding(out OrganizationProviderBinding? resolvedBinding, out IProviderReadinessBindingReader? resolvedReader)
+            && resolvedBinding is not null
             && string.Equals(resolvedBinding.ManagedTenantId, command.ManagedTenantId, StringComparison.Ordinal)
             && string.Equals(resolvedBinding.ProviderBindingRef, command.ProviderBindingRef, StringComparison.Ordinal)
-            ? resolvedBinding
-            : await _bindingReader.GetAsync(
+            && (resolvedReader is null || ReferenceEquals(resolvedReader, _bindingReader)))
+        {
+            binding = resolvedBinding;
+            verifiedScopeReader = resolvedReader;
+        }
+        else
+        {
+            binding = await _bindingReader.GetAsync(
                 new ProviderReadinessBindingReadRequest(command.ManagedTenantId, command.ProviderBindingRef, command.CorrelationId),
                 cancellationToken).ConfigureAwait(false);
+            verifiedScopeReader = _bindingReader;
+        }
         if (binding is null || !string.Equals(binding.OrganizationId, command.OrganizationId, StringComparison.Ordinal))
         {
             return FolderResult.Rejected(command, FolderResultCode.ProviderReadinessFailed);
@@ -164,30 +175,45 @@ public sealed class RepositoryBindingService(
             return FolderResult.Rejected(command, FolderAuthorizationResultMapper.Map(providerAuthorization.Decision.OutcomeCode));
         }
 
-        ProviderRepositoryBindingResult providerResult = await provider.ValidateRepositoryBindingAsync(
-            new ProviderRepositoryBindingRequest(
-                command.ManagedTenantId,
-                command.OrganizationId,
-                command.ProviderBindingRef,
-                binding.CredentialReferenceId,
-                command.RepositoryBindingId,
-                command.ExternalRepositoryRef,
-                FolderCommandValidator.ExternalRepositoryRefFingerprint(command),
-                command.BranchRefPolicyRef,
-                binding.ProviderKind,
-                binding.ProviderKind,
-                BuildTargetEvidence(binding),
-                CredentialModes(binding),
-                new ProviderAuthorizationEvidenceSnapshot(
-                    SafeHash($"{command.ManagedTenantId}|{command.ProviderBindingRef}|{request.PrincipalId}"),
-                    _timeProvider.GetUtcNow(),
-                    "fresh"),
-                command.CorrelationId,
-                command.IdempotencyKey,
-                new ProviderIdempotencyAdmission(
-                    ProviderIdempotencyDisposition.Execute,
-                    validation.IdempotencyFingerprint!)),
-            cancellationToken).ConfigureAwait(false);
+        ProviderRepositoryBindingRequest providerRequest = new(
+            command.ManagedTenantId,
+            command.OrganizationId,
+            command.ProviderBindingRef,
+            binding.CredentialReferenceId,
+            command.RepositoryBindingId,
+            command.ExternalRepositoryRef,
+            FolderCommandValidator.ExternalRepositoryRefFingerprint(command),
+            command.BranchRefPolicyRef,
+            binding.ProviderKind,
+            binding.ProviderKind,
+            BuildTargetEvidence(binding),
+            CredentialModes(binding),
+            new ProviderAuthorizationEvidenceSnapshot(
+                SafeHash($"{command.ManagedTenantId}|{command.ProviderBindingRef}|{request.PrincipalId}"),
+                _timeProvider.GetUtcNow(),
+                "fresh"),
+            command.CorrelationId,
+            command.IdempotencyKey,
+            new ProviderIdempotencyAdmission(
+                ProviderIdempotencyDisposition.Execute,
+                validation.IdempotencyFingerprint!));
+
+        ProviderRepositoryBindingResult providerResult;
+        if (verifiedScopeReader is not null)
+        {
+            using (VerifiedProviderBindingScope.Enter(verifiedScopeReader, binding, command.CorrelationId))
+            {
+                providerResult = await provider.ValidateRepositoryBindingAsync(
+                    providerRequest,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            providerResult = await provider.ValidateRepositoryBindingAsync(
+                providerRequest,
+                cancellationToken).ConfigureAwait(false);
+        }
 
         IReadOnlyList<IFolderEvent> events = BuildOutcomeEvents(
             command,

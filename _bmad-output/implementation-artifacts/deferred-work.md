@@ -3504,3 +3504,7 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 - C05 reserved actor routing. The generic McpCli head forwards `ProviderBindingRef`, while the Folders intent adapter requires `ProviderBindingActorId.Create(providerBindingRef)` under D2. The callback fixture supplies the derived actor directly. Resolve the existing Story 5.12 E5 handoff before claiming all 13 decorated commands can dispatch.
 - C05 provider family vocabulary. The existing deferred item for this story documents the disjoint contract and domain values. The full review confirmed that the `forgejo` acceptance fixture bypasses the decorated contract's 16-character minimum. Resolve the vocabulary before using C05 as enrollment evidence.
+
+- source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md`
+  summary: Platform-scoped `CommandsController.SubmitCoreAsync` acquires a standalone durable route-catalog lease via `catalogAuthority.AcquireAsync` instead of `AcquireActiveGenerationOrBorrowScopeAsync`.
+  evidence: Pre-existing call at `references/Hexalith.EventStore/src/Hexalith.EventStore/Controllers/CommandsController.cs:158` performs dedicated CAS writes for platform-scoped commands (`CreateTenant`/`UpdateTenant`) outside this Story 12.2 Folders tenant-command continuation diff.
