@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: e81d354235dea1da12cfc496f86602db632d5f9ce5a463999fbd7d0ab6d2cce6
+candidate_set_sha256: 4fe0c59b8dcc01d3ff013e050623077e159a33c9ca58b4504c29cb03abc0a17c
 artifact_count: 1753
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -1442,8 +1442,8 @@ artifacts:
     sha256: 4989e920dfdb56a3deec48fb4d43f7f15fac674641795fbb493bb9bf442898e2
   - path: "src/Hexalith.Folders.Server/FoldersServerModule.cs"
     kind: file
-    bytes: 6874
-    sha256: 6ef0da9dfff873544758efcff50efbe46715e3b2b21aba1fa5894206945cd048
+    bytes: 7369
+    sha256: 03374ec0845cb3097f882eaa390a81d3c0b674b9d991d7c7d37277a839f50259
   - path: "src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs"
     kind: file
     bytes: 16777
@@ -2870,8 +2870,8 @@ artifacts:
     sha256: d5ee114e2b84a2e1db925e611d51f9b33540f8864a76496edfd55078359ce5f3
   - path: "src/Hexalith.Folders/Hexalith.Folders.csproj"
     kind: file
-    bytes: 1487
-    sha256: 801da45256fc82fffc749050e5056fd717c9618a8d482cedcb51e5a4324ff26f
+    bytes: 2453
+    sha256: 8f3689483502e7eb7cdbdb6dc40cf728ca30cd6ac64b4337207983abdfaad8a8
   - path: "src/Hexalith.Folders/Observability/FolderAuditObservation.cs"
     kind: file
     bytes: 1905
@@ -3170,8 +3170,8 @@ artifacts:
     sha256: f5fbe2644176f5fb81a411989e8634a418882df9ded50ce074f31f576e390aab
   - path: "src/Hexalith.Folders/Projections/TenantAccess/TenantAccessConcurrencyException.cs"
     kind: file
-    bytes: 904
-    sha256: a6d01ed103433afa7ed82585d21182b4d82cd452af735e6259464786cfb43fd8
+    bytes: 1674
+    sha256: c59a65f095a7e7f09eee5dfe809e2bd7e45eaf2ebd8576bb4ea44621c52d9144
   - path: "src/Hexalith.Folders/Projections/TenantAccess/TenantAccessTransientPersistenceException.cs"
     kind: file
     bytes: 420

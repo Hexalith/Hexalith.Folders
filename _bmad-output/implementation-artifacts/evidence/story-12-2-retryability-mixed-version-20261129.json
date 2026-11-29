@@ -1,0 +1,267 @@
+{
+  "schema_version": "1.0.0",
+  "story": "12.2",
+  "phase": "eventstore-5.7-tenant-event-retryability-mixed-version-compatibility-and-child-spec-reconciliation",
+  "generated_utc": "2026-11-29T07:41:30Z",
+  "status": "in-progress",
+  "configuration": "Debug, source project references (plus Release/NuGet compatibility verification for Hexalith.Folders.Workers)",
+  "eventstore_catalog_build_version": "5.7.0",
+  "version_suffix": "story12-2-qualification",
+  "revisions": {
+    "folders_head": "cc0b303953fc2cc2928d24658f98112c01bd2968",
+    "eventstore_head": "e305c56d2e77f535e53002e3c81468e01b630463",
+    "platform_gitlink": "2fb644bf583e341037d75900efb487e17e981810",
+    "working_trees_uncommitted": true
+  },
+  "changed_files": {
+    "eventstore": [
+      "references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Subscriptions/IEventStoreNoEffectDeliveryException.cs",
+      "references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Subscriptions/EventStoreDomainEventProcessor.cs",
+      "references/Hexalith.EventStore/tests/Hexalith.EventStore.Client.Tests/Subscriptions/EventStoreDomainEventProcessorTests.cs",
+      "references/Hexalith.EventStore/src/Hexalith.EventStore.ServiceDefaults/Routing/RouteCatalogHostOptions.cs",
+      "references/Hexalith.EventStore/src/Hexalith.EventStore.ServiceDefaults/Routing/RouteCatalogAuthority.cs",
+      "references/Hexalith.EventStore/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogMixedVersionWriterTests.cs"
+    ],
+    "folders": [
+      "src/Hexalith.Folders/Hexalith.Folders.csproj",
+      "src/Hexalith.Folders/Projections/TenantAccess/TenantAccessConcurrencyException.cs",
+      "src/Hexalith.Folders.Server/FoldersServerModule.cs",
+      "src/Hexalith.Folders.Workers/FoldersWorkersModule.cs",
+      "tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj",
+      "tests/Hexalith.Folders.Workers.Tests/WorkersTenantEventTests.cs",
+      "_bmad-output/implementation-artifacts/spec-12-2-external-workload-authority.md",
+      "_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md",
+      "_bmad-output/implementation-artifacts/sprint-status.yaml",
+      "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml",
+      "_bmad-output/implementation-artifacts/evidence/story-12-2-retryability-mixed-version-20261129.json"
+    ]
+  },
+  "invariants": {
+    "parent_frozen_sha256": "ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f",
+    "parent_frozen_unchanged": true,
+    "child_frozen_sha256": "a31c07d7cb62a688a0ab1e0999a790800f5f9213588663215763230b5adecb03",
+    "child_frozen_unchanged": true,
+    "child_spec_status": "done",
+    "protected_bodies": {
+      "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": "d29afa3ca0649744e84413c37bfbb41c9de0bd106160c900cb2a8c8e970c1b82",
+      "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": "f5e8767ad02d57441dc3c46f1366e72eb77853fc9c6c0371555a73e1efd1babc",
+      "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": "2ae3113138f54e35fa0137e72eabc0dd26f486159f418273a0b24b6e8687258d"
+    },
+    "protected_bodies_unchanged": true,
+    "pd10_immutable_dated_sha256": "6289c143af409f72e53aff555310d37faa25da0bb852488fe9a2f5ab7196a286",
+    "pd10_immutable_prior_sha256": "08ea78bcbcffa422632fd7d944b745a1d1a65c93120c80be8cc2c793e83b0c70",
+    "pd10_mutable_pending_path": "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml",
+    "pd10_mutable_pending_sha256": "562fab9cb2fc89d2f347e3fcafabd3bffbc541d49a755248dfec0e0f01111f45",
+    "pd10_mutable_pending_candidate_set_sha256": "4fe0c59b8dcc01d3ff013e050623077e159a33c9ca58b4504c29cb03abc0a17c",
+    "pd10_mutable_pending_artifact_count": 1753,
+    "public_v2_exposure": "disabled",
+    "package_pins_changed": false,
+    "gitlinks_changed": false
+  },
+  "builds": [
+    {
+      "name": "folders_solution_debug_source",
+      "command": "dotnet build Hexalith.Folders.slnx -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false",
+      "exit_code": 0,
+      "warnings": 1,
+      "errors": 0,
+      "notes": "Single warning is pre-existing CS0618 in references/Hexalith.Tenants/src/Hexalith.Tenants.Aspire/HexalithTenantsServerExtensions.cs(64,16)."
+    },
+    {
+      "name": "eventstore_client_tests_debug_source",
+      "command": "dotnet build references/Hexalith.EventStore/tests/Hexalith.EventStore.Client.Tests/Hexalith.EventStore.Client.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false",
+      "exit_code": 0,
+      "warnings": 0,
+      "errors": 0
+    },
+    {
+      "name": "eventstore_contracts_tests_debug_source",
+      "command": "dotnet build references/Hexalith.EventStore/tests/Hexalith.EventStore.Contracts.Tests/Hexalith.EventStore.Contracts.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false",
+      "exit_code": 0,
+      "warnings": 0,
+      "errors": 0
+    },
+    {
+      "name": "eventstore_server_tests_debug_source",
+      "command": "dotnet build references/Hexalith.EventStore/tests/Hexalith.EventStore.Server.Tests/Hexalith.EventStore.Server.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false",
+      "exit_code": 0,
+      "warnings": 0,
+      "errors": 0
+    },
+    {
+      "name": "folders_workers_release_package",
+      "command": "dotnet build src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false",
+      "exit_code": 0,
+      "warnings": 0,
+      "errors": 0,
+      "notes": "Verified #if HEXALITH_EVENTSTORE_NO_EFFECT_EXCEPTION compiles cleanly against pinned NuGet Hexalith.EventStore.Client 5.6.0; Debug/source restore and --no-restore build re-verified immediately afterward (0 warnings, 0 errors)."
+    }
+  ],
+  "tests": [
+    {
+      "suite": "Hexalith.EventStore.Client.Tests (Subscriptions)",
+      "command": "dotnet references/Hexalith.EventStore/tests/Hexalith.EventStore.Client.Tests/bin/Debug/net11.0/Hexalith.EventStore.Client.Tests.dll -namespace Hexalith.EventStore.Client.Tests.Subscriptions -noLogo",
+      "total": 90,
+      "passed": 90,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "duration_seconds": 0.297
+    },
+    {
+      "suite": "Hexalith.EventStore.Server.Tests (Routing: MixedVersion, ActiveGeneration, Sm4, LeaseBorrowing, HeldMetadata)",
+      "command": "dotnet references/Hexalith.EventStore/tests/Hexalith.EventStore.Server.Tests/bin/Debug/net11.0/Hexalith.EventStore.Server.Tests.dll -class Hexalith.EventStore.Server.Tests.Routing.RouteCatalogMixedVersionWriterTests -class Hexalith.EventStore.Server.Tests.Routing.RouteCatalogActiveGenerationLeaseTests -class Hexalith.EventStore.Server.Tests.Routing.Sm4RouteCatalogOptimizationTests -class Hexalith.EventStore.Server.Tests.Routing.RouteCatalogLeaseBorrowingAndDefaultReuseTests -class Hexalith.EventStore.Server.Tests.Routing.HeldMetadataDispatchTests -noLogo",
+      "total": 114,
+      "passed": 114,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "duration_seconds": 16.821
+    },
+    {
+      "suite": "Hexalith.EventStore.Contracts.Tests (Routing)",
+      "command": "dotnet references/Hexalith.EventStore/tests/Hexalith.EventStore.Contracts.Tests/bin/Debug/net11.0/Hexalith.EventStore.Contracts.Tests.dll -namespace Hexalith.EventStore.Contracts.Tests.Routing -noLogo",
+      "total": 234,
+      "passed": 234,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "duration_seconds": 0.299
+    },
+    {
+      "suite": "Hexalith.Folders.Workers.Tests (full)",
+      "command": "dotnet tests/Hexalith.Folders.Workers.Tests/bin/Debug/net11.0/Hexalith.Folders.Workers.Tests.dll -noLogo",
+      "total": 204,
+      "passed": 204,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "duration_seconds": 6.977,
+      "notes": "Resolves both previously failing ExhaustedConditionalWritesFailTheCallbackAndKeepTheSameRevocationRetryable(false|true) cases in Debug/source mode against EventStore 5.7+."
+    },
+    {
+      "suite": "Hexalith.Folders.Tests (full — includes TenantAccess, OperationalStatus, and all 5 frozen matrix rows)",
+      "command": "dotnet tests/Hexalith.Folders.Tests/bin/Debug/net11.0/Hexalith.Folders.Tests.dll -noLogo",
+      "total": 2632,
+      "passed": 2630,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 2,
+      "not_run": 0,
+      "duration_seconds": 91.935,
+      "notes": "The 2 skips are pre-existing optional operator-lane Domain skips."
+    },
+    {
+      "suite": "Hexalith.Folders.Server.Tests (full — includes tenant, operational, and security)",
+      "command": "dotnet tests/Hexalith.Folders.Server.Tests/bin/Debug/net11.0/Hexalith.Folders.Server.Tests.dll -noLogo",
+      "total": 1626,
+      "passed": 1615,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "not_run": 11,
+      "duration_seconds": 243.535,
+      "notes": "The 11 Not Run entries are the explicit real-issuer lane tests excluded from default execution."
+    },
+    {
+      "suite": "Hexalith.Folders.Contracts.Tests (PD10 conformance)",
+      "command": "dotnet tests/Hexalith.Folders.Contracts.Tests/bin/Debug/net11.0/Hexalith.Folders.Contracts.Tests.dll -class '*Pd10*' -noLogo",
+      "total": 46,
+      "passed": 46,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "duration_seconds": 8.721,
+      "notes": "Passed after regenerating only the mutable pending PD10 manifest (1,753 artifacts) via scripts/generate-pd10-v2-conformance-set.py."
+    }
+  ],
+  "step4_review": {
+    "layers": [
+      "blind-hunter",
+      "edge-case-hunter",
+      "verification-gap"
+    ],
+    "total_findings": 13,
+    "intent_gap": 0,
+    "bad_spec": 0,
+    "defer": 0,
+    "rejected_false": 2,
+    "patch_root_groups": 7,
+    "post_patch_tests": [
+      {
+        "suite": "Hexalith.EventStore.Client.Tests (Subscriptions)",
+        "total": 94,
+        "passed": 94,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 0.33
+      },
+      {
+        "suite": "Hexalith.EventStore.Server.Tests (Routing focused)",
+        "total": 120,
+        "passed": 120,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 16.955
+      },
+      {
+        "suite": "Hexalith.EventStore.Contracts.Tests (Routing)",
+        "total": 234,
+        "passed": 234,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 0.326
+      },
+      {
+        "suite": "Hexalith.Folders.Workers.Tests (full)",
+        "total": 206,
+        "passed": 206,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 7.209
+      },
+      {
+        "suite": "Hexalith.Folders.Tests (OperationalStatus + TenantAccess)",
+        "total": 194,
+        "passed": 194,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 93.691
+      },
+      {
+        "suite": "Hexalith.Folders.Server.Tests (focused endpoint/handler/composition/tenant-store)",
+        "total": 60,
+        "passed": 60,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 65.085
+      },
+      {
+        "suite": "Hexalith.Folders.Contracts.Tests (PD10)",
+        "total": 46,
+        "passed": 46,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 9.035
+      }
+    ]
+  },
+  "remaining_open_gates": [
+    "EventStore 5.7.2+ NuGet package publication and centrally pinned consumption",
+    "Staging and deployed-consumer evidence (including persistent owner enrollment under Platform Story 10.1)",
+    "PD10 / A6b governance approval",
+    "Independent whole-story review and acceptance"
+  ]
+}

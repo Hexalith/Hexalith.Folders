@@ -1,0 +1,82 @@
+{
+  "story": "12.2",
+  "date": "2026-11-29",
+  "generated_utc": "2026-11-29T06:27:57.957686+00:00",
+  "dependency": "EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY",
+  "folders_commit": "cc0b303953fc2cc2928d24658f98112c01bd2968",
+  "folders_eventstore_gitlink": "e305c56d2e77f535e53002e3c81468e01b630463",
+  "folders_platform_gitlink": "2fb644bf583e341037d75900efb487e17e981810",
+  "platform_tree": "e8b8bdd6cb9a3313c9eb228392ccbd48f1c47105",
+  "source_qualification": {
+    "receipt": "story-12-2-current-pins-20261129.json",
+    "root_gitlinks_verified": 13,
+    "strict_passes": {
+      "operational_status_durability_initial_high_load": 1,
+      "folder_durability": 1,
+      "original_primary_bounded_history": 1,
+      "operational_status_durability_quiet_load": 1
+    },
+    "sm4_quiet_load_passed": {
+      "command_acknowledgement_p95_ms": 499.52,
+      "status_read_p95_ms": 149.02,
+      "workers_operational_delivery_p95_ms": 931.688
+    },
+    "runtime_assembly_matches_phase1_three_strict": 1308,
+    "runtime_assembly_matches_all_four_strict": 1900,
+    "stable_producer_copies": 236,
+    "stable_source_asset_graphs": 16,
+    "owned_cleanup_remainders": 0
+  },
+  "supplemental_platform_controls": {
+    "inputs": "Standalone Platform 2fb644bf checkout with Debug source references to disposable sibling checkouts at the Folders cc0b3039 root gitlinks. The unchanged qualified provider JAR was reused (Java/pom unchanged between 3848af49 and 2fb644bf). The launcher and verification scripts matched the pinned Platform 2fb644bf source.",
+    "provider_jar_sha256": "83009556552b986cfcb9b6f4c4515a6551af6e338a7fc761f423d59819cc1a08",
+    "build_exit_code": 0,
+    "build_warnings": 10,
+    "build_errors": 0,
+    "composition_assembly_sha256": "b09ed707d5a8a923a3fac449bd94e5905737e9a26d5e72716fec0c1006fb4931",
+    "test_assembly_sha256": "d8d294fe0e7027a71ebb9aecc9ea8d6e620759937efb943c96b54dabd60dc9f5",
+    "focused_classes": {
+      "classes": [
+        "PlatformWorkloadEnrollmentTests",
+        "PlatformRunOwnedWorkloadEnrollmentTests"
+      ],
+      "passed": 48,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "explicit_selected_separately": 1
+    },
+    "live_command": "NO_COLOR=1 TERM=dumb /usr/bin/python3 -B verify_component.py --run-owned --platform-assembly <Debug Platform Composition test DLL>",
+    "live_exit_code": 0,
+    "unchanged_consumer_and_fresh_host": {
+      "passed": 1,
+      "provisioned": true,
+      "resources": 8,
+      "workloads": 6,
+      "remaining_owned_containers": 0,
+      "remaining_owned_temporary_paths": 0
+    },
+    "bridge_cancellation": {
+      "passed": 1,
+      "request_published": true,
+      "cancellation_observed": true,
+      "release_published": true,
+      "child_alive_after_cleanup": true,
+      "remaining_owned_containers": 0,
+      "remaining_owned_temporary_paths": 0
+    },
+    "tracked_platform_checkout_clean_after_run": true,
+    "disposable_workspace_removed": true,
+    "private_logs_directory": ".artifacts/story-12-2-current-pins-20261129/",
+    "private_receipt_sha256": {
+      "platform-checkouts.txt": "166c8da69374070d3181eb27c68db0f1f67a37ee379781cca59f70a2714c4a0e",
+      "platform-build-private.log": "df39739e04289e4e4645748a179fbb1f08f8139b275ffdfc401b28ff2718445e",
+      "platform-enrollment-private.xml": "62c5da435eec01ffec9a9618376a4cf751f7da347345e417f21be9050b2cd2b7",
+      "platform-live-private.log": "27b69ce0346e7ada977d4679b61a0e369228376ef81a1882fc3fa67f0a3230ff"
+    }
+  },
+  "platform_owner_decision": "accepted",
+  "platform_owner_accepted_date": "2026-11-29",
+  "platform_owner_accepted_by": "Jerome (explicit 'accept' reply)",
+  "story_status": "in-progress"
+}

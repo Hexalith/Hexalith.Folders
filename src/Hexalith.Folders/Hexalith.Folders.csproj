@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
+    <_HexalithEventStoreCoreVersion Condition="'$(HexalithEventStoreVersion)' != ''">$([System.String]::Copy('$(HexalithEventStoreVersion)').Split('-')[0].Split('+')[0])</_HexalithEventStoreCoreVersion>
+    <_HexalithEventStoreHasNoEffectException Condition="'$(HexalithEventStoreFromSource)' == 'true'">true</_HexalithEventStoreHasNoEffectException>
+    <_HexalithEventStoreHasNoEffectException Condition="'$(_HexalithEventStoreHasNoEffectException)' != 'true' and '$(_HexalithEventStoreCoreVersion)' != '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_HexalithEventStoreCoreVersion)', '^\d+\.\d+(\.\d+)?(\.\d+)?$')) and $([System.Version]::Parse('$(_HexalithEventStoreCoreVersion)').CompareTo($([System.Version]::Parse('5.7.2')))) &gt;= 0">true</_HexalithEventStoreHasNoEffectException>
+    <DefineConstants Condition="'$(_HexalithEventStoreHasNoEffectException)' == 'true'">$(DefineConstants);HEXALITH_EVENTSTORE_NO_EFFECT_EXCEPTION</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Hexalith.Folders.Tests" />

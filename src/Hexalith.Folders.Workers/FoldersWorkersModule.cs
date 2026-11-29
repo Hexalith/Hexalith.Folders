@@ -53,6 +53,7 @@ public static partial class FoldersWorkersModule
         // AddFoldersTenantAccess already binds and validate-on-start's FoldersTenantEventOptions; do not rebind here.
         services.AddFoldersTenantAccess();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EventStoreDomainEventsOptions>, FoldersTenantEventSubscriptionOptionsValidator>());
+        services.AddFoldersTenantEventProjection();
         services.AddHexalithTenants(options =>
         {
             options.PubSubName = TenantEventsPubSubName;
@@ -63,7 +64,6 @@ public static partial class FoldersWorkersModule
             .Configure<IConfiguration>((options, configuration) =>
                 options.PubSubName = SubscriptionPubSubName(configuration))
             .ValidateOnStart();
-        services.AddFoldersTenantEventProjection();
         services.AddFoldersRepositoryProvisioningWorkers();
 
         return services;
@@ -276,16 +276,52 @@ public static partial class FoldersWorkersModule
     private static IServiceCollection AddFoldersTenantEventProjection(this IServiceCollection services)
     {
         services.TryAddSingleton<FoldersTenantEventHandler>();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<TenantCreated>, FoldersTenantEventHandler>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<TenantUpdated>, FoldersTenantEventHandler>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<TenantDisabled>, FoldersTenantEventHandler>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<TenantEnabled>, FoldersTenantEventHandler>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<UserAddedToTenant>, FoldersTenantEventHandler>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<UserRemovedFromTenant>, FoldersTenantEventHandler>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<UserRoleChanged>, FoldersTenantEventHandler>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<TenantConfigurationSet>, FoldersTenantEventHandler>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventStoreDomainEventHandler<TenantConfigurationRemoved>, FoldersTenantEventHandler>());
+        RegisterFirstTenantEventHandler<TenantCreated>(services);
+        RegisterFirstTenantEventHandler<TenantUpdated>(services);
+        RegisterFirstTenantEventHandler<TenantDisabled>(services);
+        RegisterFirstTenantEventHandler<TenantEnabled>(services);
+        RegisterFirstTenantEventHandler<UserAddedToTenant>(services);
+        RegisterFirstTenantEventHandler<UserRemovedFromTenant>(services);
+        RegisterFirstTenantEventHandler<UserRoleChanged>(services);
+        RegisterFirstTenantEventHandler<TenantConfigurationSet>(services);
+        RegisterFirstTenantEventHandler<TenantConfigurationRemoved>(services);
         return services;
+    }
+
+    private static void RegisterFirstTenantEventHandler<TEvent>(IServiceCollection services)
+        where TEvent : Hexalith.EventStore.Contracts.Events.IEventPayload
+    {
+        Type serviceType = typeof(IEventStoreDomainEventHandler<TEvent>);
+        Type implementationType = typeof(FoldersTenantEventHandler);
+        int firstServiceIndex = -1;
+        for (int index = 0; index < services.Count; index++)
+        {
+            ServiceDescriptor descriptor = services[index];
+            if (descriptor.ServiceType != serviceType)
+            {
+                continue;
+            }
+
+            if (firstServiceIndex < 0)
+            {
+                firstServiceIndex = index;
+            }
+
+            if (descriptor.ImplementationType == implementationType)
+            {
+                return;
+            }
+        }
+
+        ServiceDescriptor foldersDescriptor = ServiceDescriptor.Singleton(serviceType, implementationType);
+        if (firstServiceIndex >= 0)
+        {
+            services.Insert(firstServiceIndex, foldersDescriptor);
+        }
+        else
+        {
+            services.Add(foldersDescriptor);
+        }
     }
 
     /// <summary>Resolves the inbound component; validation limits the shared fallback to Development.</summary>

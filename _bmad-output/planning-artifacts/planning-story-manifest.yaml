@@ -1483,14 +1483,17 @@ external_nodes:
     - Platform Story 2.12 — Provision a run-owned workload-binding authority for disposable test environments (requested by
       sprint-change-proposal-2026-11-13)
     release_identifier: hexalith-platform-run-owned-workload-authority-v1
-    observed_repository_commit: 3848af49f9afc91b174b4c716751fe49cb15dbba
-    release_version_or_commit: 3848af49f9afc91b174b4c716751fe49cb15dbba
+    observed_repository_commit: 2fb644bf583e341037d75900efb487e17e981810
+    release_version_or_commit: 2fb644bf583e341037d75900efb487e17e981810
     evidence_paths:
       platform_story: references/Hexalith.Platform/_bmad-output/implementation-artifacts/spec-2-12-provision-a-run-owned-workload-binding-authority.md
       historical_folders_qualification: _bmad-output/implementation-artifacts/spec-12-2-historical-source-authority.md
-      folders_qualification: _bmad-output/implementation-artifacts/evidence/story-12-2-current-source-qualification-20261126.json
-      platform_live_controls: _bmad-output/implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261126.json
-      acceptance_request: _bmad-output/implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-26.md
+      previous_folders_qualification: _bmad-output/implementation-artifacts/evidence/story-12-2-current-source-qualification-20261126.json
+      previous_platform_live_controls: _bmad-output/implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261126.json
+      previous_acceptance_request: _bmad-output/implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-26.md
+      folders_qualification: _bmad-output/implementation-artifacts/evidence/story-12-2-current-pins-20261129.json
+      platform_live_controls: _bmad-output/implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261129.json
+      acceptance_request: _bmad-output/implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-29.md
       acceptance_record: _bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md
       enrollment_runbook: references/Hexalith.Platform/docs/security/workload-binding-enrollment.md
       source_story_authority: references/Hexalith.Platform/_bmad-output/planning-artifacts/epics.md
@@ -1503,10 +1506,13 @@ external_nodes:
     - The exact Platform commit that Folders pins as its references/Hexalith.Platform gitlink.
     acceptance_status: accepted
     acceptance_reason: >-
-      On 2026-11-26 Jerome explicitly replied “accept” to the approval request for disposable source qualification on
-      Folders a2f4dbcfe5c6a98e698e8fc5b1036e2f6d86b88a and its Platform gitlink
-      3848af49f9afc91b174b4c716751fe49cb15dbba. The receipts verify live enrollment, Platform fresh-host adoption and
-      cancellation, all three strict durability passes, runtime assembly bindings and observed cleanup.
+      On 2026-11-29 Jerome explicitly replied “accept” to the approval request for disposable source qualification on
+      Folders cc0b303953fc2cc2928d24658f98112c01bd2968, EventStore e305c56d2e77f535e53002e3c81468e01b630463, and its
+      Platform gitlink 2fb644bf583e341037d75900efb487e17e981810 (superseding the earlier 2026-11-26 acceptance on
+      a2f4dbcfe5c6a98e698e8fc5b1036e2f6d86b88a / 3848af49f9afc91b174b4c716751fe49cb15dbba). The receipts verify live
+      enrollment and issuer controls, standalone Platform fresh-host adoption and bridge cancellation, all three strict
+      durability passes plus quiet-load SM4 budget passes, 1,900 runtime assembly bindings, and zero owned cleanup
+      remainders.
     placeholder_acceptance_forbidden: true
     decision_status: accepted
     execution_authorization_status: external-owner-controlled

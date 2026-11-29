@@ -11,6 +11,7 @@ using Hexalith.Folders.Server;
 using Hexalith.Folders.Workers;
 using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Client.Subscriptions;
+using Hexalith.Tenants.Client.Registration;
 using Hexalith.Tenants.Contracts.Enums;
 using Hexalith.Tenants.Contracts.Events;
 
@@ -355,6 +356,71 @@ public sealed class WorkersTenantEventTests
     }
 
     [Fact]
+    public void TenantAccessConcurrencyExceptionMatchesNoEffectDeliveryContract()
+    {
+#if HEXALITH_EVENTSTORE_NO_EFFECT_EXCEPTION
+        typeof(IEventStoreNoEffectDeliveryException).IsAssignableFrom(typeof(TenantAccessConcurrencyException)).ShouldBeTrue();
+        typeof(IEventStoreNoEffectDeliveryException).IsAssignableFrom(typeof(TenantAccessTransientPersistenceException)).ShouldBeFalse();
+#else
+        typeof(TenantAccessConcurrencyException).BaseType.ShouldBe(typeof(Exception));
+#endif
+    }
+
+    [Fact]
+    public async Task PreRegisteredHexalithTenantsStillOrdersFoldersHandlerFirstAndKeepsRevocationRetryable()
+    {
+        const int attempts = 3;
+        const string key = "projection:folders:tenant-access:tenant-a";
+        CancellationToken token = TestContext.Current.CancellationToken;
+        WorkerRouteReadModelStore writes = new();
+        WorkerTestHost host = await StartWorkerHostAsync(writes, registerTenantsFirst: true).ConfigureAwait(true);
+        await using var lifetime = host.ConfigureAwait(true);
+
+        // Verify FoldersTenantEventHandler is ordered first in both Workers (live host) and Server when AddHexalithTenants ran earlier.
+        host.App.Services.GetServices<IEventStoreDomainEventHandler<UserRemovedFromTenant>>()
+            .First().ShouldBeOfType<WorkerTenantEventHandler>();
+        ServiceCollection serverServices = CreateServiceCollection();
+        serverServices.AddHexalithTenants(options =>
+        {
+            options.PubSubName = FoldersServerModule.TenantEventsPubSubName;
+            options.TopicName = FoldersServerModule.TenantEventsTopicName;
+            options.SubscriptionRoute = FoldersServerModule.TenantEventsRoute;
+        });
+        serverServices.AddFoldersServer();
+        using ServiceProvider serverProvider = serverServices.BuildServiceProvider();
+        serverProvider.GetServices<IEventStoreDomainEventHandler<UserRemovedFromTenant>>()
+            .First().ShouldBeOfType<ServerTenantEventHandler>();
+
+        var revocation = Envelope("01J00000000000000000001099", 3, new UserRemovedFromTenant("tenant-a", "user-a"));
+        await DeliverAsync(Envelope("01J00000000000000000001097", 1, new TenantCreated("tenant-a", "Tenant A", null, Now)), HttpStatusCode.OK);
+        await DeliverAsync(Envelope("01J00000000000000000001098", 2, new UserAddedToTenant("tenant-a", "user-a", TenantRole.TenantOwner)), HttpStatusCode.OK);
+        var initial = await writes.GetAsync<FolderTenantAccessProjection>("statestore", key, token);
+        initial.Value.ShouldNotBeNull().Watermark.ShouldBe(2);
+
+        writes.ForcedWriteConflicts = attempts;
+        await DeliverAsync(revocation, HttpStatusCode.InternalServerError);
+        writes.ForcedWriteConflicts.ShouldBe(0);
+        var unchanged = await writes.GetAsync<FolderTenantAccessProjection>("statestore", key, token);
+        unchanged.ETag.ShouldBe(initial.ETag);
+        unchanged.Value.ShouldNotBeNull().Principals.ShouldContainKey("user-a");
+        unchanged.Value.ProcessedMessages.ShouldNotContainKey(revocation.MessageId);
+
+        await DeliverAsync(revocation, HttpStatusCode.OK);
+        var applied = await writes.GetAsync<FolderTenantAccessProjection>("statestore", key, token);
+        applied.ETag.ShouldNotBe(initial.ETag);
+        applied.Value.ShouldNotBeNull().Watermark.ShouldBe(3);
+        applied.Value.ProcessedMessages.ShouldContainKey(revocation.MessageId);
+        applied.Value.Principals.ShouldNotContainKey("user-a");
+
+        async Task DeliverAsync(EventStoreDomainEventEnvelope envelope, HttpStatusCode expected)
+        {
+            using HttpResponseMessage response = await host.Client.PostAsJsonAsync(FoldersWorkersModule.TenantEventsRoute,
+                envelope, token).ConfigureAwait(false);
+            response.StatusCode.ShouldBe(expected);
+        }
+    }
+
+    [Fact]
     public async Task TenantSubscriptionEndpointShouldRejectInvalidPayloadWithoutMutatingProjectionOrEchoingPayload()
     {
         WorkerTestHost host = await StartWorkerHostAsync().ConfigureAwait(true);
@@ -477,7 +543,7 @@ public sealed class WorkersTenantEventTests
             "json",
             JsonSerializer.SerializeToUtf8Bytes(@event));
 
-    private static async Task<WorkerTestHost> StartWorkerHostAsync(IReadModelStore? readModels = null)
+    private static async Task<WorkerTestHost> StartWorkerHostAsync(IReadModelStore? readModels = null, bool registerTenantsFirst = false)
     {
         IFolderTenantAccessProjectionStore store = readModels is null
             ? new InMemoryFolderTenantAccessProjectionStore()
@@ -489,6 +555,16 @@ public sealed class WorkersTenantEventTests
         builder.Configuration["urls"] = "http://127.0.0.1:0";
         builder.Configuration[Hexalith.EventStore.ServiceDefaults.Authentication.DaprAppChannelToken.ConfigurationKey]
             = "test-sidecar-token";
+        if (registerTenantsFirst)
+        {
+            builder.Services.AddHexalithTenants(options =>
+            {
+                options.PubSubName = FoldersWorkersModule.TenantEventsPubSubName;
+                options.TopicName = FoldersWorkersModule.TenantEventsTopicName;
+                options.SubscriptionRoute = FoldersWorkersModule.TenantEventsRoute;
+            });
+        }
+
         builder.Services.AddFoldersTenantEventWorkers();
         builder.Services.RemoveAll<IUtcClock>();
         builder.Services.AddSingleton<IUtcClock>(new FixedUtcClock(Now.AddMinutes(1)));

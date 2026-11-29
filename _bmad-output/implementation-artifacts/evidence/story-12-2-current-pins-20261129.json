@@ -1,0 +1,637 @@
+{
+  "story": "12.2",
+  "generated_utc": "2026-11-29T06:27:57.941828+00:00",
+  "status": "in-progress",
+  "configuration": "Debug, source project references",
+  "eventstore_catalog_build_version": "5.7.0",
+  "revisions": {
+    ".": "cc0b303953fc2cc2928d24658f98112c01bd2968",
+    "references/Hexalith.AI.Tools": "f4c12476ace1c4f10b423c9ac9181882c9f47c3c",
+    "references/Hexalith.Builds": "388e2f73887dbac852fac21cd7f917ef38726eab",
+    "references/Hexalith.CiCd": "307c641e7e5d3b9ebe775d57b3c507fdbab589f9",
+    "references/Hexalith.Commons": "881ab57961de99ee129dd03a61d4a53d537af59d",
+    "references/Hexalith.EventStore": "e305c56d2e77f535e53002e3c81468e01b630463",
+    "references/Hexalith.FrontComposer": "782e40e036d742b16579c876594395d3afdedb1e",
+    "references/Hexalith.McpCli": "2c92bc4261a55da461b2b929bb6920a8511ab562",
+    "references/Hexalith.Memories": "b7d4ff9861b9f38438ac82732cfbee7ff0fffb4a",
+    "references/Hexalith.Parties": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+    "references/Hexalith.Platform": "2fb644bf583e341037d75900efb487e17e981810",
+    "references/Hexalith.PolymorphicSerializations": "693237318be0c52e22fd5c77569b195327495b9a",
+    "references/Hexalith.Projects": "aacb60f028548f768db15c6821cdd80a5ae8e588",
+    "references/Hexalith.Tenants": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+  },
+  "trees": {
+    ".": "ba7aee3578ae825a01d6491899cf5b2e3d76ffbf",
+    "references/Hexalith.AI.Tools": "422a16490ec90ab38fa703705b90af6a89e4236c",
+    "references/Hexalith.Builds": "ec1b48a64526bc89ac011aad2927dae02b434ed1",
+    "references/Hexalith.CiCd": "766aee21d42784893c4d469d311a1fb74e8f68da",
+    "references/Hexalith.Commons": "356d0091165739cfb2f319e986ed3295db2e6911",
+    "references/Hexalith.EventStore": "050eee9ca069e5ad486e672a4c133b612e64540a",
+    "references/Hexalith.FrontComposer": "f790b2e8883a2a8d07abf5e7705bc22b159455f7",
+    "references/Hexalith.McpCli": "2e862344016b29445e0fece1af8d45d903f99564",
+    "references/Hexalith.Memories": "bc30422d89a120ceaa5ff14e7c6039af914ef243",
+    "references/Hexalith.Parties": "bb1e562722609f4c18c8c0715fde7ec868bda74e",
+    "references/Hexalith.Platform": "e8b8bdd6cb9a3313c9eb228392ccbd48f1c47105",
+    "references/Hexalith.PolymorphicSerializations": "761cdb97328ce2e1b2c28e0256ba6f279dd0f6ac",
+    "references/Hexalith.Projects": "e867eecbf1b49a8b308a8706e0d26de2c3d9b371",
+    "references/Hexalith.Tenants": "40568e5920b6901919f4314dce5b29bc4b1ffee4"
+  },
+  "provider_inputs_sha256": {
+    "keycloak-workload-binding-1.0.0-SNAPSHOT.jar": "83009556552b986cfcb9b6f4c4515a6551af6e338a7fc761f423d59819cc1a08",
+    "run_owned.py": "3380eb45883078970830cfc337a4d8d3355f5c40e214e3ea24a77413de6ea8fa",
+    "verify_component.py": "1d176383ab22e50be6017f314c752d01d37314ba67ac96d10e7c6a3d3b578ff9",
+    "adopt_run_owned.py": "1d77641607260433ca05d3beb7b05212ff0e2c329243f13450a161faa05d4956"
+  },
+  "invariants": {
+    "frozen_story_sha256": "ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f",
+    "frozen_unchanged": true,
+    "protected_bodies": {
+      "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": "d29afa3ca0649744e84413c37bfbb41c9de0bd106160c900cb2a8c8e970c1b82",
+      "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": "2ae3113138f54e35fa0137e72eabc0dd26f486159f418273a0b24b6e8687258d",
+      "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": "f5e8767ad02d57441dc3c46f1366e72eb77853fc9c6c0371555a73e1efd1babc"
+    },
+    "protected_bodies_unchanged": true,
+    "pd10_manifest_path": "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml",
+    "pd10_manifest_sha256": "847e61f47345a1407d84a56b086386852dd8a75de3dc832976f80113da8a0e78"
+  },
+  "builds": {
+    "phase1_folders_solution": {
+      "passed": true,
+      "warnings": 1,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-build.log",
+        "sha256": "e4cc44a7f48688567f747ed39a65f38ee9bc71c14ac06e0cefc8b747135ba8f0"
+      }
+    },
+    "phase1_memories_server": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-memories.log",
+        "sha256": "a010b63bfff57b0ec3cec56c557559938aca9921e4b6170c51b321e0d124070e"
+      }
+    },
+    "phase1_lifecycle_observer": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-observer.log",
+        "sha256": "b6388610fafe1d2c39dc4dfd7422dfab0138378c0a052ba6b364afd17aa3c211"
+      }
+    },
+    "phase1_eventstore_server_tests": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/eventstore-Server-build.log",
+        "sha256": "2ae54c56640e707c711f431d4ed5ef0a6da4c768b8983e2333512f5f2bcd0543"
+      }
+    },
+    "phase1_eventstore_contracts_tests": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/eventstore-Contracts-build.log",
+        "sha256": "c0a27afedc408ef494b25c7b9a2919362dbc30c2e4ada054f60b38c6416a9838"
+      }
+    },
+    "quiet_operational_folders_solution": {
+      "passed": true,
+      "warnings": 1,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-quiet-build.log",
+        "sha256": "3c887e659d91b42e8cd603b32ccc2ec1882ea50ca11eb114995cd0710685f895"
+      }
+    },
+    "quiet_operational_memories_server": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-quiet-memories.log",
+        "sha256": "32e454c52965f5b760a31b8e831aca16d79719838ce355095e09370fe95e086f"
+      }
+    },
+    "quiet_operational_lifecycle_observer": {
+      "passed": true,
+      "warnings": 0,
+      "errors": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-quiet-observer.log",
+        "sha256": "53c0f9927781bc0feef85964f8b28059593fe55fc83aad9238ac44858105c907"
+      }
+    }
+  },
+  "producer_audits": {
+    "pinned-producers": {
+      "copies": 236,
+      "issues": 0,
+      "sdk_variants": {},
+      "asset_graphs": 16,
+      "asset_issues": 0,
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-producers-audit.json",
+        "sha256": "7e0b9d9dba2d41564f98a8ed9678212bfd74b01d45c5bb52675fbff9d96e4707"
+      }
+    },
+    "pinned-operational-quiet-producers": {
+      "copies": 236,
+      "issues": 0,
+      "sdk_variants": {},
+      "asset_graphs": 16,
+      "asset_issues": 0,
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-quiet-producers-audit.json",
+        "sha256": "ac4c7fe4f03deede411eeb7acd58d4bad0223551a164276b6ef053b9cdabd613"
+      }
+    }
+  },
+  "strict_durability_runs": [
+    {
+      "label": "pinned-operational",
+      "class": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+      "provider_launcher": "pinned Platform 2fb644bf run_owned.py",
+      "exit_code": 0,
+      "utc_start": null,
+      "utc_end": null,
+      "explicit_fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "source_or_head_drift": [],
+      "working_tree_status_changes": [],
+      "runtime_file_drift": [],
+      "resources_remaining": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-private.xml",
+        "sha256": "6562cdef46f05ef82ebcc9c10d762f89ce59aa42a91d9326f832dc637494a5a5"
+      },
+      "harness_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-receipt.json",
+        "sha256": "a1679e136ede15b3b967b1ddd97662d0ca6a472836e18437f8dba5155583ecdc"
+      },
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 377.334
+      },
+      "matching_loaded_observations": 612,
+      "distinct_libraries": 81,
+      "distinct_processes": 22,
+      "loaded_observation_issues": 0,
+      "loaded_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-loaded-audit.json",
+        "sha256": "88d1a3f2bd5391fcb34de31b8662ec9a22969f66e43af683d44f4997cfe5b32c"
+      },
+      "host_one_minute_load": {
+        "mean": 69.532,
+        "min": 12.16,
+        "max": 144.56,
+        "samples": 26
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 584.032,
+          "p95_ms": 1532.232,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 208.278,
+          "p95_ms": 1549.925,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 93.409,
+          "p95_ms": 158.886,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "binding_critical_path": [
+        {
+          "binding_endpoint_ms": 1044,
+          "contained_invocations": [
+            {
+              "domain_service_invocation_ms": 401,
+              "contained_native_source_metadata_ms": [
+                75,
+                22,
+                126,
+                26
+              ],
+              "metadata_calls_nonoverlapping": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "pinned-folder",
+      "class": "Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests",
+      "provider_launcher": "pinned Platform 2fb644bf run_owned.py",
+      "exit_code": 0,
+      "utc_start": null,
+      "utc_end": null,
+      "explicit_fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "source_or_head_drift": [],
+      "working_tree_status_changes": [],
+      "runtime_file_drift": [],
+      "resources_remaining": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-folder-private.xml",
+        "sha256": "adad056336c32417e8e366ad409aaf67b97e38dfab91e824f38d5a07bdee78ca"
+      },
+      "harness_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-folder-receipt.json",
+        "sha256": "55e72c8b7b807cf6da8e31cf1440918faa791fd6dc82796098c1abad34e5fda9"
+      },
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 132.05
+      },
+      "matching_loaded_observations": 310,
+      "distinct_libraries": 80,
+      "distinct_processes": 14,
+      "loaded_observation_issues": 0,
+      "loaded_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-folder-loaded-audit.json",
+        "sha256": "9b75668fbc8a55c2bf7f78b11cf462fdda79a1b82fcc8b74a9ca938383c2ccee"
+      },
+      "host_one_minute_load": {
+        "mean": 16.942,
+        "min": 13.0,
+        "max": 20.31,
+        "samples": 10
+      }
+    },
+    {
+      "label": "pinned-history",
+      "class": "Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests",
+      "provider_launcher": "pinned Platform 2fb644bf run_owned.py",
+      "exit_code": 0,
+      "utc_start": null,
+      "utc_end": null,
+      "explicit_fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true",
+        "FOLDERS_BOUNDED_HISTORY_ORIGINAL_SOURCE": "1"
+      },
+      "source_or_head_drift": [],
+      "working_tree_status_changes": [],
+      "runtime_file_drift": [],
+      "resources_remaining": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 7,
+        "remaining_observed_directories": 0
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-history-private.xml",
+        "sha256": "44baaf11d71e4ef20aa13ac5b0cf73af6aa1d471e177e08d81bdfe97379b2d60"
+      },
+      "harness_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-history-receipt.json",
+        "sha256": "3453b4dc11fbb0223433d4081ad5d69d086f09cffd92470eb175cf2540cd174d"
+      },
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 1860.096
+      },
+      "matching_loaded_observations": 386,
+      "distinct_libraries": 79,
+      "distinct_processes": 14,
+      "loaded_observation_issues": 0,
+      "loaded_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-history-loaded-audit.json",
+        "sha256": "65fc1630a067d9e438da18d30c4b99ebf0cd5fee191d59da372d6bce4c20f0c3"
+      },
+      "host_one_minute_load": {
+        "mean": 22.097,
+        "min": 5.59,
+        "max": 131.49,
+        "samples": 127
+      }
+    },
+    {
+      "label": "pinned-operational-quiet",
+      "class": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+      "provider_launcher": "pinned Platform 2fb644bf run_owned.py",
+      "exit_code": 0,
+      "utc_start": null,
+      "utc_end": null,
+      "explicit_fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "source_or_head_drift": [],
+      "working_tree_status_changes": [],
+      "runtime_file_drift": [],
+      "resources_remaining": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-quiet-private.xml",
+        "sha256": "b60ee1af0625465807305ac9840b6f4f1e3b4b0b9418d126321624fc2369b4b0"
+      },
+      "harness_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-quiet-receipt.json",
+        "sha256": "0bba444a7ca083e573f94a979517fdd95bf951494c5a0ebb56f020258a54127a"
+      },
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 232.966
+      },
+      "matching_loaded_observations": 592,
+      "distinct_libraries": 81,
+      "distinct_processes": 22,
+      "loaded_observation_issues": 0,
+      "loaded_receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-operational-quiet-loaded-audit.json",
+        "sha256": "e04d0f1d61cfc9b0d179df29a308d8466eb46d05b51ed78fb3e3d7adf15ecb06"
+      },
+      "host_one_minute_load": {
+        "mean": 6.39,
+        "min": 4.11,
+        "max": 8.87,
+        "samples": 16
+      },
+      "measurements": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 416.626,
+          "p95_ms": 499.52,
+          "p95_budget_ms": 1000.0,
+          "over_budget": false
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 136.809,
+          "p95_ms": 931.688,
+          "p95_budget_ms": 1000.0,
+          "over_budget": false
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 76.852,
+          "p95_ms": 149.02,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      },
+      "binding_critical_path": [
+        {
+          "binding_endpoint_ms": 425,
+          "contained_invocations": [
+            {
+              "domain_service_invocation_ms": 207,
+              "contained_native_source_metadata_ms": [
+                22,
+                22,
+                22,
+                20
+              ],
+              "metadata_calls_nonoverlapping": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sm4_quiet_summary": {
+    "run_label": "pinned-operational-quiet",
+    "host_one_minute_load_mean": 6.39,
+    "command_acknowledgement_p95_ms": 499.52,
+    "command_acknowledgement_passes": true,
+    "status_read_p95_ms": 149.02,
+    "status_read_passes": true,
+    "workers_operational_delivery_p95_ms": 931.688,
+    "workers_operational_delivery_passes": true
+  },
+  "provider_and_issuer_controls": {
+    "provider_python_initial_attempt": {
+      "exit_code": 1,
+      "total": 65,
+      "failed": 1,
+      "failed_case": "test_exit_failure_expiry_and_signal_clean_launcher_material (scenario='expiry') under concurrent host load",
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/provider-python-private.log",
+        "sha256": "15f73b800ea786e3f66aa43e606ac299af262be37991a211bb50e07a44ec1db6"
+      }
+    },
+    "provider_python_retry": {
+      "exit_code": 0,
+      "total": 65,
+      "passed": 65,
+      "failed": 0,
+      "time_s": 80.192,
+      "includes_uid_1001_portability": true,
+      "includes_real_container_terminal_controls": 5,
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/provider-python-retry-private.log",
+        "sha256": "bc2322743e89b84d3f6623ccc858a07e60df65db0c3b4dd353582063a22dcb13"
+      }
+    },
+    "folders_run_owned_enrollment": {
+      "exit_code": 0,
+      "resources": 8,
+      "workloads": 6,
+      "passed": 1,
+      "remaining_owned_containers": 0,
+      "remaining_observed_directories": 0,
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-enrollment-receipt.json",
+        "sha256": "feb7a0e33c49bfb781e2c3ffe05f7dec4033b2f443c17461adae092041c61cb1"
+      },
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-enrollment-private.log",
+        "sha256": "d37b84f67f8d32f2151b37fd7af3fdd9da427ddc77a2fe51387b3fce1dff85be"
+      }
+    },
+    "apphost_enrollment_configuration": {
+      "counts": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 1.057
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/apphost-enrollment-config-private.xml",
+        "sha256": "5de083c0138ed641808e6e7214f9e0d321babb5ae7edd9f3cc5726ca337de3aa"
+      }
+    },
+    "folders_real_issuer_and_live_consumer_controls": {
+      "exit_code": 0,
+      "server_security_cases_passed": 11,
+      "apphost_live_consumer_cases_passed": 5,
+      "remaining_owned_containers": 0,
+      "remaining_observed_directories": 0,
+      "receipt": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-issuer-receipt.json",
+        "sha256": "1248df1563b58db475d249ef5c9a972576c97b13f39654f33c20876012c9a9dd"
+      },
+      "log": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-issuer-private.log",
+        "sha256": "8705479f05e5f8b843237be832badc3ae1cd8808150116bf89d1e9f828cfc006"
+      }
+    }
+  },
+  "focused_suites": {
+    "folders_domain": {
+      "counts": {
+        "total": 294,
+        "passed": 294,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 96.986
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-folders-Tests.xml",
+        "sha256": "f146f3202a3e1de3a2a86d2807c37712c099dae839563266ad3b21a94fff66bb"
+      }
+    },
+    "folders_server": {
+      "counts": {
+        "total": 50,
+        "passed": 50,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 60.845
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-folders-Server.Tests.xml",
+        "sha256": "057f6b6461c1045fa8a1ff45ac86c0c7f8ecfda4b0d9c657bda3e0436f6ddcf9"
+      }
+    },
+    "folders_contracts_pd10": {
+      "counts": {
+        "total": 27,
+        "passed": 27,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 4.803
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/pinned-folders-Contracts.Tests.xml",
+        "sha256": "e11cee22035f708d3c28857a7316468bbf3bb97a5f73effd74ce1be7522b8014"
+      }
+    },
+    "eventstore_server_focused": {
+      "counts": {
+        "total": 392,
+        "passed": 392,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 35.648
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/eventstore-Server.xml",
+        "sha256": "5002a73a5e7eae59224153b68bbb9768fbc665e464d55fd1e16ec807b017bafa"
+      }
+    },
+    "eventstore_contracts_routing": {
+      "counts": {
+        "total": 234,
+        "passed": 234,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "not_run": 0,
+        "time_s": 0.397
+      },
+      "xml": {
+        "path": ".artifacts/story-12-2-current-pins-20261129/eventstore-Contracts.xml",
+        "sha256": "97dd6783c77adf8312e54385aff348e09d5864dad6c825559759da4c3f1bf236"
+      }
+    }
+  },
+  "frozen_matrix_audit": {
+    "all_rows_passed": true,
+    "rows": {
+      "delivery_and_replay": true,
+      "task_closure": true,
+      "conflict_and_crash": true,
+      "denial_and_storage": true,
+      "retention": true
+    },
+    "receipt": {
+      "path": ".artifacts/story-12-2-current-pins-20261129/final-matrix-audit.json",
+      "sha256": "91bd9059c560248865f8cf8895ed4dae488295127fb07f9da1a5b791b0610979"
+    }
+  },
+  "known_source_mode_compatibility_limit": {
+    "project": "Hexalith.Folders.Workers.Tests",
+    "failing_cases": 2,
+    "total_cases": 204,
+    "test": "WorkersTenantEventTests.ExhaustedConditionalWritesFailTheCallbackAndKeepTheSameRevocationRetryable(disableTenant: False|True)",
+    "cause": "EventStore 5.7+ retains the subscription delivery marker after handler failure (outside Story 12.2 operational-status scope; package builds remain pinned to EventStore 5.6.0 in Directory.Packages.props)."
+  },
+  "platform_owner_acceptance": {
+    "dependency": "EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY",
+    "decision": "accepted",
+    "accepted_date": "2026-11-29",
+    "accepted_by": "Jerome (explicit 'accept' reply)",
+    "scope": "Disposable source qualification on Folders cc0b303953fc2cc2928d24658f98112c01bd2968, EventStore e305c56d2e77f535e53002e3c81468e01b630463, and Platform 2fb644bf583e341037d75900efb487e17e981810",
+    "approval_request": "_bmad-output/implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-29.md",
+    "handoff_receipt": "_bmad-output/implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261129.json"
+  },
+  "remaining_open_gates": [
+    "Package publication and EventStore 5.7+ tenant-event retryability resolution",
+    "Mixed-version authority compatibility qualification",
+    "Staging and deployed-consumer evidence",
+    "PD10/A6b governance",
+    "Independent whole-story acceptance"
+  ]
+}
