@@ -1,0 +1,341 @@
+{
+  "schema_version": 1,
+  "story": "12.2",
+  "generated_utc": "2026-11-29T09:59:23+00:00",
+  "status": "in-progress",
+  "revisions": {
+    ".": "d0c26aa7db3bd058d6661faa74b8888acfb5c360",
+    "references/Hexalith.Builds": "accfe33cb87532443c21dda093dc37992110e4c6",
+    "references/Hexalith.EventStore": "b5e4215fc23abdfcc0eecdf249f76b9f34e42456",
+    "references/Hexalith.FrontComposer": "fc0bdb93e185bc72ba8b19fee5180085966f9c8e",
+    "references/Hexalith.Platform": "7ff568d463ade91d9f3817d4b7688c8ce6b933e6"
+  },
+  "changed_compile_inputs_and_inventory": {
+    "src/Hexalith.Folders/Projections/TenantAccess/FolderTenantAccessHandler.cs": "f076108e83c25ffb2276e6c50b400e0fe7c0ccb80c205dc8149d173afa76db17",
+    "tests/Hexalith.Folders.Workers.Tests/WorkerRouteReadModelStore.cs": "785c7ef9feaf1e11a498989262f4bf981a2747185c3c4b1a3d0831286cac3cb6",
+    "tests/Hexalith.Folders.Workers.Tests/WorkersTenantEventTests.cs": "38f3d8ab38aca9e5725f32aa1fb3657a4acebfcefa1d5af1ef8a39a9107b84db",
+    "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml": "92cab5bac7369cd4ba2b5955235961333511c9c7546c288bafeaa2b589234cdf"
+  },
+  "observed_bug": "The authenticated callback released its delivery marker after an injected indeterminate write and two confirmed conflicts. Exact redelivery returned HTTP 200 for both injected failure types.",
+  "red_regression": {
+    "name": "Hexalith.Folders.Workers.Tests-mixed-attempt-red",
+    "working_directory": ".",
+    "commands": [
+      "dotnet build tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false --artifacts-path $TMPDIR/source",
+      "dotnet $TMPDIR/source/bin/Hexalith.Folders.Workers.Tests/debug/Hexalith.Folders.Workers.Tests.dll -noLogo -method \\*AmbiguousWriteFollowedByConditionalConflictsKeepsRevocationMarkerOwned"
+    ],
+    "passed": 0,
+    "failed": 2,
+    "skipped": 0,
+    "build_log": {
+      "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Workers.Tests-mixed-attempt-red.build.log",
+      "sha256": "79131451de74d3fd9367aacbb3449609997e1082926aea607c85912aa1f57171"
+    },
+    "test_log": {
+      "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Workers.Tests-mixed-attempt-red.test.log",
+      "sha256": "9498721b5240de46380a1863d49df7b0b79735cf413c1319004be28715c851ba"
+    }
+  },
+  "post_fix_tests": [
+    {
+      "name": "Hexalith.Folders.Workers.Tests-source-postpatch",
+      "working_directory": ".",
+      "commands": [
+        "dotnet build tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false --artifacts-path $TMPDIR/folders/source",
+        "dotnet $TMPDIR/folders/source/bin/Hexalith.Folders.Workers.Tests/debug/Hexalith.Folders.Workers.Tests.dll -noLogo"
+      ],
+      "passed": 208,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Workers.Tests-source-postpatch.build.log",
+        "sha256": "5c368b56273800b0e593053caabd773750b545125e1d45ab67c927ac4b5d851e"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Workers.Tests-source-postpatch.test.log",
+        "sha256": "21986abb3a2df52d053b0649ad36b20bd65d4ae65ffdc6ee3a89507e06f9adf0"
+      }
+    },
+    {
+      "name": "Hexalith.Folders.Workers.Tests-package-postpatch",
+      "working_directory": ".",
+      "commands": [
+        "dotnet build tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false --artifacts-path $TMPDIR/folders/package",
+        "dotnet $TMPDIR/folders/package/bin/Hexalith.Folders.Workers.Tests/release/Hexalith.Folders.Workers.Tests.dll -noLogo"
+      ],
+      "passed": 206,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Workers.Tests-package-postpatch.build.log",
+        "sha256": "717cf3bde6e2add6f1e9ee939718b38d0e4d8b0c27c4b8217f988f67c572936a"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Workers.Tests-package-postpatch.test.log",
+        "sha256": "7591deabee9181be3a8973685d232335fb4d448ac5865e3bf53ab89a8c40a77e"
+      }
+    },
+    {
+      "name": "Hexalith.Folders.Server.Tests-source-postpatch",
+      "working_directory": ".",
+      "commands": [
+        "dotnet build tests/Hexalith.Folders.Server.Tests/Hexalith.Folders.Server.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false --artifacts-path $TMPDIR/folders/source",
+        "dotnet $TMPDIR/folders/source/bin/Hexalith.Folders.Server.Tests/debug/Hexalith.Folders.Server.Tests.dll -noLogo -class \\*OperationalStatusProjectionHandlerTests -class \\*EventStoreFolderTenantAccessProjectionStoreTests -class \\*FoldersTenantEventHandlerTests -class \\*WorkspaceStatusEndpointTests -class \\*WorkspaceCleanupStatusEndpointTests"
+      ],
+      "passed": 71,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Server.Tests-source-postpatch.build.log",
+        "sha256": "147c6d191a850a91d94152c8c643bac9e649e4d0bc0204bf5701cd0801be8918"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Server.Tests-source-postpatch.test.log",
+        "sha256": "2b7c2b58e5085b3eee53fc962a02fad2ba10aaec655ca2fa47ffe7775b02191b"
+      }
+    },
+    {
+      "name": "Hexalith.Folders.Contracts.Tests-source-postpatch",
+      "working_directory": ".",
+      "commands": [
+        "dotnet build tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false --artifacts-path $TMPDIR/folders/source",
+        "dotnet $TMPDIR/folders/source/bin/Hexalith.Folders.Contracts.Tests/debug/Hexalith.Folders.Contracts.Tests.dll -noLogo -class \\*Pd10\\*"
+      ],
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Contracts.Tests-source-postpatch.build.log",
+        "sha256": "a2bad708a022e37a14d403fd8c7b2523613b0230d08e0be7555b30575a498897"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Contracts.Tests-source-postpatch.test.log",
+        "sha256": "08c09c29496d4a318126240b31f9c4f87ad88d101608061441d84c4ca31906d3"
+      }
+    },
+    {
+      "name": "Hexalith.Folders.Contracts.Tests-package-postpatch",
+      "working_directory": ".",
+      "commands": [
+        "dotnet build tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false --artifacts-path $TMPDIR/folders/package",
+        "dotnet $TMPDIR/folders/package/bin/Hexalith.Folders.Contracts.Tests/release/Hexalith.Folders.Contracts.Tests.dll -noLogo -class \\*Pd10\\*"
+      ],
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Contracts.Tests-package-postpatch.build.log",
+        "sha256": "7ef61d8ca65378aa68aab5f02029ae91dfa0f3fdeb9209c6633c656c172aa450"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Contracts.Tests-package-postpatch.test.log",
+        "sha256": "3ded96f1a0c412726c3fad08bab8bde2d84a30f74d8dd73166298e71de2d0db9"
+      }
+    },
+    {
+      "name": "Hexalith.Folders.Tests-package-postpatch",
+      "working_directory": ".",
+      "commands": [
+        "dotnet build tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false --artifacts-path $TMPDIR/folders/package",
+        "dotnet $TMPDIR/folders/package/bin/Hexalith.Folders.Tests/release/Hexalith.Folders.Tests.dll -noLogo -class \\*OperationalStatusFoldTests -class \\*OperationalStatusPersistenceTests -class \\*OperationalStatusRetentionTests -class \\*OperationalStatusRoundFiveTests -class \\*FolderTenantAccessHandlerTests"
+      ],
+      "passed": 95,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Tests-package-postpatch.build.log",
+        "sha256": "bca600f23d44b7deddbbed3ac91ff36eda18b7eb358e40c12bc8fd3f5c1ba8d5"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Tests-package-postpatch.test.log",
+        "sha256": "df76a9436747016e3d2e7d579c3ce94f4551ba9c453cbb960eace1bb985ecd0c"
+      }
+    },
+    {
+      "name": "Hexalith.Folders.Tests-mixed-postpatch",
+      "working_directory": ".",
+      "commands": [
+        "dotnet build tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -p:HexalithFrontComposerFromSource=false -m:1 -nr:false --artifacts-path $TMPDIR/folders/mixed",
+        "dotnet $TMPDIR/folders/mixed/bin/Hexalith.Folders.Tests/debug/Hexalith.Folders.Tests.dll -noLogo -class \\*OperationalStatusFoldTests -class \\*OperationalStatusPersistenceTests -class \\*OperationalStatusRetentionTests -class \\*OperationalStatusRoundFiveTests -class \\*FolderTenantAccessHandlerTests"
+      ],
+      "passed": 95,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Tests-mixed-postpatch.build.log",
+        "sha256": "b56e2d6bcec9d4bb0443efbdf3a60267d7028d8ee84778204933fa833ecdc54d"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.Folders.Tests-mixed-postpatch.test.log",
+        "sha256": "b1f54dbb3579c20d1849e46e4e4539341eb1e7f04c96d2c4ab1e077675a88108"
+      }
+    }
+  ],
+  "frozen_matrix_component_coverage": {
+    "delivery_and_replay": [
+      "LiveDeliveryAndEmptyCheckpointReplayConverge",
+      "ExactDuplicatesCannotAdvanceCheckpointAndDifferentBytesCannotReplaceThem"
+    ],
+    "task_closure": [
+      "CleanExplicitReleaseClosesTaskAndDeniesNewWorkAfterEquivalentReplay",
+      "CommitTerminalEvidenceSurvivesLaterWorkspaceReleaseWithoutInventingCleanup"
+    ],
+    "conflict_and_crash": [
+      "InterruptedBatchRecoversItsOriginalManifestBeforeAcknowledgment",
+      "IndependentWritersForTheSameDeliveryConvergeWithoutDoubleAdvance"
+    ],
+    "denial_and_storage": [
+      "TaskLookupRequiresCurrentFolderAuthorityBeforeStoreObservation",
+      "ReadersDistinguishMissingLaggingUnavailableCorruptAndExpiredEvidence"
+    ],
+    "retention": [
+      "BoundaryExpiresViewsEvidenceAndPositionRowsWithoutRefreshingTerminalMetadataAsync",
+      "PairedPhysicalExpiryCannotResurrectOriginalLegacyOrNativeCompletionAsync"
+    ],
+    "qualifying_component_lanes": [
+      "Release packages with EventStore 5.6.0",
+      "Debug EventStore 5.7.1 source with pinned FrontComposer 6.3.0 packages"
+    ]
+  },
+  "eventstore_current_source_checks": [
+    {
+      "name": "Hexalith.EventStore.Client.Tests-source",
+      "working_directory": "references/Hexalith.EventStore",
+      "commands": [
+        "dotnet build tests/Hexalith.EventStore.Client.Tests/Hexalith.EventStore.Client.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false --artifacts-path $TMPDIR/eventstore/source",
+        "dotnet $TMPDIR/eventstore/source/bin/Hexalith.EventStore.Client.Tests/debug/Hexalith.EventStore.Client.Tests.dll -noLogo -namespace Hexalith.EventStore.Client.Tests.Subscriptions"
+      ],
+      "passed": 94,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.EventStore.Client.Tests-source.build.log",
+        "sha256": "d988b576d4aca0f56fe34ef19f5a07dd51473c7abe04fefccc07399e885dd9ab"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.EventStore.Client.Tests-source.test.log",
+        "sha256": "cebf082a37affc9312b4b5bbf6fac61ac6733ccf3b2f65b77bc61fadb42e9ad8"
+      }
+    },
+    {
+      "name": "Hexalith.EventStore.Server.Tests-source",
+      "working_directory": "references/Hexalith.EventStore",
+      "commands": [
+        "dotnet build tests/Hexalith.EventStore.Server.Tests/Hexalith.EventStore.Server.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false --artifacts-path $TMPDIR/eventstore/source",
+        "dotnet $TMPDIR/eventstore/source/bin/Hexalith.EventStore.Server.Tests/debug/Hexalith.EventStore.Server.Tests.dll -noLogo -class \\*RouteCatalogMixedVersionWriterTests -class \\*RouteCatalogActiveGenerationLeaseTests -class \\*Sm4RouteCatalogOptimizationTests -class \\*RouteCatalogLeaseBorrowingAndDefaultReuseTests -class \\*HeldMetadataDispatchTests"
+      ],
+      "passed": 120,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.EventStore.Server.Tests-source.build.log",
+        "sha256": "0070fdf454445b49bb03b0d42add6a1f0b4533042743545faa1367437b4026c3"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.EventStore.Server.Tests-source.test.log",
+        "sha256": "3a0625b3b3c47284684bf44c70733acdfa7f8d1de6daa4e8549a5ca961857f6d"
+      }
+    },
+    {
+      "name": "Hexalith.EventStore.Contracts.Tests-source",
+      "working_directory": "references/Hexalith.EventStore",
+      "commands": [
+        "dotnet build tests/Hexalith.EventStore.Contracts.Tests/Hexalith.EventStore.Contracts.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false --artifacts-path $TMPDIR/eventstore/source",
+        "dotnet $TMPDIR/eventstore/source/bin/Hexalith.EventStore.Contracts.Tests/debug/Hexalith.EventStore.Contracts.Tests.dll -noLogo -namespace Hexalith.EventStore.Contracts.Tests.Routing"
+      ],
+      "passed": 234,
+      "failed": 0,
+      "skipped": 0,
+      "build_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.EventStore.Contracts.Tests-source.build.log",
+        "sha256": "15c4ee1b1fc96b26b7fd99727aae2955436f1015c6ad652e991bee8b4d1c66c1"
+      },
+      "test_log": {
+        "path": ".artifacts/story-12-2-focused-current-pf2HQu/Hexalith.EventStore.Contracts.Tests-source.test.log",
+        "sha256": "b4ab466ef32a85d386ee47e23a72fbea7e967d09da1bd88eed257b06c7305bfb"
+      }
+    }
+  ],
+  "release_ci_build": {
+    "command": "dotnet build Hexalith.Folders.CI.slnx -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true --artifacts-path \"$TMPDIR/artifacts\" -m:1 -nr:false",
+    "eventstore_package": "5.6.0",
+    "exit_code": 0,
+    "warnings": 0,
+    "errors": 0,
+    "log": {
+      "path": ".artifacts/story-12-2-current-head-ps4a7M/package-ci-final-build.log",
+      "sha256": "6a886332a1bb340471fef53ca2124947345bf06238a3f38e9132fcded4cfe462"
+    }
+  },
+  "release_apphost_configuration_before_fix": {
+    "commands": [
+      "dotnet build tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false",
+      "dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Release/net11.0/Hexalith.Folders.AppHost.Tests.dll -class \"*WorkloadEnrollmentConfigurationTests\" -class \"*FolderDurabilityBootstrapEvidenceTests\" -class \"*FolderDurabilityCatalogBindingTests\" -class \"*FoldersDevelopmentCatalogCompositionTests\" -noLogo"
+    ],
+    "passed": 45,
+    "failed": 0,
+    "skipped": 0,
+    "report": {
+      "path": ".artifacts/story-12-2-current-head-ps4a7M/apphost-release-layout-config.xml",
+      "sha256": "121c215b20c8ae0154af98bfad3a7f9e244c8c797c8a5a03712e710ad9a6026f"
+    }
+  },
+  "live_durability": {
+    "status": "blocked-before-startup",
+    "guard": "references/Hexalith.FrontComposer/Directory.Build.targets:88",
+    "diagnostic": "FrontComposer has no qualification for the selected catalog's EventStore version '5.7.1'.",
+    "blocked_builds": [
+      {
+        "command": "dotnet build Hexalith.Folders.slnx -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -nr:false -v:quiet -m:1",
+        "exit_code": 1,
+        "log": {
+          "path": ".artifacts/story-12-2-current-head-ps4a7M/pinned-build.log",
+          "sha256": "b052269af4fea08d1aa3517ddd2849a5396cb80faf193357f6adf26cbd5e4423"
+        }
+      },
+      {
+        "command": "dotnet build tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification --artifacts-path \"$TMPDIR/artifacts\" -m:1 -nr:false",
+        "exit_code": 1,
+        "log": {
+          "path": ".artifacts/story-12-2-current-head-ps4a7M/apphost-source-build.log",
+          "sha256": "7d0364d3992d8e84e5db9304ed8d1edca3f860e203dc96da752ad9618d15cefc"
+        }
+      },
+      {
+        "command": "dotnet msbuild references/Hexalith.FrontComposer/src/Hexalith.FrontComposer.Contracts/Hexalith.FrontComposer.Contracts.csproj -target:ValidateFrontComposerEventStoreVersion -p:Configuration=Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.0",
+        "exit_code": 1
+      }
+    ],
+    "historical_receipt": "_bmad-output/implementation-artifacts/evidence/story-12-2-current-pins-20261129.json"
+  },
+  "frozen_spec_sha256": {
+    "parent": "ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f",
+    "child": "a31c07d7cb62a688a0ab1e0999a790800f5f9213588663215763230b5adecb03"
+  },
+  "protected_test_sha256": {
+    "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": "d29afa3ca0649744e84413c37bfbb41c9de0bd106160c900cb2a8c8e970c1b82",
+    "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": "f5e8767ad02d57441dc3c46f1366e72eb77853fc9c6c0371555a73e1efd1babc",
+    "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": "2ae3113138f54e35fa0137e72eabc0dd26f486159f418273a0b24b6e8687258d"
+  },
+  "immutable_pd10_sha256": {
+    "_bmad-output/planning-artifacts/generated-v2-conformance-set-2026-09-17.yaml": "6289c143af409f72e53aff555310d37faa25da0bb852488fe9a2f5ab7196a286",
+    "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending.yaml": "08ea78bcbcffa422632fd7d944b745a1d1a65c93120c80be8cc2c793e83b0c70"
+  },
+  "pending_pd10": {
+    "manifest": {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml",
+      "sha256": "92cab5bac7369cd4ba2b5955235961333511c9c7546c288bafeaa2b589234cdf"
+    },
+    "artifact_count": 1753,
+    "candidate_set_sha256": "f7339991e95ca74ea4de90ece5b1287b3ddaecd921a4ccd09281c4e352341034",
+    "approval_status": "pending-a6b",
+    "production_exposure": "disabled"
+  },
+  "remaining_gates": [
+    "Exact-pin live durability and SM4 verification on a source graph qualified by FrontComposer",
+    "EventStore 5.7.2+ publication and central package consumption",
+    "Staging and deployed-consumer evidence under Platform Story 10.1",
+    "PD10/A6b approval",
+    "Independent whole-story acceptance"
+  ]
+}

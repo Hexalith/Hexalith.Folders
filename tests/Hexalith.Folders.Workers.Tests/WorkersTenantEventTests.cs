@@ -366,6 +366,48 @@ public sealed class WorkersTenantEventTests
 #endif
     }
 
+#if HEXALITH_EVENTSTORE_NO_EFFECT_EXCEPTION
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AmbiguousWriteFollowedByConditionalConflictsKeepsRevocationMarkerOwned(bool timeout)
+    {
+        const string key = "projection:folders:tenant-access:tenant-a";
+        CancellationToken token = TestContext.Current.CancellationToken;
+        WorkerRouteReadModelStore writes = new();
+        WorkerTestHost host = await StartWorkerHostAsync(writes).ConfigureAwait(true);
+        await using var lifetime = host.ConfigureAwait(true);
+
+        await DeliverAsync(Envelope("01J00000000000000000001001", 1, new TenantCreated("tenant-a", "Tenant A", null, Now)), HttpStatusCode.OK);
+        await DeliverAsync(Envelope("01J00000000000000000001002", 2, new UserAddedToTenant("tenant-a", "user-a", TenantRole.TenantOwner)), HttpStatusCode.OK);
+        var initial = await writes.GetAsync<FolderTenantAccessProjection>("statestore", key, token);
+        initial.Value.ShouldNotBeNull().Watermark.ShouldBe(2);
+
+        var revocation = Envelope("01J00000000000000000001003", 3, new UserRemovedFromTenant("tenant-a", "user-a"));
+        writes.NextConditionalWriteFailure = timeout
+            ? new TimeoutException()
+            : new TenantAccessTransientPersistenceException("tenant-a");
+        writes.ForcedWriteConflicts = 2;
+        await DeliverAsync(revocation, HttpStatusCode.InternalServerError);
+        writes.NextConditionalWriteFailure.ShouldBeNull();
+        writes.ForcedWriteConflicts.ShouldBe(0);
+
+        await DeliverAsync(revocation, HttpStatusCode.InternalServerError);
+        var unchanged = await writes.GetAsync<FolderTenantAccessProjection>("statestore", key, token);
+        unchanged.ETag.ShouldBe(initial.ETag);
+        unchanged.Value.ShouldNotBeNull().Watermark.ShouldBe(2);
+        unchanged.Value.Principals.ShouldContainKey("user-a");
+        unchanged.Value.ProcessedMessages.ShouldNotContainKey(revocation.MessageId);
+
+        async Task DeliverAsync(EventStoreDomainEventEnvelope envelope, HttpStatusCode expected)
+        {
+            using HttpResponseMessage response = await host.Client.PostAsJsonAsync(FoldersWorkersModule.TenantEventsRoute,
+                envelope, token).ConfigureAwait(false);
+            response.StatusCode.ShouldBe(expected);
+        }
+    }
+#endif
+
     [Fact]
     public async Task PreRegisteredHexalithTenantsStillOrdersFoldersHandlerFirstAndKeepsRevocationRetryable()
     {

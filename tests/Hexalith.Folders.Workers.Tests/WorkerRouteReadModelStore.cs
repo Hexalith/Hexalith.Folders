@@ -10,6 +10,9 @@ internal sealed class WorkerRouteReadModelStore : IReadModelStore, IReadModelCon
     private readonly InMemoryReadModelStore _store = new();
     private readonly Lock _lock = new();
     public int ForcedWriteConflicts { get; set; }
+
+    /// <summary>Gets or sets the exception from the next conditional write.</summary>
+    public Exception? NextConditionalWriteFailure { get; set; }
     public bool FailOperationalBatch { get; set; }
     public void Remove(string key)
     {
@@ -32,6 +35,12 @@ internal sealed class WorkerRouteReadModelStore : IReadModelStore, IReadModelCon
     {
         lock (_lock)
         {
+            if (NextConditionalWriteFailure is { } failure)
+            {
+                NextConditionalWriteFailure = null;
+                return Task.FromException<bool>(failure);
+            }
+
             if (ForcedWriteConflicts > 0)
             {
                 ForcedWriteConflicts--;

@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "story": "12.2",
+  "generated_utc": "2026-11-29T17:41:32.553285+00:00",
+  "status": "in-progress",
+  "producer_revisions": {
+    "EventStore": "b100b81c756c257dd3b58fe21a465890323d1680",
+    "Builds": "e66d782a769ac98afca6ee347171de2df1137198",
+    "Folders": "d0c26aa7db3bd058d6661faa74b8888acfb5c360"
+  },
+  "first_fix_commit": "b5e4215fc23abdfcc0eecdf249f76b9f34e42456",
+  "producer_runtime_source_matches_first_fix": true,
+  "local_candidate_version": "5.8.0",
+  "producer": {
+    "pack": {
+      "command": "python3 -B tools/pack-release-packages.py /tmp/hexalith-job.wzaTAbcD/feed 5.8.0",
+      "log": {
+        "path": ".artifacts/story-12-2-package-release-selection-zMLlGA/pack.log",
+        "sha256": "8674b99a2fe1ca42e4d8cf496f58dd158a5a5da97805ddb66eb9c33378d63c38"
+      },
+      "exit_code": 0
+    },
+    "inventory_validation": {
+      "command": "python3 -B tools/validate-release-packages.py /tmp/hexalith-job.wzaTAbcD/feed 5.8.0",
+      "log": {
+        "path": ".artifacts/story-12-2-package-release-selection-zMLlGA/validate-inventory.log",
+        "sha256": "bcbd466efae6921ecb1d9c5c34fa058ba1d17171d156d366001daed78526885a"
+      },
+      "exit_code": 0
+    },
+    "archive_sha256_by_package": {
+      "Hexalith.EventStore.Gateway": "77b42b8c814903d21651bde453bdc7d91989da10396df209208a03c086dccdfc",
+      "Hexalith.EventStore.Admin.Server": "336a98bea700494ed339750658c64fda71ba403a57ad3f18509b901fce9c2198",
+      "Hexalith.EventStore.DomainService": "620ece0d93e891dd69ad46a9937a680a9878e614cb35823db88209af04f8eec4",
+      "Hexalith.EventStore.Admin.Abstractions": "e69df8ce97acd4d1dabc25f6d543b6094318df354272654f398b12b4e542a77d",
+      "Hexalith.EventStore.Client": "b781e6b456037a5962ae2f0f95896d9eb44dda4e0999baf7a4c4d62867a65408",
+      "Hexalith.EventStore.Server": "0b008d89c898c2ccc71efacfaf7942725582fb2439a123aab472ff1a8d2a006f",
+      "Hexalith.EventStore.ServiceDefaults": "6ec056a06457898a75d81ceaffba085d9c87259ae8fde97a6aafb7d752047cba",
+      "Hexalith.EventStore.Testing.Integration": "801108fc11bbc30d8af9467e609791d5c8b1c28d0515ea3df8162e75c512083c",
+      "Hexalith.EventStore.SignalR": "8986cd8cf9170b1d03464d62aa0a24e5c4e180fbeacfce104482eeee0511f851",
+      "Hexalith.EventStore.RestApi.Generators": "4dbbbbab7e3cee1ff2930c28d0d0837af7e7ee5ba617e48fd07697fd60b798cc",
+      "Hexalith.EventStore.Admin.Cli": "6b4d7cff25ea34f6ee227d03f6cc9749596969a9bd468c0a00dd2becebccbaaf",
+      "Hexalith.EventStore.Testing": "a749219a4e53f049fbcc2ea3b94174de97b50d7d5341707e5325a65dbee09975",
+      "Hexalith.EventStore.Aspire": "d58716a3cc8b34903bc229c9903c0cc99cfd768ff5751f5ac7b184c75aa2d772",
+      "Hexalith.EventStore.Contracts": "da656978330e110896c25cf7dfbee7fa827d7415a1a59ef0d9b818fe9997285b"
+    },
+    "archive_repository_metadata": "All 14 archives bind the canonical EventStore repository and producer HEAD."
+  },
+  "published_5_7_1": {
+    "build": {
+      "command": "dotnet build tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false -p:HexalithEventStoreVersion=5.7.1 --artifacts-path /tmp/hexalith-job.irURXzpm/published",
+      "log": {
+        "path": ".artifacts/story-12-2-package-consumption-FRmhkn/published-5.7.1-build.log",
+        "sha256": "432611bc3fbd05b0e105573dc67f1c86e24e7fcee45805b8ae3fba7685a59b0d"
+      },
+      "exit_code": 0
+    },
+    "revocation_controls": {
+      "report": {
+        "path": ".artifacts/story-12-2-package-consumption-FRmhkn/published-5.7.1-revocation-control.xml",
+        "sha256": "3c5d6b72b11f45e90e113f791c56078e15b4bf3c9bf51b067a82def2640b10eb"
+      },
+      "passed": 0,
+      "failed": 2,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.317
+    },
+    "actual_redelivery_http_status": 500,
+    "expected_redelivery_http_status": 200
+  },
+  "folders_package_selection": {
+    "candidate_mode": "Release/package 5.8.0",
+    "shared_source_mode": "Debug/source 5.7.1",
+    "selection_diff": {
+      "path": ".artifacts/story-12-2-package-release-selection-zMLlGA/local-folders-selection.diff",
+      "sha256": "a738713fba0effe1af3d381a0736de61ee4becbff44c75dac3c4bc496f3db36b"
+    },
+    "source_checkout_consumer_input_sha256": {
+      "Directory.Packages.props": "4b09a74efd7b911aeef748fe2ebc5065b58cb62be592ae4195ce48c3191b487a",
+      "src/Hexalith.Folders/Projections/TenantAccess/FolderTenantAccessHandler.cs": "f076108e83c25ffb2276e6c50b400e0fe7c0ccb80c205dc8149d173afa76db17",
+      "tests/Hexalith.Folders.Workers.Tests/WorkerRouteReadModelStore.cs": "785c7ef9feaf1e11a498989262f4bf981a2747185c3c4b1a3d0831286cac3cb6",
+      "tests/Hexalith.Folders.Workers.Tests/WorkersTenantEventTests.cs": "38f3d8ab38aca9e5725f32aa1fb3657a4acebfcefa1d5af1ef8a39a9107b84db"
+    },
+    "builds_tooling_published_aspire_manifest_restore": {
+      "command": "dotnet restore /tmp/hexalith-job.wzaTAbcD/published-aspire-metadata.csproj --configfile /tmp/hexalith-job.wzaTAbcD/published.config --packages /tmp/hexalith-job.wzaTAbcD/packages -m:1 -nr:false",
+      "log": {
+        "path": ".artifacts/story-12-2-package-release-selection-zMLlGA/published-aspire-metadata.log",
+        "sha256": "b120eaec719231240023a9e867b7b6e3deffacafdd1ed80201d2292ed3eef2a1"
+      },
+      "exit_code": 0
+    },
+    "worker_build": {
+      "command": "dotnet build tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false -p:RestoreConfigFile=/tmp/hexalith-job.wzaTAbcD/NuGet.Config",
+      "log": {
+        "path": ".artifacts/story-12-2-package-release-selection-zMLlGA/workers-candidate-build.log",
+        "sha256": "66d40412d362d1c58b68e04411066f5685381b54970d2e617071c6bb6bf7656a"
+      },
+      "exit_code": 0
+    },
+    "worker_tests": {
+      "report": {
+        "path": ".artifacts/story-12-2-package-release-selection-zMLlGA/workers-candidate-suite.xml",
+        "sha256": "7ba36a55e3086bad27770c194825a315219bca31dc1a3ddf4290121741e681d3"
+      },
+      "passed": 208,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 8.325
+    },
+    "passed_revocation_and_marker_cases": [
+      "Hexalith.Folders.Workers.Tests.WorkersTenantEventTests.PreRegisteredHexalithTenantsStillOrdersFoldersHandlerFirstAndKeepsRevocationRetryable",
+      "Hexalith.Folders.Workers.Tests.WorkersTenantEventTests.ExhaustedConditionalWritesFailTheCallbackAndKeepTheSameRevocationRetryable(disableTenant: False)",
+      "Hexalith.Folders.Workers.Tests.WorkersTenantEventTests.ExhaustedConditionalWritesFailTheCallbackAndKeepTheSameRevocationRetryable(disableTenant: True)",
+      "Hexalith.Folders.Workers.Tests.WorkersTenantEventTests.AmbiguousWriteFollowedByConditionalConflictsKeepsRevocationMarkerOwned(timeout: False)",
+      "Hexalith.Folders.Workers.Tests.WorkersTenantEventTests.AmbiguousWriteFollowedByConditionalConflictsKeepsRevocationMarkerOwned(timeout: True)"
+    ],
+    "worker_restored_archive_and_runtime_dll_bindings": {
+      "Hexalith.EventStore.Client": {
+        "version": "5.8.0",
+        "nupkg_sha256": "b781e6b456037a5962ae2f0f95896d9eb44dda4e0999baf7a4c4d62867a65408",
+        "runtime_dll_sha256": "cb7c05ed44e41164d292dff3268a437fedf21d480c70455af3c4b633e8ae7497"
+      },
+      "Hexalith.EventStore.Contracts": {
+        "version": "5.8.0",
+        "nupkg_sha256": "da656978330e110896c25cf7dfbee7fa827d7415a1a59ef0d9b818fe9997285b",
+        "runtime_dll_sha256": "ae25f1d58f935c8f1af515fe5108659c0bcde2b5a50e392fa8d9988541b22282"
+      },
+      "Hexalith.EventStore.DomainService": {
+        "version": "5.8.0",
+        "nupkg_sha256": "620ece0d93e891dd69ad46a9937a680a9878e614cb35823db88209af04f8eec4",
+        "runtime_dll_sha256": "827f532cc136fb7870a8af7c8d72d1a25cd509840fa4acad65dd11afdc5d3a77"
+      },
+      "Hexalith.EventStore.Server": {
+        "version": "5.8.0",
+        "nupkg_sha256": "0b008d89c898c2ccc71efacfaf7942725582fb2439a123aab472ff1a8d2a006f",
+        "runtime_dll_sha256": "b5134dd665431749fa397d0b432504557be84dcc7e833855d8a757ec4336a433"
+      },
+      "Hexalith.EventStore.ServiceDefaults": {
+        "version": "5.8.0",
+        "nupkg_sha256": "6ec056a06457898a75d81ceaffba085d9c87259ae8fde97a6aafb7d752047cba",
+        "runtime_dll_sha256": "a09b9129d0ce1fc7106d34f34c64fc4f199972f658dfa20300cc897cf97d9482"
+      },
+      "Hexalith.EventStore.Testing": {
+        "version": "5.8.0",
+        "nupkg_sha256": "a749219a4e53f049fbcc2ea3b94174de97b50d7d5341707e5325a65dbee09975",
+        "runtime_dll_sha256": "535e90cc8e4e99c75bcb6e9005630b31b75ebfbfb4007fa1a588fcf161167d93"
+      }
+    },
+    "folders_restore_graphs": {
+      "count": 28,
+      "all_eventstore_edges_are_candidate_packages": true,
+      "receipt": {
+        "path": ".artifacts/story-12-2-package-release-selection-zMLlGA/folders-candidate-eventstore-package-graphs.json",
+        "sha256": "69bbff091323a545f5ecfbeace69cbfff727ab68823787b8a02827aef5c13e56"
+      }
+    },
+    "full_solution": {
+      "command": "dotnet build Hexalith.Folders.CI.slnx -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false -p:RestoreConfigFile=/tmp/hexalith-job.wzaTAbcD/NuGet.Config",
+      "log": {
+        "path": ".artifacts/story-12-2-package-release-selection-zMLlGA/folders-candidate-ci-build.log",
+        "sha256": "80806a33a9ddfc9e582fde0ec32986d3a0ab6fc4fdfde0b80925b213a66e4862"
+      },
+      "exit_code": 1,
+      "error_count": 3,
+      "diagnostic": "Catalog SDK selection '5.8.0' is not qualified.",
+      "guard": "references/Hexalith.Tenants/Directory.Build.targets:35",
+      "trigger": "BuildSelectedTenantsCatalogOwner forwards the Folders package version into the pinned Tenants host package build.",
+      "tenants_pin": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+    }
+  },
+  "earlier_verification_attempts": [
+    {
+      "test": {
+        "report": {
+          "path": ".artifacts/story-12-2-package-consumption-FRmhkn/workers-candidate-suite.xml",
+          "sha256": "a0ce0b399009aa06f11b1e0ac613dabf677ec0773cef12eae6de0493bb91ead6"
+        },
+        "passed": 206,
+        "failed": 2,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 15.946
+      },
+      "diagnostic": "Two repository-discovery tests failed because their assemblies were outside the disposable checkout. The five revocation and marker cases passed."
+    },
+    {
+      "build": {
+        "command": "dotnet build Hexalith.Folders.CI.slnx -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false -p:HexalithEventStoreVersion=5.8.0 -p:RestoreConfigFile=/tmp/hexalith-job.SyoBVfK8/NuGet.Config",
+        "log": {
+          "path": ".artifacts/story-12-2-package-consumption-layout-pTs6Zg/folders-candidate-ci-build.log",
+          "sha256": "8f29f534217daa2c876c6661a8d0246990cda9a66b739c034fefcf1f923c7c9f"
+        },
+        "exit_code": 1
+      },
+      "diagnostic": "Builds.Tooling requires the exact published 5.7.1 Aspire nuspec in the primary cache. Restoring it directly into the isolated cache resolved this setup failure."
+    },
+    {
+      "log": {
+        "path": ".artifacts/story-12-2-package-release-selection-w2JZQ5/published-aspire-prewarm-diagnostic.log",
+        "sha256": "12cd260caa1c6ccc22dde5cfb5e38a7d77f043b104958fe45470e7215faafd90"
+      },
+      "diagnostic": "The scratch-cache prewarm needed its own source configuration without fallback folders to materialize the nuspec in the primary cache."
+    }
+  ],
+  "scratch_cleanup_verified": true,
+  "protected_acceptance_sha256": {
+    "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": "d29afa3ca0649744e84413c37bfbb41c9de0bd106160c900cb2a8c8e970c1b82",
+    "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": "f5e8767ad02d57441dc3c46f1366e72eb77853fc9c6c0371555a73e1efd1babc",
+    "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": "2ae3113138f54e35fa0137e72eabc0dd26f486159f418273a0b24b6e8687258d"
+  },
+  "remaining_gates": [
+    "EventStore owner approves and runs the protected publication workflow, including the mandatory API compatibility gate.",
+    "Tenants owner qualifies the actual published SDK version for the AppHost catalog owner host.",
+    "Folders adopts the verified published package cohort through its package-mode selector and passes Release CI."
+  ]
+}

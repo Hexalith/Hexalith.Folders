@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "story": "12.2",
+  "generated_utc": "2026-11-29T16:25:44.304476+00:00",
+  "status": "in-progress",
+  "qualification_scope": "Disposable Debug/source graph selecting the FrontComposer owner's EventStore 5.7.1 compatibility commit. The exact-pinned workspace is blocked before startup.",
+  "exact_pin_blocker": {
+    "receipt": {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-12-2-current-checkout-20261129.json",
+      "sha256": "1e5a18e2ddc27490a633f9bf634a20ad46ac1200f3a71521a385a803077a5eb5"
+    },
+    "message": "FrontComposer has no qualification for the selected catalog's EventStore version '5.7.1'.",
+    "guard": "references/Hexalith.FrontComposer/Directory.Build.targets:88"
+  },
+  "revisions": {
+    ".": {
+      "workspace": "d0c26aa7db3bd058d6661faa74b8888acfb5c360",
+      "candidate": "d0c26aa7db3bd058d6661faa74b8888acfb5c360"
+    },
+    "references/Hexalith.AI.Tools": {
+      "workspace": "f8171dc7ee0069f3021f7834ce6c9c0817c69b51",
+      "candidate": "f8171dc7ee0069f3021f7834ce6c9c0817c69b51"
+    },
+    "references/Hexalith.Builds": {
+      "workspace": "accfe33cb87532443c21dda093dc37992110e4c6",
+      "candidate": "accfe33cb87532443c21dda093dc37992110e4c6"
+    },
+    "references/Hexalith.CiCd": {
+      "workspace": "a5438e98d650fc6b660ac7afe3378bcf23977605",
+      "candidate": "a5438e98d650fc6b660ac7afe3378bcf23977605"
+    },
+    "references/Hexalith.Commons": {
+      "workspace": "786a1c3d64e90af1fabf91ebd67d94612e5fe39a",
+      "candidate": "786a1c3d64e90af1fabf91ebd67d94612e5fe39a"
+    },
+    "references/Hexalith.EventStore": {
+      "workspace": "b5e4215fc23abdfcc0eecdf249f76b9f34e42456",
+      "candidate": "b5e4215fc23abdfcc0eecdf249f76b9f34e42456"
+    },
+    "references/Hexalith.FrontComposer": {
+      "workspace": "fc0bdb93e185bc72ba8b19fee5180085966f9c8e",
+      "candidate": "89b9b77ea23caa734f9cac74f255642ba09afe69"
+    },
+    "references/Hexalith.McpCli": {
+      "workspace": "3d652df4fdb5d65d464d3538b4e711a437e601ad",
+      "candidate": "3d652df4fdb5d65d464d3538b4e711a437e601ad"
+    },
+    "references/Hexalith.Memories": {
+      "workspace": "0a7ed480eec50ab22faaa3c63070c25b290a54de",
+      "candidate": "0a7ed480eec50ab22faaa3c63070c25b290a54de"
+    },
+    "references/Hexalith.Parties": {
+      "workspace": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05",
+      "candidate": "11f8a6cba608ef79a5c8fe96c789c3fe6ab66b05"
+    },
+    "references/Hexalith.Platform": {
+      "workspace": "7ff568d463ade91d9f3817d4b7688c8ce6b933e6",
+      "candidate": "7ff568d463ade91d9f3817d4b7688c8ce6b933e6"
+    },
+    "references/Hexalith.PolymorphicSerializations": {
+      "workspace": "b49ac15ac8b3c7028c0280b688154cb4fd9b3909",
+      "candidate": "b49ac15ac8b3c7028c0280b688154cb4fd9b3909"
+    },
+    "references/Hexalith.Projects": {
+      "workspace": "2a4e8e397e3b3c631fa611254558de83d37ff84f",
+      "candidate": "2a4e8e397e3b3c631fa611254558de83d37ff84f"
+    },
+    "references/Hexalith.Tenants": {
+      "workspace": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38",
+      "candidate": "b5cce6f814e692f41c7c91ff6adbe6626d19fb38"
+    }
+  },
+  "frontcomposer_owner_commit_message": "fix(deps): Update EventStore to 5.7.1 and sync Hexalith submodules",
+  "source_builds": [
+    {
+      "command": "dotnet build src/Hexalith.Memories.Server/Hexalith.Memories.Server.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -nr:false -v:quiet -m:2",
+      "result": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-memories.log",
+        "sha256": "1dff48af7095095678ae92823a401090dca56a28d02cda81ac9f3736a6a9c820"
+      },
+      "warnings": 0,
+      "errors": 0
+    },
+    {
+      "command": "dotnet build tests/tools/Task36FoldObserver/Task36FoldObserver.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -nr:false -v:quiet -m:2",
+      "result": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-observer.log",
+        "sha256": "f94f781aba77cad4f8886c25f6808ba11c4b767caa575ad6a014c1e91b928339"
+      },
+      "warnings": 0,
+      "errors": 0
+    },
+    {
+      "command": "dotnet build Hexalith.Folders.slnx -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -nr:false -v:quiet -m:2",
+      "result": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-solution.log",
+        "sha256": "ecd5539c35dc11cc67eaed069189f27cb4b45cb29424a4851b51060b774bdbf4"
+      },
+      "warnings": 1,
+      "errors": 0
+    }
+  ],
+  "producer_audit": {
+    "receipt": {
+      "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-producers-audit.json",
+      "sha256": "cdf2a23feda06d6970e69f6be2b2d8cacb1494c8b1ea07d3a31a47510a2fef1d"
+    },
+    "assembly_copies": 236,
+    "restore_graphs": 16,
+    "issues": 0,
+    "sdk_variants": 0,
+    "missing_changed_compile_inputs": 0,
+    "unexpected_compile_documents": 0,
+    "asset_issues": 0,
+    "protected_bodies_match": true,
+    "parent_frozen_intent_matches": true
+  },
+  "first_preflight": {
+    "result": "Stopped before live startup",
+    "reason": "Raw Git blob hashing omitted the FrontComposer checkout's CRLF conversion. The corrected audit uses git cat-file --filters at the same owner revision.",
+    "reported_checkout_byte_mismatches": 1370,
+    "receipt": {
+      "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-Vjp6Px/candidate-producers-audit.json",
+      "sha256": "1300f1e16d48fca41cf34c4dcba129680b9df1d62b337693db921bf03170668e"
+    }
+  },
+  "provider_jar_sha256": "83009556552b986cfcb9b6f4c4515a6551af6e338a7fc761f423d59819cc1a08",
+  "workers": {
+    "passed": 208,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "seconds": 7.309,
+    "receipt": {
+      "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-workers-private.xml",
+      "sha256": "02912136aa22a6c864cad6c2618a5121a94a3b216c98d8d783ae7c01c4b079e6"
+    }
+  },
+  "live_runs": [
+    {
+      "label": "candidate-operational",
+      "receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-operational-receipt.json",
+        "sha256": "f400d9d53806e9ea0f62fa4b128a8bb468c80039a189d2554abaa6d9d037b2f4"
+      },
+      "loaded_assembly_receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-operational-loaded-audit.json",
+        "sha256": "6f18a60018f24384b7e6c7bc0178f257fc1f77fde57a5309e616f978c6711acc"
+      },
+      "argv": [
+        "/usr/bin/python3",
+        "-B",
+        "/tmp/hexalith-job.n2BSSzug/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py",
+        "--owner",
+        "disposable-folders-acceptance",
+        "--lifetime-seconds",
+        "900",
+        "--",
+        "dotnet",
+        "/tmp/hexalith-job.n2BSSzug/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+        "-class",
+        "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+        "-showLiveOutput",
+        "-result-xml",
+        "/home/administrator/projects/hexalith/folders/.artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-operational-private.xml"
+      ],
+      "fixture_flags": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "exit_code": 0,
+      "xunit": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "seconds": 245.344
+      },
+      "test": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests.RetainedFolderProjectionShouldSurviveRestartRebuildAndSafeFailures",
+      "test_body_seconds": 171.494,
+      "loaded_assembly_bindings": 632,
+      "loaded_assembly_issues": 0,
+      "source_or_head_drift": 0,
+      "status_drift": 0,
+      "runtime_file_drift": 0,
+      "cleanup": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "scratch_removed": true,
+      "one_minute_host_load": {
+        "samples": 21,
+        "first": 11.72,
+        "mean": 9.143,
+        "min": 5.72,
+        "max": 15.19,
+        "receipt": {
+          "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-operational-load.log",
+          "sha256": "7bef33e359f71c353a2b6682d2b5da68cf297e6dd28fed42a2c8555d3f889c89"
+        }
+      },
+      "performance_ms": {
+        "command_acknowledgement": {
+          "count": 10,
+          "p50_ms": 446.02,
+          "p95_ms": 590.334,
+          "p95_budget_ms": 1000.0,
+          "over_budget": false
+        },
+        "workers_operational_delivery": {
+          "count": 26,
+          "p50_ms": 158.259,
+          "p95_ms": 1059.039,
+          "p95_budget_ms": 1000.0,
+          "over_budget": true
+        },
+        "status_read": {
+          "count": 12,
+          "p50_ms": 87.362,
+          "p95_ms": 120.683,
+          "p95_budget_ms": 500.0,
+          "over_budget": false
+        }
+      }
+    },
+    {
+      "label": "candidate-folder",
+      "receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-folder-receipt.json",
+        "sha256": "df87deaed4c9ed4689441cb9d4cfa5e985c4ec373d8a90dc8174bbe70ee4d924"
+      },
+      "loaded_assembly_receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-folder-loaded-audit.json",
+        "sha256": "e932e67a93245eedc144e4654faeca489c0ca4348b7883cacc74351a4b5eac33"
+      },
+      "argv": [
+        "/usr/bin/python3",
+        "-B",
+        "/tmp/hexalith-job.n2BSSzug/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py",
+        "--owner",
+        "disposable-folders-acceptance",
+        "--lifetime-seconds",
+        "900",
+        "--",
+        "dotnet",
+        "/tmp/hexalith-job.n2BSSzug/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+        "-class",
+        "Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests",
+        "-showLiveOutput",
+        "-result-xml",
+        "/home/administrator/projects/hexalith/folders/.artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-folder-private.xml"
+      ],
+      "fixture_flags": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "exit_code": 0,
+      "xunit": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "seconds": 141.39
+      },
+      "test": "Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests.AuthenticatedRepositoryShouldPersistRestartReplayAndFailSafely",
+      "test_body_seconds": 69.855,
+      "loaded_assembly_bindings": 321,
+      "loaded_assembly_issues": 0,
+      "source_or_head_drift": 0,
+      "status_drift": 0,
+      "runtime_file_drift": 0,
+      "cleanup": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "scratch_removed": true,
+      "one_minute_host_load": {
+        "samples": 14,
+        "first": 16.83,
+        "mean": 17.796,
+        "min": 14.3,
+        "max": 24.16,
+        "receipt": {
+          "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-folder-load.log",
+          "sha256": "3f94f11630f6b12327e6469ae26a1ff604881ebccd561c9f1042902d1e96d79f"
+        }
+      }
+    },
+    {
+      "label": "candidate-history",
+      "receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-history-receipt.json",
+        "sha256": "901a34bcf09c991153f106e8fd3801b6c2c68df08714472603bd40745ea7020c"
+      },
+      "loaded_assembly_receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-history-loaded-audit.json",
+        "sha256": "854b7cefca260f49150f2349d73f4264feaee734a89ff518c8715a39938fcd80"
+      },
+      "argv": [
+        "/usr/bin/python3",
+        "-B",
+        "/tmp/hexalith-job.n2BSSzug/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py",
+        "--owner",
+        "disposable-folders-acceptance",
+        "--lifetime-seconds",
+        "3600",
+        "--",
+        "dotnet",
+        "/tmp/hexalith-job.n2BSSzug/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+        "-class",
+        "Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests",
+        "-showLiveOutput",
+        "-result-xml",
+        "/home/administrator/projects/hexalith/folders/.artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-history-private.xml"
+      ],
+      "fixture_flags": {
+        "FOLDERS_BOUNDED_HISTORY_ORIGINAL_SOURCE": "1",
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "exit_code": 0,
+      "xunit": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "seconds": 2362.404
+      },
+      "test": "Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests.OriginalOwnersRebuildGrowAndRetainIdentityThroughAuthenticatedTransport(count: 10001)",
+      "test_body_seconds": 2285.975,
+      "loaded_assembly_bindings": 377,
+      "loaded_assembly_issues": 0,
+      "source_or_head_drift": 0,
+      "status_drift": 0,
+      "runtime_file_drift": 0,
+      "cleanup": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "scratch_removed": true,
+      "one_minute_host_load": {
+        "samples": 171,
+        "first": 18.11,
+        "mean": 41.016,
+        "min": 13.63,
+        "max": 75.03,
+        "receipt": {
+          "path": ".artifacts/story-12-2-frontcomposer-owner-candidate-aMITB8/candidate-history-load.log",
+          "sha256": "f28025ee4d903b0918a8b489b78a7074ec38fbe69960f537221f4cdb8d178109"
+        }
+      }
+    }
+  ],
+  "bounded_history_retained_state": {
+    "count": 10001,
+    "grown": 10002,
+    "retainedValues": 80718,
+    "finalRetainedSharedValueMaxBytes": 9098,
+    "identityMaxBytes": 9098,
+    "sdkCheckpointMaxBytes": 575
+  },
+  "quiet_rerun": {
+    "exit_code": 75,
+    "sampled_preflight_load": {
+      "samples": 9,
+      "first": 62.35,
+      "mean": 42.426,
+      "min": 32.72,
+      "max": 62.35,
+      "receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-quiet-EEW1IN/preflight-load.log",
+        "sha256": "0c060a701ab89eb6e6bece03a5e09b509e04a3bfc02909186508011fa68d18e6"
+      }
+    },
+    "protocol": "Wait for one-minute load <= 9 with a 15-second sampling cadence and up to 600 seconds before launch. Run the same operational class once on matching source inputs.",
+    "outcome": {
+      "result": "Not launched",
+      "receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-quiet-EEW1IN/orchestrate.log",
+        "sha256": "56213567270fa7776bd143f61979797123b50315339593aed65e369a99c6b8a1"
+      }
+    },
+    "source_builds": [
+      {
+        "command": "dotnet build src/Hexalith.Memories.Server/Hexalith.Memories.Server.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -nr:false -v:quiet -m:2",
+        "result": {
+          "path": ".artifacts/story-12-2-frontcomposer-owner-quiet-EEW1IN/candidate-memories.log",
+          "sha256": "0288938381d4e95ad878993e0654f6b30983d1ac64e7e0ad88f21415a92cbfac"
+        },
+        "warnings": 0,
+        "errors": 0
+      },
+      {
+        "command": "dotnet build tests/tools/Task36FoldObserver/Task36FoldObserver.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -nr:false -v:quiet -m:2",
+        "result": {
+          "path": ".artifacts/story-12-2-frontcomposer-owner-quiet-EEW1IN/candidate-observer.log",
+          "sha256": "3950876fd147d764ac284c3c95622ab8817e224ff629b72607110475b94542f7"
+        },
+        "warnings": 0,
+        "errors": 0
+      },
+      {
+        "command": "dotnet build Hexalith.Folders.slnx -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.1 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -nr:false -v:quiet -m:2",
+        "result": {
+          "path": ".artifacts/story-12-2-frontcomposer-owner-quiet-EEW1IN/candidate-solution.log",
+          "sha256": "1e6bfe8529c86b0ae31cca56ba8734c618a2d542fe2f6915f21284c2a1d25382"
+        },
+        "warnings": 1,
+        "errors": 0
+      }
+    ],
+    "producer_audit": {
+      "receipt": {
+        "path": ".artifacts/story-12-2-frontcomposer-owner-quiet-EEW1IN/candidate-producers-audit.json",
+        "sha256": "409ecdf630dd415ace97733aa3d8eb6b0bb21c0ba39546119f6dbe68fb893ddb"
+      },
+      "assembly_copies": 236,
+      "restore_graphs": 16,
+      "issues": 0,
+      "sdk_variants": 0,
+      "missing_changed_compile_inputs": 0,
+      "unexpected_compile_documents": 0,
+      "asset_issues": 0,
+      "protected_bodies_match": true,
+      "parent_frozen_intent_matches": true
+    }
+  },
+  "protected_test_sha256": {
+    "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": "d29afa3ca0649744e84413c37bfbb41c9de0bd106160c900cb2a8c8e970c1b82",
+    "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": "f5e8767ad02d57441dc3c46f1366e72eb77853fc9c6c0371555a73e1efd1babc",
+    "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": "2ae3113138f54e35fa0137e72eabc0dd26f486159f418273a0b24b6e8687258d"
+  },
+  "frozen_spec_sha256": {
+    "parent": "ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f",
+    "child": "a31c07d7cb62a688a0ab1e0999a790800f5f9213588663215763230b5adecb03"
+  },
+  "immutable_pd10_sha256": {
+    "_bmad-output/planning-artifacts/generated-v2-conformance-set-2026-09-17.yaml": "6289c143af409f72e53aff555310d37faa25da0bb852488fe9a2f5ab7196a286",
+    "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending.yaml": "08ea78bcbcffa422632fd7d944b745a1d1a65c93120c80be8cc2c793e83b0c70"
+  },
+  "remaining_gates": [
+    "Exact-pin live durability and SM4 verification on a source graph qualified by FrontComposer",
+    "EventStore 5.7.2+ publication and central package consumption",
+    "Staging and deployed-consumer evidence under Platform Story 10.1",
+    "PD10/A6b approval",
+    "Independent whole-story acceptance"
+  ]
+}

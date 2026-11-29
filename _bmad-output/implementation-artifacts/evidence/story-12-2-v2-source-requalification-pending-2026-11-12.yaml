@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 4fe0c59b8dcc01d3ff013e050623077e159a33c9ca58b4504c29cb03abc0a17c
+candidate_set_sha256: f7339991e95ca74ea4de90ece5b1287b3ddaecd921a4ccd09281c4e352341034
 artifact_count: 1753
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -3118,8 +3118,8 @@ artifacts:
     sha256: fcb2c01dae79504cfca7995531b2c89e646f00fbb6be5990ebd587fd9724b769
   - path: "src/Hexalith.Folders/Projections/TenantAccess/FolderTenantAccessHandler.cs"
     kind: file
-    bytes: 7183
-    sha256: 0318e0f286f0b6626f5dd37ab6ed8dd0b80fc674532c10cdd7b1bb30d840a980
+    bytes: 7666
+    sha256: f076108e83c25ffb2276e6c50b400e0fe7c0ccb80c205dc8149d173afa76db17
   - path: "src/Hexalith.Folders/Projections/TenantAccess/FolderTenantAccessProjection.cs"
     kind: file
     bytes: 2093

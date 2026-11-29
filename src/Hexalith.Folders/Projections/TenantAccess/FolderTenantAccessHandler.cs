@@ -20,6 +20,7 @@ public sealed class FolderTenantAccessHandler(
         }
 
         int attempts = Math.Max(1, options.ConcurrencyRetryAttempts);
+        Exception? indeterminateFailure = null;
         for (int attempt = 0; attempt < attempts; attempt++)
         {
             try
@@ -33,14 +34,21 @@ public sealed class FolderTenantAccessHandler(
                     "Optimistic concurrency conflict applying tenant event {EventKind} for tenant {TenantId}; retry {Attempt} of {Attempts}.",
                     @event.Kind, @event.TenantId, attempt + 2, attempts);
             }
-            catch (TenantAccessTransientPersistenceException) when (attempt + 1 < attempts)
+            catch (TenantAccessConcurrencyException) when (indeterminateFailure is not null)
             {
+                // The final conflict proves only that its own attempt had no effect.
+                throw new TenantAccessTransientPersistenceException(@event.TenantId, indeterminateFailure);
+            }
+            catch (TenantAccessTransientPersistenceException exception) when (attempt + 1 < attempts)
+            {
+                indeterminateFailure = exception;
                 logger?.LogDebug(
                     "Transient persistence failure applying tenant event {EventKind} for tenant {TenantId}; retry {Attempt} of {Attempts}.",
                     @event.Kind, @event.TenantId, attempt + 2, attempts);
             }
-            catch (TimeoutException) when (attempt + 1 < attempts)
+            catch (TimeoutException exception) when (attempt + 1 < attempts)
             {
+                indeterminateFailure = exception;
                 logger?.LogDebug(
                     "Timeout applying tenant event {EventKind} for tenant {TenantId}; retry {Attempt} of {Attempts}.",
                     @event.Kind, @event.TenantId, attempt + 2, attempts);
