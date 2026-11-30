@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 76a5cdb690e45308a3735424ff49a1e3c0dd3978531cfb95ed6b0a584868891f
+candidate_set_sha256: 6ce5f7e936bee7a938a7e308bb58c1778908eca8515b326aa48fb19613baaece
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -4054,8 +4054,8 @@ artifacts:
     sha256: a4c15001f0be83568b785c83ed8748b7e8782c4d32da5cf02c36a99a5bf95109
   - path: "src/Hexalith.Folders/Queries/ContextSearch/ContextSearchQueryHandler.cs"
     kind: file
-    bytes: 22662
-    sha256: 1abdfd92461405e22264e760f57b41e1b56804b5ef03265a29c59edfbf986344
+    bytes: 24774
+    sha256: b10cf4cd20c0352c819e7e057828738ef4fcbe19a54f790422781bc2678a6417
   - path: "src/Hexalith.Folders/Queries/ContextSearch/ContextSearchQueryResult.cs"
     kind: file
     bytes: 1356
@@ -6698,8 +6698,8 @@ artifacts:
     sha256: 7c66414eb582660d5c73fa957e45f969d323b921d32be5ba546902c41a978fd2
   - path: "tests/Hexalith.Folders.Tests/Queries/ContextSearch/ContextSearchQueryHandlerTests.cs"
     kind: file
-    bytes: 37838
-    sha256: e27bf70396515f9e939392bdf3686a2853c0d24980af81ca9032ba6322b193f3
+    bytes: 40837
+    sha256: 427cacb06581c085be1fcd127dd1069e08621f0a5f04aa6be3a5dfef331dbc64
   - path: "tests/Hexalith.Folders.Tests/Queries/ContextSearch/FolderIndexingStatusQueryHandlerTests.cs"
     kind: file
     bytes: 11851

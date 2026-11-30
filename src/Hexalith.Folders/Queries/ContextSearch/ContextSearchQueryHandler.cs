@@ -131,6 +131,11 @@ public sealed class ContextSearchQueryHandler(
         }
 
         Stopwatch stopwatch = Stopwatch.StartNew();
+        using CancellationTokenSource? gatewayDeadline = verifyContinuation
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+            : null;
+        gatewayDeadline?.CancelAfter(_gatewaySearchBudget);
+        CancellationToken searchToken = gatewayDeadline?.Token ?? cancellationToken;
 
         FolderSearchSourceRequest sourceRequest = new(allowed.AuthoritativeTenantId, organizationId, query.FolderId,
             query.WorkspaceId, query.PrincipalId, ActionToken, query.TaskId, query.CorrelationId,
@@ -138,14 +143,23 @@ public sealed class ContextSearchQueryHandler(
         FolderSearchSourceResult sourceResult;
         try
         {
-            sourceResult = await _source.SearchAsync(sourceRequest, cancellationToken).ConfigureAwait(false);
+            searchToken.ThrowIfCancellationRequested();
+            Task<FolderSearchSourceResult> search = _source.SearchAsync(sourceRequest, searchToken);
+            sourceResult = gatewayDeadline is null
+                ? await search.ConfigureAwait(false)
+                : await AwaitGatewaySearchAsync(search, searchToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || gatewayDeadline is not null)
         {
+            if (gatewayDeadline is not null)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             _logger.LogWarning(
                 "Context search source failed safely. Exception type: {ExceptionType}",
                 ex.GetType().FullName);
-            return SafeResult(ContextSearchResultCode.ReadModelUnavailable, query);
+            return SafeResult(MapSearchFailure(ex, gatewayDeadline), query);
         }
 
         ContextSearchResultCode? sourceFailure = sourceResult.Status switch
@@ -200,14 +214,23 @@ public sealed class ContextSearchQueryHandler(
             ContextSearchItem? item;
             try
             {
-                item = await HydrateAsync(hit, sourceRequest, cancellationToken).ConfigureAwait(false);
+                searchToken.ThrowIfCancellationRequested();
+                Task<ContextSearchItem?> hydration = HydrateAsync(hit, sourceRequest, searchToken);
+                item = gatewayDeadline is null
+                    ? await hydration.ConfigureAwait(false)
+                    : await AwaitGatewaySearchAsync(hydration, searchToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || gatewayDeadline is not null)
             {
+                if (gatewayDeadline is not null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 _logger.LogWarning(
                     "Context search hydration failed safely. Exception type: {ExceptionType}",
                     ex.GetType().FullName);
-                return SafeResult(ContextSearchResultCode.ReadModelUnavailable, query);
+                return SafeResult(MapSearchFailure(ex, gatewayDeadline), query);
             }
 
             if (item is null)
@@ -230,14 +253,23 @@ public sealed class ContextSearchQueryHandler(
         // by trimming or hydration do not, which keeps their existence out of the pagination metadata.
         bool hasMore = nextOffset > offset && sourceResult.TotalCount > nextOffset
             && items.Count + duplicateRows >= limit;
-        if (verifyContinuation && hasMore)
+        if (gatewayDeadline is not null)
         {
-            (ContextSearchResultCode code, hasMore) = await ProbeContinuationAsync(
-                sourceRequest with { Offset = nextOffset }, emittedFileVersions,
-                _gatewaySearchBudget - stopwatch.Elapsed, cancellationToken).ConfigureAwait(false);
-            if (code != ContextSearchResultCode.Allowed)
+            if (hasMore)
             {
-                return SafeResult(code, query);
+                (ContextSearchResultCode code, hasMore) = await ProbeContinuationAsync(
+                    sourceRequest with { Offset = nextOffset }, emittedFileVersions,
+                    gatewayDeadline, cancellationToken).ConfigureAwait(false);
+                if (code != ContextSearchResultCode.Allowed)
+                {
+                    return SafeResult(code, query);
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (gatewayDeadline.IsCancellationRequested)
+            {
+                return SafeResult(ContextSearchResultCode.QueryTimeout, query);
             }
         }
         stopwatch.Stop();
@@ -281,22 +313,16 @@ public sealed class ContextSearchQueryHandler(
     }
 
     private async Task<(ContextSearchResultCode Code, bool HasMore)> ProbeContinuationAsync(
-        FolderSearchSourceRequest request, HashSet<string> emitted, TimeSpan remaining, CancellationToken cancellationToken)
+        FolderSearchSourceRequest request, HashSet<string> emitted, CancellationTokenSource deadline,
+        CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (remaining <= TimeSpan.Zero)
-        {
-            return (ContextSearchResultCode.QueryTimeout, false);
-        }
-
-        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(remaining);
+        CancellationToken searchToken = deadline.Token;
         try
         {
+            searchToken.ThrowIfCancellationRequested();
             // Verify the same bounded raw window a following request will read. Raw totals never authorize a cursor.
-            FolderSearchSourceResult page = await _source.SearchAsync(request, deadline.Token)
-                .WaitAsync(deadline.Token).ConfigureAwait(false);
-            deadline.Token.ThrowIfCancellationRequested();
+            FolderSearchSourceResult page = await AwaitGatewaySearchAsync(_source.SearchAsync(request, searchToken),
+                searchToken).ConfigureAwait(false);
             if (page.Status != FolderSearchSourceStatus.Available)
             {
                 return (page.Status == FolderSearchSourceStatus.Timeout
@@ -306,24 +332,45 @@ public sealed class ContextSearchQueryHandler(
             HashSet<string> seen = new(emitted, StringComparer.Ordinal);
             foreach (FolderSearchSourceHit hit in page.Hits.Take(request.Limit))
             {
+                searchToken.ThrowIfCancellationRequested();
                 if (MatchesScope(hit, request) && seen.Add(hit.FileVersionId)
-                    && await HydrateAsync(hit, request, deadline.Token)
-                        .WaitAsync(deadline.Token).ConfigureAwait(false) is not null)
+                    && await AwaitGatewaySearchAsync(HydrateAsync(hit, request, searchToken),
+                        searchToken).ConfigureAwait(false) is not null)
                 {
-                    deadline.Token.ThrowIfCancellationRequested();
                     return (ContextSearchResultCode.Allowed, true);
                 }
             }
 
-            deadline.Token.ThrowIfCancellationRequested();
             return (ContextSearchResultCode.Allowed, false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception ex)
         {
             cancellationToken.ThrowIfCancellationRequested();
             _logger.LogWarning("Context search continuation could not be verified. Exception type: {ExceptionType}", ex.GetType().FullName);
-            return (deadline.IsCancellationRequested || ex is TimeoutException
-                ? ContextSearchResultCode.QueryTimeout : ContextSearchResultCode.ReadModelUnavailable, false);
+            return (MapSearchFailure(ex, deadline), false);
+        }
+    }
+
+    private static ContextSearchResultCode MapSearchFailure(Exception exception, CancellationTokenSource? gatewayDeadline)
+        => gatewayDeadline is not null && (gatewayDeadline.IsCancellationRequested
+            || exception is TimeoutException or TaskCanceledException { InnerException: TimeoutException })
+            ? ContextSearchResultCode.QueryTimeout
+            : ContextSearchResultCode.ReadModelUnavailable;
+
+    private static async Task<T> AwaitGatewaySearchAsync<T>(Task<T> operation, CancellationToken searchToken)
+    {
+        try
+        {
+            T result = await operation.WaitAsync(searchToken).ConfigureAwait(false);
+            searchToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (searchToken.IsCancellationRequested)
+        {
+            // A dependency may ignore cancellation and fault after our wait has ended.
+            _ = operation.ContinueWith(static faulted => { _ = faulted.Exception; }, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            throw;
         }
     }
 

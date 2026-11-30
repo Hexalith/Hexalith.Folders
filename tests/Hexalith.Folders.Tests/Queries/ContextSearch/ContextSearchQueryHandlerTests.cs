@@ -624,7 +624,7 @@ public sealed class ContextSearchQueryHandlerTests
         };
         StubBridgeReadModel bridge = new(entries)
         {
-            HydrateById = fileVersionId => fileVersionId == tail && miskeyed is not null
+            HydrateById = (fileVersionId, _) => fileVersionId == tail && miskeyed is not null
                 ? Task.FromResult<SemanticIndexingBridgeEntry?>(miskeyed) : null,
         };
 
@@ -637,6 +637,77 @@ public sealed class ContextSearchQueryHandlerTests
         result.Limits.IsTruncated.ShouldBe(hasMore);
         source.Requests.Select(request => request.Offset).ShouldBe(scenario == "partial" ? [0] : [0, limit]);
         bridge.ByIdReads.ShouldBe(bridgeReads);
+    }
+
+    [Fact]
+    public async Task GatewayFirstPageHydrationDeadlineDiscardsPartialResultsBeforeContinuing()
+    {
+        RecordingFolderSearchSource source = new()
+        {
+            Hits = [Hit("fv-first"), Hit("fv-pending")],
+            TotalCount = 3,
+        };
+        TaskCompletionSource<SemanticIndexingBridgeEntry?> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken hydrationToken = default;
+        StubBridgeReadModel bridge = new([Entry("fv-first")])
+        {
+            HydrateById = (fileVersionId, token) =>
+            {
+                hydrationToken = token;
+                return fileVersionId == "fv-pending" ? pending.Task : null;
+            },
+        };
+        CancellationToken token = TestContext.Current.CancellationToken;
+        try
+        {
+            ContextSearchQueryResult result = await Handler(source, bridge).HandleGatewayAsync(Query(limit: 2), token)
+                .WaitAsync(TimeSpan.FromSeconds(10), token);
+
+            result.Code.ShouldBe(ContextSearchResultCode.QueryTimeout);
+            result.Items.ShouldBeEmpty();
+            result.NextCursor.ShouldBeNull();
+            source.Requests.ShouldHaveSingleItem().Offset.ShouldBe(0);
+            bridge.ByIdReads.ShouldBe(2);
+            hydrationToken.IsCancellationRequested.ShouldBeTrue();
+            token.IsCancellationRequested.ShouldBeFalse();
+        }
+        finally
+        {
+            pending.TrySetResult(null);
+        }
+    }
+
+    [Fact]
+    public async Task GatewayFirstPageHydrationPreservesCallerCancellation()
+    {
+        RecordingFolderSearchSource source = new() { Hits = [Hit("fv-pending")] };
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<SemanticIndexingBridgeEntry?> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        StubBridgeReadModel bridge = new([])
+        {
+            HydrateById = (_, _) =>
+            {
+                started.SetResult();
+                return pending.Task;
+            },
+        };
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        try
+        {
+            Task<ContextSearchQueryResult> search = Handler(source, bridge).HandleGatewayAsync(Query(), caller.Token);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10), testToken);
+            await caller.CancelAsync();
+
+            OperationCanceledException failure = await Should.ThrowAsync<OperationCanceledException>(
+                () => search.WaitAsync(TimeSpan.FromSeconds(10), testToken));
+            failure.CancellationToken.ShouldBe(caller.Token);
+            source.Requests.ShouldHaveSingleItem().Offset.ShouldBe(0);
+        }
+        finally
+        {
+            pending.TrySetResult(null);
+        }
     }
 
     [Theory]
@@ -669,7 +740,7 @@ public sealed class ContextSearchQueryHandlerTests
         };
         StubBridgeReadModel bridge = new([Entry("fv-first")])
         {
-            HydrateById = fileVersionId => fileVersionId == "fv-tail" ? pendingHydration.Task : null,
+            HydrateById = (fileVersionId, _) => fileVersionId == "fv-tail" ? pendingHydration.Task : null,
         };
         CancellationToken token = TestContext.Current.CancellationToken;
         try
@@ -852,7 +923,7 @@ public sealed class ContextSearchQueryHandlerTests
 
         public int ByIdReads { get; private set; }
 
-        public Func<string, Task<SemanticIndexingBridgeEntry?>?>? HydrateById { get; init; }
+        public Func<string, CancellationToken, Task<SemanticIndexingBridgeEntry?>?>? HydrateById { get; init; }
 
         public Task<SemanticIndexingBridgeEntry?> GetFileVersionAsync(
             SemanticIndexingFileVersionIdentity identity,
@@ -866,7 +937,7 @@ public sealed class ContextSearchQueryHandlerTests
             CancellationToken cancellationToken = default)
         {
             ByIdReads++;
-            return HydrateById?.Invoke(fileVersionId) ?? Task.FromResult(entries.FirstOrDefault(e =>
+            return HydrateById?.Invoke(fileVersionId, cancellationToken) ?? Task.FromResult(entries.FirstOrDefault(e =>
                 string.Equals(e.Identity.ManagedTenantId, managedTenantId, StringComparison.Ordinal)
                 && string.Equals(e.Identity.FolderId, folderId, StringComparison.Ordinal)
                 && string.Equals(e.Identity.FileVersionId, fileVersionId, StringComparison.Ordinal)));
