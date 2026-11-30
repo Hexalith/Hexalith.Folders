@@ -659,7 +659,43 @@ public sealed class McpCliGatewayQueryHandlersTests
         }
     }
 
-    /// <summary>Distinguishes projection positions and folder scopes in public watermarks.</summary>
+    /// <summary>Projects a stable tenant watermark across provider bindings and keeps the native proof version.</summary>
+    [Fact]
+    public async Task SignedProviderBindingProjectsTenantAccessWatermarkWithoutChangingNativeVersion()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token);
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        QueryEnvelope query = ProviderBindingQuery(ProviderBinding);
+        string watermark = ReadOpaqueWatermark(await SuccessAsync(fixture, query, token), Tenant + ":1");
+        ReadOpaqueWatermark(await SuccessAsync(fixture, query with { CorrelationId = "same-tenant-projection-new-request" }, token), Tenant + ":1")
+            .ShouldBe(watermark);
+        ReadOpaqueWatermark(await SuccessAsync(fixture, ProviderBindingQuery(Tenant), token), Tenant + ":1")
+            .ShouldBe(watermark);
+
+        await fixture.AdvanceTenantAccessAsync(token);
+        ReadOpaqueWatermark(await SuccessAsync(fixture, query, token), Tenant + ":2").ShouldNotBe(watermark);
+    }
+
+    /// <summary>Omits unusable retained tenant watermark evidence from the signed provider response.</summary>
+    [Theory]
+    [InlineData(Tenant + ":0001")]
+    [InlineData(Tenant + ":0")]
+    [InlineData("tenant-other:1")]
+    [InlineData("legacy")]
+    public async Task SignedProviderBindingOmitsUnusableRetainedTenantAccessWatermark(string nativeWatermark)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token);
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        await fixture.SetTenantFreshnessAsync(stale: false, token, nativeWatermark);
+
+        QueryResult result = await SuccessAsync(fixture, ProviderBindingQuery(ProviderBinding), token);
+        result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBeNull();
+        result.GetPayload().GetProperty("freshness").TryGetProperty("projectionWatermark", out _).ShouldBeFalse();
+    }
+
+    /// <summary>Distinguishes native projection positions and scopes and rejects mismatched tenant watermarks.</summary>
     [Fact]
     public void PublicWatermarkDistinguishesNativePositionAndScope()
     {
@@ -667,6 +703,11 @@ public sealed class McpCliGatewayQueryHandlersTests
         Project(Tenant, Folder, "3").ShouldNotBe(watermark);
         Project(Tenant, OtherFolder, "2").ShouldNotBe(watermark);
         Project("tenant-other", Folder, "2").ShouldNotBe(watermark);
+        string tenantWatermark = Project(Tenant, Folder, Tenant + ":2");
+        tenantWatermark.ShouldNotBe(watermark);
+        Project("tenant-other", Folder, "tenant-other:2").ShouldNotBe(tenantWatermark);
+        Should.Throw<InvalidOperationException>(() => Project("tenant-other", Folder, Tenant + ":2"));
+        Project("authorization", Folder, "authorization:1").ShouldNotBe(tenantWatermark);
 
         static string Project(string tenantId, string folderId, string sequence)
         {
@@ -678,13 +719,26 @@ public sealed class McpCliGatewayQueryHandlersTests
             {
                 QueryResult result = GatewayQueryExecutionSupport.Success(new { folderId }, "get-folder-lifecycle-status",
                     "eventually_consistent", new("eventually_consistent", DateTimeOffset.UnixEpoch, sequence, false, null));
-                return result.GetPayload().GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldNotBeNull();
+                return ReadOpaqueWatermark(result, sequence);
             }
             finally
             {
                 PreauthorizedRequestContext.End();
             }
         }
+    }
+
+    private static QueryEnvelope ProviderBindingQuery(string binding)
+        => Query("GetProviderBinding", "tenant-context-and-provider-binding-read", new { providerBindingRef = binding },
+            ProviderBindingActorId.Create(binding));
+
+    private static string ReadOpaqueWatermark(QueryResult result, string nativeVersion)
+    {
+        result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBe(nativeVersion);
+        string projected = result.GetPayload().GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldNotBeNull();
+        projected.ShouldMatch("^[A-Za-z0-9][A-Za-z0-9_-]{15,127}$");
+        projected.ShouldNotBe(nativeVersion);
+        return projected;
     }
 
     /// <summary>Verifies clock tolerance across sibling queries that read the same durable checkpoint.</summary>
@@ -750,9 +804,10 @@ public sealed class McpCliGatewayQueryHandlersTests
 
     /// <summary>Checks nested metadata scrubbing independently of each domain DTO's allowlist.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ResponseRedactionRemovesProtectedFieldsAtAnyDepth(bool enforceByteBudget)
+    [InlineData(false, "Bearer credential-sentinel")]
+    [InlineData(true, "Bearer credential-sentinel")]
+    [InlineData(false, "authorization:1")]
+    public void ResponseRedactionRemovesProtectedFieldsAtAnyDepth(bool enforceByteBudget, string nativeWatermark)
     {
         QueryResult result = GatewayQueryExecutionSupport.Success(new
         {
@@ -788,7 +843,7 @@ public sealed class McpCliGatewayQueryHandlersTests
                 }
             },
         }, "search-folder-indexed-files", "eventually_consistent",
-            new FolderLifecycleFreshness("eventually_consistent", DateTimeOffset.UtcNow, "Bearer credential-sentinel", false, null),
+            new FolderLifecycleFreshness("eventually_consistent", DateTimeOffset.UtcNow, nativeWatermark, false, null),
             maximumPayloadBytes: enforceByteBudget ? 1024 : null);
         result.Success.ShouldBeTrue();
         result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBeNull();

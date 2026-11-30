@@ -223,8 +223,8 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
         return await _client.SendAsync(request, token).ConfigureAwait(false);
     }
 
-    /// <summary>Temporarily makes the retained tenant authorization stale.</summary>
-    internal async Task SetTenantFreshnessAsync(bool stale, CancellationToken token)
+    /// <summary>Sets the retained tenant authorization freshness and optionally overrides the native watermark.</summary>
+    internal async Task SetTenantFreshnessAsync(bool stale, CancellationToken token, string? nativeWatermark = null)
     {
         IFolderTenantAccessProjectionStore tenants = app.Services.GetRequiredService<IFolderTenantAccessProjectionStore>();
         FolderTenantAccessProjection? current = await tenants.GetAsync(Tenant, token).ConfigureAwait(false);
@@ -235,7 +235,7 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
             Version = current?.Version ?? 0,
             Watermark = 1,
             LastEventTimestamp = stale ? now.AddDays(-2) : now,
-            ProjectionWatermark = Tenant + ":1",
+            ProjectionWatermark = nativeWatermark ?? Tenant + ":1",
             Principals = new Dictionary<string, FolderTenantPrincipalEvidence>(StringComparer.Ordinal)
             {
                 [User] = new(User, "Member"),
@@ -244,6 +244,11 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
             },
         }, token).ConfigureAwait(false);
     }
+
+    /// <summary>Advances the tenant access projection using the production event fold.</summary>
+    internal Task AdvanceTenantAccessAsync(CancellationToken token)
+        => app.Services.GetRequiredService<FolderTenantAccessHandler>().HandleAsync(
+            new FolderTenantAccessEvent(FolderTenantAccessEventKind.TenantUpdated, Tenant, "advance-tenant-watermark", 2, now, Correlation), token);
 
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()

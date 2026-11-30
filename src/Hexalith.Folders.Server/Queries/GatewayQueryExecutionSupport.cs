@@ -266,22 +266,54 @@ internal sealed partial class GatewayQueryExecutionSupport(
 
     private static string? ProjectWatermark(string? watermark)
     {
-        if (watermark is null || Pd10OpaqueIdentifier.IsValid(watermark)
-            || !long.TryParse(watermark, NumberStyles.None, CultureInfo.InvariantCulture, out long sequence)
-            || sequence <= 0 || watermark != sequence.ToString(CultureInfo.InvariantCulture))
+        if (watermark is null || Pd10OpaqueIdentifier.IsValid(watermark))
         {
             return watermark;
         }
 
-        if (PreauthorizedRequestContext.Current is not { UsesGatewayQueryContract: true, FolderId: { } aggregateId } scope)
+        int separator = watermark.IndexOf(':');
+        string? projectionTenant = separator < 0 ? null : watermark[..separator];
+        if (projectionTenant is not null && !FolderStreamName.TryValidateTenant(projectionTenant, out _))
         {
-            throw new InvalidOperationException("A native Gateway watermark requires a verified projection scope.");
+            return watermark;
         }
 
+        ReadOnlySpan<char> nativeSequence = watermark.AsSpan(separator + 1);
+        if (!long.TryParse(nativeSequence, NumberStyles.None, CultureInfo.InvariantCulture, out long sequence)
+            || sequence <= 0 || !nativeSequence.SequenceEqual(sequence.ToString(CultureInfo.InvariantCulture)))
+        {
+            return projectionTenant is null ? watermark : null;
+        }
+
+        PreauthorizedRequestState? scope = PreauthorizedRequestContext.Current;
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        LengthPrefixedHash.AppendField(hash, "folders-gateway-projection-sequence");
-        LengthPrefixedHash.AppendField(hash, scope.TenantId);
-        LengthPrefixedHash.AppendField(hash, aggregateId);
+        if (projectionTenant is null)
+        {
+            if (scope is not { UsesGatewayQueryContract: true, FolderId: { } aggregateId })
+            {
+                throw new InvalidOperationException("A native Gateway watermark requires a verified projection scope.");
+            }
+
+            LengthPrefixedHash.AppendField(hash, "folders-gateway-projection-sequence");
+            LengthPrefixedHash.AppendField(hash, scope.TenantId);
+            LengthPrefixedHash.AppendField(hash, aggregateId);
+        }
+        else
+        {
+            if (scope is not { UsesGatewayQueryContract: true } || !string.Equals(projectionTenant, scope.TenantId, StringComparison.Ordinal))
+            {
+                if (FolderSensitiveDiagnosticDetector.ContainsSecret(watermark))
+                {
+                    return null;
+                }
+
+                throw new InvalidOperationException("A tenant access watermark must match the verified tenant.");
+            }
+
+            // The native watermark already identifies the tenant and projection position shared by its bindings.
+            LengthPrefixedHash.AppendField(hash, "folders-gateway-tenant-access-sequence");
+        }
+
         LengthPrefixedHash.AppendField(hash, watermark);
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
