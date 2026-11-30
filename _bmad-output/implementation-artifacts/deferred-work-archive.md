@@ -2117,3 +2117,535 @@ status: done 2026-11-23
 archived: 2026-11-24
 resolution: The .NET 11 test runner and test guides use Microsoft.Testing.Platform project invocations, including per-project coverage and native xUnit class selection. The core and server projects reached test execution through `dotnet test --project`. See spec-five-deferred-test-harness.md.
 
+### DW-9: (Round-3 echo) `IDomainProcessor.ProcessAsync` lacks `CancellationToken`, so `FolderDomainProcessor` passes `CancellationToken.None` into evidence providers
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-8-archive-folders-with-audit-preservation round 4 (2026-05-20)"), 2026-08-24
+location: IDomainProcessor.ProcessAsync
+reason: **(Round-3 echo)** `IDomainProcessor.ProcessAsync` lacks `CancellationToken`, so `FolderDomainProcessor` passes `CancellationToken.None` into evidence providers. ADR 0001 explicitly accepts this tradeoff. Deferred — the round-4 catch-block patch (`when (ex is not OperationCanceledException)`) is the right scope-level mitigation; revisit when the EventStore framework's `IDomainProcessor` contract gains a CT.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Both processor entry points expose the EventStore async capability. The archive evidence and final authorization checks observe the request token. ArchiveFolderProcessWiringTests verifies cancellation, cleanup, and same-key retry.
+
+### DW-28: `FolderArchived.IdempotencyFingerprint` non-empty invariant undocumented at event level
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-8-archive-folders-with-audit-preservation round 2 (2026-05-20)"), 2026-08-24
+location: FolderArchived.IdempotencyFingerprint
+reason: `FolderArchived.IdempotencyFingerprint` non-empty invariant undocumented at event level — not currently reachable from `FolderAggregate.Handle`. Deferred — promote to an event-level invariant if a non-aggregate writer appears.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Documented the archive event invariant and rejected blank decision overrides before event creation. Added rejection and replay coverage.
+
+### DW-34: No `CancellationToken` propagation through `FolderArchiveTenantGate.Handle` or `IFolderRepository` methods. Deferred — moot until the gate is wired; add async port at the same time.
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-8-archive-folders-with-audit-preservation round 2 (2026-05-20)"), 2026-08-24
+location: FolderArchiveTenantGate.Handle
+reason: No `CancellationToken` propagation through `FolderArchiveTenantGate.Handle` or `IFolderRepository` methods. Deferred — moot until the gate is wired; add async port at the same time.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The processor forwards request cancellation through the archive gate and repository. Cancellation before publication leaves state and replay evidence unchanged.
+
+### DW-42: Singleton lifetime for query handler and read model risks captive dependency if any collaborator becomes scoped
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-7-inspect-folder-lifecycle-and-binding-status (2026-05-19)"), 2026-08-24
+location: src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs:42-43
+reason: Singleton lifetime for query handler and read model risks captive dependency if any collaborator becomes scoped [`src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs:42-43`] — deferred, all current dependencies are singletons; revisit when scoped seams are introduced.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The lifecycle query handler resolves per request and accepts a scoped reader. Shared built-in readers retain their existing lifetime.
+
+### DW-45: `Save` is not on `IFolderLifecycleStatusReadModel` interface
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-7-inspect-folder-lifecycle-and-binding-status (2026-05-19)"), 2026-08-24
+location: src/Hexalith.Folders/Queries/Folders/InMemoryFolderLifecycleStatusReadModel.cs:9
+reason: `Save` is not on `IFolderLifecycleStatusReadModel` interface — test-only seam [`src/Hexalith.Folders/Queries/Folders/InMemoryFolderLifecycleStatusReadModel.cs:9`] — deferred, intentional pattern; promote to `IFolderLifecycleStatusSeed` when a second backing store appears.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: In-memory replay publishes through IFolderLifecycleStatusSeed. The EventStore lifecycle reader remains read-only. The tenant-scoped projection and production composition tests cover both paths.
+
+### DW-62: Idempotency key collision risk when new significant fields are added to `FolderAccessOperation`
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-4-grant-and-revoke-folder-access (2026-05-19)"), 2026-08-24
+location: src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs:874-907
+reason: Idempotency key collision risk when new significant fields are added to `FolderAccessOperation` [`src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs:874-907`] — deferred, theoretical; current fingerprint covers all existing fields. Revisit when extending `FolderAccessOperation`.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: A field inventory test requires a replay decision when the access operation changes, and verifies that principal kind, principal ID, and action affect the fingerprint.
+
+### DW-63: Rename test `AlreadyGrantedAccessShouldReturnAlreadyAppliedWithoutDuplicateEvent` to reflect its `HasFolderAccess` short-circuit (not idempotency-fingerprint) coverage
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-4-grant-and-revoke-folder-access (2026-05-19)"), 2026-08-24
+location: tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessCommandValidationTests.cs:~1508
+reason: Rename test `AlreadyGrantedAccessShouldReturnAlreadyAppliedWithoutDuplicateEvent` to reflect its `HasFolderAccess` short-circuit (not idempotency-fingerprint) coverage [`tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessCommandValidationTests.cs:~1508`] — deferred, cosmetic; test asserts the right outcome via the right code path, only the name is misleading.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Renamed the test to identify the existing grant under a different idempotency key. It asserts the keys differ, the result is AlreadyApplied, and no event is emitted.
+
+### DW-65: `IdempotentReplay` outcome is returned via `FolderResult.Rejected(...)` even though it is a successful equivalence; `FolderResult` has no `IsAccepted` helper
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-3-create-folders-within-a-tenant (2026-05-19)"), 2026-08-24
+location: src/Hexalith.Folders/Aggregates/Folder/FolderResult.cs
+reason: `IdempotentReplay` outcome is returned via `FolderResult.Rejected(...)` even though it is a successful equivalence; `FolderResult` has no `IsAccepted` helper [`src/Hexalith.Folders/Aggregates/Folder/FolderResult.cs`] — deferred, behavior is correct, cosmetic API clarity only; revisit when CLI/MCP/SDK adapters need to dispatch on accepted-vs-rejected.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: FolderResult.IsAccepted classifies the four success outcomes and Replayed creates a metadata-safe success without events. Existing result codes and process responses are preserved. Creation and access regressions assert the classification.
+decision: 2026-08-25 Add acceptance semantics — Add an IsAccepted property or semantic factory and migrate internals while preserving result codes.
+
+### DW-66: `FolderCreateAclEvidence.Action` is declared non-nullable but no compile-time guarantee prevents deserializer-produced `null`
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-3-create-folders-within-a-tenant (2026-05-19)"), 2026-08-24
+location: src/Hexalith.Folders/Aggregates/Folder/FolderCreateAclEvidence.cs
+reason: `FolderCreateAclEvidence.Action` is declared non-nullable but no compile-time guarantee prevents deserializer-produced `null` [`src/Hexalith.Folders/Aggregates/Folder/FolderCreateAclEvidence.cs`] — deferred, applies to every record in `Aggregates/Folder/`; revisit when contract-level deserialization hardening is introduced.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Create ACL evidence rejects a missing or null action on construction and deserialization. Valid evidence round-trips.
+
+### DW-80: `SafeCommentText` insufficient leak guard for diagnostic stream
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-13-generate-the-c13-parity-oracle round 3 (2026-05-17)"), 2026-08-24
+location: tests/tools/parity-oracle-generator/Program.cs
+reason: `SafeCommentText` insufficient leak guard for diagnostic stream [`tests/tools/parity-oracle-generator/Program.cs` SafeCommentText helper] — hypothetical; no concrete leak path identified. Re-evaluate if diagnostic content sources expand beyond bounded code-constructed strings.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Kept the excluded-method warning and removed the raw route from its provenance. Added a generator regression for an excluded-only path.
+
+### DW-83: Argument parser lacks `--` end-of-options sentinel [`tests/tools/parity-oracle-generator/Program.cs GeneratorOptions.Parse`] — not exercised; current callers never pass values starting with `--`.
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-13-generate-the-c13-parity-oracle round 3 (2026-05-17)"), 2026-08-24
+location: tests/tools/parity-oracle-generator/Program.cs GeneratorOptions.Parse
+reason: Argument parser lacks `--` end-of-options sentinel [`tests/tools/parity-oracle-generator/Program.cs GeneratorOptions.Parse`] — not exercised; current callers never pass values starting with `--`.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The named-options CLI accepts a terminal -- and --key=value for paths that start with two dashes. CLI regressions cover both a literal path and rejected trailing operands.
+
+### DW-87: Provenance hash is YAML-comment + normalized-text
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-13-generate-the-c13-parity-oracle (2026-05-17)"), 2026-08-24
+location: tests/tools/parity-oracle-generator/Program.cs:2996-2999, 3310-3311, 3379-3381
+reason: Provenance hash is YAML-comment + normalized-text — not authenticated file digest (`tests/tools/parity-oracle-generator/Program.cs:2996-2999, 3310-3311, 3379-3381`). Downstream YAML parsers strip the comment; `SHA256(NormalizeLineEndings(text))` doesn't match on-disk file digest with BOM/line-ending differences. Re-evaluate when downstream consumers need verifiable provenance.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The generated oracle records raw-byte SHA-256 alongside the normalized digests, using the same bytes for validation and provenance. The generator test distinguishes CRLF and UTF-8 BOM inputs.
+decision: 2026-08-25 Emit both — Retain normalized semantic hashes and add separately named raw-byte SHA-256 fields with focused BOM and line-ending tests.
+
+### DW-88: Generator does not resolve OpenAPI `$ref` for operation request/response schemas
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-13-generate-the-c13-parity-oracle (2026-05-17)"), 2026-08-24
+location: tests/tools/parity-oracle-generator/Program.cs:3137-3146
+reason: Generator does not resolve OpenAPI `$ref` for operation request/response schemas (`tests/tools/parity-oracle-generator/Program.cs:3137-3146`). Blocks AC 7 schema-drift detection but the simplified column set in this story does not need schema bodies. Reopen if/when schema-drift detection becomes scope.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The parity generator resolves the local OpenAPI reference graph before emission and rejects broken request and response references without publishing partial output.
+
+### DW-92: `Half`, `BigInteger`, `Int128`, `UInt128`, `Version`, `nint`, `nuint` fall through to `NormalizeJson`
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-12-wire-nswag-sdk-generation-with-idempotency-helpers round 4 (2026-05-16)"), 2026-08-24
+location: src/Hexalith.Folders.Client/Idempotency/HexalithIdempotencyHasher.cs:37-56
+reason: `Half`, `BigInteger`, `Int128`, `UInt128`, `Version`, `nint`, `nuint` fall through to `NormalizeJson` (`src/Hexalith.Folders.Client/Idempotency/HexalithIdempotencyHasher.cs:37-56`). No current spine field has these types; Newtonsoft serialization is version-dependent.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Explicit invariant scalar formatting preserves canonical bytes for Half, BigInteger, Int128, UInt128, native integers, and Version.
+
+### DW-136: D1: Predev preflight result is `fail` but story advanced to `review`
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-11-author-audit-and-ops-console-query-contract-groups (2026-05-14)"), 2026-08-24
+location: _bmad-output/process-notes/predev-preflight-latest.json
+reason: D1: Predev preflight result is `fail` but story advanced to `review`. `_bmad-output/process-notes/predev-preflight-latest.json` records `"result": "fail"` with seven dirty paths, and a new `predev-preflight-2026-05-14T100203Z.json` captures the same failure. Process/governance concern outside contract correctness; recommend a separate ticket to investigate the dirty paths. (`_bmad-output/process-notes/predev-preflight-latest.json`, `_bmad-output/process-notes/predev-preflight-2026-05-14T100203Z.json`)
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Reconciled the seven dirty paths against the Story 1.11 file list and implementation commit. The story completion notes explain the historical cleanliness failure and identify the four checks that passed.
+
+### DW-161: `_bmad-output/process-notes/predev-preflight-2026-05-12T190331Z.json` ships with `result: fail` (11 dirty paths) inside the same diff being reviewed
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-7-author-tenant-folder-provider-and-repository-binding-contract-groups (2026-05-13)"), 2026-08-24
+location: _bmad-output/process-notes/predev-preflight-2026-05-12T190331Z.json
+reason: `_bmad-output/process-notes/predev-preflight-2026-05-12T190331Z.json` ships with `result: fail` (11 dirty paths) inside the same diff being reviewed. Process artifact captured during dev; not a contract bug. Deferred as a process anomaly worth noting on the next dev-record housekeeping pass.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Reconciled all eleven dirty paths against the Story 1.7 file list and implementation commit. The story completion notes explain the historical cleanliness failure and identify the four checks that passed.
+
+### DW-167: Private-field naming rule covers `private` accessibility only; `protected`/`internal` field naming silently allowed — deferred until those modifiers actually appear. (`.editorconfig:31-39`)
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-2-establish-root-configuration-and-submodule-policy (2026-05-12)"), 2026-08-24
+location: .editorconfig:31-39
+reason: Private-field naming rule covers `private` accessibility only; `protected`/`internal` field naming silently allowed — deferred until those modifiers actually appear. (`.editorconfig:31-39`)
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: EditorConfig enforces PascalCase for internal, protected, protected internal, and private protected fields. A Roslyn probe verifies the four diagnostics and accepts corrected names and the existing private-field convention.
+
+### DW-172: Story 1.2 spec File List (lines 240-247) omits `.gitmodules` from the touched files, even though `.gitmodules` was modified. Record-keeping inconsistency; sweep on next dev-record housekeeping pass.
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-2-establish-root-configuration-and-submodule-policy (2026-05-12)"), 2026-08-24
+location: .gitmodules
+reason: Story 1.2 spec File List (lines 240-247) omits `.gitmodules` from the touched files, even though `.gitmodules` was modified. Record-keeping inconsistency; sweep on next dev-record housekeeping pass.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Story 1.2 now lists .gitmodules and the test README. Historical implementation and review commits verify both paths were modified.
+
+### DW-175: Opaque / provider-token detection (PASETO, Macaroon, GitHub PATs as non-JWTs)
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-4-author-phase-0-5-pre-spine-workshop-deliverables (2026-05-12)"), 2026-08-24
+location: RawJwt
+reason: Opaque / provider-token detection (PASETO, Macaroon, GitHub PATs as non-JWTs) — `RawJwt` only catches `eyJ`-prefixed JWTs. Tracked as part of the broader hygiene-scan vocabulary owned by story 1-6 follow-ups; not a story 1.4 concern.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Expanded decision-artifact scanning to include fine-grained GitHub tokens, PASETO, and common serialized Macaroon credential forms. Added synthetic detection and placeholder controls.
+
+### DW-197: S2 OIDC test split into `S2OidcArtifactPinsFrozenJwtBearerSettings` and `S2OidcArtifactDocumentsAuthoritativeClaimProvenanceAndSyntheticPlaceholders`
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-1-establish-a-consumer-buildable-module-scaffold round 2 (2026-05-12)"), 2026-08-24
+location: S2OidcArtifactPinsFrozenJwtBearerSettings
+reason: S2 OIDC test split into `S2OidcArtifactPinsFrozenJwtBearerSettings` and `S2OidcArtifactDocumentsAuthoritativeClaimProvenanceAndSyntheticPlaceholders` — full OIDC contract only visible across both tests; structural coupling concern, both pass.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Combined pinned JWT settings, claim provenance, and synthetic endpoint assertions under one artifact check. Preserved both negative endpoint controls.
+
+### DW-224: `parent_folder_id` `Specified` hardcode coupling [`src/Hexalith.Folders.Client/Generation/Program.cs:1020`] — only fires for `CreateFolderRequest` today.
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-12-wire-nswag-sdk-generation-with-idempotency-helpers Round 3 (2026-05-16)"), 2026-08-24
+location: src/Hexalith.Folders.Client/Generation/Program.cs:1020
+reason: `parent_folder_id` `Specified` hardcode coupling [`src/Hexalith.Folders.Client/Generation/Program.cs:1020`] — only fires for `CreateFolderRequest` today.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Moved the optional parent presence rule to the schema-and-field registry and kept generic helper rendering. The current generated helper remains byte-identical.
+
+### DW-225: `Compute` does not accept `CancellationToken` [`src/Hexalith.Folders.Client/Idempotency/HexalithIdempotencyHasher.cs:14-27`]
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-12-wire-nswag-sdk-generation-with-idempotency-helpers Round 3 (2026-05-16)"), 2026-08-24
+location: src/Hexalith.Folders.Client/Idempotency/HexalithIdempotencyHasher.cs:14-27
+reason: `Compute` does not accept `CancellationToken` [`src/Hexalith.Folders.Client/Idempotency/HexalithIdempotencyHasher.cs:14-27`] — hash work is in-process and short; revisit when invoked from request-scoped network paths.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The new Compute overload observes cancellation during field enumeration, validation, and encoding while returning the same hash for completed operations.
+
+### DW-229: NFC/NFD/NFKC normalization not implemented in hasher
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-12-wire-nswag-sdk-generation-with-idempotency-helpers round 4 (2026-05-16)"), 2026-08-24
+location: src/Hexalith.Folders.Client/Idempotency/HexalithIdempotencyHasher.cs
+reason: NFC/NFD/NFKC normalization not implemented in hasher [`src/Hexalith.Folders.Client/Idempotency/HexalithIdempotencyHasher.cs`] — AC 6 reads "Unicode normalization where declared" and no current spine field declares normalization-eligibility. Revisit when a field declares it.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Validated NFC at hash and wire boundaries, regenerated SDK helpers, and added fixed composed digest vectors and decomposed rejection checks.
+decision: 2026-08-28 Reject non-NFC — Validate explicitly NFC-declared path metadata before hashing and fail closed on decomposed input, preserving hashes for already-valid requests.
+decision: 2026-08-28 Reject non-NFC — Validate explicitly NFC-declared path metadata before hashing and fail closed on decomposed input, preserving hashes for already-valid requests.
+
+### DW-239: `safe-provenance` classification global allowlist behavior
+
+origin: migrated from legacy ledger ("Deferred from: code review of 1-15-wire-safety-invariant-ci-gates round 3 (2026-05-18)"), 2026-08-24
+location: tests/fixtures/audit-leakage-corpus.json
+reason: `safe-provenance` classification global allowlist behavior [`tests/fixtures/audit-leakage-corpus.json`, `tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.cs` `ScanText`] — only one safe-provenance sample (`safe-provenance-operation-id`) exists today; per-sample `allowed_in_channels` design can wait until a second safe-provenance entry is needed.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Applied the same per-sample channel restrictions to safe-provenance values and verified allowed and forbidden channels.
+
+### DW-258: `OrganizationAclMetadataLeakageTests` scans only the happy-path single-Grant result; multi-op `Initialize` results, rejection paths (including the pre-allow tenant-denied path that echoes raw…
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-2-implement-organization-aggregate-acl-baseline (2026-05-18)"), 2026-08-24
+location: tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclMetadataLeakageTests.cs
+reason: `OrganizationAclMetadataLeakageTests` scans only the happy-path single-Grant result; multi-op `Initialize` results, rejection paths (including the pre-allow tenant-denied path that echoes raw `OrganizationId`/`CorrelationId`), and event-only JSON serialization are not exercised against the leakage sentinel corpus [`tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclMetadataLeakageTests.cs`] — leakage coverage one fact deep, deferrable as a test hardening pass.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Rejects unsafe event evidence and redacts authorization and validation results while retaining a failed batch position. Shared-corpus checks cover grants, initialization, concrete events, and rejection.
+
+### DW-260: Validator silently overwrites identical-tuple operations via `unique[$"{intent}|{tupleKey}"] = operation`
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-2-implement-organization-aggregate-acl-baseline (2026-05-18)"), 2026-08-24
+location: src/Hexalith.Folders/Aggregates/Organization/OrganizationAclCommandValidator.cs:53
+reason: Validator silently overwrites identical-tuple operations via `unique[$"{intent}|{tupleKey}"] = operation` [`src/Hexalith.Folders/Aggregates/Organization/OrganizationAclCommandValidator.cs:53`] — today `OrganizationAclOperation` has only `(PrincipalKind, PrincipalId, Action, Intent)`, so the overwrite is loss-less. If new fields are added later (metadata, expiry, justification) the overwrite becomes a silent bug; add an equality guard before overwrite when the operation shape grows.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Identical operations retain their first entry. A same-tuple non-equivalent operation fails as a replay conflict.
+
+### DW-266: `ConfigurationDaprPolicyEvidenceProvider` does not validate empty/missing allow-lists at registration time
+
+origin: migrated from legacy ledger ("Deferred from: code review of story-2.6 (2026-05-19)"), 2026-08-24
+location: src/Hexalith.Folders/Authorization/ConfigurationDaprPolicyEvidenceProvider.cs:~28-29
+reason: `ConfigurationDaprPolicyEvidenceProvider` does not validate empty/missing allow-lists at registration time (`src/Hexalith.Folders/Authorization/ConfigurationDaprPolicyEvidenceProvider.cs:~28-29`) — deferred to the production Dapr deployment story; configuration validation belongs with policy-deployment work.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Enabled explicit allow-lists must supply targets and invocation classes. Explicit lists replace defaults and policy-only switches retain the built-in lists.
+
+### DW-274: W4: `FolderAccessTenantGate` evaluates ACL evidence before schema validation (inverse of archive gate order)
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-8b-wire-folder-domain-processor (2026-05-31)"), 2026-08-24
+location: FolderAccessTenantGate
+reason: W4: `FolderAccessTenantGate` evaluates ACL evidence before schema validation (inverse of archive gate order) — creates a differential side-channel on malformed access commands. Pre-existing; separate story scope.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Kept tenant authorization first and made malformed access requests independent of ACL evidence, with no repository access.
+
+### DW-278: W8: `FolderAccessTenantGate.cs:110` null-forgiving `validation.IdempotencyFingerprint!` after `IsAccepted` guard
+
+origin: migrated from legacy ledger ("Deferred from: code review of 2-8b-wire-folder-domain-processor (2026-05-31)"), 2026-08-24
+location: FolderAccessTenantGate.cs:110
+reason: W8: `FolderAccessTenantGate.cs:110` null-forgiving `validation.IdempotencyFingerprint!` after `IsAccepted` guard — static factory methods never produce null; raw constructor bypass is the only path. Pre-existing.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: An accepted validation result must carry a fingerprint before the access gate evaluates ACL evidence or calls the repository.
+
+### DW-289: Reject contradictory explicit Hexalith dependency-mode switches during MSBuild evaluation.
+
+origin: migrated from legacy ledger ("Deferred from: code review of 10-5-expose-authorized-folders-query-facade-over-memories (2026-06-26)"), 2026-08-24
+location: Directory.Build.props
+source_spec: _bmad-output/implementation-artifacts/spec-run-tests-and-fix-failures.md
+reason: The pre-existing configuration permits `UseHexalithProjectReferences=true` and `UseNuGetDeps=true` simultaneously, allowing different dependency projects to select inconsistent graphs.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Added an MSBuild initial target with regression checks for contradictory and valid dependency option combinations.
+
+### DW-293: No test verifies that the new complete upsert attribute set keeps the archive soft-delete re-send off its legacy identity-reconstruction branch.
+
+origin: migrated from legacy ledger ("Deferred from: code review of 10-6-replace-fail-closed-content-materializer-with-metadata-derived (2026-07-14)"), 2026-08-24
+location: src/Hexalith.Folders.Workers/SemanticIndexing/MemoriesSemanticIndexingPort.cs:201-215
+source_spec: _bmad-output/implementation-artifacts/10-6-replace-fail-closed-content-materializer-with-metadata-derived.md
+reason: The story's Dev Notes assert that emitting all five identity keys means `BuildArchivedAttributes` (`src/Hexalith.Folders.Workers/SemanticIndexing/MemoriesSemanticIndexingPort.cs:201-215`) clones the preserved `IndexedAttributes` and only flips `folders.status` to `archived`, rather than taking its identity-reconstruction fallback. That claim is prose only — no test in this story drives a real metadata-derived upsert followed by an archive re-send. The archive egress is out of scope #3 for Story 10.6, so the interaction is surfaced here rather than fixed.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Exercises the real materializer and Memories port in sequence and verifies that the archived publication preserves every original attribute except status, as well as the original text and document identity.
+
+### DW-296: Idempotency conflict and expiry from the provider map to a repository conflict at the API boundary.
+
+origin: code review of spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior (2026-08-25)
+location: src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs (MapProvider)
+source_spec: _bmad-output/implementation-artifacts/spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md
+reason: `RepositoryBindingService.MapProvider` folds `ProviderFailureCategory.ProviderConflict` into `FolderResultCode.RepositoryConflict`, so a real `idempotency_conflict` / `idempotency_key_expired` from the new gate would surface as a repository conflict even though `FolderResultCode.IdempotencyConflict` and the canonical `idempotency_conflict` string already exist. Likewise `ProviderValidationFailed` falls into the default arm and reports `ProviderReadinessFailed`. Unreachable today because the only production caller hard-codes `Fresh`; must be resolved with Story 12.6.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Preserves the distinct idempotency conflict and expiry results and maps provider validation failures to ValidationFailed. The binding gate verifies all four outcomes.
+
+### DW-301: `AddLogging()` in the dependency guard test masks a real composition gap.
+
+origin: code review of 3-10-github-repository-provisioning-binding-and-branch-ref-behavior (2026-08-25)
+location: tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDependencyGuardTests.cs
+source_spec: _bmad-output/implementation-artifacts/3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md
+reason: DW-298 diagnosed `ProviderReadinessCompositionResolvesGitHubAndForgejoExactlyOnce` as a test defect and fixed it by adding `services.AddLogging()` to the bare `ValidateOnBuild` container. That is a defensible reading, but it converts a genuine signal — `AddFoldersProviderReadiness()` is not self-contained, because `AddFoldersObservability` registers `FolderTelemetryEmitter(IEnumerable<IFolderAuditObserver>, ILogger<FolderTelemetryEmitter>)` — into a green test by mutating the test rather than the extension. Nothing now asserts what the composition root must supply, and any host calling the extension without logging registered still fails at resolution. Either the extension should call `AddLogging()` itself, or a test should pin the prerequisite explicitly.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Observability registers its logger dependency. Bare-container tests validate the telemetry emitter and the GitHub and Forgejo readiness registrations.
+decision: 2026-08-28 Register logging — Call AddLogging from readiness or observability composition and restore a bare-container ValidateOnBuild regression test.
+decision: 2026-08-28 Register logging — Call AddLogging from readiness or observability composition and restore a bare-container ValidateOnBuild regression test.
+
+### DW-302: An archived or disabled GitHub repository binds successfully.
+
+origin: code review of 3-10-github-repository-provisioning-binding-and-branch-ref-behavior (2026-08-25)
+location: src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClient.cs:160-200
+source_spec: _bmad-output/implementation-artifacts/3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md
+reason: `ValidateRepositoryBindingAsync` checks access, canonical identity, permission posture, default branch, selected ref, and protection posture, but never inspects `Repository.Archived` or the disabled flag. A binding to an archived repository validates cleanly and then fails on every subsequent write. AC4 enumerates the checks it requires and does not name archival, so this is a gap in the acceptance criteria rather than a deviation from it — it needs a product decision before it becomes a required check.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Observes both flags on the existing repository lookup and returns a bounded repository conflict before any branch observation. Tests cover each inactive flag and verify that only the repository GET is sent.
+decision: 2026-08-28 Reject inactive repositories — Reject archived and disabled repositories before branch observation, map a bounded outcome, and add no-write binding tests.
+decision: 2026-08-28 Reject inactive repositories — Reject archived and disabled repositories before branch observation, map a bounded outcome, and add no-write binding tests.
+
+### DW-303: No bounded per-request deadline on the GitHub transport.
+
+origin: code review of 3-10-github-repository-provisioning-binding-and-branch-ref-behavior (2026-08-25)
+location: src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClientFactory.cs
+source_spec: _bmad-output/implementation-artifacts/3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md
+reason: `GitHubApiVersionHttpClient.SetRequestTimeout` delegates to the inner client, but the factory never calls it, so no story-owned deadline is established and Octokit's default applies. Combined with Octokit 14's high-level repository/branch methods accepting no `CancellationToken`, a hung GitHub response blocks the calling worker for that default. The `TimeoutDuringMutation` / `TimeoutDuringObservation` conditions were added specifically to model timeouts, so the taxonomy is ready but the bound is not chosen. Picking the value is a policy decision, not a mechanical fix.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Applies a configurable 30-second default to each Octokit request. Tests verify the permitted bounds, overrides, and real cancellation of a stalled observation.
+decision: 2026-08-28 Configurable default — Add validated timeout options with a 30-second default and safe bounds, apply them in the factory, and test overrides.
+decision: 2026-08-28 Configurable default — Add validated timeout options with a 30-second default and safe bounds, apply them in the factory, and test overrides.
+
+### DW-309: Follow-up review still recommended for dw-archive-process-integration after the damping cap was spent
+origin: review-budget-followup
+location: n/a
+source_spec: `spec-archive-process-integration.md`
+severity: low
+reason: The follow-up-review damping cap (limits.max_followup_reviews = 1) was spent with the story finalized (status: done, verify green) while the review pass still recommended an independent follow-up. The work was committed by bmad-loop run 20260828-001531-d5cf; this entry preserves the lingering recommendation for a deliberate later review.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Follow-up review added process-boundary coverage for a single archive event on fresh execution, zero events on replay, and the EventStore transport marker on foreign-tenant denial.
+
+### DW-320: Follow-up review still recommended for dw-archive-gateway-canonical-mapping after the damping cap was spent
+origin: review-budget-followup
+location: n/a
+source_spec: `spec-archive-gateway-canonical-mapping.md`
+severity: low
+reason: The follow-up-review damping cap (limits.max_followup_reviews = 1) was spent with the story finalized (status: done, verify green) while the review pass still recommended an independent follow-up. The work was committed by bmad-loop run 20260828-230804-913d; this entry preserves the lingering recommendation for a deliberate later review.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Follow-up review found that a null event array or element could throw instead of mapping to malformed evidence. The parity transport now preserves the bounded category and correlation for both shapes.
+
+### DW-322: The archive surface map uses an invented channel vocabulary that never meets the declared channel inventory, so archive-path channel coverage cannot be measured by any gate.
+origin: spec-deferred 20ac1ac18ee0
+location: tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveMetadataLeakageTests.cs
+source_spec: `spec-archive-leakage-regression-coverage.md`
+severity: medium
+reason: FolderArchiveMetadataLeakageTests keys its surfaces `event`, `audit-record`, `projection`, `problem-details`, `log-template`, `trace-tags`, `generated-client-exception`, while tests/fixtures/audit-leakage-corpus.json (`forbidden_output_surfaces`) and tests/fixtures/safety-channel-inventory.json (`channels`) declare `events`, `audit-records`, `projections`, `problem-details-examples`, `logs`, `traces`, `generated-sdk` and ~18 more. Only 8 of 25 declared channels are swept on the archive path and nothing pins the shortfall. Pre-existing shape of the original [Fact]; not introduced by this story.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Checks that each archive channel is scannable in the shared safety inventory and recognized by the corpus. Pins the covered channels and the corpus channels outside this sweep.
+
+### DW-328: The accepted-archive-surface sweep is structurally incapable of failing; its 18 corpus rows scan constant payloads that no sentinel can ever reach.
+origin: spec-deferred c062d48a285d
+location: tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveMetadataLeakageTests.cs
+source_spec: `spec-archive-leakage-regression-coverage.md`
+severity: medium
+reason: `AcceptedArchiveSurfaces()` builds all eight channel strings from `FolderCommandFactory.Archive()` safe defaults, and every corpus sentinel is rejected by `IsSafeEvidenceIdentifier`, so no corpus value can reach an accepted archive surface. Demonstrated: replacing all eight surface values with `string.Empty` still passes 18/18. Pre-existing (the original [Fact] had the same property) and intent-mandated -- the Intent's matrix row 3 and its "preserve existing accepted-surface checks" clause specify exactly this shape, so it was not in scope to change. Real coverage on this path would need a hostile-but-accepted caller value threaded into the archive command.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Drives each corpus value through accepted archive evidence, proves the value affects the persisted fingerprint, and exercises negative controls for each declared output channel.
+
+### DW-333: Follow-up review still recommended for dw-archive-leakage-regression-coverage after the damping cap was spent
+origin: review-budget-followup
+location: n/a
+source_spec: `spec-archive-leakage-regression-coverage.md`
+severity: low
+reason: The follow-up-review damping cap (limits.max_followup_reviews = 1) was spent with the story finalized (status: done, verify green) while the review pass still recommended an independent follow-up. The work was committed by bmad-loop run 20260828-230804-913d; this entry preserves the lingering recommendation for a deliberate later review.
+status: done 2026-11-27
+archived: 2026-11-30
+resolution: Independent follow-up verified archive event, REST, rejection and lifecycle projection coverage. Accepted-archive assertions report shape or fingerprint comparison failures without printing evidence values. Two controls exercise diagnostic redaction.
+
+### DW-334: Make opted-in Aspire/Dapr behavioral probes fail closed and observe subscriber receipt instead of passing with skipped endpoint checks.
+
+origin: migrated from legacy ledger ("Deferred from: code review of 3-10-github-repository-provisioning-binding-and-branch-ref-behavior (2026-08-25)"), 2026-09-01
+location: tests/Hexalith.Folders.AppHost.Tests/FoldersTopologyCrossProcessTests.cs:91,149,279
+reason: Both Debug/source and Release/package AppHost runs booted all six services, but `CreateDaprClient` converts unresolved Dapr sidecar HTTP endpoints into skipped tests and the publish probe does not assert that the worker received the event. Make the opted-in behavioral probes fail closed and observe subscriber receipt.
+status: done 2026-11-27
+archived: 2026-11-30
+resolution: Opted-in probes require healthy Dapr sidecars. The publish probe verifies and removes the exact Workers receipt, and the seeded search probe uses authenticated access to the active routed index tenant.
+
+### DW-337: Non-available lifecycle read-model statuses can return a future observation time without compatibility validation.
+origin: spec-deferred 16522b0d63aa
+location: src/Hexalith.Folders/Queries/Folders/FolderLifecycleStatusQueryHandler.cs:109
+source_spec: `spec-lifecycle-result-normalization.md`
+severity: medium
+reason: ValidateSnapshotCompatibility rejects future ObservedAt values only for an Available result with a snapshot. Stale, Unavailable, Malformed, and NotFound outer statuses return their freshness without the same temporal check; this behavior predates the normalization change and requires a separate contract decision.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Validates timestamps for every outer status and the available snapshot. A future observation returns clock-based safe freshness. Tests cover all statuses and inconsistent snapshot freshness.
+decision: 2026-09-05 Normalize future times — Validate freshness for every outer status, replace future observations with clock-based safe-unavailable freshness, and add status-matrix tests.
+decision: 2026-09-05 Normalize future times — Validate freshness for every outer status, replace future observations with clock-based safe-unavailable freshness, and add status-matrix tests.
+
+### DW-338: Sibling query handlers still duplicate the unavailable-freshness idiom and the authorization-outcome string constants that this spec normalized for the lifecycle handler.
+origin: spec-deferred d6a12601aedf
+location: src/Hexalith.Folders/Queries/Folders/WorkspaceLockStatusQueryHandler.cs:96-105,220
+source_spec: `spec-lifecycle-result-normalization.md`
+severity: medium
+reason: `WorkspaceStatusQueryHandler`, `WorkspaceLockStatusQueryHandler`, `WorkspaceCleanupStatusQueryHandler`, `BranchRefPolicyQueryHandler`, and `TaskStatusQueryHandler` each declare their own `allowed`/`denied_safe` constants and repeat `Freshness with { Stale = true, ReasonCode = ... ?? ... }` over the same `FolderLifecycleFreshness` record, and they still return a `ProjectionWatermark` on unavailable results. The canonical helpers introduced here are `internal` to the same assembly, so those sites could adopt them, but this spec's intent is scoped to the lifecycle handler.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Reuses shared authorization tokens and unavailable-freshness helpers in the five sibling handlers. Removes the watermark from both the lock result and its retry evidence.
+
+### DW-339: Follow-up review still recommended for dw-lifecycle-result-normalization after the damping cap was spent
+origin: review-budget-followup
+location: n/a
+source_spec: `spec-lifecycle-result-normalization.md`
+severity: low
+reason: The follow-up-review damping cap (limits.max_followup_reviews = 1) was spent with the story finalized (status: done, verify green) while the review pass still recommended an independent follow-up. The work was committed by bmad-loop run 20260901-122019-16be; this entry preserves the lingering recommendation for a deliberate later review.
+status: done 2026-11-27
+archived: 2026-11-30
+resolution: Independent follow-up verified lifecycle normalization and found the read-model warning passed an exception object to logging providers. The warning now reports its type only, and the lifecycle test checks the exception argument separately.
+
+### DW-345: The `BuildApp` helper leaks its built `WebApplication` if endpoint mapping throws before the value is returned.
+origin: spec-deferred a5d9369ad96d
+location: tests/Hexalith.Folders.Server.Tests/FolderLifecycleStatusEndpointTests.cs:258
+source_spec: `spec-lifecycle-test-hygiene.md`
+severity: low
+reason: All seven callers bind the returned application with `await using`, but `BuildApp` itself calls `builder.Build()` and then `app.MapFoldersServerEndpoints()` before returning, so a mapping failure escapes with the built host undisposed. This is the same leak class the bundle fixed at line 34 and predates the bundle.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: BuildAppAsync disposes its WebApplication before rethrowing an endpoint mapping failure. All lifecycle endpoint tests pass with the returned host disposed by the caller.
+
+### DW-346: Align project-context default submodule init list with the eight-root inventory (add PolymorphicSerializations).
+
+origin: migrated from legacy ledger (""), 2026-09-05
+location: _bmad-output/project-context.md:39,122
+source_spec: `spec-update-submodules-and-hexalith-package-versions.md`
+reason: The Technology Stack lists all eight root submodules, including `references/Hexalith.PolymorphicSerializations`, but the Development Workflow Rules default initialization list omits it; this pre-existing documentation drift was outside the Memories gitlink bump.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The project context points to .gitmodules and the canonical README command, including PolymorphicSerializations and all current root declarations.
+
+### DW-349: Epic 3 context regen dropped prior rate-limit, idempotency-tier, and Contract Spine detail
+
+origin: bmad-build review of Story 3.11 live-evidence path C waiver, 2026-09-06
+location: _bmad-output/implementation-artifacts/epic-3-context.md
+source_spec: `_bmad-output/implementation-artifacts/spec-3-11-live-github-evidence-operator-action.md`
+reason: Step-01 regenerated epic-3-context because planning artifacts were newer. Relative to the prior cache, Technical Decisions / Requirements / Cross-Story / UX sections lost previously pinned rate-limit bucket, EventStore idempotency tier, OpenAPI Contract Spine parity, and some readiness vocabulary detail. Not caused by the path C waiver docs; refresh epic context separately if those constraints must remain in the cache.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Restored the idempotency tiers, rate-limit bucket scopes, Contract Spine duties and readiness vocabulary from the current planning sources.
+
+### DW-351: `SafeProblem` still titles every non-expired HTTP 409 as "Idempotency conflict.", including lock, duplicate-binding, repository-conflict, and reconciliation outcomes.
+
+origin: attended bmad-build deferred work
+location: n/a
+source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+reason: Pre-existing: the 409 title was already that string; this slice only added an expired ternary. Callers that read `title` instead of `category` still see a conflict label for those other 409s.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Only idempotency conflicts and expiry use idempotency titles. Other HTTP 409 responses use a generic conflict title and retain their specific category and code.
+
+### DW-354: Story 12.6 message-ID tests do not prove a new execution identity is generated for every submission independently of the idempotency key.
+
+origin: attended bmad-build deferred work
+location: n/a
+source_spec: `_bmad-output/implementation-artifacts/spec-3-13-forgejo-file-mutation-commit-status-and-failure-behavior.md`
+reason: Existing assertions validate identifier shape but not per-submission uniqueness, so reusing an execution ID could remain green; this belongs to the separate durable-admission implementation.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Every route in the mutation inventory is submitted twice with the same idempotency key. Each request must carry its own canonical ULID.
+
+### DW-352: Folder-scoped archive/commit apply updates every loaded folder-index key without the ListFolderAsync tenant/folder identity filter.
+
+origin: attended bmad-build deferred work
+location: n/a
+source_spec: `_bmad-output/implementation-artifacts/spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
+reason: Pre-existing write path in EventStoreSemanticIndexingBridgeStore.ApplyFolderScopedEventAsync; this story only registered the store as a Server read model and does not expose the writer on Server.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Folder-scoped archive and commit apply use the existing read scope check. Tests prove foreign-tenant and foreign-folder rows keep their value and ETag and are omitted from the result.
+
+### DW-353: SemanticIndexingBridgeProjection.Project throws InvalidOperationException embedding the raw read-model key.
+
+origin: attended bmad-build deferred work
+location: n/a
+source_spec: `_bmad-output/implementation-artifacts/spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
+reason: Pre-existing write-path exception; Server search/status inject ISemanticIndexingBridgeReadModel and do not call ApplyFolderEventsAsync/Project.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The missing-projection exception carries a fixed diagnostic without the read-model key.
+
+### DW-355: A deserialized SemanticIndexingBridgeFolderIndex with null EntryKeys would NullReferenceException in ListFolderAsync and folder-scoped apply.
+
+origin: attended bmad-build deferred work
+location: n/a
+source_spec: `_bmad-output/implementation-artifacts/spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
+reason: Pre-existing nested DTO; writers always construct an empty list. Would only appear if Dapr state were poisoned JSON.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: Missing and null entry arrays fail with a bounded diagnostic before file writes. An empty array remains readable and a nonempty index can be serialized and reloaded. The write reload also verifies that the entry still matches its physical key and folder.
+
+### DW-356: CLI RequiredId options accept whitespace identifiers and forward them to the SDK.
+
+origin: attended bmad-build deferred work
+location: n/a
+source_spec: `_bmad-output/implementation-artifacts/spec-10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md`
+reason: Pre-existing CommandOptions.RequiredId has Required=true but no IsNullOrWhiteSpace guard on any command, including indexing-status.
+status: done 2026-11-24
+archived: 2026-11-30
+resolution: The parser rejects empty and whitespace identifiers before creating an SDK client. File arguments still use their command-specific validation.
+
+### DW-358: Map Q34 indexing results to the public status vocabulary
+
+origin: code review of spec-gateway-deferred-sibling-items.md, 2026-11-30
+location: src/Hexalith.Folders/Queries/ContextSearch/ContextSearchQueryHandler.cs, MapItem
+severity: medium
+reason: Q34 previously copied the retained bridge status string into indexingStatus. A mismatched retained record could supply a reason such as memories_accepted where the public contract requires indexed. Verify the signed callback and preserve the separate reason field.
+status: done 2026-11-30
+archived: 2026-11-30
+resolution: Q34 maps the typed bridge status to the public vocabulary. A signed callback regression verifies a retained row with distinct legacy status and reason values, and checks that the separate indexing-status reason and stored row are preserved. Implementation: 91f75e6b08e093f8c072483263b0d10ef2ca96a6.
+
+### DW-359: Define a contract-valid public projection watermark for retained operational sequences
+
+origin: numbered from the Gateway query review ledger, 2026-11-30
+location: src/Hexalith.Folders.Server/Queries/GatewayQueryExecutionSupport.cs
+source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
+reason: `OperationalStatusFold` and the branch policy reader supply decimal sequences while the v2 freshness contract references `OpaqueIdentifier`. The existing callback exposes those values, including sequences shorter than 16 characters.
+status: done 2026-11-30
+archived: 2026-11-30
+resolution: Signed Gateway reads produce a stable opaque watermark for short canonical native sequences and retain the native callback version for EventStore proof. Signed and focused regressions cover sibling and nested freshness, scope, position, redaction, and byte limits. Implementation: 44d7fbaa3eb1bc46190e382dfa223ce27b9e74c7. Ledger reference: L3495 at 5dc962d1c0c659ad9b9c42e8553e2eb9909f77a5.
+
