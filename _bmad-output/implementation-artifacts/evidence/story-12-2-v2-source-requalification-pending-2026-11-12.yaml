@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 294f0a548f1e52b396bb929ba6e3528a4bb5926c6da5f30b27fa93ce8d94948e
+candidate_set_sha256: baab608020d61b8ba822c45e286ed6f3208560ab1f2c6a3d878cf19642bfc69e
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -4278,8 +4278,8 @@ artifacts:
     sha256: d1d7550d27e6ab1daa5c3cecd9fd7bd144bc50a1e25cbd862354b3adb593c171
   - path: "src/Hexalith.Folders/Queries/Folders/FolderLifecycleStatusQueryHandler.cs"
     kind: file
-    bytes: 18099
-    sha256: 0fdf246369126e0bed040abd662d94b2de2252bf61f7b1e21910ccc8e1395a51
+    bytes: 18215
+    sha256: 65a968ffd0f24eb0465cf5d419788f0dac2b6f95176478e912d880c974ebef13
   - path: "src/Hexalith.Folders/Queries/Folders/FolderLifecycleStatusQueryResult.cs"
     kind: file
     bytes: 519
@@ -4414,8 +4414,8 @@ artifacts:
     sha256: 0fa6838b53f057a6cc2d6758dbdd91d57503fd77fded22ac287894b3e6016a0c
   - path: "src/Hexalith.Folders/Queries/Folders/WorkspaceCleanupStatusQueryHandler.cs"
     kind: file
-    bytes: 16628
-    sha256: bebca313079f7d42a6e1c93cdff2c8a341b2f13f7d8380a35beac3b1c3fd0838
+    bytes: 16723
+    sha256: f844ca6fb3d0dc9ba860bd54dbef1a1b3ee0eccb767bb0af012877a6b310d1f2
   - path: "src/Hexalith.Folders/Queries/Folders/WorkspaceCleanupStatusQueryResult.cs"
     kind: file
     bytes: 547
@@ -4454,8 +4454,8 @@ artifacts:
     sha256: 073071ef9339fd9d3455b51327ceebed16d7c3fc82cc3c72099a9e4ed3f7c4d4
   - path: "src/Hexalith.Folders/Queries/Folders/WorkspaceLockStatusQueryHandler.cs"
     kind: file
-    bytes: 12726
-    sha256: 523b1b1062c112d05a722818845106f4d94b044ce0c92b0c682f257942cf3197
+    bytes: 12784
+    sha256: 2a73d080bdcf7441e393b3f3c712b26bc9e100068695c5c1175c18e13e768d72
   - path: "src/Hexalith.Folders/Queries/Folders/WorkspaceLockStatusQueryResult.cs"
     kind: file
     bytes: 467
@@ -4498,8 +4498,8 @@ artifacts:
     sha256: 379a14e1dc4539aa1e0c81f8281b02856ab795f78bf24a11fe8782f5e1f68a28
   - path: "src/Hexalith.Folders/Queries/Folders/WorkspaceStatusQueryHandler.cs"
     kind: file
-    bytes: 24963
-    sha256: 09cb72f36bd9821342a02c550796906e1c96447982b6ae8ad25cbcb22dbc9441
+    bytes: 25137
+    sha256: 39fe8a2a7626f6eaad7657f3747b1efd90975594d7b1f7291f7b76897e8ce662
   - path: "src/Hexalith.Folders/Queries/Folders/WorkspaceStatusQueryResult.cs"
     kind: file
     bytes: 714
@@ -6734,8 +6734,8 @@ artifacts:
     sha256: 2a6370b409f0108c5595b67d17f2bda33214ec8a29ab1c770c0f38df7a5a613c
   - path: "tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusNoFallbackTests.cs"
     kind: file
-    bytes: 9787
-    sha256: 6e3050aa009a760b01dc15d0e0ce84b0baa65a6e7870e465a7f03d65ea991614
+    bytes: 11238
+    sha256: 9e5cd6593ecf10c743ebf34a21a7dd69c7be2345bb7c6e25c3aac13fd1d2deb4
   - path: "tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusProjectionTests.cs"
     kind: file
     bytes: 33470
@@ -6762,20 +6762,20 @@ artifacts:
     sha256: 96f08d4625cb5620372d04693b2497306d623fa702de597bf0e3d865f25313c0
   - path: "tests/Hexalith.Folders.Tests/Queries/Folders/WorkspaceCleanupStatusQueryHandlerTests.cs"
     kind: file
-    bytes: 18222
-    sha256: 7272dfcb4a50aa8beff1dc34daaece31d9fd333854fa8ad3d7d43d44346ec927
+    bytes: 19358
+    sha256: f36fb66469c2c6cbe8d9573ec96f80814df0132d09b071cc5c03737556a33da0
   - path: "tests/Hexalith.Folders.Tests/Queries/Folders/WorkspaceLifecycleProjectionDeterminismTests.cs"
     kind: file
     bytes: 28684
     sha256: dd7adbd3081d5a39413464256dc2c069f42bd9c7125987247d1ec0f93f2a7d1d
   - path: "tests/Hexalith.Folders.Tests/Queries/Folders/WorkspaceLockStatusProjectionTests.cs"
     kind: file
-    bytes: 9735
-    sha256: 56f7e066c8f7984baa092e1081c21fc49b2025957cdc368558fab1c96a0fca11
+    bytes: 10676
+    sha256: 69d97665dbcdef25d22627df5c987d2d37819468bb8a866f9020d4cbc7bfc84c
   - path: "tests/Hexalith.Folders.Tests/Queries/Folders/WorkspaceStatusQueryHandlerTests.cs"
     kind: file
-    bytes: 19912
-    sha256: 71a06a8d9aa8de98050950587620f2fb35ad0be4a5fee8a4444995ab329570cd
+    bytes: 21204
+    sha256: 77c53d947c6a76f4029e48b662195985552162f4c9503630fd09923c6912f5c4
   - path: "tests/Hexalith.Folders.Tests/Queries/ProviderReadiness/DurableProviderBindingTests.cs"
     kind: file
     bytes: 41784

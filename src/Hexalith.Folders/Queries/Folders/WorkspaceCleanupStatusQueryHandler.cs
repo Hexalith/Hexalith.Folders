@@ -302,8 +302,8 @@ public sealed class WorkspaceCleanupStatusQueryHandler(
             return false;
         }
 
-        if ((snapshot.ObservedAt is not null && snapshot.ObservedAt > now)
-            || (snapshot.LastAttemptedAt is not null && snapshot.LastAttemptedAt > now))
+        if (snapshot.ObservedAt - now > EventStoreOperationalStatusReadModel.ClockSkewTolerance
+            || snapshot.LastAttemptedAt - now > EventStoreOperationalStatusReadModel.ClockSkewTolerance)
         {
             reasonCode = "freshness_observed_in_future";
             return false;
@@ -329,7 +329,7 @@ public sealed class WorkspaceCleanupStatusQueryHandler(
             return false;
         }
 
-        if (freshness.ObservedAt > now)
+        if (freshness.ObservedAt - now > EventStoreOperationalStatusReadModel.ClockSkewTolerance)
         {
             reasonCode = "freshness_observed_in_future";
             return false;

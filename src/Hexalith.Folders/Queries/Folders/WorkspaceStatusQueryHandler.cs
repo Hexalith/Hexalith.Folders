@@ -388,7 +388,7 @@ public sealed class WorkspaceStatusQueryHandler(
             return false;
         }
 
-        if (snapshot.ProjectedState.ObservedAt > now)
+        if (snapshot.ProjectedState.ObservedAt - now > EventStoreOperationalStatusReadModel.ClockSkewTolerance)
         {
             reasonCode = "freshness_observed_in_future";
             return false;
@@ -436,7 +436,7 @@ public sealed class WorkspaceStatusQueryHandler(
             return false;
         }
 
-        if (state.AcceptedAt > now)
+        if (state.AcceptedAt - now > EventStoreOperationalStatusReadModel.ClockSkewTolerance)
         {
             reasonCode = "freshness_observed_in_future";
             return false;
@@ -519,7 +519,7 @@ public sealed class WorkspaceStatusQueryHandler(
             return false;
         }
 
-        if (freshness.ObservedAt > now)
+        if (freshness.ObservedAt - now > EventStoreOperationalStatusReadModel.ClockSkewTolerance)
         {
             reasonCode = "freshness_observed_in_future";
             return false;

@@ -106,9 +106,9 @@ public sealed class FolderLifecycleStatusQueryHandler(
         }
 
         DateTimeOffset now = clock.UtcNow;
-        if (readModelResult.Freshness.ObservedAt > now
+        if (readModelResult.Freshness.ObservedAt - now > EventStoreOperationalStatusReadModel.ClockSkewTolerance
             || (readModelResult.Status == FolderLifecycleStatusReadModelStatus.Available
-                && readModelResult.Snapshot?.Freshness.ObservedAt > now))
+                && readModelResult.Snapshot?.Freshness.ObservedAt - now > EventStoreOperationalStatusReadModel.ClockSkewTolerance))
         {
             return SafeResult(
                 FolderLifecycleStatusResultCode.ReadModelUnavailable,

@@ -250,18 +250,39 @@ public sealed class WorkspaceStatusQueryHandlerTests
         result.Freshness.ReasonCode.ShouldBe(expectedReason);
     }
 
-    [Fact]
-    public async Task FutureObservedTimeShouldFailClosed()
+    [Theory]
+    [InlineData("freshness", 0L)]
+    [InlineData("freshness", 1L)]
+    [InlineData("provider-freshness", 0L)]
+    [InlineData("provider-freshness", 1L)]
+    [InlineData("projected-state", 0L)]
+    [InlineData("projected-state", 1L)]
+    [InlineData("accepted-command", 0L)]
+    [InlineData("accepted-command", 1L)]
+    public async Task SnapshotTimestampsUseOperationalClockTolerance(string field, long ticksPastTolerance)
     {
-        WorkspaceStatusReadModelSnapshot snapshot = Snapshot("committed") with
+        DateTimeOffset observedAt = Now.AddMinutes(5).AddTicks(ticksPastTolerance);
+        WorkspaceStatusReadModelSnapshot snapshot = Snapshot("committed");
+        snapshot = field switch
         {
-            Freshness = Freshness(observedAt: Now.AddMinutes(1)),
+            "freshness" => snapshot with { Freshness = Freshness(observedAt: observedAt) },
+            "provider-freshness" => snapshot with
+            {
+                ProviderOutcome = snapshot.ProviderOutcome with { Freshness = Freshness(observedAt: observedAt) },
+            },
+            "projected-state" => snapshot with { ProjectedState = snapshot.ProjectedState with { ObservedAt = observedAt } },
+            "accepted-command" => snapshot with { AcceptedCommandState = snapshot.AcceptedCommandState! with { AcceptedAt = observedAt } },
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Unknown timestamp field."),
         };
 
         WorkspaceStatusQueryResult result = await ExecuteAsync(WorkspaceStatusReadModelResult.Available(snapshot));
 
-        result.Code.ShouldBe(WorkspaceStatusQueryResultCode.ReadModelUnavailable);
-        result.Freshness.ReasonCode.ShouldBe("freshness_observed_in_future");
+        bool beyondTolerance = ticksPastTolerance > 0;
+        result.Code.ShouldBe(beyondTolerance
+            ? WorkspaceStatusQueryResultCode.ReadModelUnavailable
+            : WorkspaceStatusQueryResultCode.Allowed);
+        result.Freshness.ReasonCode.ShouldBe(beyondTolerance ? "freshness_observed_in_future" : null);
+        result.Freshness.Stale.ShouldBe(beyondTolerance);
     }
 
     private static async Task<WorkspaceStatusQueryResult> ExecuteAsync(WorkspaceStatusReadModelResult readModelResult)

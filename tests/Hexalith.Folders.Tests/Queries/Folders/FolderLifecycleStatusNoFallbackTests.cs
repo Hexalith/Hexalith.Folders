@@ -44,12 +44,15 @@ public sealed class FolderLifecycleStatusNoFallbackTests
     [InlineData(FolderLifecycleStatusReadModelStatus.Unavailable, false)]
     [InlineData(FolderLifecycleStatusReadModelStatus.Malformed, false)]
     [InlineData(FolderLifecycleStatusReadModelStatus.NotFound, false)]
-    public async Task FutureFreshnessFailsClosedUsingTheLocalClock(
+    public async Task FreshnessBeyondOperationalClockToleranceFailsClosed(
         FolderLifecycleStatusReadModelStatus status,
         bool futureSnapshotOnly)
     {
         FolderLifecycleFreshness current = FolderLifecycleStatusTestSupport.Freshness();
-        FolderLifecycleFreshness future = current with { ObservedAt = FolderLifecycleStatusTestSupport.Now.AddSeconds(1) };
+        FolderLifecycleFreshness future = current with
+        {
+            ObservedAt = FolderLifecycleStatusTestSupport.Now.AddMinutes(5).AddTicks(1),
+        };
         FolderLifecycleStatusReadModelSnapshot? snapshot = status == FolderLifecycleStatusReadModelStatus.Available
             ? FolderLifecycleStatusTestSupport.ActiveBound() with { Freshness = futureSnapshotOnly ? future : current }
             : null;
@@ -65,6 +68,33 @@ public sealed class FolderLifecycleStatusNoFallbackTests
         result.FolderId.ShouldBeNull();
         result.Freshness.ShouldBe(FolderLifecycleFreshness.SafeUnavailable(
             FolderLifecycleStatusTestSupport.Now, "freshness_observed_in_future"));
+        readModel.Requests.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FreshnessAtOperationalClockToleranceIsAccepted(bool useSnapshotFreshness)
+    {
+        FolderLifecycleFreshness current = FolderLifecycleStatusTestSupport.Freshness();
+        FolderLifecycleFreshness ahead = current with { ObservedAt = FolderLifecycleStatusTestSupport.Now.AddMinutes(5) };
+        FolderLifecycleStatusReadModelSnapshot snapshot = FolderLifecycleStatusTestSupport.ActiveBound() with
+        {
+            Freshness = useSnapshotFreshness ? ahead : current,
+        };
+        CountingLifecycleStatusReadModel readModel = new(new(
+            FolderLifecycleStatusReadModelStatus.Available,
+            snapshot,
+            useSnapshotFreshness ? current : ahead));
+        FolderLifecycleStatusQueryHandler handler = FolderLifecycleStatusTestSupport.Handler(
+            new CountingTenantAccessProjectionStore(FolderLifecycleStatusTestSupport.TenantProjection(principals: ["user-a"])),
+            readModel);
+
+        FolderLifecycleStatusQueryResult result = await handler.HandleAsync(
+            FolderLifecycleStatusTestSupport.Query(), TestContext.Current.CancellationToken).ConfigureAwait(false);
+
+        result.Code.ShouldBe(FolderLifecycleStatusResultCode.Allowed);
+        result.Freshness.ObservedAt.ShouldBe(snapshot.Freshness.ObservedAt);
         readModel.Requests.ShouldBe(1);
     }
 

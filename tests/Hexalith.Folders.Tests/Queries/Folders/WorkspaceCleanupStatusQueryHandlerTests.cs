@@ -201,8 +201,6 @@ public sealed class WorkspaceCleanupStatusQueryHandlerTests
     [InlineData("invalid-status", "cleanup_status_invalid")]
     [InlineData("invalid-reason-code", "cleanup_reason_invalid")]
     [InlineData("invalid-retry-reason", "retry_eligibility_invalid")]
-    [InlineData("future-time", "freshness_observed_in_future")]
-    [InlineData("future-last-attempted", "freshness_observed_in_future")]
     [InlineData("freshness-mismatch", "freshness_read_consistency_mismatch")]
     [InlineData("freshness-watermark", "freshness_watermark_invalid")]
     [InlineData("freshness-reason", "freshness_reason_invalid")]
@@ -230,6 +228,35 @@ public sealed class WorkspaceCleanupStatusQueryHandlerTests
         result.Freshness.Stale.ShouldBeTrue();
         result.Freshness.ReasonCode.ShouldBe(expectedReason);
         result.Freshness.ProjectionWatermark.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("freshness", 0L)]
+    [InlineData("freshness", 1L)]
+    [InlineData("observed", 0L)]
+    [InlineData("observed", 1L)]
+    [InlineData("last-attempted", 0L)]
+    [InlineData("last-attempted", 1L)]
+    public async Task SnapshotTimestampsUseOperationalClockTolerance(string field, long ticksPastTolerance)
+    {
+        DateTimeOffset observedAt = Now.AddMinutes(5).AddTicks(ticksPastTolerance);
+        WorkspaceCleanupStatusReadModelSnapshot snapshot = Snapshot();
+        snapshot = field switch
+        {
+            "freshness" => snapshot with { Freshness = snapshot.Freshness with { ObservedAt = observedAt } },
+            "observed" => snapshot with { ObservedAt = observedAt },
+            "last-attempted" => snapshot with { LastAttemptedAt = observedAt },
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Unknown timestamp field."),
+        };
+
+        WorkspaceCleanupStatusQueryResult result = await ExecuteAsync(WorkspaceCleanupStatusReadModelResult.Available(snapshot));
+
+        bool beyondTolerance = ticksPastTolerance > 0;
+        result.Code.ShouldBe(beyondTolerance
+            ? WorkspaceCleanupStatusQueryResultCode.ReadModelUnavailable
+            : WorkspaceCleanupStatusQueryResultCode.Allowed);
+        result.Freshness.ReasonCode.ShouldBe(beyondTolerance ? "freshness_observed_in_future" : null);
+        result.Freshness.Stale.ShouldBe(beyondTolerance);
     }
 
     private static async Task<WorkspaceCleanupStatusQueryResult> ExecuteAsync(WorkspaceCleanupStatusReadModelResult readModelResult)
@@ -306,8 +333,6 @@ public sealed class WorkspaceCleanupStatusQueryHandlerTests
             "invalid-status" => snapshot with { Status = "cleaned" },
             "invalid-reason-code" => snapshot with { ReasonCode = "refs/heads/main" },
             "invalid-retry-reason" => snapshot with { RetryEligibility = new WorkspaceStatusRetryEligibility(true, "refs/heads/main") },
-            "future-time" => snapshot with { ObservedAt = Now.AddMinutes(1) },
-            "future-last-attempted" => snapshot with { LastAttemptedAt = Now.AddMinutes(1) },
             "freshness-mismatch" => snapshot with
             {
                 Freshness = new FolderLifecycleFreshness("eventually_consistent", Now, "cleanup_status_watermark_v1", Stale: false, ReasonCode: null),

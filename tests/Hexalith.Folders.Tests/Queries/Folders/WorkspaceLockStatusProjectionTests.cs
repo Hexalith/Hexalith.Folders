@@ -125,6 +125,27 @@ public sealed class WorkspaceLockStatusProjectionTests
         result.Freshness.ProjectionWatermark.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData(0L, WorkspaceLockStatusQueryResultCode.Allowed, null)]
+    [InlineData(1L, WorkspaceLockStatusQueryResultCode.ReadModelUnavailable, "freshness_observed_in_future")]
+    public async Task FreshnessUsesOperationalClockTolerance(
+        long ticksPastTolerance,
+        WorkspaceLockStatusQueryResultCode expectedCode,
+        string? expectedReason)
+    {
+        DateTimeOffset observedAt = Now.AddMinutes(5).AddTicks(ticksPastTolerance);
+        WorkspaceLockStatusReadModelSnapshot snapshot = ActiveSnapshot() with
+        {
+            Freshness = Freshness() with { ObservedAt = observedAt },
+        };
+
+        WorkspaceLockStatusQueryResult result = await ExecuteAsync(WorkspaceLockStatusReadModelResult.Available(snapshot));
+
+        result.Code.ShouldBe(expectedCode);
+        result.Freshness.ReasonCode.ShouldBe(expectedReason);
+        result.Freshness.Stale.ShouldBe(ticksPastTolerance > 0);
+    }
+
     private static async Task<WorkspaceLockStatusQueryResult> ExecuteAsync(WorkspaceLockStatusReadModelResult readModelResult)
     {
         InMemoryFolderTenantAccessProjectionStore tenantStore = new();
