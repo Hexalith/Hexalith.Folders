@@ -104,7 +104,7 @@ public sealed class OperationalStatusFoldTests
                 ExpectedVersion = prefix.Length,
             },
         };
-        var sources = OperationalStatusTestData.Sources([..prefix, change]);
+        var sources = OperationalStatusTestData.Sources([.. prefix, change]);
         var initial = OperationalStatusFold.Apply("tenant-a", "folder-a", null, sources[..^1]);
         var checkpoint = OperationalStatusCompaction.Compact(initial.Checkpoint);
         var next = OperationalStatusFold.Apply("tenant-a", "folder-a", checkpoint, [sources[^1]]);

@@ -32,8 +32,11 @@ public sealed class WorkspaceContentRejectionMappingTests
             SequenceNumber = 2,
             Payload = JsonSerializer.SerializeToUtf8Bytes(new
             {
-                Code = "LockExpired", TaskId = "other-task", CorrelationId = "correlation",
-                CommandType = FoldersServerModule.MutateFilesCommandType, IdempotencyKey = "other-execution",
+                Code = "LockExpired",
+                TaskId = "other-task",
+                CorrelationId = "correlation",
+                CommandType = FoldersServerModule.MutateFilesCommandType,
+                IdempotencyKey = "other-execution",
             }),
         };
         WorkspaceContentRejectionReader.ReadCode([source, unrelated], "correlation", "task").ShouldBe(FolderResultCode.AppendConflict);

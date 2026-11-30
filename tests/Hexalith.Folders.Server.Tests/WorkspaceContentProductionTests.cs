@@ -235,7 +235,10 @@ public sealed class WorkspaceContentProductionTests
         using var mutation = await client.SendAsync(upload, token);
         using var query = fixture.QueryRequest("range", new
         {
-            requestSchemaVersion = "v1", path = WorkspaceContentProductionFixture.Path("docs/a.txt"), startOffset = 100, endOffset = 101,
+            requestSchemaVersion = "v1",
+            path = WorkspaceContentProductionFixture.Path("docs/a.txt"),
+            startOffset = 100,
+            endOffset = 101,
         });
         int priorSourceReads = fixture.Gateway.EventPageReads;
         using var read = await client.SendAsync(query, token);

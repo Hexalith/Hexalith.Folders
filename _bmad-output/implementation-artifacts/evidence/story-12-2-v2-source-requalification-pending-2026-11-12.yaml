@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 20d6ea9b9958690e857597d6c90dbc123dc57775ec5ce5e3b1d3728d3b3687b4
+candidate_set_sha256: 22bc8f3665d1b6e16f88d0a87370605bf24517b4f5bacee0851e6e5a2eba2392
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -5258,8 +5258,8 @@ artifacts:
     sha256: a166ea004ccd7143410bc9034442f39a728619c5e2b83ad69805e80a8d4879b9
   - path: "tests/Hexalith.Folders.IntegrationTests/WorkspaceContentProcessWiringTests.cs"
     kind: file
-    bytes: 20074
-    sha256: 5c03ae7d3d32938cb7bd1c49a871b01a62f55ad5a60668ece3cdd64b556cac7c
+    bytes: 20134
+    sha256: 183df0fcd2667ab893a0e030457abe122c6b48f32d39a249cff6076fac5a1690
   - path: "tests/Hexalith.Folders.Mcp.Tests/MetadataOnlyOutputTests.cs"
     kind: file
     bytes: 3521
@@ -5946,16 +5946,16 @@ artifacts:
     sha256: 25027101a0db0e8fc96eea4f1a604e6b5d2266e17d69d555f19f3a502ba8c6b1
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionTests.cs"
     kind: file
-    bytes: 39552
-    sha256: 89e3ef2e93ea2e7a3ec3fa25c07f4c1e4523b4e4e56d42d3a2aa2132cd4d4e85
+    bytes: 39588
+    sha256: 7b66c430007ae1e40e51c21f55dd1d58d566a580acc4f96395fbe8485a6a4835
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionValidator.cs"
     kind: file
     bytes: 783
     sha256: 8bdba28a0bf7e441c8a952c0dc591aaa44aabb86937049a80c98aa804924dc91
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentRejectionMappingTests.cs"
     kind: file
-    bytes: 2749
-    sha256: 58a4682bfa882ba29756dbb2a9514ca242daa6b6ba291375465a97187a4684fa
+    bytes: 2797
+    sha256: 450dca1dd87792588bde51a24ec4e99ac8ee251cc778da270defecad9b832c0f
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs"
     kind: file
     bytes: 3581
@@ -6450,8 +6450,8 @@ artifacts:
     sha256: 18fd363748f999ccd2534e86eb88ac7d412d6c96cf1f68f803c10ca2eb12a19a
   - path: "tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusFoldTests.cs"
     kind: file
-    bytes: 10515
-    sha256: 5470c8b00c2fffe14406a6a2a8a9f760f95405d8c67cc70f62034bc12eff5f9f
+    bytes: 10516
+    sha256: 69296e5dbb15fd4ce1bf73ad201acfc5752ef728ab66e1505a04e03e90549546
   - path: "tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusNativeSourceAuthorityTests.cs"
     kind: file
     bytes: 29335

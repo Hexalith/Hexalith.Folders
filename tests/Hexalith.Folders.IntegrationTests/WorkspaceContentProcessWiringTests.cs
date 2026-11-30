@@ -211,10 +211,13 @@ public sealed class WorkspaceContentProcessWiringTests
             {
                 Content = JsonContent.Create(new
                 {
-                    requestSchemaVersion = "v1", operationId = "operation-remove", fileOperationKind = "remove",
+                    requestSchemaVersion = "v1",
+                    operationId = "operation-remove",
+                    fileOperationKind = "remove",
                     transportOperation = "metadataOnlyRemoval",
                     pathMetadata = new { normalizedPath = "docs/a.txt", displayName = "a.txt", pathPolicyClass = "content_allowed", unicodeNormalization = "NFC" },
-                    expectedFileVersion = 2, expectedLockFence = 1,
+                    expectedFileVersion = 2,
+                    expectedLockFence = 1,
                 }),
             };
             request.Headers.Add("Idempotency-Key", "key-remove");
