@@ -1,0 +1,416 @@
+{
+  "story": "12.2",
+  "date": "2026-11-30",
+  "tested_revisions": {
+    ".": "961f04f42c88fc4c46716ace8a055e4693ffb242",
+    "references/Hexalith.AI.Tools": "3e3fe5696e24922a19a6bb8b13b92da41ad4de58",
+    "references/Hexalith.Builds": "dd4b4864bc44cdde05e9273b1654eeaef56befde",
+    "references/Hexalith.CiCd": "bb1f0965608e0fdea38d84b8134821b30a37fbc3",
+    "references/Hexalith.Commons": "0a580989852f1deb28f6bf6e2b68b1b8057037b5",
+    "references/Hexalith.EventStore": "93e9466e80ca3b32db8d1a81e478cf827be1418b",
+    "references/Hexalith.FrontComposer": "f9bde5e231773f3b899631ede8e78e3878442a5e",
+    "references/Hexalith.McpCli": "2a3f3fef7c79ef4c5ccc6f9cc2b4c90343d79af2",
+    "references/Hexalith.Memories": "f1064d316a1088774485677605ed2c3f8cd25a53",
+    "references/Hexalith.Parties": "a4c1f5a7eb5c8327385284fd0ffc28d39bd742e6",
+    "references/Hexalith.Platform": "3740f9494861f7b085a0f7fac511a7c463b61325",
+    "references/Hexalith.PolymorphicSerializations": "881453f064e99f8b942d3299331b2ea6e2cc0d24",
+    "references/Hexalith.Projects": "afc89d901612e8e6f37226b7d03ad2c00f5614c9",
+    "references/Hexalith.Tenants": "aeed5a8cdd16378f8202ab07bd2df64009b74640"
+  },
+  "release_ci": {
+    "command": "cd $TMPDIR/folders\ndotnet build Hexalith.Folders.CI.slnx -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -m:1 -nr:false -v:quiet",
+    "exit_code": 0,
+    "warnings": 0,
+    "errors": 0,
+    "log": {
+      "path": ".artifacts/story-12-2-current-20261130-el8MZA/release-ci-build.log",
+      "sha256": "2b491f23bd8fe78f44cdba3f407a7ab3808c8ddde6be131bf4ab9a2c68548913"
+    },
+    "published_eventstore_version": "5.8.0",
+    "workers_package_bindings": [
+      {
+        "identity": "Hexalith.EventStore.Client/5.8.0",
+        "archive_sha256": "01c20cd740788a04edc0d9aa1e4ffe3d64634665af8486c1154ab40daa141016",
+        "source": "https://api.nuget.org/v3/index.json",
+        "producer_commit": "b100b81c756c257dd3b58fe21a465890323d1680",
+        "runtime_matches_package": true
+      },
+      {
+        "identity": "Hexalith.EventStore.Contracts/5.8.0",
+        "archive_sha256": "01db22ae31e4025ae2237fbfc128f4b2bb753a9decd10603b0f86b1a7fd6f1e8",
+        "source": "https://api.nuget.org/v3/index.json",
+        "producer_commit": "b100b81c756c257dd3b58fe21a465890323d1680",
+        "runtime_matches_package": true
+      },
+      {
+        "identity": "Hexalith.EventStore.DomainService/5.8.0",
+        "archive_sha256": "6afa7bcfef8e04431eba18f224334dbbc2e16af3c428c878cd4a721b1e4327d8",
+        "source": "https://api.nuget.org/v3/index.json",
+        "producer_commit": "b100b81c756c257dd3b58fe21a465890323d1680",
+        "runtime_matches_package": true
+      },
+      {
+        "identity": "Hexalith.EventStore.Server/5.8.0",
+        "archive_sha256": "0de11a7ad2d0e96ea346640e41dcc726e71f2022879e82c0377dfb7d8638d483",
+        "source": "https://api.nuget.org/v3/index.json",
+        "producer_commit": "b100b81c756c257dd3b58fe21a465890323d1680",
+        "runtime_matches_package": true
+      },
+      {
+        "identity": "Hexalith.EventStore.ServiceDefaults/5.8.0",
+        "archive_sha256": "45165fdd740e1a0a44d4f1a0da456dea80d0aa54179803e603004a815a7acb13",
+        "source": "https://api.nuget.org/v3/index.json",
+        "producer_commit": "b100b81c756c257dd3b58fe21a465890323d1680",
+        "runtime_matches_package": true
+      },
+      {
+        "identity": "Hexalith.EventStore.Testing/5.8.0",
+        "archive_sha256": "5d411deea21a7af04803cc83fd523f3ca1f0a6011f0b430298ef61cd1b842bc6",
+        "source": "https://api.nuget.org/v3/index.json",
+        "producer_commit": "b100b81c756c257dd3b58fe21a465890323d1680",
+        "runtime_matches_package": true
+      }
+    ],
+    "strict_rerun": {
+      "command": "cd $TMPDIR/folders\ndotnet build Hexalith.Folders.CI.slnx -c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true -warnaserror -m:1 -nr:false -v:quiet",
+      "exit_code": 0,
+      "warnings": 0,
+      "errors": 0,
+      "folders_restore_graphs": 32,
+      "eventstore_package_edges_at_5_8_0": 104,
+      "package_graph_evidence": {
+        "path": ".artifacts/story-12-2-release-spine-20261130-MzPt47/release-package-graphs.json",
+        "sha256": "311beccb3f159efe326a6a7d8b11dcbb02b85494f000291825fb81886ba3d5a4"
+      }
+    }
+  },
+  "exact_pin_debug_apphost": {
+    "command": "cd $TMPDIR/folders\ndotnet build tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.8.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:1 -nr:false -v:quiet",
+    "exit_code": 1,
+    "guard_command": "cd $TMPDIR/folders\ndotnet msbuild references/Hexalith.FrontComposer/src/Hexalith.FrontComposer.Contracts/Hexalith.FrontComposer.Contracts.csproj -target:ValidateFrontComposerEventStoreVersion -p:Configuration=Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.8.0",
+    "guard_exit_code": 1,
+    "diagnostic": "FrontComposer has no qualification for the selected catalog's EventStore version '5.8.0'.",
+    "guard": "references/Hexalith.FrontComposer/Directory.Build.targets:88",
+    "log": {
+      "path": ".artifacts/story-12-2-current-20261130-el8MZA/exact-pin-apphost-build.log",
+      "sha256": "7fb23c5547c07b82c322b763169fc010d9f750b034dd677797d957fc20980ac2"
+    }
+  },
+  "mixed_debug": {
+    "eventstore": "5.8.0 source",
+    "frontcomposer": "6.4.0 packages",
+    "apphost_build_command": "cd $TMPDIR/folders\ndotnet build tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.8.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -p:HexalithFrontComposerFromSource=false -p:HexalithFrontComposerTestingFromSource=false -m:1 -nr:false -v:quiet",
+    "apphost_build_exit_code": 0,
+    "apphost_build_log": {
+      "path": ".artifacts/story-12-2-current-20261130-el8MZA/mixed-live-apphost-build.log",
+      "sha256": "d118c33aa081f55e46bb3bfbfa5b223cc9d2c88a56af7d1a9a505d5b282265d7"
+    },
+    "restore_graphs": 9,
+    "producer_copies": {
+      "project": 109,
+      "package": 3
+    },
+    "producer_issues": 0,
+    "platform_provider_tree": "b0dbffb80941d1fff9a6b30d9659111f9f08ac23",
+    "platform_provider_jar_sha256": "83009556552b986cfcb9b6f4c4515a6551af6e338a7fc761f423d59819cc1a08"
+  },
+  "component_verification": {
+    "release-workers": {
+      "passed": 208,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/release-workers.xml",
+        "sha256": "37b26cbea7cfd7eeb3de623e468ccd15fcecf384867198a22d6bbbaed011a6bc"
+      }
+    },
+    "release-matrix": {
+      "passed": 96,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/release-matrix.xml",
+        "sha256": "6cd03386047dfa17544b2604fa74741213704dc91e861ac84bbe8c1ef78255a7"
+      }
+    },
+    "release-pd10": {
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/release-pd10.xml",
+        "sha256": "d665b74bd9cfd909bebbfe2dc27bf679f217f5ec9778b471c18b86f44fb2295c"
+      }
+    },
+    "release-server": {
+      "passed": 97,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/release-server.xml",
+        "sha256": "1383fbcd77e5610631e533f64f32e07c1296e7439ed06186f5d8218e283d9c4c"
+      }
+    },
+    "release-apphost-composition": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/release-apphost-composition.xml",
+        "sha256": "05862ab2ffc401b4dde6fbc30ac5509ae809c6e06407cbbc83634f310b66f24e"
+      }
+    },
+    "debug-workers": {
+      "passed": 208,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/debug-workers.xml",
+        "sha256": "04d9ffaebb4098dbb31449a40e4ba23f06272c2aaa4de686e9afa43512bf00c5"
+      }
+    },
+    "debug-matrix": {
+      "passed": 96,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/debug-matrix.xml",
+        "sha256": "1743bedb06e4d70728b85126615066a89dd91805e6267b8abffe2bab2cd80dc4"
+      }
+    },
+    "debug-domain": {
+      "passed": 205,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/debug-domain.xml",
+        "sha256": "36d7c50ae8bac66b62f6d77a76a2542c789e248a6cfd47090d9a9593348ba33a"
+      }
+    },
+    "debug-pd10": {
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/debug-pd10.xml",
+        "sha256": "bdec5f44117120c0cf384558d9ff1930bff5aa9ed1d39819014930788bd71a0e"
+      }
+    },
+    "debug-server": {
+      "passed": 97,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/debug-server.xml",
+        "sha256": "61b79be320b24a7f1d700ac907e2bb9afb5dd64b2edc35dfed78d45887ea8cc0"
+      }
+    },
+    "mixed-live-enrollment-configuration": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/mixed-live-enrollment-configuration.xml",
+        "sha256": "ba4c739f4cfe806518224abdb8396fa6e9b8e3fb861f5ed48472f3b6ecdb6802"
+      }
+    },
+    "mixed-integration": {
+      "passed": 888,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/mixed-integration.xml",
+        "sha256": "3b3bca707347861033cb9aed09172abcfeab0388ddd785a43ee3f406feebee75"
+      }
+    },
+    "sdk-subscriptions": {
+      "passed": 94,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/sdk-subscriptions.xml",
+        "sha256": "2ae3ffeca5e4b40d49bfa17672ea1a502a351bcfcc45f7cb09c23f7531ff4d3b"
+      }
+    },
+    "sdk-routing": {
+      "passed": 120,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/sdk-routing.xml",
+        "sha256": "bffd8e79353fa6e46282a201080db8410a242b67d602bbd5793e85a11317d9d8"
+      }
+    },
+    "sdk-routing-contracts": {
+      "passed": 234,
+      "failed": 0,
+      "skipped": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-current-20261130-el8MZA/sdk-routing-contracts.xml",
+        "sha256": "65bb27b348a8cefb5cf1943be4a04a29960af19efdccba0f6275ea634383a3f9"
+      }
+    }
+  },
+  "frozen_matrix_passed_cases": {
+    "release": {
+      "delivery_and_replay": {
+        "LiveDeliveryAndEmptyCheckpointReplayConverge": 10,
+        "ExactDuplicatesCannotAdvanceCheckpointAndDifferentBytesCannotReplaceThem": 1
+      },
+      "task_closure": {
+        "CleanExplicitReleaseClosesTaskAndDeniesNewWorkAfterEquivalentReplay": 1,
+        "CommitTerminalEvidenceSurvivesLaterWorkspaceReleaseWithoutInventingCleanup": 1
+      },
+      "conflict_and_crash": {
+        "InterruptedBatchRecoversItsOriginalManifestBeforeAcknowledgment": 5,
+        "IndependentWritersForTheSameDeliveryConvergeWithoutDoubleAdvance": 1
+      },
+      "denial_and_storage": {
+        "TaskLookupRequiresCurrentFolderAuthorityBeforeStoreObservation": 1,
+        "ReadersDistinguishMissingLaggingUnavailableCorruptAndExpiredEvidence": 1
+      },
+      "retention": {
+        "BoundaryExpiresViewsEvidenceAndPositionRowsWithoutRefreshingTerminalMetadataAsync": 1,
+        "PairedPhysicalExpiryCannotResurrectOriginalLegacyOrNativeCompletionAsync": 2
+      }
+    },
+    "debug": {
+      "delivery_and_replay": {
+        "LiveDeliveryAndEmptyCheckpointReplayConverge": 10,
+        "ExactDuplicatesCannotAdvanceCheckpointAndDifferentBytesCannotReplaceThem": 1
+      },
+      "task_closure": {
+        "CleanExplicitReleaseClosesTaskAndDeniesNewWorkAfterEquivalentReplay": 1,
+        "CommitTerminalEvidenceSurvivesLaterWorkspaceReleaseWithoutInventingCleanup": 1
+      },
+      "conflict_and_crash": {
+        "InterruptedBatchRecoversItsOriginalManifestBeforeAcknowledgment": 5,
+        "IndependentWritersForTheSameDeliveryConvergeWithoutDoubleAdvance": 1
+      },
+      "denial_and_storage": {
+        "TaskLookupRequiresCurrentFolderAuthorityBeforeStoreObservation": 1,
+        "ReadersDistinguishMissingLaggingUnavailableCorruptAndExpiredEvidence": 1
+      },
+      "retention": {
+        "BoundaryExpiresViewsEvidenceAndPositionRowsWithoutRefreshingTerminalMetadataAsync": 1,
+        "PairedPhysicalExpiryCannotResurrectOriginalLegacyOrNativeCompletionAsync": 2
+      }
+    }
+  },
+  "first_mixed_operational_attempt": {
+    "command": "/usr/bin/python3 -B $TMPDIR/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py --owner disposable-folders-acceptance --lifetime-seconds 900 -- dotnet $TMPDIR/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -class Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests -explicit on -showLiveOutput -result-xml /home/administrator/projects/hexalith/folders/.artifacts/story-12-2-current-20261130-el8MZA/mixed-operational-private.xml",
+    "utc_start": "2026-11-30T15:16:53.634141+00:00",
+    "utc_end": "2026-11-30T15:22:21.746301+00:00",
+    "exit_code": 1,
+    "case": {
+      "name": "/tmp/hexalith-job.SWpFCtdF/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+      "run-date": "2026-11-30",
+      "run-time": "15:16:54",
+      "errors": "0",
+      "failed": "1",
+      "passed": "0",
+      "skipped": "0",
+      "time": "323.090",
+      "total": "1"
+    },
+    "diagnostic": "TaskCanceledException during the post-restart retained-stream read. A route-catalog state write began with no completion observed before cancellation.",
+    "one_minute_load_mean": 25.97,
+    "runtime_bindings": 453,
+    "runtime_binding_mismatches": 0,
+    "source_or_head_drift": 0,
+    "working_tree_status_drift": 0,
+    "runtime_file_drift": 0,
+    "cleanup_remainders": {
+      "remaining_observed_descendants": 0,
+      "remaining_owned_containers": 0,
+      "remaining_unattributed_containers": 0,
+      "remaining_observed_directories": 0
+    },
+    "receipt": {
+      "path": ".artifacts/story-12-2-current-20261130-el8MZA/mixed-operational-receipt.json",
+      "sha256": "8fa9113c330042dc330cce82f59a5a3235d3927f33fbc533101a494a9122a06f"
+    },
+    "binding_audit": {
+      "path": ".artifacts/story-12-2-current-20261130-el8MZA/mixed-operational-loaded-audit.json",
+      "sha256": "6180093f6c7de98f8f08f78cb09a4f52433f8d636a0240074e5b38bd3c6343c8"
+    }
+  },
+  "protected_inputs": {
+    "parent_frozen_block_sha256": "ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f",
+    "child_frozen_block_sha256": "a31c07d7cb62a688a0ab1e0999a790800f5f9213588663215763230b5adecb03",
+    "protected_test_body_count": 3,
+    "pending_pd10_artifact_count": 1754,
+    "pending_pd10_candidate_sha256": "9afc988e0f869f4e5fc196860634cc728260feb2c7a3b20beb1314ad2f0686de",
+    "pending_pd10_reproduces_byte_for_byte": true,
+    "pd10_approval_status": "pending-a6b"
+  },
+  "mixed_operational_retry": {
+    "command": "/usr/bin/python3 -B $TMPDIR/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py --owner disposable-folders-acceptance --lifetime-seconds 900 -- dotnet $TMPDIR/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -class Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests -explicit on -showLiveOutput -result-xml /home/administrator/projects/hexalith/folders/.artifacts/story-12-2-retry-20261130-4ej9LR/mixed-operational-private.xml",
+    "utc_start": "2026-11-30T15:41:16.798992+00:00",
+    "utc_end": "2026-11-30T15:43:38.124277+00:00",
+    "exit_code": 1,
+    "case": {
+      "name": "/tmp/hexalith-job.IMYOlCzZ/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+      "run-date": "2026-11-30",
+      "run-time": "15:41:17",
+      "errors": "0",
+      "failed": "1",
+      "passed": "0",
+      "skipped": "0",
+      "time": "112.326",
+      "total": "1"
+    },
+    "diagnostic": "TaskCanceledException during command admission for InitializeOrganizationAclBaseline after bootstrap. The prior post-restart retained-stream boundary was not reached.",
+    "quiet_preflight": {
+      "duration_seconds": 600,
+      "one_minute_load_target": 9,
+      "one_minute_load_minimum": 15.16,
+      "reached": false
+    },
+    "one_minute_load_mean": 15.22,
+    "runtime_bindings": 160,
+    "runtime_binding_mismatches": 0,
+    "source_or_head_drift": 0,
+    "working_tree_status_drift": 0,
+    "runtime_file_drift": 0,
+    "cleanup_remainders": {
+      "remaining_observed_descendants": 0,
+      "remaining_owned_containers": 0,
+      "remaining_unattributed_containers": 1,
+      "remaining_observed_directories": 0
+    },
+    "receipt": {
+      "path": ".artifacts/story-12-2-retry-20261130-4ej9LR/mixed-operational-receipt.json",
+      "sha256": "d2668524923a0967617ce443245ac64f551e2e8e00b03b890138155991238310"
+    },
+    "binding_audit": {
+      "path": ".artifacts/story-12-2-retry-20261130-4ej9LR/mixed-operational-loaded-audit.json",
+      "sha256": "4c974c6b21b6f0536bd11824800bb40e1eaea2db7b55b5ee1b5003a4c1e93d4e"
+    },
+    "timeout_trace": {
+      "path": ".artifacts/story-12-2-retry-20261130-4ej9LR/mixed-operational-timeout-observation.json",
+      "sha256": "cf592b48b9fff5b52a717fdb1e28decc78cac616d73ce7f33dd8f4c4bc6c2719"
+    }
+  },
+  "release_contract_spine": {
+    "first_attempt": {
+      "command": "cd $TMPDIR/folders\npwsh -File tests/tools/run-contract-spine-gates.ps1 -NoRestore",
+      "exit_code": 1,
+      "diagnostic": "The selected output lacked the Release ParityOracleGenerator. The subsequent rerun built the full CI solution first."
+    },
+    "final_command": "cd $TMPDIR/folders\npwsh -File tests/tools/run-contract-spine-gates.ps1 -NoRestore",
+    "final_exit_code": 0,
+    "openapi_passed": 515,
+    "client_generation_passed": 125,
+    "failed": 0,
+    "skipped": 0,
+    "log": {
+      "path": ".artifacts/story-12-2-release-spine-20261130-MzPt47/release-contract-spine-tests.log",
+      "sha256": "4e6a61e676a8f765a49c005b234ef1f5833b2893375853dec65d031350c33b00"
+    }
+  },
+  "local_verification_index": {
+    "path": ".artifacts/story-12-2-current-20261130-el8MZA/final-index.json",
+    "sha256": "59ea17d891574cf846a0c39e386be6eed50a318b05f8899a8570473582b80d38"
+  }
+}

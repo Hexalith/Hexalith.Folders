@@ -28,10 +28,14 @@ Tier-3 Aspire integration harness. It boots the full Folders `AppHost` topology 
 - `folders-workers` subscribes `folders.events` on `/folders/events` (semantic indexing) and `memories-events`.
 - `memories` subscribes `memories-events` (the curated search index).
 
-Task 36's additional capacity lane runs after the Debug/source build:
+Task 36's additional capacity lane uses the [durability acceptance prerequisites](#durability-acceptance-prerequisites):
 
 ```bash
-HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -class Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests -showLiveOutput
+HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true FOLDERS_BOUNDED_HISTORY_ORIGINAL_SOURCE=1 \
+  run-with-temp python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py \
+  --owner disposable-folders-acceptance --lifetime-seconds 3600 -- \
+  dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll \
+  -class Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests -explicit on -showLiveOutput
 ```
 
 This lane supplies synthetic metadata-only histories under separate original owner IDs; it never
@@ -86,6 +90,28 @@ Without the variable set, `AspireFoldersAppHostFixture` reports unavailable and 
 `SkipIfUnavailable()`. The wider environment currently has a known Aspire CLI/DCP boot mismatch (Epic 9 residual);
 Story 11.15 owns the dedicated DCP-capable verification lane.
 
+### Durability acceptance prerequisites
+
+Select a FrontComposer source revision qualified for the EventStore version in the Builds catalog.
+The recorded working-source run used FrontComposer `d1a6f9f79053ad552d17e27e8e58a675e79e5c16`
+with EventStore 5.8.0. [Committed checkout check](../../_bmad-output/implementation-artifacts/evidence/story-12-2-current-qualification-20261130.json) · [Working source qualification](../../_bmad-output/implementation-artifacts/evidence/story-12-2-working-source-20261130.json)
+
+In the disposable checkout, build the Debug source graph and the Platform workload-binding provider.
+The solution builds the test assembly, Tenants host and fold observer. The private catalog proof
+flag enables the test-only original source used by the bounded-history scenario.
+
+```bash
+dotnet build Hexalith.Folders.slnx -c Debug -m:1 \
+  -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:EnablePrivateCatalogInvocationProof=true
+dotnet build references/Hexalith.Memories/src/Hexalith.Memories.Server/Hexalith.Memories.Server.csproj \
+  -c Debug -m:1 -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false
+mvn -B -ntp -f references/Hexalith.Platform/infrastructure/keycloak-workload-binding/pom.xml package
+```
+
+Use one Platform launcher per durability scenario. It enrolls the fixture's exact workloads in
+its disposable Keycloak instance and requires Linux, Python 3, OpenSSL, Docker, and the built provider
+JAR. [Platform run-owned workload enrollment](../../references/Hexalith.Platform/docs/security/workload-binding-enrollment.md#disposable-run-owned-enrollment)
+
 ## Diagnostic tests versus Story 10.8 / FR58 acceptance
 
 `EventStoreSidecarShouldPublishFolderEnvelopeToWorkerSubscriberTopic` and
@@ -131,14 +157,14 @@ Story 10.8 acceptance.
 This lane requires the pinned .NET SDK, the installed Aspire/DCP and Dapr CLIs, Docker, working local
 development certificates, standalone Dapr placement/scheduler, and the `redis:7-alpine` image (or permission
 for Docker to pull it). Linux inotify watch capacity must be available for Dapr's component-directory
-watchers. Build the current source graph before running the assembly:
+watchers. Follow the [durability acceptance prerequisites](#durability-acceptance-prerequisites), then run:
 
 ```bash
-dotnet restore Hexalith.Folders.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -p:NuGetAudit=false -m:1 -nr:false -v:q
-dotnet build tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj -c Debug --no-restore -p:UseHexalithProjectReferences=true -m:1 -nr:false -p:UseSharedCompilation=false -v:q
 HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true \
+  run-with-temp python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py \
+  --owner disposable-folders-acceptance --lifetime-seconds 900 -- \
   dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll \
-  -class Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests -showLiveOutput
+  -class Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests -explicit on -showLiveOutput
 ```
 
 Run the class explicitly: the separate FR58 scenario still has downstream prerequisites. An opted-in
@@ -248,7 +274,7 @@ export HexalithMemoriesRoot=/home/administrator/projects/hexalith/folders/refere
 export HexalithFrontComposerRoot=/home/administrator/projects/hexalith/folders/references/Hexalith.FrontComposer
 dotnet restore tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj -p:Configuration=Debug -p:UseHexalithProjectReferences=true -p:NuGetAudit=false -m:1 -nr:false -v:q
 dotnet build tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj -c Debug --no-restore -p:UseHexalithProjectReferences=true -m:1 -nr:false -p:UseSharedCompilation=false -v:q
-HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -class Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests -showLiveOutput
+HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -class Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests -explicit on -showLiveOutput
 ```
 
 The focused restore and build passed with zero warnings/errors; the corrected isolated live run failed
@@ -275,12 +301,14 @@ processes were unchanged.
 
 ## Story 12.2 operational projection acceptance
 
-Build Debug with the source graph, then run the isolated real-authority scenario:
+Follow the [durability acceptance prerequisites](#durability-acceptance-prerequisites), then run:
 
 ```bash
-dotnet restore Hexalith.Folders.slnx -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false
-dotnet build Hexalith.Folders.slnx -c Debug --no-restore -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -m:1
-HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -class Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests -showLiveOutput
+HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true \
+  run-with-temp python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py \
+  --owner disposable-folders-acceptance --lifetime-seconds 900 -- \
+  dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll \
+  -class Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests -explicit on -showLiveOutput
 ```
 
 The scenario owns a fresh managed tenant, private Redis state and a disposable supported Forgejo 16.0.3
@@ -301,11 +329,13 @@ is rebuilt from its complete source prefix. Existing legacy projection responses
 operational rebuild also runs through the SDK-owned selective named mapper.
 
 Stage-five historical qualification passed 3,908 component cases and one real-provider scenario
-with zero live failures/skips in 311.385 seconds. The selective mapper is in local unpushed EventStore
-commit `d4d05f871991ec2af305267f59dcefeae3f127ed`; the Folders gitlink remains
-`84bb115a0ced2497ca4315644a677b273cb44edf`. These are distinct source revisions.
-The published package does not yet expose that API. Release/package consumption requires a separately authorized coordinated SDK release and
-consumer pin update; this lane does not change CI, package pins or publication.
+with zero live failures/skips in 311.385 seconds. That run selected the mapper from EventStore source
+commit `d4d05f871991ec2af305267f59dcefeae3f127ed` while the Folders gitlink recorded
+`84bb115a0ced2497ca4315644a677b273cb44edf`.
+
+The published `Hexalith.EventStore.DomainService` 5.8.0 package exposes
+`MapEventStoreDomainProjectionEndpoints`. The 2026-11-30 Release CI solution build passed using the
+published EventStore 5.8.0 packages selected by Builds. [Package qualification evidence](../../_bmad-output/implementation-artifacts/evidence/story-12-2-current-qualification-20261130.json)
 
 The checks require stored lifecycle/lock/workspace/cleanup/task/commit metadata, changed host PIDs,
 retained terminal `ready`, equivalent release replay and denial of a later non-replay write. The ordinary

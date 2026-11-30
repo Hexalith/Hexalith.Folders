@@ -1,0 +1,235 @@
+{
+  "story": "12.2",
+  "date": "2026-11-30",
+  "candidate": {
+    "base_folders_head": "961f04f42c88fc4c46716ace8a055e4693ffb242",
+    "only_changed_gitlink": "references/Hexalith.FrontComposer",
+    "from": "f9bde5e231773f3b899631ede8e78e3878442a5e",
+    "to": "d1a6f9f79053ad552d17e27e8e58a675e79e5c16",
+    "selected_revisions": {
+      ".": "961f04f42c88fc4c46716ace8a055e4693ffb242",
+      "references/Hexalith.AI.Tools": "3e3fe5696e24922a19a6bb8b13b92da41ad4de58",
+      "references/Hexalith.Builds": "dd4b4864bc44cdde05e9273b1654eeaef56befde",
+      "references/Hexalith.CiCd": "bb1f0965608e0fdea38d84b8134821b30a37fbc3",
+      "references/Hexalith.Commons": "0a580989852f1deb28f6bf6e2b68b1b8057037b5",
+      "references/Hexalith.EventStore": "93e9466e80ca3b32db8d1a81e478cf827be1418b",
+      "references/Hexalith.FrontComposer": "d1a6f9f79053ad552d17e27e8e58a675e79e5c16",
+      "references/Hexalith.McpCli": "2a3f3fef7c79ef4c5ccc6f9cc2b4c90343d79af2",
+      "references/Hexalith.Memories": "f1064d316a1088774485677605ed2c3f8cd25a53",
+      "references/Hexalith.Parties": "a4c1f5a7eb5c8327385284fd0ffc28d39bd742e6",
+      "references/Hexalith.Platform": "3740f9494861f7b085a0f7fac511a7c463b61325",
+      "references/Hexalith.PolymorphicSerializations": "881453f064e99f8b942d3299331b2ea6e2cc0d24",
+      "references/Hexalith.Projects": "afc89d901612e8e6f37226b7d03ad2c00f5614c9",
+      "references/Hexalith.Tenants": "aeed5a8cdd16378f8202ab07bd2df64009b74640"
+    }
+  },
+  "debug_build": {
+    "command": "cd /tmp/hexalith-job.OBHWsyCV/folders\ndotnet build Hexalith.Folders.slnx -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.8.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:2 -nr:false -v:quiet",
+    "exit_code": 0,
+    "warnings": 1,
+    "errors": 0,
+    "log": {
+      "path": ".artifacts/story-12-2-frontcomposer-only-20261130-mQasevsf/solution.log",
+      "sha256": "2318f3635b0aa33bae798ae2de805770b24c71ddadf566f27d60942d2b0cd4ba"
+    }
+  },
+  "producer_equivalence": {
+    "audited_producer_copies": 236,
+    "checked_restore_graphs": 16,
+    "changed_ordinary_compile_inputs": [],
+    "changed_hexalith_restore_edges": [],
+    "audit": {
+      "path": ".artifacts/story-12-2-frontcomposer-only-20261130-mQasevsf/producer-audit.json",
+      "sha256": "0fc443e832751a8e7bbe6502a0f734adfbf9d75825abcec7e38a9d6111a43bbf"
+    }
+  },
+  "matrix": {
+    "command": "cd /tmp/hexalith-job.OBHWsyCV/folders\ndotnet tests/Hexalith.Folders.Tests/bin/Debug/net11.0/Hexalith.Folders.Tests.dll -noLogo -result-xml /home/administrator/projects/hexalith/folders/.artifacts/story-12-2-frontcomposer-only-20261130-mQasevsf/matrix.xml -class \\*OperationalStatusFoldTests -class \\*OperationalStatusPersistenceTests -class \\*OperationalStatusRetentionTests -class \\*OperationalStatusRoundFiveTests -class \\*FolderTenantAccessHandlerTests",
+    "total": 96,
+    "passed": 96,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "report": {
+      "path": ".artifacts/story-12-2-frontcomposer-only-20261130-mQasevsf/matrix.xml",
+      "sha256": "b35dc39c81f81f5c86c54270a548d9833bd9b996d015c5e6be2e190e3404dade"
+    },
+    "frozen_rows": {
+      "delivery_and_replay": {
+        "LiveDeliveryAndEmptyCheckpointReplayConverge": 10,
+        "ExactDuplicatesCannotAdvanceCheckpointAndDifferentBytesCannotReplaceThem": 1
+      },
+      "task_closure": {
+        "CleanExplicitReleaseClosesTaskAndDeniesNewWorkAfterEquivalentReplay": 1,
+        "CommitTerminalEvidenceSurvivesLaterWorkspaceReleaseWithoutInventingCleanup": 1
+      },
+      "conflict_and_crash": {
+        "InterruptedBatchRecoversItsOriginalManifestBeforeAcknowledgment": 5,
+        "IndependentWritersForTheSameDeliveryConvergeWithoutDoubleAdvance": 1
+      },
+      "denial_and_storage": {
+        "TaskLookupRequiresCurrentFolderAuthorityBeforeStoreObservation": 1,
+        "ReadersDistinguishMissingLaggingUnavailableCorruptAndExpiredEvidence": 1
+      },
+      "retention": {
+        "BoundaryExpiresViewsEvidenceAndPositionRowsWithoutRefreshingTerminalMetadataAsync": 1,
+        "PairedPhysicalExpiryCannotResurrectOriginalLegacyOrNativeCompletionAsync": 2
+      }
+    }
+  },
+  "apphost_composition_and_enrollment": {
+    "command": "cd /tmp/hexalith-job.OBHWsyCV/folders\ndotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -noLogo -result-xml /home/administrator/projects/hexalith/folders/.artifacts/story-12-2-frontcomposer-only-20261130-mQasevsf/composition.xml -class \\*FoldersDevelopmentCatalogCompositionTests -class \\*WorkloadEnrollmentConfigurationTests",
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "report": {
+      "path": ".artifacts/story-12-2-frontcomposer-only-20261130-mQasevsf/composition.xml",
+      "sha256": "b025580921ac1484283371db94014b855d2654d7e8f8c1e524423d99efa51967"
+    }
+  },
+  "quiet_preflight": {
+    "wrapper_exit_code": 75,
+    "started_aspire": false,
+    "target_one_minute_load": 9,
+    "timeout_seconds": 600,
+    "samples": 41,
+    "minimum": 14.64,
+    "mean": 34.1,
+    "maximum": 51.85,
+    "final": 48.37,
+    "log": {
+      "path": ".artifacts/story-12-2-frontcomposer-only-20261130-mQasevsf/preflight-load.log",
+      "sha256": "a57c6a843720fba29c11f16744b55d7db0bbfa08f33dde721ee8fc300ed97d89"
+    }
+  },
+  "recovered_harness_failure": {
+    "problem": "The first producer audit was missing its input manifest. The solution had already built successfully.",
+    "audit_exit_code": 1,
+    "log": {
+      "path": ".artifacts/story-12-2-frontcomposer-only-20261130-RVRI5de0/producer-audit.log",
+      "sha256": "a157c926b940f4cc68cd694755eacb808c51dacd878e22fb635306dec1de672d"
+    }
+  },
+  "functional_operational_acceptance": {
+    "command": [
+      "/usr/bin/python3",
+      "-B",
+      "/tmp/hexalith-job.a9FkSsgR/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py",
+      "--owner",
+      "disposable-folders-acceptance",
+      "--lifetime-seconds",
+      "900",
+      "--",
+      "dotnet",
+      "/tmp/hexalith-job.a9FkSsgR/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+      "-class",
+      "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+      "-explicit",
+      "on",
+      "-showLiveOutput",
+      "-result-xml",
+      "/home/administrator/projects/hexalith/folders/.artifacts/story-12-2-frontcomposer-functional-20261130-1maEw5Qj/operational-private.xml"
+    ],
+    "cwd": "/tmp/hexalith-job.a9FkSsgR/folders",
+    "exit_code": 0,
+    "wrapper_exit_code": 0,
+    "xunit": {
+      "assemblies": [
+        {
+          "name": "/tmp/hexalith-job.a9FkSsgR/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+          "run-date": "2026-11-30",
+          "run-time": "20:14:34",
+          "errors": "0",
+          "failed": "0",
+          "passed": "1",
+          "skipped": "0",
+          "time": "404.733",
+          "total": "1"
+        }
+      ],
+      "tests": [
+        {
+          "name": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests.RetainedFolderProjectionShouldSurviveRestartRebuildAndSafeFailures",
+          "result": "Pass",
+          "time": "288.951",
+          "type": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+          "method": "RetainedFolderProjectionShouldSurviveRestartRebuildAndSafeFailures"
+        }
+      ]
+    },
+    "build_log": {
+      "path": ".artifacts/story-12-2-frontcomposer-functional-20261130-1maEw5Qj/solution.log",
+      "sha256": "76fae760b13c7583e2a8a7952e94d059faf95b8e527029f202fab23a51a1338c"
+    },
+    "producer_equivalence": {
+      "audited_producer_copies": 236,
+      "checked_restore_graphs": 16,
+      "changed_ordinary_compile_inputs": [],
+      "changed_hexalith_restore_edges": [],
+      "audit": {
+        "path": ".artifacts/story-12-2-frontcomposer-functional-20261130-1maEw5Qj/producer-audit.json",
+        "sha256": "6cc91a58661ae2d56f9affc81a2f7fc98ff96b6e02019b58465f64cebb328944"
+      }
+    },
+    "runtime_observations": {
+      "audited_rows": 584,
+      "distinct_libraries": 81,
+      "distinct_processes": 22,
+      "issues": 0,
+      "audit": {
+        "path": ".artifacts/story-12-2-frontcomposer-functional-20261130-1maEw5Qj/operational-binding-audit.log",
+        "sha256": "3b0bfa8367ed4e7711bc9e51be4a2de4b010356eb5a924898c53073c635bfcd3"
+      }
+    },
+    "source_drift_count": 0,
+    "working_tree_drift_count": 0,
+    "runtime_drift_count": 0,
+    "cleanup_counts": {
+      "remaining_observed_descendants": 0,
+      "remaining_owned_containers": 0,
+      "remaining_unattributed_containers": 1,
+      "remaining_observed_directories": 0
+    },
+    "disposable_workspace_removed": true,
+    "load": {
+      "quiet_target_reached": false,
+      "samples": 30,
+      "minimum": 31.58,
+      "mean": 41.009,
+      "maximum": 52.54,
+      "log": {
+        "path": ".artifacts/story-12-2-frontcomposer-functional-20261130-1maEw5Qj/operational-load.log",
+        "sha256": "bb46490761fea99831f78735e3476da6199a60e796631c508097a59718ade6fe"
+      }
+    },
+    "sm4": {
+      "command_acknowledgement": {
+        "count": 10,
+        "p50_ms": 1229.782,
+        "p95_ms": 4708.921,
+        "p95_budget_ms": 1000.0,
+        "over_budget": true
+      },
+      "workers_operational_delivery": {
+        "count": 26,
+        "p50_ms": 2696.333,
+        "p95_ms": 5458.177,
+        "p95_budget_ms": 1000.0,
+        "over_budget": true
+      },
+      "status_read": {
+        "count": 12,
+        "p50_ms": 272.233,
+        "p95_ms": 632.639,
+        "p95_budget_ms": 500.0,
+        "over_budget": true
+      }
+    },
+    "receipt": {
+      "path": ".artifacts/story-12-2-frontcomposer-functional-20261130-1maEw5Qj/operational-receipt.json",
+      "sha256": "617130901b238b6323bf0530dfecf0709803b03da780e8483d7d5d5be383d121"
+    }
+  }
+}
