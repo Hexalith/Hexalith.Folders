@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.DomainService;
@@ -95,8 +96,13 @@ internal abstract class GatewayQueryHandler<T>(GatewayQueryExecutionSupport supp
     protected abstract Task<QueryResult> ReadAsync(QueryEnvelope query, T payload, GatewayQueryPage page, CancellationToken token);
 
     /// <summary>Projects a successful domain response to its Gateway wire identity and fixed freshness.</summary>
-    protected QueryResult Success<TResponse>(TResponse value, FolderLifecycleFreshness freshness, QueryPagingMetadata? paging = null)
-        => GatewayQueryExecutionSupport.Success(value, _contract.ProjectionType!, consistency, freshness, paging);
+    /// <param name="value">The domain response fields.</param>
+    /// <param name="freshness">The projection's freshness evidence.</param>
+    /// <param name="paging">The optional paging metadata.</param>
+    /// <param name="encodePayload">An optional encoder for the redacted payload that returns null on a budget violation.</param>
+    protected QueryResult Success<TResponse>(TResponse value, FolderLifecycleFreshness freshness,
+        QueryPagingMetadata? paging = null, Func<JsonObject, byte[]?>? encodePayload = null)
+        => GatewayQueryExecutionSupport.Success(value, _contract.ProjectionType!, consistency, freshness, paging, encodePayload);
 
     private static bool IsValidCorrelation(string value)
         => value.Length is > 0 and <= 128 && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-' or '.');

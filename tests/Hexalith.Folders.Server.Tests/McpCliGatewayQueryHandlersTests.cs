@@ -408,6 +408,50 @@ public sealed class McpCliGatewayQueryHandlersTests
         await FailureAsync(fixture, query, HttpStatusCode.BadRequest, QueryAdapterFailureReason.InvalidEnvelope, token);
     }
 
+    /// <summary>Checks the inclusive budget and reported byte count against the signed callback's encoded payload.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task SignedSearchUsesTheFinalPayloadByteBudget(int bytesAboveBudget)
+    {
+        const int byteBudget = 1_048_576;
+        const int boundaryCountDigits = 7;
+        const string referencePrefix = "opaque_search_result_";
+        const string encodedStatus = "indexed_\u00e9";
+        CancellationToken token = TestContext.Current.CancellationToken;
+        QueryEnvelope query = Query("SearchFolderIndexedFiles", "read_context_search", new
+        {
+            folderId = Folder,
+            workspaceId = Workspace,
+            queryFamily = "semantic_reference_pending",
+            queryText = "needle",
+        });
+
+        var probeFixture = await McpCliGatewayQueryFixture.CreateAsync(token, oversizedBridge: new(referencePrefix, encodedStatus));
+        await using var probeLifetime = probeFixture.ConfigureAwait(true);
+        QueryResult probe = await SuccessAsync(probeFixture, query, token);
+        byte[] probeBytes = probe.PayloadBytes.ShouldNotBeNull();
+        JsonElement probePayload = probe.GetPayload();
+        probePayload.TryGetProperty("nextCursor", out _).ShouldBeFalse();
+        JsonElement reportedBytes = probePayload.GetProperty("limits").GetProperty("actualBytes");
+        reportedBytes.GetInt32().ShouldBe(probeBytes.Length);
+        probePayload.GetProperty("items")[0].GetProperty("indexingStatus").GetRawText().ShouldContain("\\u00E9");
+
+        int padding = byteBudget - probeBytes.Length - boundaryCountDigits + reportedBytes.GetRawText().Length;
+        string fileVersion = referencePrefix + new string('a', padding + bytesAboveBudget);
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, oversizedBridge: new(fileVersion, encodedStatus));
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        if (bytesAboveBudget > 0)
+        {
+            await FailureAsync(fixture, query, HttpStatusCode.BadRequest, QueryAdapterFailureReason.InvalidEnvelope, token);
+            return;
+        }
+
+        QueryResult boundary = await SuccessAsync(fixture, query, token);
+        boundary.PayloadBytes.ShouldNotBeNull().Length.ShouldBe(byteBudget);
+        boundary.GetPayload().GetProperty("limits").GetProperty("actualBytes").GetInt32().ShouldBe(byteBudget);
+    }
+
     /// <summary>Checks that read failures record their type without logging private exception contents.</summary>
     [Fact]
     public async Task SignedQueryFailuresLogOnlyTheExceptionType()

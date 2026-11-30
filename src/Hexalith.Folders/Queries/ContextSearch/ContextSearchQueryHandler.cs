@@ -46,7 +46,6 @@ public sealed class ContextSearchQueryHandler(
     private const int MaxQueryTextLength = 256;
     private const int MaxResultCount = 500;
     private const int MaxCursorLength = 256;
-    private const long MaxResponseBytes = 1048576;
     private static readonly TimeSpan _gatewaySearchBudget = TimeSpan.FromSeconds(2);
     private static readonly JsonSerializerOptions ResponseBudgetJsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -277,7 +276,7 @@ public sealed class ContextSearchQueryHandler(
         DateTimeOffset observedAt = _clock.UtcNow;
         if (verifyContinuation)
         {
-            // Keep the public byte estimate stable even when the bounded probe delays the response.
+            // Keep public freshness at whole-second precision even when the bounded probe delays the response.
             observedAt = DateTimeOffset.FromUnixTimeSeconds(observedAt.ToUnixTimeSeconds());
         }
         FolderLifecycleFreshness freshness = new(
@@ -287,11 +286,16 @@ public sealed class ContextSearchQueryHandler(
             Stale: false,
             "search_index");
         string truncatedReason = hasMore ? TruncatedResultCount : NotTruncated;
-        long actualBytes = EstimateResponseBytes(items, nextCursor, freshness, limit, hasMore, truncatedReason, actualBytes: 0);
-        actualBytes = EstimateResponseBytes(items, nextCursor, freshness, limit, hasMore, truncatedReason, actualBytes);
-        if (actualBytes > MaxResponseBytes)
+        long actualBytes = 0;
+        if (!verifyContinuation)
         {
-            return SafeResult(ContextSearchResultCode.ResponseLimitExceeded, query);
+            // The Gateway adapter sets the byte count after applying its own wire shape and redaction.
+            actualBytes = EstimateResponseBytes(items, nextCursor, freshness, limit, hasMore, truncatedReason, actualBytes);
+            actualBytes = EstimateResponseBytes(items, nextCursor, freshness, limit, hasMore, truncatedReason, actualBytes);
+            if (actualBytes > ContextSearchLimits.MaxResponseBytes)
+            {
+                return SafeResult(ContextSearchResultCode.ResponseLimitExceeded, query);
+            }
         }
 
         return new ContextSearchQueryResult(

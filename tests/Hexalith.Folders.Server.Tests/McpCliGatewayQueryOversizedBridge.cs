@@ -2,11 +2,12 @@ using Hexalith.Folders.Projections.SemanticIndexing;
 
 namespace Hexalith.Folders.Server.Tests;
 
-/// <summary>Hydrates a file reference that exceeds the context search response budget.</summary>
-internal sealed class McpCliGatewayQueryOversizedBridge : ISemanticIndexingBridgeReadModel
+/// <summary>Hydrates a synthetic file reference to exercise the context search response budget.</summary>
+internal sealed class McpCliGatewayQueryOversizedBridge(string? fileVersion = null, string? statusCode = null)
+    : ISemanticIndexingBridgeReadModel
 {
     /// <summary>Gets the synthetic file reference returned by the search and bridge ports.</summary>
-    internal string FileVersion { get; } = new('a', 1_100_000);
+    internal string FileVersion { get; } = fileVersion ?? new string('a', 1_100_000);
 
     /// <inheritdoc/>
     public bool IsAvailable => true;
@@ -26,10 +27,11 @@ internal sealed class McpCliGatewayQueryOversizedBridge : ISemanticIndexingBridg
             managedTenantId, managedTenantId, folderId, workspace, "opaque_FileOperationGateway",
             "digest_oversized_fixture", fileVersionId, null,
             $"folders://{managedTenantId}/organizations/{managedTenantId}/folders/{folderId}/workspaces/{workspace}/file-versions/{fileVersionId}");
-        return Task.FromResult<SemanticIndexingBridgeEntry?>(new(
+        SemanticIndexingBridgeEntry entry = new(
             identity, SemanticIndexingBridgeStatus.Indexed, "memories_accepted", false,
             McpCliGatewayQueryFixture.Correlation, McpCliGatewayQueryFixture.TaskId, DateTimeOffset.UtcNow,
-            new SemanticIndexingEvidence()));
+            new SemanticIndexingEvidence());
+        return Task.FromResult<SemanticIndexingBridgeEntry?>(statusCode is null ? entry : entry with { StatusCode = statusCode });
     }
 
     /// <inheritdoc/>

@@ -191,7 +191,7 @@ internal sealed partial class GatewayQueryExecutionSupport(
 
     /// <summary>Builds safe successful metadata using the operation's fixed freshness class.</summary>
     internal static QueryResult Success<T>(T value, string projectionType, string consistency,
-        FolderLifecycleFreshness freshness, QueryPagingMetadata? paging = null)
+        FolderLifecycleFreshness freshness, QueryPagingMetadata? paging = null, Func<JsonObject, byte[]?>? encodePayload = null)
     {
         if (freshness.Stale)
         {
@@ -203,11 +203,17 @@ internal sealed partial class GatewayQueryExecutionSupport(
         Redact(payload);
         string? projectionVersion = payload["freshness"]?["projectionWatermark"]?.GetValue<string>();
 
-        return QueryResult.FromPayload(JsonSerializer.SerializeToElement(payload), projectionType,
-            new QueryResponseMetadata(IsStale: false, ServedAt: freshness.ObservedAt, ProjectionVersion: projectionVersion, Paging: paging)
-            {
-                Provenance = QueryResponseProvenance.ProjectionBacked,
-            });
+        QueryResponseMetadata metadata = new(IsStale: false, ServedAt: freshness.ObservedAt, ProjectionVersion: projectionVersion, Paging: paging)
+        {
+            Provenance = QueryResponseProvenance.ProjectionBacked,
+        };
+        if (encodePayload is null)
+        {
+            return QueryResult.FromPayload(JsonSerializer.SerializeToElement(payload), projectionType, metadata);
+        }
+
+        byte[]? bytes = encodePayload(payload);
+        return bytes is null ? InvalidEnvelope : new QueryResult(true, bytes, ProjectionType: projectionType, Metadata: metadata);
     }
 
     /// <summary>Normalizes the effective-permissions freshness evidence.</summary>
