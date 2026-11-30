@@ -191,44 +191,44 @@ Review of commit `d6fda13a` (its parent is `baseline_commit` `28513763`), limite
     1. Publish a breaking-change and migration notice for 1.3.2 and later.
     2. Cut a corrective major release.
     3. Accept as is, on the basis that there are no external consumers yet. Resolved 2026-11-04: Jerome chose option (1), a breaking-change and migration notice; tracked as a patch below.
-- [ ] [Review][Patch] Resolve an orphaned Pending content publication as Rejected when the gateway reports a terminal non-accepted command status (failed or timed out); a missing status stays Pending for operator recovery — owner decision 2026-11-04 [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:172`]
-- [ ] [Review][Patch] Extend the v1 Contract Spine with `concurrency_conflict` (CanonicalErrorCategory), `correct_input` (clientAction), `confidential_operation_not_durable`, and the matching 409/422 response refs on the AddFile/ChangeFile/RemoveFile routes. Then regenerate the client and helpers and reconcile the PD10 and parity digests — owner decision 2026-11-04 [`src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml:11126`]
-- [ ] [Review][Patch] Retire JSON `PutFileStream` mode. Return a non-retryable 400 `content_evidence_invalid` for any JSON `stagingReference`, keep multipart as the only stream transport, and mark `FileStreamStagingEvidence` / `BuildStreamedFileMutation` unsupported — owner decision 2026-11-04 [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3360`]
-- [ ] [Review][Patch] Derive the erasure disposition generation from source events relevant to the receipt (its references, task closure or resume, its grant, holds) instead of the raw folder head, so unrelated events and other receipts' grants no longer restart its P7D epoch. Resume and hold cycles must still change the generation — owner decision 2026-11-04 [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:186`]
-- [ ] [Review][Patch] Match a content replay by (workspace, task, operationId), and replace `SingleOrDefault` with an explicit duplicate check that returns a deterministic non-retryable conflict — owner decision 2026-11-04 [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:32`]
-- [ ] [Review][Patch] In the operational projection, re-key `ContentPublications` by digest and replace receipt ids and command keys in `ContentPublications`, `CommittedContentReferences` and `ContentErasureGrants` with digests, keeping what the fold's version checks need — owner decision 2026-11-04 [`src/Hexalith.Folders/Projections/OperationalStatus/OperationalStatusFold.cs:91`]
-- [ ] [Review][Patch] Publish a breaking-change and migration notice for v1.3.2 and later (CHANGELOG and release notes) covering the new required `expectedFileVersion` and `expectedLockFence` on v1 file mutations — owner decision 2026-11-04 [`CHANGELOG.md`]
-- [ ] [Review][Patch] Run path evidence and sensitivity classification before the existence/version checks, so a sensitivity-denied path cannot be probed through 409 vs 404. This is the OQ2 evaluation order, and the same ordering appears at both sites [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3333`, `src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:48`, `src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs:135`]
-- [ ] [Review][Patch] Make `ContentProblem` emit the v1 exact file-problem tuples. The SDK's `Oq2WireObjectConverter.ValidateExactProblem` currently rejects every one of these responses. [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Content.cs:56`]
+- [x] [Review][Patch] Resolve an orphaned Pending content publication as Rejected when the gateway reports a terminal non-accepted command status (failed or timed out); a missing status stays Pending for operator recovery — owner decision 2026-11-04 [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:172`]
+- [x] [Review][Patch] Extend the v1 Contract Spine with `concurrency_conflict` (CanonicalErrorCategory), `correct_input` (clientAction), `confidential_operation_not_durable`, and the matching 409/422 response refs on the AddFile/ChangeFile/RemoveFile routes. Then regenerate the client and helpers and reconcile the PD10 and parity digests — owner decision 2026-11-04 [`src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml:11126`]
+- [x] [Review][Patch] Retire JSON `PutFileStream` mode. Return a non-retryable 400 `content_evidence_invalid` for any JSON `stagingReference`, keep multipart as the only stream transport, and mark `FileStreamStagingEvidence` / `BuildStreamedFileMutation` unsupported — owner decision 2026-11-04 [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3360`]
+- [x] [Review][Patch] Derive the erasure disposition generation from source events relevant to the receipt (its references, task closure or resume, its grant, holds) instead of the raw folder head, so unrelated events and other receipts' grants no longer restart its P7D epoch. Resume and hold cycles must still change the generation — owner decision 2026-11-04 [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:186`]
+- [x] [Review][Patch] Match a content replay by (workspace, task, operationId), and replace `SingleOrDefault` with an explicit duplicate check that returns a deterministic non-retryable conflict — owner decision 2026-11-04 [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:32`]
+- [x] [Review][Patch] In the operational projection, re-key `ContentPublications` by digest and replace receipt ids and command keys in `ContentPublications`, `CommittedContentReferences` and `ContentErasureGrants` with digests, keeping what the fold's version checks need — owner decision 2026-11-04 [`src/Hexalith.Folders/Projections/OperationalStatus/OperationalStatusFold.cs:91`]
+- [x] [Review][Patch] Publish a breaking-change and migration notice for v1.3.2 and later (CHANGELOG and release notes) covering the new required `expectedFileVersion` and `expectedLockFence` on v1 file mutations — owner decision 2026-11-04 [`CHANGELOG.md`]
+- [x] [Review][Patch] Run path evidence and sensitivity classification before the existence/version checks, so a sensitivity-denied path cannot be probed through 409 vs 404. This is the OQ2 evaluation order, and the same ordering appears at both sites [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3333`, `src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:48`, `src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs:135`]
+- [x] [Review][Patch] Make `ContentProblem` emit the v1 exact file-problem tuples. The SDK's `Oq2WireObjectConverter.ValidateExactProblem` currently rejects every one of these responses. [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Content.cs:56`]
   - Use the contract titles and messages, and `visibility: redacted` for 404 and 503.
   - Never emit a null correlation id, and drop the extra `taskId` member.
   - Fix the test that pins `"visibility":"metadata_only"` (`FileContextEndpointTests.cs:292`).
-- [ ] [Review][Patch] Catch the SDK-internal `OperationCanceledException` in `ProcessContentBatchAsync` after `PrepareAsync` and return a rejection, so a timed-out preparation is recorded as Rejected rather than left Pending, which feeds the workspace-wedge decision above [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:91`]
-- [ ] [Review][Patch] Sync the AddFile/ChangeFile/RemoveFile `x-hexalith-idempotency-equivalence` lists with the server fingerprint (`expectedFileVersion`, `expectedLockFence`, `ownerFileId`) and regenerate the helpers. Today a retry with a new fence or version derives the same key and gets a permanent `idempotency_conflict` [`src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml:2242`]
-- [ ] [Review][Patch] When the retained rejection cannot be matched uniquely, narrow the match by correlation, task and command type. If it is still ambiguous, return a non-retryable rejection rather than a retryable 503 `file_policy_unavailable`. Log the exception that the empty `catch` currently swallows [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3417`]
-- [ ] [Review][Patch] Map ingress lock-holder, closed-task, expired-lease and inactive-lifecycle failures to the declared 410 `WorkspaceLockExpired` / 409 `lock_not_owned` outcomes, not 409 `concurrency_conflict`. The domain and batch paths already do this [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:42`]
-- [ ] [Review][Patch] Catch SDK-internal timeouts in the mutation endpoint's content block (`when (!cancellationToken.IsCancellationRequested)`) and return the canonical 503 instead of an unhandled 500 [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3371`]
-- [ ] [Review][Patch] On a rejected batch, return the item's canonical `FolderResultCode` (LockExpired, LockNotOwned, AppendConflict, PathPolicyDenied) instead of `ValidationFailed` [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:70`]
-- [ ] [Review][Patch] Fail a context read as Unavailable when a source-active, receipt-bound file version is missing from the SDK ledger, rather than silently leaving it out (an empty success or a safe 404) [`src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs:57`]
-- [ ] [Review][Patch] Fold the cumulative batch events against actor state before returning. Order-dependent apply checks, such as the 10,000-identity bound or two adds binding the same Projects reference, then fail the decision instead of poisoning replay after append [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:88`]
-- [ ] [Review][Patch] Evaluate inline routing for 262,145–1,048,576 bytes (413) before the length/hash mismatch check (400), per OQ2 content-failure precedence [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3760`]
-- [ ] [Review][Patch] Add `InvalidDataException` (malformed multipart framing, or part headers over 16,384 bytes) to the 400 exception filter; today it falls through to a 500 [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3276`]
-- [ ] [Review][Patch] Report a source-head change during a context read as source unavailability, not `PolicyUnavailable` (`file_policy_unavailable`) [`src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs:92`]
-- [ ] [Review][Patch] Report a duplicate batch operationId as `ValidationFailed`, not `PathPolicyDenied` [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:39`]
-- [ ] [Review][Patch] Reuse the deserialized `mutation.OperationId` instead of a case-sensitive `GetProperty("operationId")`. A differently cased key currently throws KeyNotFound, which becomes a retryable PolicyEvidenceUnavailable [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:67`]
-- [ ] [Review][Patch] Send the operator's validated correlation id with the erasure-grant submission, instead of the synthetic `erase-…` id [`src/Hexalith.Folders.Server/Content/WorkspaceContentErasure.cs:43`]
-- [ ] [Review][Patch] Skip the `ownerFileId` replay compare for `add`. The service ignores that field and mints its own id, so today an identical add retry gets a 409 instead of replaying [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:39`]
-- [ ] [Review][Patch] Add a post-processor rewrite for `LockLeaseMetadata.LockFence`, like the one P2 added for `version`, so an omitted fence does not round-trip as `lockFence: 0`, which violates `minimum: 1` [`src/Hexalith.Folders.Client/Generation/GeneratedClientPostProcessor.cs:98`]
-- [ ] [Review][Patch] Forward `descriptor.ContentMediaType` in the raw-stream helper's inline payload [`src/Hexalith.Folders.Client/Convenience/WorkspaceFileStreamUploadExtensions.cs:49`]
-- [ ] [Review][Patch] Use `FileUpload.MaximumFileBytes` and `InlineTransportBoundaryBytes` instead of duplicated literals [`src/Hexalith.Folders.Client/Convenience/WorkspaceFileStreamUploadExtensions.cs:28`]
-- [ ] [Review][Patch] Test preparation and publication outcome through the real `WorkspaceContentAuthority`; every normal-lane test currently swaps in a seed, transport or source authority. Cover stale fence, stale head, stale lease and an erasure-granted receipt being rejected, and Pending during the actor decision becoming Accepted after the fold [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:119`]
-- [ ] [Review][Patch] Extend `WorkspaceContentProcessWiringTests` with three cases [`src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs:127`]:
+- [x] [Review][Patch] Catch the SDK-internal `OperationCanceledException` in `ProcessContentBatchAsync` after `PrepareAsync` and return a rejection, so a timed-out preparation is recorded as Rejected rather than left Pending, which feeds the workspace-wedge decision above [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:91`]
+- [x] [Review][Patch] Sync the AddFile/ChangeFile/RemoveFile `x-hexalith-idempotency-equivalence` lists with the server fingerprint (`expectedFileVersion`, `expectedLockFence`, `ownerFileId`) and regenerate the helpers. Today a retry with a new fence or version derives the same key and gets a permanent `idempotency_conflict` [`src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml:2242`]
+- [x] [Review][Patch] When the retained rejection cannot be matched uniquely, narrow the match by correlation, task and command type. If it is still ambiguous, return a non-retryable rejection rather than a retryable 503 `file_policy_unavailable`. Log the exception that the empty `catch` currently swallows [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3417`]
+- [x] [Review][Patch] Map ingress lock-holder, closed-task, expired-lease and inactive-lifecycle failures to the declared 410 `WorkspaceLockExpired` / 409 `lock_not_owned` outcomes, not 409 `concurrency_conflict`. The domain and batch paths already do this [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:42`]
+- [x] [Review][Patch] Catch SDK-internal timeouts in the mutation endpoint's content block (`when (!cancellationToken.IsCancellationRequested)`) and return the canonical 503 instead of an unhandled 500 [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3371`]
+- [x] [Review][Patch] On a rejected batch, return the item's canonical `FolderResultCode` (LockExpired, LockNotOwned, AppendConflict, PathPolicyDenied) instead of `ValidationFailed` [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:70`]
+- [x] [Review][Patch] Fail a context read as Unavailable when a source-active, receipt-bound file version is missing from the SDK ledger, rather than silently leaving it out (an empty success or a safe 404) [`src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs:57`]
+- [x] [Review][Patch] Fold the cumulative batch events against actor state before returning. Order-dependent apply checks, such as the 10,000-identity bound or two adds binding the same Projects reference, then fail the decision instead of poisoning replay after append [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:88`]
+- [x] [Review][Patch] Evaluate inline routing for 262,145–1,048,576 bytes (413) before the length/hash mismatch check (400), per OQ2 content-failure precedence [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3760`]
+- [x] [Review][Patch] Add `InvalidDataException` (malformed multipart framing, or part headers over 16,384 bytes) to the 400 exception filter; today it falls through to a 500 [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3276`]
+- [x] [Review][Patch] Report a source-head change during a context read as source unavailability, not `PolicyUnavailable` (`file_policy_unavailable`) [`src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs:92`]
+- [x] [Review][Patch] Report a duplicate batch operationId as `ValidationFailed`, not `PathPolicyDenied` [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:39`]
+- [x] [Review][Patch] Reuse the deserialized `mutation.OperationId` instead of a case-sensitive `GetProperty("operationId")`. A differently cased key currently throws KeyNotFound, which becomes a retryable PolicyEvidenceUnavailable [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:67`]
+- [x] [Review][Patch] Send the operator's validated correlation id with the erasure-grant submission, instead of the synthetic `erase-…` id [`src/Hexalith.Folders.Server/Content/WorkspaceContentErasure.cs:43`]
+- [x] [Review][Patch] Skip the `ownerFileId` replay compare for `add`. The service ignores that field and mints its own id, so today an identical add retry gets a 409 instead of replaying [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:39`]
+- [x] [Review][Patch] Add a post-processor rewrite for `LockLeaseMetadata.LockFence`, like the one P2 added for `version`, so an omitted fence does not round-trip as `lockFence: 0`, which violates `minimum: 1` [`src/Hexalith.Folders.Client/Generation/GeneratedClientPostProcessor.cs:98`]
+- [x] [Review][Patch] Forward `descriptor.ContentMediaType` in the raw-stream helper's inline payload [`src/Hexalith.Folders.Client/Convenience/WorkspaceFileStreamUploadExtensions.cs:49`]
+- [x] [Review][Patch] Use `FileUpload.MaximumFileBytes` and `InlineTransportBoundaryBytes` instead of duplicated literals [`src/Hexalith.Folders.Client/Convenience/WorkspaceFileStreamUploadExtensions.cs:28`]
+- [x] [Review][Patch] Test preparation and publication outcome through the real `WorkspaceContentAuthority`; every normal-lane test currently swaps in a seed, transport or source authority. Cover stale fence, stale head, stale lease and an erasure-granted receipt being rejected, and Pending during the actor decision becoming Accepted after the fold [`src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs:119`]
+- [x] [Review][Patch] Extend `WorkspaceContentProcessWiringTests` with three cases [`src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs:127`]:
   - a processed change with `ownerFileId` omitted, producing version 2;
   - a remove, producing a tombstone and an inactive identity;
   - a stale-version change, returning 409 with no append.
-- [ ] [Review][Patch] Assert that adapter `FailureCode` values propagate (AppendConflict → 409) for both the content and delete stores [`src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs:225`]
-- [ ] [Review][Patch] Add endpoint tests for the gateway `folder-command-rejected` branch (a retained rejection maps to its canonical code), the 403/404 → 404 remap and the 503 → `file_policy_unavailable` remap [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3417`]
-- [ ] [Review][Patch] Add processor tests for `ProcessContentErasure`, plus tests for `AuthorizeContentErasureIdempotencyIntentAdapter` and the `manage_folder_access` token mapping [`src/Hexalith.Folders.Server/FolderDomainProcessor.cs:1317`]. Processor cases:
+- [x] [Review][Patch] Assert that adapter `FailureCode` values propagate (AppendConflict → 409) for both the content and delete stores [`src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs:225`]
+- [x] [Review][Patch] Add endpoint tests for the gateway `folder-command-rejected` branch (a retained rejection maps to its canonical code), the 403/404 → 404 remap and the 503 → `file_policy_unavailable` remap [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3417`]
+- [x] [Review][Patch] Add processor tests for `ProcessContentErasure`, plus tests for `AuthorizeContentErasureIdempotencyIntentAdapter` and the `manage_folder_access` token mapping [`src/Hexalith.Folders.Server/FolderDomainProcessor.cs:1317`]. Processor cases:
   - accept;
   - idempotent re-grant;
   - newer-grant conflict;
@@ -236,22 +236,22 @@ Review of commit `d6fda13a` (its parent is `baseline_commit` `28513763`), limite
   - active task;
   - unclosed assigned task;
   - head mismatch.
-- [ ] [Review][Patch] Add endpoint tests for the content disposition route [`src/Hexalith.Folders.Server/Content/WorkspaceContentRetentionEndpoints.cs:25`]:
+- [x] [Review][Patch] Add endpoint tests for the content disposition route [`src/Hexalith.Folders.Server/Content/WorkspaceContentRetentionEndpoints.cs:25`]:
   - hold, release, abandon and apply;
   - invalid operation or receipt;
   - unauthorized → 404;
   - conflict → 409;
   - its middleware bypass.
-- [ ] [Review][Patch] Add transport tests for the bearer-relay branches [`src/Hexalith.Folders.Server/Authentication/FoldersGatewayHumanBearerHandler.cs:14`]:
+- [x] [Review][Patch] Add transport tests for the bearer-relay branches [`src/Hexalith.Folders.Server/Authentication/FoldersGatewayHumanBearerHandler.cs:14`]:
   - stream reads and status calls relay when the content action item is set;
   - a submit with only the action item does not relay;
   - the retention flag relays.
-- [ ] [Review][Patch] Pin lock-fence generation (it must increase across acquire, release and re-acquire) and the `Lease.LockFence` projection. Later lock-endpoint tests on `main` partly cover this [`src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs:447`]
-- [ ] [Review][Patch] Assert `fileId` and `version` on produced authoritative context items [`src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs:125`]
-- [ ] [Review][Patch] Test case-alias and file/directory prefix collisions at upload admission and at context read [`src/Hexalith.Folders.Server/Content/WorkspaceContentPathEvidenceProvider.cs:145`]
-- [ ] [Review][Patch] Add a handler theory for invalid globs (`[ab]`, `../x`, `/abs`, `src/**.cs`) that expects ValidationFailed with no source call [`src/Hexalith.Folders/Queries/FileContext/WorkspaceFileContextQueryHandler.cs:228`]
-- [ ] [Review][Patch] Add HTTP tests that a denying principal on the context and files routes, and a NotFoundSafe source, return 404 `tenant_access_denied`/`resource_unavailable` [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:4473`]
-- [ ] [Review][Patch] Add client tests that `ownerFileId` reaches the wire for change through all three helpers, and that `UploadWorkspaceFileAsync` change uses PUT `/files/change` [`src/Hexalith.Folders.Client/Convenience/FoldersFileUploadExtensions.cs:59`]
+- [x] [Review][Patch] Pin lock-fence generation (it must increase across acquire, release and re-acquire) and the `Lease.LockFence` projection. Later lock-endpoint tests on `main` partly cover this [`src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs:447`]
+- [x] [Review][Patch] Assert `fileId` and `version` on produced authoritative context items [`src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs:125`]
+- [x] [Review][Patch] Test case-alias and file/directory prefix collisions at upload admission and at context read [`src/Hexalith.Folders.Server/Content/WorkspaceContentPathEvidenceProvider.cs:145`]
+- [x] [Review][Patch] Add a handler theory for invalid globs (`[ab]`, `../x`, `/abs`, `src/**.cs`) that expects ValidationFailed with no source call [`src/Hexalith.Folders/Queries/FileContext/WorkspaceFileContextQueryHandler.cs:228`]
+- [x] [Review][Patch] Add HTTP tests that a denying principal on the context and files routes, and a NotFoundSafe source, return 404 `tenant_access_denied`/`resource_unavailable` [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:4473`]
+- [x] [Review][Patch] Add client tests that `ownerFileId` reaches the wire for change through all three helpers, and that `UploadWorkspaceFileAsync` change uses PUT `/files/change` [`src/Hexalith.Folders.Client/Convenience/FoldersFileUploadExtensions.cs:59`]
 - [x] [Review][Defer] A redelivered batch whose items all replay is rejected as AppendConflict [`src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs:69`] — deferred: unverified medium. It depends on whether EventStore re-dispatches an already-appended MutateFiles command id to the processor (Story 12.6 admission semantics).
 - [x] [Review][Defer] An erasure on an uncreated aggregate could append a null-organization event that breaks the operational fold [`src/Hexalith.Folders.Server/FolderDomainProcessor.cs:1335`] — deferred: unverified medium. It depends on whether layered authorization admits `manage_folder_access` for a nonexistent folder on a gateway-direct submit.
 - [x] [Review][Defer] A context read replays the full stream three times per query, and each fold rebuilds `ContentPublications` per event (O(n²)), all inside the 2 s deadline [`src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs:41`] — deferred: this needs snapshot-aware or head-only rechecks through the platform head/stream-metadata seam, which the Story 12.1 review already decided to obtain from EventStore under Model B. The per-event rebuild pattern predates this story.
@@ -296,3 +296,105 @@ Rejected:
 - `low` — **Path limit lowered from 512 to 500.** This matches OQ2 1.1.0 and v1 `maxLength: 500`. Out-of-contract identities exist only in pre-12.3 non-production data.
 - `low` — **Raw headers reflected into the disposition problem body.** Kestrel limits bound their size, and the response shape is covered by the ContentProblem patch.
 - `low` — **Legacy files without bindings can't be changed or removed.** Pre-12.3 production stores were unavailable placeholders, so no production legacy identities exist, and the spec disclaims legacy reconstruction.
+
+### Follow-up reconciliation against main (2026-11-29)
+
+The follow-up started at Folders `aa54404301aacfdb716ff20160d16ea719219970`. The root-declared EventStore source
+was `b100b81c756c257dd3b58fe21a465890323d1680`. Current implementation remains in the working tree. The approved
+OQ2 digest and immutable historical v1 baseline are unchanged. The generated candidate still requires A6b and
+production exposure remains disabled.
+
+- Recovery checks retained accepted bindings and proven domain rejections first. Gateway fallback requires exact command,
+  tenant, domain and aggregate identity. Terminal infrastructure `Rejected` and `TimedOut` require no append evidence
+  and a fresh source read. Missing, retryable, foreign, ambiguous, or `PublishFailed` status leaves the preparation
+  protected. New file admissions and actor replay checks use workspace, task, and operation together. The EventStore
+  SDK owns hold and release epoch resets.
+- Receipt eligibility is derived by observing the authoritative event fold. The actor grant still compares the exact
+  source head under serialization, and the SDK only completes disposal after the granted receipt remains eligible.
+  Pre-migration head-based epochs require a fresh interval. Other receipts' grants preserve an eligible interval.
+- The operational projection finding is implemented by the current minimal fold and compaction. They validate binding
+  metadata and discard receipt and command ledgers instead of persisting a digest per receipt. The regression folds
+  a later bound change across a compacted checkpoint.
+- Debug/source process wiring executed 1 test with zero failures or skips. It verified persisted add and version-2
+  change bodies, exact change and removal replays, a version conflict without an append, a version-3 tombstone, and
+  read suppression. The public v1 migration note is recorded in `CHANGELOG.md` and the workspace content authority guide.
+- The README Debug/source exact-pin AppHost build failed at `references/Hexalith.FrontComposer/Directory.Build.targets(88,5)`.
+  The sibling Builds catalog selects EventStore 5.7.1 and the pinned FrontComposer declares qualification through 5.7.0.
+  The same guard blocked the full Core project with the README properties.
+- The separate disposable source run selected local FrontComposer owner commit
+  `89b9b77ea23caa734f9cac74f255642ba09afe69` with the existing Builds/EventStore 5.7.1 source graph. The AppHost test and
+  Memories host built. `HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true` with the built
+  `Hexalith.Folders.AppHost.Tests.dll -class Hexalith.Folders.AppHost.Tests.WorkspaceContentDurabilityAcceptanceTests`
+  executed 1 test with 0 skips and 1 fixture-initialization failure (243.065 s). The log recorded a Tenants
+  bound-administrator validation timeout, followed by a catalog-custody refusal during fixture cleanup. The test body
+  did not execute. The run-owned provider reported zero remaining containers and temporary paths.
+- The separately built EventStore test assembly ran `McpCliCommandAdmissionTests` with 23 passes and zero failures or skips.
+  Erasure admission binds workspace, receipt, task and exact actor head. The process-wiring run directly invoked
+  the built integration test assembly with `-class Hexalith.Folders.IntegrationTests.WorkspaceContentProcessWiringTests`.
+- The focused Server suite ran 256 tests in its first compiled iteration. Its two failing fixtures expected client
+  observations inside multipart metadata and invoked disposal without supplying an operator correlation. Both fixtures
+  were corrected. The Core candidate's first focused run exercised 97 tests, with two assertions expecting stream loads
+  during pre-observation denials. The corrected assertions require zero stream loads.
+- The corrected focused Server run passed 258 of 258 tests. It executed the authority, retention, rejection mapping,
+  context endpoint, lock endpoint, decorated batch admission, Native operation evidence, bearer relay and action-token
+  classes. The corrected Core run in the separate FrontComposer candidate passed 97 of 97 tests across
+  `FolderWorkspaceFileMutationServiceTests`, `WorkspaceFileContextQueryHandlerTests` and `OperationalStatusFoldTests`.
+  Both runs had zero skips. Normal-lane projects used `dotnet build` with `-c Debug -m:1
+  -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.0` and each built
+  test assembly was invoked directly with `dotnet`. The Core candidate used 5.7.1 and the selected source revision above.
+
+- All 447 Client tests passed with zero skips, including the generated client freshness and mutation equivalence checks.
+  Independent Python regeneration reproduced the candidate v2 contract, runtime response catalog and pending conformance
+  manifest byte for byte. Active v1 SHA-256 is `11afe57a4ce2c465c81cb30c09111f7299dc950b27f078d3ebc43872bfead786`.
+  Candidate v2 SHA-256 is `62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759`. Pending conformance
+  covers 1,754 artifacts at `0279bf5d3e1e4306c9edfb99fd41a4b47aab649f889ed58888ac1eee2bbbe000`.
+  The focused Contracts run passed 135 of 135 tests with zero skips, including v1 file-context groups, candidate
+  generation and response inventory, pending conformance, the parity oracle and the CI contract gate. Earlier Client
+  and Contracts runs had stale fixture expectations for canonical field order and newly declared response tuples.
+- A second candidate build completed, but its borrowed Story 12.2 performance wait reached 600 seconds with
+  one-minute host load still at 39.49. No test was launched in that attempt. The normal functional fixture
+  budgets apply to the separate functional run.
+- The next isolated functional run used ephemeral port 49363 and the normal test budgets. One-minute host load was
+  34.33 at launch and 36.46 at exit. The fixture completed startup and the test admitted an inline add. Its first
+  range assertion expected 200 and received 408 `query_timeout` at line 42. It executed 1 test with 0 skips
+  and 1 failure (218.940 s). The runtime log showed repeated complete source reads exhausting the existing deadline.
+  The repair folds the initial verified prefix once, checks the independently authorized exact source head around SDK
+  body reads and final disclosure, and matches the returned receipt. A 416 still rechecks the complete ledger, source,
+  and policy before responding. The query preserves its two-second deadline.
+- The focused Server rerun passed 261 of 261 tests with zero skips, including the single complete fold regression
+  and post-body probes for an advanced head and a foreign aggregate. A prior rerun exposed a test assertion that
+  matched integer 12 inside a generated correlation ID. The assertion now inspects numeric JSON fields. The next
+  process-wiring run exposed the fixture's actor-local source. Head confirmation now also honors its verified
+  actor-owned snapshot and observes cancellation before validating a gateway response.
+- Actor-local process wiring passed 1 of 1 after the correction. The affected production fixture passed 52 of 52,
+  and pending conformance passed 21 of 21. All had zero skips.
+- The first live retry after the range changes used ephemeral port 43197 with one-minute load 42.97 at start and
+  45.62 at exit. The test admitted the inline mutation and again received 408 on the first range. It ran 1 test
+  with 0 skips and 1 failure (209.477 s). The timed trace showed the initial full read taking 1.08 seconds and
+  the SDK recovering the accepted publication from Pending with another complete fold. Pending recovery now checks
+  the same exact scope and head before using the request's verified prefix. A terminal gateway fallback still
+  performs a fresh complete read after status. The focused regression also covers a source-accepted publication
+  whose ledger outcome is Pending at the start of the range.
+- After pending recovery reuse, the current focused Server, process-wiring and pending conformance runs passed
+  263 of 263, 1 of 1, and 21 of 21 respectively, all with zero skips. The pending manifest regenerated byte for byte.
+- The next exact-source candidate used ephemeral port 46217, with one-minute load 31.75 at start and 31.82 at exit.
+  It admitted the inline mutation and received 408 during the first range's post-body source probe. The trace
+  showed one initial full fold (482 ms) followed by individual head confirmations, including pending recovery.
+  This run executed 1 test with 0 skips and 1 failure (198.047 s). Its run-owned provider reported zero remaining
+  containers and temporary paths. The follow-up retains the query handler's direct-path classification and
+  reauthorization, the source's configured-policy precheck, and current sensitivity and authority checks for
+  actual ledger paths. The source no longer repeats classification of the same caller metadata. The endpoint
+  regression checks that a direct-path denial makes zero additional event-page reads.
+- The direct-path follow-up passed 263 focused Server tests, 1 process-wiring test and 21 pending conformance tests
+  with zero failures or skips. The current conformance manifest regenerated byte for byte.
+- The first candidate built from the direct-path follow-up used port 42473 and one-minute load 27.48 at start
+  and 15.77 at exit. `eventstore-dapr-cli` exited 1 on Redis pub/sub initialization with connection refused. The
+  Tenants bootstrap logged cancellation during administrator validation. The fixture failed before test asserts
+  with 1 failure, 0 skips and 251.843 seconds elapsed. Provider cleanup reported zero remaining containers and paths.
+- The unchanged-source retry used port 48369 and one-minute load 16.07 at start and 15.15 at exit. The only
+  diagnostic setting changed was `Logging__LogLevel__Default=Warning`. The opted-in assembly exited 1 with
+  1 failure, 0 skips and 250.748 seconds elapsed. `DistributedApplicationFactory.StartAsync` canceled while
+  initializing the fixture (`FolderDurabilityAcceptanceFixture.cs:1223`). Provider cleanup reported zero
+  remaining containers and temporary paths. No candidate run reached the process replacement assertions.
+  The command, source revisions, source-file hashes, output and xUnit report are under
+  `.artifacts/story-12-3-review-followup/unchanged-live*`.

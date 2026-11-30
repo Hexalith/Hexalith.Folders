@@ -106,6 +106,7 @@ public sealed class FolderCommandActionTokenMapperTests
     [Theory]
     [InlineData("Hexalith.Folders.Commands.GrantFolderAccess")]
     [InlineData("Hexalith.Folders.Commands.RevokeFolderAccess")]
+    [InlineData(FoldersServerModule.AuthorizeContentErasureCommandType)]
     public void FolderAclMutationCommandsShouldMapToAdministerAccessAction(string commandType)
     {
         FolderCommandActionTokenMapper mapper = new();

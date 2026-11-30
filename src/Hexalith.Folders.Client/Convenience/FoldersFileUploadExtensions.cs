@@ -92,17 +92,8 @@ public static class FoldersFileUploadExtensions
             .ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Uploads previously staged content using the streamed transport, built from staging evidence.
-    /// </summary>
-    /// <param name="client">The typed Folders client.</param>
-    /// <param name="descriptor">The file mutation descriptor.</param>
-    /// <param name="stagingEvidence">Evidence describing the out-of-band staged content.</param>
-    /// <param name="idempotencyKey">The caller-sourced idempotency key (never SDK-generated).</param>
-    /// <param name="correlationId">The resolved correlation ID.</param>
-    /// <param name="taskId">The caller-provided task ID (required, never SDK-generated).</param>
-    /// <param name="cancellationToken">A cancellation token.</param>
-    /// <returns>The accepted-command acknowledgement.</returns>
+    /// <summary>Legacy descriptor-only streaming entry point. Upload actual bytes using <see cref="WorkspaceFileStreamUploadExtensions.UploadWorkspaceFileAsync"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static Task<AcceptedCommand> UploadStreamedFileAsync(
         this IClient client,
         FileUploadDescriptor descriptor,
@@ -111,22 +102,7 @@ public static class FoldersFileUploadExtensions
         string correlationId,
         string taskId,
         CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(descriptor);
-        FileUpload.ValidateDurableObservation(descriptor.ExpectedFileVersion, descriptor.ExpectedLockFence);
-        ArgumentNullException.ThrowIfNull(stagingEvidence);
-
-        FileMutationRequest request = FileUpload.BuildStreamedFileMutation(
-            stagingEvidence,
-            descriptor.MediaType,
-            descriptor.PathMetadata,
-            descriptor.OperationId,
-            descriptor.FileOperationKind, descriptor.ExpectedFileVersion, descriptor.ExpectedLockFence);
-
-        request.OwnerFileId = descriptor.OwnerFileId;
-        return InvokeFileMutationAsync(client, descriptor, request, idempotencyKey, correlationId, taskId, cancellationToken);
-    }
+        => throw new NotSupportedException("Descriptor-only streaming is unsupported. Use UploadWorkspaceFileAsync with the actual content stream.");
 
     private static async Task<AcceptedCommand> InvokeFileMutationAsync(
         IClient client,

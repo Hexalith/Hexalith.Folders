@@ -33,22 +33,38 @@ namespace Hexalith.Folders.Server.Tests;
 internal sealed class WorkspaceContentProductionGateway : IEventStoreGatewayClient
 {
     internal readonly List<IFolderEvent> Events = []; internal int Submissions;
+    internal readonly Dictionary<string, CommandStatusQueryResponse> Statuses = new(StringComparer.Ordinal);
+    internal SubmitCommandRequest? LastSubmission;
+    internal EventStoreGatewayException? SubmissionFailure;
+    internal readonly List<StreamReadEvent> RetainedRejections = [];
+    internal int EventPageReads;
+    internal Func<StreamReadPage, StreamReadPage>? ObserveHead;
     public Task<SubmitCommandResponse> SubmitCommandAsync(SubmitCommandRequest request, CancellationToken cancellationToken = default)
     {
         Submissions++;
+        LastSubmission = request;
+        if (SubmissionFailure is not null) throw SubmissionFailure;
         if (request.CommandType == FoldersServerModule.AuthorizeContentErasureCommandType)
             Events.Add(new WorkspaceContentErasureAuthorized("tenant-a", "tenant-a", "folder-a", "workspace-a",
                 request.Payload.GetProperty("receiptId").GetString()!, request.Payload.GetProperty("expectedGeneration").GetInt64(), "user-a",
                 request.CorrelationId!, request.Extensions!["taskId"], request.MessageId, "erasure-fp", DateTimeOffset.UtcNow));
         return Task.FromResult(new SubmitCommandResponse(request.CorrelationId!, JsonSerializer.SerializeToElement(new { status = "accepted", idempotentReplay = true })));
     }
+    public Task<CommandStatusQueryResponse?> GetCommandStatusAsync(string messageId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Statuses.GetValueOrDefault(messageId));
     public Task<EventStoreQueryResult> SubmitQueryAsync(SubmitQueryRequest request, string? ifNoneMatch = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(SubmitQueryRequest request, string? ifNoneMatch = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<StreamReadPage> ReadStreamAsync(StreamReadRequest request, CancellationToken cancellationToken = default)
     {
+        long head = Events.Count + RetainedRejections.Count;
         var events = Events.Select((e, i) => new StreamReadEvent(i + 1, e.GetType().FullName!, JsonSerializer.SerializeToUtf8Bytes(e, e.GetType()), "json", 1,
-            e.IdempotencyKey, e.CorrelationId, e.IdempotencyKey, e.OccurredAt, "user-a")).Where(e => e.SequenceNumber > request.FromSequence && e.SequenceNumber <= (request.ToSequence ?? Events.Count)).Take(request.PageSize).ToArray();
-        return Task.FromResult(new StreamReadPage(request.Tenant, request.Domain, request.AggregateId, events,
-            new(request.FromSequence, request.ToSequence, events.LastOrDefault()?.SequenceNumber, Events.Count, events.Length, false, null)));
+            e.IdempotencyKey, e.CorrelationId, e.IdempotencyKey, e.OccurredAt, "user-a"))
+            .Concat(RetainedRejections)
+            .Where(e => e.SequenceNumber > request.FromSequence && e.SequenceNumber <= (request.ToSequence ?? head)).Take(request.PageSize).ToArray();
+        var page = new StreamReadPage(request.Tenant, request.Domain, request.AggregateId, events,
+            new(request.FromSequence, request.ToSequence, events.LastOrDefault()?.SequenceNumber, head, events.Length, false, null));
+        if (request.ToSequence != 0) EventPageReads++;
+        else if (ObserveHead is { } observe) page = observe(page);
+        return Task.FromResult(page);
     }
 }

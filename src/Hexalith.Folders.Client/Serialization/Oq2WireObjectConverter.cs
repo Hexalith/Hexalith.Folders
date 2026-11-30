@@ -39,6 +39,7 @@ public sealed class Oq2WireObjectConverter : JsonConverter
         "FileInlineTransportRequiredProblem",
         "FileContentLimitExceededProblem",
         "FileContentLimitExceededOrWorkspaceTransitionProblem",
+        "ConfidentialFileOperationNotDurableProblem",
         "FileMutationUnavailableProblem",
         "FileContextUnavailableProblem",
     ];
@@ -134,7 +135,15 @@ public sealed class Oq2WireObjectConverter : JsonConverter
                 ValidateProblemUnion(value, 400, "validation_error", "content_evidence_invalid", false, "revise_request", false);
                 return;
             case "FileContentLimitExceededOrWorkspaceTransitionProblem":
+                if (string.Equals(value["code"]?.Value<string>(), "confidential_operation_not_durable", StringComparison.Ordinal))
+                {
+                    ValidateConfidentialOperationProblem(value);
+                    return;
+                }
                 ValidateProblemUnion(value, 422, "input_limit_exceeded", "file_content_limit_exceeded", false, "revise_request", true);
+                return;
+            case "ConfidentialFileOperationNotDurableProblem":
+                ValidateConfidentialOperationProblem(value);
                 return;
             case "FileMutationUnavailableProblem":
             case "FileContextUnavailableProblem":
@@ -444,6 +453,10 @@ public sealed class Oq2WireObjectConverter : JsonConverter
             throw Invalid("Problem details must be an object.");
         }
     }
+
+    private static void ValidateConfidentialOperationProblem(JObject value)
+        => ValidateExactProblem(value, 422, "validation_error", "confidential_operation_not_durable", false, "correct_input",
+            "metadata_only", "Confidential operation cannot be persisted", "This confidential operation cannot be performed durably.");
 
     private static void ValidateExactProblem(
         JObject value,

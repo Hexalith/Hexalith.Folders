@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Parity.Testing;
@@ -17,10 +20,16 @@ namespace Hexalith.Folders.Server.Tests;
 public sealed class WorkspaceContentErasureGrantTests
 {
     [Theory]
-    [InlineData(false, null)]
-    [InlineData(true, null)]
-    [InlineData(true, "tenant-a")]
-    public async Task ProcessorRequiresCreatedFolderWithOrganizationBeforeIssuingErasureGrant(bool created, string? organizationId)
+    [InlineData(false, null, null)]
+    [InlineData(true, null, null)]
+    [InlineData(true, "tenant-a", null)]
+    [InlineData(true, "tenant-a", "same-grant")]
+    [InlineData(true, "tenant-a", "newer-grant")]
+    [InlineData(true, "tenant-a", "live-reference")]
+    [InlineData(true, "tenant-a", "active-task")]
+    [InlineData(true, "tenant-a", "unclosed-assigned-task")]
+    [InlineData(true, "tenant-a", "head-mismatch")]
+    public async Task ProcessorSerializesOnlyTheExactCurrentErasureGrant(bool created, string? organizationId, string? conflict)
     {
         var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateSlimBuilder(new Microsoft.AspNetCore.Builder.WebApplicationOptions { EnvironmentName = "Test" });
         builder.Services.AddFoldersServerTestDefaults();
@@ -39,7 +48,17 @@ public sealed class WorkspaceContentErasureGrantTests
         } : FolderState.Empty;
         long head = created ? 1 : 0;
         string receiptId = "content_" + new string('a', 64);
-        var request = new WorkspaceContentErasureRequest("workspace-a", receiptId, AssignedTaskId: null, head);
+        state = conflict switch
+        {
+            "same-grant" => state with { ContentErasureGrants = new Dictionary<string, long> { [receiptId] = head } },
+            "newer-grant" => state with { ContentErasureGrants = new Dictionary<string, long> { [receiptId] = head + 1 } },
+            "live-reference" => state with { CommittedContentReferences = new Dictionary<string, string> { ["file-a"] = receiptId } },
+            "active-task" => state with { WorkspaceId = "workspace-a", WorkspaceTaskId = "task-active" },
+            _ => state,
+        };
+        var request = new WorkspaceContentErasureRequest("workspace-a", receiptId,
+            AssignedTaskId: conflict == "unclosed-assigned-task" ? "task-without-terminal-proof" : null,
+            conflict == "head-mismatch" ? head - 1 : head);
         var command = new CommandEnvelope("erase-message", "tenant-a", "folders", "folder-a",
             FoldersServerModule.AuthorizeContentErasureCommandType,
             System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, System.Text.Json.JsonSerializerOptions.Web),
@@ -54,6 +73,17 @@ public sealed class WorkspaceContentErasureGrantTests
         {
             result.IsRejection.ShouldBeTrue();
             result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>().Code.ShouldBe(nameof(FolderResultCode.FolderNotFound));
+            return;
+        }
+        if (conflict == "same-grant")
+        {
+            result.IsNoOp.ShouldBeTrue();
+            return;
+        }
+        if (conflict is not null)
+        {
+            result.IsRejection.ShouldBeTrue();
+            result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>().Code.ShouldBe(nameof(FolderResultCode.AppendConflict));
             return;
         }
 
@@ -130,7 +160,7 @@ public sealed class WorkspaceContentErasureGrantTests
     }
 
     [Fact]
-    public void ReconciledGrantRequiresItsExactSourceTransitionAndNoResumedWork()
+    public void ReceiptEligibilityIgnoresUnrelatedHeadsAndRejectsResumedOrUnclosedWork()
     {
         var scope = new ContentScope("tenant", "folders", "folder", "workspace");
         var receipt = new ContentReceipt("content_" + new string('a', 64), new string('b', 64), 1, "text/plain");
@@ -139,11 +169,94 @@ public sealed class WorkspaceContentErasureGrantTests
             WorkspaceId = "workspace",
             ContentErasureGrants = new Dictionary<string, long> { [receipt.Id] = 10 },
         };
-        var granted = new WorkspaceContentState(state, 11, [], false);
-        WorkspaceContentErasure.HasCurrentGrant(granted, scope, receipt, 10).ShouldBeTrue();
-        WorkspaceContentErasure.HasCurrentGrant(granted with { Head = 12 }, scope, receipt, 10).ShouldBeFalse();
-        WorkspaceContentErasure.HasCurrentGrant(granted with { State = state with { WorkspaceTaskId = "resumed-task" } }, scope, receipt, 10).ShouldBeFalse();
-        WorkspaceContentErasure.HasCurrentGrant(granted, scope, receipt with { TaskId = "unclosed-task" }, 10).ShouldBeFalse();
+        var granted = new WorkspaceContentState(state, 11, [], false, DispositionGeneration: 3);
+        WorkspaceContentErasure.IsEligible(granted, scope, receipt, 3).ShouldBeTrue();
+        WorkspaceContentErasure.IsEligible(granted with { Head = 12 }, scope, receipt, 3).ShouldBeTrue();
+        WorkspaceContentErasure.IsEligible(granted with { DispositionGeneration = 4 }, scope, receipt, 3).ShouldBeFalse();
+        WorkspaceContentErasure.IsEligible(granted with { State = state with { WorkspaceTaskId = "resumed-task" } }, scope, receipt, 3).ShouldBeFalse();
+        WorkspaceContentErasure.IsEligible(granted, scope, receipt with { TaskId = "unclosed-task" }, 3).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MatureDispositionSurvivesAnUnrelatedGrantButResumedAndReclosedWorkRestartsIt(bool resume)
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync().ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        var receipt = await fixture.StageAsync("retired payload"u8.ToArray());
+        var neighbor = await fixture.StageAsync("another retired payload"u8.ToArray());
+        await fixture.PublishAsync("docs/live.txt", "active content");
+        fixture.Commit();
+        using var client = fixture.App.GetTestClient();
+        var token = TestContext.Current.CancellationToken;
+
+        async Task<bool> ApplyAsync(string receiptId)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/folders/folder-a/workspaces/workspace-a/content/disposition")
+            { Content = JsonContent.Create(new { receiptId, operation = "apply" }) };
+            request.Headers.Add("X-Correlation-Id", "operator_correlation_0123456");
+            using var response = await client.SendAsync(request, token).ConfigureAwait(true);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(token).ConfigureAwait(true));
+            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(token).ConfigureAwait(true);
+            return body.GetProperty("erased").GetBoolean();
+        }
+
+        (await ApplyAsync(receipt.Id)).ShouldBeFalse();
+        (await ApplyAsync(neighbor.Id)).ShouldBeFalse();
+        fixture.Clock.Now = fixture.Clock.Now.AddDays(7);
+        (await ApplyAsync(neighbor.Id)).ShouldBeTrue();
+        if (resume)
+        {
+            fixture.Resume();
+            await fixture.PublishAsync("docs/resumed.txt", "new work");
+            fixture.FailTask();
+        }
+        (await ApplyAsync(receipt.Id)).ShouldBe(!resume);
+        if (resume)
+        {
+            fixture.Clock.Now = fixture.Clock.Now.AddDays(7);
+            (await ApplyAsync(receipt.Id)).ShouldBeTrue();
+        }
+
+        fixture.Gateway.LastSubmission!.CorrelationId.ShouldBe("operator_correlation_0123456");
+        fixture.Gateway.LastSubmission.Payload.GetProperty("expectedGeneration").GetInt64()
+            .ShouldBe(fixture.Gateway.Events.Count - 1);
+        string scopeHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(fixture.ContentScope)));
+        string key = "authoritative-content:body:" + scopeHash + ":" + receipt.Id;
+        var (bodyBytes, etag) = await fixture.Dapr.GetByteStateAndETagAsync("statestore", key, Dapr.Client.ConsistencyMode.Strong, null!, token);
+        etag.ShouldNotBeNullOrWhiteSpace();
+        var body = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(bodyBytes.Span);
+        body.GetProperty("erased").GetBoolean().ShouldBeTrue();
+        body.GetProperty("bytes").GetBytesFromBase64().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("hold", true, true, true, HttpStatusCode.OK)]
+    [InlineData("release", true, true, true, HttpStatusCode.OK)]
+    [InlineData("abandon", false, true, true, HttpStatusCode.OK)]
+    [InlineData("abandon", true, true, true, HttpStatusCode.Conflict)]
+    [InlineData("apply", true, true, true, HttpStatusCode.OK)]
+    [InlineData("invalid", true, true, true, HttpStatusCode.BadRequest)]
+    [InlineData("hold", true, true, false, HttpStatusCode.BadRequest)]
+    [InlineData("hold", true, false, true, HttpStatusCode.NotFound)]
+    public async Task ContentDispositionUsesItsOwnAuthorizedTransport(string operation, bool assigned, bool allowed, bool valid, HttpStatusCode status)
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync().ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        var receipt = await fixture.StageAsync("disposition test"u8.ToArray(), assigned);
+        fixture.Permissions.Allowed = allowed;
+        using var client = fixture.App.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/folders/folder-a/workspaces/workspace-a/content/disposition")
+        {
+            Content = JsonContent.Create(new { receiptId = valid ? receipt.Id : "content_" + new string('G', 64), operation }),
+        };
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(status, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        if (allowed && valid && operation is "hold" or "release" or "abandon" or "apply")
+            fixture.Validator.Requests.ShouldContain(item => item.SafeContext.ActionToken == "manage_folder_access");
+        fixture.Gateway.Submissions.ShouldBe(0);
     }
     [Fact]
     public void ErasureShapeUsesTheOwningV1CanonicalIdentifierGrammar()

@@ -1,6 +1,6 @@
 version: pd10-v2-candidate-baseline
 source_marker: generated-from-pd10-v2-openapi
-contract_sha256: d417afd8454dac16824af17c2c0a787fe579c342a009e13b6985b147724d89a7
+contract_sha256: 62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759
 historical_v1_sha256: 3c3c668071cfaad3e6318626c03051039d00771a4d1afe29ab49df28f71ae4e2
 intent: PD10 v2 baseline with route, status-code, and canonical-error fingerprints for symmetric drift detection.
 ownership:

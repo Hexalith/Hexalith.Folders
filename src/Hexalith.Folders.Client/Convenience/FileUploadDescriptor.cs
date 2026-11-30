@@ -46,7 +46,7 @@ public sealed record FileUploadDescriptor
     /// <summary>
     /// Gets an optional explicit content-hash reference (<c>hashref_</c> shape). When null, the inline
     /// builder derives a deterministic reference from the content bytes; the streamed builder uses the
-    /// observed reference from <see cref="FileStreamStagingEvidence"/>.
+    /// hash computed from the actual content stream.
     /// </summary>
     public string? ContentHashReference { get; init; }
 }

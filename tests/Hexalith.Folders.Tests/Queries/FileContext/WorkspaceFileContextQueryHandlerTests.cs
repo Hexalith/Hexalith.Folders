@@ -123,6 +123,21 @@ public sealed class WorkspaceFileContextQueryHandlerTests
     }
 
     [Theory]
+    [InlineData("[ab]")]
+    [InlineData("../x")]
+    [InlineData("/abs")]
+    [InlineData("src/**.cs")]
+    public async Task InvalidGlobShouldFailBeforeContextSource(string pattern)
+    {
+        RecordingContextSource source = new();
+        WorkspaceFileContextQueryHandler handler = Handler(source);
+        var result = await handler.HandleAsync(Query(WorkspaceFileContextQueryKind.Glob, globPattern: pattern, limit: 10),
+            TestContext.Current.CancellationToken);
+        result.Code.ShouldBe(WorkspaceFileContextResultCode.ValidationFailed);
+        source.Requests.ShouldBeEmpty();
+    }
+
+    [Theory]
     [InlineData(WorkspaceFileContextQueryKind.Search)]
     [InlineData(WorkspaceFileContextQueryKind.Glob)]
     public async Task SearchAndGlobWithoutRequiredLimitShouldReturnValidationBeforeContextSource(

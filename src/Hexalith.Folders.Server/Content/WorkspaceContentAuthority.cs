@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Claims;
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
@@ -22,6 +21,7 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
     internal const string TaskItem = "Folders:WorkspaceContentTask";
     internal const string ActionItem = "Folders:WorkspaceContentAction";
     internal const string EvaluationItem = "Folders:WorkspaceContentEvaluation";
+    internal static readonly object ContextReadSourceItem = new();
     private WorkspaceFilePolicySnapshot? _snapshot;
 
     /// <summary>Fences a new public admission against source truth, while preserving a source-proven equivalent replay.</summary>
@@ -39,20 +39,20 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
         string operationId, string kind, PathMetadata path, string? hash, long? length, string? mediaType,
         long fence, long expectedVersion, string? ownerFileId, DateTimeOffset now)
     {
-        var replay = state.ContentPublications.Values.SingleOrDefault(binding => binding.OperationId == operationId);
-        if (replay is not null)
+        var matches = state.ContentPublications.Values.Where(binding => binding.WorkspaceId == scope.WorkspaceId
+            && binding.TaskId == taskId && binding.OperationId == operationId).Take(2).ToArray();
+        if (matches.Length > 1) throw new ContentConflictException();
+        if (matches.Length == 1)
         {
-            if (replay.WorkspaceId != scope.WorkspaceId || replay.TaskId != taskId || replay.FileOperationKind != kind
+            var replay = matches[0];
+            if (replay.FileOperationKind != kind
                 || replay.PathMetadataDigest != WorkspacePathPolicyValidator.ComputePathMetadataDigest(path)
                 || replay.ContentHashReference != hash || replay.ByteLength != length || replay.MediaType != mediaType
                 || replay.LockFence != fence || replay.Version - 1 != expectedVersion
-                || ownerFileId is not null && replay.FileId != ownerFileId) throw new ContentConflictException();
+                || kind != "add" && ownerFileId is not null && replay.FileId != ownerFileId) throw new ContentConflictException();
             return replay;
         }
-        if (state.LifecycleState != FolderLifecycleState.Active || state.WorkspaceId != scope.WorkspaceId
-            || state.WorkspaceLockHolderTaskId != taskId || state.WorkspaceLockFence != fence
-            || state.IsTaskClosed(scope.WorkspaceId, taskId) || state.WorkspaceLockExpiresAt is null
-            || state.WorkspaceLockExpiresAt <= now) throw new ContentConflictException();
+        ValidateIngressLease(state, scope, taskId, fence, now);
         string target = WorkspacePathPolicyValidator.ComputeMutationTargetDigest(scope.WorkspaceId, path);
         var file = state.FileIdentities.Values.SingleOrDefault(identity => identity.Active && identity.MutationTargetDigest == target);
         if (kind == "add")
@@ -67,6 +67,17 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
             if (version != expectedVersion) throw new ContentConflictException();
         }
         return null;
+    }
+
+    private static void ValidateIngressLease(FolderState state, ContentScope scope, string taskId, long? fence, DateTimeOffset now)
+    {
+        if (state.LifecycleState != FolderLifecycleState.Active || state.WorkspaceId != scope.WorkspaceId
+            || state.WorkspaceLockHolderTaskId != taskId || state.IsTaskClosed(scope.WorkspaceId, taskId))
+            throw new WorkspaceContentPolicyException("lock_not_owned");
+        if (state.WorkspaceLockExpiresAt is null || state.WorkspaceLockExpiresAt <= now)
+            throw new WorkspaceContentPolicyException("lock_expired");
+        if (fence is not null && fence != state.WorkspaceLockFence)
+            throw new ContentConflictException();
     }
 
     public async Task AuthorizeAsync(ClaimsPrincipal principal, ContentScope scope, ContentOperation operation,
@@ -122,22 +133,36 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
         if (operation is ContentOperation.Upload or ContentOperation.InspectUpload && taskId is not null)
         {
             var current = await source.ReadAsync(scope, cancellationToken).ConfigureAwait(false);
-            if (current.State.WorkspaceId != scope.WorkspaceId || current.State.WorkspaceLockHolderTaskId != taskId
-                || current.State.IsTaskClosed(scope.WorkspaceId, taskId) || current.State.WorkspaceLockExpiresAt is null
-                || current.State.WorkspaceLockExpiresAt <= clock.GetUtcNow()
-                || resource is ContentUploadRequest { LeaseFence: { } suppliedFence } && suppliedFence != current.State.WorkspaceLockFence
-                || http.HttpContext?.Items["Folders:ContentExpectedFence"] is long expected && expected != current.State.WorkspaceLockFence)
+            long? fence = resource is ContentUploadRequest upload ? upload.LeaseFence : null;
+            ValidateIngressLease(current.State, scope, taskId, fence, clock.GetUtcNow());
+            if (http.HttpContext?.Items["Folders:ContentExpectedFence"] is long expected && expected != current.State.WorkspaceLockFence)
                 throw new ContentConflictException();
         }
         if (operation == ContentOperation.Read && resource is ContentReadRequest read)
         {
-            var current = await source.ReadAsync(scope, cancellationToken).ConfigureAwait(false);
-            if (!current.State.FileIdentities.TryGetValue(read.FileId, out var file) || !file.Active
+            var current = await ReadSourceWithContextSnapshotAsync(scope, cancellationToken).ConfigureAwait(false);
+            if (current.State.WorkspaceId != scope.WorkspaceId
+                || !current.State.FileIdentities.TryGetValue(read.FileId, out var file) || !file.Active
                 || read.IncarnationId != read.FileId || !current.State.ContentPublications.Values.Any(binding =>
-                    binding.FileId == read.FileId && binding.Version == read.Version && binding.ReceiptId is not null)
+                    binding.WorkspaceId == scope.WorkspaceId && binding.FileId == read.FileId
+                    && binding.Version == read.Version && binding.ReceiptId is not null)
                 || current.State.LifecycleState != FolderLifecycleState.Active)
                 throw new WorkspaceContentPolicyException("resource_unavailable");
         }
+    }
+
+    private async Task<WorkspaceContentState> ReadSourceWithContextSnapshotAsync(ContentScope scope, CancellationToken token)
+    {
+        if (http.HttpContext?.Items[ContextReadSourceItem] is ValueTuple<ContentScope, WorkspaceContentState> snapshot
+            && snapshot.Item1 == scope && !snapshot.Item2.ActorOwned)
+        {
+            // SDK reads and pending recovery can share this request's verified fold
+            // while an independently authorized observation confirms its exact head.
+            if (!await source.MatchesHeadAsync(scope, snapshot.Item2.Head, token).ConfigureAwait(false))
+                throw new ContentUnavailableException();
+            return snapshot.Item2;
+        }
+        return await source.ReadAsync(scope, token).ConfigureAwait(false);
     }
 
     public async Task ValidateUploadAsync(ClaimsPrincipal principal, ContentUploadRequest request, ReadOnlyMemory<byte> bytes,
@@ -156,10 +181,11 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
         var current = await source.ReadAsync(request.Scope, cancellationToken).ConfigureAwait(false);
         var state = current.State;
         var policy = _snapshot ?? Capture();
+        if (!policies.IsCurrent(policy)) throw new WorkspaceContentPolicyException("file_policy_unavailable");
         if (!current.ActorOwned || request.ExpectedVersion != current.Head || request.LockFence != state.WorkspaceLockFence
             || request.TaskId != state.WorkspaceLockHolderTaskId || state.IsTaskClosed(request.Scope.WorkspaceId, request.TaskId)
             || state.WorkspaceLockExpiresAt is null || state.WorkspaceLockExpiresAt <= clock.GetUtcNow() || state.WorkspaceId != request.Scope.WorkspaceId
-            || state.LifecycleState != FolderLifecycleState.Active || !policies.IsCurrent(policy))
+            || state.LifecycleState != FolderLifecycleState.Active)
             throw new ContentConflictException();
         foreach (var change in request.Changes)
         {
@@ -179,7 +205,7 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
 
     public async Task<ContentPublicationOutcome> GetPublicationOutcomeAsync(ContentPublicationRequest request, CancellationToken cancellationToken)
     {
-        var current = await source.ReadAsync(request.Scope, cancellationToken).ConfigureAwait(false);
+        var current = await ReadSourceWithContextSnapshotAsync(request.Scope, cancellationToken).ConfigureAwait(false);
         var bindings = current.State.ContentPublications.Values.Where(value => value.CommandId == request.CommandId).ToArray();
         if (bindings.Length > 0)
         {
@@ -206,19 +232,37 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
             return ContentPublicationOutcome.Rejected;
         if (current.ActorOwned) return ContentPublicationOutcome.Pending;
         var status = await gateway.GetCommandStatusAsync(request.CommandId, cancellationToken).ConfigureAwait(false);
-        if (status?.TenantId == request.Scope.TenantId && status.Domain == request.Scope.Domain
-            && status.AggregateId == request.Scope.AggregateId && status.MessageId == request.CommandId
-            && status.IsRejected) return ContentPublicationOutcome.Rejected;
+        if (IsTerminalNonAcceptance(status, request.Scope, request.CommandId))
+        {
+            // Exact terminal evidence is useful only alongside a source read at or after it.
+            var final = await source.ReadAsync(request.Scope, cancellationToken).ConfigureAwait(false);
+            if (final.Head < current.Head) throw new ContentUnavailableException();
+            if (final.State.ContentPublications.Values.Any(value => value.CommandId == request.CommandId))
+                throw new ContentUnavailableException();
+            return ContentPublicationOutcome.Rejected;
+        }
         return ContentPublicationOutcome.Pending;
     }
 
+    /// <summary>Matches the retained scope and excludes stored effects or work still eligible for automatic retry.</summary>
+    internal static bool IsTerminalNonAcceptance(CommandStatusQueryResponse? status, ContentScope scope, string commandId)
+        => status?.TenantId == scope.TenantId && status.Domain == scope.Domain && status.AggregateId == scope.AggregateId
+            && status.MessageId == commandId && status.Retryable is not true
+            && (status.IsRejected
+                || status.CommittedEventSequence is null && status.EventCount is null or 0
+                    && (status.StatusCode == (int)CommandStatus.Rejected && status.Status == nameof(CommandStatus.Rejected)
+                            && !string.IsNullOrWhiteSpace(status.FailureReason) && status.RejectionEventType is null
+                        || status.StatusCode == (int)CommandStatus.TimedOut && status.Status == nameof(CommandStatus.TimedOut)
+                            && status.RejectionEventType is null));
+
     public async Task<ContentDisposition> GetDispositionAsync(ContentScope scope, ContentReceipt receipt, CancellationToken cancellationToken)
     {
-        var current = await source.ReadAsync(scope, cancellationToken).ConfigureAwait(false);
+        var current = await source.ReadAsync(scope, cancellationToken, receipt).ConfigureAwait(false);
         var state = current.State;
         bool live = WorkspaceContentErasure.HasLiveReference(state, receipt.Id);
         bool active = WorkspaceContentErasure.HasActiveTask(state);
-        return new(current.Head, receipt.TaskId is not null && state.IsTaskClosed(scope.WorkspaceId, receipt.TaskId), active, live, false);
+        return new(current.DispositionGeneration ?? throw new ContentUnavailableException(),
+            receipt.TaskId is not null && state.IsTaskClosed(scope.WorkspaceId, receipt.TaskId), active, live, false);
     }
 
     public async Task<bool> TryAuthorizeErasureAsync(ContentScope scope, ContentReceipt receipt, long generation, CancellationToken cancellationToken)

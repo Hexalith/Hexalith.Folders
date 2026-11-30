@@ -1181,6 +1181,9 @@ internal static class SpecialFields
         [("FileMutationRequest", "content_hash_reference")] = new FieldModel("content_hash_reference", "ContentHashReference is not null", "ContentHashReference"),
         // Entry: file_operation_kind (AddFile, ChangeFile, RemoveFile equivalence; typed enum, always present).
         [("FileMutationRequest", "file_operation_kind")] = new FieldModel("file_operation_kind", "true", "kind"),
+        [("FileMutationRequest", "expected_file_version")] = new FieldModel("expected_file_version", "true", "ExpectedFileVersion"),
+        [("FileMutationRequest", "expected_lock_fence")] = new FieldModel("expected_lock_fence", "true", "ExpectedLockFence"),
+        [("FileMutationRequest", "owner_file_id")] = new FieldModel("owner_file_id", "OwnerFileId is not null && kind != FileMutationRequestFileOperationKind.Add", "OwnerFileId"),
         // Entry: operation_id (NSwag-emitted companion property; preserves null-versus-omitted presence semantics for the shared FileMutationRequest schema).
         [("FileMutationRequest", "operation_id")] = new FieldModel("operation_id", "OperationId is not null", "OperationId"),
         // Entry: path_metadata (AddFile, ChangeFile, RemoveFile equivalence; typed PathMetadata object).

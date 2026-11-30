@@ -82,6 +82,7 @@ internal static class GeneratedClientPostProcessor
             "FileInlineTransportRequiredProblem",
             "FileContentLimitExceededProblem",
             "FileContentLimitExceededOrWorkspaceTransitionProblem",
+            "ConfidentialFileOperationNotDurableProblem",
             "FileMutationUnavailableProblem",
             "FileContextUnavailableProblem",
         ];
@@ -101,6 +102,11 @@ internal static class GeneratedClientPostProcessor
         source = ReplaceExactly(source, metadataBlock, metadataBlock.Replace(
             "[Newtonsoft.Json.JsonProperty(\"version\", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]",
             "[Newtonsoft.Json.JsonProperty(\"version\", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore, DefaultValueHandling = Newtonsoft.Json.DefaultValueHandling.Ignore)]",
+            StringComparison.Ordinal), expectedCount: 1);
+        string lockBlock = ClassBlock(source, "LockLeaseMetadata");
+        source = ReplaceExactly(source, lockBlock, lockBlock.Replace(
+            "[Newtonsoft.Json.JsonProperty(\"lockFence\", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]",
+            "[Newtonsoft.Json.JsonProperty(\"lockFence\", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore, DefaultValueHandling = Newtonsoft.Json.DefaultValueHandling.Ignore)]",
             StringComparison.Ordinal), expectedCount: 1);
         source = RequireClosedProblemFields(source);
         source = RequireClosedSuccessFields(source, contractPath);

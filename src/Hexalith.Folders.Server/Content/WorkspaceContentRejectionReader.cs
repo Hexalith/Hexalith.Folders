@@ -23,18 +23,22 @@ internal sealed class WorkspaceContentRejectionReader(IContentAuthority authorit
         // Admission replaces transport message IDs with protected execution IDs. Require
         // one retained decision for this correlation/task and prove its execution binding;
         // reused/ambiguous correlations never select an arbitrary earlier failure.
-        var matches = events.Where(item => item.CorrelationId == correlationId
-            && item.EventTypeName == typeof(FolderCommandRejected).FullName).ToArray();
-        if (matches.Length != 1) return null;
-        var rejection = matches[0];
-        using JsonDocument document = JsonDocument.Parse(rejection.Payload);
-        var root = document.RootElement;
-        string? Field(string name, string camel) => (root.TryGetProperty(name, out var value) || root.TryGetProperty(camel, out value))
-            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-        if (Field("TaskId", "taskId") != taskId || Field("CorrelationId", "correlationId") != correlationId
-            || Field("CommandType", "commandType") != FoldersServerModule.MutateFilesCommandType
-            || string.IsNullOrWhiteSpace(rejection.CausationId) || Field("IdempotencyKey", "idempotencyKey") != rejection.CausationId
-            || !Enum.TryParse<FolderResultCode>(Field("Code", "code"), out var result) || !Enum.IsDefined(result)) return null;
-        return result;
+        FolderResultCode? match = null;
+        foreach (var rejection in events.Where(item => item.CorrelationId == correlationId
+            && item.EventTypeName == typeof(FolderCommandRejected).FullName))
+        {
+            using JsonDocument document = JsonDocument.Parse(rejection.Payload);
+            var root = document.RootElement;
+            string? Field(string name, string camel) => (root.TryGetProperty(name, out var value) || root.TryGetProperty(camel, out value))
+                && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            if (Field("TaskId", "taskId") != taskId || Field("CorrelationId", "correlationId") != correlationId
+                || Field("CommandType", "commandType") != FoldersServerModule.MutateFilesCommandType) continue;
+            if (match is not null || string.IsNullOrWhiteSpace(rejection.CausationId)
+                || Field("IdempotencyKey", "idempotencyKey") != rejection.CausationId
+                || !Enum.TryParse<FolderResultCode>(Field("Code", "code"), out var result)
+                || Field("Code", "code") != result.ToString() || FolderResult.IsAcceptedCode(result)) return null;
+            match = result;
+        }
+        return match;
     }
 }

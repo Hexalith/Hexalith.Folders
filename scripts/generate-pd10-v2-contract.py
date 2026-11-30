@@ -69,6 +69,7 @@ CLIENT_ACTION_VALUES = [
     "refresh_state_then_submit_with_new_key",
     "do_not_retry",
     "restart_query",
+    "correct_input",
 ]
 
 EXACT_AUTHORIZATION_PROBLEMS = {
@@ -522,7 +523,8 @@ def declared_runtime_problems(
     components: dict[str, Any],
 ) -> list[dict[str, Any]]:
     problems: list[dict[str, Any]] = []
-    for status in (422, 423, 428, 429):
+    statuses = (409, 422, 423, 428, 429) if operation["operationId"] in {"AddFile", "ChangeFile", "RemoveFile"} else (422, 423, 428, 429)
+    for status in statuses:
         response = copy.deepcopy(operation.get("responses", {}).get(str(status)))
         if not isinstance(response, dict):
             continue
@@ -849,6 +851,8 @@ def normalize_problem_examples(node: Any) -> None:
 
 
 def client_action_for(category: str, code: str, existing: Any) -> Any:
+    if code == "confidential_operation_not_durable":
+        return "correct_input"
     if category == "authentication_failure":
         return "check_credentials"
     if category == "validation_error" and code == "tampered_cursor_or_changed_filter":
@@ -1019,6 +1023,30 @@ def transform(source: dict[str, Any], matrix: dict[str, dict[str, Any]]) -> dict
                 "foundationUse": "Every read rejects a supplied key before source execution.",
             }
     components = contract["components"]
+    # Carry only the approved content changes forward from the active v1 contract.
+    # The disabled candidate keeps its own decorated batch transport.
+    active_v1 = yaml.safe_load(
+        Path(__file__).resolve().parents[1].joinpath(
+            "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml"
+        ).read_text(encoding="utf-8")
+    )
+    active_components = active_v1["components"]
+    file_operations = {
+        operation["operationId"]: operation
+        for path_item in active_v1["paths"].values()
+        for operation in path_item.values()
+        if isinstance(operation, dict) and operation.get("operationId") in {"AddFile", "ChangeFile", "RemoveFile"}
+    }
+    content_overlays = {
+        "responses": ("FileMutationConflict409", "FileContentLimitExceeded422", "FileRemovalRejected422"),
+        "examples": ("FileMutationConcurrencyConflictProblem", "FileMutationLockNotOwnedProblem", "ConfidentialFileOperationNotDurableProblem"),
+        "schemas": ("ConfidentialFileOperationNotDurableProblem", "FileContentLimitExceededOrWorkspaceTransitionProblem",
+                    "FileLegacyWorkspaceTransitionInvalidProblem"),
+    }
+    for section, names in content_overlays.items():
+        for name in names:
+            components[section][name] = copy.deepcopy(active_components[section][name])
+    components["schemas"]["ExactFileProblem"]["properties"]["clientAction"]["enum"].append("correct_input")
     contract["info"]["version"] = "v2"
     contract["info"]["summary"] = "Non-routed PD10 v2 authorization Contract Spine candidate."
     contract["info"]["description"] = (
@@ -1041,6 +1069,12 @@ def transform(source: dict[str, Any], matrix: dict[str, dict[str, Any]]) -> dict
             if method != expected["method"]:
                 raise ValueError(f"Method mismatch for {operation_id}: {method} != {expected['method']}.")
             candidate_operation = copy.deepcopy(operation)
+            if operation_id in file_operations:
+                active_operation = file_operations[operation_id]
+                candidate_operation["x-hexalith-idempotency-equivalence"] = copy.deepcopy(
+                    active_operation["x-hexalith-idempotency-equivalence"])
+                for status in ("409", "422"):
+                    candidate_operation["responses"][status] = copy.deepcopy(active_operation["responses"][status])
             transform_operation(candidate_operation, operation_id, expected, components)
             candidate_path_item = generated_paths.setdefault(expected["path"], {})
             if method in candidate_path_item:
@@ -1153,9 +1187,12 @@ def transform(source: dict[str, Any], matrix: dict[str, dict[str, Any]]) -> dict
     collect_error_codes(components.get("examples", {}), error_codes)
     collect_error_codes(contract.get("paths", {}), error_codes)
     error_codes.update(item["code"] for item in runtime_problem_inventory)
+    # Append the follow-up codes to retain the public CLR ordinal of every
+    # previously generated enum member.
+    appended_content_codes = ("confidential_operation_not_durable", "lock_not_owned")
     components["schemas"]["CanonicalErrorCode"] = {
         "type": "string",
-        "enum": sorted(error_codes),
+        "enum": sorted(error_codes - set(appended_content_codes)) + [code for code in appended_content_codes if code in error_codes],
     }
     canonical_error_code_ref = {"$ref": "#/components/schemas/CanonicalErrorCode"}
     problem_schema["properties"]["code"] = copy.deepcopy(canonical_error_code_ref)
@@ -1206,11 +1243,6 @@ def transform(source: dict[str, Any], matrix: dict[str, dict[str, Any]]) -> dict
     # Story 12.3 adds fencing and opaque file identity to the shared generated
     # consumer models. The historical v1 input remains immutable and v2 remains
     # disabled; only these explicitly approved additive properties are copied.
-    active_v1 = yaml.safe_load(
-        Path(__file__).resolve().parents[1].joinpath(
-            "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml"
-        ).read_text(encoding="utf-8")
-    )
     additions = {
         "LockLeaseMetadata": ["lockFence"],
         "FileMutationRequest": ["ownerFileId", "expectedFileVersion", "expectedLockFence"],

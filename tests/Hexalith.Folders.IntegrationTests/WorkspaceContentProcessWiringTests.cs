@@ -120,6 +120,39 @@ public sealed class WorkspaceContentProcessWiringTests
         body.Bytes.AsSpan().SequenceEqual(bytes).ShouldBeTrue();
         foreach (var write in dapr.TrySaveByteOperations.Where(write => write.Key.Contains(":metadata:", StringComparison.Ordinal)))
             Encoding.UTF8.GetString(write.Value).ShouldNotContain(Convert.ToBase64String(bytes));
+
+        var change = descriptor with
+        {
+            OperationId = "operation-change",
+            FileOperationKind = FileMutationRequestFileOperationKind.Change,
+            ExpectedFileVersion = 1,
+        };
+        byte[] changedBytes = "Changed with the owner identity resolved from the exact path.\r\n"u8.ToArray();
+        async Task<HttpResponseMessage> ChangeAsync(FileUploadDescriptor request, string key)
+        {
+            using var content = new MemoryStream(changedBytes);
+            return await client.UploadWorkspaceFileAsync(request, content, key, "correlation-change", "task-a", TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+        using (var updated = await ChangeAsync(change, "key-change"))
+            updated.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        state = repository.Load(FolderStreamName.Create("tenant-a", "folder-a"));
+        var updatedBinding = state.ContentPublications.Values.Single(value => value.OperationId == change.OperationId);
+        updatedBinding.FileId.ShouldBe(binding.FileId);
+        updatedBinding.Version.ShouldBe(2);
+        var changed = await store.ReadAsync(new(new ClaimsIdentity([], "integration")),
+            new(new("tenant-a", "folders", "folder-a", "workspace-a"), binding.FileId, binding.FileId, 2, 1048576), TestContext.Current.CancellationToken);
+        changed.Bytes.ShouldBe(changedBytes);
+        using (var replay = await ChangeAsync(change, "key-change"))
+        {
+            replay.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+            (await replay.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("\"idempotentReplay\":true");
+        }
+        long afterChange = repository.EventsAppended;
+        using (var stale = await ChangeAsync(change with { OperationId = "operation-stale-version" }, "key-stale-version"))
+            stale.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        gateway.LastWireRejectionCode.ShouldBe(FolderResultCode.AppendConflict);
+        repository.EventsAppended.ShouldBe(afterChange);
+
         long before = repository.EventsAppended;
         using (var content = new MemoryStream(bytes))
         using (HttpResponseMessage stale = await client.UploadWorkspaceFileAsync(descriptor with { OperationId = "stale", ExpectedLockFence = 2 },
@@ -171,6 +204,40 @@ public sealed class WorkspaceContentProcessWiringTests
         var glob = Newtonsoft.Json.JsonConvert.DeserializeObject<FileTreeResult>(await QueryAsync("glob", "docs/*.txt", 10).ConfigureAwait(true)).ShouldNotBeNull();
         glob.Items.Select(item => item.Path.NormalizedPath).ShouldBe(["docs/a.txt", "docs/b.txt"]);
         Newtonsoft.Json.JsonConvert.DeserializeObject<FileTreeResult>(await QueryAsync("glob", "absent/*.txt", 10).ConfigureAwait(true))!.Items.ShouldBeEmpty();
+
+        async Task<HttpResponseMessage> RemoveAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/folders/folder-a/workspaces/workspace-a/files/remove")
+            {
+                Content = JsonContent.Create(new
+                {
+                    requestSchemaVersion = "v1", operationId = "operation-remove", fileOperationKind = "remove",
+                    transportOperation = "metadataOnlyRemoval",
+                    pathMetadata = new { normalizedPath = "docs/a.txt", displayName = "a.txt", pathPolicyClass = "content_allowed", unicodeNormalization = "NFC" },
+                    expectedFileVersion = 2, expectedLockFence = 1,
+                }),
+            };
+            request.Headers.Add("Idempotency-Key", "key-remove");
+            request.Headers.Add("X-Correlation-Id", "correlation-remove");
+            request.Headers.Add("X-Hexalith-Task-Id", "task-a");
+            return await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+        using (var removed = await RemoveAsync())
+            removed.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        state = repository.Load(FolderStreamName.Create("tenant-a", "folder-a"));
+        var tombstone = state.ContentPublications.Values.Single(value => value.OperationId == "operation-remove");
+        tombstone.Version.ShouldBe(3);
+        tombstone.ReceiptId.ShouldBeNull();
+        state.FileIdentities[binding.FileId].Active.ShouldBeFalse();
+        long afterRemove = repository.EventsAppended;
+        using (var replay = await RemoveAsync())
+        {
+            replay.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+            (await replay.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("\"idempotentReplay\":true");
+        }
+        repository.EventsAppended.ShouldBe(afterRemove);
+        (await store.ListAsync(new(new ClaimsIdentity([], "integration")), new("tenant-a", "folders", "folder-a", "workspace-a"),
+            TestContext.Current.CancellationToken)).ShouldNotContain(file => file.Change.FileId == binding.FileId);
     }
 
     private static void Replace<T>(WebApplicationBuilder builder, T service) where T : class

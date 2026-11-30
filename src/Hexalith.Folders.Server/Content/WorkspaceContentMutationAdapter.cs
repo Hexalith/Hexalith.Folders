@@ -32,6 +32,7 @@ internal sealed class WorkspaceContentMutationAdapter(IAuthoritativeContentStore
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (ContentConflictException) { return Failed(FolderResultCode.AppendConflict); }
         catch (UnauthorizedAccessException) { return Failed(FolderResultCode.FolderAclDenied); }
+        catch (WorkspaceContentPolicyException exception) { return Failed(exception.ResultCode); }
         catch (Exception) { return Failed(FolderResultCode.PolicyEvidenceUnavailable); }
     }
 
@@ -49,6 +50,7 @@ internal sealed class WorkspaceContentMutationAdapter(IAuthoritativeContentStore
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (ContentConflictException) { return WorkspaceFileDeleteOperationStoreResult.Failed with { FailureCode = FolderResultCode.AppendConflict }; }
         catch (UnauthorizedAccessException) { return WorkspaceFileDeleteOperationStoreResult.Failed with { FailureCode = FolderResultCode.FolderAclDenied }; }
+        catch (WorkspaceContentPolicyException exception) { return WorkspaceFileDeleteOperationStoreResult.Failed with { FailureCode = exception.ResultCode }; }
         catch (Exception) { return WorkspaceFileDeleteOperationStoreResult.Failed with { FailureCode = FolderResultCode.PolicyEvidenceUnavailable }; }
     }
 
@@ -57,8 +59,9 @@ internal sealed class WorkspaceContentMutationAdapter(IAuthoritativeContentStore
         PathMetadata? path, string? policyVersion, string? policyDigest, ContentReceipt? receipt, bool readable, CancellationToken token)
     {
         var policy = policies.Capture();
-        if (path is null || string.IsNullOrEmpty(fileId) || fence <= 0 || requestedFence != fence || requestedVersion != version - 1
-            || policy.Version != policyVersion || policy.Digest != policyDigest || !policies.IsCurrent(policy))
+        if (policy.Version != policyVersion || policy.Digest != policyDigest || !policies.IsCurrent(policy))
+            throw new WorkspaceContentPolicyException("file_policy_unavailable");
+        if (path is null || string.IsNullOrEmpty(fileId) || fence <= 0 || requestedFence != fence || requestedVersion != version - 1)
             throw new ContentConflictException();
         string commandId = http.HttpContext?.Items["Folders:WorkspaceContentCommand"] as string
             ?? throw new ContentUnavailableException();

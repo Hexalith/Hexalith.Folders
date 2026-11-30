@@ -1340,7 +1340,7 @@ public sealed partial class FolderDomainProcessor(
             using JsonDocument document = JsonDocument.Parse(envelope.Payload);
             if (document.RootElement.ValueKind != JsonValueKind.Object) return Rejection(envelope, FolderResultCode.ValidationFailed, null);
             if (document.RootElement.TryGetProperty("items", out JsonElement items))
-                return await ProcessContentBatchAsync(envelope, document.RootElement, items).ConfigureAwait(false);
+                return await ProcessContentBatchAsync(envelope, document.RootElement, items, cancellationToken).ConfigureAwait(false);
             if (!document.RootElement.TryGetProperty("requestSchemaVersion", out _))
                 return await ProcessDecoratedContentBatchAsync(envelope, cancellationToken).ConfigureAwait(false);
         }
@@ -1462,13 +1462,14 @@ public sealed partial class FolderDomainProcessor(
             return Rejection(command, FolderResultCode.FolderNotFound, null);
         }
 
+        if (Content.WorkspaceContentErasure.HasActiveTask(state)
+            || request.AssignedTaskId is { } task && !state.IsTaskClosed(request.WorkspaceId, task)
+            || Content.WorkspaceContentErasure.HasLiveReference(state, request.ReceiptId))
+            return Rejection(command, FolderResultCode.AppendConflict, null);
         if (state.ContentErasureGrants.TryGetValue(request.ReceiptId, out long grant) && grant >= request.ExpectedGeneration)
             return grant == request.ExpectedGeneration ? new PayloadDomainResult("{\"status\":\"accepted\"}", [])
                 : Rejection(command, FolderResultCode.AppendConflict, null);
-        if (!FolderActorSequenceScope.TryGet(command.TenantId, command.AggregateId, out long head) || head != request.ExpectedGeneration
-            || Content.WorkspaceContentErasure.HasActiveTask(state)
-            || request.AssignedTaskId is { } task && !state.IsTaskClosed(request.WorkspaceId, task)
-            || Content.WorkspaceContentErasure.HasLiveReference(state, request.ReceiptId))
+        if (!FolderActorSequenceScope.TryGet(command.TenantId, command.AggregateId, out long head) || head != request.ExpectedGeneration)
             return Rejection(command, FolderResultCode.AppendConflict, null);
         string fingerprint = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(request.ReceiptId + ":" + head.ToString(System.Globalization.CultureInfo.InvariantCulture))));

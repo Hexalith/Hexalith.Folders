@@ -4,7 +4,7 @@ namespace Hexalith.Folders.Client.Convenience;
 
 /// <summary>
 /// Signals that file content exceeds the inline transport boundary and must be staged out-of-band and
-/// submitted through the streamed transport (see <see cref="FoldersFileUploadExtensions.UploadStreamedFileAsync"/>).
+/// submitted through the streamed transport (see <see cref="WorkspaceFileStreamUploadExtensions.UploadWorkspaceFileAsync"/>).
 /// </summary>
 /// <remarks>
 /// This is the client-side equivalent of the REST <c>413 Payload Too Large</c> + <c>X-Hexalith-Retry-Transport: stream</c>

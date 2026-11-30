@@ -17,7 +17,8 @@ public static class FolderStateApply
         return WithFingerprints(next, RecordIdempotency(null, state.IdempotencyFingerprints, folderEvent));
     }
 
-    internal static FolderState ApplyBatch(FolderState state, IEnumerable<IFolderEvent> events, FolderStreamName expectedStreamName)
+    internal static FolderState ApplyBatch(FolderState state, IEnumerable<IFolderEvent> events, FolderStreamName expectedStreamName,
+        Action<FolderState, FolderState>? observe = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(expectedStreamName);
@@ -28,7 +29,9 @@ public static class FolderStateApply
         {
             ArgumentNullException.ThrowIfNull(folderEvent);
             // Value equality cannot distinguish a repeated delivery from a second invalid retained transition.
-            state = ApplyTransition(state, folderEvent, expectedStreamName);
+            FolderState next = ApplyTransition(state, folderEvent, expectedStreamName);
+            observe?.Invoke(state, next);
+            state = next;
             fingerprints = RecordIdempotency(fingerprints, initialFingerprints, folderEvent);
         }
 

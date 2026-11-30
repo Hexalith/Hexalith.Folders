@@ -121,30 +121,6 @@ public sealed class WorkspaceFileMutationService(
             return FolderResult.Rejected(command, FolderResultCode.PathPolicyDenied);
         }
 
-        FolderStreamName streamName = _repository.CreateStreamName(command.ManagedTenantId, command.FolderId);
-        FolderState state = _repository.Load(streamName);
-        string target = WorkspacePathPolicyValidator.ComputeMutationTargetDigest(command.WorkspaceId, command.PathMetadata);
-        if (command.FileOperationKind != "add" && command.OwnerFileId is null)
-        {
-            string? fileId = state.ContentPublications.GetValueOrDefault(command.IdempotencyKey)?.FileId
-                ?? state.FileIdentities.Values.SingleOrDefault(file => file.Active && file.MutationTargetDigest == target)?.OwnerFileId;
-            command = command with { OwnerFileId = fileId };
-            validation = FolderCommandValidator.Validate(command);
-        }
-        long currentFileVersion = state.ContentPublications.Values.Where(binding => binding.FileId == command.OwnerFileId)
-            .Select(binding => binding.Version).DefaultIfEmpty(0).Max();
-        if (!state.IdempotencyFingerprints.ContainsKey(command.IdempotencyKey)
-            && (command.ExpectedFileVersion is not null && command.FileOperationKind == "add"
-                    && state.FileIdentities.Values.Any(file => file.Active && file.MutationTargetDigest == target)
-                || command.ExpectedLockFence is { } fence && fence != state.WorkspaceLockFence
-                || command.ExpectedFileVersion is { } version && version != currentFileVersion))
-            return FolderResult.Rejected(command, FolderResultCode.AppendConflict);
-        FolderResult aggregateResult = FolderAggregate.Handle(state, command, _timeProvider.GetUtcNow());
-        if (aggregateResult.Events.Count == 0)
-        {
-            return aggregateResult;
-        }
-
         WorkspacePathPolicyEvidenceResult evidence = await _pathPolicyEvidenceProvider.GetEvidenceAsync(
             new WorkspacePathPolicyEvidenceRequest(
                 command.ManagedTenantId,
@@ -171,6 +147,38 @@ public sealed class WorkspaceFileMutationService(
         if (!finalAuthorization.IsAllowed)
         {
             return FolderResult.Rejected(command, FolderAuthorizationResultMapper.Map(finalAuthorization.Decision.OutcomeCode));
+        }
+
+        FolderStreamName streamName = _repository.CreateStreamName(command.ManagedTenantId, command.FolderId);
+        FolderState state = _repository.Load(streamName);
+        var scopedPublications = state.ContentPublications.Where(item => item.Value.WorkspaceId == command.WorkspaceId
+            && item.Value.TaskId == command.TaskId && item.Value.OperationId == command.OperationId).Take(2).ToArray();
+        if (scopedPublications.Length > 1 || scopedPublications.Length == 1 && scopedPublications[0].Key != command.IdempotencyKey)
+            return FolderResult.Rejected(command, FolderResultCode.AppendConflict);
+        string target = WorkspacePathPolicyValidator.ComputeMutationTargetDigest(command.WorkspaceId, command.PathMetadata);
+        if (command.FileOperationKind != "add" && command.OwnerFileId is null)
+        {
+            string? fileId = state.ContentPublications.GetValueOrDefault(command.IdempotencyKey)?.FileId
+                ?? state.FileIdentities.Values.SingleOrDefault(file => file.Active && file.MutationTargetDigest == target)?.OwnerFileId;
+            command = command with { OwnerFileId = fileId };
+            validation = FolderCommandValidator.Validate(command);
+        }
+        long currentFileVersion = state.ContentPublications.Values.Where(binding => binding.FileId == command.OwnerFileId)
+            .Select(binding => binding.Version).DefaultIfEmpty(0).Max();
+        if (command.ExpectedLockFence is { } fence && !state.IdempotencyFingerprints.ContainsKey(command.IdempotencyKey))
+        {
+            if (state.LifecycleState != FolderLifecycleState.Active || state.WorkspaceId != command.WorkspaceId
+                || state.WorkspaceLockHolderTaskId != command.TaskId || state.IsTaskClosed(command.WorkspaceId, command.TaskId))
+                return FolderResult.Rejected(command, FolderResultCode.LockNotOwned);
+            if (state.WorkspaceLockExpiresAt is null || state.WorkspaceLockExpiresAt <= _timeProvider.GetUtcNow())
+                return FolderResult.Rejected(command, FolderResultCode.LockExpired);
+            if (fence != state.WorkspaceLockFence || MutatesWrongVersion(state))
+                return FolderResult.Rejected(command, FolderResultCode.AppendConflict);
+        }
+        FolderResult aggregateResult = FolderAggregate.Handle(state, command, _timeProvider.GetUtcNow());
+        if (aggregateResult.Events.Count == 0)
+        {
+            return aggregateResult;
         }
 
         // Projects owns this namespace. A native File mutation establishes the owner incarnation,
@@ -287,6 +295,8 @@ public sealed class WorkspaceFileMutationService(
         FolderState finalState = _repository.Load(streamName);
         if (finalState.WorkspaceLockFence != state.WorkspaceLockFence || finalState.IsTaskClosed(command.WorkspaceId, command.TaskId))
             return FolderResult.Rejected(command, FolderResultCode.LockNotOwned);
+        if (command.ExpectedFileVersion is not null && MutatesWrongVersion(finalState))
+            return FolderResult.Rejected(command, FolderResultCode.AppendConflict);
         FolderResult finalDecision = FolderAggregate.Handle(finalState, command, _timeProvider.GetUtcNow());
         if (finalDecision.Events.Count == 0) return finalDecision;
 
@@ -304,6 +314,15 @@ public sealed class WorkspaceFileMutationService(
             FolderAppendOutcome.AppendConflict => ResolveAppendConflict(streamName, command),
             _ => FolderResult.Rejected(command, FolderResultCode.MalformedEvidence),
         };
+
+        bool MutatesWrongVersion(FolderState observed)
+            => command.ExpectedFileVersion is { } version
+                && (command.FileOperationKind == "add"
+                    ? version != 0 || observed.FileIdentities.Values.Any(file => file.Active && file.MutationTargetDigest == target)
+                    : command.OwnerFileId is null || !observed.FileIdentities.TryGetValue(command.OwnerFileId, out var identity)
+                        || !identity.Active || identity.MutationTargetDigest != target
+                        || observed.ContentPublications.Values.Where(binding => binding.FileId == command.OwnerFileId)
+                            .Select(binding => binding.Version).DefaultIfEmpty(0).Max() != version);
     }
 
     private FolderResult ResolveAppendConflict(FolderStreamName streamName, MutateWorkspaceFile command)

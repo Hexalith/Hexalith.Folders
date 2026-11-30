@@ -229,7 +229,9 @@ public sealed class FileContextContractGroupTests
         YamlMappingNode changeExample = RequiredMapping(RequiredMapping(examples, "ChangeFileStreamRequest"), "value");
         YamlMappingNode removeExample = RequiredMapping(RequiredMapping(examples, "RemoveFileRequest"), "value");
         SchemaAccepts(root, RequiredMapping(schemas, "AddFileRequest"), addExample).ShouldBeTrue("valid inline add branch");
-        SchemaAccepts(root, RequiredMapping(schemas, "ChangeFileRequest"), changeExample).ShouldBeTrue("valid streamed change branch");
+        YamlMappingNode multipart = RequiredMapping(schemas, "ChangeFileMultipartMetadata");
+        SchemaAccepts(root, multipart, changeExample).ShouldBeTrue("valid multipart change metadata");
+        SchemaAccepts(root, RequiredMapping(schemas, "ChangeFileRequest"), changeExample).ShouldBeFalse("JSON cannot stage streamed content");
         SchemaAccepts(root, RequiredMapping(schemas, "RemoveFileRequest"), removeExample).ShouldBeTrue("valid metadata-only removal branch");
 
         YamlMappingNode incompleteInline = CloneMapping(addExample);
@@ -242,7 +244,7 @@ public sealed class FileContextContractGroupTests
 
         YamlMappingNode streamBelowBoundary = CloneMapping(changeExample);
         streamBelowBoundary.Children[new YamlScalarNode("byteLength")] = new YamlScalarNode("262144");
-        SchemaAccepts(root, RequiredMapping(schemas, "ChangeFileRequest"), streamBelowBoundary).ShouldBeFalse("stream conditional enforces its lower bound");
+        SchemaAccepts(root, multipart, streamBelowBoundary).ShouldBeFalse("stream conditional enforces its lower bound");
 
         Operation rangeRead = EnumerateOperations(root).Single(operation => operation.OperationId == "ReadFileRange");
         YamlMappingNode responses = RequiredMapping(rangeRead.Node, "responses");
@@ -448,7 +450,11 @@ public sealed class FileContextContractGroupTests
 
         foreach (Operation operation in EnumerateOperations(root).Where(operation => MutatingOperationIds.Contains(operation.OperationId, StringComparer.Ordinal)))
         {
-            GetScalar(RequiredMapping(RequiredMapping(operation.Node, "responses"), "503"), "$ref")
+            YamlMappingNode responses = RequiredMapping(operation.Node, "responses");
+            GetScalar(RequiredMapping(responses, "409"), "$ref").ShouldBe("#/components/responses/FileMutationConflict409");
+            if (operation.OperationId == "RemoveFile")
+                GetScalar(RequiredMapping(responses, "422"), "$ref").ShouldBe("#/components/responses/FileRemovalRejected422");
+            GetScalar(RequiredMapping(responses, "503"), "$ref")
                 .ShouldBe("#/components/responses/FileMutationUnavailable503", operation.OperationId);
         }
 
@@ -470,7 +476,7 @@ public sealed class FileContextContractGroupTests
         {
             YamlMappingNode union = RequiredMapping(schemas, schemaName);
             YamlSequenceNode branches = RequiredSequence(union, "oneOf");
-            branches.Children.Count.ShouldBe(2, schemaName);
+            branches.Children.Count.ShouldBe(schemaName == "FileContentLimitExceededOrWorkspaceTransitionProblem" ? 3 : 2, schemaName);
 
             YamlMappingNode exact = RequiredMapping(RequiredMapping(examples, exactExample), "value");
             YamlMappingNode legacy = RequiredMapping(RequiredMapping(examples, legacyExample), "value");
@@ -494,6 +500,11 @@ public sealed class FileContextContractGroupTests
                 SchemaAccepts(root, union, malformedCode).ShouldBeFalse($"{schemaName} must not let its distinct exact category fall through with a malformed code");
             }
         }
+        YamlMappingNode confidential = RequiredMapping(RequiredMapping(examples, "ConfidentialFileOperationNotDurableProblem"), "value");
+        SchemaAccepts(root, RequiredMapping(schemas, "FileContentLimitExceededOrWorkspaceTransitionProblem"), confidential).ShouldBeTrue();
+        confidential = CloneMapping(confidential);
+        confidential.Children[new YamlScalarNode("clientAction")] = new YamlScalarNode("retry");
+        SchemaAccepts(root, RequiredMapping(schemas, "FileContentLimitExceededOrWorkspaceTransitionProblem"), confidential).ShouldBeFalse();
     }
 
     [Fact]
@@ -543,11 +554,12 @@ public sealed class FileContextContractGroupTests
 
             string[] expectedEquivalence = operation.OperationId switch
             {
-                "AddFile" or "ChangeFile" => new[] { "content_hash_reference", "file_operation_kind", "operation_id", "path_metadata", "path_policy_class", "task_id", "workspace_id" },
-                "RemoveFile" => new[] { "file_operation_kind", "operation_id", "path_metadata", "path_policy_class", "task_id", "workspace_id" },
+                "AddFile" => ["content_hash_reference", "expected_file_version", "expected_lock_fence", "file_operation_kind", "operation_id", "path_metadata", "path_policy_class", "task_id", "workspace_id"],
+                "ChangeFile" => ["content_hash_reference", "expected_file_version", "expected_lock_fence", "file_operation_kind", "operation_id", "owner_file_id", "path_metadata", "path_policy_class", "task_id", "workspace_id"],
+                "RemoveFile" => ["expected_file_version", "expected_lock_fence", "file_operation_kind", "operation_id", "owner_file_id", "path_metadata", "path_policy_class", "task_id", "workspace_id"],
                 _ => throw new InvalidOperationException($"Unexpected mutating operation '{operation.OperationId}' — extend the equivalence membership matrix when adding mutations."),
             };
-            equivalence.ShouldBe(expectedEquivalence, $"{operation.OperationId} equivalence membership must match the Story 1.5 field list exactly.");
+            equivalence.ShouldBe(expectedEquivalence, $"{operation.OperationId} equivalence includes observed fences and the applicable owner identity.");
             equivalence.ShouldNotContain("tenant_id", "tenant authority is envelope-derived and must not be client-controlled OpenAPI equivalence.");
 
             string serializedOperation = SerializeYaml(operation.Node);

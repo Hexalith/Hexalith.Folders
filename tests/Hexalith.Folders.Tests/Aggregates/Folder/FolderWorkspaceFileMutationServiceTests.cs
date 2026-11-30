@@ -220,7 +220,7 @@ public sealed class FolderWorkspaceFileMutationServiceTests
         FolderResult result = await service.MutateAsync(Request(), TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(expectedCode);
-        repository.StreamsLoaded.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(0);
         contentStore.Requests.ShouldBeEmpty();
         repository.AppendsAttempted.ShouldBe(0);
     }
@@ -288,13 +288,13 @@ public sealed class FolderWorkspaceFileMutationServiceTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(expectedCode);
-        evidence.Requests.ShouldBe(0);
+        evidence.Requests.ShouldBe(1);
         contentStore.Requests.ShouldBeEmpty();
         repository.AppendsAttempted.ShouldBe(0);
     }
 
     [Fact]
-    public async Task EquivalentReplayShouldReturnBeforeDuplicatePathEvidence()
+    public async Task EquivalentReplayRequiresCurrentPathEvidence()
     {
         RecordingFolderRepository repository = LockedRepository();
         RecordingPathPolicyEvidenceProvider evidence = new();
@@ -307,8 +307,8 @@ public sealed class FolderWorkspaceFileMutationServiceTests
         FolderResult replay = await service.MutateAsync(Request(), TestContext.Current.CancellationToken);
 
         first.Code.ShouldBe(FolderResultCode.Accepted);
-        replay.Code.ShouldBe(FolderResultCode.IdempotentReplay);
-        evidence.Requests.ShouldBe(1);
+        replay.Code.ShouldBe(FolderResultCode.PolicyEvidenceUnavailable);
+        evidence.Requests.ShouldBe(2);
         contentStore.Requests.Count.ShouldBe(1);
         repository.AppendsAttempted.ShouldBe(1);
     }
@@ -329,7 +329,7 @@ public sealed class FolderWorkspaceFileMutationServiceTests
 
         first.Code.ShouldBe(FolderResultCode.Accepted);
         conflict.Code.ShouldBe(FolderResultCode.IdempotencyConflict);
-        evidence.Requests.ShouldBe(1);
+        evidence.Requests.ShouldBe(2);
         contentStore.Requests.Count.ShouldBe(1);
         repository.AppendsAttempted.ShouldBe(1);
     }
@@ -347,6 +347,22 @@ public sealed class FolderWorkspaceFileMutationServiceTests
         result.Code.ShouldBe(FolderResultCode.FileOperationFailed);
         evidence.Requests.ShouldBe(1);
         contentStore.Requests.Count.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("remove")]
+    public async Task AdapterAppendConflictShouldPropagateWithoutAnAppend(string kind)
+    {
+        RecordingFolderRepository repository = LockedRepository();
+        RecordingContentStore content = new() { Accepted = false, FailureCode = FolderResultCode.AppendConflict };
+        RecordingDeleteOperationStore delete = new() { Accepted = false, FailureCode = FolderResultCode.AppendConflict };
+        WorkspaceFileMutationService service = Service(repository, new RecordingPathPolicyEvidenceProvider(), content, delete);
+
+        FolderResult result = await service.MutateAsync(Request(fileOperationKind: kind), TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.AppendConflict);
         repository.AppendsAttempted.ShouldBe(0);
     }
 
@@ -382,7 +398,7 @@ public sealed class FolderWorkspaceFileMutationServiceTests
     }
 
     [Fact]
-    public async Task RemoveEquivalentReplayShouldReturnBeforeDuplicateDeleteOrdering()
+    public async Task RemoveReplayRequiresCurrentPathEvidenceBeforeReturning()
     {
         RecordingFolderRepository repository = LockedRepository();
         RecordingPathPolicyEvidenceProvider evidence = new();
@@ -395,8 +411,8 @@ public sealed class FolderWorkspaceFileMutationServiceTests
         FolderResult replay = await service.MutateAsync(Request(fileOperationKind: "remove"), TestContext.Current.CancellationToken);
 
         first.Code.ShouldBe(FolderResultCode.Accepted);
-        replay.Code.ShouldBe(FolderResultCode.IdempotentReplay);
-        evidence.Requests.ShouldBe(1);
+        replay.Code.ShouldBe(FolderResultCode.PolicyEvidenceUnavailable);
+        evidence.Requests.ShouldBe(2);
         deleteStore.Requests.Count.ShouldBe(1);
         repository.AppendsAttempted.ShouldBe(1);
     }
@@ -417,7 +433,7 @@ public sealed class FolderWorkspaceFileMutationServiceTests
 
         first.Code.ShouldBe(FolderResultCode.Accepted);
         conflict.Code.ShouldBe(FolderResultCode.IdempotencyConflict);
-        evidence.Requests.ShouldBe(1);
+        evidence.Requests.ShouldBe(2);
         deleteStore.Requests.Count.ShouldBe(1);
         repository.AppendsAttempted.ShouldBe(1);
     }
@@ -718,6 +734,7 @@ public sealed class FolderWorkspaceFileMutationServiceTests
     private sealed class RecordingContentStore : IWorkspaceFileContentStore
     {
         public bool Accepted { get; init; } = true;
+        public FolderResultCode FailureCode { get; init; } = FolderResultCode.FileOperationFailed;
 
         public List<WorkspaceFileContentStoreRequest> Requests { get; } = [];
 
@@ -729,13 +746,14 @@ public sealed class FolderWorkspaceFileMutationServiceTests
             Requests.Add(request);
             return Task.FromResult(Accepted
                 ? WorkspaceFileContentStoreResult.Succeeded
-                : WorkspaceFileContentStoreResult.Failed);
+                : WorkspaceFileContentStoreResult.Failed with { FailureCode = FailureCode });
         }
     }
 
     private sealed class RecordingDeleteOperationStore(Func<int>? idempotencyLookupCount = null) : IWorkspaceFileDeleteOperationStore
     {
         public bool Accepted { get; init; } = true;
+        public FolderResultCode FailureCode { get; init; } = FolderResultCode.FileOperationFailed;
 
         public List<WorkspaceFileDeleteOperationStoreRequest> Requests { get; } = [];
 
@@ -750,7 +768,7 @@ public sealed class FolderWorkspaceFileMutationServiceTests
             LookupCountsAtRequest.Add(idempotencyLookupCount?.Invoke() ?? -1);
             return Task.FromResult(Accepted
                 ? WorkspaceFileDeleteOperationStoreResult.Succeeded
-                : WorkspaceFileDeleteOperationStoreResult.Failed);
+                : WorkspaceFileDeleteOperationStoreResult.Failed with { FailureCode = FailureCode });
         }
     }
 

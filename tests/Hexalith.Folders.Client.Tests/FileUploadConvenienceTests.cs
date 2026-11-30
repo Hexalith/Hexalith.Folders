@@ -48,16 +48,6 @@ public sealed class FileUploadConvenienceTests
         "contentMediaType",
     };
 
-    private static readonly HashSet<string> AllowedStreamFields = new(StringComparer.Ordinal)
-    {
-        "mediaType",
-        "declaredLength",
-        "observedLength",
-        "stagingReference",
-        "observedContentHashReference",
-        "uploadMode",
-    };
-
     private static PathMetadata SamplePath() => new()
     {
         NormalizedPath = "docs/readme.md",
@@ -193,7 +183,7 @@ public sealed class FileUploadConvenienceTests
     }
 
     [Fact]
-    public void BuildStreamedSelectsStreamTransportAboveBoundary()
+    public void DescriptorOnlyStreamingHelpersAreUnsupported()
     {
         FileStreamStagingEvidence evidence = new()
         {
@@ -201,57 +191,12 @@ public sealed class FileUploadConvenienceTests
             ObservedContentHashReference = "hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002ABCDEF",
             ObservedLength = FileUpload.InlineTransportBoundaryBytes + 1,
         };
-
-        FileMutationRequest request = FileUpload.BuildStreamedFileMutation(
-            evidence, "application/octet-stream", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", FileMutationRequestFileOperationKind.Change, expectedFileVersion: 0, expectedLockFence: 1);
-
-        request.TransportOperation.ShouldBe(FileMutationRequestTransportOperation.PutFileStream);
-        request.FileOperationKind.ShouldBe(FileMutationRequestFileOperationKind.Change);
-        request.ByteLength.ShouldBe(evidence.ObservedLength);
-        request.ContentHashReference.ShouldBe(evidence.ObservedContentHashReference);
-
-        PutFileStream descriptor = request.StreamDescriptor.ShouldNotBeNull();
-        descriptor.ObservedLength.ShouldBe(evidence.ObservedLength);
-        descriptor.StagingReference.ShouldBe(evidence.StagingReference);
-        descriptor.ObservedContentHashReference.ShouldBe(evidence.ObservedContentHashReference);
-        descriptor.UploadMode.ShouldBe(PutFileStreamUploadMode.Request_body_stream);
-    }
-
-    [Fact]
-    public void BuildStreamedRejectsContentAtOrBelowBoundary()
-    {
-        FileStreamStagingEvidence evidence = new()
-        {
-            StagingReference = "staging_01HZY7Z6N7J4Q2X8Y9V0STG001",
-            ObservedContentHashReference = "hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002ABCDEF",
-            ObservedLength = FileUpload.InlineTransportBoundaryBytes,
-        };
-
-        _ = Should.Throw<ArgumentOutOfRangeException>(
-            () => FileUpload.BuildStreamedFileMutation(evidence, "application/octet-stream", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedFileVersion: 0, expectedLockFence: 1));
-    }
-
-    [Fact]
-    public void BuildStreamedAcceptsMaximumAndRejectsContentAboveMaximum()
-    {
-        var evidence = new FileStreamStagingEvidence
-        {
-            StagingReference = "staging_01HZY7Z6N7J4Q2X8Y9V0STG001",
-            ObservedContentHashReference = "hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002ABCDEF",
-            ObservedLength = FileUpload.MaximumFileBytes,
-        };
-
-        FileUpload.BuildStreamedFileMutation(evidence, "application/octet-stream", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedFileVersion: 0, expectedLockFence: 1)
-            .ByteLength.ShouldBe(FileUpload.MaximumFileBytes);
-
-        evidence = new FileStreamStagingEvidence
-        {
-            StagingReference = evidence.StagingReference,
-            ObservedContentHashReference = evidence.ObservedContentHashReference,
-            ObservedLength = FileUpload.MaximumFileBytes + 1,
-        };
-        _ = Should.Throw<ArgumentOutOfRangeException>(
-            () => FileUpload.BuildStreamedFileMutation(evidence, "application/octet-stream", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedFileVersion: 0, expectedLockFence: 1));
+        CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(false));
+        IClient client = NewClient(handler);
+        Should.Throw<NotSupportedException>(() => FileUpload.BuildStreamedFileMutation(evidence, "text/plain", SamplePath(), "operation"))
+            .Message.ShouldContain(nameof(WorkspaceFileStreamUploadExtensions.UploadWorkspaceFileAsync));
+        Should.Throw<NotSupportedException>(() => client.UploadStreamedFileAsync(InlineDescriptor(), evidence, "key", "correlation", "task"));
+        handler.Request.ShouldBeNull();
     }
 
     [Fact]
@@ -280,26 +225,6 @@ public sealed class FileUploadConvenienceTests
     }
 
     [Fact]
-    public void StreamedRequestSetsNoFieldOutsideTheContractSpine()
-    {
-        FileStreamStagingEvidence evidence = new()
-        {
-            StagingReference = "staging_01HZY7Z6N7J4Q2X8Y9V0STG001",
-            ObservedContentHashReference = "hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002ABCDEF",
-            ObservedLength = FileUpload.InlineTransportBoundaryBytes + 1,
-        };
-
-        FileMutationRequest request = FileUpload.BuildStreamedFileMutation(evidence, "application/octet-stream", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedFileVersion: 0, expectedLockFence: 1);
-
-        JObject json = JObject.Parse(JsonConvert.SerializeObject(request));
-        json.Properties().Select(p => p.Name).ShouldBeSubsetOf(AllowedRequestFields);
-        json.ContainsKey("inlineContent").ShouldBeFalse();
-
-        JObject descriptor = (JObject)json["streamDescriptor"]!;
-        descriptor.Properties().Select(p => p.Name).ShouldBeSubsetOf(AllowedStreamFields);
-    }
-
-    [Fact]
     public void ComputeIdempotencyKeyMatchesGeneratedHashAndDistinguishesPayloads()
     {
         byte[] content = Encoding.UTF8.GetBytes("synthetic authorized request body");
@@ -322,6 +247,41 @@ public sealed class FileUploadConvenienceTests
             Encoding.UTF8.GetBytes("a different synthetic body"), "text/plain", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedFileVersion: 0, expectedLockFence: 1);
         FileUpload.ComputeIdempotencyKey(differing, workspaceId, taskId)
             .ShouldNotBe(FileUpload.ComputeIdempotencyKey(request, workspaceId, taskId));
+    }
+
+    [Fact]
+    public void FileMutationHashChangesWithVersionFenceAndExplicitOwner()
+    {
+        const string workspace = "workspace_01HZY7Z6N7J4Q2X8Y9V0WKS001";
+        const string task = "task_01HZY7Z6N7J4Q2X8Y9V0TSK001";
+        var request = FileUpload.BuildInlineFileMutation("content"u8.ToArray(), "text/plain", SamplePath(), "operation_0123456789",
+            FileMutationRequestFileOperationKind.Change, expectedFileVersion: 1, expectedLockFence: 2);
+        string Hash() => FileUpload.ComputeIdempotencyKey(request, workspace, task);
+        string original = Hash();
+        request.ExpectedFileVersion = 2;
+        Hash().ShouldNotBe(original);
+        request.ExpectedFileVersion = 1;
+        request.ExpectedLockFence = 3;
+        Hash().ShouldNotBe(original);
+        request.ExpectedLockFence = 2;
+        request.OwnerFileId = "file_0123456789abcdef";
+        Hash().ShouldNotBe(original);
+        request.FileOperationKind = FileMutationRequestFileOperationKind.Add;
+        string add = Hash();
+        request.OwnerFileId = null!;
+        Hash().ShouldBe(add);
+    }
+
+    [Fact]
+    public void LockLeaseRoundTripOmitsTheAbsentFenceAndPreservesAnObservedFence()
+    {
+        const string legacy = """
+            {"lockId":"lock_0123456789abcdef","leaseStatus":"active","acquiredAt":"2026-05-27T12:00:00Z","effectiveAt":"2026-05-27T12:00:00Z","expiresAt":"2026-05-27T13:00:00Z"}
+            """;
+        var lease = JsonConvert.DeserializeObject<LockLeaseMetadata>(legacy).ShouldNotBeNull();
+        JObject.Parse(JsonConvert.SerializeObject(lease)).ContainsKey("lockFence").ShouldBeFalse();
+        lease.LockFence = 27;
+        JObject.Parse(JsonConvert.SerializeObject(lease)).Value<long>("lockFence").ShouldBe(27);
     }
 
     [Fact]
@@ -362,8 +322,10 @@ public sealed class FileUploadConvenienceTests
         body.Properties().Select(p => p.Name).ShouldBeSubsetOf(AllowedRequestFields);
     }
 
-    [Fact]
-    public async Task UploadFileAsyncChangeRoutesToChangeFile()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UploadFileAsyncChangeRoutesToChangeFile(bool fromStream)
     {
         CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(idempotentReplay: false));
         IClient client = NewClient(handler);
@@ -379,11 +341,15 @@ public sealed class FileUploadConvenienceTests
             PathMetadata = SamplePath(),
             MediaType = "text/plain",
             FileOperationKind = FileMutationRequestFileOperationKind.Change,
+            OwnerFileId = "file_01HZY7Z6N7J4Q2X8Y9V0FIL001",
         };
 
-        _ = await client.UploadFileAsync(
-            descriptor, content, "idem_01HZY7Z6N7J4Q2X8Y9V0IDK001", "corr_01HZY7Z6N7J4Q2X8Y9V0COR001", "task_01HZY7Z6N7J4Q2X8Y9V0TSK001", TestContext.Current.CancellationToken).ConfigureAwait(true);
+        using MemoryStream stream = new(content);
+        Task<AcceptedCommand> upload = fromStream ? client.UploadFileAsync(descriptor, stream, "key", "correlation", "task", TestContext.Current.CancellationToken)
+            : client.UploadFileAsync(descriptor, content, "idem_01HZY7Z6N7J4Q2X8Y9V0IDK001", "corr_01HZY7Z6N7J4Q2X8Y9V0COR001", "task_01HZY7Z6N7J4Q2X8Y9V0TSK001", TestContext.Current.CancellationToken);
+        await upload.ConfigureAwait(true);
 
+        JObject.Parse(handler.RequestBody!).Value<string>("ownerFileId").ShouldBe(descriptor.OwnerFileId);
         handler.Request!.RequestUri!.AbsolutePath.ShouldEndWith("/files/change");
     }
 
@@ -499,33 +465,6 @@ public sealed class FileUploadConvenienceTests
     }
 
     [Fact]
-    public void BuildStreamedRejectsRemoveOperationKind()
-    {
-        FileStreamStagingEvidence evidence = new()
-        {
-            StagingReference = "staging_01HZY7Z6N7J4Q2X8Y9V0STG001",
-            ObservedContentHashReference = "hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002",
-            ObservedLength = FileUpload.InlineTransportBoundaryBytes + 1,
-        };
-
-        _ = Should.Throw<ArgumentOutOfRangeException>(
-            () => FileUpload.BuildStreamedFileMutation(evidence, "application/octet-stream", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", (FileMutationRequestFileOperationKind)2, expectedFileVersion: 0, expectedLockFence: 1));
-    }
-
-    [Fact]
-    public void BuildStreamedRejectsMissingStagingEvidenceFields()
-    {
-        // Streamed transport requires observed staging evidence; blank references fail closed.
-        _ = Should.Throw<ArgumentException>(() => FileUpload.BuildStreamedFileMutation(
-            new FileStreamStagingEvidence { StagingReference = "  ", ObservedContentHashReference = "hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002", ObservedLength = FileUpload.InlineTransportBoundaryBytes + 1 },
-            "application/octet-stream", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedFileVersion: 0, expectedLockFence: 1));
-
-        _ = Should.Throw<ArgumentException>(() => FileUpload.BuildStreamedFileMutation(
-            new FileStreamStagingEvidence { StagingReference = "staging_01HZY7Z6N7J4Q2X8Y9V0STG001", ObservedContentHashReference = "  ", ObservedLength = FileUpload.InlineTransportBoundaryBytes + 1 },
-            "application/octet-stream", SamplePath(), "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedFileVersion: 0, expectedLockFence: 1));
-    }
-
-    [Fact]
     public void ComputeIdempotencyKeyValidatesArguments()
     {
         FileMutationRequest request = FileUpload.BuildInlineFileMutation(
@@ -556,52 +495,56 @@ public sealed class FileUploadConvenienceTests
         Convert.FromBase64String(body["inlineContent"]!["contentBytes"]!.Value<string>()!).ShouldBe(payload);
     }
 
-    [Fact]
-    public async Task UploadStreamedFileAsyncRoutesStreamedBodyAndHeaderTripleToAddFile()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(FileUpload.InlineTransportBoundaryBytes)]
+    [InlineData(FileUpload.InlineTransportBoundaryBytes + 1)]
+    [InlineData(FileUpload.MaximumFileBytes)]
+    public async Task WorkspaceStreamUploadSendsExactBytesAndObservationsOnChange(int length)
     {
-        CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(idempotentReplay: false));
-        IClient client = NewClient(handler);
-
-        FileStreamStagingEvidence evidence = new()
+        CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(false));
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://folders.example/") };
+        FileUploadDescriptor descriptor = InlineDescriptor() with
         {
-            StagingReference = "staging_01HZY7Z6N7J4Q2X8Y9V0STG001",
-            ObservedContentHashReference = "hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002ABCDEF",
-            ObservedLength = FileUpload.InlineTransportBoundaryBytes + 4096,
+            FileOperationKind = FileMutationRequestFileOperationKind.Change,
+            OwnerFileId = "file_01HZY7Z6N7J4Q2X8Y9V0FIL001",
+            ExpectedFileVersion = 4,
+            ExpectedLockFence = 6,
+            ContentMediaType = "text/markdown",
         };
-
-        _ = await client.UploadStreamedFileAsync(
-            InlineDescriptor(), evidence, "idem_01HZY7Z6N7J4Q2X8Y9V0IDK001", "corr_01HZY7Z6N7J4Q2X8Y9V0COR001", "task_01HZY7Z6N7J4Q2X8Y9V0TSK001", TestContext.Current.CancellationToken).ConfigureAwait(true);
-
-        handler.Request!.RequestUri!.AbsolutePath.ShouldEndWith("/files/add");
-        handler.Request.Headers.GetValues("Idempotency-Key").Single().ShouldBe("idem_01HZY7Z6N7J4Q2X8Y9V0IDK001");
-        handler.Request.Headers.GetValues("X-Correlation-Id").Single().ShouldBe("corr_01HZY7Z6N7J4Q2X8Y9V0COR001");
-        handler.Request.Headers.GetValues("X-Hexalith-Task-Id").Single().ShouldBe("task_01HZY7Z6N7J4Q2X8Y9V0TSK001");
-
-        JObject body = JObject.Parse(handler.RequestBody!);
-        body["transportOperation"]!.Value<string>().ShouldBe("PutFileStream");
-        body["byteLength"]!.Value<int>().ShouldBe(evidence.ObservedLength);
-        body["streamDescriptor"]!["stagingReference"]!.Value<string>().ShouldBe(evidence.StagingReference);
+        byte[] bytes = Enumerable.Repeat((byte)0xe7, length).ToArray();
+        using MemoryStream content = new(bytes);
+        using var response = await client.UploadWorkspaceFileAsync(descriptor, content, "key", "correlation", "task", TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        handler.Request!.Method.ShouldBe(HttpMethod.Put);
+        handler.Request.RequestUri!.AbsolutePath.ShouldEndWith("/files/change");
+        var body = JObject.Parse(handler.RequestBody!);
+        body.Value<string>("ownerFileId").ShouldBe(descriptor.OwnerFileId);
+        body.Value<long>("expectedFileVersion").ShouldBe(4);
+        body.Value<long>("expectedLockFence").ShouldBe(6);
+        body.Value<string>("contentHashReference").ShouldBe(FileUpload.ComputeContentHashReference(bytes));
         body.Properties().Select(p => p.Name).ShouldBeSubsetOf(AllowedRequestFields);
+        if (length <= FileUpload.InlineTransportBoundaryBytes)
+        {
+            body["inlineContent"]!["contentMediaType"]!.Value<string>().ShouldBe("text/markdown");
+            Convert.FromBase64String(body["inlineContent"]!["contentBytes"]!.Value<string>()!).ShouldBe(bytes);
+            return;
+        }
+        handler.PartNames.ShouldBe(["metadata", "content"]);
+        handler.MultipartBytes.ShouldBe(bytes);
+        body["streamDescriptor"]!.Value<int>("declaredLength").ShouldBe(length);
+        ((JObject)body["streamDescriptor"]!).ContainsKey("stagingReference").ShouldBeFalse();
     }
 
     [Fact]
-    public async Task UploadStreamedFileAsyncChangeRoutesToChangeFile()
+    public async Task WorkspaceStreamUploadRejectsOverMaximumWithoutSending()
     {
-        CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(idempotentReplay: false));
-        IClient client = NewClient(handler);
-
-        FileUploadDescriptor descriptor = InlineDescriptor() with { FileOperationKind = FileMutationRequestFileOperationKind.Change };
-        FileStreamStagingEvidence evidence = new()
-        {
-            StagingReference = "staging_01HZY7Z6N7J4Q2X8Y9V0STG001",
-            ObservedContentHashReference = "hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002ABCDEF",
-            ObservedLength = FileUpload.InlineTransportBoundaryBytes + 4096,
-        };
-
-        _ = await client.UploadStreamedFileAsync(
-            descriptor, evidence, "idem_01HZY7Z6N7J4Q2X8Y9V0IDK001", "corr_01HZY7Z6N7J4Q2X8Y9V0COR001", "task_01HZY7Z6N7J4Q2X8Y9V0TSK001", TestContext.Current.CancellationToken).ConfigureAwait(true);
-
-        handler.Request!.RequestUri!.AbsolutePath.ShouldEndWith("/files/change");
+        CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(false));
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://folders.example/") };
+        using MemoryStream content = new(new byte[FileUpload.MaximumFileBytes + 1]);
+        await Should.ThrowAsync<FileContentLimitExceededException>(() => client.UploadWorkspaceFileAsync(
+            InlineDescriptor(), content, "key", "correlation", "task", TestContext.Current.CancellationToken));
+        handler.Request.ShouldBeNull();
     }
 
     [Fact]
@@ -666,8 +609,8 @@ public sealed class FileUploadConvenienceTests
         await Should.ThrowAsync<ArgumentOutOfRangeException>(() => client.UploadFileAsync(descriptor, stream, "key", "correlation", "task"));
         stream.Position.ShouldBe(0);
         Should.Throw<ArgumentOutOfRangeException>(() => client.UploadFileAsync(descriptor, new byte[] { 1 }, "key", "correlation", "task"));
-        Should.Throw<ArgumentOutOfRangeException>(() => client.UploadStreamedFileAsync(descriptor,
-            new FileStreamStagingEvidence { StagingReference = "staging", ObservedContentHashReference = "hash", ObservedLength = 300000 }, "key", "correlation", "task"));
+        using var rawClient = new HttpClient(handler);
+        await Should.ThrowAsync<ArgumentException>(() => rawClient.UploadWorkspaceFileAsync(descriptor, stream, "key", "correlation", "task"));
         Should.Throw<ArgumentOutOfRangeException>(() => FileUpload.BuildInlineFileMutation(new byte[] { 1 }, "text/plain", SamplePath(), "operation", expectedFileVersion: version, expectedLockFence: fence));
         handler.Request.ShouldBeNull();
     }
@@ -676,8 +619,6 @@ public sealed class FileUploadConvenienceTests
     public void BuildersRejectOmittedObservationRatherThanManufacturingAZeroFence()
     {
         Should.Throw<ArgumentOutOfRangeException>(() => FileUpload.BuildInlineFileMutation(new byte[] { 1 }, "text/plain", SamplePath(), "operation"));
-        Should.Throw<ArgumentOutOfRangeException>(() => FileUpload.BuildStreamedFileMutation(new FileStreamStagingEvidence
-        { StagingReference = "staging", ObservedContentHashReference = "hash", ObservedLength = 300000 }, "text/plain", SamplePath(), "operation"));
     }
 
     private static FileUploadDescriptor InlineDescriptor() => new()
@@ -707,11 +648,20 @@ public sealed class FileUploadConvenienceTests
         public HttpRequestMessage? Request { get; private set; }
 
         public string? RequestBody { get; private set; }
+        public string[] PartNames { get; private set; } = [];
+        public byte[]? MultipartBytes { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Request = request;
-            if (request.Content is not null)
+            if (request.Content is MultipartFormDataContent multipart)
+            {
+                HttpContent[] parts = multipart.ToArray();
+                PartNames = parts.Select(part => part.Headers.ContentDisposition!.Name!.Trim('"')).ToArray();
+                RequestBody = await parts[0].ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                MultipartBytes = await parts[1].ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else if (request.Content is not null)
             {
                 RequestBody = await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             }

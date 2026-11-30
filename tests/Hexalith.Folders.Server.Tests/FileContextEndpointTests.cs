@@ -264,6 +264,7 @@ public sealed class FileContextEndpointTests
     [InlineData(WorkspaceFileContextSourceStatus.Timeout, HttpStatusCode.RequestTimeout, "query_timeout")]
     [InlineData(WorkspaceFileContextSourceStatus.ResponseLimitExceeded, HttpStatusCode.RequestEntityTooLarge, "response_limit_exceeded")]
     [InlineData(WorkspaceFileContextSourceStatus.Redacted, HttpStatusCode.NotFound, "resource_unavailable")]
+    [InlineData(WorkspaceFileContextSourceStatus.NotFoundSafe, HttpStatusCode.NotFound, "resource_unavailable")]
     [InlineData(WorkspaceFileContextSourceStatus.BinaryDisallowed, HttpStatusCode.NotFound, "resource_unavailable")]
     [InlineData(WorkspaceFileContextSourceStatus.LargeFileDisallowed, HttpStatusCode.NotFound, "resource_unavailable")]
     [InlineData(WorkspaceFileContextSourceStatus.Unavailable, HttpStatusCode.ServiceUnavailable, "read_model_unavailable")]
@@ -292,7 +293,7 @@ public sealed class FileContextEndpointTests
 
         response.StatusCode.ShouldBe(expectedStatus, json);
         json.ShouldContain($"\"code\":\"{expectedCode}\"");
-        json.ShouldContain("\"visibility\":\"metadata_only\"");
+        json.ShouldContain(expectedStatus == HttpStatusCode.NotFound ? "\"visibility\":\"redacted\"" : "\"visibility\":\"metadata_only\"");
         json.ShouldNotContain("docs/secret.md", Case.Sensitive);
         json.ShouldNotContain("contentBytes", Case.Sensitive);
         source.Requests.Count.ShouldBe(1);

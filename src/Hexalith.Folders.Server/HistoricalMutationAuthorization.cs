@@ -107,7 +107,7 @@ internal static class HistoricalMutationAuthorization
                             authorization.Decision.TerminalLayer, authorization.Decision.OutcomeCode, authorization.Decision.Retryable);
                     IResult denial = context.Request.Path.Value?.Contains("/files/", StringComparison.Ordinal) == true
                         && !authorization.Decision.Retryable && authorization.Decision.OutcomeCode != LayeredAuthorizationOutcomeCodes.AuthenticationDenied
-                            ? FoldersDomainServiceEndpoints.ContentProblem("resource_unavailable", correlationId, taskId)
+                            ? FoldersDomainServiceEndpoints.ContentProblem("resource_unavailable", correlationId)
                             : FolderAuthorizationDenialMapper.ToHttpResult(authorization);
                     await denial.ExecuteAsync(context).ConfigureAwait(false);
                     return;

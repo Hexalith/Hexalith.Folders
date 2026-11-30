@@ -1,15 +1,8 @@
 namespace Hexalith.Folders.Client.Convenience;
 
-/// <summary>
-/// Server-issued evidence describing exact bytes already persisted at the authoritative content
-/// staging boundary, used to build a streamed (<c>PutFileStream</c>) file mutation.
-/// </summary>
-/// <remarks>
-/// These values must come from EventStore's authenticated content capability. A descriptor is never proof
-/// by itself: the server verifies persisted bytes, task/tenant scope, length, hash and media before admission.
-/// Use the raw-stream HTTP convenience when content has not already been ingested. None of these fields
-/// is a local path or raw content; receipt possession grants no read or mutation authority.
-/// </remarks>
+/// <summary>Legacy descriptor-only staging evidence retained for source compatibility.</summary>
+/// <remarks>Use <see cref="WorkspaceFileStreamUploadExtensions.UploadWorkspaceFileAsync"/> with the actual content stream.</remarks>
+[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 public sealed record FileStreamStagingEvidence
 {
     /// <summary>

@@ -79,6 +79,45 @@ public sealed class OperationalStatusFoldTests
     }
 
     [Fact]
+    public void CompactedOperationalStateFoldsLaterBoundMutationsWithoutRetainingContentLedgers()
+    {
+        var prefix = FolderLifecycleReplayFixture.ChangesStagedLifecycleForTenant("tenant-a").ToArray();
+        var staged = (WorkspaceFileMutationAccepted)prefix[^1];
+        string body = "content_" + new string('a', 64);
+        var binding = new WorkspaceContentBinding(staged.ManagedTenantId, staged.FolderId, staged.WorkspaceId, staged.TaskId,
+            staged.IdempotencyKey, staged.OperationId, "opaque-file-a", 1, prefix.Length - 1, 1,
+            body, staged.ContentHashReference, staged.ByteLength, staged.MediaType, "1.1.0", "policy-digest",
+            staged.FileOperationKind, staged.PathMetadataDigest, true);
+        prefix[^1] = staged with { ContentBinding = binding, OwnerFileId = binding.FileId };
+        var change = staged with
+        {
+            OperationId = "operation-b",
+            FileOperationKind = "change",
+            IdempotencyKey = "idempotency-file-b",
+            OwnerFileId = binding.FileId,
+            ContentBinding = binding with
+            {
+                CommandId = "idempotency-file-b",
+                OperationId = "operation-b",
+                FileOperationKind = "change",
+                Version = 2,
+                ExpectedVersion = prefix.Length,
+            },
+        };
+        var sources = OperationalStatusTestData.Sources([..prefix, change]);
+        var initial = OperationalStatusFold.Apply("tenant-a", "folder-a", null, sources[..^1]);
+        var checkpoint = OperationalStatusCompaction.Compact(initial.Checkpoint);
+        var next = OperationalStatusFold.Apply("tenant-a", "folder-a", checkpoint, [sources[^1]]);
+        next.Checkpoint.State.ContentPublications.ShouldBeEmpty();
+        next.Checkpoint.State.CommittedContentReferences.ShouldBeEmpty();
+        next.Checkpoint.State.ContentErasureGrants.ShouldBeEmpty();
+        string serialized = JsonSerializer.Serialize(next.Checkpoint.State);
+        serialized.ShouldNotContain(body);
+        serialized.ShouldNotContain(change.IdempotencyKey);
+        next.Workspaces[staged.WorkspaceId].Workspace.CurrentState.ShouldBe("changes_staged");
+    }
+
+    [Fact]
     public void CleanExplicitReleaseClosesTaskAndDeniesNewWorkAfterEquivalentReplay()
     {
         FolderStreamName stream = FolderStreamName.Create("tenant-a", "folder-a");
@@ -91,7 +130,10 @@ public sealed class OperationalStatusFoldTests
         state.TaskClosures.Values.ShouldHaveSingleItem().TerminalState.ShouldBe("ready");
         FolderAggregate.Handle(state, command).Code.ShouldBe(FolderResultCode.IdempotentReplay);
         FolderAggregate.Handle(state, FolderCommandFactory.LockWorkspace(idempotencyKey: "new-work")).Code.ShouldBe(FolderResultCode.StateTransitionInvalid);
-        FolderAggregate.Handle(state, FolderCommandFactory.LockWorkspace(taskId: "new-task", idempotencyKey: "new-task-work")).Code.ShouldBe(FolderResultCode.Accepted);
+        var reacquired = FolderAggregate.Handle(state, FolderCommandFactory.LockWorkspace(taskId: "new-task", idempotencyKey: "new-task-work"));
+        reacquired.Code.ShouldBe(FolderResultCode.Accepted);
+        var nextLock = reacquired.Events.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceLockAcquired>();
+        nextLock.LockFence.ShouldBe(state.WorkspaceLockFence + 1);
         var result = OperationalStatusFold.Apply("tenant-a", "folder-a", null,
             OperationalStatusTestData.Sources([.. history, .. release.Events]));
         result.Tasks["task-a"].TerminalState.ShouldBe("ready");

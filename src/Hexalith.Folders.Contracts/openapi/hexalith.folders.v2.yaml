@@ -6631,7 +6631,116 @@ paths:
         '404':
           $ref: '#/components/responses/SafeDenial404'
         '409':
-          $ref: '#/components/responses/IdempotencyConflict'
+          description: Current workspace concurrency or lock ownership conflict, or an idempotency conflict or expiry.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                concurrencyConflict:
+                  value:
+                    type: about:blank
+                    title: Concurrency conflict
+                    status: 409
+                    category: concurrency_conflict
+                    code: concurrency_conflict
+                    message: The file mutation conflicts with current workspace evidence.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                lockNotOwned:
+                  value:
+                    type: about:blank
+                    title: Workspace lock not owned
+                    status: 409
+                    category: lock_not_owned
+                    code: lock_not_owned
+                    message: The task does not own the workspace lock.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                idempotencyConflict:
+                  value:
+                    type: about:blank
+                    title: Idempotency conflict
+                    status: 409
+                    category: idempotency_conflict
+                    code: idempotency_conflict
+                    message: The supplied idempotency key was previously seen with a non-equivalent payload.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                idempotencyKeyExpired:
+                  value:
+                    type: about:blank
+                    title: Idempotency key expired
+                    status: 409
+                    category: idempotency_key_expired
+                    code: idempotency_key_expired
+                    message: The supplied idempotency key is no longer reusable. Refresh state, then submit with a new key.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: refresh_state_then_submit_with_new_key
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_1:
+                  value:
+                    type: about:blank
+                    title: Concurrency conflict
+                    status: 409
+                    category: concurrency_conflict
+                    code: concurrency_conflict
+                    message: The file mutation conflicts with current workspace evidence.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_2:
+                  value:
+                    type: about:blank
+                    title: Idempotency conflict
+                    status: 409
+                    category: idempotency_conflict
+                    code: idempotency_conflict
+                    message: The supplied idempotency key was previously seen with a non-equivalent payload.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_3:
+                  value:
+                    type: about:blank
+                    title: Idempotency key expired
+                    status: 409
+                    category: idempotency_key_expired
+                    code: idempotency_key_expired
+                    message: The supplied idempotency key is no longer reusable. Refresh state, then submit with a new key.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: refresh_state_then_submit_with_new_key
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_4:
+                  value:
+                    type: about:blank
+                    title: Workspace lock not owned
+                    status: 409
+                    category: lock_not_owned
+                    code: lock_not_owned
+                    message: The task does not own the workspace lock.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
         '410':
           $ref: '#/components/responses/WorkspaceLockExpired'
         '413':
@@ -6671,8 +6780,7 @@ paths:
                     details:
                       visibility: metadata_only
         '422':
-          description: Workspace transition failure preserving the legacy outcome while adding the exact absolute per-file limit outcome, evaluated before inline
-            transport routing.
+          description: Workspace transition rejection, an absolute per-file size violation, or an unsupported confidential operation.
           content:
             application/problem+json:
               schema:
@@ -6704,6 +6812,19 @@ paths:
                     clientAction: revise_request
                     details:
                       visibility: metadata_only
+                confidentialOperationNotDurable:
+                  value:
+                    type: about:blank
+                    title: Confidential operation cannot be persisted
+                    status: 422
+                    category: validation_error
+                    code: confidential_operation_not_durable
+                    message: This confidential operation cannot be performed durably.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: correct_input
+                    details:
+                      visibility: metadata_only
                 candidateRuntime422_1:
                   value:
                     type: about:blank
@@ -6728,6 +6849,19 @@ paths:
                     correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0WST422
                     retryable: false
                     clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                candidateRuntime422_3:
+                  value:
+                    type: about:blank
+                    title: Confidential operation cannot be persisted
+                    status: 422
+                    category: validation_error
+                    code: confidential_operation_not_durable
+                    message: This confidential operation cannot be performed durably.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: correct_input
                     details:
                       visibility: metadata_only
         '423':
@@ -6872,6 +7006,8 @@ paths:
         queryBehavior: rejected-if-present
       x-hexalith-idempotency-equivalence:
       - content_hash_reference
+      - expected_file_version
+      - expected_lock_fence
       - file_operation_kind
       - operation_id
       - path_metadata
@@ -7020,6 +7156,13 @@ paths:
         detailKeys:
         - visibility
       - status: 409
+        category: concurrency_conflict
+        code: concurrency_conflict
+        retryable: false
+        clientAction: revise_request
+        detailKeys:
+        - visibility
+      - status: 409
         category: idempotency_conflict
         code: idempotency_conflict
         retryable: false
@@ -7031,6 +7174,13 @@ paths:
         code: idempotency_key_expired
         retryable: false
         clientAction: refresh_state_then_submit_with_new_key
+        detailKeys:
+        - visibility
+      - status: 409
+        category: lock_not_owned
+        code: lock_not_owned
+        retryable: false
+        clientAction: revise_request
         detailKeys:
         - visibility
       - status: 410
@@ -7067,6 +7217,13 @@ paths:
         code: state_transition_invalid
         retryable: false
         clientAction: revise_request
+        detailKeys:
+        - visibility
+      - status: 422
+        category: validation_error
+        code: confidential_operation_not_durable
+        retryable: false
+        clientAction: correct_input
         detailKeys:
         - visibility
       - status: 423
@@ -7228,7 +7385,116 @@ paths:
         '404':
           $ref: '#/components/responses/SafeDenial404'
         '409':
-          $ref: '#/components/responses/IdempotencyConflict'
+          description: Current workspace concurrency or lock ownership conflict, or an idempotency conflict or expiry.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                concurrencyConflict:
+                  value:
+                    type: about:blank
+                    title: Concurrency conflict
+                    status: 409
+                    category: concurrency_conflict
+                    code: concurrency_conflict
+                    message: The file mutation conflicts with current workspace evidence.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                lockNotOwned:
+                  value:
+                    type: about:blank
+                    title: Workspace lock not owned
+                    status: 409
+                    category: lock_not_owned
+                    code: lock_not_owned
+                    message: The task does not own the workspace lock.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                idempotencyConflict:
+                  value:
+                    type: about:blank
+                    title: Idempotency conflict
+                    status: 409
+                    category: idempotency_conflict
+                    code: idempotency_conflict
+                    message: The supplied idempotency key was previously seen with a non-equivalent payload.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                idempotencyKeyExpired:
+                  value:
+                    type: about:blank
+                    title: Idempotency key expired
+                    status: 409
+                    category: idempotency_key_expired
+                    code: idempotency_key_expired
+                    message: The supplied idempotency key is no longer reusable. Refresh state, then submit with a new key.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: refresh_state_then_submit_with_new_key
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_1:
+                  value:
+                    type: about:blank
+                    title: Concurrency conflict
+                    status: 409
+                    category: concurrency_conflict
+                    code: concurrency_conflict
+                    message: The file mutation conflicts with current workspace evidence.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_2:
+                  value:
+                    type: about:blank
+                    title: Idempotency conflict
+                    status: 409
+                    category: idempotency_conflict
+                    code: idempotency_conflict
+                    message: The supplied idempotency key was previously seen with a non-equivalent payload.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_3:
+                  value:
+                    type: about:blank
+                    title: Idempotency key expired
+                    status: 409
+                    category: idempotency_key_expired
+                    code: idempotency_key_expired
+                    message: The supplied idempotency key is no longer reusable. Refresh state, then submit with a new key.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: refresh_state_then_submit_with_new_key
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_4:
+                  value:
+                    type: about:blank
+                    title: Workspace lock not owned
+                    status: 409
+                    category: lock_not_owned
+                    code: lock_not_owned
+                    message: The task does not own the workspace lock.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
         '410':
           $ref: '#/components/responses/WorkspaceLockExpired'
         '413':
@@ -7268,8 +7534,7 @@ paths:
                     details:
                       visibility: metadata_only
         '422':
-          description: Workspace transition failure preserving the legacy outcome while adding the exact absolute per-file limit outcome, evaluated before inline
-            transport routing.
+          description: Workspace transition rejection, an absolute per-file size violation, or an unsupported confidential operation.
           content:
             application/problem+json:
               schema:
@@ -7301,6 +7566,19 @@ paths:
                     clientAction: revise_request
                     details:
                       visibility: metadata_only
+                confidentialOperationNotDurable:
+                  value:
+                    type: about:blank
+                    title: Confidential operation cannot be persisted
+                    status: 422
+                    category: validation_error
+                    code: confidential_operation_not_durable
+                    message: This confidential operation cannot be performed durably.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: correct_input
+                    details:
+                      visibility: metadata_only
                 candidateRuntime422_1:
                   value:
                     type: about:blank
@@ -7325,6 +7603,19 @@ paths:
                     correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0WST422
                     retryable: false
                     clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                candidateRuntime422_3:
+                  value:
+                    type: about:blank
+                    title: Confidential operation cannot be persisted
+                    status: 422
+                    category: validation_error
+                    code: confidential_operation_not_durable
+                    message: This confidential operation cannot be performed durably.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: correct_input
                     details:
                       visibility: metadata_only
         '423':
@@ -7469,8 +7760,11 @@ paths:
         queryBehavior: rejected-if-present
       x-hexalith-idempotency-equivalence:
       - content_hash_reference
+      - expected_file_version
+      - expected_lock_fence
       - file_operation_kind
       - operation_id
+      - owner_file_id
       - path_metadata
       - path_policy_class
       - task_id
@@ -7617,6 +7911,13 @@ paths:
         detailKeys:
         - visibility
       - status: 409
+        category: concurrency_conflict
+        code: concurrency_conflict
+        retryable: false
+        clientAction: revise_request
+        detailKeys:
+        - visibility
+      - status: 409
         category: idempotency_conflict
         code: idempotency_conflict
         retryable: false
@@ -7628,6 +7929,13 @@ paths:
         code: idempotency_key_expired
         retryable: false
         clientAction: refresh_state_then_submit_with_new_key
+        detailKeys:
+        - visibility
+      - status: 409
+        category: lock_not_owned
+        code: lock_not_owned
+        retryable: false
+        clientAction: revise_request
         detailKeys:
         - visibility
       - status: 410
@@ -7664,6 +7972,13 @@ paths:
         code: state_transition_invalid
         retryable: false
         clientAction: revise_request
+        detailKeys:
+        - visibility
+      - status: 422
+        category: validation_error
+        code: confidential_operation_not_durable
+        retryable: false
+        clientAction: correct_input
         detailKeys:
         - visibility
       - status: 423
@@ -7799,18 +8114,126 @@ paths:
         '404':
           $ref: '#/components/responses/SafeDenial404'
         '409':
-          $ref: '#/components/responses/IdempotencyConflict'
-        '410':
-          $ref: '#/components/responses/WorkspaceLockExpired'
-        '422':
-          description: "C6 state transition is invalid and leaves the state unchanged. Authorization-first contract \u2014 this response is only reachable after authentication\
-            \ and authorization succeed."
+          description: Current workspace concurrency or lock ownership conflict, or an idempotency conflict or expiry.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               examples:
-                synthetic:
+                concurrencyConflict:
+                  value:
+                    type: about:blank
+                    title: Concurrency conflict
+                    status: 409
+                    category: concurrency_conflict
+                    code: concurrency_conflict
+                    message: The file mutation conflicts with current workspace evidence.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                lockNotOwned:
+                  value:
+                    type: about:blank
+                    title: Workspace lock not owned
+                    status: 409
+                    category: lock_not_owned
+                    code: lock_not_owned
+                    message: The task does not own the workspace lock.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                idempotencyConflict:
+                  value:
+                    type: about:blank
+                    title: Idempotency conflict
+                    status: 409
+                    category: idempotency_conflict
+                    code: idempotency_conflict
+                    message: The supplied idempotency key was previously seen with a non-equivalent payload.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                idempotencyKeyExpired:
+                  value:
+                    type: about:blank
+                    title: Idempotency key expired
+                    status: 409
+                    category: idempotency_key_expired
+                    code: idempotency_key_expired
+                    message: The supplied idempotency key is no longer reusable. Refresh state, then submit with a new key.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: refresh_state_then_submit_with_new_key
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_1:
+                  value:
+                    type: about:blank
+                    title: Concurrency conflict
+                    status: 409
+                    category: concurrency_conflict
+                    code: concurrency_conflict
+                    message: The file mutation conflicts with current workspace evidence.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_2:
+                  value:
+                    type: about:blank
+                    title: Idempotency conflict
+                    status: 409
+                    category: idempotency_conflict
+                    code: idempotency_conflict
+                    message: The supplied idempotency key was previously seen with a non-equivalent payload.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_3:
+                  value:
+                    type: about:blank
+                    title: Idempotency key expired
+                    status: 409
+                    category: idempotency_key_expired
+                    code: idempotency_key_expired
+                    message: The supplied idempotency key is no longer reusable. Refresh state, then submit with a new key.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: refresh_state_then_submit_with_new_key
+                    details:
+                      visibility: metadata_only
+                candidateRuntime409_4:
+                  value:
+                    type: about:blank
+                    title: Workspace lock not owned
+                    status: 409
+                    category: lock_not_owned
+                    code: lock_not_owned
+                    message: The task does not own the workspace lock.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: revise_request
+                    details:
+                      visibility: metadata_only
+        '410':
+          $ref: '#/components/responses/WorkspaceLockExpired'
+        '422':
+          description: Workspace transition rejection or a confidential operation that cannot execute durably.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                workspaceTransitionInvalid:
                   value:
                     type: about:blank
                     title: State transition invalid
@@ -7818,13 +8241,24 @@ paths:
                     category: state_transition_invalid
                     code: state_transition_invalid
                     message: The requested state transition is invalid for the current workspace state.
-                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0WST422
                     retryable: false
                     clientAction: revise_request
                     details:
                       visibility: metadata_only
-                      currentState: locked
-                      attemptedTransition: '{"eventName":"WorkspaceLocked","fromState":"locked","toState":"locked"}'
+                confidentialOperationNotDurable:
+                  value:
+                    type: about:blank
+                    title: Confidential operation cannot be persisted
+                    status: 422
+                    category: validation_error
+                    code: confidential_operation_not_durable
+                    message: This confidential operation cannot be performed durably.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: correct_input
+                    details:
+                      visibility: metadata_only
                 candidateRuntime422_1:
                   value:
                     type: about:blank
@@ -7833,13 +8267,24 @@ paths:
                     category: state_transition_invalid
                     code: state_transition_invalid
                     message: The requested state transition is invalid for the current workspace state.
-                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0WST422
                     retryable: false
                     clientAction: revise_request
                     details:
                       visibility: metadata_only
-                      currentState: locked
-                      attemptedTransition: '{"eventName":"WorkspaceLocked","fromState":"locked","toState":"locked"}'
+                candidateRuntime422_2:
+                  value:
+                    type: about:blank
+                    title: Confidential operation cannot be persisted
+                    status: 422
+                    category: validation_error
+                    code: confidential_operation_not_durable
+                    message: This confidential operation cannot be performed durably.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: correct_input
+                    details:
+                      visibility: metadata_only
         '423':
           description: "Deterministic single-active-writer lock conflict without revealing hidden lock holder details. Authorization-first contract \u2014 this response\
             \ is only reachable after authentication and authorization succeed; unauthorized callers receive the safe-denial envelope instead."
@@ -8001,8 +8446,11 @@ paths:
         malformedBehavior: validation_error
         queryBehavior: rejected-if-present
       x-hexalith-idempotency-equivalence:
+      - expected_file_version
+      - expected_lock_fence
       - file_operation_kind
       - operation_id
+      - owner_file_id
       - path_metadata
       - path_policy_class
       - task_id
@@ -8135,6 +8583,13 @@ paths:
         detailKeys:
         - visibility
       - status: 409
+        category: concurrency_conflict
+        code: concurrency_conflict
+        retryable: false
+        clientAction: revise_request
+        detailKeys:
+        - visibility
+      - status: 409
         category: idempotency_conflict
         code: idempotency_conflict
         retryable: false
@@ -8146,6 +8601,13 @@ paths:
         code: idempotency_key_expired
         retryable: false
         clientAction: refresh_state_then_submit_with_new_key
+        detailKeys:
+        - visibility
+      - status: 409
+        category: lock_not_owned
+        code: lock_not_owned
+        retryable: false
+        clientAction: revise_request
         detailKeys:
         - visibility
       - status: 410
@@ -8169,8 +8631,13 @@ paths:
         retryable: false
         clientAction: revise_request
         detailKeys:
-        - attemptedTransition
-        - currentState
+        - visibility
+      - status: 422
+        category: validation_error
+        code: confidential_operation_not_durable
+        retryable: false
+        clientAction: correct_input
+        detailKeys:
         - visibility
       - status: 423
         category: lock_conflict
@@ -16698,8 +17165,7 @@ components:
             overBound:
               $ref: '#/components/examples/FileInlineTooLargeProblem'
     FileContentLimitExceeded422:
-      description: Workspace transition failure preserving the legacy outcome while adding the exact absolute per-file limit outcome, evaluated before inline transport
-        routing.
+      description: Workspace transition rejection, an absolute per-file size violation, or an unsupported confidential operation.
       content:
         application/problem+json:
           schema:
@@ -16709,6 +17175,8 @@ components:
               $ref: '#/components/examples/FileContentLimitExceededProblem'
             workspaceTransitionInvalid:
               $ref: '#/components/examples/FileMutationWorkspaceTransitionInvalidProblem'
+            confidentialOperationNotDurable:
+              $ref: '#/components/examples/ConfidentialFileOperationNotDurableProblem'
     ValidationFailure:
       description: Validation failure represented as RFC 9457 Problem Details plus Hexalith canonical fields.
       content:
@@ -16857,6 +17325,34 @@ components:
           examples:
             synthetic:
               $ref: '#/components/examples/ContextQueryTimeoutProblem'
+    FileMutationConflict409:
+      description: Current workspace concurrency or lock ownership conflict, or an idempotency conflict or expiry.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            concurrencyConflict:
+              $ref: '#/components/examples/FileMutationConcurrencyConflictProblem'
+            lockNotOwned:
+              $ref: '#/components/examples/FileMutationLockNotOwnedProblem'
+            idempotencyConflict:
+              $ref: '#/components/examples/IdempotencyConflictGeneric'
+            idempotencyKeyExpired:
+              $ref: '#/components/examples/IdempotencyKeyExpiredGeneric'
+    FileRemovalRejected422:
+      description: Workspace transition rejection or a confidential operation that cannot execute durably.
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/FileLegacyWorkspaceTransitionInvalidProblem'
+            - $ref: '#/components/schemas/ConfidentialFileOperationNotDurableProblem'
+          examples:
+            workspaceTransitionInvalid:
+              $ref: '#/components/examples/FileMutationWorkspaceTransitionInvalidProblem'
+            confidentialOperationNotDurable:
+              $ref: '#/components/examples/ConfidentialFileOperationNotDurableProblem'
     AuthenticationFailure401:
       description: Authentication failed before protected observation.
       content:
@@ -18706,6 +19202,45 @@ components:
         clientAction: retry
         details:
           visibility: metadata_only
+    FileMutationConcurrencyConflictProblem:
+      value:
+        type: about:blank
+        title: Concurrency conflict
+        status: 409
+        category: concurrency_conflict
+        code: concurrency_conflict
+        message: The file mutation conflicts with current workspace evidence.
+        correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+        retryable: false
+        clientAction: revise_request
+        details:
+          visibility: metadata_only
+    FileMutationLockNotOwnedProblem:
+      value:
+        type: about:blank
+        title: Workspace lock not owned
+        status: 409
+        category: lock_not_owned
+        code: lock_not_owned
+        message: The task does not own the workspace lock.
+        correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+        retryable: false
+        clientAction: revise_request
+        details:
+          visibility: metadata_only
+    ConfidentialFileOperationNotDurableProblem:
+      value:
+        type: about:blank
+        title: Confidential operation cannot be persisted
+        status: 422
+        category: validation_error
+        code: confidential_operation_not_durable
+        message: This confidential operation cannot be performed durably.
+        correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+        retryable: false
+        clientAction: correct_input
+        details:
+          visibility: metadata_only
     AuthenticationFailure:
       summary: Canonical non-disclosing authorization response emitted before protected lookup.
       value:
@@ -18836,6 +19371,7 @@ components:
           - refresh_state_then_submit_with_new_key
           - do_not_retry
           - restart_query
+          - correct_input
         details:
           type: object
           additionalProperties: false
@@ -18924,6 +19460,7 @@ components:
           - retry
           - revise_request
           - no_action
+          - correct_input
         details:
           type: object
           additionalProperties: false
@@ -19191,6 +19728,7 @@ components:
       oneOf:
       - $ref: '#/components/schemas/FileLegacyWorkspaceTransitionInvalidProblem'
       - $ref: '#/components/schemas/FileContentLimitExceededProblem'
+      - $ref: '#/components/schemas/ConfidentialFileOperationNotDurableProblem'
     FileLegacyWorkspaceTransitionInvalidProblem:
       allOf:
       - $ref: '#/components/schemas/ProblemDetails'
@@ -19208,6 +19746,7 @@ components:
               code:
                 enum:
                 - file_content_limit_exceeded
+                - confidential_operation_not_durable
     FileMutationUnavailableProblem:
       description: Disjoint exact-or-legacy mutation 503 union. Either exact category or code selects the closed OQ2 branch and cannot fall through to reconciliation-required
         handling.
@@ -22673,6 +23212,45 @@ components:
       - projection_watermark
       - retention_class
       - sensitive_metadata_tier
+    ConfidentialFileOperationNotDurableProblem:
+      allOf:
+      - $ref: '#/components/schemas/ExactFileProblem'
+      - type: object
+        properties:
+          title:
+            type: string
+            enum:
+            - Confidential operation cannot be persisted
+          status:
+            type: integer
+            enum:
+            - 422
+          category:
+            type: string
+            enum:
+            - validation_error
+          code:
+            type: string
+            enum:
+            - confidential_operation_not_durable
+          message:
+            type: string
+            enum:
+            - This confidential operation cannot be performed durably.
+          retryable:
+            type: boolean
+            const: false
+          clientAction:
+            type: string
+            enum:
+            - correct_input
+          details:
+            type: object
+            properties:
+              visibility:
+                type: string
+                enum:
+                - metadata_only
     CreateFolderUnavailableProblem:
       description: Exact operation-specific historical outcomes plus the exact authority-unavailable branch.
       type: object
@@ -33421,6 +33999,8 @@ components:
       - validation_error
       - workspace_locked
       - workspace_preparation_failed
+      - confidential_operation_not_durable
+      - lock_not_owned
 x-hexalith-pd10-candidate:
   version: 2.0.0
   lifecycle: candidate-awaiting-a6b
@@ -33467,6 +34047,7 @@ x-hexalith-closed-error-vocabulary:
   - c4_response_budget_exceeded
   - commit_failed
   - concurrency_conflict
+  - confidential_operation_not_durable
   - content_evidence_invalid
   - cursor_tampered
   - d9_inline_limit_exceeded
@@ -33484,6 +34065,7 @@ x-hexalith-closed-error-vocabulary:
   - invalid_pagination
   - invalid_sort
   - lock_expired
+  - lock_not_owned
   - projection_stale
   - projection_unavailable
   - provider_failure_known
@@ -33690,6 +34272,13 @@ x-hexalith-runtime-problem-inventory:
   detailKeys:
   - visibility
 - status: 409
+  category: concurrency_conflict
+  code: concurrency_conflict
+  retryable: false
+  clientAction: revise_request
+  detailKeys:
+  - visibility
+- status: 409
   category: dirty_workspace
   code: dirty_workspace
   retryable: false
@@ -33724,6 +34313,13 @@ x-hexalith-runtime-problem-inventory:
   clientAction: retry
   detailKeys:
   - lockStatus
+  - visibility
+- status: 409
+  category: lock_not_owned
+  code: lock_not_owned
+  retryable: false
+  clientAction: revise_request
+  detailKeys:
   - visibility
 - status: 409
   category: projection_stale
@@ -33872,6 +34468,13 @@ x-hexalith-runtime-problem-inventory:
   code: unsupported_provider_capability
   retryable: false
   clientAction: contact_operator
+  detailKeys:
+  - visibility
+- status: 422
+  category: validation_error
+  code: confidential_operation_not_durable
+  retryable: false
+  clientAction: correct_input
   detailKeys:
   - visibility
 - status: 422

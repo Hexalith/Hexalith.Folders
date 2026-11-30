@@ -25,14 +25,14 @@ public static class WorkspaceFileStreamUploadExtensions
         {
             int count = await content.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
             if (count == 0) break;
-            if (buffer.Length + count > 1048576) throw new FileContentLimitExceededException(nameof(content));
+            if (buffer.Length + count > FileUpload.MaximumFileBytes) throw new FileContentLimitExceededException(nameof(content));
             await buffer.WriteAsync(chunk.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
         }
         byte[] bytes = buffer.ToArray();
         string hash = FileUpload.ComputeContentHashReference(bytes);
         if (descriptor.ContentHashReference is not null && descriptor.ContentHashReference != hash)
             throw new ArgumentException("Declared content hash differs from actual bytes.", nameof(descriptor));
-        bool inline = bytes.Length <= 262144;
+        bool inline = bytes.Length <= FileUpload.InlineTransportBoundaryBytes;
         string kind = descriptor.FileOperationKind switch
         {
             FileMutationRequestFileOperationKind.Add => "add",
@@ -57,15 +57,11 @@ public static class WorkspaceFileStreamUploadExtensions
             ownerFileId = descriptor.OwnerFileId,
             expectedLockFence = descriptor.ExpectedLockFence,
             expectedFileVersion = descriptor.ExpectedFileVersion,
-            inlineContent = inline ? new { mediaType = descriptor.MediaType, contentBytes = Convert.ToBase64String(bytes) } : null,
+            inlineContent = inline ? new { mediaType = descriptor.MediaType, contentBytes = Convert.ToBase64String(bytes), contentMediaType = descriptor.ContentMediaType } : null,
             streamDescriptor = inline ? null : new
             {
                 mediaType = descriptor.MediaType,
                 declaredLength = bytes.Length,
-                observedLength = bytes.Length,
-                observedContentHashReference = hash,
-                stagingReference = "request_body_stream",
-                uploadMode = "request_body_stream"
             },
         };
         using var request = new HttpRequestMessage(kind == "add" ? HttpMethod.Post : HttpMethod.Put,

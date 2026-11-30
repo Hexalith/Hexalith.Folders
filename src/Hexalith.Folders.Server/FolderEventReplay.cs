@@ -70,7 +70,8 @@ public sealed class FolderEventReplay(EventPayloadEvolutionRegistry evolution)
     }
 
     /// <summary>Folds the command's actor-owned folder stream without querying another store.</summary>
-    internal FolderState FoldFolder(object? currentState, string tenantId, string aggregateId)
+    internal FolderState FoldFolder(object? currentState, string tenantId, string aggregateId,
+        Action<FolderState, FolderState>? observe = null)
     {
         DomainServiceCurrentState? source = ReadCurrentState(currentState);
         FolderState state = ReadFolderSnapshot(source?.SnapshotState, tenantId, aggregateId);
@@ -98,7 +99,7 @@ public sealed class FolderEventReplay(EventPayloadEvolutionRegistry evolution)
         }
 
         RequireSequence(source?.CurrentSequence ?? 0, sequence);
-        return state.Apply(events, FolderStreamName.Create(tenantId, aggregateId));
+        return FolderStateApply.ApplyBatch(state, events, FolderStreamName.Create(tenantId, aggregateId), observe);
     }
 
     /// <summary>Folds the command's actor-owned organization binding stream.</summary>

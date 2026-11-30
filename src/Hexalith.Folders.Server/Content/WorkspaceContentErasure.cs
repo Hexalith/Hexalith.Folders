@@ -25,34 +25,48 @@ internal static class WorkspaceContentErasure
                 && state.FileIdentities.TryGetValue(binding.FileId, out var file) && file.Active
                 && state.ContentPublications.Values.Where(value => value.FileId == binding.FileId).Max(value => value.Version) == binding.Version);
 
+    /// <summary>Detects transitions that break a receipt's continuous eligibility, including work that resumes and closes between reads.</summary>
+    internal static bool DispositionChanged(FolderState before, FolderState after, ContentScope scope, ContentReceipt receipt)
+        => before.WorkspaceLockFence != after.WorkspaceLockFence
+            || HasActiveTask(before) != HasActiveTask(after)
+            || receipt.TaskId is { } task && before.IsTaskClosed(scope.WorkspaceId, task) != after.IsTaskClosed(scope.WorkspaceId, task)
+            || (!ReferenceEquals(before.ContentPublications, after.ContentPublications)
+                || !ReferenceEquals(before.FileIdentities, after.FileIdentities)
+                || !ReferenceEquals(before.CommittedContentReferences, after.CommittedContentReferences))
+                && HasLiveReference(before, receipt.Id) != HasLiveReference(after, receipt.Id);
 
-    internal static bool HasCurrentGrant(WorkspaceContentState current, ContentScope scope, ContentReceipt receipt, long generation)
-        => generation is >= 0 and < long.MaxValue && current.Head == generation + 1
-            && current.State.ContentErasureGrants.GetValueOrDefault(receipt.Id, -1) == generation
-            && !HasActiveTask(current.State) && !HasLiveReference(current.State, receipt.Id)
+    /// <summary>Rechecks the receipt's current eligibility against the epoch observed by the SDK.</summary>
+    internal static bool IsEligible(WorkspaceContentState current, ContentScope scope, ContentReceipt receipt, long generation)
+        => current.DispositionGeneration == generation && !HasActiveTask(current.State) && !HasLiveReference(current.State, receipt.Id)
             && (receipt.TaskId is null || current.State.IsTaskClosed(scope.WorkspaceId, receipt.TaskId));
 
     internal static async Task<bool> AuthorizeAsync(IEventStoreGatewayClient gateway, WorkspaceContentStateReader source,
         ContentScope scope, ContentReceipt receipt, long generation, HttpContext? http, CancellationToken token)
     {
-        var current = await source.ReadAsync(scope, token).ConfigureAwait(false);
-        if (current.State.ContentErasureGrants.TryGetValue(receipt.Id, out long existing) && existing == generation)
-            return HasCurrentGrant(current, scope, receipt, generation);
-        if (current.ActorOwned || http is null || current.Head != generation) return false;
+        var current = await source.ReadAsync(scope, token, receipt).ConfigureAwait(false);
+        if (http is null || !IsEligible(current, scope, receipt, generation)) return false;
+        // Older source grants permanently prevent references. If the SDK needs to retry its
+        // revocable claim, submit a fresh source proof at the current head.
+        long expectedHead = current.Head;
         http.Items["Folders:ContentRetentionAuthorized"] = true;
-        string id = "erase-" + receipt.Id.Replace('_', '-') + "-" + generation.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        await gateway.SubmitCommandAsync(new(id, scope.TenantId, "folders", scope.AggregateId,
+        string id = "erase-" + receipt.Id.Replace('_', '-') + "-" + expectedHead.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string correlation = http.Items[WorkspaceContentRetentionEndpoints.CorrelationItem] as string
+            ?? throw new ContentUnavailableException();
+        var submitted = await gateway.SubmitCommandAsync(new(id, scope.TenantId, "folders", scope.AggregateId,
             FoldersServerModule.AuthorizeContentErasureCommandType,
-            JsonSerializer.SerializeToElement(new WorkspaceContentErasureRequest(scope.WorkspaceId, receipt.Id, receipt.TaskId, generation), JsonSerializerOptions.Web),
-            CorrelationId: id, Extensions: new Dictionary<string, string> { ["taskId"] = id }, IdempotencyKey: id), token).ConfigureAwait(false);
+            JsonSerializer.SerializeToElement(new WorkspaceContentErasureRequest(scope.WorkspaceId, receipt.Id, receipt.TaskId, expectedHead), JsonSerializerOptions.Web),
+            CorrelationId: correlation, Extensions: new Dictionary<string, string> { ["taskId"] = id }, IdempotencyKey: id), token).ConfigureAwait(false);
+        string commandId = submitted.MessageId ?? id;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token); timeout.CancelAfter(TimeSpan.FromSeconds(10));
         while (true)
         {
-            current = await source.ReadAsync(scope, timeout.Token).ConfigureAwait(false);
-            if (current.State.ContentErasureGrants.TryGetValue(receipt.Id, out existing) && existing == generation)
-                return HasCurrentGrant(current, scope, receipt, generation);
-            var status = await gateway.GetCommandStatusAsync(id, timeout.Token).ConfigureAwait(false);
-            if (status?.IsRejected == true) return false;
+            current = await source.ReadAsync(scope, timeout.Token, receipt).ConfigureAwait(false);
+            if (!IsEligible(current, scope, receipt, generation)) return false;
+            if (current.State.ContentErasureGrants.TryGetValue(receipt.Id, out long existing) && existing == expectedHead)
+                return true;
+            var status = await gateway.GetCommandStatusAsync(commandId, timeout.Token).ConfigureAwait(false);
+            if (WorkspaceContentAuthority.IsTerminalNonAcceptance(status, scope, commandId))
+                throw new ContentUnavailableException();
             await Task.Delay(100, timeout.Token).ConfigureAwait(false);
         }
     }

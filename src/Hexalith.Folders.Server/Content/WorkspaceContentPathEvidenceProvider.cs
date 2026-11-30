@@ -20,9 +20,10 @@ internal sealed class WorkspaceContentPathEvidenceProvider(IAuthoritativeContent
                 return new(WorkspacePathPolicyEvidenceDecision.SymlinkEscape);
             if (policy.ProtectionMode != "non_confidential") return new(WorkspacePathPolicyEvidenceDecision.Unavailable);
             var sensitivity = await sensitivities.ClassifyAsync(path, cancellationToken).ConfigureAwait(false);
-            if (sensitivity.Decision == WorkspaceFileSensitivityDecision.Redacted) return new(WorkspacePathPolicyEvidenceDecision.SymlinkEscape);
-            if (sensitivity.Decision != WorkspaceFileSensitivityDecision.Allowed || !policies.IsCurrent(policy))
+            if (!policies.IsCurrent(policy) || sensitivity.Decision == WorkspaceFileSensitivityDecision.Unavailable)
                 return new(WorkspacePathPolicyEvidenceDecision.Unavailable);
+            if (sensitivity.Decision != WorkspaceFileSensitivityDecision.Allowed)
+                return new(WorkspacePathPolicyEvidenceDecision.SymlinkEscape);
             var bindings = await store.ListAsync(http.HttpContext!.User,
                 new(request.ManagedTenantId, "folders", request.FolderId, request.WorkspaceId), cancellationToken).ConfigureAwait(false);
             foreach (var binding in bindings)
@@ -32,12 +33,12 @@ internal sealed class WorkspaceContentPathEvidenceProvider(IAuthoritativeContent
                 for (int index = 0; index < Math.Min(requested.Length, existing.Length); index++)
                 {
                     if (!requested[index].Equals(existing[index], StringComparison.OrdinalIgnoreCase)) break;
-                    if (requested[index] != existing[index]) return new(WorkspacePathPolicyEvidenceDecision.SymlinkEscape);
+                    if (requested[index] != existing[index]) return new(WorkspacePathPolicyEvidenceDecision.CaseCollision);
                 }
                 // This namespace admits regular files only; it has no links, mounts, reparse entries or filesystem aliases.
                 if (path.NormalizedPath.StartsWith(other.NormalizedPath + "/", StringComparison.OrdinalIgnoreCase)
                     || other.NormalizedPath.StartsWith(path.NormalizedPath + "/", StringComparison.OrdinalIgnoreCase))
-                    return new(WorkspacePathPolicyEvidenceDecision.SymlinkEscape);
+                    return new(WorkspacePathPolicyEvidenceDecision.CaseCollision);
             }
             return policies.IsCurrent(policy)
                 ? new(WorkspacePathPolicyEvidenceDecision.NoEscape) { PolicyVersion = policy.Version, PolicyDigest = policy.Digest }

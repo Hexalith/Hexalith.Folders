@@ -5184,7 +5184,7 @@ namespace Hexalith.Folders.Client.Generated
                             {
                                 throw new HexalithFoldersApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new HexalithFoldersApiException<ProblemDetails>("Same idempotency key with non-equivalent tenant-scoped payload semantics. Distinct from `idempotency_key_expired`.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new HexalithFoldersApiException<ProblemDetails>("Current workspace concurrency or lock ownership conflict, or an idempotency conflict or expiry.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         if (status_ == 410)
@@ -5214,7 +5214,7 @@ namespace Hexalith.Folders.Client.Generated
                             {
                                 throw new HexalithFoldersApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new HexalithFoldersApiException<ProblemDetails>("Workspace transition failure preserving the legacy outcome while adding the exact absolute per-file limit outcome, evaluated before inline transport routing.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new HexalithFoldersApiException<ProblemDetails>("Workspace transition rejection, an absolute per-file size violation, or an unsupported confidential operation.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         if (status_ == 423)
@@ -5422,7 +5422,7 @@ namespace Hexalith.Folders.Client.Generated
                             {
                                 throw new HexalithFoldersApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new HexalithFoldersApiException<ProblemDetails>("Same idempotency key with non-equivalent tenant-scoped payload semantics. Distinct from `idempotency_key_expired`.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new HexalithFoldersApiException<ProblemDetails>("Current workspace concurrency or lock ownership conflict, or an idempotency conflict or expiry.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         if (status_ == 410)
@@ -5452,7 +5452,7 @@ namespace Hexalith.Folders.Client.Generated
                             {
                                 throw new HexalithFoldersApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new HexalithFoldersApiException<ProblemDetails>("Workspace transition failure preserving the legacy outcome while adding the exact absolute per-file limit outcome, evaluated before inline transport routing.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new HexalithFoldersApiException<ProblemDetails>("Workspace transition rejection, an absolute per-file size violation, or an unsupported confidential operation.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         if (status_ == 423)
@@ -5660,7 +5660,7 @@ namespace Hexalith.Folders.Client.Generated
                             {
                                 throw new HexalithFoldersApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new HexalithFoldersApiException<ProblemDetails>("Same idempotency key with non-equivalent tenant-scoped payload semantics. Distinct from `idempotency_key_expired`.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new HexalithFoldersApiException<ProblemDetails>("Current workspace concurrency or lock ownership conflict, or an idempotency conflict or expiry.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         if (status_ == 410)
@@ -5690,7 +5690,7 @@ namespace Hexalith.Folders.Client.Generated
                             {
                                 throw new HexalithFoldersApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new HexalithFoldersApiException<ProblemDetails>("C6 state transition is invalid and leaves the state unchanged. Authorization-first contract \u2014 this response is only reachable after authentication and authorization succeed.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new HexalithFoldersApiException<ProblemDetails>("Workspace transition rejection or a confidential operation that cannot execute durably.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         if (status_ == 423)
@@ -11452,7 +11452,7 @@ namespace Hexalith.Folders.Client.Generated
         /// <summary>
         /// Monotonic source lock acquisition fence for file mutation admission.
         /// </summary>
-        [Newtonsoft.Json.JsonProperty("lockFence", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("lockFence", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore, DefaultValueHandling = Newtonsoft.Json.DefaultValueHandling.Ignore)]
         public long LockFence { get; set; }
 
         [Newtonsoft.Json.JsonProperty("lockId", Required = Newtonsoft.Json.Required.Always)]
@@ -13868,6 +13868,42 @@ namespace Hexalith.Folders.Client.Generated
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     [Newtonsoft.Json.JsonConverter(typeof(Hexalith.Folders.Client.Serialization.Oq2WireObjectConverter))]
+    public partial class ConfidentialFileOperationNotDurableProblem : ExactFileProblem
+    {
+
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public ConfidentialFileOperationNotDurableProblemTitle Title { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
+        public ConfidentialFileOperationNotDurableProblemStatus Status { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("category", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public ConfidentialFileOperationNotDurableProblemCategory Category { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("code", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public ConfidentialFileOperationNotDurableProblemCode Code { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("message", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public ConfidentialFileOperationNotDurableProblemMessage Message { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("retryable", Required = Newtonsoft.Json.Required.Always)]
+        public bool Retryable { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("clientAction", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public ConfidentialFileOperationNotDurableProblemClientAction ClientAction { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
+        public Details9 Details { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    [Newtonsoft.Json.JsonConverter(typeof(Hexalith.Folders.Client.Serialization.Oq2WireObjectConverter))]
     public partial class CreateFolderUnavailableProblem
     {
 
@@ -13905,7 +13941,7 @@ namespace Hexalith.Folders.Client.Generated
         public CreateFolderUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details9 Details { get; set; } = new Details9();
+        public Details10 Details { get; set; } = new Details10();
 
     }
 
@@ -13948,7 +13984,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetFolderLifecycleStatusUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details10 Details { get; set; } = new Details10();
+        public Details11 Details { get; set; } = new Details11();
 
     }
 
@@ -13991,7 +14027,7 @@ namespace Hexalith.Folders.Client.Generated
         public ArchiveFolderUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details11 Details { get; set; } = new Details11();
+        public Details12 Details { get; set; } = new Details12();
 
     }
 
@@ -14034,7 +14070,7 @@ namespace Hexalith.Folders.Client.Generated
         public ListFolderAclEntriesUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details12 Details { get; set; } = new Details12();
+        public Details13 Details { get; set; } = new Details13();
 
     }
 
@@ -14077,7 +14113,7 @@ namespace Hexalith.Folders.Client.Generated
         public UpdateFolderAclEntryUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details13 Details { get; set; } = new Details13();
+        public Details14 Details { get; set; } = new Details14();
 
     }
 
@@ -14120,7 +14156,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetEffectivePermissionsUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details14 Details { get; set; } = new Details14();
+        public Details15 Details { get; set; } = new Details15();
 
     }
 
@@ -14163,7 +14199,7 @@ namespace Hexalith.Folders.Client.Generated
         public ConfigureProviderBindingUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details15 Details { get; set; } = new Details15();
+        public Details16 Details { get; set; } = new Details16();
 
     }
 
@@ -14206,7 +14242,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetProviderBindingUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details16 Details { get; set; } = new Details16();
+        public Details17 Details { get; set; } = new Details17();
 
     }
 
@@ -14249,7 +14285,7 @@ namespace Hexalith.Folders.Client.Generated
         public ValidateProviderReadinessUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details17 Details { get; set; } = new Details17();
+        public Details18 Details { get; set; } = new Details18();
 
     }
 
@@ -14292,7 +14328,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetProviderSupportEvidenceUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details18 Details { get; set; } = new Details18();
+        public Details19 Details { get; set; } = new Details19();
 
     }
 
@@ -14335,7 +14371,7 @@ namespace Hexalith.Folders.Client.Generated
         public CreateRepositoryBackedFolderUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details19 Details { get; set; } = new Details19();
+        public Details20 Details { get; set; } = new Details20();
 
     }
 
@@ -14378,7 +14414,7 @@ namespace Hexalith.Folders.Client.Generated
         public BindRepositoryUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details20 Details { get; set; } = new Details20();
+        public Details21 Details { get; set; } = new Details21();
 
     }
 
@@ -14421,7 +14457,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetRepositoryBindingUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details21 Details { get; set; } = new Details21();
+        public Details22 Details { get; set; } = new Details22();
 
     }
 
@@ -14464,7 +14500,7 @@ namespace Hexalith.Folders.Client.Generated
         public ConfigureBranchRefPolicyUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details22 Details { get; set; } = new Details22();
+        public Details23 Details { get; set; } = new Details23();
 
     }
 
@@ -14507,7 +14543,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetBranchRefPolicyUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details23 Details { get; set; } = new Details23();
+        public Details24 Details { get; set; } = new Details24();
 
     }
 
@@ -14550,7 +14586,7 @@ namespace Hexalith.Folders.Client.Generated
         public PrepareWorkspaceUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details24 Details { get; set; } = new Details24();
+        public Details25 Details { get; set; } = new Details25();
 
     }
 
@@ -14593,7 +14629,7 @@ namespace Hexalith.Folders.Client.Generated
         public LockWorkspaceUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details25 Details { get; set; } = new Details25();
+        public Details26 Details { get; set; } = new Details26();
 
     }
 
@@ -14636,7 +14672,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetWorkspaceLockUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details26 Details { get; set; } = new Details26();
+        public Details27 Details { get; set; } = new Details27();
 
     }
 
@@ -14679,7 +14715,7 @@ namespace Hexalith.Folders.Client.Generated
         public ReleaseWorkspaceLockUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details27 Details { get; set; } = new Details27();
+        public Details28 Details { get; set; } = new Details28();
 
     }
 
@@ -14722,7 +14758,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetWorkspaceRetryEligibilityUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details28 Details { get; set; } = new Details28();
+        public Details29 Details { get; set; } = new Details29();
 
     }
 
@@ -14765,7 +14801,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetWorkspaceTransitionEvidenceUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details29 Details { get; set; } = new Details29();
+        public Details30 Details { get; set; } = new Details30();
 
     }
 
@@ -14808,7 +14844,7 @@ namespace Hexalith.Folders.Client.Generated
         public AddFileUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details30 Details { get; set; } = new Details30();
+        public Details31 Details { get; set; } = new Details31();
 
     }
 
@@ -14851,7 +14887,7 @@ namespace Hexalith.Folders.Client.Generated
         public ChangeFileUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details31 Details { get; set; } = new Details31();
+        public Details32 Details { get; set; } = new Details32();
 
     }
 
@@ -14894,7 +14930,7 @@ namespace Hexalith.Folders.Client.Generated
         public RemoveFileUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details32 Details { get; set; } = new Details32();
+        public Details33 Details { get; set; } = new Details33();
 
     }
 
@@ -14937,7 +14973,7 @@ namespace Hexalith.Folders.Client.Generated
         public ListFolderFilesUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details33 Details { get; set; } = new Details33();
+        public Details34 Details { get; set; } = new Details34();
 
     }
 
@@ -14980,7 +15016,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetFolderFileMetadataUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details34 Details { get; set; } = new Details34();
+        public Details35 Details { get; set; } = new Details35();
 
     }
 
@@ -15023,7 +15059,7 @@ namespace Hexalith.Folders.Client.Generated
         public SearchFolderFilesUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details35 Details { get; set; } = new Details35();
+        public Details36 Details { get; set; } = new Details36();
 
     }
 
@@ -15066,7 +15102,7 @@ namespace Hexalith.Folders.Client.Generated
         public SearchFolderIndexedFilesUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details36 Details { get; set; } = new Details36();
+        public Details37 Details { get; set; } = new Details37();
 
     }
 
@@ -15109,7 +15145,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetFolderIndexingStatusUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details37 Details { get; set; } = new Details37();
+        public Details38 Details { get; set; } = new Details38();
 
     }
 
@@ -15152,7 +15188,7 @@ namespace Hexalith.Folders.Client.Generated
         public GlobFolderFilesUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details38 Details { get; set; } = new Details38();
+        public Details39 Details { get; set; } = new Details39();
 
     }
 
@@ -15195,7 +15231,7 @@ namespace Hexalith.Folders.Client.Generated
         public ReadFileRangeUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details39 Details { get; set; } = new Details39();
+        public Details40 Details { get; set; } = new Details40();
 
     }
 
@@ -15238,7 +15274,7 @@ namespace Hexalith.Folders.Client.Generated
         public CommitWorkspaceUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details40 Details { get; set; } = new Details40();
+        public Details41 Details { get; set; } = new Details41();
 
     }
 
@@ -15281,7 +15317,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetWorkspaceStatusUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details41 Details { get; set; } = new Details41();
+        public Details42 Details { get; set; } = new Details42();
 
     }
 
@@ -15324,7 +15360,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetWorkspaceCleanupStatusUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details42 Details { get; set; } = new Details42();
+        public Details43 Details { get; set; } = new Details43();
 
     }
 
@@ -15367,7 +15403,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetTaskStatusUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details43 Details { get; set; } = new Details43();
+        public Details44 Details { get; set; } = new Details44();
 
     }
 
@@ -15410,7 +15446,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetCommitEvidenceUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details44 Details { get; set; } = new Details44();
+        public Details45 Details { get; set; } = new Details45();
 
     }
 
@@ -15453,7 +15489,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetProviderOutcomeUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details45 Details { get; set; } = new Details45();
+        public Details46 Details { get; set; } = new Details46();
 
     }
 
@@ -15496,7 +15532,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetReconciliationStatusUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details46 Details { get; set; } = new Details46();
+        public Details47 Details { get; set; } = new Details47();
 
     }
 
@@ -15539,7 +15575,7 @@ namespace Hexalith.Folders.Client.Generated
         public ListAuditTrailUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details47 Details { get; set; } = new Details47();
+        public Details48 Details { get; set; } = new Details48();
 
     }
 
@@ -15582,7 +15618,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetAuditRecordUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details48 Details { get; set; } = new Details48();
+        public Details49 Details { get; set; } = new Details49();
 
     }
 
@@ -15625,7 +15661,7 @@ namespace Hexalith.Folders.Client.Generated
         public ListOperationTimelineUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details49 Details { get; set; } = new Details49();
+        public Details50 Details { get; set; } = new Details50();
 
     }
 
@@ -15668,7 +15704,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetOperationTimelineEntryUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details50 Details { get; set; } = new Details50();
+        public Details51 Details { get; set; } = new Details51();
 
     }
 
@@ -15711,7 +15747,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetReadinessDiagnosticsUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details51 Details { get; set; } = new Details51();
+        public Details52 Details { get; set; } = new Details52();
 
     }
 
@@ -15754,7 +15790,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetLockDiagnosticsUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details52 Details { get; set; } = new Details52();
+        public Details53 Details { get; set; } = new Details53();
 
     }
 
@@ -15797,7 +15833,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetDirtyStateDiagnosticsUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details53 Details { get; set; } = new Details53();
+        public Details54 Details { get; set; } = new Details54();
 
     }
 
@@ -15840,7 +15876,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetFailedOperationDiagnosticsUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details54 Details { get; set; } = new Details54();
+        public Details55 Details { get; set; } = new Details55();
 
     }
 
@@ -15883,7 +15919,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetProviderStatusDiagnosticsUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details55 Details { get; set; } = new Details55();
+        public Details56 Details { get; set; } = new Details56();
 
     }
 
@@ -15926,7 +15962,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetSyncStatusDiagnosticsUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details56 Details { get; set; } = new Details56();
+        public Details57 Details { get; set; } = new Details57();
 
     }
 
@@ -15969,7 +16005,7 @@ namespace Hexalith.Folders.Client.Generated
         public GetProjectionFreshnessUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details57 Details { get; set; } = new Details57();
+        public Details58 Details { get; set; } = new Details58();
 
     }
 
@@ -16008,7 +16044,7 @@ namespace Hexalith.Folders.Client.Generated
         public AuthenticationFailureProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details58 Details { get; set; } = new Details58();
+        public Details59 Details { get; set; } = new Details59();
 
         [Newtonsoft.Json.JsonProperty("correlationId", Required = Newtonsoft.Json.Required.Always)]
         public string CorrelationId { get; set; }
@@ -16050,7 +16086,7 @@ namespace Hexalith.Folders.Client.Generated
         public SafeDenialProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details59 Details { get; set; } = new Details59();
+        public Details60 Details { get; set; } = new Details60();
 
         [Newtonsoft.Json.JsonProperty("correlationId", Required = Newtonsoft.Json.Required.Always)]
         public string CorrelationId { get; set; }
@@ -16092,7 +16128,7 @@ namespace Hexalith.Folders.Client.Generated
         public AuthorityUnavailableProblemClientAction ClientAction { get; set; }
 
         [Newtonsoft.Json.JsonProperty("details", Required = Newtonsoft.Json.Required.Always)]
-        public Details60 Details { get; set; } = new Details60();
+        public Details61 Details { get; set; } = new Details61();
 
         [Newtonsoft.Json.JsonProperty("correlationId", Required = Newtonsoft.Json.Required.Always)]
         public string CorrelationId { get; set; }
@@ -16256,6 +16292,12 @@ namespace Hexalith.Folders.Client.Generated
         [System.Runtime.Serialization.EnumMember(Value = @"workspace_preparation_failed")]
         Workspace_preparation_failed = 50,
 
+        [System.Runtime.Serialization.EnumMember(Value = @"confidential_operation_not_durable")]
+        Confidential_operation_not_durable = 51,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"lock_not_owned")]
+        Lock_not_owned = 52,
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -16288,6 +16330,9 @@ namespace Hexalith.Folders.Client.Generated
 
         [System.Runtime.Serialization.EnumMember(Value = @"restart_query")]
         Restart_query = 8,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"correct_input")]
+        Correct_input = 9,
 
     }
 
@@ -16355,6 +16400,9 @@ namespace Hexalith.Folders.Client.Generated
 
         [System.Runtime.Serialization.EnumMember(Value = @"no_action")]
         No_action = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"correct_input")]
+        Correct_input = 3,
 
     }
 
@@ -17605,6 +17653,69 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConfidentialFileOperationNotDurableProblemTitle
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Confidential operation cannot be persisted")]
+        Confidential_operation_cannot_be_persisted = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConfidentialFileOperationNotDurableProblemStatus
+    {
+
+        _422 = 422,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConfidentialFileOperationNotDurableProblemCategory
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"validation_error")]
+        Validation_error = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConfidentialFileOperationNotDurableProblemCode
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"confidential_operation_not_durable")]
+        Confidential_operation_not_durable = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConfidentialFileOperationNotDurableProblemMessage
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"This confidential operation cannot be performed durably.")]
+        This_confidential_operation_cannot_be_performed_durably_ = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConfidentialFileOperationNotDurableProblemClientAction
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"correct_input")]
+        Correct_input = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Details9
+    {
+
+        [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public Details9Visibility Visibility { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum CreateFolderUnavailableProblemType
     {
 
@@ -17679,12 +17790,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details9
+    public partial class Details10
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details9Visibility Visibility { get; set; }
+        public Details10Visibility Visibility { get; set; }
 
     }
 
@@ -17775,12 +17886,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details10
+    public partial class Details11
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details10Visibility Visibility { get; set; }
+        public Details11Visibility Visibility { get; set; }
 
     }
 
@@ -17859,12 +17970,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details11
+    public partial class Details12
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details11Visibility Visibility { get; set; }
+        public Details12Visibility Visibility { get; set; }
 
     }
 
@@ -17943,12 +18054,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details12
+    public partial class Details13
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details12Visibility Visibility { get; set; }
+        public Details13Visibility Visibility { get; set; }
 
     }
 
@@ -18027,12 +18138,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details13
+    public partial class Details14
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details13Visibility Visibility { get; set; }
+        public Details14Visibility Visibility { get; set; }
 
     }
 
@@ -18111,12 +18222,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details14
+    public partial class Details15
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details14Visibility Visibility { get; set; }
+        public Details15Visibility Visibility { get; set; }
 
     }
 
@@ -18207,12 +18318,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details15
+    public partial class Details16
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details15Visibility Visibility { get; set; }
+        public Details16Visibility Visibility { get; set; }
 
     }
 
@@ -18291,12 +18402,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details16
+    public partial class Details17
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details16Visibility Visibility { get; set; }
+        public Details17Visibility Visibility { get; set; }
 
     }
 
@@ -18381,12 +18492,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details17
+    public partial class Details18
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details17Visibility Visibility { get; set; }
+        public Details18Visibility Visibility { get; set; }
 
     }
 
@@ -18465,12 +18576,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details18
+    public partial class Details19
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details18Visibility Visibility { get; set; }
+        public Details19Visibility Visibility { get; set; }
 
     }
 
@@ -18579,12 +18690,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details19
+    public partial class Details20
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details19Visibility Visibility { get; set; }
+        public Details20Visibility Visibility { get; set; }
 
     }
 
@@ -18693,12 +18804,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details20
+    public partial class Details21
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details20Visibility Visibility { get; set; }
+        public Details21Visibility Visibility { get; set; }
 
     }
 
@@ -18777,12 +18888,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details21
+    public partial class Details22
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details21Visibility Visibility { get; set; }
+        public Details22Visibility Visibility { get; set; }
 
     }
 
@@ -18861,12 +18972,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details22
+    public partial class Details23
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details22Visibility Visibility { get; set; }
+        public Details23Visibility Visibility { get; set; }
 
     }
 
@@ -18945,12 +19056,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details23
+    public partial class Details24
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details23Visibility Visibility { get; set; }
+        public Details24Visibility Visibility { get; set; }
 
     }
 
@@ -19056,12 +19167,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details24
+    public partial class Details25
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details24Visibility Visibility { get; set; }
+        public Details25Visibility Visibility { get; set; }
 
     }
 
@@ -19152,12 +19263,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details25
+    public partial class Details26
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details25Visibility Visibility { get; set; }
+        public Details26Visibility Visibility { get; set; }
 
     }
 
@@ -19236,12 +19347,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details26
+    public partial class Details27
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details26Visibility Visibility { get; set; }
+        public Details27Visibility Visibility { get; set; }
 
     }
 
@@ -19332,12 +19443,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details27
+    public partial class Details28
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details27Visibility Visibility { get; set; }
+        public Details28Visibility Visibility { get; set; }
 
     }
 
@@ -19416,12 +19527,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details28
+    public partial class Details29
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details28Visibility Visibility { get; set; }
+        public Details29Visibility Visibility { get; set; }
 
     }
 
@@ -19500,12 +19611,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details29
+    public partial class Details30
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details29Visibility Visibility { get; set; }
+        public Details30Visibility Visibility { get; set; }
 
     }
 
@@ -19611,12 +19722,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details30
+    public partial class Details31
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details30Visibility Visibility { get; set; }
+        public Details31Visibility Visibility { get; set; }
 
     }
 
@@ -19722,12 +19833,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details31
+    public partial class Details32
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details31Visibility Visibility { get; set; }
+        public Details32Visibility Visibility { get; set; }
 
     }
 
@@ -19833,12 +19944,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details32
+    public partial class Details33
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details32Visibility Visibility { get; set; }
+        public Details33Visibility Visibility { get; set; }
 
     }
 
@@ -19929,12 +20040,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details33
+    public partial class Details34
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details33Visibility Visibility { get; set; }
+        public Details34Visibility Visibility { get; set; }
 
     }
 
@@ -20025,12 +20136,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details34
+    public partial class Details35
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details34Visibility Visibility { get; set; }
+        public Details35Visibility Visibility { get; set; }
 
     }
 
@@ -20121,12 +20232,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details35
+    public partial class Details36
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details35Visibility Visibility { get; set; }
+        public Details36Visibility Visibility { get; set; }
 
     }
 
@@ -20205,12 +20316,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details36
+    public partial class Details37
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details36Visibility Visibility { get; set; }
+        public Details37Visibility Visibility { get; set; }
 
     }
 
@@ -20289,12 +20400,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details37
+    public partial class Details38
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details37Visibility Visibility { get; set; }
+        public Details38Visibility Visibility { get; set; }
 
     }
 
@@ -20385,12 +20496,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details38
+    public partial class Details39
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details38Visibility Visibility { get; set; }
+        public Details39Visibility Visibility { get; set; }
 
     }
 
@@ -20481,12 +20592,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details39
+    public partial class Details40
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details39Visibility Visibility { get; set; }
+        public Details40Visibility Visibility { get; set; }
 
     }
 
@@ -20592,12 +20703,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details40
+    public partial class Details41
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details40Visibility Visibility { get; set; }
+        public Details41Visibility Visibility { get; set; }
 
     }
 
@@ -20676,12 +20787,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details41
+    public partial class Details42
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details41Visibility Visibility { get; set; }
+        public Details42Visibility Visibility { get; set; }
 
     }
 
@@ -20760,12 +20871,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details42
+    public partial class Details43
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details42Visibility Visibility { get; set; }
+        public Details43Visibility Visibility { get; set; }
 
     }
 
@@ -20844,12 +20955,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details43
+    public partial class Details44
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details43Visibility Visibility { get; set; }
+        public Details44Visibility Visibility { get; set; }
 
     }
 
@@ -20928,12 +21039,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details44
+    public partial class Details45
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details44Visibility Visibility { get; set; }
+        public Details45Visibility Visibility { get; set; }
 
     }
 
@@ -21012,12 +21123,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details45
+    public partial class Details46
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details45Visibility Visibility { get; set; }
+        public Details46Visibility Visibility { get; set; }
 
     }
 
@@ -21096,12 +21207,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details46
+    public partial class Details47
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details46Visibility Visibility { get; set; }
+        public Details47Visibility Visibility { get; set; }
 
     }
 
@@ -21183,12 +21294,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details47
+    public partial class Details48
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details47Visibility Visibility { get; set; }
+        public Details48Visibility Visibility { get; set; }
 
     }
 
@@ -21267,12 +21378,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details48
+    public partial class Details49
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details48Visibility Visibility { get; set; }
+        public Details49Visibility Visibility { get; set; }
 
     }
 
@@ -21351,12 +21462,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details49
+    public partial class Details50
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details49Visibility Visibility { get; set; }
+        public Details50Visibility Visibility { get; set; }
 
     }
 
@@ -21435,12 +21546,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details50
+    public partial class Details51
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details50Visibility Visibility { get; set; }
+        public Details51Visibility Visibility { get; set; }
 
     }
 
@@ -21519,12 +21630,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details51
+    public partial class Details52
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details51Visibility Visibility { get; set; }
+        public Details52Visibility Visibility { get; set; }
 
     }
 
@@ -21603,12 +21714,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details52
+    public partial class Details53
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details52Visibility Visibility { get; set; }
+        public Details53Visibility Visibility { get; set; }
 
     }
 
@@ -21687,12 +21798,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details53
+    public partial class Details54
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details53Visibility Visibility { get; set; }
+        public Details54Visibility Visibility { get; set; }
 
     }
 
@@ -21771,12 +21882,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details54
+    public partial class Details55
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details54Visibility Visibility { get; set; }
+        public Details55Visibility Visibility { get; set; }
 
     }
 
@@ -21855,12 +21966,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details55
+    public partial class Details56
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details55Visibility Visibility { get; set; }
+        public Details56Visibility Visibility { get; set; }
 
     }
 
@@ -21939,12 +22050,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details56
+    public partial class Details57
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details56Visibility Visibility { get; set; }
+        public Details57Visibility Visibility { get; set; }
 
     }
 
@@ -22026,12 +22137,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details57
+    public partial class Details58
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details57Visibility Visibility { get; set; }
+        public Details58Visibility Visibility { get; set; }
 
     }
 
@@ -22098,12 +22209,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details58
+    public partial class Details59
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details58Visibility Visibility { get; set; }
+        public Details59Visibility Visibility { get; set; }
 
     }
 
@@ -22170,12 +22281,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details59
+    public partial class Details60
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details59Visibility Visibility { get; set; }
+        public Details60Visibility Visibility { get; set; }
 
     }
 
@@ -22242,12 +22353,12 @@ namespace Hexalith.Folders.Client.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Details60
+    public partial class Details61
     {
 
         [Newtonsoft.Json.JsonProperty("visibility", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
-        public Details60Visibility Visibility { get; set; }
+        public Details61Visibility Visibility { get; set; }
 
     }
 
@@ -22362,9 +22473,6 @@ namespace Hexalith.Folders.Client.Generated
 
         [System.Runtime.Serialization.EnumMember(Value = @"metadata_only")]
         Metadata_only = 0,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
-        Redacted = 1,
 
     }
 
@@ -22612,11 +22720,11 @@ namespace Hexalith.Folders.Client.Generated
     public enum Details30Visibility
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
-        Redacted = 0,
-
         [System.Runtime.Serialization.EnumMember(Value = @"metadata_only")]
-        Metadata_only = 1,
+        Metadata_only = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
+        Redacted = 1,
 
     }
 
@@ -22684,11 +22792,11 @@ namespace Hexalith.Folders.Client.Generated
     public enum Details36Visibility
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"metadata_only")]
-        Metadata_only = 0,
-
         [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
-        Redacted = 1,
+        Redacted = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"metadata_only")]
+        Metadata_only = 1,
 
     }
 
@@ -22708,11 +22816,11 @@ namespace Hexalith.Folders.Client.Generated
     public enum Details38Visibility
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
-        Redacted = 0,
-
         [System.Runtime.Serialization.EnumMember(Value = @"metadata_only")]
-        Metadata_only = 1,
+        Metadata_only = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
+        Redacted = 1,
 
     }
 
@@ -22732,11 +22840,11 @@ namespace Hexalith.Folders.Client.Generated
     public enum Details40Visibility
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"metadata_only")]
-        Metadata_only = 0,
-
         [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
-        Redacted = 1,
+        Redacted = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"metadata_only")]
+        Metadata_only = 1,
 
     }
 
@@ -22948,8 +23056,11 @@ namespace Hexalith.Folders.Client.Generated
     public enum Details58Visibility
     {
 
+        [System.Runtime.Serialization.EnumMember(Value = @"metadata_only")]
+        Metadata_only = 0,
+
         [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
-        Redacted = 0,
+        Redacted = 1,
 
     }
 
@@ -22964,6 +23075,15 @@ namespace Hexalith.Folders.Client.Generated
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum Details60Visibility
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"redacted")]
+        Redacted = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum Details61Visibility
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"redacted")]

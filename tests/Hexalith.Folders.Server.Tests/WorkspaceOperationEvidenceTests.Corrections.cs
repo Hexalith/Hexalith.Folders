@@ -239,13 +239,19 @@ public sealed partial class WorkspaceOperationEvidenceTests
         if (streamed)
         {
             var receipt = await fixture.DirectUploadAsync("task-a", lease.LockFence, bytes).ConfigureAwait(true);
-            mutation = FileUpload.BuildStreamedFileMutation(new FileStreamStagingEvidence
+            mutation.TransportOperation = FileMutationRequestTransportOperation.PutFileStream;
+            mutation.InlineContent = null;
+            mutation.ByteLength = bytes.Length;
+            mutation.ContentHashReference = hash;
+            mutation.StreamDescriptor = new PutFileStream
             {
+                MediaType = "application/octet-stream",
                 StagingReference = receipt.Id,
                 ObservedContentHashReference = hash,
-                ObservedLength = bytes.Length
-            }, "application/octet-stream", Path(), "operation-correction",
-                expectedFileVersion: 0, expectedLockFence: lease.LockFence);
+                DeclaredLength = bytes.Length,
+                ObservedLength = bytes.Length,
+                UploadMode = PutFileStreamUploadMode.Request_body_stream,
+            };
             body = JObject.FromObject(mutation);
         }
         else

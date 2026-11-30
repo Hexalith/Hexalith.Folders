@@ -54,6 +54,39 @@ public sealed class FoldersNativeGatewayBearerTests
             capture.Count.ShouldBe(0);
         }
     }
+
+    [Theory]
+    [InlineData("api/v1/streams/read", false, true)]
+    [InlineData("api/v1/commands/status/message-a", false, true)]
+    [InlineData("api/v1/commands", false, false)]
+    [InlineData("api/v1/commands", true, true)]
+    public async Task ContentBearerRelaysOnlyReadsOrExplicitRetentionSubmission(string path, bool retention, bool relayed)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var context = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "human-a")], "Bearer")) };
+        context.Request.Method = "POST";
+        context.Request.Path = "/api/v1/folders/folder-a/workspaces/workspace-a/content/disposition";
+        context.Request.Headers.Authorization = "Bearer dedicated-human";
+        context.Items[WorkspaceContentAuthority.ActionItem] = "manage_folder_access";
+        if (retention) context.Items["Folders:ContentRetentionAuthorized"] = true;
+        using var capture = new BearerCapture();
+        using var forwarding = new FoldersGatewayHumanBearerHandler(new HttpContextAccessor { HttpContext = context }) { InnerHandler = capture };
+        using var client = new HttpClient(forwarding) { BaseAddress = new Uri("https://gateway.invalid/") };
+        var token = TestContext.Current.CancellationToken;
+        if (relayed)
+        {
+            using var response = path.Contains("/status/", StringComparison.Ordinal)
+                ? await client.GetAsync(path, token)
+                : await client.PostAsync(path, null, token);
+            response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+            capture.Bearer.ShouldBe("dedicated-human");
+        }
+        else
+        {
+            await Should.ThrowAsync<InvalidOperationException>(() => client.PostAsync(path, null, token));
+        }
+        capture.Count.ShouldBe(relayed ? 1 : 0);
+    }
     private sealed class BearerCapture : HttpMessageHandler
     {
         internal string? Bearer; internal int Count;

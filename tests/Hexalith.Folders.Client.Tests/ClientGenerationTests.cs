@@ -82,6 +82,8 @@ Unsupported_request_schema_version=47
 Validation_error=48
 Workspace_locked=49
 Workspace_preparation_failed=50
+Confidential_operation_not_durable=51
+Lock_not_owned=52
 """);
     }
 
@@ -244,9 +246,9 @@ Workspace_preparation_failed=50
     }
 
     [Theory]
-    [InlineData(FileMutationRequestFileOperationKind.Add, "sha256:81e675ba90f195b669e1434a032e4a32efcc15721f6eabb2737c77fe43b8d5f4")]
-    [InlineData(FileMutationRequestFileOperationKind.Change, "sha256:e2006e6d19a3932d910d2ac8e319e8a4a6eb4c1408f65e8700bfe1cd5bcd2cbd")]
-    [InlineData(FileMutationRequestFileOperationKind.Remove, "sha256:876919e6f6ce2ef665262093c958a65e78844e6988ae111d7f5112690a59ab8e")]
+    [InlineData(FileMutationRequestFileOperationKind.Add, "sha256:ca55f3bb79efabfb43d6282813f63fcb77ccb3782785861e48357ecfd782bccd")]
+    [InlineData(FileMutationRequestFileOperationKind.Change, "sha256:b5855ed47bfddc0bd1833f42cfbe908eef6a1b781dfe243bc27cd12729b07e42")]
+    [InlineData(FileMutationRequestFileOperationKind.Remove, "sha256:8524370bca858aaece3a104c30f8f0896e61b5d1e295d061f8fa5b896410c700")]
     public void FileMutationHashRequiresDeclaredNfcWithoutRewritingAcceptedMetadata(
         FileMutationRequestFileOperationKind kind,
         string expectedHash)
@@ -324,8 +326,14 @@ Workspace_preparation_failed=50
         }
 
         fields.AddRange([
+            new("expected_file_version", true, request.ExpectedFileVersion),
+            new("expected_lock_fence", true, request.ExpectedLockFence),
             new("file_operation_kind", true, wireKind),
             new("operation_id", true, request.OperationId),
+        ]);
+        if (operation.IdempotencyFields.Contains("owner_file_id"))
+            fields.Add(new("owner_file_id", request.OwnerFileId is not null, request.OwnerFileId));
+        fields.AddRange([
             new("path_metadata", true, request.PathMetadata),
             new("path_policy_class", true, request.PathMetadata.PathPolicyClass),
             new("task_id", true, taskId),

@@ -148,12 +148,12 @@ internal static partial class WorkspaceNativeEndpoints
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (UnauthorizedAccessException) { return FoldersDomainServiceEndpoints.ContentProblem("resource_unavailable", correlation, task); }
-        catch (WorkspaceNativeConflictException conflict) { return FoldersDomainServiceEndpoints.ContentProblem(conflict.Code, correlation, task); }
-        catch (ContentConflictException) { return FoldersDomainServiceEndpoints.ContentProblem("native_contention", correlation, task); }
-        catch (WorkspaceContentPolicyException error) { return FoldersDomainServiceEndpoints.ContentProblem(error.Code, correlation, task); }
-        catch (Exception error) when (error is JsonException or ArgumentException) { return FoldersDomainServiceEndpoints.ContentProblem("content_evidence_invalid", correlation, task); }
-        catch (Exception) { return FoldersDomainServiceEndpoints.ContentProblem("file_policy_unavailable", correlation, task); }
+        catch (UnauthorizedAccessException) { return FoldersDomainServiceEndpoints.PrivateContentProblem("resource_unavailable", correlation, task); }
+        catch (WorkspaceNativeConflictException conflict) { return FoldersDomainServiceEndpoints.PrivateContentProblem(conflict.Code, correlation, task); }
+        catch (ContentConflictException) { return FoldersDomainServiceEndpoints.PrivateContentProblem("native_contention", correlation, task); }
+        catch (WorkspaceContentPolicyException error) { return FoldersDomainServiceEndpoints.PrivateContentProblem(error.Code, correlation, task); }
+        catch (Exception error) when (error is JsonException or ArgumentException) { return FoldersDomainServiceEndpoints.PrivateContentProblem("content_evidence_invalid", correlation, task); }
+        catch (Exception) { return FoldersDomainServiceEndpoints.PrivateContentProblem("file_policy_unavailable", correlation, task); }
     }
     internal static void RequireOwnership(FolderState state, ContentScope scope, string task, WorkspaceNativeLeaseRequest request)
     {

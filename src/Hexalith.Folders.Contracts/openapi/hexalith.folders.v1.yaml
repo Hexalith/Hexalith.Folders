@@ -2152,15 +2152,13 @@ paths:
       operationId: AddFile
       summary: Add a file through the prepared workspace file mutation contract.
       description: >
-        Contract-only file add operation. The request declares file operation identity,
+        File add operation. The request declares file operation identity,
         workspace-root-relative path metadata, content hash metadata, and D-9
         transport shape. `PutFileInline` is allowed for content at or below 262144
         bytes; `PutFileStream` is the required shape through the 1048576-byte per-file
         mutation maximum. A containing change set is limited to 100 changes and
         10485760 aggregate add/change bytes and is validated atomically. The caller
         must already have a prepared workspace and a valid held workspace lock.
-        Runtime file-system, Git, provider, aggregate, worker, and SDK helper behavior
-        is deferred to downstream stories.
       parameters:
         - $ref: "#/components/parameters/FolderId"
         - $ref: "#/components/parameters/WorkspaceId"
@@ -2182,7 +2180,7 @@ paths:
               inline:
                 $ref: "#/components/examples/AddFileInlineRequest"
           multipart/form-data:
-            description: Actual bounded PutFileStream bytes. The metadata part is evaluated as the ordinary one-item request; stagingReference is replaced by a server-verified opaque receipt.
+            description: Multipart is the only PutFileStream transport. Send JSON metadata first, followed by the actual content bytes.
             schema:
               type: object
               additionalProperties: false
@@ -2190,11 +2188,19 @@ paths:
               properties:
                 metadata:
                   type: string
-                  description: JSON FileMutationRequest metadata with PutFileStream, declared hash/length and expected file/lock fences.
+                  contentMediaType: application/json
+                  contentSchema:
+                    $ref: "#/components/schemas/AddFileMultipartMetadata"
+                  description: JSON metadata, at most 16384 bytes, containing PutFileStream, the declared hash and length, and observed file and lock fences.
                 content:
                   type: string
                   format: binary
-                  description: Exact bounded bytes; descriptor fields never establish observed content truth.
+                  description: Exact content from 262145 through 1048576 bytes. The server verifies actual length and hash.
+            encoding:
+              metadata:
+                contentType: application/json
+              content:
+                contentType: application/octet-stream
       responses:
         "202":
           description: File mutation accepted as metadata-only task work.
@@ -2216,7 +2222,7 @@ paths:
         "404":
           $ref: "#/components/responses/FileSafeAuthorizationDenial404"
         "409":
-          $ref: "#/components/responses/IdempotencyConflict"
+          $ref: "#/components/responses/FileMutationConflict409"
         "410":
           $ref: "#/components/responses/WorkspaceLockExpired"
         "413":
@@ -2241,6 +2247,8 @@ paths:
         queryBehavior: rejected-if-present
       x-hexalith-idempotency-equivalence:
         - content_hash_reference
+        - expected_file_version
+        - expected_lock_fence
         - file_operation_kind
         - operation_id
         - path_metadata
@@ -2276,6 +2284,7 @@ paths:
         - reconciliation_required
         - state_transition_invalid
         - validation_error
+        - concurrency_conflict
         - idempotency_conflict
         - idempotency_key_expired
         - internal_error
@@ -2327,7 +2336,7 @@ paths:
       operationId: ChangeFile
       summary: Change a file through the prepared workspace file mutation contract.
       description: >
-        Contract-only file change operation using the same D-9 `PutFileInline`
+        File change operation using the same D-9 `PutFileInline`
         and `PutFileStream` shapes as AddFile. Inline content is capped at 262144
         bytes and larger content through 1048576 bytes uses `PutFileStream`. A
         containing change set is limited to 100 changes and 10485760 aggregate
@@ -2352,11 +2361,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/ChangeFileRequest"
-            examples:
-              stream:
-                $ref: "#/components/examples/ChangeFileStreamRequest"
           multipart/form-data:
-            description: Actual bounded PutFileStream bytes. The metadata part is evaluated as the ordinary one-item request; stagingReference is replaced by a server-verified opaque receipt.
+            description: Multipart is the only PutFileStream transport. Send JSON metadata first, followed by the actual content bytes.
             schema:
               type: object
               additionalProperties: false
@@ -2364,11 +2370,19 @@ paths:
               properties:
                 metadata:
                   type: string
-                  description: JSON FileMutationRequest metadata with PutFileStream, declared hash/length and expected file/lock fences.
+                  contentMediaType: application/json
+                  contentSchema:
+                    $ref: "#/components/schemas/ChangeFileMultipartMetadata"
+                  description: JSON metadata, at most 16384 bytes, containing PutFileStream, the declared hash and length, and observed file and lock fences.
                 content:
                   type: string
                   format: binary
-                  description: Exact bounded bytes; descriptor fields never establish observed content truth.
+                  description: Exact content from 262145 through 1048576 bytes. The server verifies actual length and hash.
+            encoding:
+              metadata:
+                contentType: application/json
+              content:
+                contentType: application/octet-stream
       responses:
         "202":
           description: File mutation accepted as metadata-only task work.
@@ -2390,7 +2404,7 @@ paths:
         "404":
           $ref: "#/components/responses/FileSafeAuthorizationDenial404"
         "409":
-          $ref: "#/components/responses/IdempotencyConflict"
+          $ref: "#/components/responses/FileMutationConflict409"
         "410":
           $ref: "#/components/responses/WorkspaceLockExpired"
         "413":
@@ -2415,8 +2429,11 @@ paths:
         queryBehavior: rejected-if-present
       x-hexalith-idempotency-equivalence:
         - content_hash_reference
+        - expected_file_version
+        - expected_lock_fence
         - file_operation_kind
         - operation_id
+        - owner_file_id
         - path_metadata
         - path_policy_class
         - task_id
@@ -2450,6 +2467,7 @@ paths:
         - reconciliation_required
         - state_transition_invalid
         - validation_error
+        - concurrency_conflict
         - idempotency_conflict
         - idempotency_key_expired
         - internal_error
@@ -2501,7 +2519,7 @@ paths:
       operationId: RemoveFile
       summary: Remove a file through metadata-only mutation evidence.
       description: >
-        Contract-only file removal operation. Removal is metadata-only: request,
+        File removal operation. Removal is metadata-only: request,
         response, audit, diagnostics, and Problem Details never include removed file
         contents, diffs, previous content samples, provider payloads, or local paths.
         A containing change set is limited to 100 changes, removes contribute zero
@@ -2548,11 +2566,11 @@ paths:
         "404":
           $ref: "#/components/responses/FileSafeAuthorizationDenial404"
         "409":
-          $ref: "#/components/responses/IdempotencyConflict"
+          $ref: "#/components/responses/FileMutationConflict409"
         "410":
           $ref: "#/components/responses/WorkspaceLockExpired"
         "422":
-          $ref: "#/components/responses/WorkspaceTransitionInvalid"
+          $ref: "#/components/responses/FileRemovalRejected422"
         "423":
           $ref: "#/components/responses/LockConflict"
         "428":
@@ -2570,8 +2588,11 @@ paths:
         malformedBehavior: validation_error
         queryBehavior: rejected-if-present
       x-hexalith-idempotency-equivalence:
+        - expected_file_version
+        - expected_lock_fence
         - file_operation_kind
         - operation_id
+        - owner_file_id
         - path_metadata
         - path_policy_class
         - task_id
@@ -2604,6 +2625,7 @@ paths:
         - reconciliation_required
         - state_transition_invalid
         - validation_error
+        - concurrency_conflict
         - idempotency_conflict
         - idempotency_key_expired
         - internal_error
@@ -5650,8 +5672,36 @@ components:
           examples:
             overBound:
               $ref: "#/components/examples/FileInlineTooLargeProblem"
+    FileMutationConflict409:
+      description: Current workspace concurrency or lock ownership conflict, or an idempotency conflict or expiry.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          examples:
+            concurrencyConflict:
+              $ref: "#/components/examples/FileMutationConcurrencyConflictProblem"
+            lockNotOwned:
+              $ref: "#/components/examples/FileMutationLockNotOwnedProblem"
+            idempotencyConflict:
+              $ref: "#/components/examples/IdempotencyConflictGeneric"
+            idempotencyKeyExpired:
+              $ref: "#/components/examples/IdempotencyKeyExpiredGeneric"
+    FileRemovalRejected422:
+      description: Workspace transition rejection or a confidential operation that cannot execute durably.
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/FileLegacyWorkspaceTransitionInvalidProblem"
+              - $ref: "#/components/schemas/ConfidentialFileOperationNotDurableProblem"
+          examples:
+            workspaceTransitionInvalid:
+              $ref: "#/components/examples/FileMutationWorkspaceTransitionInvalidProblem"
+            confidentialOperationNotDurable:
+              $ref: "#/components/examples/ConfidentialFileOperationNotDurableProblem"
     FileContentLimitExceeded422:
-      description: Workspace transition failure preserving the legacy outcome while adding the exact absolute per-file limit outcome, evaluated before inline transport routing.
+      description: Workspace transition rejection, an absolute per-file size violation, or an unsupported confidential operation.
       content:
         application/problem+json:
           schema:
@@ -5661,6 +5711,8 @@ components:
               $ref: "#/components/examples/FileContentLimitExceededProblem"
             workspaceTransitionInvalid:
               $ref: "#/components/examples/FileMutationWorkspaceTransitionInvalidProblem"
+            confidentialOperationNotDurable:
+              $ref: "#/components/examples/ConfidentialFileOperationNotDurableProblem"
     ValidationFailure:
       description: Validation failure represented as RFC 9457 Problem Details plus Hexalith canonical fields.
       content:
@@ -6648,7 +6700,7 @@ components:
           contentBytes: c3ludGhldGljIGF1dGhvcml6ZWQgcmVxdWVzdCBib2R5
           contentMediaType: text/plain
     ChangeFileStreamRequest:
-      summary: Synthetic streamed change request for larger content.
+      summary: Synthetic JSON metadata for a multipart change with a separate content part.
       value:
         requestSchemaVersion: v1
         fileOperationKind: change
@@ -6666,10 +6718,6 @@ components:
         streamDescriptor:
           mediaType: application/octet-stream
           declaredLength: 262145
-          observedLength: 262145
-          stagingReference: staged-content-a
-          observedContentHashReference: hashref_01HZY7Z6N7J4Q2X8Y9V0CHG002ABCDEF
-          uploadMode: request_body_stream
     RemoveFileRequest:
       summary: Synthetic metadata-only file removal request.
       value:
@@ -6684,6 +6732,45 @@ components:
           displayName: synthetic-remove-003.md
           pathPolicyClass: content_allowed
           unicodeNormalization: NFC
+    ConfidentialFileOperationNotDurableProblem:
+      value:
+        type: about:blank
+        title: Confidential operation cannot be persisted
+        status: 422
+        category: validation_error
+        code: confidential_operation_not_durable
+        message: This confidential operation cannot be performed durably.
+        correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+        retryable: false
+        clientAction: correct_input
+        details:
+          visibility: metadata_only
+    FileMutationLockNotOwnedProblem:
+      value:
+        type: about:blank
+        title: Workspace lock not owned
+        status: 409
+        category: lock_not_owned
+        code: lock_not_owned
+        message: The task does not own the workspace lock.
+        correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+        retryable: false
+        clientAction: revise_request
+        details:
+          visibility: metadata_only
+    FileMutationConcurrencyConflictProblem:
+      value:
+        type: about:blank
+        title: Concurrency conflict
+        status: 409
+        category: concurrency_conflict
+        code: concurrency_conflict
+        message: The file mutation conflicts with current workspace evidence.
+        correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+        retryable: false
+        clientAction: revise_request
+        details:
+          visibility: metadata_only
     FileInlineTooLargeProblem:
       summary: "Synthetic inline content exceeds the D-9 boundary. The retry-as-stream hint is carried via the `X-Hexalith-Retry-Transport: stream` response header; the configured limit value is intentionally absent from the body to keep 413 disclosure safe for pre-authentication callers."
       value:
@@ -7715,6 +7802,7 @@ components:
           enum:
             - retry
             - revise_request
+            - correct_input
             - check_credentials
             - wait_for_reconciliation
             - contact_operator
@@ -7774,6 +7862,7 @@ components:
           enum:
             - retry
             - revise_request
+            - correct_input
             - no_action
         details:
           type: object
@@ -7996,6 +8085,39 @@ components:
       oneOf:
         - $ref: "#/components/schemas/FileLegacyWorkspaceTransitionInvalidProblem"
         - $ref: "#/components/schemas/FileContentLimitExceededProblem"
+        - $ref: "#/components/schemas/ConfidentialFileOperationNotDurableProblem"
+    ConfidentialFileOperationNotDurableProblem:
+      allOf:
+        - $ref: "#/components/schemas/ExactFileProblem"
+        - type: object
+          properties:
+            title:
+              type: string
+              enum: [Confidential operation cannot be persisted]
+            status:
+              type: integer
+              enum: [422]
+            category:
+              type: string
+              enum: [validation_error]
+            code:
+              type: string
+              enum: [confidential_operation_not_durable]
+            message:
+              type: string
+              enum: [This confidential operation cannot be performed durably.]
+            retryable:
+              type: boolean
+              const: false
+            clientAction:
+              type: string
+              enum: [correct_input]
+            details:
+              type: object
+              properties:
+                visibility:
+                  type: string
+                  enum: [metadata_only]
     FileLegacyWorkspaceTransitionInvalidProblem:
       allOf:
         - $ref: "#/components/schemas/ProblemDetails"
@@ -8008,7 +8130,7 @@ components:
               - required: [code]
                 properties:
                   code:
-                    enum: [file_content_limit_exceeded]
+                    enum: [file_content_limit_exceeded, confidential_operation_not_durable]
     FileMutationUnavailableProblem:
       description: Disjoint exact-or-legacy mutation 503 union. Either exact category or code selects the closed OQ2 branch and cannot fall through to reconciliation-required handling.
       oneOf:
@@ -9221,25 +9343,51 @@ components:
               transportOperation:
                 enum: [metadataOnlyRemoval]
     AddFileRequest:
-      description: Public AddFile one-item adapter; only fileOperationKind add is valid.
+      description: Public JSON AddFile one-item adapter for PutFileInline.
       allOf:
         - $ref: "#/components/schemas/FileMutationRequest"
         - type: object
-          required: [fileOperationKind]
           properties:
             fileOperationKind:
               type: string
               enum: [add]
+            transportOperation:
+              type: string
+              enum: [PutFileInline]
     ChangeFileRequest:
-      description: Public ChangeFile one-item adapter; only fileOperationKind change is valid.
+      description: Public JSON ChangeFile one-item adapter for PutFileInline.
       allOf:
         - $ref: "#/components/schemas/FileMutationRequest"
         - type: object
-          required: [fileOperationKind]
           properties:
             fileOperationKind:
               type: string
               enum: [change]
+            transportOperation:
+              type: string
+              enum: [PutFileInline]
+    AddFileMultipartMetadata:
+      allOf:
+        - $ref: "#/components/schemas/FileMutationRequest"
+        - type: object
+          properties:
+            fileOperationKind:
+              type: string
+              enum: [add]
+            transportOperation:
+              type: string
+              enum: [PutFileStream]
+    ChangeFileMultipartMetadata:
+      allOf:
+        - $ref: "#/components/schemas/FileMutationRequest"
+        - type: object
+          properties:
+            fileOperationKind:
+              type: string
+              enum: [change]
+            transportOperation:
+              type: string
+              enum: [PutFileStream]
     RemoveFileRequest:
       description: Public RemoveFile one-item adapter; only fileOperationKind remove is valid.
       allOf:
@@ -9296,10 +9444,6 @@ components:
       required:
         - mediaType
         - declaredLength
-        - observedLength
-        - stagingReference
-        - observedContentHashReference
-        - uploadMode
       properties:
         mediaType:
           type: string
@@ -9317,7 +9461,7 @@ components:
           description: Observed byte length from the transient content staging boundary. It must equal declaredLength and the top-level byteLength; descriptor-only stream requests are not valid evidence. Exact bytes are preserved without truncation or transcoding.
         stagingReference:
           $ref: "#/components/schemas/OpaqueIdentifier"
-          description: Tenant-scoped transient content staging reference. It is metadata only and never a caller-supplied local path.
+          description: Legacy multipart metadata tolerated during migration. The server derives its authoritative receipt from the actual content part.
         observedContentHashReference:
           $ref: "#/components/schemas/ContentHashReference"
           description: Content hash reference observed by the transient staging boundary; it must match the top-level contentHashReference.
@@ -11134,6 +11278,7 @@ components:
         - folder_acl_denied
         - audit_access_denied
         - validation_error
+        - concurrency_conflict
         - idempotency_conflict
         - idempotency_key_expired
         - provider_readiness_failed

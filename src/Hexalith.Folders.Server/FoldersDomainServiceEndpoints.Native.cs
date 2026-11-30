@@ -16,15 +16,15 @@ public static partial class FoldersDomainServiceEndpoints
         string? task = FolderHttpHeaderReader.ReadHeader(httpContext, "X-Hexalith-Task-Id");
         if (!FolderCanonicalSegmentIdentifier.IsValid(folderId) || !FolderCanonicalSegmentIdentifier.IsValid(workspaceId)
             || !FolderCanonicalSegmentIdentifier.IsValid(task) || tenantContext.AuthoritativeTenantId is null)
-            return ContentProblem("content_evidence_invalid", null, null);
+            return PrivateContentProblem("content_evidence_invalid", null, null);
         try
         {
             await evidence.AuthorizeAsync(new(tenantContext.AuthoritativeTenantId, "folders", folderId, workspaceId), task!, cancellationToken).ConfigureAwait(false);
             httpContext.Items["Folders:NativeRequest"] = true;
             return await FileMutationAsync(folderId, workspaceId, "add", httpContext, gateway, tenantContext, timeProvider, cancellationToken).ConfigureAwait(false);
         }
-        catch (UnauthorizedAccessException) { return ContentProblem("resource_unavailable", null, task); }
+        catch (UnauthorizedAccessException) { return PrivateContentProblem("resource_unavailable", null, task); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (Exception) { return ContentProblem("file_policy_unavailable", null, task); }
+        catch (Exception) { return PrivateContentProblem("file_policy_unavailable", null, task); }
     }
 }

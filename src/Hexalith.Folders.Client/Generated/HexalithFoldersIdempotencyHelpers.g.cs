@@ -11,10 +11,10 @@ public sealed record HexalithFoldersGeneratedArtifactsVerification(bool IsCurren
 
 public static class HexalithFoldersGeneratedArtifacts
 {
-    public const string ContractSpineSha256 = "d417afd8454dac16824af17c2c0a787fe579c342a009e13b6985b147724d89a7";
+    public const string ContractSpineSha256 = "62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759";
     public const string GenerationConfigurationSha256 = "16973966e48c29f9bb046eda08be9b06bca5bc3e32ad407bff301041f4ddb2cd";
-    public const string GeneratedHelpersSha256 = "2df72657f6402c4e4c7a46d6d8ee461948c6c8f855c15f70b44d006a23b48279";
-    private const string GeneratedClientSha256 = "cbb73939e4731804cd53f5b58f8a29f49ffeb272e34cb62d71fc3c7a479cabc2";
+    public const string GeneratedHelpersSha256 = "d159a8dc3e41852bb00dce4d690f00a4e8418a54b8f37d1f89fdd547106af491";
+    private const string GeneratedClientSha256 = "9470a4842087b670742819c249e1cd7ea7e722471043495ffe3ac3b7d819eeb6";
 
     // HelperSchemaVersion is a deterministic SHA-256 prefix of the canonical helper-signature
     // shape (schema names, parameter names in declared order, idempotency field paths per
@@ -22,7 +22,7 @@ public static class HexalithFoldersGeneratedArtifacts
     // consumers can branch on it to detect positional-parameter renames. Not included in the
     // canonical hash. Round 4 review (P4) replaced the hardcoded date literal with this
     // signature-derived constant so a stable spine produces a stable version.
-    public const string HelperSchemaVersion = "ac2e839a4fc729c2";
+    public const string HelperSchemaVersion = "55e2fb8b5482ef5c";
 
     public static bool VerifyCurrent(string repositoryRoot) => VerifyCurrentDetailed(repositoryRoot).IsCurrent;
 
@@ -215,13 +215,16 @@ internal static class HexalithFoldersGeneratedOperationCatalog
         "AddFile|400|validation_error|validation_error|false|revise_request|visibility",
         "AddFile|401|authentication_failure|authentication_required|false|check_credentials|visibility",
         "AddFile|404|tenant_access_denied|resource_unavailable|false|no_action|visibility",
+        "AddFile|409|concurrency_conflict|concurrency_conflict|false|revise_request|visibility",
         "AddFile|409|idempotency_conflict|idempotency_conflict|false|revise_request|visibility",
         "AddFile|409|idempotency_key_expired|idempotency_key_expired|false|refresh_state_then_submit_with_new_key|visibility",
+        "AddFile|409|lock_not_owned|lock_not_owned|false|revise_request|visibility",
         "AddFile|410|lock_expired|lock_expired|true|retry|leaseStatus,visibility",
         "AddFile|413|input_limit_exceeded|c4_input_limit_exceeded|false|revise_request|visibility",
         "AddFile|413|input_limit_exceeded|d9_inline_limit_exceeded|true|revise_request|visibility",
         "AddFile|422|input_limit_exceeded|file_content_limit_exceeded|false|revise_request|visibility",
         "AddFile|422|state_transition_invalid|state_transition_invalid|false|revise_request|visibility",
+        "AddFile|422|validation_error|confidential_operation_not_durable|false|correct_input|visibility",
         "AddFile|423|lock_conflict|workspace_locked|true|retry|lockStatus,visibility",
         "AddFile|428|authorization_revocation_detected|authorization_revocation_detected|false|contact_operator|currentState,visibility",
         "AddFile|429|provider_rate_limited|provider_rate_limited|true|retry|visibility",
@@ -264,13 +267,16 @@ internal static class HexalithFoldersGeneratedOperationCatalog
         "ChangeFile|400|validation_error|validation_error|false|revise_request|visibility",
         "ChangeFile|401|authentication_failure|authentication_required|false|check_credentials|visibility",
         "ChangeFile|404|tenant_access_denied|resource_unavailable|false|no_action|visibility",
+        "ChangeFile|409|concurrency_conflict|concurrency_conflict|false|revise_request|visibility",
         "ChangeFile|409|idempotency_conflict|idempotency_conflict|false|revise_request|visibility",
         "ChangeFile|409|idempotency_key_expired|idempotency_key_expired|false|refresh_state_then_submit_with_new_key|visibility",
+        "ChangeFile|409|lock_not_owned|lock_not_owned|false|revise_request|visibility",
         "ChangeFile|410|lock_expired|lock_expired|true|retry|leaseStatus,visibility",
         "ChangeFile|413|input_limit_exceeded|c4_input_limit_exceeded|false|revise_request|visibility",
         "ChangeFile|413|input_limit_exceeded|d9_inline_limit_exceeded|true|revise_request|visibility",
         "ChangeFile|422|input_limit_exceeded|file_content_limit_exceeded|false|revise_request|visibility",
         "ChangeFile|422|state_transition_invalid|state_transition_invalid|false|revise_request|visibility",
+        "ChangeFile|422|validation_error|confidential_operation_not_durable|false|correct_input|visibility",
         "ChangeFile|423|lock_conflict|workspace_locked|true|retry|lockStatus,visibility",
         "ChangeFile|428|authorization_revocation_detected|authorization_revocation_detected|false|contact_operator|currentState,visibility",
         "ChangeFile|429|provider_rate_limited|provider_rate_limited|true|retry|visibility",
@@ -693,11 +699,14 @@ internal static class HexalithFoldersGeneratedOperationCatalog
         "RemoveFile|400|validation_error|validation_error|false|revise_request|visibility",
         "RemoveFile|401|authentication_failure|authentication_required|false|check_credentials|visibility",
         "RemoveFile|404|tenant_access_denied|resource_unavailable|false|no_action|visibility",
+        "RemoveFile|409|concurrency_conflict|concurrency_conflict|false|revise_request|visibility",
         "RemoveFile|409|idempotency_conflict|idempotency_conflict|false|revise_request|visibility",
         "RemoveFile|409|idempotency_key_expired|idempotency_key_expired|false|refresh_state_then_submit_with_new_key|visibility",
+        "RemoveFile|409|lock_not_owned|lock_not_owned|false|revise_request|visibility",
         "RemoveFile|410|lock_expired|lock_expired|true|retry|leaseStatus,visibility",
         "RemoveFile|413|input_limit_exceeded|c4_input_limit_exceeded|false|revise_request|visibility",
-        "RemoveFile|422|state_transition_invalid|state_transition_invalid|false|revise_request|attemptedTransition,currentState,visibility",
+        "RemoveFile|422|state_transition_invalid|state_transition_invalid|false|revise_request|visibility",
+        "RemoveFile|422|validation_error|confidential_operation_not_durable|false|correct_input|visibility",
         "RemoveFile|423|lock_conflict|workspace_locked|true|retry|lockStatus,visibility",
         "RemoveFile|428|authorization_revocation_detected|authorization_revocation_detected|false|contact_operator|currentState,visibility",
         "RemoveFile|429|provider_rate_limited|provider_rate_limited|true|retry|visibility",
@@ -1150,6 +1159,8 @@ public partial class FileMutationRequest
                     new[]
                     {
                         new IdempotencyField("content_hash_reference", ContentHashReference is not null, ContentHashReference),
+                        new IdempotencyField("expected_file_version", true, ExpectedFileVersion),
+                        new IdempotencyField("expected_lock_fence", true, ExpectedLockFence),
                         new IdempotencyField("file_operation_kind", true, kind),
                         new IdempotencyField("operation_id", OperationId is not null, OperationId),
                         new IdempotencyField("path_metadata", PathMetadata is not null, PathMetadata),
@@ -1164,8 +1175,11 @@ public partial class FileMutationRequest
                     new[]
                     {
                         new IdempotencyField("content_hash_reference", ContentHashReference is not null, ContentHashReference),
+                        new IdempotencyField("expected_file_version", true, ExpectedFileVersion),
+                        new IdempotencyField("expected_lock_fence", true, ExpectedLockFence),
                         new IdempotencyField("file_operation_kind", true, kind),
                         new IdempotencyField("operation_id", OperationId is not null, OperationId),
+                        new IdempotencyField("owner_file_id", OwnerFileId is not null && kind != FileMutationRequestFileOperationKind.Add, OwnerFileId),
                         new IdempotencyField("path_metadata", PathMetadata is not null, PathMetadata),
                         new IdempotencyField("path_policy_class", PathMetadata is not null, PathMetadata?.PathPolicyClass),
                         new IdempotencyField("task_id", true, taskId),
@@ -1177,8 +1191,11 @@ public partial class FileMutationRequest
                     "RemoveFile",
                     new[]
                     {
+                        new IdempotencyField("expected_file_version", true, ExpectedFileVersion),
+                        new IdempotencyField("expected_lock_fence", true, ExpectedLockFence),
                         new IdempotencyField("file_operation_kind", true, kind),
                         new IdempotencyField("operation_id", OperationId is not null, OperationId),
+                        new IdempotencyField("owner_file_id", OwnerFileId is not null && kind != FileMutationRequestFileOperationKind.Add, OwnerFileId),
                         new IdempotencyField("path_metadata", PathMetadata is not null, PathMetadata),
                         new IdempotencyField("path_policy_class", PathMetadata is not null, PathMetadata?.PathPolicyClass),
                         new IdempotencyField("task_id", true, taskId),

@@ -103,15 +103,8 @@ public static class FileUpload
         return request;
     }
 
-    /// <summary>
-    /// Builds a streamed (<c>PutFileStream</c>) file-mutation request from caller-supplied staging evidence.
-    /// </summary>
-    /// <param name="stagingEvidence">Evidence describing content already staged out-of-band.</param>
-    /// <param name="mediaType">The RFC 6838 media type (type/subtype only).</param>
-    /// <param name="pathMetadata">The workspace-root-relative path metadata.</param>
-    /// <param name="operationId">The opaque per-file operation identifier.</param>
-    /// <param name="fileOperationKind">Add or Change.</param>
-    /// <returns>A <see cref="FileMutationRequest"/> carrying the streamed transport branch.</returns>
+    /// <summary>Legacy descriptor-only streaming entry point. Upload actual bytes using <see cref="WorkspaceFileStreamUploadExtensions.UploadWorkspaceFileAsync"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static FileMutationRequest BuildStreamedFileMutation(
         FileStreamStagingEvidence stagingEvidence,
         string mediaType,
@@ -120,54 +113,7 @@ public static class FileUpload
         FileMutationRequestFileOperationKind fileOperationKind = FileMutationRequestFileOperationKind.Add,
         long? expectedFileVersion = null,
         long? expectedLockFence = null)
-    {
-        ArgumentNullException.ThrowIfNull(stagingEvidence);
-        ArgumentException.ThrowIfNullOrWhiteSpace(mediaType);
-        ArgumentNullException.ThrowIfNull(pathMetadata);
-        ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(stagingEvidence.StagingReference);
-        ArgumentException.ThrowIfNullOrWhiteSpace(stagingEvidence.ObservedContentHashReference);
-        EnsureUploadOperationKind(fileOperationKind);
-        ValidateDurableObservation(expectedFileVersion, expectedLockFence);
-
-        if (stagingEvidence.ObservedLength <= InlineTransportBoundaryBytes)
-        {
-            // The streamed branch is only valid above the inline boundary; smaller content belongs inline.
-            throw new ArgumentOutOfRangeException(
-                nameof(stagingEvidence),
-                "Streamed staging evidence must observe content larger than the inline transport boundary.");
-        }
-
-        if (stagingEvidence.ObservedLength > MaximumFileBytes)
-        {
-            throw new FileContentLimitExceededException(nameof(stagingEvidence));
-        }
-
-        PutFileStream descriptor = new()
-        {
-            MediaType = mediaType,
-            DeclaredLength = stagingEvidence.ObservedLength,
-            ObservedLength = stagingEvidence.ObservedLength,
-            StagingReference = stagingEvidence.StagingReference,
-            ObservedContentHashReference = stagingEvidence.ObservedContentHashReference,
-            UploadMode = PutFileStreamUploadMode.Request_body_stream,
-        };
-
-        FileMutationRequest request = new()
-        {
-            ExpectedFileVersion = expectedFileVersion!.Value,
-            ExpectedLockFence = expectedLockFence!.Value,
-            RequestSchemaVersion = RequestSchemaVersionV2,
-            OperationId = operationId,
-            PathMetadata = pathMetadata,
-            FileOperationKind = fileOperationKind,
-            TransportOperation = FileMutationRequestTransportOperation.PutFileStream,
-            ByteLength = stagingEvidence.ObservedLength,
-            ContentHashReference = stagingEvidence.ObservedContentHashReference,
-            StreamDescriptor = descriptor,
-        };
-        return request;
-    }
+        => throw new NotSupportedException("Descriptor-only streaming is unsupported. Use UploadWorkspaceFileAsync with the actual content stream.");
 
     /// <summary>
     /// Computes the idempotency key for a file mutation via the generated canonical hasher. This is the

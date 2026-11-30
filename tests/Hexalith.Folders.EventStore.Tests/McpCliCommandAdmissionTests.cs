@@ -438,6 +438,24 @@ public sealed class McpCliCommandAdmissionTests
     }
 
     [Fact]
+    public void ErasureIntentBindsWorkspaceReceiptTaskAndExactActorHead()
+    {
+        var adapter = new AuthorizeContentErasureIdempotencyIntentAdapter();
+        string receipt = "content_" + new string('a', 64);
+        IdempotencyCanonicalIntent Intent(string workspace, string receiptId, string? task, long head)
+            => adapter.CreateIntent(IntentCommand(adapter.CommandType, OpaqueFolderId,
+                SerializeV1(new { workspaceId = workspace, receiptId, assignedTaskId = task, expectedGeneration = head })));
+        var current = Intent(OpaqueWorkspaceId, receipt, OpaqueTaskId, 11);
+
+        current.CanonicalTarget.ShouldContain(OpaqueFolderId);
+        Intent(OpaqueWorkspaceId, receipt, OpaqueTaskId, 11).SemanticPayload.ShouldBe(current.SemanticPayload);
+        Intent("workspace-other", receipt, OpaqueTaskId, 11).SemanticPayload.ShouldNotBe(current.SemanticPayload);
+        Intent(OpaqueWorkspaceId, "content_" + new string('b', 64), OpaqueTaskId, 11).SemanticPayload.ShouldNotBe(current.SemanticPayload);
+        Intent(OpaqueWorkspaceId, receipt, null, 11).SemanticPayload.ShouldNotBe(current.SemanticPayload);
+        Intent(OpaqueWorkspaceId, receipt, OpaqueTaskId, 12).SemanticPayload.ShouldNotBe(current.SemanticPayload);
+    }
+
+    [Fact]
     public void DecoratedV2AdaptersRejectMissingOrMismatchedFolderIdAndHybridOrSmuggledPayloads()
     {
         const string wrongFolderId = "Opaque_WrongFl_01ARZ3NDEKT";

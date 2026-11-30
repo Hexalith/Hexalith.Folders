@@ -713,8 +713,17 @@ public sealed class WorkspaceLockEndpointTests
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         json.ShouldContain("\"category\":\"validation_error\"");
         json.ShouldNotContain(forbiddenPropertyName, Case.Sensitive);
-        string forbiddenPropertyText = Convert.ToString(forbiddenPropertyValue, CultureInfo.InvariantCulture) ?? string.Empty;
-        json.ShouldNotContain(forbiddenPropertyText, Case.Sensitive);
+        if (forbiddenPropertyValue is string forbiddenText)
+        {
+            json.ShouldNotContain(forbiddenText, Case.Sensitive);
+        }
+        else
+        {
+            using JsonDocument problem = JsonDocument.Parse(json);
+            string forbiddenNumber = Convert.ToString(forbiddenPropertyValue, CultureInfo.InvariantCulture)!;
+            problem.RootElement.EnumerateObject().ShouldNotContain(property => property.Value.ValueKind == JsonValueKind.Number
+                && property.Value.GetRawText() == forbiddenNumber);
+        }
         gateway.Requests.ShouldBeEmpty();
     }
 
@@ -853,7 +862,7 @@ public sealed class WorkspaceLockEndpointTests
     }
 
     [Fact]
-    public async Task FileMutationShouldRejectStreamDescriptorWithoutObservedStagingEvidenceBeforeGatewaySubmit()
+    public async Task FileMutationShouldRejectJsonStreamDescriptorBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
         await using WebApplication app = BuildApp(gateway, LockReadModel());
@@ -863,7 +872,7 @@ public sealed class WorkspaceLockEndpointTests
         using HttpRequestMessage request = CreateStreamFileMutationRequest(
             byteLength: 262145,
             declaredLength: 262145,
-            includeObservedEvidence: false);
+            multipart: false);
 
         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
@@ -879,7 +888,7 @@ public sealed class WorkspaceLockEndpointTests
         await app.StartAsync(TestContext.Current.CancellationToken);
 
         using HttpClient client = app.GetTestClient();
-        using HttpRequestMessage request = CreateStreamFileMutationRequest(byteLength: 262145, declaredLength: 262145);
+        using HttpRequestMessage request = CreateStreamFileMutationRequest(byteLength: 262145, declaredLength: 262145, includeObservedEvidence: false);
 
         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
@@ -1347,7 +1356,8 @@ public sealed class WorkspaceLockEndpointTests
         long byteLength,
         long declaredLength,
         string mediaType = "application/octet-stream",
-        bool includeObservedEvidence = true)
+        bool includeObservedEvidence = true,
+        bool multipart = true)
     {
         object streamDescriptor = includeObservedEvidence
             ? new
@@ -1388,7 +1398,8 @@ public sealed class WorkspaceLockEndpointTests
                 streamDescriptor,
             }),
         };
-        request.Content = WorkspaceContentTransportTestServices.Multipart(request.Content!, new byte[checked((int)Math.Min(byteLength, 1048577))]);
+        if (multipart)
+            request.Content = WorkspaceContentTransportTestServices.Multipart(request.Content!, new byte[checked((int)Math.Min(byteLength, 1048577))]);
         AddFileMutationHeaders(request);
         return request;
     }

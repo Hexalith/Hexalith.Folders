@@ -27,6 +27,16 @@ public sealed class WorkspaceContentRejectionMappingTests
         WorkspaceContentRejectionReader.ReadCode([source], "other-correlation", "task").ShouldBeNull();
         WorkspaceContentRejectionReader.ReadCode([source], "correlation", "other-task").ShouldBeNull();
         WorkspaceContentRejectionReader.ReadCode([source with { CausationId = "different-execution" }], "correlation", "task").ShouldBeNull();
+        StreamReadEvent unrelated = source with
+        {
+            SequenceNumber = 2,
+            Payload = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                Code = "LockExpired", TaskId = "other-task", CorrelationId = "correlation",
+                CommandType = FoldersServerModule.MutateFilesCommandType, IdempotencyKey = "other-execution",
+            }),
+        };
+        WorkspaceContentRejectionReader.ReadCode([source, unrelated], "correlation", "task").ShouldBe(FolderResultCode.AppendConflict);
         WorkspaceContentRejectionReader.ReadCode([source, source with { SequenceNumber = 2 }], "correlation", "task").ShouldBeNull();
     }
     [Theory]

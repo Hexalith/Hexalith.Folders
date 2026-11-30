@@ -3017,6 +3017,9 @@ public static partial class FoldersDomainServiceEndpoints
         string correlationId = envelope.CorrelationId;
         string taskId = envelope.TaskId;
 
+        bool native = httpContext.Items.ContainsKey("Folders:NativeRequest");
+        IResult Problem(string code) => FileProblem(code, correlationId, taskId, native);
+
         FileMutationHttpRequest? body;
         byte[]? streamedBytes;
         try
@@ -3025,77 +3028,70 @@ public static partial class FoldersDomainServiceEndpoints
         }
         catch (WorkspaceContentPolicyException exception)
         {
-            return ContentProblem(exception.Code, correlationId, taskId);
+            return Problem(exception.Code);
         }
-        catch (Exception exception) when (exception is JsonException or System.IO.IOException or FormatException or ArgumentException)
+        catch (Exception exception) when (exception is JsonException or IOException or InvalidDataException or FormatException or ArgumentException)
         {
-            return FolderProblemDetailsFactory.ForDomain(
-                StatusCodes.Status400BadRequest,
-                category: "validation_error",
-                code: "validation_error",
-                retryable: false,
-                correlationId: correlationId,
-                taskId: taskId);
+            return Problem("validation_error");
         }
 
         if (body is null
             || !string.Equals(body.RequestSchemaVersion, "v1", StringComparison.Ordinal)
             || !string.Equals(body.FileOperationKind, expectedFileOperationKind, StringComparison.Ordinal))
         {
-            return FolderProblemDetailsFactory.ForDomain(
-                StatusCodes.Status400BadRequest,
-                category: "validation_error",
-                code: "validation_error",
-                retryable: false,
-                correlationId: correlationId,
-                taskId: taskId);
+            return Problem("validation_error");
         }
 
-        FileMutationTransportValidation validation = ValidateFileMutationRequest(body);
+        FileMutationTransportValidation validation = ValidateFileMutationRequest(body, streamedBytes);
         if (!validation.IsAccepted)
         {
             if (validation.Result == FileMutationRequestValidationResult.InputLimitExceeded)
                 httpContext.Response.Headers["X-Hexalith-Retry-Transport"] = "stream";
-            return ContentProblem(validation.Result switch
+            return Problem(validation.Result switch
             {
                 FileMutationRequestValidationResult.PathValidationFailed => "path_validation_failed",
                 FileMutationRequestValidationResult.ContentLimitExceeded => "file_content_limit_exceeded",
                 FileMutationRequestValidationResult.InputLimitExceeded => "d9_inline_limit_exceeded",
                 _ => "content_evidence_invalid",
-            }, correlationId, taskId);
+            });
         }
-        if (httpContext.Items.ContainsKey("Folders:NativeRequest")
+        if (native
             && (body.TransportOperation != "PutFileInline" || streamedBytes is not null || body.ByteLength is null or < 0 or > 262144))
-            return ContentProblem("content_evidence_invalid", correlationId, taskId);
+            return Problem("content_evidence_invalid");
         string? receiptId = null;
         try
         {
             if (body.ExpectedLockFence is null or <= 0 || body.ExpectedFileVersion is null or < 0)
-                return ContentProblem("content_evidence_invalid", correlationId, taskId);
-            if (streamedBytes is not null && (streamedBytes.LongLength != body.ByteLength
-                || "hashref_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(streamedBytes)) != body.ContentHashReference))
-                return ContentProblem("content_evidence_invalid", correlationId, taskId);
-            var policySource = httpContext.RequestServices.GetRequiredService<Hexalith.Folders.Queries.FileContext.IWorkspaceFilePolicySource>();
-            var policy = policySource.Capture();
-            var path = new PathMetadata(body.PathMetadata!.NormalizedPath!, body.PathMetadata.DisplayName!,
-                body.PathMetadata.PathPolicyClass!, body.PathMetadata.UnicodeNormalization!);
-            if (policy.Classify(path) is "excluded" or "restricted") return ContentProblem("resource_unavailable", correlationId, taskId);
-            if (policy.ProtectionMode != "non_confidential") return ContentProblem("confidential_operation_not_durable", correlationId, taskId);
+                return Problem("content_evidence_invalid");
             httpContext.Items[WorkspaceContentAuthority.ActionItem] = "mutate_files";
+            httpContext.Items[WorkspaceContentAuthority.TaskItem] = taskId;
             httpContext.Items["Folders:ContentExpectedFence"] = body.ExpectedLockFence.Value;
             var scope = new ContentScope(envelope.TenantId, "folders", folderId, workspaceId);
             var authority = httpContext.RequestServices.GetRequiredService<IContentAuthority>();
             await authority.AuthorizeAsync(httpContext.User, scope, ContentOperation.Read, scope, cancellationToken).ConfigureAwait(false);
-            WorkspaceContentBinding? replay = authority is WorkspaceContentAuthority owner
-                ? await owner.ValidateIngressAsync(scope, taskId, body.OperationId!, body.FileOperationKind!, path,
-                    body.ContentHashReference, body.ByteLength, validation.MediaType, body.ExpectedLockFence.Value,
-                    body.ExpectedFileVersion.Value, body.OwnerFileId, cancellationToken).ConfigureAwait(false) : null;
+            var policySource = httpContext.RequestServices.GetRequiredService<Hexalith.Folders.Queries.FileContext.IWorkspaceFilePolicySource>();
+            var policy = policySource.Capture();
+            var path = new PathMetadata(body.PathMetadata!.NormalizedPath!, body.PathMetadata.DisplayName!,
+                body.PathMetadata.PathPolicyClass!, body.PathMetadata.UnicodeNormalization!);
+            if (policy.Classify(path) is "excluded" or "restricted") return Problem("resource_unavailable");
+            if (policy.ProtectionMode != "non_confidential") return Problem("confidential_operation_not_durable");
             var evidence = await httpContext.RequestServices.GetRequiredService<IWorkspacePathPolicyEvidenceProvider>()
                 .GetEvidenceAsync(new(envelope.TenantId, folderId, workspaceId, taskId, body.OperationId!,
                     WorkspacePathPolicyValidator.ComputePathMetadataDigest(path), path.PathPolicyClass)
                 { PathMetadata = path }, cancellationToken).ConfigureAwait(false);
             if (evidence.Decision != WorkspacePathPolicyEvidenceDecision.NoEscape)
-                return ContentProblem(evidence.Decision == WorkspacePathPolicyEvidenceDecision.Unavailable ? "file_policy_unavailable" : "resource_unavailable", correlationId, taskId);
+                return Problem(evidence.Decision switch
+                {
+                    WorkspacePathPolicyEvidenceDecision.Unavailable => "file_policy_unavailable",
+                    WorkspacePathPolicyEvidenceDecision.CaseCollision => "path_validation_failed",
+                    _ => "resource_unavailable",
+                });
+            await authority.AuthorizeAsync(httpContext.User, scope, ContentOperation.Read, scope, cancellationToken).ConfigureAwait(false);
+            if (!policySource.IsCurrent(policy)) return Problem("file_policy_unavailable");
+            WorkspaceContentBinding? replay = authority is WorkspaceContentAuthority owner
+                ? await owner.ValidateIngressAsync(scope, taskId, body.OperationId!, body.FileOperationKind!, path,
+                    body.ContentHashReference, body.ByteLength, validation.MediaType, body.ExpectedLockFence.Value,
+                    body.ExpectedFileVersion.Value, body.OwnerFileId, cancellationToken).ConfigureAwait(false) : null;
             var store = httpContext.RequestServices.GetRequiredService<IAuthoritativeContentStore>();
             if (body.FileOperationKind is "add" or "change")
             {
@@ -3104,32 +3100,26 @@ public static partial class FoldersDomainServiceEndpoints
                     // Accepted source evidence is immutable. Replay needs current authorization/policy,
                     // not a new upload lease or physically retained bytes for a suppressed receipt.
                     receipt = new(replayReceipt, replay.ContentHashReference![8..], replay.ByteLength!.Value, replay.MediaType!, replay.TaskId);
-                else if (body.TransportOperation == "PutFileInline" || streamedBytes is not null)
-                {
-                    byte[] bytes = streamedBytes ?? Convert.FromBase64String(body.InlineContent!.Value.GetProperty("contentBytes").GetString()!);
-                    if (bytes.LongLength > 1048576) return ContentProblem("file_content_limit_exceeded", correlationId, taskId);
-                    if (bytes.LongLength != body.ByteLength || "hashref_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) != body.ContentHashReference)
-                        return ContentProblem("content_evidence_invalid", correlationId, taskId);
-                    receipt = await store.UploadAsync(httpContext.User,
-                        new ContentUploadRequest(scope, taskId, body.ContentHashReference![8..], bytes.LongLength, validation.MediaType!, body.OperationId) { LeaseFence = body.ExpectedLockFence },
-                        new MemoryStream(bytes, writable: false), cancellationToken).ConfigureAwait(false);
-                }
                 else
                 {
-                    string staging = body.StreamDescriptor!.Value.GetProperty("stagingReference").GetString()!;
-                    receipt = await store.VerifyUploadAsync(httpContext.User, new(scope, taskId, staging), cancellationToken).ConfigureAwait(false);
+                    byte[] bytes = validation.Bytes!;
+                    using var content = new MemoryStream(bytes, writable: false);
+                    receipt = await store.UploadAsync(httpContext.User,
+                        new ContentUploadRequest(scope, taskId, body.ContentHashReference![8..], bytes.LongLength, validation.MediaType!, body.OperationId) { LeaseFence = body.ExpectedLockFence },
+                        content, cancellationToken).ConfigureAwait(false);
                 }
                 if ("hashref_" + receipt.Sha256 != body.ContentHashReference || receipt.ByteLength != body.ByteLength || receipt.MediaType != validation.MediaType)
-                    return ContentProblem("content_evidence_invalid", correlationId, taskId);
+                    return Problem("content_evidence_invalid");
                 receiptId = receipt.Id;
             }
-            if (!policySource.IsCurrent(policy)) return ContentProblem("file_policy_unavailable", correlationId, taskId);
+            if (!policySource.IsCurrent(policy)) return Problem("file_policy_unavailable");
         }
-        catch (WorkspaceContentPolicyException exception) { return ContentProblem(exception.Code, correlationId, taskId); }
-        catch (UnauthorizedAccessException) { return ContentProblem("resource_unavailable", correlationId, taskId); }
-        catch (ContentConflictException) { return ContentProblem("concurrency_conflict", correlationId, taskId); }
-        catch (ArgumentException) { return ContentProblem("content_evidence_invalid", correlationId, taskId); }
-        catch (Exception exception) when (exception is not OperationCanceledException) { return ContentProblem("file_policy_unavailable", correlationId, taskId); }
+        catch (WorkspaceContentPolicyException exception) { return Problem(exception.Code); }
+        catch (UnauthorizedAccessException) { return Problem("resource_unavailable"); }
+        catch (ContentConflictException) { return Problem("concurrency_conflict"); }
+        catch (ArgumentException) { return Problem("content_evidence_invalid"); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception) { return Problem("file_policy_unavailable"); }
 
         FileMutationGatewayPayload gatewayPayload = new(
             body.RequestSchemaVersion,
@@ -3169,7 +3159,7 @@ public static partial class FoldersDomainServiceEndpoints
                         ["taskId"] = taskId,
                     },
                     IdempotencyKey: idempotencyKey);
-            if (httpContext.Items.ContainsKey("Folders:NativeRequest"))
+            if (native)
                 httpContext.Items[WorkspaceNativeEndpoints.AuthorizedSubmissionItem] = submission;
             submitted = await gateway.SubmitCommandAsync(submission, cancellationToken).ConfigureAwait(false);
         }
@@ -3181,14 +3171,19 @@ public static partial class FoldersDomainServiceEndpoints
                 {
                     var retained = await httpContext.RequestServices.GetRequiredService<WorkspaceContentRejectionReader>()
                         .ReadAsync(new(envelope.TenantId, "folders", folderId, workspaceId), correlationId, taskId, cancellationToken).ConfigureAwait(false);
-                    if (retained is { } code) return ContentDomainProblem(code, correlationId, taskId);
+                    if (retained is { } code) return ContentDomainProblem(code, correlationId, taskId, native);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-                catch (Exception) { }
-                return ContentProblem("file_policy_unavailable", correlationId, taskId);
+                catch (UnauthorizedAccessException) { return Problem("resource_unavailable"); }
+                catch (Exception exception)
+                {
+                    httpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(FoldersDomainServiceEndpoints))
+                        .LogWarning("File mutation rejection lookup failed. FailureType={FailureType}.", exception.GetType().Name);
+                }
+                return Problem("validation_error");
             }
-            if (ex.StatusCode is 403 or 404) return ContentProblem("resource_unavailable", correlationId, taskId);
-            if (ex.StatusCode == 503) return ContentProblem("file_policy_unavailable", correlationId, taskId);
+            if (ex.StatusCode is 403 or 404) return Problem("resource_unavailable");
+            if (ex.StatusCode == 503) return Problem("file_policy_unavailable");
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
         catch (OperationCanceledException)
@@ -3439,7 +3434,7 @@ public static partial class FoldersDomainServiceEndpoints
     internal static string GenerateCanonicalMessageId()
         => UniqueIdHelper.GenerateSortableUniqueStringId().ToLowerInvariant();
 
-    private static FileMutationTransportValidation ValidateFileMutationRequest(FileMutationHttpRequest? body)
+    private static FileMutationTransportValidation ValidateFileMutationRequest(FileMutationHttpRequest? body, byte[]? streamedBytes)
     {
         if (body is null
             || !FolderCanonicalSegmentIdentifier.IsValid(body.OperationId)
@@ -3462,29 +3457,16 @@ public static partial class FoldersDomainServiceEndpoints
 
         return body.FileOperationKind switch
         {
-            "add" or "change" => ValidateAddOrChangeFileMutationRequest(body),
+            "add" or "change" when streamedBytes is null && body.TransportOperation == "PutFileInline" => ValidateInlineContent(body),
+            "add" or "change" when streamedBytes is not null && body.TransportOperation == "PutFileStream" => ValidateStreamContent(body, streamedBytes),
             "remove" => string.Equals(body.TransportOperation, "metadataOnlyRemoval", StringComparison.Ordinal)
+                && streamedBytes is null
                 && body.ContentHashReference is null
                 && body.ByteLength is null
                 && body.InlineContent is null
                 && body.StreamDescriptor is null
                     ? FileMutationTransportValidation.Accepted(null, null, null)
                     : FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed),
-            _ => FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed),
-        };
-    }
-
-    private static FileMutationTransportValidation ValidateAddOrChangeFileMutationRequest(FileMutationHttpRequest body)
-    {
-        if (!FolderCanonicalSegmentIdentifier.IsValid(body.ContentHashReference) || body.ByteLength is null)
-        {
-            return FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed);
-        }
-
-        return body.TransportOperation switch
-        {
-            "PutFileInline" => ValidateInlineContent(body),
-            "PutFileStream" => ValidateStreamContent(body),
             _ => FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed),
         };
     }
@@ -3502,7 +3484,6 @@ public static partial class FoldersDomainServiceEndpoints
             || !IsValidMediaType(mediaType)
             || !TryGetStringProperty(inline, "contentBytes", out string? contentBytes)
             || contentBytes is null
-            || string.IsNullOrWhiteSpace(contentBytes) && body.ByteLength != 0
             || HasWhitespace(contentBytes))
         {
             return FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed);
@@ -3520,17 +3501,12 @@ public static partial class FoldersDomainServiceEndpoints
 
         if (decoded.LongLength > 1048576)
             return FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ContentLimitExceeded);
-        if (decoded.LongLength != body.ByteLength || "hashref_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(decoded)) != body.ContentHashReference)
-        {
-            return FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed);
-        }
-
-        return decoded.LongLength > InlineContentByteLimit
-            ? FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.InputLimitExceeded)
-            : FileMutationTransportValidation.Accepted(mediaType, "inline_decoded", decoded.LongLength);
+        if (decoded.LongLength > InlineContentByteLimit)
+            return FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.InputLimitExceeded);
+        return ValidateObservedFileContent(body, decoded, mediaType!, "inline_decoded");
     }
 
-    private static FileMutationTransportValidation ValidateStreamContent(FileMutationHttpRequest body)
+    private static FileMutationTransportValidation ValidateStreamContent(FileMutationHttpRequest body, byte[] streamedBytes)
     {
         if (body.StreamDescriptor is null || body.InlineContent is not null)
         {
@@ -3542,24 +3518,25 @@ public static partial class FoldersDomainServiceEndpoints
             || !TryGetStringProperty(stream, "mediaType", out string? mediaType)
             || !IsValidMediaType(mediaType)
             || !TryGetInt64Property(stream, "declaredLength", out long declaredLength)
-            || !TryGetInt64Property(stream, "observedLength", out long observedLength)
-            || !TryGetStringProperty(stream, "stagingReference", out string? stagingReference)
-            || !FolderCanonicalSegmentIdentifier.IsValid(stagingReference)
-            || !TryGetStringProperty(stream, "observedContentHashReference", out string? observedContentHashReference)
-            || !string.Equals(observedContentHashReference, body.ContentHashReference, StringComparison.Ordinal)
-            || !TryGetStringProperty(stream, "uploadMode", out string? uploadMode)
-            || !string.Equals(uploadMode, "request_body_stream", StringComparison.Ordinal)
             || declaredLength < StreamContentMinimumBytes
             || declaredLength != body.ByteLength
-            || observedLength != body.ByteLength)
+            || streamedBytes.LongLength != declaredLength
+            || stream.TryGetProperty("observedLength", out _) && (!TryGetInt64Property(stream, "observedLength", out long observedLength)
+                || observedLength != streamedBytes.LongLength)
+            || stream.TryGetProperty("observedContentHashReference", out _) && (!TryGetStringProperty(stream, "observedContentHashReference", out string? observedHash)
+                || observedHash != body.ContentHashReference))
         {
             return FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed);
         }
 
-        return observedLength > 1048576
-            ? FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ContentLimitExceeded)
-            : FileMutationTransportValidation.Accepted(mediaType, "stream_observed", observedLength);
+        return ValidateObservedFileContent(body, streamedBytes, mediaType!, "stream_observed");
     }
+
+    private static FileMutationTransportValidation ValidateObservedFileContent(FileMutationHttpRequest body, byte[] bytes, string mediaType, string evidenceKind)
+        => bytes.LongLength == body.ByteLength
+            && "hashref_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) == body.ContentHashReference
+            ? FileMutationTransportValidation.Accepted(mediaType, evidenceKind, bytes.LongLength) with { Bytes = bytes }
+            : FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed);
 
     private static bool TryGetStringProperty(JsonElement element, string propertyName, out string? value)
     {
@@ -3665,7 +3642,7 @@ public static partial class FoldersDomainServiceEndpoints
         && protectedPatterns is not null
         && allowed.Intersect(protectedPatterns, StringComparer.Ordinal).Any();
 
-    private static bool IsSafeGatewayCorrelationId(string? value)
+    internal static bool IsSafeGatewayCorrelationId(string? value)
         => !string.IsNullOrWhiteSpace(value)
         && value.Length <= FoldersServerModule.MaxCanonicalIdentifierLength
         && GatewayCorrelationRegex.IsMatch(value);
@@ -4202,14 +4179,14 @@ public static partial class FoldersDomainServiceEndpoints
         if (result.AuthorizationDenial is not null)
         {
             if (result.Code is not (WorkspaceFileContextResultCode.AuthenticationRequired or WorkspaceFileContextResultCode.ReadModelUnavailable))
-                return ContentProblem("resource_unavailable", correlationId, taskId);
+                return ContentProblem("resource_unavailable", correlationId);
             return FolderAuthorizationDenialMapper.ToHttpResult(result.AuthorizationDenial);
         }
 
         switch (result.Code)
         {
             case WorkspaceFileContextResultCode.PolicyUnavailable:
-                return ContentProblem("file_policy_unavailable", correlationId, taskId);
+                return ContentProblem("file_policy_unavailable", correlationId);
             case WorkspaceFileContextResultCode.Allowed:
                 AddFileContextSuccessHeaders(httpContext, result);
                 if (result.Kind == WorkspaceFileContextQueryKind.Range)
@@ -4264,7 +4241,7 @@ public static partial class FoldersDomainServiceEndpoints
                     taskId: taskId);
 
             case WorkspaceFileContextResultCode.NotFoundSafe:
-                return ContentProblem("resource_unavailable", correlationId, taskId);
+                return ContentProblem("resource_unavailable", correlationId);
 
             case WorkspaceFileContextResultCode.ValidationFailed:
                 return FolderProblemDetailsFactory.ForDomain(
@@ -4312,16 +4289,10 @@ public static partial class FoldersDomainServiceEndpoints
                     taskId: taskId);
 
             case WorkspaceFileContextResultCode.Redacted:
-                return ContentProblem("resource_unavailable", correlationId, taskId);
+                return ContentProblem("resource_unavailable", correlationId);
 
             case WorkspaceFileContextResultCode.RangeUnsatisfiable:
-                return FolderProblemDetailsFactory.ForDomain(
-                    StatusCodes.Status416RangeNotSatisfiable,
-                    category: "range_unsatisfiable",
-                    code: "range_unsatisfiable",
-                    retryable: false,
-                    correlationId: correlationId,
-                    taskId: taskId);
+                return ContentProblem("range_unsatisfiable", correlationId);
 
             case WorkspaceFileContextResultCode.ProjectionStale:
                 return FolderProblemDetailsFactory.ForDomain(
@@ -5880,6 +5851,8 @@ public static partial class FoldersDomainServiceEndpoints
         long? ObservedByteLength)
     {
         public bool IsAccepted => Result == FileMutationRequestValidationResult.Accepted;
+
+        public byte[]? Bytes { get; init; }
 
         public static FileMutationTransportValidation Accepted(
             string? mediaType,

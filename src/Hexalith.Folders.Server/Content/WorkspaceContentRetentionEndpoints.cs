@@ -13,6 +13,8 @@ namespace Hexalith.Folders.Server.Content;
 /// <summary>Maps the approved content-specific administrative transport, independently authorized by the SDK.</summary>
 internal static class WorkspaceContentRetentionEndpoints
 {
+    /// <summary>Identifies the validated operator correlation for internal erasure grant submissions.</summary>
+    internal const string CorrelationItem = "Folders:ContentRetentionCorrelation";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     { AllowDuplicateProperties = false, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
     internal static bool Matches(HttpContext context)
@@ -33,7 +35,9 @@ internal static class WorkspaceContentRetentionEndpoints
                     return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
                 }
 
-                string? correlation = FolderHttpHeaderReader.ReadHeader(context, "X-Correlation-Id");
+                string? suppliedCorrelation = FolderHttpHeaderReader.ReadHeader(context, "X-Correlation-Id");
+                string correlation = FoldersDomainServiceEndpoints.IsSafeGatewayCorrelationId(suppliedCorrelation)
+                    ? suppliedCorrelation! : FoldersDomainServiceEndpoints.GenerateCanonicalMessageId();
                 string? task = FolderHttpHeaderReader.ReadHeader(context, "X-Hexalith-Task-Id");
                 WorkspaceContentDispositionRequest? request;
                 try
@@ -43,13 +47,15 @@ internal static class WorkspaceContentRetentionEndpoints
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
                 catch (Exception exception) when (exception is JsonException or WorkspaceContentPolicyException or IOException)
-                { return FoldersDomainServiceEndpoints.ContentProblem("content_evidence_invalid", correlation, task); }
+                { return FoldersDomainServiceEndpoints.PrivateContentProblem("content_evidence_invalid", correlation, task); }
                 if (tenant.AuthoritativeTenantId is null || !FolderCanonicalSegmentIdentifier.IsValid(folderId)
                     || !FolderCanonicalSegmentIdentifier.IsValid(workspaceId) || request?.ReceiptId is not { Length: 72 }
-                    || !request.ReceiptId.StartsWith("content_", StringComparison.Ordinal))
-                    return FoldersDomainServiceEndpoints.ContentProblem("content_evidence_invalid", correlation, task);
+                    || !request.ReceiptId.StartsWith("content_", StringComparison.Ordinal)
+                    || request.ReceiptId.AsSpan(8).IndexOfAnyExcept("0123456789abcdef") >= 0)
+                    return FoldersDomainServiceEndpoints.PrivateContentProblem("content_evidence_invalid", correlation, task);
                 var scope = new ContentScope(tenant.AuthoritativeTenantId, "folders", folderId, workspaceId);
                 context.Items[WorkspaceContentAuthority.ActionItem] = "manage_folder_access";
+                context.Items[CorrelationItem] = correlation;
                 try
                 {
                     bool erased = false;
@@ -59,14 +65,14 @@ internal static class WorkspaceContentRetentionEndpoints
                         case "release": await store.SetHoldAsync(context.User, scope, request.ReceiptId, false, token).ConfigureAwait(false); break;
                         case "abandon": await store.AbandonUploadAsync(context.User, scope, request.ReceiptId, token).ConfigureAwait(false); break;
                         case "apply": erased = await store.ApplyDispositionAsync(context.User, scope, request.ReceiptId, token).ConfigureAwait(false); break;
-                        default: return FoldersDomainServiceEndpoints.ContentProblem("content_evidence_invalid", correlation, task);
+                        default: return FoldersDomainServiceEndpoints.PrivateContentProblem("content_evidence_invalid", correlation, task);
                     }
                     return Results.Ok(new { accepted = true, erased });
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                catch (UnauthorizedAccessException) { return FoldersDomainServiceEndpoints.ContentProblem("resource_unavailable", correlation, task); }
-                catch (ContentConflictException) { return FoldersDomainServiceEndpoints.ContentProblem("concurrency_conflict", correlation, task); }
-                catch (Exception) { return FoldersDomainServiceEndpoints.ContentProblem("file_policy_unavailable", correlation, task); }
+                catch (UnauthorizedAccessException) { return FoldersDomainServiceEndpoints.PrivateContentProblem("resource_unavailable", correlation, task); }
+                catch (ContentConflictException) { return FoldersDomainServiceEndpoints.PrivateContentProblem("concurrency_conflict", correlation, task); }
+                catch (Exception) { return FoldersDomainServiceEndpoints.PrivateContentProblem("file_policy_unavailable", correlation, task); }
             }).RequireAuthorization(EventStoreHttpHostSecurityExtensions.HumanPolicy);
     }
 }
