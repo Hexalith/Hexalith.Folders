@@ -3493,9 +3493,6 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   status: done 2026-11-30
   resolution: Q34 reports its final redacted UTF-8 byte count and rejects payloads above 1,048,576 bytes. The signed boundary and the review follow-up 713de55f48425d76d4c9d1874b093210429d21aa verify final-size and redaction ordering. Implementation: 7b7066c14d80afe62a667ed36641e4603ab47118. Ledger reference: L3486 at 7db7dbc5a0f48a8e209bab76683971cd4329a14b.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
-  summary: Define a contract-valid public projection watermark for retained operational sequences.
-  evidence: `OperationalStatusFold` and the branch policy reader supply decimal sequences while the v2 freshness contract references `OpaqueIdentifier`. The existing callback exposes those values, including sequences shorter than 16 characters.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
   summary: Define how Q02 represents retained legacy Git refs under the v2 branch-policy contract.
   evidence: The existing branch policy projection retains raw Git refs and the Gateway mapper emits them. The v2 schema describes the affected values with `branch_ref_` identifier patterns.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
@@ -3532,5 +3529,31 @@ status: open
 origin: code review of spec-gateway-deferred-sibling-items.md, 2026-11-30
 location: src/Hexalith.Folders/Queries/ContextSearch/ContextSearchQueryHandler.cs, MapItem
 severity: medium
-reason: Q34 currently projects the bridge reason code as indexingStatus, for example memories_accepted, while the public contract uses the indexed status token. Verify the status mapping at the signed callback and preserve the separate reason semantics.
+reason: Q34 previously copied the retained bridge status string into indexingStatus. A mismatched retained record could supply a reason such as memories_accepted where the public contract requires indexed. Verify the signed callback and preserve the separate reason field.
+status: done 2026-11-30
+resolution: Q34 maps the typed bridge status to the public vocabulary. A signed callback regression verifies a retained row with distinct legacy status and reason values, and checks that the separate indexing-status reason and stored row are preserved. Implementation: 91f75e6b08e093f8c072483263b0d10ef2ca96a6.
+
+### DW-359: Define a contract-valid public projection watermark for retained operational sequences
+
+origin: numbered from the Gateway query review ledger, 2026-11-30
+location: src/Hexalith.Folders.Server/Queries/GatewayQueryExecutionSupport.cs
+source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
+reason: `OperationalStatusFold` and the branch policy reader supply decimal sequences while the v2 freshness contract references `OpaqueIdentifier`. The existing callback exposes those values, including sequences shorter than 16 characters.
+status: done 2026-11-30
+resolution: Signed Gateway reads produce a stable opaque watermark for short canonical native sequences and retain the native callback version for EventStore proof. Signed and focused regressions cover sibling and nested freshness, scope, position, redaction, and byte limits. Implementation: 44d7fbaa3eb1bc46190e382dfa223ce27b9e74c7. Ledger reference: L3495 at 5dc962d1c0c659ad9b9c42e8553e2eb9909f77a5.
+
+### DW-360: Map the separate indexing-status query to the typed bridge status
+
+origin: code review of spec-dw-358-indexed-search-status.md, 2026-11-30
+location: src/Hexalith.Folders/Queries/ContextSearch/FolderIndexingStatusQueryHandler.cs
+severity: medium
+reason: GetFolderIndexingStatus still copies the stored status string. A retained row can carry a string outside the public enum alongside a valid typed status. Assert the canonical status and the independent safe reason through the signed status query.
+status: open
+
+### DW-361: Define a public representation for tenant-access watermarks in Gateway freshness
+
+origin: code review of spec-dw-359-gateway-projection-watermark.md, 2026-11-30
+location: src/Hexalith.Folders/Queries/ProviderReadiness/GetProviderBindingQueryHandler.cs
+severity: medium
+reason: GetProviderBinding can supply a tenant-access watermark in tenant:sequence form. The v2 payload declares the optional watermark as an opaque identifier and its grammar excludes colons. Define the payload representation while preserving the native version in EventStore proof metadata.
 status: open
