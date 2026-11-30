@@ -9,6 +9,11 @@ explicitly authorized ahead of Story 1.17 closure. The next manifest
 reconciliation owns `execution_authorization_status`; this story does not
 change `planning-story-manifest.yaml`.
 
+Story 12.3 subsequently declared the durable workspace file error outcomes.
+The declaration drift gate checks the current candidate `contract_spine_sha256`
+`62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759`.
+The owner decision above identifies the original handoff bytes.
+
 The assembly declares module `folders`, String identifiers, Explicit wire types,
 public tenant selection and the default McpCli serializer. Its only package
 dependency is `Hexalith.McpCli.Abstractions` 3.0.0, centrally pinned by Builds

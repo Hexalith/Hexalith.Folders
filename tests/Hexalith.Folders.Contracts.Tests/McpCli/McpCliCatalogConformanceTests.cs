@@ -49,8 +49,11 @@ public sealed class McpCliCatalogConformanceTests
                 .Select(cell => cell.Replace("`", string.Empty, StringComparison.Ordinal)).ToArray()).ToArray();
         rows.Length.ShouldBe(48);
         JsonObject spine = McpCliContractTestSupport.LoadSpine();
-        Match digest = Regex.Match(decision, @"oracle `contract_spine_sha256`\s*`(?<digest>[a-f0-9]{64})`");
-        digest.Success.ShouldBeTrue("the handoff must identify its exact Contract Spine bytes");
+        Match handoffDigest = Regex.Match(decision, @"oracle `contract_spine_sha256`\s*`(?<digest>[a-f0-9]{64})`");
+        handoffDigest.Groups["digest"].Value.ShouldBe("d417afd8454dac16824af17c2c0a787fe579c342a009e13b6985b147724d89a7",
+            "the owner handoff must identify the exact Story 5.12 Contract Spine bytes");
+        Match digest = Regex.Match(decision, @"current candidate `contract_spine_sha256`\s*`(?<digest>[a-f0-9]{64})`");
+        digest.Success.ShouldBeTrue("the declaration drift gate must identify its current Contract Spine bytes");
         string spinePath = Path.Combine(McpCliContractTestSupport.RepositoryRoot, "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml");
         digest.Groups["digest"].Value.ShouldBe(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(spinePath))).ToLowerInvariant());
         foreach (string[] row in inventory)

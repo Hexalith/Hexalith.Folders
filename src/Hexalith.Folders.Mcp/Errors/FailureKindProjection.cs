@@ -99,6 +99,7 @@ internal static class FailureKindProjection
     {
         ProblemDetailsClientAction.Retry => "retry",
         ProblemDetailsClientAction.Revise_request => "revise_request",
+        ProblemDetailsClientAction.Correct_input => "correct_input",
         ProblemDetailsClientAction.Check_credentials => "check_credentials",
         ProblemDetailsClientAction.Wait_for_reconciliation => "wait_for_reconciliation",
         ProblemDetailsClientAction.Contact_operator => "contact_operator",

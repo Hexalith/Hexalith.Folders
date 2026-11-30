@@ -11353,6 +11353,7 @@ components:
         - validation_error
         - idempotency_conflict
         - idempotency_key_expired
+        - concurrency_conflict
         - provider_readiness_failed
         - provider_permission_insufficient
         - provider_unavailable

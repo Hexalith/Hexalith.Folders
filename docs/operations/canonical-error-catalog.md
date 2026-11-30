@@ -148,7 +148,7 @@ classes to `422`; unavailable/projection/internal classes to `503`; and all rema
 and `query_timeout`. The two ambiguous-outcome categories `unknown_provider_outcome` and
 `reconciliation_required` are deliberately **not** retryable — retrying them could duplicate a repository,
 file change, or commit. The typed client-action vocabulary is the generated `ProblemDetailsClientAction`
-enum — **exactly 9 wire tokens**.
+enum has **10 wire tokens**.
 
 <!-- client-action-tokens -->
 
@@ -156,6 +156,7 @@ enum — **exactly 9 wire tokens**.
 |---|---|
 | `retry` | The same request may be retried, optionally after `retryAfter` |
 | `revise_request` | The caller must change the request before retrying |
+| `correct_input` | Correct an unsupported request input before submitting again |
 | `check_credentials` | The caller must resolve a credential/authentication problem |
 | `wait_for_reconciliation` | The outcome is pending; wait, do not blindly retry |
 | `contact_operator` | An operator must act before the request can succeed |

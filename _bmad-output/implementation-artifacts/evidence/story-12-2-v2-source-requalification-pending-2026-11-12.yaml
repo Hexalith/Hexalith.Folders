@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 22bc8f3665d1b6e16f88d0a87370605bf24517b4f5bacee0851e6e5a2eba2392
+candidate_set_sha256: bdeb97ffe83a8901f47b685b028d4ced12f92e00954597c0e4748c43ad9bb600
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -46,8 +46,8 @@ artifacts:
     sha256: c2c8c95a7a32f95b81627ba70cbd6564a10f3fc371abfbbe18d5a8e6468987d2
   - path: "docs/contract/mcpcli-folders-operation-declarations.md"
     kind: file
-    bytes: 34643
-    sha256: 1dac15b5bb726c793de286cd6e15a8628f2f0c49cafdc0f5ce8cf615a8e18ecb
+    bytes: 34932
+    sha256: 78d4514debc8ce937eac34622cf6b9b3f92b52ba34de60391f8fd8ff657615e7
   - path: "docs/contract/parity-oracle-generator.md"
     kind: file
     bytes: 4253
@@ -66,8 +66,8 @@ artifacts:
     sha256: 3b8f34b6d9a8ce338b0154691bbe3dbc0dc338fd685560443f1aa0b35e2e6c0b
   - path: "docs/operations/canonical-error-catalog.md"
     kind: file
-    bytes: 13564
-    sha256: c2b8a54a88538041a67ebe905be0868f50290e52ec08a56e3ba4461fc2a86183
+    bytes: 13640
+    sha256: 95c9da0bba218fe62ee878d29f92c4e9f07c8c4a60c87bcbecf9cea1e4590675
   - path: "docs/operations/dapr-policy-conformance.md"
     kind: file
     bytes: 5533
@@ -866,8 +866,8 @@ artifacts:
     sha256: ebb903aab5b057f82b941bfe01edbc3e8d1cb343fe8f73564160472df67b10ad
   - path: "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml"
     kind: file
-    bytes: 437241
-    sha256: 11afe57a4ce2c465c81cb30c09111f7299dc950b27f078d3ebc43872bfead786
+    bytes: 437272
+    sha256: 87945cbfe98220b7a4aa14140890c8887ab1f668e782fc2c475dd53bd15ab66e
   - path: "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml"
     kind: file
     bytes: 1156391
@@ -1006,8 +1006,8 @@ artifacts:
     sha256: aebebf03952f7c7567c0f49b4a5f3cbc3df7e4d13cac46bdcb686a027c2704ee
   - path: "src/Hexalith.Folders.Mcp/Errors/FailureKindProjection.cs"
     kind: file
-    bytes: 7390
-    sha256: b95760c0fdda73a8a41ec1620d12736bc8a77c7f3fc172e30f7c5c21c9ae1f38
+    bytes: 7459
+    sha256: a22860b5eaffa8fc4ff103a589552a270db9d21dab08dbe6eefd792bc19eab57
   - path: "src/Hexalith.Folders.Mcp/Errors/McpFailure.cs"
     kind: file
     bytes: 6443
@@ -4978,8 +4978,8 @@ artifacts:
     sha256: dec3403868256a9a6c5deaeb6aadf9496876f14130584e73f387a5c556207271
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ProviderErrorDocsConformanceTests.cs"
     kind: file
-    bytes: 32540
-    sha256: f991f395112882d0a1e3dd5d4a96757a08452068286911261bdfbf2dd7fc1927
+    bytes: 32558
+    sha256: 094e7f11f509eaa32644d0976e899c3f8419c391e728f6b1ea3d92812d69c92b
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ReleasePackageConformanceTests.cs"
     kind: file
     bytes: 10347
@@ -5014,8 +5014,8 @@ artifacts:
     sha256: 42c3b8d7a3b706d496ad665614eb858b2d7630896b10eaa543c74461031cc45f
   - path: "tests/Hexalith.Folders.Contracts.Tests/McpCli/McpCliCatalogConformanceTests.cs"
     kind: file
-    bytes: 11868
-    sha256: ff656c1cf4964d238a4fe79202f0456f12d475e58e0487e4db741130669fe322
+    bytes: 12224
+    sha256: 77f4701b4334997b203b39903fac44ded52eff7f2a77abedc4ab8c13cfd13bfe
   - path: "tests/Hexalith.Folders.Contracts.Tests/McpCli/McpCliContractTestSupport.cs"
     kind: file
     bytes: 19777
