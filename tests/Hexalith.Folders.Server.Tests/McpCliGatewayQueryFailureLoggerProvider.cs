@@ -4,6 +4,7 @@ using Hexalith.Folders.Queries.ContextSearch;
 using Hexalith.Folders.Queries.FolderAccess;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Queries.ProviderReadiness;
+using Hexalith.Folders.Server.ContextSearch;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -22,9 +23,10 @@ internal sealed class McpCliGatewayQueryFailureLoggerProvider : ILoggerProvider,
         typeof(WorkspaceLockStatusQueryHandler).FullName,
         typeof(WorkspaceStatusQueryHandler).FullName,
         typeof(GetProviderBindingQueryHandler).FullName,
+        typeof(MemoriesFolderSearchSource).FullName,
     ];
 
-    /// <summary>Gets warning logs from the domain query handlers under test.</summary>
+    /// <summary>Gets warning logs from the query handlers and search source under test.</summary>
     internal ConcurrentQueue<(object? Type, Exception? Exception, string Message)> Entries { get; } = new();
 
     /// <inheritdoc/>

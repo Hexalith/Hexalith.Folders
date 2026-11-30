@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 3bca1444b02d21f07840a3c576ad199c35171083e1df3e37308d5be60c481ab7
+candidate_set_sha256: 294f0a548f1e52b396bb929ba6e3528a4bb5926c6da5f30b27fa93ce8d94948e
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -1322,8 +1322,8 @@ artifacts:
     sha256: 4f4fc053f38f7fee78fb9975383a7d0936c64bcfaee6e96291a5ee93c2ba9476
   - path: "src/Hexalith.Folders.Server/ContextSearch/MemoriesFolderSearchSource.cs"
     kind: file
-    bytes: 8696
-    sha256: b2e0adc88bba65cb07f2844966ed6dd1f5fc0760f4f27758522f4862d900bfd6
+    bytes: 8810
+    sha256: a66934b9ec6260efbe5eaa06315507735cd6a73c74d5d31235b550a6854af278
   - path: "src/Hexalith.Folders.Server/DuplicateWorkspaceLockRejected.cs"
     kind: file
     bytes: 1720
@@ -5634,8 +5634,8 @@ artifacts:
     sha256: e3eb1ed2844dc72e0d2161b2578c8b3e85c4ee71b9f46a873f96e6e0c15c261c
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryFailureLoggerProvider.cs"
     kind: file
-    bytes: 2109
-    sha256: cf764bdeb907612a82367f79dd3dd0042045e9c7e0981e8c955128cedbb61235
+    bytes: 2218
+    sha256: d93f77e0dfc17bd18590fb30021adb8e501c1b86f2697704688fc833bbf7880c
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryFixture.cs"
     kind: file
     bytes: 22015
@@ -5670,8 +5670,8 @@ artifacts:
     sha256: 9844c67e4fb31d3e92a305b99459ffc92b3bb8f1f9774de71f4fd149bb7ce648
   - path: "tests/Hexalith.Folders.Server.Tests/MemoriesFolderSearchSourceTests.cs"
     kind: file
-    bytes: 10877
-    sha256: daa247919cd4a2e5c0be015c56ce67afc6f125ae5dc82a260b5144c3784ae5af
+    bytes: 12302
+    sha256: a835dae701624417c646b8f6ca3eeb3450642019c9207e75a75776907cef07a3
   - path: "tests/Hexalith.Folders.Server.Tests/MutationEnvelopeEndpointMatrixTests.cs"
     kind: file
     bytes: 31457

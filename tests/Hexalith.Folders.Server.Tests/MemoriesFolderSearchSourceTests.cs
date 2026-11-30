@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 
 using Hexalith.Folders.Projections.SemanticIndexing;
@@ -7,6 +8,7 @@ using Hexalith.Folders.Server.ContextSearch;
 using Hexalith.Memories.Client.Rest;
 using Hexalith.Memories.Contracts.V1;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -167,6 +169,29 @@ public sealed class MemoriesFolderSearchSourceTests
 
         result.Status.ShouldBe(FolderSearchSourceStatus.Unavailable);
         result.Hits.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(LeakageCorpusIds))]
+    public async Task RemoteFailureShouldLogOnlyExceptionType(string sampleId)
+    {
+        string sentinel = AuditLeakageCorpus.Get(sampleId).Value;
+        MemoriesRemoteException failure = new(
+            HttpStatusCode.ServiceUnavailable,
+            new ErrorResponse(sentinel, sentinel, sentinel),
+            new HttpRequestException(sentinel));
+        using McpCliGatewayQueryFailureLoggerProvider logs = new();
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(logs));
+        MemoriesFolderSearchSource source = new(new FakeMemoriesClient(failure), loggerFactory.CreateLogger<MemoriesFolderSearchSource>());
+
+        FolderSearchSourceResult result = await source.SearchAsync(Request, TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(FolderSearchSourceStatus.Unavailable);
+        result.Hits.ShouldBeEmpty();
+        (object? exceptionType, Exception? loggedException, string message) = logs.Entries.ShouldHaveSingleItem();
+        exceptionType.ShouldBe(typeof(MemoriesRemoteException).FullName);
+        loggedException.ShouldBeNull("the logger must never receive the remote exception object");
+        AuditLeakageMatcher.Contains(message, sentinel).ShouldBeFalse($"Memories search warning leaked sample '{sampleId}'.");
     }
 
     [Fact]

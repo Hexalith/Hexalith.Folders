@@ -20,7 +20,7 @@ namespace Hexalith.Folders.Server.ContextSearch;
 /// It performs no authorization or hydration — those are the handler's authoritative responsibilities. Mirrors
 /// <c>Hexalith.Tenants.UI.Services.Gateways.TenantQueryGateway</c>. It NEVER calls the [Experimental] RAG IngestAsync.
 /// </summary>
-internal sealed class MemoriesFolderSearchSource(
+internal sealed partial class MemoriesFolderSearchSource(
     MemoriesClient memoriesClient,
     ILogger<MemoriesFolderSearchSource>? logger = null) : IFolderSearchSource
 {
@@ -68,11 +68,8 @@ internal sealed class MemoriesFolderSearchSource(
         }
         catch (Exception ex) when (IsMemoriesUnavailable(ex, cancellationToken))
         {
-            // Never let a remote/transport failure reach the handler's circuit — degrade to a safe unavailable result.
-            _logger.LogWarning(
-                ex,
-                "Memories search index unavailable; degrading the context-search facade. Exception type: {ExceptionType}",
-                ex.GetType().FullName);
+            // Remote exception messages can contain response bodies, request details, or credentials.
+            LogSearchUnavailable(_logger, ex.GetType().FullName);
             return FolderSearchSourceResult.Unavailable();
         }
 
@@ -176,4 +173,9 @@ internal sealed class MemoriesFolderSearchSource(
             TaskCanceledException or OperationCanceledException => !cancellationToken.IsCancellationRequested,
             _ => false,
         };
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Memories search index unavailable; degrading the context-search facade. Exception type: {ExceptionType}")]
+    private static partial void LogSearchUnavailable(ILogger logger, string? exceptionType);
 }
