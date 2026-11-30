@@ -439,7 +439,7 @@ public sealed class ContextSearchQueryHandler(
         bool redacted = IsSensitive(entry.Evidence.PathPolicyClass);
         return new ContextSearchItem(
             hit.FileVersionId,
-            entry.StatusCode,
+            entry.Status.ToStatusCode(),
             redacted ? SensitivityRestricted : SensitivityTenant,
             redacted ? RedactionRedacted : RedactionNone,
             hit.Score);
