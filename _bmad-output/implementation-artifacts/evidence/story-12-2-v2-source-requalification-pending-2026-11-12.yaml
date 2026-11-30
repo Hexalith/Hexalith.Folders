@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: baab608020d61b8ba822c45e286ed6f3208560ab1f2c6a3d878cf19642bfc69e
+candidate_set_sha256: 20d6ea9b9958690e857597d6c90dbc123dc57775ec5ce5e3b1d3728d3b3687b4
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -4854,8 +4854,8 @@ artifacts:
     sha256: fc19a8c93f8c47f2c9481b352b6356370b84696fbc52ae8e6daa1a712a6d4b7d
   - path: "tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj"
     kind: file
-    bytes: 4586
-    sha256: 1de228325d67b69d3e24ada30a3326f0c76c3433ba5ca7a34a004bdf2810f90c
+    bytes: 4540
+    sha256: 0200b258740536dead207f3169bd3aca158acfd8fd5eebee03014f34db582cb5
   - path: "tests/Hexalith.Folders.AppHost.Tests/WorkloadEnrollmentComponentTests.cs"
     kind: file
     bytes: 26305
