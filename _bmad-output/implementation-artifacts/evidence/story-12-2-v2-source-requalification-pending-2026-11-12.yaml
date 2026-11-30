@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 0b7cbb5548070e6f78f5d4c5b3618a10982aa1b4e3da5ffe5a8c0673e6685e7e
+candidate_set_sha256: debb6100666b32c754f8988baf34ab930f531deba45e94f1ffa7282f00e40291
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -1546,8 +1546,8 @@ artifacts:
     sha256: 05cc007d052f80199041a60bfb61af9513674128142df8f14ce5d70ebcdf5ee9
   - path: "src/Hexalith.Folders.Server/Queries/GatewayQueryExecutionSupport.cs"
     kind: file
-    bytes: 14885
-    sha256: 56840dfb280b041f41cf585269ac3216930ba2984a02110e8888e86aeb00e620
+    bytes: 16320
+    sha256: daebbab93feecd4626f7237976f09ab59a9a644119a24ca219155342edb507bb
   - path: "src/Hexalith.Folders.Server/Queries/GatewayQueryHandler.cs"
     kind: file
     bytes: 5376
@@ -5642,8 +5642,8 @@ artifacts:
     sha256: 852eb5afb75f0b0f0fc9cdc753a66e4e70b206ab81ddc49a40540969a3239351
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryHandlersTests.cs"
     kind: file
-    bytes: 46660
-    sha256: 6ea016871e02cfbd7250c9e743c3e6a99e6bacb42f3aaf5d8498d62ed0e4320c
+    bytes: 50488
+    sha256: 67bb86c6833537997746d2f8633993d1d89b612192a9a29c36fe5d66664d64db
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryOversizedBridge.cs"
     kind: file
     bytes: 2354

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -590,6 +591,72 @@ public sealed class McpCliGatewayQueryHandlersTests
         }
     }
 
+    /// <summary>Projects one public watermark across sibling reads without changing the native source version.</summary>
+    [Fact]
+    public async Task SignedOperationalFreshnessProjectsOpaqueWatermarkWithoutChangingNativeVersion()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token);
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        string nativeSequence = fixture.Source.Heads[(Tenant, Folder)].ToString(CultureInfo.InvariantCulture);
+        object folder = new { folderId = Folder };
+        object workspace = new { folderId = Folder, workspaceId = Workspace };
+
+        QueryEnvelope branch = Query("GetBranchRefPolicy", "read_branch_ref_policy", folder);
+        QueryResult branchResult = await SuccessAsync(fixture, branch, token);
+        branchResult.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBe(nativeSequence);
+        string watermark = branchResult.GetPayload().GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldNotBeNull();
+        watermark.ShouldMatch("^[A-Za-z0-9][A-Za-z0-9_-]{15,127}$");
+        watermark.ShouldNotBe(nativeSequence);
+
+        (QueryEnvelope Query, string? NestedEvidence)[] siblings =
+        [
+            (branch with { CorrelationId = "same-projection-new-request" }, null),
+            (Query("GetFolderLifecycleStatus", "read_metadata", folder), null),
+            (Query("GetWorkspaceLock", "read_workspace_lock", workspace), "retryEligibility"),
+            (Query("GetWorkspaceStatus", "read_workspace_status", workspace), "providerOutcome"),
+        ];
+        foreach (var sibling in siblings)
+        {
+            QueryResult result = await SuccessAsync(fixture, sibling.Query, token);
+            result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBe(nativeSequence);
+            JsonElement payload = result.GetPayload();
+            payload.GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldBe(watermark);
+            if (sibling.NestedEvidence is { } nested)
+            {
+                payload.GetProperty(nested).GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldBe(watermark);
+            }
+        }
+    }
+
+    /// <summary>Distinguishes projection positions and folder scopes in public watermarks.</summary>
+    [Fact]
+    public void PublicWatermarkDistinguishesNativePositionAndScope()
+    {
+        string watermark = Project(Tenant, Folder, "2");
+        Project(Tenant, Folder, "3").ShouldNotBe(watermark);
+        Project(Tenant, OtherFolder, "2").ShouldNotBe(watermark);
+        Project("tenant-other", Folder, "2").ShouldNotBe(watermark);
+
+        static string Project(string tenantId, string folderId, string sequence)
+        {
+            PreauthorizedRequestContext.Begin(new(tenantId, User, folderId, null, null, "read_metadata", "read_metadata", null)
+            {
+                UsesGatewayQueryContract = true,
+            });
+            try
+            {
+                QueryResult result = GatewayQueryExecutionSupport.Success(new { folderId }, "get-folder-lifecycle-status",
+                    "eventually_consistent", new("eventually_consistent", DateTimeOffset.UnixEpoch, sequence, false, null));
+                return result.GetPayload().GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldNotBeNull();
+            }
+            finally
+            {
+                PreauthorizedRequestContext.End();
+            }
+        }
+    }
+
     /// <summary>Verifies clock tolerance across sibling queries that read the same durable checkpoint.</summary>
     [Theory]
     [InlineData(2, true)]
@@ -691,9 +758,11 @@ public sealed class McpCliGatewayQueryHandlersTests
                 }
             },
         }, "search-folder-indexed-files", "eventually_consistent",
-            new FolderLifecycleFreshness("eventually_consistent", DateTimeOffset.UtcNow, "2", false, null),
+            new FolderLifecycleFreshness("eventually_consistent", DateTimeOffset.UtcNow, "Bearer credential-sentinel", false, null),
             maximumPayloadBytes: enforceByteBudget ? 1024 : null);
         result.Success.ShouldBeTrue();
+        result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBeNull();
+        result.GetPayload().GetProperty("freshness").TryGetProperty("projectionWatermark", out _).ShouldBeFalse();
         if (enforceByteBudget)
         {
             result.GetPayload().GetProperty("limits").GetProperty("actualBytes").GetInt32()

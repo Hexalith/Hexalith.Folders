@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -8,9 +10,11 @@ using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Hashing;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Server.Authorization;
 
 namespace Hexalith.Folders.Queries.Gateway;
 
@@ -201,7 +205,10 @@ internal sealed partial class GatewayQueryExecutionSupport(
         var payload = (JsonObject)JsonSerializer.SerializeToNode(value, _responseJson)!;
         payload["freshness"] = JsonSerializer.SerializeToNode(ProjectFreshness(freshness, consistency), _responseJson);
         Redact(payload);
-        string? projectionVersion = payload["freshness"]?["projectionWatermark"]?.GetValue<string>();
+        // EventStore matches the native version against its source proof. Only the payload uses the public token.
+        string? projectionVersion = payload["freshness"]?["projectionWatermark"] is not null
+            ? freshness.ProjectionWatermark
+            : null;
 
         QueryResponseMetadata metadata = new(IsStale: false, ServedAt: freshness.ObservedAt, ProjectionVersion: projectionVersion, Paging: paging)
         {
@@ -253,9 +260,31 @@ internal sealed partial class GatewayQueryExecutionSupport(
         {
             readConsistency = consistency,
             freshness.ObservedAt,
-            freshness.ProjectionWatermark,
+            projectionWatermark = ProjectWatermark(freshness.ProjectionWatermark),
             freshness.Stale,
         };
+
+    private static string? ProjectWatermark(string? watermark)
+    {
+        if (watermark is null || Pd10OpaqueIdentifier.IsValid(watermark)
+            || !long.TryParse(watermark, NumberStyles.None, CultureInfo.InvariantCulture, out long sequence)
+            || sequence <= 0 || watermark != sequence.ToString(CultureInfo.InvariantCulture))
+        {
+            return watermark;
+        }
+
+        if (PreauthorizedRequestContext.Current is not { UsesGatewayQueryContract: true, FolderId: { } aggregateId } scope)
+        {
+            throw new InvalidOperationException("A native Gateway watermark requires a verified projection scope.");
+        }
+
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        LengthPrefixedHash.AppendField(hash, "folders-gateway-projection-sequence");
+        LengthPrefixedHash.AppendField(hash, scope.TenantId);
+        LengthPrefixedHash.AppendField(hash, aggregateId);
+        LengthPrefixedHash.AppendField(hash, watermark);
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
 
     private static bool ContainsNull(JsonElement value)
         => value.ValueKind == JsonValueKind.Null
