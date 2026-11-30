@@ -3441,6 +3441,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-5-13-admit-and-authorize-gateway-dispatched-folders-commands.md`
   summary: Add C05, C06, C08, and C13 to FolderDomainProcessor.CommandTypeClassification and FolderCommandRejected.NormalizeCommandTypeForRejection.
   evidence: Pre-existing switch/whitelist tables in FolderDomainProcessor.cs:1642 and FolderCommandRejected.cs:135 omit ConfigureProviderBinding, CreateFolder, GrantFolderAccess, and RevokeFolderAccess, recording command.type=unsupported_command in process telemetry.
+  status: done 2026-11-30
+  resolution: All four decorated command types have explicit telemetry and rejection classifications, with processor coverage for recognized and unsupported commands. Implementation: 86f50181194a05acf879ff54b219fec014744106. Ledger reference: L3441 at 7db7dbc5a0f48a8e209bab76683971cd4329a14b.
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-5-13-admit-and-authorize-gateway-dispatched-folders-commands.md`
   summary: Reconcile FolderCommandValidator.MaxDisplayNameLength (128) with v2 Contracts FolderMetadata.DisplayName (160) and forward ParentFolderId, MetadataClass, and CommitWorkspace.AuditMetadataKeys into domain requests.
   evidence: Pre-existing FolderCommandValidator.cs:16 enforces 128 chars for CreateFolder/CreateRepositoryBackedFolder while v2 Contracts allows 160 chars, and pre-existing FolderDomainProcessor calls omit ParentFolderId, MetadataClass, and AuditMetadataKeys when constructing domain service requests.
@@ -3483,9 +3485,13 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
   summary: Bound initial Gateway context-search hydration to the same budget as continuation probing.
   evidence: The original `ContextSearchQueryHandler.HandleCoreAsync` uses the request token for first-page hydration. A slow first-page bridge can outlast the context-search budget before the continuation deadline is evaluated.
+  status: done 2026-11-30
+  resolution: Initial search, hydration, and continuation share one bounded Gateway search. The review follow-up 713de55f48425d76d4c9d1874b093210429d21aa adds monotonic budget checks and a stalled-source regression. Implementation: 4a5e3add580eff6a0623c3d097dae980f27ee89f. Ledger reference: L3483 at 7db7dbc5a0f48a8e209bab76683971cd4329a14b.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
   summary: Measure Q34 byte limits against its final serialized callback payload.
   evidence: The original `EstimateResponseBytes` measures the core shape before Gateway JSON omission and redaction. Near the one-megabyte boundary the reported size and rejection threshold can differ from the emitted wire shape.
+  status: done 2026-11-30
+  resolution: Q34 reports its final redacted UTF-8 byte count and rejects payloads above 1,048,576 bytes. The signed boundary and the review follow-up 713de55f48425d76d4c9d1874b093210429d21aa verify final-size and redaction ordering. Implementation: 7b7066c14d80afe62a667ed36641e4603ab47118. Ledger reference: L3486 at 7db7dbc5a0f48a8e209bab76683971cd4329a14b.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
   summary: Define a contract-valid public projection watermark for retained operational sequences.
   evidence: `OperationalStatusFold` and the branch policy reader supply decimal sequences while the v2 freshness contract references `OpaqueIdentifier`. The existing callback exposes those values, including sequences shorter than 16 characters.
@@ -3495,10 +3501,14 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
   summary: Sanitize transport failure logs in the production Memories search source.
   evidence: The pre-existing `MemoriesFolderSearchSource` submits the full remote exception object to its warning logger before the query handler receives a closed unavailable result.
+  status: done 2026-11-30
+  resolution: Memories search warnings record the failure type without exception contents. A corpus-backed regression verifies the safe failure result and diagnostic. Implementation: 8e7bd0cc871e4044fa562188b8d110b3756bc67a. Ledger reference: L3495 at 7db7dbc5a0f48a8e209bab76683971cd4329a14b.
 
 ## Deferred from: code review of spec-5-14-gateway-query-review-corrections (2026-11-28)
 
 - Align sibling operational query handlers (`FolderLifecycleStatusQueryHandler.cs:109-111`, `WorkspaceLockStatusQueryHandler.cs:164`, `WorkspaceStatusQueryHandler.cs:391,439,522`, `WorkspaceCleanupStatusQueryHandler.cs:305-306,332`) with `EventStoreOperationalStatusReadModel.ClockSkewTolerance` (5 minutes): `EventStoreOperationalStatusReadModel.ReadAsync` (`:372,396`) accepts observations up to 5 minutes ahead of `clock.UtcNow` and `OperationalStatusFold` propagates the monotonic maximum `ObservedAt` across a folder stream, so a single event with in-tolerance future skew lets `GetBranchRefPolicy` succeed while the other nine operational queries fail with `ReadModelUnavailable` (`freshness_observed_in_future`). Pre-existing outside the Q02 scope of Story 5.14's review corrections.
+  status: done 2026-11-30
+  resolution: Lifecycle, lock, workspace and cleanup reads use the durable projection's five-minute tolerance. Handler and signed checkpoint fixtures cover in-range and out-of-range behavior, including the review follow-up 713de55f48425d76d4c9d1874b093210429d21aa. Implementation: e9c12b3006c91219b0210061abef61ab03316770. Ledger reference: L3501 at 7db7dbc5a0f48a8e209bab76683971cd4329a14b.
 
 ## Deferred from: code review of spec-5-13-admit-and-authorize-gateway-dispatched-folders-commands.md (2026-11-28)
 
@@ -3508,3 +3518,19 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md`
   summary: Platform-scoped `CommandsController.SubmitCoreAsync` acquires a standalone durable route-catalog lease via `catalogAuthority.AcquireAsync` instead of `AcquireActiveGenerationOrBorrowScopeAsync`.
   evidence: Pre-existing call at `references/Hexalith.EventStore/src/Hexalith.EventStore/Controllers/CommandsController.cs:158` performs dedicated CAS writes for platform-scoped commands (`CreateTenant`/`UpdateTenant`) outside this Story 12.2 Folders tenant-command continuation diff.
+
+### DW-357: Define how Gateway freshness treats projection observations ahead of the serving clock
+
+origin: code review of spec-gateway-deferred-sibling-items.md, 2026-11-30
+location: src/Hexalith.Folders.Server/Queries/GatewayQueryExecutionSupport.cs, EventStore Gateway QueriesController.EnforceFreshnessPolicy
+severity: medium
+reason: Folders supplies the trusted projection observation as ServedAt. With intentional clock skew tolerance, EventStore can compute a negative age and accept a stricter MaxStaleness. The two owners need a freshness policy for future observations that preserves verification age and the payload observation.
+status: open
+
+### DW-358: Map Q34 indexing results to the public status vocabulary
+
+origin: code review of spec-gateway-deferred-sibling-items.md, 2026-11-30
+location: src/Hexalith.Folders/Queries/ContextSearch/ContextSearchQueryHandler.cs, MapItem
+severity: medium
+reason: Q34 currently projects the bridge reason code as indexingStatus, for example memories_accepted, while the public contract uses the indexed status token. Verify the status mapping at the signed callback and preserve the separate reason semantics.
+status: open
