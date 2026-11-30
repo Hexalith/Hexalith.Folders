@@ -137,7 +137,11 @@ public sealed partial record FolderCommandRejected : IRejectionEvent
         // Known canonical command types pass through untouched. Add to this guard when new
         // domain command types are wired through FolderDomainProcessor.
         if (string.Equals(commandType, FoldersServerModule.ArchiveFolderCommandType, StringComparison.Ordinal)
+            || string.Equals(commandType, FoldersServerModule.ConfigureProviderBindingCommandType, StringComparison.Ordinal)
+            || string.Equals(commandType, FoldersServerModule.CreateFolderCommandType, StringComparison.Ordinal)
             || string.Equals(commandType, FoldersServerModule.CreateRepositoryBackedFolderCommandType, StringComparison.Ordinal)
+            || string.Equals(commandType, FoldersServerModule.GrantFolderAccessCommandType, StringComparison.Ordinal)
+            || string.Equals(commandType, FoldersServerModule.RevokeFolderAccessCommandType, StringComparison.Ordinal)
             || string.Equals(commandType, FoldersServerModule.BindRepositoryCommandType, StringComparison.Ordinal)
             || string.Equals(commandType, FoldersServerModule.ConfigureBranchRefPolicyCommandType, StringComparison.Ordinal)
             || string.Equals(commandType, FoldersServerModule.PrepareWorkspaceCommandType, StringComparison.Ordinal)

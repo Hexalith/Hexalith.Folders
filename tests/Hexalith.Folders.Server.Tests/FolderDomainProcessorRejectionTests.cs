@@ -3,8 +3,10 @@ using System.Text.Json;
 using Hexalith.EventStore.Client.Handlers;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Events;
+using Hexalith.EventStore.Contracts.Results;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Observability;
 using Hexalith.Folders.Server.Authorization;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -195,6 +197,36 @@ public sealed class FolderDomainProcessorRejectionTests
         rejection.ManagedTenantId.ShouldBeNull();
         rejection.OrganizationId.ShouldBeNull();
         rejection.FolderId.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(FoldersServerModule.ConfigureProviderBindingCommandType, "configure_provider_binding", FoldersServerModule.ConfigureProviderBindingCommandType)]
+    [InlineData(FoldersServerModule.CreateFolderCommandType, "create_folder", FoldersServerModule.CreateFolderCommandType)]
+    [InlineData(FoldersServerModule.GrantFolderAccessCommandType, "grant_folder_access", FoldersServerModule.GrantFolderAccessCommandType)]
+    [InlineData(FoldersServerModule.RevokeFolderAccessCommandType, "revoke_folder_access", FoldersServerModule.RevokeFolderAccessCommandType)]
+    [InlineData("Unsupported.Command", "unsupported_command", "Unsupported.Command")]
+    [InlineData("Unsupported Command", "unsupported_command", FolderCommandRejected.UnknownCommandTypeSentinel)]
+    public async Task ProcessRejectionsShouldClassifyGatewayCommandsAndNormalizeCommandEvidence(
+        string commandType, string classification, string expectedEvidence)
+    {
+        InMemoryFolderAuditObserver audit = new();
+        var app = FileContextEndpointTests.BuildProductionApp(builder => builder.Services.AddSingleton<IFolderAuditObserver>(audit));
+        await using var cleanup = app.ConfigureAwait(true);
+        using IServiceScope scope = app.Services.CreateScope();
+        FolderDomainProcessor processor = scope.ServiceProvider.GetServices<IDomainProcessor>().OfType<FolderDomainProcessor>().Single();
+        CommandEnvelope command = new("key-a", "tenant-a", "folders", "folder-a", commandType,
+            "{}"u8.ToArray(), "correlation-a\n", null, "user-a", new Dictionary<string, string> { ["taskId"] = "task-a" });
+
+        DomainResult result = await processor.ProcessAsync(command, null).ConfigureAwait(true);
+
+        result.IsRejection.ShouldBeTrue();
+        FolderCommandRejected rejection = result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>();
+        rejection.Code.ShouldBe(nameof(FolderResultCode.ValidationFailed));
+        rejection.CommandType.ShouldBe(expectedEvidence);
+        FolderAuditObservation observation = audit.Observations.ShouldHaveSingleItem();
+        observation.OperationKind.ShouldBe(FolderAuditOperationKind.ProcessCommand);
+        observation.Result.ShouldBe(FolderAuditResult.Rejected);
+        observation.Classifications["command.type"].ShouldBe(classification);
     }
 
     [Theory]
