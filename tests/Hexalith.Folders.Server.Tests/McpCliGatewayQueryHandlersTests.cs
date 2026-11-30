@@ -409,9 +409,9 @@ public sealed class McpCliGatewayQueryHandlersTests
         await FailureAsync(fixture, query, HttpStatusCode.BadRequest, QueryAdapterFailureReason.InvalidEnvelope, token);
     }
 
-    /// <summary>Uses the typed indexing status for search and keeps the bridge reason available to status readers.</summary>
+    /// <summary>Uses the typed indexing status in both signed queries and preserves the independent status reason.</summary>
     [Fact]
-    public async Task SignedSearchUsesCanonicalStatusForRetainedBridgeRows()
+    public async Task SignedIndexingQueriesUseCanonicalStatusForRetainedBridgeRows()
     {
         const string retainedStatusCode = "legacy_indexing_status";
         const string reasonCode = "memories_accepted";
@@ -422,6 +422,8 @@ public sealed class McpCliGatewayQueryHandlersTests
         string key = SemanticIndexingBridgeKeys.FileVersion(Tenant, Folder, fixture.FileVersion);
         var entry = (await fixture.Store.GetAsync<SemanticIndexingBridgeEntry>(storeName, key, token)).Value.ShouldNotBeNull();
         await fixture.Store.SaveAsync(storeName, key, entry with { StatusCode = retainedStatusCode }, token);
+        var seeded = await fixture.Store.GetAsync<SemanticIndexingBridgeEntry>(storeName, key, token);
+        seeded.ETag.ShouldNotBeNullOrEmpty();
 
         QueryEnvelope search = Query("SearchFolderIndexedFiles", "read_context_search", new
         {
@@ -438,12 +440,40 @@ public sealed class McpCliGatewayQueryHandlersTests
         QueryEnvelope status = Query("GetFolderIndexingStatus", "read_context_search", new { folderId = Folder });
         JsonElement statusItem = (await SuccessAsync(fixture, status, token)).GetPayload().GetProperty("items").EnumerateArray()
             .Single(item => item.GetProperty("fileVersionReference").GetString() == fixture.FileVersion);
+        statusItem.GetProperty("indexingStatus").GetString().ShouldBe("indexed");
         statusItem.GetProperty("reasonCode").GetString().ShouldBe(reasonCode);
 
-        var retained = (await fixture.Store.GetAsync<SemanticIndexingBridgeEntry>(storeName, key, token)).Value.ShouldNotBeNull();
+        var stored = await fixture.Store.GetAsync<SemanticIndexingBridgeEntry>(storeName, key, token);
+        stored.ETag.ShouldBe(seeded.ETag);
+        var retained = stored.Value.ShouldNotBeNull();
         retained.Status.ShouldBe(SemanticIndexingBridgeStatus.Indexed);
         retained.StatusCode.ShouldBe(retainedStatusCode);
         retained.ReasonCode.ShouldBe(reasonCode);
+    }
+
+    /// <summary>Prefers a typed reconciliation status over a retained code that is valid for a different state.</summary>
+    [Fact]
+    public async Task SignedIndexingStatusUsesTypedReconciliationStatusOverRetainedIndexedCode()
+    {
+        const string reasonCode = "source_identity_invalid";
+        const string storeName = EventStoreSemanticIndexingBridgeStore.StateStoreName;
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token);
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        string key = SemanticIndexingBridgeKeys.FileVersion(Tenant, Folder, fixture.FileVersion);
+        var entry = (await fixture.Store.GetAsync<SemanticIndexingBridgeEntry>(storeName, key, token)).Value.ShouldNotBeNull();
+        await fixture.Store.SaveAsync(storeName, key, entry with
+        {
+            Status = SemanticIndexingBridgeStatus.ReconciliationRequired,
+            StatusCode = "indexed",
+            ReasonCode = reasonCode,
+        }, token);
+
+        QueryEnvelope query = Query("GetFolderIndexingStatus", "read_context_search", new { folderId = Folder });
+        JsonElement statusItem = (await SuccessAsync(fixture, query, token)).GetPayload().GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("fileVersionReference").GetString() == fixture.FileVersion);
+        statusItem.GetProperty("indexingStatus").GetString().ShouldBe("reconciliation_required");
+        statusItem.GetProperty("reasonCode").GetString().ShouldBe(reasonCode);
     }
 
     /// <summary>Checks the inclusive budget and reported byte count against the signed callback's encoded payload.</summary>

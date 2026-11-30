@@ -105,7 +105,7 @@ public sealed class FolderIndexingStatusQueryHandler(
             bool redacted = IsSensitive(entry.Evidence.PathPolicyClass);
             items.Add(new FolderIndexingStatusItem(
                 entry.Identity.FileVersionId,
-                entry.StatusCode,
+                entry.Status.ToStatusCode(),
                 SafeReasonCode(entry.ReasonCode),
                 redacted ? SensitivityRestricted : SensitivityTenant,
                 redacted ? RedactionRedacted : RedactionNone));
