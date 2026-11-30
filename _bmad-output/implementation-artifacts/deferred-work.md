@@ -3435,7 +3435,8 @@ origin: code review of spec-dw-358-indexed-search-status.md, 2026-11-30
 location: src/Hexalith.Folders/Queries/ContextSearch/FolderIndexingStatusQueryHandler.cs
 severity: medium
 reason: GetFolderIndexingStatus still copies the stored status string. A retained row can carry a string outside the public enum alongside a valid typed status. Assert the canonical status and the independent safe reason through the signed status query.
-status: open
+status: done 2026-11-30
+resolution: The status query now maps the typed bridge status to the public vocabulary. Signed regressions verify retained status mismatches, independent reasons, and a stable stored ETag. The full Release build and test suite passed. Implementation: 3430f71aaa67f22625c5c7505ff097408a116e7c.
 
 ### DW-361: Define a public representation for tenant-access watermarks in Gateway freshness
 
@@ -3443,4 +3444,5 @@ origin: code review of spec-dw-359-gateway-projection-watermark.md, 2026-11-30
 location: src/Hexalith.Folders/Queries/ProviderReadiness/GetProviderBindingQueryHandler.cs
 severity: medium
 reason: GetProviderBinding can supply a tenant-access watermark in tenant:sequence form. The v2 payload declares the optional watermark as an opaque identifier and its grammar excludes colons. Define the payload representation while preserving the native version in EventStore proof metadata.
-status: open
+status: done 2026-11-30
+resolution: Signed provider-binding reads publish an opaque token for the verified tenant-access version and retain the native version in EventStore proof metadata. Signed regressions verify sibling stability, production projection advancement, and omission of malformed retained versions. The full Release build and test suite passed. Implementation: 21f3422f5401c401fd5868dd80639e74a5d136ad.
