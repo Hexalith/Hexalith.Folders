@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
-
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.ContextSearch;
@@ -51,29 +48,6 @@ internal sealed class SearchFolderIndexedFilesGatewayQueryHandler(GatewayQueryEx
 
         return Success(new { result.Items, result.NextCursor, result.Limits }, result.Freshness,
             new QueryPagingMetadata(page.Limit, NextCursor: result.NextCursor, HasMore: result.NextCursor is not null),
-            EncodeWithinBudget);
-    }
-
-    private static byte[]? EncodeWithinBudget(JsonObject payload)
-    {
-        JsonNode limits = payload["limits"]!;
-        int reportedBytes = 0;
-        while (true)
-        {
-            limits["actualBytes"] = reportedBytes;
-            byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(payload);
-            if (bytes.Length > ContextSearchLimits.MaxResponseBytes)
-            {
-                return null;
-            }
-
-            if (bytes.Length == reportedBytes)
-            {
-                return bytes;
-            }
-
-            // The byte count includes its own digits. Starting at zero, the count can only grow until its width stabilizes.
-            reportedBytes = bytes.Length;
-        }
+            maximumPayloadBytes: ContextSearchLimits.MaxResponseBytes);
     }
 }

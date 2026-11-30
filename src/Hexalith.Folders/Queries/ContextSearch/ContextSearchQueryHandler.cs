@@ -146,7 +146,7 @@ public sealed class ContextSearchQueryHandler(
             Task<FolderSearchSourceResult> search = _source.SearchAsync(sourceRequest, searchToken);
             sourceResult = gatewayDeadline is null
                 ? await search.ConfigureAwait(false)
-                : await AwaitGatewaySearchAsync(search, searchToken).ConfigureAwait(false);
+                : await AwaitGatewaySearchAsync(search, searchToken, stopwatch).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || gatewayDeadline is not null)
         {
@@ -217,7 +217,7 @@ public sealed class ContextSearchQueryHandler(
                 Task<ContextSearchItem?> hydration = HydrateAsync(hit, sourceRequest, searchToken);
                 item = gatewayDeadline is null
                     ? await hydration.ConfigureAwait(false)
-                    : await AwaitGatewaySearchAsync(hydration, searchToken).ConfigureAwait(false);
+                    : await AwaitGatewaySearchAsync(hydration, searchToken, stopwatch).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || gatewayDeadline is not null)
             {
@@ -254,11 +254,17 @@ public sealed class ContextSearchQueryHandler(
             && items.Count + duplicateRows >= limit;
         if (gatewayDeadline is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (gatewayDeadline.IsCancellationRequested || stopwatch.Elapsed >= _gatewaySearchBudget)
+            {
+                return SafeResult(ContextSearchResultCode.QueryTimeout, query);
+            }
+
             if (hasMore)
             {
                 (ContextSearchResultCode code, hasMore) = await ProbeContinuationAsync(
                     sourceRequest with { Offset = nextOffset }, emittedFileVersions,
-                    gatewayDeadline, cancellationToken).ConfigureAwait(false);
+                    gatewayDeadline, stopwatch, cancellationToken).ConfigureAwait(false);
                 if (code != ContextSearchResultCode.Allowed)
                 {
                     return SafeResult(code, query);
@@ -266,7 +272,7 @@ public sealed class ContextSearchQueryHandler(
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (gatewayDeadline.IsCancellationRequested)
+            if (gatewayDeadline.IsCancellationRequested || stopwatch.Elapsed >= _gatewaySearchBudget)
             {
                 return SafeResult(ContextSearchResultCode.QueryTimeout, query);
             }
@@ -317,7 +323,7 @@ public sealed class ContextSearchQueryHandler(
     }
 
     private async Task<(ContextSearchResultCode Code, bool HasMore)> ProbeContinuationAsync(
-        FolderSearchSourceRequest request, HashSet<string> emitted, CancellationTokenSource deadline,
+        FolderSearchSourceRequest request, HashSet<string> emitted, CancellationTokenSource deadline, Stopwatch stopwatch,
         CancellationToken cancellationToken)
     {
         CancellationToken searchToken = deadline.Token;
@@ -326,7 +332,7 @@ public sealed class ContextSearchQueryHandler(
             searchToken.ThrowIfCancellationRequested();
             // Verify the same bounded raw window a following request will read. Raw totals never authorize a cursor.
             FolderSearchSourceResult page = await AwaitGatewaySearchAsync(_source.SearchAsync(request, searchToken),
-                searchToken).ConfigureAwait(false);
+                searchToken, stopwatch).ConfigureAwait(false);
             if (page.Status != FolderSearchSourceStatus.Available)
             {
                 return (page.Status == FolderSearchSourceStatus.Timeout
@@ -339,7 +345,7 @@ public sealed class ContextSearchQueryHandler(
                 searchToken.ThrowIfCancellationRequested();
                 if (MatchesScope(hit, request) && seen.Add(hit.FileVersionId)
                     && await AwaitGatewaySearchAsync(HydrateAsync(hit, request, searchToken),
-                        searchToken).ConfigureAwait(false) is not null)
+                        searchToken, stopwatch).ConfigureAwait(false) is not null)
                 {
                     return (ContextSearchResultCode.Allowed, true);
                 }
@@ -361,13 +367,13 @@ public sealed class ContextSearchQueryHandler(
             ? ContextSearchResultCode.QueryTimeout
             : ContextSearchResultCode.ReadModelUnavailable;
 
-    private static async Task<T> AwaitGatewaySearchAsync<T>(Task<T> operation, CancellationToken searchToken)
+    private static async Task<T> AwaitGatewaySearchAsync<T>(Task<T> operation, CancellationToken searchToken, Stopwatch stopwatch)
     {
         try
         {
             T result = await operation.WaitAsync(searchToken).ConfigureAwait(false);
             searchToken.ThrowIfCancellationRequested();
-            return result;
+            return stopwatch.Elapsed < _gatewaySearchBudget ? result : throw new TimeoutException();
         }
         catch (OperationCanceledException) when (searchToken.IsCancellationRequested)
         {

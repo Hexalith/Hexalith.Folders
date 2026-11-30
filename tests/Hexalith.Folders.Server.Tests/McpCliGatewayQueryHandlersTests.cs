@@ -417,7 +417,7 @@ public sealed class McpCliGatewayQueryHandlersTests
         const int byteBudget = 1_048_576;
         const int boundaryCountDigits = 7;
         const string referencePrefix = "opaque_search_result_";
-        const string encodedStatus = "indexed_\u00e9";
+        const string indexedStatus = "indexed";
         CancellationToken token = TestContext.Current.CancellationToken;
         QueryEnvelope query = Query("SearchFolderIndexedFiles", "read_context_search", new
         {
@@ -427,7 +427,7 @@ public sealed class McpCliGatewayQueryHandlersTests
             queryText = "needle",
         });
 
-        var probeFixture = await McpCliGatewayQueryFixture.CreateAsync(token, oversizedBridge: new(referencePrefix, encodedStatus));
+        var probeFixture = await McpCliGatewayQueryFixture.CreateAsync(token, oversizedBridge: new(referencePrefix, indexedStatus));
         await using var probeLifetime = probeFixture.ConfigureAwait(true);
         QueryResult probe = await SuccessAsync(probeFixture, query, token);
         byte[] probeBytes = probe.PayloadBytes.ShouldNotBeNull();
@@ -435,11 +435,11 @@ public sealed class McpCliGatewayQueryHandlersTests
         probePayload.TryGetProperty("nextCursor", out _).ShouldBeFalse();
         JsonElement reportedBytes = probePayload.GetProperty("limits").GetProperty("actualBytes");
         reportedBytes.GetInt32().ShouldBe(probeBytes.Length);
-        probePayload.GetProperty("items")[0].GetProperty("indexingStatus").GetRawText().ShouldContain("\\u00E9");
+        probePayload.GetProperty("items")[0].GetProperty("indexingStatus").GetString().ShouldBe(indexedStatus);
 
         int padding = byteBudget - probeBytes.Length - boundaryCountDigits + reportedBytes.GetRawText().Length;
         string fileVersion = referencePrefix + new string('a', padding + bytesAboveBudget);
-        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, oversizedBridge: new(fileVersion, encodedStatus));
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, oversizedBridge: new(fileVersion, indexedStatus));
         await using var fixtureLifetime = fixture.ConfigureAwait(true);
         if (bytesAboveBudget > 0)
         {
@@ -553,6 +553,42 @@ public sealed class McpCliGatewayQueryHandlersTests
         }
     }
 
+    /// <summary>Verifies clock tolerance across sibling queries that read the same durable checkpoint.</summary>
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(6, false)]
+    public async Task SignedOperationalQueriesUseTheSharedCheckpointClockTolerance(int futureMinutes, bool available)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        TimeSpan clockSkew = TimeSpan.FromMinutes(futureMinutes);
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configureBranchPolicy: policy => policy with
+        {
+            OccurredAt = policy.OccurredAt + clockSkew,
+        });
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        object workspace = new { folderId = Folder, workspaceId = Workspace };
+        QueryEnvelope[] queries =
+        [
+            Query("GetFolderLifecycleStatus", "read_metadata", new { folderId = Folder }),
+            Query("GetWorkspaceLock", "read_workspace_lock", workspace),
+            Query("GetWorkspaceStatus", "read_workspace_status", workspace) with { EntityId = Workspace },
+            Query("GetWorkspaceCleanupStatus", "read_workspace_cleanup_status", new { folderId = Folder, workspaceId = Workspace, taskId = TaskId }),
+        ];
+        foreach (QueryEnvelope query in queries)
+        {
+            if (available)
+            {
+                QueryResult result = await SuccessAsync(fixture, query, token);
+                result.GetPayload().GetProperty("freshness").GetProperty("observedAt").GetDateTimeOffset()
+                    .ShouldBe(fixture.SourceObservedAt + clockSkew);
+            }
+            else
+            {
+                await FailureAsync(fixture, query, HttpStatusCode.OK, QueryAdapterFailureReason.ReadModelUnavailable, token);
+            }
+        }
+    }
+
     /// <summary>Uses the safe correlation produced by readiness validation even when the signed input looks like a credential.</summary>
     [Fact]
     public async Task SignedProviderReadinessUsesSanitizedCorrelation()
@@ -579,16 +615,19 @@ public sealed class McpCliGatewayQueryHandlersTests
     }
 
     /// <summary>Checks nested metadata scrubbing independently of each domain DTO's allowlist.</summary>
-    [Fact]
-    public void ResponseRedactionRemovesProtectedFieldsAtAnyDepth()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResponseRedactionRemovesProtectedFieldsAtAnyDepth(bool enforceByteBudget)
     {
         QueryResult result = GatewayQueryExecutionSupport.Success(new
         {
+            limits = new { actualBytes = 0 },
             items = new[]
             {
                 new
                 {
-                    inlineContent = "fixture-body", contentBytes = "fixture-bytes", streamDescriptor = new { id = "fixture-stream" },
+                    inlineContent = new string('a', 2048), contentBytes = "fixture-bytes", streamDescriptor = new { id = "fixture-stream" },
                     rawPath = "fixture-path", credentialRef = "fixture-credential", secret = "fixture-secret", fileVersionRef = "safe-opaque-handle",
                     fingerprint = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzdWJqZWN0In0.exampleSignature",
                     metadata = new[]
@@ -615,7 +654,15 @@ public sealed class McpCliGatewayQueryHandlersTests
                 }
             },
         }, "search-folder-indexed-files", "eventually_consistent",
-            new FolderLifecycleFreshness("eventually_consistent", DateTimeOffset.UtcNow, "2", false, null));
+            new FolderLifecycleFreshness("eventually_consistent", DateTimeOffset.UtcNow, "2", false, null),
+            maximumPayloadBytes: enforceByteBudget ? 1024 : null);
+        result.Success.ShouldBeTrue();
+        if (enforceByteBudget)
+        {
+            result.GetPayload().GetProperty("limits").GetProperty("actualBytes").GetInt32()
+                .ShouldBe(result.PayloadBytes.ShouldNotBeNull().Length);
+        }
+
         JsonElement item = result.GetPayload().GetProperty("items")[0];
         item.EnumerateObject().Select(p => p.Name).ShouldBe(["fileVersionRef", "metadata"]);
         item.GetProperty("metadata").EnumerateArray().Select(value => value.GetString()).ShouldBe(

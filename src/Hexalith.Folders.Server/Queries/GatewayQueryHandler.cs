@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.DomainService;
@@ -99,10 +98,10 @@ internal abstract class GatewayQueryHandler<T>(GatewayQueryExecutionSupport supp
     /// <param name="value">The domain response fields.</param>
     /// <param name="freshness">The projection's freshness evidence.</param>
     /// <param name="paging">The optional paging metadata.</param>
-    /// <param name="encodePayload">An optional encoder for the redacted payload that returns null on a budget violation.</param>
+    /// <param name="maximumPayloadBytes">The optional encoded byte cap for a response with a limits.actualBytes field.</param>
     protected QueryResult Success<TResponse>(TResponse value, FolderLifecycleFreshness freshness,
-        QueryPagingMetadata? paging = null, Func<JsonObject, byte[]?>? encodePayload = null)
-        => GatewayQueryExecutionSupport.Success(value, _contract.ProjectionType!, consistency, freshness, paging, encodePayload);
+        QueryPagingMetadata? paging = null, long? maximumPayloadBytes = null)
+        => GatewayQueryExecutionSupport.Success(value, _contract.ProjectionType!, consistency, freshness, paging, maximumPayloadBytes);
 
     private static bool IsValidCorrelation(string value)
         => value.Length is > 0 and <= 128 && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-' or '.');

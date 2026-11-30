@@ -640,6 +640,37 @@ public sealed class ContextSearchQueryHandlerTests
     }
 
     [Fact]
+    public async Task GatewayInitialSourceDeadlineStopsBeforeHydration()
+    {
+        TaskCompletionSource<FolderSearchSourceResult> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken sourceToken = default;
+        RecordingFolderSearchSource source = new()
+        {
+            FirstPage = (_, token) =>
+            {
+                sourceToken = token;
+                return pending.Task;
+            },
+        };
+        StubBridgeReadModel bridge = new([]);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        try
+        {
+            ContextSearchQueryResult result = await Handler(source, bridge).HandleGatewayAsync(Query(), token)
+                .WaitAsync(TimeSpan.FromSeconds(10), token);
+
+            result.Code.ShouldBe(ContextSearchResultCode.QueryTimeout);
+            sourceToken.IsCancellationRequested.ShouldBeTrue();
+            source.Requests.ShouldHaveSingleItem().Offset.ShouldBe(0);
+            bridge.ByIdReads.ShouldBe(0);
+        }
+        finally
+        {
+            pending.TrySetResult(FolderSearchSourceResult.Unavailable());
+        }
+    }
+
+    [Fact]
     public async Task GatewayFirstPageHydrationDeadlineDiscardsPartialResultsBeforeContinuing()
     {
         RecordingFolderSearchSource source = new()
@@ -866,6 +897,8 @@ public sealed class ContextSearchQueryHandlerTests
 
         public int? RawCount { get; init; }
 
+        public Func<FolderSearchSourceRequest, CancellationToken, Task<FolderSearchSourceResult>>? FirstPage { get; init; }
+
         public Func<FolderSearchSourceRequest, CancellationToken, Task<FolderSearchSourceResult>>? Continuation { get; init; }
 
         public Task<FolderSearchSourceResult> SearchAsync(
@@ -876,6 +909,11 @@ public sealed class ContextSearchQueryHandlerTests
             if (request.Offset > 0 && Continuation is not null)
             {
                 return Continuation(request, cancellationToken);
+            }
+
+            if (request.Offset == 0 && FirstPage is not null)
+            {
+                return FirstPage(request, cancellationToken);
             }
 
             return Task.FromResult(new FolderSearchSourceResult(

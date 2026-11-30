@@ -191,7 +191,7 @@ internal sealed partial class GatewayQueryExecutionSupport(
 
     /// <summary>Builds safe successful metadata using the operation's fixed freshness class.</summary>
     internal static QueryResult Success<T>(T value, string projectionType, string consistency,
-        FolderLifecycleFreshness freshness, QueryPagingMetadata? paging = null, Func<JsonObject, byte[]?>? encodePayload = null)
+        FolderLifecycleFreshness freshness, QueryPagingMetadata? paging = null, long? maximumPayloadBytes = null)
     {
         if (freshness.Stale)
         {
@@ -207,13 +207,36 @@ internal sealed partial class GatewayQueryExecutionSupport(
         {
             Provenance = QueryResponseProvenance.ProjectionBacked,
         };
-        if (encodePayload is null)
+        if (maximumPayloadBytes is not { } maximum)
         {
             return QueryResult.FromPayload(JsonSerializer.SerializeToElement(payload), projectionType, metadata);
         }
 
-        byte[]? bytes = encodePayload(payload);
+        byte[]? bytes = EncodeWithinBudget(payload, maximum);
         return bytes is null ? InvalidEnvelope : new QueryResult(true, bytes, ProjectionType: projectionType, Metadata: metadata);
+    }
+
+    private static byte[]? EncodeWithinBudget(JsonObject payload, long maximumBytes)
+    {
+        JsonNode limits = payload["limits"]!;
+        int reportedBytes = 0;
+        while (true)
+        {
+            limits["actualBytes"] = reportedBytes;
+            byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(payload);
+            if (bytes.Length > maximumBytes)
+            {
+                return null;
+            }
+
+            if (bytes.Length == reportedBytes)
+            {
+                return bytes;
+            }
+
+            // The byte count includes its own digits. Starting at zero, the count can only grow until its width stabilizes.
+            reportedBytes = bytes.Length;
+        }
     }
 
     /// <summary>Normalizes the effective-permissions freshness evidence.</summary>
