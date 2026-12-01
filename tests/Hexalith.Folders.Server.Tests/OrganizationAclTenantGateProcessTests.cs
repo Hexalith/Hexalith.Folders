@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -14,6 +15,7 @@ using Hexalith.Folders.Server.Authorization;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -340,10 +342,258 @@ public sealed class OrganizationAclTenantGateProcessTests
         }
     }
 
+    /// <summary>
+    /// Verifies that <see cref="FolderDomainProcessor.MapOrganizationAclResultCode"/> preserves distinct
+    /// <see cref="FolderResultCode.ReplayConflict"/>, <see cref="FolderResultCode.DisabledTenant"/>, and
+    /// <see cref="FolderResultCode.UnknownTenant"/> codes and aligns with <see cref="FolderCanonicalErrorMapper.ForDomain"/>.
+    /// </summary>
+    /// <param name="sourceCode">The organization ACL result code.</param>
+    /// <param name="expectedFolderCode">The expected mapped <see cref="FolderResultCode"/>.</param>
+    /// <param name="expectedStatusCode">The expected Domain HTTP status code.</param>
+    /// <param name="expectedCategory">The expected canonical error category.</param>
+    /// <param name="expectedRetryable">Whether the canonical error is retryable.</param>
+    /// <param name="expectedClientAction">The expected canonical client action.</param>
+    [Theory]
+    [InlineData(OrganizationAclResultCode.ReplayConflict, FolderResultCode.ReplayConflict, StatusCodes.Status409Conflict, "repository_conflict", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.IdempotencyConflict, FolderResultCode.IdempotencyConflict, StatusCodes.Status409Conflict, "idempotency_conflict", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.DisabledTenant, FolderResultCode.DisabledTenant, StatusCodes.Status403Forbidden, "tenant_access_denied", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.UnknownTenant, FolderResultCode.UnknownTenant, StatusCodes.Status403Forbidden, "tenant_access_denied", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.TenantAccessDenied, FolderResultCode.TenantAccessDenied, StatusCodes.Status403Forbidden, "tenant_access_denied", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.MissingEntry, FolderResultCode.MissingEntry, StatusCodes.Status404NotFound, "not_found", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.DuplicateEntry, FolderResultCode.DuplicateEntry, StatusCodes.Status409Conflict, "duplicate_binding", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.UnsupportedAction, FolderResultCode.UnsupportedAction, StatusCodes.Status403Forbidden, "unsupported_command_type", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.InvalidPrincipal, FolderResultCode.InvalidPrincipal, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.StaleProjection, FolderResultCode.StaleProjection, StatusCodes.Status503ServiceUnavailable, "projection_stale", true, "retry")]
+    [InlineData(OrganizationAclResultCode.UnavailableProjection, FolderResultCode.UnavailableProjection, StatusCodes.Status503ServiceUnavailable, "projection_unavailable", true, "retry")]
+    [InlineData(OrganizationAclResultCode.TenantMismatch, FolderResultCode.TenantMismatch, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.MissingAuthoritativeTenant, FolderResultCode.MissingAuthoritativeTenant, StatusCodes.Status401Unauthorized, "authentication_failure", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.MalformedEvidence, FolderResultCode.MalformedEvidence, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.InvalidOrganization, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.InvalidTenant, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.ReservedTenant, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    public void MapOrganizationAclResultCodeShouldPreserveDistinctResultCodes(
+        OrganizationAclResultCode sourceCode,
+        FolderResultCode expectedFolderCode,
+        int expectedStatusCode,
+        string expectedCategory,
+        bool expectedRetryable,
+        string expectedClientAction)
+    {
+        FolderResultCode mapped = FolderDomainProcessor.MapOrganizationAclResultCode(sourceCode);
+        mapped.ShouldBe(expectedFolderCode);
+
+        (int statusCode, string category, bool retryable, string clientAction) =
+            FolderCanonicalErrorMapper.ForDomain(mapped);
+        statusCode.ShouldBe(expectedStatusCode);
+        category.ShouldBe(expectedCategory);
+        retryable.ShouldBe(expectedRetryable);
+        clientAction.ShouldBe(expectedClientAction);
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="FolderDomainProcessor.RejectOrganizationAcl"/> emits a
+    /// <see cref="FolderCommandRejected"/> event and OpenTelemetry <c>hexalith.folders.rejection.result_code</c>
+    /// tag carrying the distinct <see cref="FolderResultCode"/> string for <see cref="OrganizationAclResultCode.ReplayConflict"/>,
+    /// <see cref="OrganizationAclResultCode.DisabledTenant"/>, <see cref="OrganizationAclResultCode.UnknownTenant"/>,
+    /// <see cref="OrganizationAclResultCode.IdempotencyConflict"/>, and <see cref="OrganizationAclResultCode.TenantAccessDenied"/>.
+    /// </summary>
+    /// <param name="sourceCode">The organization ACL rejection code.</param>
+    /// <param name="expectedFolderCode">The expected distinct <see cref="FolderResultCode"/>.</param>
+    /// <param name="expectedStatusCode">The expected HTTP status code from <see cref="FolderCanonicalErrorMapper.ForDomain"/>.</param>
+    /// <param name="expectedCategory">The expected canonical category from <see cref="FolderCanonicalErrorMapper.ForDomain"/>.</param>
+    [Theory]
+    [InlineData(OrganizationAclResultCode.ReplayConflict, FolderResultCode.ReplayConflict, StatusCodes.Status409Conflict, "repository_conflict")]
+    [InlineData(OrganizationAclResultCode.IdempotencyConflict, FolderResultCode.IdempotencyConflict, StatusCodes.Status409Conflict, "idempotency_conflict")]
+    [InlineData(OrganizationAclResultCode.DisabledTenant, FolderResultCode.DisabledTenant, StatusCodes.Status403Forbidden, "tenant_access_denied")]
+    [InlineData(OrganizationAclResultCode.UnknownTenant, FolderResultCode.UnknownTenant, StatusCodes.Status403Forbidden, "tenant_access_denied")]
+    [InlineData(OrganizationAclResultCode.TenantAccessDenied, FolderResultCode.TenantAccessDenied, StatusCodes.Status403Forbidden, "tenant_access_denied")]
+    public void RejectOrganizationAclShouldEmitDistinctFolderCommandRejectedCodeAndOtelTag(
+        OrganizationAclResultCode sourceCode,
+        FolderResultCode expectedFolderCode,
+        int expectedStatusCode,
+        string expectedCategory)
+    {
+        CommandEnvelope envelope = CreateCommand(
+            FoldersServerModule.GrantOrganizationAclPrincipalCommandType,
+            tenantId: "tenant-a",
+            aggregateId: "tenant-a");
+
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            DomainResult result = FolderDomainProcessor.RejectOrganizationAcl(envelope, sourceCode);
+
+            result.IsRejection.ShouldBeTrue();
+            FolderCommandRejected rejection = result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>();
+            rejection.Code.ShouldBe(expectedFolderCode.ToString());
+            rejection.CommandType.ShouldBe(envelope.CommandType);
+            rejection.CorrelationId.ShouldBe(envelope.CorrelationId);
+            rejection.TaskId.ShouldBe("task-a");
+            rejection.IdempotencyKey.ShouldBe(envelope.MessageId);
+            activity.GetTagItem("hexalith.folders.rejection.result_code").ShouldBe(expectedFolderCode.ToString());
+        }
+
+        (int statusCode, string category, bool retryable, string clientAction) =
+            FolderCanonicalErrorMapper.ForDomain(expectedFolderCode);
+        statusCode.ShouldBe(expectedStatusCode);
+        category.ShouldBe(expectedCategory);
+        retryable.ShouldBeFalse();
+        clientAction.ShouldBe("no_action");
+    }
+
+    /// <summary>
+    /// Verifies on the real <c>/process</c> HTTP pipeline that organization ACL rejections emit their
+    /// exact <see cref="FolderCommandRejected.Code"/> and <c>hexalith.folders.rejection.result_code</c>
+    /// OpenTelemetry tag, keeping <see cref="OrganizationAclAppendOutcome.FingerprintConflict"/> mapped to
+    /// <see cref="FolderResultCode.IdempotencyConflict"/> (distinct from <see cref="FolderResultCode.ReplayConflict"/>).
+    /// </summary>
+    [Fact]
+    public async Task ProcessRouteOrganizationAclRejectionsShouldEmitExpectedWireCodeAndOtelTag()
+    {
+        List<object?> observedTags = [];
+        RecordingServerOrganizationAclRepository repository = new(InitializedState());
+        string sourceName = $"Hexalith.Folders.Server.Tests.OrganizationAclProcess.{Guid.NewGuid():N}";
+        using ActivitySource source = new(sourceName);
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, sourceName, StringComparison.Ordinal),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        await using WebApplication app = CreateApp(
+            new ChangingTenantAccessProjectionStore("valid", failureRead: 99),
+            repository,
+            configurePipeline: webApp => webApp.Use(async (_, next) =>
+            {
+                using Activity? requestActivity = source.StartActivity("organization-acl-process-test");
+                await next().ConfigureAwait(false);
+                observedTags.Add(requestActivity?.GetTagItem("hexalith.folders.rejection.result_code"));
+            }));
+        await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        try
+        {
+            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+
+            repository.ForcedAppendOutcome = OrganizationAclAppendOutcome.FingerprintConflict;
+            CommandEnvelope grantConflict = CreateCommand(
+                FoldersServerModule.GrantOrganizationAclPrincipalCommandType,
+                tenantId: "tenant-a",
+                aggregateId: "tenant-a");
+            using (HttpResponseMessage response = await client.PostAsJsonAsync(
+                FoldersServerModule.ProcessRoute,
+                new DomainServiceRequest(grantConflict, CurrentState: null),
+                TestContext.Current.CancellationToken).ConfigureAwait(true))
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.OK);
+                DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
+                    TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
+                wire.IsRejection.ShouldBeTrue();
+                string? code = JsonSerializer.Deserialize<JsonElement>(wire.Events.ShouldHaveSingleItem().Payload)
+                    .GetProperty("Code").GetString();
+                code.ShouldBe(nameof(FolderResultCode.IdempotencyConflict));
+                code.ShouldNotBe(nameof(FolderResultCode.ReplayConflict));
+            }
+
+            repository.ForcedAppendOutcome = null;
+            CommandEnvelope duplicateBaseline = CreateCommand(
+                FoldersServerModule.InitializeOrganizationAclBaselineCommandType,
+                tenantId: "tenant-a",
+                aggregateId: "tenant-a") with
+            {
+                MessageId = "message-duplicate-baseline",
+            };
+            using (HttpResponseMessage response = await client.PostAsJsonAsync(
+                FoldersServerModule.ProcessRoute,
+                new DomainServiceRequest(duplicateBaseline, CurrentState: null),
+                TestContext.Current.CancellationToken).ConfigureAwait(true))
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.OK);
+                DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
+                    TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
+                wire.IsRejection.ShouldBeTrue();
+                JsonSerializer.Deserialize<JsonElement>(wire.Events.ShouldHaveSingleItem().Payload)
+                    .GetProperty("Code").GetString().ShouldBe(nameof(FolderResultCode.DuplicateEntry));
+            }
+
+            CommandEnvelope missingRevoke = new(
+                "message-missing-revoke",
+                "tenant-a",
+                FoldersServerModule.DomainName,
+                "tenant-a",
+                FoldersServerModule.RevokeOrganizationAclPrincipalCommandType,
+                JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    operations = new[]
+                    {
+                        new
+                        {
+                            principalKind = "User",
+                            principalId = "user-a",
+                            action = "bind_repository",
+                        },
+                    },
+                }),
+                "correlation-a",
+                null,
+                "user-a",
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["taskId"] = "task-a" });
+            using (HttpResponseMessage response = await client.PostAsJsonAsync(
+                FoldersServerModule.ProcessRoute,
+                new DomainServiceRequest(missingRevoke, CurrentState: null),
+                TestContext.Current.CancellationToken).ConfigureAwait(true))
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.OK);
+                DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
+                    TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
+                wire.IsRejection.ShouldBeTrue();
+                JsonSerializer.Deserialize<JsonElement>(wire.Events.ShouldHaveSingleItem().Payload)
+                    .GetProperty("Code").GetString().ShouldBe(nameof(FolderResultCode.MissingEntry));
+            }
+
+            observedTags.ShouldBe(
+            [
+                nameof(FolderResultCode.IdempotencyConflict),
+                nameof(FolderResultCode.DuplicateEntry),
+                nameof(FolderResultCode.MissingEntry),
+            ]);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    private static (ActivitySource Source, ActivityListener Listener, Activity Activity) StartIsolatedActivity()
+    {
+        string sourceName = $"Hexalith.Folders.Server.Tests.OrganizationAclRejection.{Guid.NewGuid():N}";
+        ActivitySource source = new(sourceName);
+        ActivityListener listener = new()
+        {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, sourceName, StringComparison.Ordinal),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+        try
+        {
+            Activity activity = source.StartActivity("organization-acl-rejection-test").ShouldNotBeNull();
+            return (source, listener, activity);
+        }
+        catch
+        {
+            listener.Dispose();
+            source.Dispose();
+            throw;
+        }
+    }
+
     private static WebApplication CreateApp(
         IFolderTenantAccessProjectionStore tenants,
         RecordingServerOrganizationAclRepository repository,
-        IFolderPermissionEvidenceProvider? evidence = null)
+        IFolderPermissionEvidenceProvider? evidence = null,
+        Action<WebApplication>? configurePipeline = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -388,6 +638,7 @@ public sealed class OrganizationAclTenantGateProcessTests
         builder.Services.AddOrganizationAclTenantGate();
 
         WebApplication app = builder.Build();
+        configurePipeline?.Invoke(app);
         app.MapFoldersServerEndpoints();
         return app;
     }

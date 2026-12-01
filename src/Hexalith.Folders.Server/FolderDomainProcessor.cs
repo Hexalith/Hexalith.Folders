@@ -369,7 +369,7 @@ public sealed partial class FolderDomainProcessor(
 
         if (result.Code != OrganizationAclResultCode.Accepted)
         {
-            return Rejection(envelope, MapOrganizationAclResultCode(result.Code), null);
+            return RejectOrganizationAcl(envelope, result.Code);
         }
 
         return new PayloadDomainResult(JsonSerializer.Serialize(new FolderProcessResultPayload(
@@ -377,19 +377,37 @@ public sealed partial class FolderDomainProcessor(
             [.. result.Events.Cast<IEventPayload>()]);
     }
 
-    private static FolderResultCode MapOrganizationAclResultCode(OrganizationAclResultCode code)
+    /// <summary>
+    /// Creates a domain rejection result for an organization ACL failure code, preserving the mapped
+    /// <see cref="FolderResultCode"/> on <see cref="FolderCommandRejected"/> and the active trace span.
+    /// </summary>
+    /// <param name="envelope">The command envelope being rejected.</param>
+    /// <param name="code">The organization ACL result code.</param>
+    /// <returns>A rejection <see cref="DomainResult"/> carrying the mapped <see cref="FolderCommandRejected"/> event.</returns>
+    internal static DomainResult RejectOrganizationAcl(CommandEnvelope envelope, OrganizationAclResultCode code)
+        => Rejection(envelope, MapOrganizationAclResultCode(code), null);
+
+    /// <summary>
+    /// Maps an <see cref="OrganizationAclResultCode"/> failure to its distinct <see cref="FolderResultCode"/>
+    /// counterpart without collapsing <see cref="OrganizationAclResultCode.ReplayConflict"/>,
+    /// <see cref="OrganizationAclResultCode.DisabledTenant"/>, or <see cref="OrganizationAclResultCode.UnknownTenant"/>.
+    /// </summary>
+    /// <param name="code">The organization ACL result code to map.</param>
+    /// <returns>The corresponding <see cref="FolderResultCode"/>.</returns>
+    internal static FolderResultCode MapOrganizationAclResultCode(OrganizationAclResultCode code)
         => code switch
         {
-            OrganizationAclResultCode.IdempotencyConflict or OrganizationAclResultCode.ReplayConflict => FolderResultCode.IdempotencyConflict,
+            OrganizationAclResultCode.IdempotencyConflict => FolderResultCode.IdempotencyConflict,
+            OrganizationAclResultCode.ReplayConflict => FolderResultCode.ReplayConflict,
             OrganizationAclResultCode.MissingEntry => FolderResultCode.MissingEntry,
             OrganizationAclResultCode.DuplicateEntry => FolderResultCode.DuplicateEntry,
             OrganizationAclResultCode.UnsupportedAction => FolderResultCode.UnsupportedAction,
             OrganizationAclResultCode.InvalidPrincipal => FolderResultCode.InvalidPrincipal,
             OrganizationAclResultCode.StaleProjection => FolderResultCode.StaleProjection,
             OrganizationAclResultCode.UnavailableProjection => FolderResultCode.UnavailableProjection,
-            OrganizationAclResultCode.TenantAccessDenied
-                or OrganizationAclResultCode.DisabledTenant
-                or OrganizationAclResultCode.UnknownTenant => FolderResultCode.TenantAccessDenied,
+            OrganizationAclResultCode.TenantAccessDenied => FolderResultCode.TenantAccessDenied,
+            OrganizationAclResultCode.DisabledTenant => FolderResultCode.DisabledTenant,
+            OrganizationAclResultCode.UnknownTenant => FolderResultCode.UnknownTenant,
             OrganizationAclResultCode.TenantMismatch => FolderResultCode.TenantMismatch,
             OrganizationAclResultCode.MissingAuthoritativeTenant => FolderResultCode.MissingAuthoritativeTenant,
             OrganizationAclResultCode.MalformedEvidence => FolderResultCode.MalformedEvidence,
