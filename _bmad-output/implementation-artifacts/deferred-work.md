@@ -2436,10 +2436,14 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-6-wire-durable-eventstore-admission.md`
   summary: OrganizationAclTenantGate still uses TryGetIdempotencyFingerprint.
   evidence: Organization ACL is not one of the 13 admitted Folders command types in this slice.
+  status: done 2026-12-01
+  resolution: Removed the pre-append TryGetIdempotencyFingerprint short-circuit from OrganizationAclTenantGate while retaining atomic AppendIfFingerprintAbsent enforcement and verified zero pre-append lookups across accepted, replay, conflict, and append-race paths (commit 9b8bc964; review tightening a908b8c4).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-13-forgejo-file-mutation-commit-status-and-failure-behavior.md`
   summary: Story 12.6 EventStore intent adapters omit credential-reference scope from their canonical fingerprints.
   evidence: Commands that differ only by credential reference can receive the same durable admission identity even though they authorize different provider access; this code belongs to the separate Story 12.6 admission work.
+  status: done 2026-12-01
+  resolution: Wired server-derived credentialScope via FoldersCanonicalIntentBuilder.ReadCredentialScope across PrepareWorkspace, MutateFiles (legacy single, legacy items[], and decorated changes[] batches), CommitWorkspace, and ConfigureBranchRefPolicy, declared credential scope in FoldersCommandCatalog, rejected unmapped/case-variant caller-supplied credentialScopeClass, and updated canonical intent fixtures and adapter suites (commits 09cf15c8, a908b8c4). Dynamic binding-resolved credential-reference rotation remains tracked separately below.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-13-forgejo-file-mutation-commit-status-and-failure-behavior.md`
   summary: Story 12.6's EventStore host duplicates admission bootstrap composition instead of consuming one shared registration source.
@@ -3442,4 +3446,8 @@ status: done 2026-11-30
 origin: code review of spec-dw-359-gateway-projection-watermark.md, 2026-11-30
 severity: medium
 archived: 2026-12-01
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-idempotency-admission-deferred-sibling-items.md`
+  summary: Bind live provider-binding credential-reference identity into EventStore canonical intent admission when async/state-aware scope resolution is available.
+  evidence: All six provider-facing intent adapters (BindRepository, CreateRepositoryBackedFolder, ConfigureBranchRefPolicy, PrepareWorkspace, MutateFiles, CommitWorkspace) now bind the fixed server credential scope `"provider_binding"` via synchronous `IIdempotencyIntentAdapter.CreateIntent`, which has no state-store reader; distinguishing rotated `nonSecretCredentialReference` values on an existing provider binding requires an async/lookup-backed EventStore admission scope seam.
 
