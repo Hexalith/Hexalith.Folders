@@ -66,4 +66,13 @@ Capacity smoke/calibration, retention/deletion, NFR traceability, contract/parit
 
 ## Diagnostics
 
-The gate writes a metadata-only report to `_bmad-output/gates/baseline-ci/latest.json`. The report may contain category names, relative project or script paths, statuses, and exit codes. It must not contain absolute local paths, secrets, tokens, tenant data, provider payloads, raw file contents, diffs, or environment dumps.
+The gate writes a metadata-only report to `_bmad-output/gates/baseline-ci/latest.json`. The report may contain category names, relative project or script paths, statuses, exit codes, and a metadata-only `source_state` binding (`algorithm`, `digest`, `input_count`, `commit_sha`, `working_tree_clean`, `inputs`, `excluded_paths`). It must not contain absolute local paths, secrets, tokens, tenant data, provider payloads, raw file contents, diffs, or environment dumps.
+
+## Source-State Binding and Staleness Invalidation
+
+Each run binds `_bmad-output/gates/baseline-ci/latest.json` to a deterministic SHA-256 digest over the sorted relative paths and contents of the checked baseline inputs (`src/`, `tests/`, `samples/`, `Hexalith.Folders.CI.slnx`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `global.json`, `nuget.config`, `.editorconfig`), excluding `_bmad-output/gates/**`, `**/bin/**`, `**/obj/**`, `**/TestResults/**`, `**/*.lscache`, and `**/*.trx`.
+
+- Run `pwsh ./tests/tools/run-baseline-ci-gates.ps1 -VerifyReportFreshness` to verify whether a recorded `passed` report still matches the current checked source state without re-running the full CI suite.
+- If the digest or input count diverges, `source_state` is missing or malformed, or the checked inputs have a dirty working tree, freshness verification fails closed (exit code `2`) and evaluates `effective_status=stale`.
+- Pass `-InvalidateStaleReport` alongside `-VerifyReportFreshness` to rewrite a stale `passed` report's `status` to `stale` with a metadata-only `invalidation` block.
+- If checked inputs mutate while a full gate run is executing, the final report is automatically marked `stale` (`reason=source-mutated-during-run`) and exits non-zero.

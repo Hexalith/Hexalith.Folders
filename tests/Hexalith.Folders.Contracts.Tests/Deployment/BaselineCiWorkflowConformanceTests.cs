@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -375,7 +376,379 @@ public sealed partial class BaselineCiWorkflowConformanceTests
             : _baselineUnitProjects.Where(static project => project != IntegrationProject).ToArray();
         reportedProjects.ShouldBe(expectedProjects);
 
+        if (root.TryGetProperty("source_state", out JsonElement sourceState))
+        {
+            AssertValidSourceStateJson(sourceState);
+        }
+
         AssertMetadataOnlyJson(root);
+    }
+
+    /// <summary>
+    /// Verifies that the baseline CI gate script and operator documentation bind report evidence to source state
+    /// and expose automatic staleness invalidation semantics.
+    /// </summary>
+    [Fact]
+    public void BaselineGateScriptShouldBindSourceStateAndSupportFreshnessVerification()
+    {
+        string script = ReadText(GateScriptPath);
+        string documentation = ReadText(OperatorDocPath);
+
+        script.ShouldContain("Get-BaselineCiSourceState", Case.Sensitive);
+        script.ShouldContain("Test-BaselineCiReportFreshness", Case.Sensitive);
+        script.ShouldContain("Set-BaselineCiReportStale", Case.Sensitive);
+        script.ShouldContain("[switch]$VerifyReportFreshness", Case.Sensitive);
+        script.ShouldContain("[switch]$InvalidateStaleReport", Case.Sensitive);
+        script.ShouldContain("source_state = $SourceState", Case.Sensitive);
+        script.ShouldContain("algorithm = 'sha256'", Case.Sensitive);
+        script.ShouldContain("input_count =", Case.Sensitive);
+        script.ShouldContain("commit_sha =", Case.Sensitive);
+        script.ShouldContain("working_tree_clean =", Case.Sensitive);
+        script.ShouldContain("source-mutated-during-run", Case.Sensitive);
+        script.ShouldContain("missing-source-state", Case.Sensitive);
+        script.ShouldContain("source-digest-mismatch", Case.Sensitive);
+        script.ShouldContain("dirty-report-working-tree", Case.Sensitive);
+        script.ShouldContain("dirty-working-tree", Case.Sensitive);
+
+        documentation.ShouldContain("source_state", Case.Sensitive);
+        documentation.ShouldContain("-VerifyReportFreshness", Case.Sensitive);
+        documentation.ShouldContain("-InvalidateStaleReport", Case.Sensitive);
+        documentation.ShouldContain("stale", Case.Sensitive);
+    }
+
+    /// <summary>
+    /// Verifies that a passed baseline report bound to the current checked source state passes freshness verification
+    /// and is not falsely invalidated by excluded build, cache, or gate report artifacts.
+    /// </summary>
+    [Fact]
+    public async Task BaselineGateReportFreshnessShouldPassForMatchingSourceAndIgnoreExcludedArtifacts()
+    {
+        string fixtureRoot = CreateTempBaselineFixtureRepository();
+        try
+        {
+            (int runExitCode, string runStdOut, string runStdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            runExitCode.ShouldBe(0, $"Stubbed baseline gate failed: {runStdOut}{runStdErr}");
+
+            string reportPath = Path.Combine(fixtureRoot, "_bmad-output", "gates", "baseline-ci", "latest.json");
+            File.Exists(reportPath).ShouldBeTrue();
+            string reportText = await File.ReadAllTextAsync(reportPath, Encoding.UTF8, TestContext.Current.CancellationToken).ConfigureAwait(true);
+            reportText.ShouldNotContain(fixtureRoot, Case.Insensitive);
+
+            using (JsonDocument reportDocument = JsonDocument.Parse(reportText))
+            {
+                JsonElement root = reportDocument.RootElement;
+                RequiredString(root, "status").ShouldBe("passed");
+                RequiredString(root, "diagnostic_policy").ShouldBe("metadata-only");
+                RequiredString(root, "report_path").ShouldBe("_bmad-output/gates/baseline-ci/latest.json");
+                JsonElement sourceState = root.GetProperty("source_state");
+                AssertValidSourceStateJson(sourceState);
+                sourceState.GetProperty("input_count").GetInt32().ShouldBe(10);
+                sourceState.GetProperty("working_tree_clean").GetBoolean().ShouldBeTrue();
+                AssertMetadataOnlyJson(root);
+            }
+
+            (int freshExitCode, string freshStdOut, string freshStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            freshExitCode.ShouldBe(0, $"Fresh report should verify cleanly: {freshStdOut}{freshStdErr}");
+            freshStdOut.ShouldContain("effective_status=passed", Case.Sensitive);
+            freshStdOut.ShouldContain("reason=fresh", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(freshStdOut + freshStdErr, fixtureRoot);
+
+            // Modifying excluded build outputs, IDE caches, and gate artifacts must not falsely invalidate freshness.
+            WriteFixtureFile(fixtureRoot, "src/bin/Debug/net11.0/Sample.dll", "binary-output");
+            WriteFixtureFile(fixtureRoot, "tests/obj/Release/Temp.cache", "obj-cache");
+            WriteFixtureFile(fixtureRoot, "tests/TestResults/sample.trx", "<TestRun />");
+            WriteFixtureFile(fixtureRoot, "src/Sample.csproj.lscache", "cache-data");
+            WriteFixtureFile(fixtureRoot, "_bmad-output/gates/baseline-ci/extra.trx", "<TestRun />");
+            await File.AppendAllTextAsync(reportPath, "\n", Encoding.UTF8, TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            (int excludedExitCode, string excludedStdOut, string excludedStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            excludedExitCode.ShouldBe(0, $"Excluded artifact changes must not invalidate report: {excludedStdOut}{excludedStdErr}");
+            excludedStdOut.ShouldContain("effective_status=passed", Case.Sensitive);
+            excludedStdOut.ShouldContain("reason=fresh", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(excludedStdOut + excludedStdErr, fixtureRoot);
+        }
+        finally
+        {
+            TryDeleteDirectory(fixtureRoot);
+        }
+    }
+
+    /// <summary>
+    /// Verifies that modifying, adding, or removing any checked baseline input automatically invalidates a previously
+    /// passed report to stale, and that explicit invalidation rewrites the report status with metadata-only diagnostics.
+    /// </summary>
+    [Fact]
+    public async Task BaselineGateReportFreshnessShouldAutomaticallyInvalidateWhenCheckedInputsChange()
+    {
+        string fixtureRoot = CreateTempBaselineFixtureRepository();
+        try
+        {
+            (int runExitCode, string runStdOut, string runStdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            runExitCode.ShouldBe(0, $"Stubbed baseline gate failed: {runStdOut}{runStdErr}");
+
+            string reportPath = Path.Combine(fixtureRoot, "_bmad-output", "gates", "baseline-ci", "latest.json");
+
+            // 1. Uncommitted modification to a checked source file invalidates freshness without mutating the report.
+            WriteFixtureFile(fixtureRoot, "src/Sample.cs", "public sealed class Sample { public int Version => 2; }\n");
+
+            (int dirtyEditExitCode, string dirtyEditStdOut, string dirtyEditStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            dirtyEditExitCode.ShouldBe(2);
+            dirtyEditStdOut.ShouldContain("recorded_status=passed", Case.Sensitive);
+            dirtyEditStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            dirtyEditStdOut.ShouldContain("reason=source-digest-mismatch", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(dirtyEditStdOut + dirtyEditStdErr, fixtureRoot);
+
+            using (JsonDocument untouchedDoc = JsonDocument.Parse(await File.ReadAllTextAsync(reportPath, Encoding.UTF8, TestContext.Current.CancellationToken).ConfigureAwait(true)))
+            {
+                RequiredString(untouchedDoc.RootElement, "status").ShouldBe("passed");
+            }
+
+            // 2. Committing the source change leaves a clean working tree, yet the report remains stale via digest mismatch.
+            CommitAllFixtureChanges(fixtureRoot, "chore: update checked source");
+
+            (int committedEditExitCode, string committedEditStdOut, string committedEditStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            committedEditExitCode.ShouldBe(2);
+            committedEditStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            committedEditStdOut.ShouldContain("reason=source-digest-mismatch", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(committedEditStdOut + committedEditStdErr, fixtureRoot);
+
+            // 3. Adding a new test file and passing -InvalidateStaleReport rewrites the report to status=stale.
+            WriteFixtureFile(fixtureRoot, "tests/AddedTest.cs", "public sealed class AddedTest { }\n");
+            CommitAllFixtureChanges(fixtureRoot, "test: add checked test file");
+
+            (int addExitCode, string addStdOut, string addStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: true,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            addExitCode.ShouldBe(2);
+            addStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            addStdOut.ShouldContain("reason=source-digest-mismatch", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(addStdOut + addStdErr, fixtureRoot);
+
+            string invalidatedText = await File.ReadAllTextAsync(reportPath, Encoding.UTF8, TestContext.Current.CancellationToken).ConfigureAwait(true);
+            invalidatedText.ShouldNotContain(fixtureRoot, Case.Insensitive);
+            using (JsonDocument invalidatedDoc = JsonDocument.Parse(invalidatedText))
+            {
+                JsonElement root = invalidatedDoc.RootElement;
+                RequiredString(root, "status").ShouldBe("stale");
+                JsonElement invalidation = root.GetProperty("invalidation");
+                RequiredString(invalidation, "reason").ShouldBe("source-digest-mismatch");
+                invalidation.GetProperty("expected_input_count").GetInt32().ShouldBe(10);
+                invalidation.GetProperty("actual_input_count").GetInt32().ShouldBe(11);
+                AssertMetadataOnlyJson(root);
+            }
+
+            // 4. Regenerating at the new commit and removing a checked config file invalidates freshness again.
+            (int rerunExitCode, string rerunStdOut, string rerunStdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            rerunExitCode.ShouldBe(0, $"Stubbed baseline gate rerun failed: {rerunStdOut}{rerunStdErr}");
+
+            File.Delete(Path.Combine(fixtureRoot, ".editorconfig"));
+            CommitAllFixtureChanges(fixtureRoot, "chore: remove checked config");
+
+            (int removeExitCode, string removeStdOut, string removeStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            removeExitCode.ShouldBe(2);
+            removeStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            removeStdOut.ShouldContain("reason=source-digest-mismatch", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(removeStdOut + removeStdErr, fixtureRoot);
+        }
+        finally
+        {
+            TryDeleteDirectory(fixtureRoot);
+        }
+    }
+
+    /// <summary>
+    /// Verifies that legacy passed reports without source-state bindings, malformed digests/algorithms,
+    /// dirty-tree reports, missing files, and invalid JSON fail closed to stale.
+    /// </summary>
+    [Fact]
+    public async Task BaselineGateReportFreshnessShouldFailClosedOnLegacyOrMalformedReports()
+    {
+        string fixtureRoot = CreateTempBaselineFixtureRepository();
+        try
+        {
+            (int runExitCode, string runStdOut, string runStdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            runExitCode.ShouldBe(0, $"Stubbed baseline gate failed: {runStdOut}{runStdErr}");
+
+            string freshReportPath = Path.Combine(fixtureRoot, "_bmad-output", "gates", "baseline-ci", "latest.json");
+            string validDigest;
+            int validInputCount;
+            string validCommitSha;
+            using (JsonDocument freshDoc = JsonDocument.Parse(await File.ReadAllTextAsync(freshReportPath, Encoding.UTF8, TestContext.Current.CancellationToken).ConfigureAwait(true)))
+            {
+                JsonElement sourceState = freshDoc.RootElement.GetProperty("source_state");
+                validDigest = RequiredString(sourceState, "digest");
+                validInputCount = sourceState.GetProperty("input_count").GetInt32();
+                validCommitSha = RequiredString(sourceState, "commit_sha");
+            }
+
+            (string CaseName, string? JsonContent, string ExpectedReason)[] cases =
+            [
+                (
+                    "legacy-missing-source-state.json",
+                    """{"gate":"baseline-ci","status":"passed","report_path":"_bmad-output/gates/baseline-ci/latest.json","diagnostic_policy":"metadata-only"}""",
+                    "missing-source-state"
+                ),
+                (
+                    "wrong-algorithm.json",
+                    JsonSerializer.Serialize(new
+                    {
+                        gate = "baseline-ci",
+                        status = "passed",
+                        source_state = new
+                        {
+                            algorithm = "md5",
+                            digest = validDigest,
+                            input_count = validInputCount,
+                            commit_sha = validCommitSha,
+                            working_tree_clean = true,
+                        },
+                    }),
+                    "invalid-source-state-algorithm"
+                ),
+                (
+                    "malformed-digest.json",
+                    JsonSerializer.Serialize(new
+                    {
+                        gate = "baseline-ci",
+                        status = "passed",
+                        source_state = new
+                        {
+                            algorithm = "sha256",
+                            digest = "not-a-valid-sha256-hex-digest",
+                            input_count = validInputCount,
+                            commit_sha = validCommitSha,
+                            working_tree_clean = true,
+                        },
+                    }),
+                    "invalid-source-state-digest"
+                ),
+                (
+                    "dirty-report-tree.json",
+                    JsonSerializer.Serialize(new
+                    {
+                        gate = "baseline-ci",
+                        status = "passed",
+                        source_state = new
+                        {
+                            algorithm = "sha256",
+                            digest = validDigest,
+                            input_count = validInputCount,
+                            commit_sha = validCommitSha,
+                            working_tree_clean = false,
+                        },
+                    }),
+                    "dirty-report-working-tree"
+                ),
+                (
+                    "corrupt-json.json",
+                    "{not valid json",
+                    "report-invalid-json"
+                ),
+                (
+                    "missing-report.json",
+                    null,
+                    "report-missing"
+                ),
+            ];
+
+            foreach ((string caseName, string? jsonContent, string expectedReason) in cases)
+            {
+                string relativeCasePath = $"_bmad-output/gates/baseline-ci/{caseName}";
+                if (jsonContent is not null)
+                {
+                    WriteFixtureFile(fixtureRoot, relativeCasePath, jsonContent);
+                }
+
+                (int exitCode, string stdOut, string stdErr) = await RunFreshnessCheckAsync(
+                    fixtureRoot,
+                    invalidateStaleReport: false,
+                    reportPathOverride: relativeCasePath,
+                    TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+                exitCode.ShouldBe(2, $"Case '{caseName}' must fail closed.");
+                stdOut.ShouldContain("effective_status=stale", Case.Sensitive, $"Case '{caseName}' output: {stdOut}");
+                stdOut.ShouldContain($"reason={expectedReason}", Case.Sensitive, $"Case '{caseName}' output: {stdOut}");
+                AssertMetadataOnlyDiagnostics(stdOut + stdErr, fixtureRoot);
+            }
+        }
+        finally
+        {
+            TryDeleteDirectory(fixtureRoot);
+        }
+    }
+
+    /// <summary>
+    /// Verifies that if a checked source file mutates while the baseline CI gate is executing, the final report is
+    /// automatically marked stale rather than passed.
+    /// </summary>
+    [Fact]
+    public async Task BaselineGateRunShouldInvalidateToStaleWhenSourceMutatesMidRun()
+    {
+        string fixtureRoot = CreateTempBaselineFixtureRepository();
+        try
+        {
+            (int exitCode, string stdOut, string stdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: true,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            exitCode.ShouldBe(2, $"Mid-run mutation must fail closed with stale exit code: {stdOut}{stdErr}");
+            stdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            stdOut.ShouldContain("reason=source-mutated-during-run", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(stdOut + stdErr, fixtureRoot);
+
+            string reportPath = Path.Combine(fixtureRoot, "_bmad-output", "gates", "baseline-ci", "latest.json");
+            using JsonDocument reportDocument = JsonDocument.Parse(await File.ReadAllTextAsync(reportPath, Encoding.UTF8, TestContext.Current.CancellationToken).ConfigureAwait(true));
+            JsonElement root = reportDocument.RootElement;
+            RequiredString(root, "status").ShouldBe("stale");
+            RequiredString(root.GetProperty("invalidation"), "reason").ShouldBe("source-mutated-during-run");
+            AssertMetadataOnlyJson(root);
+        }
+        finally
+        {
+            TryDeleteDirectory(fixtureRoot);
+        }
     }
 
     [Fact]
@@ -547,6 +920,249 @@ public sealed partial class BaselineCiWorkflowConformanceTests
         return value.ShouldBeOfType<YamlSequenceNode>();
     }
 
+    private static void AssertValidSourceStateJson(JsonElement sourceState)
+    {
+        sourceState.ValueKind.ShouldBe(JsonValueKind.Object);
+        RequiredString(sourceState, "algorithm").ShouldBe("sha256");
+        string digest = RequiredString(sourceState, "digest");
+        Sha256HexPattern().IsMatch(digest).ShouldBeTrue($"source_state.digest must be 64 lowercase hex characters: '{digest}'.");
+        sourceState.TryGetProperty("input_count", out JsonElement inputCount).ShouldBeTrue("Missing JSON property 'input_count'.");
+        inputCount.ValueKind.ShouldBe(JsonValueKind.Number);
+        inputCount.GetInt32().ShouldBeGreaterThan(0);
+
+        string commitSha = RequiredString(sourceState, "commit_sha");
+        bool validCommit = string.Equals(commitSha, "unavailable", StringComparison.Ordinal)
+            || string.Equals(commitSha, "unborn", StringComparison.Ordinal)
+            || CommitShaPattern().IsMatch(commitSha);
+        validCommit.ShouldBeTrue($"source_state.commit_sha must be a 40-char lowercase hex SHA or sentinel: '{commitSha}'.");
+    }
+
+    private static void AssertMetadataOnlyDiagnostics(string combinedOutput, string fixtureRoot)
+    {
+        combinedOutput.ShouldNotContain(fixtureRoot, Case.Insensitive);
+        combinedOutput.ShouldNotContain(fixtureRoot.Replace('\\', '/'), Case.Insensitive);
+        ForbiddenDiagnosticPattern().IsMatch(combinedOutput).ShouldBeFalse($"Diagnostics must remain metadata-only: {combinedOutput}");
+
+        foreach (string line in combinedOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (string token in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string value = token.Contains('=', StringComparison.Ordinal)
+                    ? token[(token.IndexOf('=', StringComparison.Ordinal) + 1)..]
+                    : token;
+                RootedPathPattern().IsMatch(value).ShouldBeFalse($"Diagnostic token must not contain an absolute path: {token}");
+            }
+        }
+    }
+
+    private static string CreateTempBaselineFixtureRepository()
+    {
+        string fixtureRoot = Path.Combine(Path.GetTempPath(), $"hexalith-baseline-ci-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(fixtureRoot);
+
+        WriteFixtureFile(fixtureRoot, "src/Sample.cs", "public sealed class Sample { public int Version => 1; }\n");
+        WriteFixtureFile(fixtureRoot, "tests/SampleTests.cs", "public sealed class SampleTests { }\n");
+        WriteFixtureFile(fixtureRoot, "samples/Example.cs", "public sealed class Example { }\n");
+        WriteFixtureFile(fixtureRoot, "Hexalith.Folders.CI.slnx", "<Solution />\n");
+        WriteFixtureFile(fixtureRoot, "Directory.Build.props", "<Project />\n");
+        WriteFixtureFile(fixtureRoot, "Directory.Build.targets", "<Project />\n");
+        WriteFixtureFile(fixtureRoot, "Directory.Packages.props", "<Project />\n");
+        WriteFixtureFile(fixtureRoot, "global.json", "{\"sdk\":{\"version\":\"11.0.100\"}}\n");
+        WriteFixtureFile(fixtureRoot, "nuget.config", "<configuration />\n");
+        WriteFixtureFile(fixtureRoot, ".editorconfig", "root = true\n");
+
+        RunGit(fixtureRoot, "init", "--initial-branch=main");
+        CommitAllFixtureChanges(fixtureRoot, "chore: initial baseline fixture");
+        return fixtureRoot;
+    }
+
+    private static void WriteFixtureFile(string fixtureRoot, string relativePath, string content)
+    {
+        string fullPath = Path.Combine(fixtureRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        string? directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        File.WriteAllText(fullPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    }
+
+    private static void CommitAllFixtureChanges(string fixtureRoot, string message)
+    {
+        RunGit(fixtureRoot, "add", "-A");
+        RunGit(
+            fixtureRoot,
+            "-c",
+            "user.name=BaselineCiTest",
+            "-c",
+            "user.email=baseline-ci-test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--no-verify",
+            "-m",
+            message);
+    }
+
+    private static void RunGit(string workingDirectory, params string[] arguments)
+    {
+        ProcessStartInfo startInfo = new("git")
+        {
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        startInfo.Environment.Remove("GIT_DIR");
+        startInfo.Environment.Remove("GIT_WORK_TREE");
+        startInfo.Environment.Remove("GIT_INDEX_FILE");
+
+        foreach (string argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using Process process = Process.Start(startInfo).ShouldNotBeNull();
+        string stdOut = process.StandardOutput.ReadToEnd();
+        string stdErr = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        process.ExitCode.ShouldBe(0, $"git {string.Join(' ', arguments)} failed: {stdOut}{stdErr}");
+    }
+
+    private static Task<(int ExitCode, string StandardOutput, string StandardError)> RunStubbedBaselineGateAsync(
+        string fixtureRoot,
+        bool mutateDuringPackageTest,
+        CancellationToken cancellationToken)
+    {
+        ProcessStartInfo startInfo = new("pwsh")
+        {
+            WorkingDirectory = Path.GetTempPath(),
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        startInfo.ArgumentList.Add("-NoLogo");
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-Command");
+        startInfo.ArgumentList.Add(
+            """
+            function global:dotnet {
+                $global:LASTEXITCODE = 0
+                if ($args.Count -ge 1 -and $args[0] -eq 'msbuild') {
+                    $joined = $args -join ' '
+                    if ($joined.Contains('-p:CI=false', [System.StringComparison]::Ordinal)) {
+                        '{"Properties":{"Configuration":"Debug","UseHexalithProjectReferences":"true","UseNuGetDeps":"false","HexalithEventStoreFromSource":"true","HexalithTenantsFromSource":"true","HexalithMemoriesFromSource":"true","HexalithFrontComposerFromSource":"true","HexalithFrontComposerTestingFromSource":"true"}}'
+                        return
+                    }
+                    if ($joined.Contains('-p:Configuration=Release', [System.StringComparison]::Ordinal)) {
+                        '{"Properties":{"Configuration":"Release","UseHexalithProjectReferences":"false","UseNuGetDeps":"true","HexalithEventStoreFromSource":"","HexalithTenantsFromSource":"","HexalithMemoriesFromSource":"","HexalithFrontComposerFromSource":"","HexalithFrontComposerTestingFromSource":""}}'
+                        return
+                    }
+                    '{"Properties":{"Configuration":"Debug","UseHexalithProjectReferences":"false","UseNuGetDeps":"true","HexalithEventStoreFromSource":"","HexalithTenantsFromSource":"","HexalithMemoriesFromSource":"","HexalithFrontComposerFromSource":"","HexalithFrontComposerTestingFromSource":""}}'
+                    return
+                }
+                if ($args -contains '-class') {
+                    'Total: 1, Errors: 0, Failed: 0, Skipped: 0'
+                    return
+                }
+                if ($env:BASELINE_CI_TEST_MUTATE -eq '1' -and $args.Count -ge 2 -and $args[0] -eq 'test' -and ($args -contains '-p:UseNuGetDeps=true')) {
+                    $samplePath = Join-Path $env:BASELINE_CI_TEST_ROOT 'src/Sample.cs'
+                    [System.IO.File]::WriteAllText($samplePath, "public sealed class Sample { public int Version => 99; }`n", [System.Text.UTF8Encoding]::new($false))
+                }
+            }
+            & $env:BASELINE_CI_GATE_SCRIPT -SkipRestoreBuild -RepositoryRootOverride $env:BASELINE_CI_TEST_ROOT
+            exit $LASTEXITCODE
+            """);
+        startInfo.Environment["BASELINE_CI_GATE_SCRIPT"] = RepositoryPath(GateScriptPath);
+        startInfo.Environment["BASELINE_CI_TEST_ROOT"] = fixtureRoot;
+        startInfo.Environment["BASELINE_CI_TEST_MUTATE"] = mutateDuringPackageTest ? "1" : "0";
+        startInfo.Environment.Remove("GIT_DIR");
+        startInfo.Environment.Remove("GIT_WORK_TREE");
+        startInfo.Environment.Remove("GIT_INDEX_FILE");
+
+        return RunProcessAsync(startInfo, cancellationToken);
+    }
+
+    private static Task<(int ExitCode, string StandardOutput, string StandardError)> RunFreshnessCheckAsync(
+        string fixtureRoot,
+        bool invalidateStaleReport,
+        string? reportPathOverride,
+        CancellationToken cancellationToken)
+    {
+        ProcessStartInfo startInfo = new("pwsh")
+        {
+            WorkingDirectory = Path.GetTempPath(),
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        startInfo.ArgumentList.Add("-NoLogo");
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-File");
+        startInfo.ArgumentList.Add(RepositoryPath(GateScriptPath));
+        startInfo.ArgumentList.Add("-VerifyReportFreshness");
+        startInfo.ArgumentList.Add("-RepositoryRootOverride");
+        startInfo.ArgumentList.Add(fixtureRoot);
+        if (invalidateStaleReport)
+        {
+            startInfo.ArgumentList.Add("-InvalidateStaleReport");
+        }
+
+        if (!string.IsNullOrWhiteSpace(reportPathOverride))
+        {
+            startInfo.ArgumentList.Add("-ReportPath");
+            startInfo.ArgumentList.Add(reportPathOverride);
+        }
+
+        startInfo.Environment.Remove("GIT_DIR");
+        startInfo.Environment.Remove("GIT_WORK_TREE");
+        startInfo.Environment.Remove("GIT_INDEX_FILE");
+
+        return RunProcessAsync(startInfo, cancellationToken);
+    }
+
+    private static async Task<(int ExitCode, string StandardOutput, string StandardError)> RunProcessAsync(
+        ProcessStartInfo startInfo,
+        CancellationToken cancellationToken)
+    {
+        using Process process = Process.Start(startInfo).ShouldNotBeNull();
+        Task<string> stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        Task<string> stdErrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(true);
+        string stdOut = await stdOutTask.ConfigureAwait(true);
+        string stdErr = await stdErrTask.ConfigureAwait(true);
+        return (process.ExitCode, stdOut, stdErr);
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+
+            Directory.Delete(directory, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Best-effort temp cleanup.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Best-effort temp cleanup.
+        }
+    }
+
     [GeneratedRegex(@"git\s+submodule\s+update\s+--init\s+(?:[^\r\n]*\s)?--recursive|--recursive", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RecursiveSubmodulePattern();
 
@@ -555,6 +1171,12 @@ public sealed partial class BaselineCiWorkflowConformanceTests
 
     [GeneratedRegex(@"^(?:[A-Za-z]:[\\/]|/|\\\\)", RegexOptions.CultureInvariant)]
     private static partial Regex RootedPathPattern();
+
+    [GeneratedRegex(@"^[0-9a-f]{64}$", RegexOptions.CultureInvariant)]
+    private static partial Regex Sha256HexPattern();
+
+    [GeneratedRegex(@"^[0-9a-f]{40}$", RegexOptions.CultureInvariant)]
+    private static partial Regex CommitShaPattern();
 
     [GeneratedRegex(@"secrets\.|authorization:|bearer\s+|access_token|refresh_token|diff --git|raw file contents|provider payload|environment dump", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ForbiddenDiagnosticPattern();

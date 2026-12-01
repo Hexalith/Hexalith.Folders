@@ -1,25 +1,94 @@
-#Requires -Version 7
+﻿#Requires -Version 7
 
 param(
     [Alias('NoRestore')]
-    [switch]$SkipRestoreBuild
+    [switch]$SkipRestoreBuild,
+    [switch]$VerifyReportFreshness,
+    [switch]$InvalidateStaleReport,
+    [string]$RepositoryRootOverride = '',
+    [string]$ReportPath = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+if (-not $VerifyReportFreshness -and -not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     Write-Error 'BASELINE-CI-PREREQUISITE-DRIFT: dotnet SDK not found on PATH. Install .NET SDK per global.json before running the baseline CI gate.'
     exit 1
 }
 
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $toolsParent = Join-Path $scriptRoot '..'
-$repositoryRoot = (Resolve-Path (Join-Path $toolsParent '..')).ProviderPath
+$repositoryRoot = if ([string]::IsNullOrWhiteSpace($RepositoryRootOverride)) {
+    (Resolve-Path (Join-Path $toolsParent '..')).ProviderPath
+}
+else {
+    (Resolve-Path -LiteralPath $RepositoryRootOverride).ProviderPath
+}
 $reportDirectory = Join-Path $repositoryRoot '_bmad-output/gates/baseline-ci'
-$reportPath = Join-Path $reportDirectory 'latest.json'
+$defaultReportPathMetadata = '_bmad-output/gates/baseline-ci/latest.json'
+if ([string]::IsNullOrWhiteSpace($ReportPath)) {
+    $resolvedReportPath = Join-Path $reportDirectory 'latest.json'
+    $reportPathMetadata = $defaultReportPathMetadata
+}
+else {
+    $resolvedReportPath = if ([System.IO.Path]::IsPathRooted($ReportPath)) {
+        [System.IO.Path]::GetFullPath($ReportPath)
+    }
+    else {
+        [System.IO.Path]::GetFullPath((Join-Path $repositoryRoot $ReportPath))
+    }
+    $reportDirectory = Split-Path -Parent $resolvedReportPath
+    $relativeReportPath = [System.IO.Path]::GetRelativePath($repositoryRoot, $resolvedReportPath).Replace('\', '/')
+    if ($relativeReportPath.StartsWith('..', [System.StringComparison]::Ordinal) -or [System.IO.Path]::IsPathRooted($relativeReportPath)) {
+        $reportPathMetadata = [System.IO.Path]::GetFileName($resolvedReportPath)
+    }
+    else {
+        $reportPathMetadata = $relativeReportPath
+    }
+}
 $pushed = $false
 $results = @()
+$script:sourceState = $null
+
+$sourceStateDirectories = @('src', 'tests', 'samples')
+$sourceStateRootFiles = @(
+    'Hexalith.Folders.CI.slnx',
+    'Directory.Build.props',
+    'Directory.Build.targets',
+    'Directory.Packages.props',
+    'global.json',
+    'nuget.config',
+    '.editorconfig'
+)
+$sourceStateExcludedDirectoryNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($excludedDir in @('bin', 'obj', 'TestResults', '.git', '.vs', 'node_modules')) {
+    [void]$sourceStateExcludedDirectoryNames.Add($excludedDir)
+}
+$sourceStateExcludedExtensions = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($excludedExt in @('.lscache', '.trx')) {
+    [void]$sourceStateExcludedExtensions.Add($excludedExt)
+}
+$sourceStateInputDescriptors = @(
+    'src/',
+    'tests/',
+    'samples/',
+    'Hexalith.Folders.CI.slnx',
+    'Directory.Build.props',
+    'Directory.Build.targets',
+    'Directory.Packages.props',
+    'global.json',
+    'nuget.config',
+    '.editorconfig'
+)
+$sourceStateExcludedDescriptors = @(
+    '_bmad-output/gates/**',
+    '**/bin/**',
+    '**/obj/**',
+    '**/TestResults/**',
+    '**/*.lscache',
+    '**/*.trx'
+)
 
 $unitTestProjects = @(
     [ordered]@{
@@ -107,23 +176,456 @@ $unitTestProjects = @(
     }
 )
 
+function Test-IsExcludedBaselineInputPath {
+    param(
+        [Parameter(Mandatory = $true)][string]$RelativePath
+    )
+
+    $normalized = $RelativePath.Replace('\', '/').Trim()
+    while ($normalized.StartsWith('./', [System.StringComparison]::Ordinal)) {
+        $normalized = $normalized.Substring(2)
+    }
+
+    if ([string]::IsNullOrWhiteSpace($normalized)) {
+        return $true
+    }
+
+    if ($normalized.StartsWith('_bmad-output/', [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $true
+    }
+
+    foreach ($segment in $normalized.Split('/', [System.StringSplitOptions]::RemoveEmptyEntries)) {
+        if ($sourceStateExcludedDirectoryNames.Contains($segment)) {
+            return $true
+        }
+    }
+
+    $extension = [System.IO.Path]::GetExtension($normalized)
+    if (-not [string]::IsNullOrEmpty($extension) -and $sourceStateExcludedExtensions.Contains($extension)) {
+        return $true
+    }
+
+    return $false
+}
+
+function Get-DigestPrefix {
+    param(
+        [AllowEmptyString()]
+        [AllowNull()]
+        [string]$Digest
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($Digest) -and $Digest -match '^[0-9a-fA-F]{12,}$') {
+        return $Digest.Substring(0, 12).ToLowerInvariant()
+    }
+
+    return 'none'
+}
+
+function Get-BaselineCiGitMetadata {
+    param(
+        [Parameter(Mandatory = $true)][string]$RootPath
+    )
+
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        return [ordered]@{
+            git_available = $false
+            commit_sha = 'unavailable'
+            working_tree_clean = $null
+        }
+    }
+
+    $resolvedRoot = [System.IO.Path]::GetFullPath($RootPath).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+    $topLevelRaw = (& git -C $resolvedRoot rev-parse --show-toplevel 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($topLevelRaw)) {
+        return [ordered]@{
+            git_available = $false
+            commit_sha = 'unavailable'
+            working_tree_clean = $null
+        }
+    }
+
+    $resolvedTopLevel = [System.IO.Path]::GetFullPath($topLevelRaw).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+    $pathComparison = if ($IsWindows) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+    if (-not [string]::Equals($resolvedTopLevel, $resolvedRoot, $pathComparison)) {
+        return [ordered]@{
+            git_available = $false
+            commit_sha = 'unavailable'
+            working_tree_clean = $null
+        }
+    }
+
+    $commitRaw = (& git -C $resolvedRoot rev-parse HEAD 2>$null | Out-String).Trim()
+    $commitSha = if ($LASTEXITCODE -eq 0 -and $commitRaw -match '^[0-9a-fA-F]{40}$') {
+        $commitRaw.ToLowerInvariant()
+    }
+    else {
+        'unborn'
+    }
+
+    $existingPathspecs = [System.Collections.Generic.List[string]]::new()
+    foreach ($dirName in $sourceStateDirectories) {
+        if (Test-Path -LiteralPath (Join-Path $resolvedRoot $dirName) -PathType Container) {
+            $existingPathspecs.Add($dirName)
+        }
+    }
+    foreach ($rootFile in $sourceStateRootFiles) {
+        if (Test-Path -LiteralPath (Join-Path $resolvedRoot $rootFile) -PathType Leaf) {
+            $existingPathspecs.Add($rootFile)
+        }
+    }
+
+    $workingTreeClean = $true
+    if ($existingPathspecs.Count -gt 0) {
+        $statusLines = @(& git -C $resolvedRoot -c core.quotepath=false status --porcelain=v1 -uall -- @existingPathspecs 2>$null)
+        if ($LASTEXITCODE -ne 0) {
+            $workingTreeClean = $false
+        }
+        else {
+            foreach ($line in $statusLines) {
+                if ([string]::IsNullOrWhiteSpace($line) -or $line.Length -lt 4) {
+                    continue
+                }
+
+                $pathSpec = $line.Substring(3).Trim()
+                $candidates = if ($pathSpec.Contains(' -> ', [System.StringComparison]::Ordinal)) {
+                    $pathSpec -split ' -> '
+                }
+                else {
+                    @($pathSpec)
+                }
+
+                foreach ($candidate in $candidates) {
+                    $unquoted = $candidate.Trim('"')
+                    if (-not (Test-IsExcludedBaselineInputPath -RelativePath $unquoted)) {
+                        $workingTreeClean = $false
+                        break
+                    }
+                }
+
+                if (-not $workingTreeClean) {
+                    break
+                }
+            }
+        }
+    }
+
+    return [ordered]@{
+        git_available = $true
+        commit_sha = $commitSha
+        working_tree_clean = $workingTreeClean
+    }
+}
+
+function Get-BaselineCiSourceState {
+    param(
+        [Parameter(Mandatory = $true)][string]$RootPath
+    )
+
+    $resolvedRoot = [System.IO.Path]::GetFullPath($RootPath)
+    $relativeFiles = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($dirName in $sourceStateDirectories) {
+        $dirPath = Join-Path $resolvedRoot $dirName
+        if (-not (Test-Path -LiteralPath $dirPath -PathType Container)) {
+            continue
+        }
+
+        $stack = [System.Collections.Generic.Stack[string]]::new()
+        $stack.Push($dirPath)
+        while ($stack.Count -gt 0) {
+            $currentDir = $stack.Pop()
+            foreach ($subDir in [System.IO.Directory]::EnumerateDirectories($currentDir)) {
+                $name = [System.IO.Path]::GetFileName($subDir)
+                if ($sourceStateExcludedDirectoryNames.Contains($name)) {
+                    continue
+                }
+
+                $dirAttributes = [System.IO.File]::GetAttributes($subDir)
+                if (($dirAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    continue
+                }
+
+                $stack.Push($subDir)
+            }
+
+            foreach ($filePath in [System.IO.Directory]::EnumerateFiles($currentDir)) {
+                $fileAttributes = [System.IO.File]::GetAttributes($filePath)
+                if (($fileAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    continue
+                }
+
+                $relative = [System.IO.Path]::GetRelativePath($resolvedRoot, $filePath).Replace('\', '/')
+                if (-not (Test-IsExcludedBaselineInputPath -RelativePath $relative)) {
+                    $relativeFiles.Add($relative)
+                }
+            }
+        }
+    }
+
+    foreach ($rootFile in $sourceStateRootFiles) {
+        $fullRootFile = Join-Path $resolvedRoot $rootFile
+        if (-not (Test-Path -LiteralPath $fullRootFile -PathType Leaf)) {
+            continue
+        }
+
+        $fileAttributes = [System.IO.File]::GetAttributes($fullRootFile)
+        if (($fileAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            continue
+        }
+
+        $relativeFiles.Add($rootFile)
+    }
+
+    $relativeFiles.Sort([System.StringComparer]::Ordinal)
+
+    $manifest = [System.Text.StringBuilder]::new([Math]::Max(256, $relativeFiles.Count * 128))
+    foreach ($relative in $relativeFiles) {
+        $fullPath = Join-Path $resolvedRoot $relative
+        $fileBytes = [System.IO.File]::ReadAllBytes($fullPath)
+        $fileHash = [System.Convert]::ToHexStringLower([System.Security.Cryptography.SHA256]::HashData($fileBytes))
+        [void]$manifest.Append($relative).Append([char]0).Append($fileHash).Append("`n")
+    }
+
+    $digestBytes = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($manifest.ToString()))
+    $digest = [System.Convert]::ToHexStringLower($digestBytes)
+    $gitMetadata = Get-BaselineCiGitMetadata -RootPath $resolvedRoot
+
+    return [ordered]@{
+        algorithm = 'sha256'
+        digest = $digest
+        input_count = $relativeFiles.Count
+        commit_sha = $gitMetadata.commit_sha
+        working_tree_clean = $gitMetadata.working_tree_clean
+        inputs = $sourceStateInputDescriptors
+        excluded_paths = $sourceStateExcludedDescriptors
+    }
+}
+
+function Test-JsonObjectHasProperty {
+    param(
+        [Parameter(Mandatory = $true)][object]$Target,
+        [Parameter(Mandatory = $true)][string]$PropertyName
+    )
+
+    if ($Target -is [System.Collections.IDictionary]) {
+        return $Target.Contains($PropertyName)
+    }
+
+    return $null -ne $Target.PSObject -and $Target.PSObject.Properties.Match($PropertyName).Count -gt 0
+}
+
+function Test-BaselineCiReportFreshness {
+    param(
+        [Parameter(Mandatory = $true)][string]$ReportFilePath,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary]$CurrentSourceState
+    )
+
+    $actualDigestPrefix = Get-DigestPrefix -Digest ([string]$CurrentSourceState['digest'])
+    $actualInputCount = [int]$CurrentSourceState['input_count']
+
+    $result = [ordered]@{
+        report_exists = $false
+        can_invalidate = $false
+        recorded_status = 'missing'
+        effective_status = 'stale'
+        is_fresh = $false
+        reason = 'report-missing'
+        expected_digest_prefix = 'none'
+        actual_digest_prefix = $actualDigestPrefix
+        expected_input_count = $null
+        actual_input_count = $actualInputCount
+    }
+
+    if (-not (Test-Path -LiteralPath $ReportFilePath -PathType Leaf)) {
+        return $result
+    }
+
+    $result['report_exists'] = $true
+    $report = $null
+    try {
+        $rawContent = [System.IO.File]::ReadAllText($ReportFilePath, [System.Text.Encoding]::UTF8)
+        $report = $rawContent | ConvertFrom-Json -ErrorAction Stop
+    }
+    catch {
+        $result['recorded_status'] = 'unreadable'
+        $result['reason'] = 'report-invalid-json'
+        return $result
+    }
+
+    if ($null -eq $report -or $report -is [string] -or $report -is [System.Array] -or $report -is [ValueType]) {
+        $result['recorded_status'] = 'unreadable'
+        $result['reason'] = 'report-invalid-json'
+        return $result
+    }
+
+    $result['can_invalidate'] = $true
+
+    if (-not (Test-JsonObjectHasProperty -Target $report -PropertyName 'gate') -or ([string]$report.gate -cne 'baseline-ci')) {
+        $result['recorded_status'] = 'invalid'
+        $result['reason'] = 'invalid-gate-identity'
+        return $result
+    }
+
+    $recordedStatus = if ((Test-JsonObjectHasProperty -Target $report -PropertyName 'status') -and ($report.status -is [string]) -and -not [string]::IsNullOrWhiteSpace($report.status)) {
+        $report.status
+    }
+    else {
+        'missing'
+    }
+    $result['recorded_status'] = $recordedStatus
+
+    if ($recordedStatus -cne 'passed') {
+        $result['effective_status'] = if ($recordedStatus -ceq 'stale') { 'stale' } else { $recordedStatus }
+        $result['reason'] = if ($recordedStatus -ceq 'stale') { 'already-stale' } else { 'report-not-passed' }
+        return $result
+    }
+
+    if (-not (Test-JsonObjectHasProperty -Target $report -PropertyName 'source_state') -or $null -eq $report.source_state -or $report.source_state -is [string] -or $report.source_state -is [System.Array] -or $report.source_state -is [ValueType]) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'missing-source-state'
+        return $result
+    }
+
+    $recordedSourceState = $report.source_state
+
+    if (-not (Test-JsonObjectHasProperty -Target $recordedSourceState -PropertyName 'algorithm') -or $recordedSourceState.algorithm -isnot [string] -or ($recordedSourceState.algorithm -cne 'sha256')) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'invalid-source-state-algorithm'
+        return $result
+    }
+
+    $recordedDigest = if ((Test-JsonObjectHasProperty -Target $recordedSourceState -PropertyName 'digest') -and ($recordedSourceState.digest -is [string])) {
+        $recordedSourceState.digest
+    }
+    else {
+        ''
+    }
+    if (-not ($recordedDigest -cmatch '^[0-9a-f]{64}$')) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'invalid-source-state-digest'
+        return $result
+    }
+    $result['expected_digest_prefix'] = Get-DigestPrefix -Digest $recordedDigest
+
+    if (-not (Test-JsonObjectHasProperty -Target $recordedSourceState -PropertyName 'input_count')) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'invalid-source-state-input-count'
+        return $result
+    }
+
+    $rawInputCount = $recordedSourceState.input_count
+    if (-not ($rawInputCount -is [int] -or $rawInputCount -is [long]) -or [long]$rawInputCount -lt 1) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'invalid-source-state-input-count'
+        return $result
+    }
+    $expectedInputCount = [int]$rawInputCount
+    $result['expected_input_count'] = $expectedInputCount
+
+    if ($actualInputCount -lt 1) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'empty-source-state'
+        return $result
+    }
+
+    if ($recordedDigest -cne [string]$CurrentSourceState['digest']) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'source-digest-mismatch'
+        return $result
+    }
+
+    if ($expectedInputCount -ne $actualInputCount) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'source-input-count-mismatch'
+        return $result
+    }
+
+    if (-not (Test-JsonObjectHasProperty -Target $recordedSourceState -PropertyName 'working_tree_clean')) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'invalid-source-state-working-tree'
+        return $result
+    }
+
+    $recordedWorkingTreeClean = $recordedSourceState.working_tree_clean
+    $gitAvailable = ([string]$CurrentSourceState['commit_sha'] -cne 'unavailable')
+    if ($recordedWorkingTreeClean -is [bool]) {
+        if (-not $recordedWorkingTreeClean) {
+            $result['effective_status'] = 'stale'
+            $result['reason'] = 'dirty-report-working-tree'
+            return $result
+        }
+    }
+    elseif ($null -eq $recordedWorkingTreeClean) {
+        if ($gitAvailable) {
+            $result['effective_status'] = 'stale'
+            $result['reason'] = 'invalid-source-state-working-tree'
+            return $result
+        }
+    }
+    else {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'invalid-source-state-working-tree'
+        return $result
+    }
+
+    $currentWorkingTreeClean = $CurrentSourceState['working_tree_clean']
+    if ($currentWorkingTreeClean -is [bool] -and -not $currentWorkingTreeClean) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'dirty-working-tree'
+        return $result
+    }
+
+    $result['effective_status'] = 'passed'
+    $result['is_fresh'] = $true
+    $result['reason'] = 'fresh'
+    return $result
+}
+
+function Set-BaselineCiReportStale {
+    param(
+        [Parameter(Mandatory = $true)][string]$ReportFilePath,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary]$Evaluation
+    )
+
+    $rawContent = [System.IO.File]::ReadAllText($ReportFilePath, [System.Text.Encoding]::UTF8)
+    $parsed = $rawContent | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+    $parsed['status'] = 'stale'
+    $parsed['invalidation'] = [ordered]@{
+        reason = $Evaluation['reason']
+        expected_digest_prefix = $Evaluation['expected_digest_prefix']
+        actual_digest_prefix = $Evaluation['actual_digest_prefix']
+        expected_input_count = $Evaluation['expected_input_count']
+        actual_input_count = $Evaluation['actual_input_count']
+    }
+    $parsed | ConvertTo-Json -Depth 8 | Set-Content -Path $ReportFilePath -Encoding utf8NoBOM
+}
+
 function Write-BaselineCiReport {
     param(
         [Parameter(Mandatory = $true)][string]$Status,
         [AllowEmptyCollection()]
-        [Parameter(Mandatory = $true)][array]$Results
+        [Parameter(Mandatory = $true)][array]$Results,
+        [System.Collections.IDictionary]$SourceState = $script:sourceState,
+        [System.Collections.IDictionary]$Invalidation = $null
     )
 
-    [ordered]@{
+    $payload = [ordered]@{
         gate = 'baseline-ci'
         status = $Status
-        report_path = '_bmad-output/gates/baseline-ci/latest.json'
+        report_path = $reportPathMetadata
         diagnostic_policy = 'metadata-only'
         solution = 'Hexalith.Folders.CI.slnx'
+        source_state = $SourceState
         categories = @('dependency-mode', 'restore', 'build', 'format', 'lint', 'unit-tests', 'package-mode-restore', 'package-mode-build', 'package-mode-test')
         unit_test_projects = $unitTestProjects
         results = $Results
-    } | ConvertTo-Json -Depth 8 | Set-Content -Path $reportPath -Encoding utf8NoBOM
+    }
+    if ($null -ne $Invalidation) {
+        $payload['invalidation'] = $Invalidation
+    }
+
+    $payload | ConvertTo-Json -Depth 8 | Set-Content -Path $resolvedReportPath -Encoding utf8NoBOM
 }
 
 function Invoke-BaselineCommand {
@@ -143,7 +645,7 @@ function Invoke-BaselineCommand {
         status = $status
         exit_code = $exitCode
     }
-    Write-BaselineCiReport -Status $status -Results $script:results
+    Write-BaselineCiReport -Status $(if ($exitCode -eq 0) { 'in-progress' } else { 'failed' }) -Results $script:results
 
     if ($exitCode -ne 0) {
         exit $exitCode
@@ -184,7 +686,7 @@ function Invoke-BaselineSelectedClass {
         status = $status
         exit_code = $exitCode
     }
-    Write-BaselineCiReport -Status $status -Results $script:results
+    Write-BaselineCiReport -Status $(if ($exitCode -eq 0) { 'in-progress' } else { 'failed' }) -Results $script:results
     if ($exitCode -ne 0) {
         exit $exitCode
     }
@@ -239,7 +741,7 @@ function Assert-DependencyMode {
         status = $status
         exit_code = $exitCode
     }
-    Write-BaselineCiReport -Status $status -Results $script:results
+    Write-BaselineCiReport -Status $(if ($exitCode -eq 0) { 'in-progress' } else { 'failed' }) -Results $script:results
 
     if ($exitCode -ne 0) {
         exit $exitCode
@@ -250,6 +752,23 @@ try {
     Push-Location $repositoryRoot
     $pushed = $true
 
+    if ($VerifyReportFreshness) {
+        $currentSourceState = Get-BaselineCiSourceState -RootPath $repositoryRoot
+        $evaluation = Test-BaselineCiReportFreshness -ReportFilePath $resolvedReportPath -CurrentSourceState $currentSourceState
+        if ($InvalidateStaleReport -and ($evaluation['effective_status'] -ceq 'stale') -and ($evaluation['recorded_status'] -ceq 'passed') -and $evaluation['can_invalidate']) {
+            Set-BaselineCiReportStale -ReportFilePath $resolvedReportPath -Evaluation $evaluation
+        }
+
+        $expectedInputsText = if ($null -eq $evaluation['expected_input_count']) { 'none' } else { [string]$evaluation['expected_input_count'] }
+        Write-Host "BASELINE-CI freshness report_path=$reportPathMetadata recorded_status=$($evaluation['recorded_status']) effective_status=$($evaluation['effective_status']) reason=$($evaluation['reason']) expected_digest=$($evaluation['expected_digest_prefix']) actual_digest=$($evaluation['actual_digest_prefix']) expected_inputs=$expectedInputsText actual_inputs=$($evaluation['actual_input_count'])"
+        if (-not $evaluation['is_fresh']) {
+            exit 2
+        }
+
+        exit 0
+    }
+
+    $script:sourceState = Get-BaselineCiSourceState -RootPath $repositoryRoot
     New-Item -ItemType Directory -Force -Path $reportDirectory | Out-Null
     Write-BaselineCiReport -Status 'discovered' -Results $results
 
@@ -322,7 +841,22 @@ try {
     Invoke-BaselineCommand -Category 'package-mode-build' -ProjectPath $packageModeProject -Arguments @('build', $packageModeProject, '-c', 'Release', '-p:UseNuGetDeps=true', '--no-restore', '-m:1')
     Invoke-BaselineCommand -Category 'package-mode-test' -ProjectPath $packageModeProject -Arguments @('test', $packageModeProject, '-c', 'Release', '-p:UseNuGetDeps=true', '--no-restore', '--no-build')
 
-    Write-BaselineCiReport -Status 'passed' -Results $results
+    $finalSourceState = Get-BaselineCiSourceState -RootPath $repositoryRoot
+    if (($finalSourceState['digest'] -cne $script:sourceState['digest']) -or ($finalSourceState['input_count'] -ne $script:sourceState['input_count'])) {
+        $invalidation = [ordered]@{
+            reason = 'source-mutated-during-run'
+            expected_digest_prefix = (Get-DigestPrefix -Digest ([string]$script:sourceState['digest']))
+            actual_digest_prefix = (Get-DigestPrefix -Digest ([string]$finalSourceState['digest']))
+            expected_input_count = [int]$script:sourceState['input_count']
+            actual_input_count = [int]$finalSourceState['input_count']
+        }
+        Write-BaselineCiReport -Status 'stale' -Results $results -SourceState $script:sourceState -Invalidation $invalidation
+        Write-Host "BASELINE-CI freshness report_path=$reportPathMetadata recorded_status=in-progress effective_status=stale reason=source-mutated-during-run expected_digest=$($invalidation['expected_digest_prefix']) actual_digest=$($invalidation['actual_digest_prefix']) expected_inputs=$($invalidation['expected_input_count']) actual_inputs=$($invalidation['actual_input_count'])"
+        exit 2
+    }
+
+    $script:sourceState = $finalSourceState
+    Write-BaselineCiReport -Status 'passed' -Results $results -SourceState $finalSourceState
 }
 finally {
     if ($pushed) {

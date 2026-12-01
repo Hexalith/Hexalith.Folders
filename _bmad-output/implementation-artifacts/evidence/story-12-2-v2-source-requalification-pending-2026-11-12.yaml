@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 1149e64e2ce63f69bba0fd3504b257a8feb8d31a369fa757103c5547131c45f1
+candidate_set_sha256: 0594616de206710ce1ddd5b539b45f0525a6fbbfe3e8e207bd31ac701cfa1db4
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -4930,8 +4930,8 @@ artifacts:
     sha256: 9ab57216173f9f589f670e9c47d65e40066fd9bd59b63770ce1663cc6150b2de
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/BaselineCiWorkflowConformanceTests.cs"
     kind: file
-    bytes: 30435
-    sha256: 28cd4de03440cdb736ab31be925bae08d93fb470ad2f2a0f756bec7d982d600b
+    bytes: 61676
+    sha256: d6826d2aa942115a05c356decd1a9901cb93463e6539b991920e3df1e9a66bf7
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacityCalibrationConformanceTests.cs"
     kind: file
     bytes: 18987
