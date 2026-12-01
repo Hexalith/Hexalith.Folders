@@ -1588,29 +1588,32 @@ public sealed class ForgejoProviderOperationTests
     [Fact]
     public async Task StageAndCommitAcceptDomainLengthIdempotencyKeyAndRejectUnsafeKeys()
     {
-        string domainLengthKey = new('k', 200);
-        OperationSourceResolver validSource = new();
-        RecordingForgejoOperationClient validClient = new();
-        ForgejoProvider validProvider = Provider(
-            validSource,
-            validClient,
-            RecordingProviderOperationOutcomeStore.Acquired());
+        string[] validKeys = [new string('k', 200), new string('k', 512)];
+        foreach (string validKey in validKeys)
+        {
+            OperationSourceResolver validSource = new();
+            RecordingForgejoOperationClient validClient = new();
+            ForgejoProvider validProvider = Provider(
+                validSource,
+                validClient,
+                RecordingProviderOperationOutcomeStore.Acquired());
 
-        ProviderFileMutationResult stageSuccess = await validProvider.StageFileChangesAsync(
-            FileMutationRequest(validSource.FileMutationSource) with { IdempotencyKey = domainLengthKey },
-            TestContext.Current.CancellationToken);
-        ProviderCommitResult commitSuccess = await validProvider.CommitAsync(
-            CommitRequest(validSource.CommitSource) with { IdempotencyKey = domainLengthKey },
-            TestContext.Current.CancellationToken);
+            ProviderFileMutationResult stageSuccess = await validProvider.StageFileChangesAsync(
+                FileMutationRequest(validSource.FileMutationSource) with { IdempotencyKey = validKey },
+                TestContext.Current.CancellationToken);
+            ProviderCommitResult commitSuccess = await validProvider.CommitAsync(
+                CommitRequest(validSource.CommitSource) with { IdempotencyKey = validKey },
+                TestContext.Current.CancellationToken);
 
-        stageSuccess.IsSuccess.ShouldBeTrue(stageSuccess.ReasonCode);
-        commitSuccess.IsSuccess.ShouldBeTrue(commitSuccess.ReasonCode);
-        validSource.FileMutationCalls.ShouldBe(1);
-        validSource.CommitCalls.ShouldBe(1);
-        validClient.StageCalls.ShouldBe(1);
-        validClient.CommitCalls.ShouldBe(1);
+            stageSuccess.IsSuccess.ShouldBeTrue(stageSuccess.ReasonCode);
+            commitSuccess.IsSuccess.ShouldBeTrue(commitSuccess.ReasonCode);
+            validSource.FileMutationCalls.ShouldBe(1);
+            validSource.CommitCalls.ShouldBe(1);
+            validClient.StageCalls.ShouldBe(1);
+            validClient.CommitCalls.ShouldBe(1);
+        }
 
-        string[] unsafeKeys = [new string('k', 513), "idempotency\u0007key"];
+        string[] unsafeKeys = [new string('k', 513), "idempotency\u0007key", "https://unsafe.example/idempotency-key"];
         foreach (string unsafeKey in unsafeKeys)
         {
             OperationSourceResolver rejectedSource = new();
@@ -1640,6 +1643,131 @@ public sealed class ForgejoProviderOperationTests
             credentials.Calls.ShouldBe(0);
             rejectedClient.StageCalls.ShouldBe(0);
             rejectedClient.CommitCalls.ShouldBe(0);
+        }
+    }
+
+    [Fact]
+    public async Task StageAndCommitReplayAcceptExactLengthAndRejectUnsafePriorReferences()
+    {
+        string exact128Operation = new('r', 128);
+        string exact128Reconciliation = new('c', 128);
+        ProviderIdempotencyAdmission[] validAdmissions =
+        [
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "safe-intent-reference",
+                PriorSafeOutcomeFingerprint: SafeFingerprint,
+                PriorOperationReference: exact128Operation,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success),
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "safe-intent-reference",
+                PriorReconciliationReference: exact128Reconciliation,
+                PriorOperationReference: exact128Operation,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+        ];
+
+        foreach (ProviderIdempotencyAdmission admission in validAdmissions)
+        {
+            OperationSourceResolver source = new();
+            RecordingForgejoOperationClient client = new();
+            RecordingForgejoCredentialResolver credentials = new();
+            ForgejoProvider provider = Provider(
+                source,
+                client,
+                RecordingProviderOperationOutcomeStore.Acquired(),
+                credentials);
+
+            ProviderFileMutationResult stageReplay = await provider.StageFileChangesAsync(
+                FileMutationRequest(source.FileMutationSource) with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+            ProviderCommitResult commitReplay = await provider.CommitAsync(
+                CommitRequest(source.CommitSource) with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+
+            stageReplay.EquivalentReplay.ShouldBeTrue();
+            stageReplay.OpaqueOperationReference.ShouldBe(exact128Operation);
+            commitReplay.EquivalentReplay.ShouldBeTrue();
+            commitReplay.OpaqueOperationReference.ShouldBe(exact128Operation);
+            if (admission.PriorOutcomeDisposition == ProviderPriorOutcomeDisposition.Unknown)
+            {
+                stageReplay.ReconciliationReference.ShouldBe(exact128Reconciliation);
+                commitReplay.ReconciliationReference.ShouldBe(exact128Reconciliation);
+            }
+
+            source.FileMutationCalls.ShouldBe(0);
+            source.CommitCalls.ShouldBe(0);
+            credentials.Calls.ShouldBe(0);
+            client.StageCalls.ShouldBe(0);
+            client.CommitCalls.ShouldBe(0);
+        }
+
+        string[] invalidReferences = [new string('r', 129), "operation/invalid space"];
+        foreach (string invalidReference in invalidReferences)
+        {
+            ProviderIdempotencyAdmission[] invalidAdmissions =
+            [
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "safe-intent-reference",
+                    PriorSafeOutcomeFingerprint: SafeFingerprint,
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "safe-intent-reference",
+                    PriorSafeOutcomeFingerprint: SafeFingerprint,
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
+                    PriorFailureCategory: ProviderFailureCategory.ProviderRateLimited,
+                    PriorReasonCode: "forgejo_rate_limited",
+                    PriorRemediationCode: "provider_rate_limited_remediation",
+                    PriorRetryable: true,
+                    PriorRetryAfter: TimeSpan.FromSeconds(30)),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "safe-intent-reference",
+                    PriorReconciliationReference: invalidReference,
+                    PriorOperationReference: OperationReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "safe-intent-reference",
+                    PriorReconciliationReference: $"{OperationReference}-reconciliation",
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+            ];
+
+            foreach (ProviderIdempotencyAdmission admission in invalidAdmissions)
+            {
+                OperationSourceResolver source = new();
+                RecordingForgejoOperationClient client = new();
+                RecordingForgejoCredentialResolver credentials = new();
+                ForgejoProvider provider = Provider(
+                    source,
+                    client,
+                    RecordingProviderOperationOutcomeStore.Acquired(),
+                    credentials);
+
+                ProviderFileMutationResult stageRejected = await provider.StageFileChangesAsync(
+                    FileMutationRequest(source.FileMutationSource) with { IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+                ProviderCommitResult commitRejected = await provider.CommitAsync(
+                    CommitRequest(source.CommitSource) with { IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+
+                stageRejected.IsSuccess.ShouldBeFalse();
+                stageRejected.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                stageRejected.ReasonCode.ShouldBe("forgejo_change_set_malformed");
+                commitRejected.IsSuccess.ShouldBeFalse();
+                commitRejected.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                commitRejected.ReasonCode.ShouldBe("forgejo_commit_intent_malformed");
+                source.FileMutationCalls.ShouldBe(0);
+                source.CommitCalls.ShouldBe(0);
+                credentials.Calls.ShouldBe(0);
+                client.StageCalls.ShouldBe(0);
+                client.CommitCalls.ShouldBe(0);
+            }
         }
     }
 

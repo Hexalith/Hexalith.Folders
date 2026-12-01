@@ -90,7 +90,7 @@ public sealed partial class SafetyInvariantGateTests
             output.Contains(checkout.FullName, StringComparison.Ordinal).ShouldBeFalse();
 
             string report = Path.Combine(checkout.FullName, "_bmad-output", "gates", "safety-invariants", "latest.json");
-            using JsonDocument document = JsonDocument.Parse(ReadRequiredFile(report));
+            using JsonDocument document = ParseSafetyJson(ReadRequiredFile(report));
             document.RootElement.GetProperty("status").GetString().ShouldBe(expectedStatus);
             document.RootElement.GetProperty("exit_code").GetInt32().ShouldBe(expectedExitCode);
         }

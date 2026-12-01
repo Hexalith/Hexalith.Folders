@@ -227,6 +227,82 @@ public sealed class FolderCreationTenantEvidenceGateTests
     }
 
     [Fact]
+    public void MapAppendOutcomeShouldGuardNullArguments()
+    {
+        CreateFolder command = FolderCommandFactory.Create();
+        FolderResult appendedResult = FolderAggregate.Handle(FolderState.Empty, command);
+
+        ArgumentNullException commandException = Should.Throw<ArgumentNullException>(() =>
+            FolderCreateTenantGate.MapAppendOutcome(FolderAppendOutcome.Appended, null!, appendedResult));
+        commandException.ParamName.ShouldBe("authoritativeCommand");
+
+        ArgumentNullException resultException = Should.Throw<ArgumentNullException>(() =>
+            FolderCreateTenantGate.MapAppendOutcome(FolderAppendOutcome.Appended, command, null!));
+        resultException.ParamName.ShouldBe("appendedResult");
+    }
+
+    [Fact]
+    public void UnknownAclOutcomeShouldStampUnknownAclOutcomeTagAndFailClosedBeforeSideEffects()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingFolderRepository repository = new();
+            FolderCreateTenantGate gate = new(repository);
+            const FolderCreateAclOutcome unknownAclOutcome = (FolderCreateAclOutcome)999;
+
+            FolderResult result = gate.Handle(
+                FolderCommandFactory.Create(),
+                Evidence(TenantAccessOutcome.Allowed),
+                new FolderCreateAclEvidence(unknownAclOutcome, "tenant-a", "tenant-a", "principal-a", "create_folder"));
+
+            result.Code.ShouldBe(FolderResultCode.AclEvidenceUnavailable);
+            result.IsAccepted.ShouldBeFalse();
+            result.Events.ShouldBeEmpty();
+            repository.StreamNamesConstructed.ShouldBe(0);
+            repository.StreamsLoaded.ShouldBe(0);
+            repository.AppendsAttempted.ShouldBe(0);
+            repository.EventsAppended.ShouldBe(0);
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAclOutcomeTag).ShouldBe("999");
+            activity.GetTagItem(FolderCreateTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Theory]
+    [InlineData(FolderCreateAclOutcome.Denied, FolderResultCode.FolderAclDenied)]
+    [InlineData(FolderCreateAclOutcome.Unavailable, FolderResultCode.AclEvidenceUnavailable)]
+    [InlineData(FolderCreateAclOutcome.Malformed, FolderResultCode.AclEvidenceUnavailable)]
+    [InlineData(FolderCreateAclOutcome.Stale, FolderResultCode.AclEvidenceUnavailable)]
+    public void KnownDeniedAclOutcomesShouldNotStampUnknownAclOutcomeTag(
+        FolderCreateAclOutcome aclOutcome,
+        FolderResultCode expectedCode)
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingFolderRepository repository = new();
+            FolderCreateTenantGate gate = new(repository);
+
+            FolderResult result = gate.Handle(
+                FolderCommandFactory.Create(),
+                Evidence(TenantAccessOutcome.Allowed),
+                new FolderCreateAclEvidence(aclOutcome, "tenant-a", "tenant-a", "principal-a", "create_folder"));
+
+            result.Code.ShouldBe(expectedCode);
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAclOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Fact]
     public void TaggedArmsShouldNotThrowWhenCurrentActivityIsNull()
     {
         Activity? previous = Activity.Current;
@@ -236,6 +312,19 @@ public sealed class FolderCreationTenantEvidenceGateTests
 
             FolderCreateTenantGate.Map(TenantAccessOutcome.Allowed).ShouldBe(FolderResultCode.MalformedEvidence);
             FolderCreateTenantGate.Map((TenantAccessOutcome)999).ShouldBe(FolderResultCode.MalformedEvidence);
+
+            RecordingFolderRepository aclRepository = new();
+            FolderCreateTenantGate aclGate = new(aclRepository);
+            FolderResult aclResult = aclGate.Handle(
+                FolderCommandFactory.Create(),
+                Evidence(TenantAccessOutcome.Allowed),
+                new FolderCreateAclEvidence((FolderCreateAclOutcome)999, "tenant-a", "tenant-a", "principal-a", "create_folder"));
+
+            aclResult.Code.ShouldBe(FolderResultCode.AclEvidenceUnavailable);
+            aclResult.IsAccepted.ShouldBeFalse();
+            aclResult.Events.ShouldBeEmpty();
+            aclRepository.StreamNamesConstructed.ShouldBe(0);
+            aclRepository.AppendsAttempted.ShouldBe(0);
 
             RecordingFolderRepository repository = new() { SimulatedAppendOutcome = (FolderAppendOutcome)999 };
             FolderCreateTenantGate gate = new(repository);
@@ -267,8 +356,17 @@ public sealed class FolderCreationTenantEvidenceGateTests
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
         };
         ActivitySource.AddActivityListener(listener);
-        Activity activity = source.StartActivity("create-gate-test").ShouldNotBeNull();
-        return (source, listener, activity);
+        try
+        {
+            Activity activity = source.StartActivity("create-gate-test").ShouldNotBeNull();
+            return (source, listener, activity);
+        }
+        catch
+        {
+            listener.Dispose();
+            source.Dispose();
+            throw;
+        }
     }
 
     private static TenantAccessAuthorizationResult Evidence(TenantAccessOutcome outcome, string? tenantId = "tenant-a")

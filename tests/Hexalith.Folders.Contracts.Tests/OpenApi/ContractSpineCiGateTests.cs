@@ -65,13 +65,11 @@ public sealed class ContractSpineCiGateTests
 
         YamlMappingNode concurrency = RequiredMapping(workflow, "concurrency");
         RequiredScalar(concurrency, "group").ShouldBe("contract-spine-${{ github.ref }}");
-        bool.TryParse(RequiredScalar(concurrency, "cancel-in-progress"), out bool cancelInProgress)
-            .ShouldBeTrue("concurrency.cancel-in-progress must be a boolean.");
-        cancelInProgress.ShouldBeTrue("concurrency.cancel-in-progress must be true.");
+        RequiredScalar(concurrency, "cancel-in-progress")
+            .ShouldBe("${{ github.event_name == 'pull_request' }}");
 
         YamlMappingNode job = RequiredMapping(RequiredMapping(workflow, "jobs"), "contract-generated-artifact-gates");
         int jobTimeoutMinutes = RequiredPositiveInteger(job, "timeout-minutes", "jobs.contract-generated-artifact-gates.timeout-minutes");
-        jobTimeoutMinutes.ShouldBeGreaterThan(0);
 
         YamlMappingNode[] steps = RequiredSequence(job, "steps")
             .Children
@@ -80,7 +78,7 @@ public sealed class ContractSpineCiGateTests
 
         YamlMappingNode contractSpineStep = steps.Single(step => string.Equals(RequiredScalar(step, "name"), "Run contract spine gates", StringComparison.Ordinal));
         RequiredPositiveInteger(contractSpineStep, "timeout-minutes", "Run contract spine gates")
-            .ShouldBeGreaterThan(0);
+            .ShouldBeLessThanOrEqualTo(jobTimeoutMinutes);
 
         YamlMappingNode[] gateSteps = steps
             .Where(IsGateStep)
@@ -93,7 +91,7 @@ public sealed class ContractSpineCiGateTests
         {
             string stepName = RequiredScalar(gateStep, "name");
             RequiredPositiveInteger(gateStep, "timeout-minutes", $"{stepName}.timeout-minutes")
-                .ShouldBeGreaterThan(0);
+                .ShouldBeLessThanOrEqualTo(jobTimeoutMinutes, $"{stepName}.timeout-minutes must not exceed the job timeout.");
         }
     }
 

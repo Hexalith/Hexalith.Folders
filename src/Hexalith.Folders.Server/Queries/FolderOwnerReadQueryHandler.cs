@@ -40,7 +40,12 @@ public sealed class FolderOwnerReadQueryHandler(LayeredFolderAuthorizationServic
             query.TenantId, query.UserId, "actor_present", "read_metadata", LayeredFolderOperationPolicy.StrictRead(),
             EventStoreClaimTransformEvidence.Allowed(query.TenantId, query.UserId, query.CallerAuthority.Permissions),
             query.AggregateId, query.CorrelationId, null, null, null), cancellationToken).ConfigureAwait(false);
-        if (!final.IsAllowed) return final.Decision.Retryable ? Success(FolderOwnerReadOutcome.Unavailable) : QueryResult.Failure("safe-denial");
+        if (!final.IsAllowed)
+        {
+            return final.Decision.Retryable || final.Decision.FreshnessClass == "stale"
+                ? Success(FolderOwnerReadOutcome.Unavailable)
+                : QueryResult.Failure("safe-denial");
+        }
         if (!SameRevisions(result.AllowedContext, final.AllowedContext)) return Success(FolderOwnerReadOutcome.Unavailable);
         FolderOwnerReadEvidence? evidence = FolderOwnerQueryBinding.IsVerified(query, accessor)
             ? Evidence(final.AllowedContext, (accessor.HttpContext?.RequestServices.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System).GetUtcNow())

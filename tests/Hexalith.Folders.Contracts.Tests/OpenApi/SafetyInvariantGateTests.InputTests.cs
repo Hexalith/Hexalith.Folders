@@ -196,6 +196,34 @@ public sealed partial class SafetyInvariantGateTests
     }
 
     [Fact]
+    public void FileInputEnforcesExactMaxInputBytesBoundaryWithUtf8Bom()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            ReadOnlySpan<byte> preamble = Encoding.UTF8.Preamble;
+            byte[] exactBytes = new byte[MaxInputBytes];
+            preamble.CopyTo(exactBytes);
+            Array.Fill(exactBytes, (byte)'a', preamble.Length, exactBytes.Length - preamble.Length);
+            File.WriteAllBytes(path, exactBytes);
+
+            string decoded = ReadRequiredFile(path);
+            decoded.Length.ShouldBe(MaxInputBytes - preamble.Length);
+
+            byte[] oversizedBytes = new byte[MaxInputBytes + 1];
+            preamble.CopyTo(oversizedBytes);
+            Array.Fill(oversizedBytes, (byte)'a', preamble.Length, oversizedBytes.Length - preamble.Length);
+            File.WriteAllBytes(path, oversizedBytes);
+
+            AssertSafetyInputRejected(() => ReadRequiredFile(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void FileInputReadsFileHeldOpenByConcurrentReadWriteHandle()
     {
         string path = Path.GetTempFileName();
@@ -203,6 +231,28 @@ public sealed partial class SafetyInvariantGateTests
         try
         {
             using (FileStream writer = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite))
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes(expected);
+                writer.Write(bytes);
+                writer.Flush();
+
+                ReadRequiredFile(path).ShouldBe(expected);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void FileInputReadsFileHeldOpenByConcurrentWriteHandleWithReadShare()
+    {
+        string path = Path.GetTempFileName();
+        const string expected = "concurrent-writer-read-share-content: caf\u00e9";
+        try
+        {
+            using (FileStream writer = new(path, FileMode.Create, FileAccess.Write, FileShare.Read))
             {
                 byte[] bytes = Encoding.UTF8.GetBytes(expected);
                 writer.Write(bytes);

@@ -30,18 +30,26 @@ public sealed class FoldersBoundOwnerQueryCompositionTests
 
         IResource eventStore = builder.Resources.Single(
             static resource => resource.Name == FoldersAspireModule.EventStoreAppId);
-        Dictionary<string, object> environment = await EnvironmentAsync(eventStore).ConfigureAwait(true);
 
-        environment.ShouldContainKey(FoldersAspireModule.EventStoreBoundOwnerQueryProjectsAllowlistKey);
-        string configured = environment[FoldersAspireModule.EventStoreBoundOwnerQueryProjectsAllowlistKey]
-            .ShouldBeOfType<string>();
-        configured.ShouldBe(FoldersAspireModule.ProjectsBoundOwnerReadAllowedQueries);
-        configured.ShouldBe(FolderOwnerReadQuery.QueryType);
+        foreach (DistributedApplicationOperation operation in new[]
+        {
+            DistributedApplicationOperation.Run,
+            DistributedApplicationOperation.Publish,
+        })
+        {
+            Dictionary<string, object> environment = await EnvironmentAsync(eventStore, operation).ConfigureAwait(true);
 
-        string[] permitted = configured.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        permitted.ShouldBe([FolderOwnerReadQuery.QueryType]);
-        permitted.ShouldNotContain(FolderFileOwnerReadQuery.QueryType);
-        permitted.ShouldNotContain(FolderFileReferenceReadQuery.QueryType);
+            environment.ShouldContainKey(FoldersAspireModule.EventStoreBoundOwnerQueryProjectsAllowlistKey);
+            string configured = environment[FoldersAspireModule.EventStoreBoundOwnerQueryProjectsAllowlistKey]
+                .ShouldBeOfType<string>();
+            configured.ShouldBe(FoldersAspireModule.ProjectsBoundOwnerReadAllowedQueries);
+            configured.ShouldBe(FolderOwnerReadQuery.QueryType);
+
+            string[] permitted = configured.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            permitted.ShouldBe([FolderOwnerReadQuery.QueryType]);
+            permitted.ShouldNotContain(FolderFileOwnerReadQuery.QueryType);
+            permitted.ShouldNotContain(FolderFileReferenceReadQuery.QueryType);
+        }
     }
 
     /// <summary>Rejects a null EventStore resource builder before mutating the AppHost model.</summary>
@@ -54,11 +62,13 @@ public sealed class FoldersBoundOwnerQueryCompositionTests
         exception.ParamName.ShouldBe("eventStore");
     }
 
-    private static async Task<Dictionary<string, object>> EnvironmentAsync(IResource resource)
+    private static async Task<Dictionary<string, object>> EnvironmentAsync(
+        IResource resource,
+        DistributedApplicationOperation operation)
     {
         Dictionary<string, object> values = new(StringComparer.Ordinal);
         EnvironmentCallbackContext context = new(
-            new DistributedApplicationExecutionContext(DistributedApplicationOperation.Publish),
+            new DistributedApplicationExecutionContext(operation),
             resource,
             values,
             TestContext.Current.CancellationToken);

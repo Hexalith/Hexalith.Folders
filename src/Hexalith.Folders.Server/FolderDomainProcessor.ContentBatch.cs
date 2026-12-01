@@ -386,7 +386,9 @@ public sealed partial class FolderDomainProcessor
 
                 if (!result.IsSuccess)
                 {
-                    var code = result.Events.FirstOrDefault() is FolderCommandRejected failure && Enum.TryParse<FolderResultCode>(failure.Code, out var failureCode)
+                    var code = result.Events.FirstOrDefault() is FolderCommandRejected failure
+                        && Enum.TryParse<FolderResultCode>(failure.Code, out var failureCode)
+                        && Enum.IsDefined(failureCode)
                         ? failureCode : FolderResultCode.AppendConflict;
                     return Rejection(envelope, code, null);
                 }

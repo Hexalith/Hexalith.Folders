@@ -90,18 +90,30 @@ public sealed class FolderBranchRefPolicyConfigurationServiceTests
     }
 
     [Theory]
-    [InlineData(nameof(ProviderFailureCategory.ProviderUnavailable), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
-    [InlineData(nameof(ProviderFailureCategory.ProviderRateLimited), "degraded", nameof(FolderResultCode.ProviderRateLimited))]
-    [InlineData(nameof(ProviderFailureCategory.ProviderTransientFailure), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
+    [InlineData(nameof(ProviderReadinessResultCode.ProjectionStale), nameof(ProviderFailureCategory.ProviderReadinessFailed), "failed", nameof(FolderResultCode.StaleProjection))]
+    [InlineData(nameof(ProviderReadinessResultCode.ProjectionUnavailable), nameof(ProviderFailureCategory.ProviderReadinessFailed), "failed", nameof(FolderResultCode.UnavailableProjection))]
+    [InlineData(nameof(ProviderReadinessResultCode.ReadModelUnavailable), nameof(ProviderFailureCategory.ProviderReadinessFailed), "failed", nameof(FolderResultCode.UnavailableProjection))]
+    [InlineData(nameof(ProviderReadinessResultCode.AuthenticationRequired), nameof(ProviderFailureCategory.ProviderAuthenticationRequired), "failed", nameof(FolderResultCode.TenantAccessDenied))]
+    [InlineData(nameof(ProviderReadinessResultCode.AuthorizationDenied), nameof(ProviderFailureCategory.ProviderPermissionInsufficient), "failed", nameof(FolderResultCode.TenantAccessDenied))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.UnsupportedProviderCapability), "failed", nameof(FolderResultCode.UnsupportedProviderCapability))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.UnknownProviderOutcome), "failed", nameof(FolderResultCode.UnknownProviderOutcome))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ReconciliationRequired), "failed", nameof(FolderResultCode.ReconciliationRequired))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderUnavailable), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderRateLimited), "degraded", nameof(FolderResultCode.ProviderRateLimited))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderTransientFailure), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderPermissionInsufficient), "failed", nameof(FolderResultCode.ProviderPermissionInsufficient))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderConflict), "failed", nameof(FolderResultCode.RepositoryConflict))]
     public async Task ReadinessFailuresShouldMapToCanonicalFolderResultBeforeIdempotencyOrAppend(
+        string readinessCodeName,
         string failureCategoryName,
         string status,
         string expectedResultName)
     {
         RecordingFolderRepository repository = BoundRepository();
+        ProviderReadinessResultCode readinessCode = Enum.Parse<ProviderReadinessResultCode>(readinessCodeName);
         ProviderFailureCategory failureCategory = Enum.Parse<ProviderFailureCategory>(failureCategoryName);
         FolderResultCode expectedResult = Enum.Parse<FolderResultCode>(expectedResultName);
-        RecordingBranchRefPolicyReadinessValidator readiness = new(Readiness(status, failureCategory));
+        RecordingBranchRefPolicyReadinessValidator readiness = new(Readiness(readinessCode, status, failureCategory));
         BranchRefPolicyConfigurationService service = Service(repository, readiness);
 
         FolderResult result = await service.ConfigureAsync(
@@ -228,8 +240,14 @@ public sealed class FolderBranchRefPolicyConfigurationServiceTests
         => Readiness("failed", ProviderFailureCategory.ProviderReadinessFailed);
 
     private static ProviderReadinessValidationResult Readiness(string status, ProviderFailureCategory category)
+        => Readiness(ProviderReadinessResultCode.Allowed, status, category);
+
+    private static ProviderReadinessValidationResult Readiness(
+        ProviderReadinessResultCode code,
+        string status,
+        ProviderFailureCategory category)
         => new(
-            ProviderReadinessResultCode.Allowed,
+            code,
             status,
             category == ProviderFailureCategory.None ? "success" : category.ToCategoryCode(),
             category == ProviderFailureCategory.None ? "none" : $"{category.ToCategoryCode()}_remediation",

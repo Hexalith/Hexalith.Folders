@@ -108,10 +108,11 @@ public sealed class FolderOwnerReadProductionRouteTests
         evidence.Checks.ShouldBe(1);
     }
 
-    /// <summary>Verifies retryable unavailable evidence and revision drift return HTTP 200 with <c>Unavailable</c> and null evidence.</summary>
+    /// <summary>Verifies retryable unavailable evidence, pass-2 staleness, and revision drift return HTTP 200 with <c>Unavailable</c> and null evidence.</summary>
     [Theory]
     [InlineData("unavailable", 1)]
     [InlineData("revision-drift", 2)]
+    [InlineData("pass-2-stale", 2)]
     public async Task RetryableUnavailableAuthorizationEvidenceAndRevisionDriftReturnUnavailableWithoutEvidence(
         string scenario,
         int expectedChecks)
@@ -121,11 +122,16 @@ public sealed class FolderOwnerReadProductionRouteTests
         RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
         FolderFilePermissionEvidenceProvider evidence = new()
         {
-            Evidence = scenario == "revision-drift"
-                ? static attempt => attempt == 1
+            Evidence = scenario switch
+            {
+                "revision-drift" => static attempt => attempt == 1
                     ? FolderFilePermissionEvidenceProvider.Current()
-                    : FolderFilePermissionEvidenceProvider.Current() with { PermissionVersion = "[6,1]" }
-                : static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Unavailable, "folder-a:5"),
+                    : FolderFilePermissionEvidenceProvider.Current() with { PermissionVersion = "[6,1]" },
+                "pass-2-stale" => static attempt => attempt == 1
+                    ? FolderFilePermissionEvidenceProvider.Current()
+                    : FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Stale, "folder-a:5"),
+                _ => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Unavailable, "folder-a:5"),
+            },
         };
         WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
@@ -146,10 +152,11 @@ public sealed class FolderOwnerReadProductionRouteTests
 
     /// <summary>Verifies non-retryable authorization denial maps to HTTP 404 nondisclosing <c>safe-denial</c>.</summary>
     [Theory]
-    [InlineData("denied-acl")]
-    [InlineData("not-found-safe")]
-    [InlineData("missing-permission")]
-    public async Task NonRetryableDenialReturnsNondisclosingSafeDenial(string scenario)
+    [InlineData("denied-acl", 1)]
+    [InlineData("not-found-safe", 1)]
+    [InlineData("missing-permission", 0)]
+    [InlineData("pass-2-denied-acl", 2)]
+    public async Task NonRetryableDenialReturnsNondisclosingSafeDenial(string scenario, int expectedChecks)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         using RSA rsa = RSA.Create(2048);
@@ -160,6 +167,9 @@ public sealed class FolderOwnerReadProductionRouteTests
             {
                 "denied-acl" => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Denied, "folder-a:5"),
                 "not-found-safe" => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.NotFoundSafe, "folder-a:5"),
+                "pass-2-denied-acl" => static attempt => attempt == 1
+                    ? FolderFilePermissionEvidenceProvider.Current()
+                    : FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Denied, "folder-a:5"),
                 _ => static _ => FolderFilePermissionEvidenceProvider.Current(),
             },
         };
@@ -183,6 +193,7 @@ public sealed class FolderOwnerReadProductionRouteTests
         QueryResult result = (await response.Content.ReadFromJsonAsync<QueryResult>(cancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
         result.ShouldBe(QueryResult.Failure("safe-denial"));
         result.PayloadBytes.ShouldBeNull();
+        evidence.Checks.ShouldBe(expectedChecks);
     }
 
     /// <summary>Verifies malformed payload or envelope shapes return HTTP 400 <c>InvalidEnvelope</c> with zero evidence calls.</summary>

@@ -1295,8 +1295,68 @@ public sealed partial class GitHubProviderTests
     }
 
     [Fact]
-    public async Task CreationAndBindingReplayRejectOverlongAndInvalidCharacterPriorReferences()
+    public async Task CreationAndBindingReplayAcceptExactLengthAndRejectUnsafePriorReferences()
     {
+        string exact128Operation = new('r', 128);
+        string exact128Reconciliation = new('c', 128);
+
+        ProviderIdempotencyAdmission[] validAdmissions =
+        [
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "intent-repository-creation-a",
+                PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+                PriorOperationReference: exact128Operation,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "101"),
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "intent-repository-creation-a",
+                PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+                PriorReconciliationReference: exact128Reconciliation,
+                PriorOperationReference: exact128Operation,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+        ];
+
+        foreach (ProviderIdempotencyAdmission admission in validAdmissions)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+
+            ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                CreationRequest() with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+            ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                BindingRequest() with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+
+            creationResult.PriorOperationReference.ShouldBe(exact128Operation);
+            bindingResult.PriorOperationReference.ShouldBe(exact128Operation);
+            if (admission.PriorOutcomeDisposition == ProviderPriorOutcomeDisposition.Success)
+            {
+                creationResult.IsSuccess.ShouldBeTrue();
+                creationResult.EquivalentExisting.ShouldBeTrue();
+                bindingResult.IsSuccess.ShouldBeTrue();
+                bindingResult.EquivalentExisting.ShouldBeTrue();
+            }
+            else
+            {
+                creationResult.IsSuccess.ShouldBeFalse();
+                creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.UnknownProviderOutcome);
+                creationResult.PriorReconciliationReference.ShouldBe(exact128Reconciliation);
+                bindingResult.IsSuccess.ShouldBeFalse();
+                bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.UnknownProviderOutcome);
+                bindingResult.PriorReconciliationReference.ShouldBe(exact128Reconciliation);
+            }
+
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+        }
+
         string[] invalidReferences = [new string('r', 129), "operation/invalid space"];
 
         foreach (string invalidReference in invalidReferences)
@@ -1310,6 +1370,14 @@ public sealed partial class GitHubProviderTests
                     PriorOperationReference: invalidReference,
                     PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
                     PriorCanonicalRepositoryId: "101"),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "intent-repository-creation-a",
+                    PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
+                    PriorFailureCategory: ProviderFailureCategory.ProviderPermissionInsufficient,
+                    PriorReasonCode: "github_permission_insufficient"),
                 new(
                     ProviderIdempotencyDisposition.EquivalentReplay,
                     "intent-repository-creation-a",

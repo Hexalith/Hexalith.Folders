@@ -688,24 +688,27 @@ public sealed class WorkspaceContentProductionTests
         SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
     }
 
-    /// <summary>Verifies that a mixed batch with one replayed item and one fresh item publishes only the fresh item and emits only its event.</summary>
-    [Fact]
-    public async Task MixedContentBatchReplaysAppliedItemAndPublishesOnlyFreshItem()
+    /// <summary>Verifies that a mixed batch with one replayed item and one fresh item publishes only the fresh item and emits only its event regardless of item ordering.</summary>
+    /// <param name="freshFirst">Whether the fresh item appears before the replayed item in the batch.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MixedContentBatchReplaysAppliedItemAndPublishesOnlyFreshItem(bool freshFirst)
     {
         var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
         await using var cleanup = fixture.ConfigureAwait(true);
         CancellationToken token = TestContext.Current.CancellationToken;
 
-        const string batchMessageId = "batch-mixed";
-        byte[] firstBytes = Encoding.UTF8.GetBytes("already-applied-first-item");
-        ContentReceipt firstReceipt = await fixture.StageAsync(firstBytes).ConfigureAwait(true);
-        byte[] secondBytes = Encoding.UTF8.GetBytes("fresh-second-item");
-        ContentReceipt secondReceipt = await fixture.StageAsync(secondBytes).ConfigureAwait(true);
+        string batchMessageId = freshFirst ? "batch-mixed-fresh-first" : "batch-mixed";
+        byte[] replayedBytes = Encoding.UTF8.GetBytes("already-applied-first-item");
+        ContentReceipt replayedReceipt = await fixture.StageAsync(replayedBytes).ConfigureAwait(true);
+        byte[] freshBytes = Encoding.UTF8.GetBytes("fresh-second-item");
+        ContentReceipt freshReceipt = await fixture.StageAsync(freshBytes).ConfigureAwait(true);
 
-        // Seed the first item via single-item MutateFiles using the batch item's deterministic idempotency key.
-        string firstItemKey = WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-first");
+        // Seed the replayed item via single-item MutateFiles using the batch item's deterministic idempotency key.
+        string replayedItemKey = WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-replayed");
         CommandEnvelope singleSeed = new(
-            firstItemKey,
+            replayedItemKey,
             "tenant-a",
             "folders",
             "folder-a",
@@ -715,16 +718,16 @@ public sealed class WorkspaceContentProductionTests
                 requestSchemaVersion = "v1",
                 workspaceId = "workspace-a",
                 taskId = "task-a",
-                operationId = "op-first",
+                operationId = "op-replayed",
                 fileOperationKind = "add",
                 transportOperation = "PutFileInline",
                 pathMetadata = WorkspaceContentProductionFixture.Path("docs/first.txt"),
-                contentHashReference = "hashref_" + firstReceipt.Sha256,
-                byteLength = firstBytes.Length,
+                contentHashReference = "hashref_" + replayedReceipt.Sha256,
+                byteLength = replayedBytes.Length,
                 mediaType = "text/plain",
                 transportEvidenceKind = "inline_decoded",
-                observedByteLength = firstBytes.Length,
-                contentReceiptId = firstReceipt.Id,
+                observedByteLength = replayedBytes.Length,
+                contentReceiptId = replayedReceipt.Id,
                 expectedLockFence = 1,
                 expectedFileVersion = 0,
             }),
@@ -740,22 +743,20 @@ public sealed class WorkspaceContentProductionTests
         using (var recoverSeedScope = fixture.Scope())
         {
             var store = recoverSeedScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
-            (await store.RecoverAsync(fixture.Principal, fixture.ContentScope, firstItemKey, token).ConfigureAwait(true))
+            (await store.RecoverAsync(fixture.Principal, fixture.ContentScope, replayedItemKey, token).ConfigureAwait(true))
                 .ShouldBe(ContentPublicationOutcome.Accepted);
         }
 
-        CommandEnvelope mixedBatch = CreateBatchCommand(
-            batchMessageId,
-            [
-                CreateBatchItem("op-first", "docs/first.txt", firstBytes, firstReceipt),
-                CreateBatchItem("op-second", "docs/second.txt", secondBytes, secondReceipt),
-            ]);
+        object replayedItem = CreateBatchItem("op-replayed", "docs/first.txt", replayedBytes, replayedReceipt);
+        object freshItem = CreateBatchItem("op-fresh", "docs/second.txt", freshBytes, freshReceipt);
+        object[] orderedItems = freshFirst ? [freshItem, replayedItem] : [replayedItem, freshItem];
+        CommandEnvelope mixedBatch = CreateBatchCommand(batchMessageId, orderedItems);
         var mixedResult = await ExecuteProcessCommandAsync(fixture, mixedBatch, token).ConfigureAwait(true);
         mixedResult.IsRejection.ShouldBeFalse();
         mixedResult.IsSuccess.ShouldBeTrue();
         WorkspaceFileMutationAccepted freshAccepted = mixedResult.Events.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceFileMutationAccepted>();
-        freshAccepted.OperationId.ShouldBe("op-second");
-        freshAccepted.IdempotencyKey.ShouldBe(WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-second"));
+        freshAccepted.OperationId.ShouldBe("op-fresh");
+        freshAccepted.IdempotencyKey.ShouldBe(WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-fresh"));
         freshAccepted.ContentBinding.ShouldNotBeNull();
         freshAccepted.ContentBinding!.CommandId.ShouldBe(batchMessageId);
         fixture.Gateway.Events.Add(freshAccepted);
@@ -766,8 +767,96 @@ public sealed class WorkspaceContentProductionTests
             .ShouldBe(ContentPublicationOutcome.Accepted);
         var visibleFiles = await authoritativeStore.ListAsync(fixture.Principal, fixture.ContentScope, token).ConfigureAwait(true);
         visibleFiles.Count.ShouldBe(2);
-        visibleFiles.ShouldContain(file => file.Change.FileId == firstAccepted.OwnerFileId && file.Receipt.Id == firstReceipt.Id);
-        visibleFiles.ShouldContain(file => file.Change.FileId == freshAccepted.OwnerFileId && file.Receipt.Id == secondReceipt.Id);
+        visibleFiles.ShouldContain(file => file.Change.FileId == firstAccepted.OwnerFileId && file.Receipt.Id == replayedReceipt.Id);
+        visibleFiles.ShouldContain(file => file.Change.FileId == freshAccepted.OwnerFileId && file.Receipt.Id == freshReceipt.Id);
+    }
+
+    /// <summary>Verifies that redelivering a MutateFiles batch containing change and remove items returns clean empty-event replay without mutating persisted state.</summary>
+    [Fact]
+    public async Task ChangeAndRemoveContentBatchReplaysCleanlyWithoutMutatingPersistedState()
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        WorkspaceFileMutationAccepted changeTarget = await fixture.PublishAsync("docs/change-target.txt", "before-change").ConfigureAwait(true);
+        WorkspaceFileMutationAccepted removeTarget = await fixture.PublishAsync("docs/remove-target.txt", "before-remove").ConfigureAwait(true);
+
+        byte[] changedBytes = Encoding.UTF8.GetBytes("after-change-content");
+        ContentReceipt changedReceipt = await fixture.StageAsync(changedBytes).ConfigureAwait(true);
+
+        CommandEnvelope batchCommand = CreateBatchCommand(
+            "batch-change-remove",
+            [
+                new
+                {
+                    operationId = "op-change",
+                    fileOperationKind = "change",
+                    transportOperation = "PutFileInline",
+                    pathMetadata = WorkspaceContentProductionFixture.Path("docs/change-target.txt"),
+                    contentHashReference = "hashref_" + changedReceipt.Sha256,
+                    byteLength = changedBytes.Length,
+                    mediaType = "text/plain",
+                    transportEvidenceKind = "inline_decoded",
+                    observedByteLength = changedBytes.Length,
+                    contentReceiptId = changedReceipt.Id,
+                    ownerFileId = changeTarget.OwnerFileId,
+                    expectedLockFence = 1,
+                    expectedFileVersion = 1,
+                },
+                new
+                {
+                    operationId = "op-remove",
+                    fileOperationKind = "remove",
+                    transportOperation = "metadataOnlyRemoval",
+                    pathMetadata = WorkspaceContentProductionFixture.Path("docs/remove-target.txt"),
+                    ownerFileId = removeTarget.OwnerFileId,
+                    expectedLockFence = 1,
+                    expectedFileVersion = 1,
+                },
+            ]);
+
+        var firstResult = await ExecuteProcessCommandAsync(fixture, batchCommand, token).ConfigureAwait(true);
+        firstResult.IsRejection.ShouldBeFalse();
+        firstResult.IsSuccess.ShouldBeTrue();
+        WorkspaceFileMutationAccepted[] acceptedEvents = firstResult.Events.Cast<WorkspaceFileMutationAccepted>().ToArray();
+        acceptedEvents.Length.ShouldBe(2);
+        acceptedEvents.ShouldContain(e => e.OperationId == "op-change" && e.FileOperationKind == "change");
+        acceptedEvents.ShouldContain(e => e.OperationId == "op-remove" && e.FileOperationKind == "remove");
+        foreach (WorkspaceFileMutationAccepted accepted in acceptedEvents)
+        {
+            fixture.Gateway.Events.Add(accepted);
+        }
+
+        using (var recoverScope = fixture.Scope())
+        {
+            var store = recoverScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+            (await store.RecoverAsync(fixture.Principal, fixture.ContentScope, batchCommand.MessageId, token).ConfigureAwait(true))
+                .ShouldBe(ContentPublicationOutcome.Accepted);
+            var visibleFiles = await store.ListAsync(fixture.Principal, fixture.ContentScope, token).ConfigureAwait(true);
+            var remainingFile = visibleFiles.ShouldHaveSingleItem();
+            remainingFile.Change.FileId.ShouldBe(changeTarget.OwnerFileId);
+            remainingFile.Receipt.Id.ShouldBe(changedReceipt.Id);
+        }
+
+        string persistedBefore = SnapshotPersistedContent(fixture);
+        int writesBefore = fixture.Dapr.TrySaveByteOperations.Count;
+
+        var replayResult = await ExecuteProcessCommandAsync(fixture, batchCommand, token).ConfigureAwait(true);
+        replayResult.IsRejection.ShouldBeFalse();
+        replayResult.IsNoOp.ShouldBeTrue();
+        replayResult.Events.ShouldBeEmpty();
+        using (JsonDocument replayDoc = JsonDocument.Parse(replayResult.ResultPayload.ShouldNotBeNull()))
+        {
+            replayDoc.RootElement.GetProperty("status").GetString().ShouldBe("accepted");
+            replayDoc.RootElement.GetProperty("idempotentReplay").GetBoolean().ShouldBeTrue();
+            replayDoc.RootElement.GetProperty("correlationId").GetString().ShouldBe("correlation-a");
+            replayDoc.RootElement.GetProperty("taskId").GetString().ShouldBe("task-a");
+            replayDoc.RootElement.GetProperty("idempotencyKey").GetString().ShouldBe(batchCommand.MessageId);
+        }
+
+        fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+        SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
     }
 
     /// <summary>Verifies that a redelivered batch with a conflicting payload rejects with IdempotencyConflict and leaks no uncommitted content.</summary>

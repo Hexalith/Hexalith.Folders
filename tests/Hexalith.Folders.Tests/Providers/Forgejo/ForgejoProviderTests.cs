@@ -1048,9 +1048,71 @@ public sealed class ForgejoProviderTests
     }
 
     [Fact]
-    public async Task CreationAndBindingReplayRejectOverlongAndInvalidCharacterPriorReferences()
+    public async Task CreationAndBindingReplayAcceptExactLengthAndRejectUnsafePriorReferences()
     {
         const string priorFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        string exact128Operation = new('r', 128);
+        string exact128Reconciliation = new('c', 128);
+
+        ProviderIdempotencyAdmission[] validAdmissions =
+        [
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "intent-forgejo-a",
+                PriorSafeOutcomeFingerprint: priorFingerprint,
+                PriorOperationReference: exact128Operation,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "42"),
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "intent-forgejo-a",
+                PriorReconciliationReference: exact128Reconciliation,
+                PriorOperationReference: exact128Operation,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+        ];
+
+        foreach (ProviderIdempotencyAdmission admission in validAdmissions)
+        {
+            SuccessfulForgejoTargetResolver targetResolver = new();
+            RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
+            RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+            RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+            ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                CreationRequest() with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+            ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                BindingRequest() with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+
+            creationResult.PriorOperationReference.ShouldBe(exact128Operation);
+            bindingResult.PriorOperationReference.ShouldBe(exact128Operation);
+            if (admission.PriorOutcomeDisposition == ProviderPriorOutcomeDisposition.Success)
+            {
+                creationResult.IsSuccess.ShouldBeTrue();
+                creationResult.EquivalentExisting.ShouldBeTrue();
+                bindingResult.IsSuccess.ShouldBeTrue();
+                bindingResult.EquivalentExisting.ShouldBeTrue();
+            }
+            else
+            {
+                creationResult.IsSuccess.ShouldBeFalse();
+                creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.UnknownProviderOutcome);
+                creationResult.PriorReconciliationReference.ShouldBe(exact128Reconciliation);
+                bindingResult.IsSuccess.ShouldBeFalse();
+                bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.UnknownProviderOutcome);
+                bindingResult.PriorReconciliationReference.ShouldBe(exact128Reconciliation);
+            }
+
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.RepositoryCreationCalls.ShouldBe(0);
+            apiClient.RepositoryBindingCalls.ShouldBe(0);
+        }
+
         string[] invalidReferences = [new string('r', 129), "operation/invalid space"];
 
         foreach (string invalidReference in invalidReferences)
@@ -1064,6 +1126,17 @@ public sealed class ForgejoProviderTests
                     PriorOperationReference: invalidReference,
                     PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
                     PriorCanonicalRepositoryId: "42"),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "intent-forgejo-a",
+                    PriorSafeOutcomeFingerprint: priorFingerprint,
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
+                    PriorFailureCategory: ProviderFailureCategory.ProviderRateLimited,
+                    PriorReasonCode: "forgejo_rate_limited",
+                    PriorRemediationCode: "provider_rate_limited_remediation",
+                    PriorRetryable: true,
+                    PriorRetryAfter: TimeSpan.FromSeconds(30)),
                 new(
                     ProviderIdempotencyDisposition.EquivalentReplay,
                     "intent-forgejo-a",

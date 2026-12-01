@@ -24,6 +24,12 @@ public sealed class FolderCreateTenantGate
     /// </summary>
     internal const string UnknownAppendOutcomeTag = "hexalith.folders.create_gate.unknown_append_outcome";
 
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="FolderCreateAclOutcome"/>
+    /// enum value reaches the create gate ACL evaluator.
+    /// </summary>
+    internal const string UnknownAclOutcomeTag = "hexalith.folders.create_gate.unknown_acl_outcome";
+
     private readonly IFolderRepository _repository;
     private readonly TimeProvider _timeProvider;
 
@@ -185,8 +191,17 @@ public sealed class FolderCreateTenantGate
             FolderCreateAclOutcome.Unavailable
                 or FolderCreateAclOutcome.Malformed
                 or FolderCreateAclOutcome.Stale => FolderResultCode.AclEvidenceUnavailable,
-            _ => FolderResultCode.AclEvidenceUnavailable,
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future FolderCreateAclOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as AclEvidenceUnavailable.
+            _ => MapUnknownAclOutcome(aclEvidence.Outcome),
         };
+    }
+
+    private static FolderResultCode MapUnknownAclOutcome(FolderCreateAclOutcome outcome)
+    {
+        Activity.Current?.SetTag(UnknownAclOutcomeTag, outcome.ToString());
+        return FolderResultCode.AclEvidenceUnavailable;
     }
 
     /// <summary>

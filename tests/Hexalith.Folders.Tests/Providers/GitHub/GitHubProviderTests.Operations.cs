@@ -1653,27 +1653,30 @@ public sealed partial class GitHubProviderTests
     [Fact]
     public async Task StageAndCommitAcceptDomainLengthIdempotencyKeyAndRejectUnsafeKeys()
     {
-        string domainLengthKey = new('k', 200);
-        RecordingProviderOperationSourceResolver validSource = RecordingProviderOperationSourceResolver.Success();
-        RecordingGitHubCredentialResolver validCredentials = RecordingGitHubCredentialResolver.SuccessPerCall("token-sentinel");
-        RecordingGitHubApiClient validClient = RecordingGitHubApiClient.Success();
-        GitHubProvider validProvider = OperationProvider(validSource, validCredentials, validClient);
+        string[] validKeys = [new string('k', 200), new string('k', 512)];
+        foreach (string validKey in validKeys)
+        {
+            RecordingProviderOperationSourceResolver validSource = RecordingProviderOperationSourceResolver.Success();
+            RecordingGitHubCredentialResolver validCredentials = RecordingGitHubCredentialResolver.SuccessPerCall("token-sentinel");
+            RecordingGitHubApiClient validClient = RecordingGitHubApiClient.Success();
+            GitHubProvider validProvider = OperationProvider(validSource, validCredentials, validClient);
 
-        ProviderFileMutationResult stageSuccess = await validProvider.StageFileChangesAsync(
-            FileMutationRequest() with { IdempotencyKey = domainLengthKey },
-            TestContext.Current.CancellationToken);
-        ProviderCommitResult commitSuccess = await validProvider.CommitAsync(
-            CommitRequest() with { IdempotencyKey = domainLengthKey },
-            TestContext.Current.CancellationToken);
+            ProviderFileMutationResult stageSuccess = await validProvider.StageFileChangesAsync(
+                FileMutationRequest() with { IdempotencyKey = validKey },
+                TestContext.Current.CancellationToken);
+            ProviderCommitResult commitSuccess = await validProvider.CommitAsync(
+                CommitRequest() with { IdempotencyKey = validKey },
+                TestContext.Current.CancellationToken);
 
-        stageSuccess.IsSuccess.ShouldBeTrue(stageSuccess.ReasonCode);
-        commitSuccess.IsSuccess.ShouldBeTrue(commitSuccess.ReasonCode);
-        validSource.FileMutationCalls.ShouldBe(1);
-        validSource.CommitCalls.ShouldBe(1);
-        validClient.FileMutationCalls.ShouldBe(1);
-        validClient.CommitCalls.ShouldBe(1);
+            stageSuccess.IsSuccess.ShouldBeTrue(stageSuccess.ReasonCode);
+            commitSuccess.IsSuccess.ShouldBeTrue(commitSuccess.ReasonCode);
+            validSource.FileMutationCalls.ShouldBe(1);
+            validSource.CommitCalls.ShouldBe(1);
+            validClient.FileMutationCalls.ShouldBe(1);
+            validClient.CommitCalls.ShouldBe(1);
+        }
 
-        string[] unsafeKeys = [new string('k', 513), "idempotency\u0007key"];
+        string[] unsafeKeys = [new string('k', 513), "idempotency\u0007key", "https://unsafe.example/idempotency-key"];
         foreach (string unsafeKey in unsafeKeys)
         {
             RecordingProviderOperationSourceResolver rejectedSource = RecordingProviderOperationSourceResolver.Success();
@@ -1699,6 +1702,123 @@ public sealed partial class GitHubProviderTests
             rejectedCredentials.Calls.ShouldBe(0);
             rejectedClient.FileMutationCalls.ShouldBe(0);
             rejectedClient.CommitCalls.ShouldBe(0);
+        }
+    }
+
+    [Fact]
+    public async Task StageAndCommitReplayAcceptExactLengthAndRejectUnsafePriorReferences()
+    {
+        string exact128Operation = new('r', 128);
+        string exact128Reconciliation = new('c', 128);
+        ProviderIdempotencyAdmission[] validAdmissions =
+        [
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "safe-intent-reference",
+                PriorSafeOutcomeFingerprint: SafeFingerprint,
+                PriorOperationReference: exact128Operation,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success),
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "safe-intent-reference",
+                PriorReconciliationReference: exact128Reconciliation,
+                PriorOperationReference: exact128Operation,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+        ];
+
+        foreach (ProviderIdempotencyAdmission admission in validAdmissions)
+        {
+            RecordingProviderOperationSourceResolver source = RecordingProviderOperationSourceResolver.Success();
+            RecordingGitHubCredentialResolver credentials = RecordingGitHubCredentialResolver.SuccessPerCall("token-sentinel");
+            RecordingGitHubApiClient client = RecordingGitHubApiClient.Success();
+            GitHubProvider provider = OperationProvider(source, credentials, client);
+
+            ProviderFileMutationResult stageReplay = await provider.StageFileChangesAsync(
+                FileMutationRequest() with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+            ProviderCommitResult commitReplay = await provider.CommitAsync(
+                CommitRequest() with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+
+            stageReplay.EquivalentReplay.ShouldBeTrue();
+            stageReplay.OpaqueOperationReference.ShouldBe(exact128Operation);
+            commitReplay.EquivalentReplay.ShouldBeTrue();
+            commitReplay.OpaqueOperationReference.ShouldBe(exact128Operation);
+            if (admission.PriorOutcomeDisposition == ProviderPriorOutcomeDisposition.Unknown)
+            {
+                stageReplay.ReconciliationReference.ShouldBe(exact128Reconciliation);
+                commitReplay.ReconciliationReference.ShouldBe(exact128Reconciliation);
+            }
+
+            source.FileMutationCalls.ShouldBe(0);
+            source.CommitCalls.ShouldBe(0);
+            credentials.Calls.ShouldBe(0);
+            client.FileMutationCalls.ShouldBe(0);
+            client.CommitCalls.ShouldBe(0);
+        }
+
+        string[] invalidReferences = [new string('r', 129), "operation/invalid space"];
+        foreach (string invalidReference in invalidReferences)
+        {
+            ProviderIdempotencyAdmission[] invalidAdmissions =
+            [
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "safe-intent-reference",
+                    PriorSafeOutcomeFingerprint: SafeFingerprint,
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "safe-intent-reference",
+                    PriorSafeOutcomeFingerprint: SafeFingerprint,
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
+                    PriorFailureCategory: ProviderFailureCategory.ProviderRateLimited,
+                    PriorReasonCode: "github_primary_rate_limited",
+                    PriorRemediationCode: "provider_rate_limited_remediation",
+                    PriorRetryable: true,
+                    PriorRetryAfter: TimeSpan.FromSeconds(30)),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "safe-intent-reference",
+                    PriorReconciliationReference: invalidReference,
+                    PriorOperationReference: RecordingProviderOperationOutcomeStore.OperationReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "safe-intent-reference",
+                    PriorReconciliationReference: "reconciliation-a",
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+            ];
+
+            foreach (ProviderIdempotencyAdmission admission in invalidAdmissions)
+            {
+                RecordingProviderOperationSourceResolver source = RecordingProviderOperationSourceResolver.Success();
+                RecordingGitHubCredentialResolver credentials = RecordingGitHubCredentialResolver.SuccessPerCall("token-sentinel");
+                RecordingGitHubApiClient client = RecordingGitHubApiClient.Success();
+                GitHubProvider provider = OperationProvider(source, credentials, client);
+
+                ProviderFileMutationResult stageRejected = await provider.StageFileChangesAsync(
+                    FileMutationRequest() with { IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+                ProviderCommitResult commitRejected = await provider.CommitAsync(
+                    CommitRequest() with { IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+
+                stageRejected.IsSuccess.ShouldBeFalse();
+                stageRejected.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                stageRejected.ReasonCode.ShouldBe("github_change_set_malformed");
+                commitRejected.IsSuccess.ShouldBeFalse();
+                commitRejected.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                commitRejected.ReasonCode.ShouldBe("github_commit_intent_malformed");
+                source.FileMutationCalls.ShouldBe(0);
+                source.CommitCalls.ShouldBe(0);
+                credentials.Calls.ShouldBe(0);
+                client.FileMutationCalls.ShouldBe(0);
+                client.CommitCalls.ShouldBe(0);
+            }
         }
     }
 
