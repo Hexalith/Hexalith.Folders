@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 0727c7f2f8c300cf95f43d143507265ccde0ebb83d0451deef6f72a592b9e3a6
+candidate_set_sha256: 9a11001f34f9628758af784d5c7d68933b1f064be0480267e72f3c9c8ed21ca1
 artifact_count: 1762
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -1986,8 +1986,8 @@ artifacts:
     sha256: 7bba67dc1948bc6dff29348e509cb241b93578bf93fb612ee581d07e7dabd6d5
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderAccessTenantGate.cs"
     kind: file
-    bytes: 11613
-    sha256: 298ecc77e30d549cdff1be3003c1f15db1b4d3ccef32b878e9f91876ac061f64
+    bytes: 14506
+    sha256: 414ff20f28d809bdd4fc4695f67647e876707b1f3a96a81201dea1aae6fb45b6
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderAclContract.cs"
     kind: file
     bytes: 8526
@@ -6058,8 +6058,8 @@ artifacts:
     sha256: a8238038fbdf2f664377d5ea0c4d1ea59107f904e5930709c0bdaee2518adaf5
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessTenantEvidenceGateTests.cs"
     kind: file
-    bytes: 8047
-    sha256: ebc198a8c6fddeeeae2fa9d2d0733e1bb53d89771d1733f5d4e45e6d34102e93
+    bytes: 22626
+    sha256: 714627de76c84555eb21ce30b9fbd106904623f6979aa704502eadac92817538
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAclContractTests.cs"
     kind: file
     bytes: 10545

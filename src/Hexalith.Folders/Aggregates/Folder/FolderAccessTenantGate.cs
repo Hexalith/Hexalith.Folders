@@ -1,9 +1,35 @@
+using System.Diagnostics;
+
 using Hexalith.Folders.Authorization;
 
 namespace Hexalith.Folders.Aggregates.Folder;
 
 public sealed class FolderAccessTenantGate(IFolderRepository repository, TimeProvider timeProvider)
 {
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an invariant-violating <see cref="TenantAccessOutcome.Allowed"/>
+    /// outcome reaches the access gate denial mapper.
+    /// </summary>
+    internal const string AllowedInvariantViolationTag = "hexalith.folders.access_gate.allowed_invariant_violation";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="TenantAccessOutcome"/>
+    /// enum value reaches the access gate denial mapper.
+    /// </summary>
+    internal const string UnknownOutcomeTag = "hexalith.folders.access_gate.unknown_outcome";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="FolderAppendOutcome"/>
+    /// enum value reaches the access gate append-outcome mapper.
+    /// </summary>
+    internal const string UnknownAppendOutcomeTag = "hexalith.folders.access_gate.unknown_append_outcome";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="FolderAccessAclOutcome"/>
+    /// enum value reaches the access gate ACL evaluator.
+    /// </summary>
+    internal const string UnknownAclOutcomeTag = "hexalith.folders.access_gate.unknown_acl_outcome";
+
     private readonly IFolderRepository _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
@@ -107,8 +133,21 @@ public sealed class FolderAccessTenantGate(IFolderRepository repository, TimePro
                 FolderResult.Rejected(authoritativeCommand, FolderResultCode.IdempotencyConflict),
             FolderAppendOutcome.AppendConflict =>
                 ResolveAppendConflict(_repository, streamName, authoritativeCommand, occurredAt),
-            _ => FolderResult.Rejected(authoritativeCommand, FolderResultCode.MalformedEvidence),
+            // Unknown outcomes from a future adapter must fail closed without throwing,
+            // so the FolderResult contract is preserved at the gate's public boundary.
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future FolderAppendOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as MalformedEvidence.
+            _ => MapUnknownAppendOutcome(outcome, authoritativeCommand),
         };
+    }
+
+    private static FolderResult MapUnknownAppendOutcome(
+        FolderAppendOutcome appendOutcome,
+        IFolderAccessCommand authoritativeCommand)
+    {
+        Activity.Current?.SetTag(UnknownAppendOutcomeTag, appendOutcome.ToString());
+        return FolderResult.Rejected(authoritativeCommand, FolderResultCode.MalformedEvidence);
     }
 
     // When the append loses an optimistic-concurrency race, the gate re-reads state and
@@ -192,11 +231,27 @@ public sealed class FolderAccessTenantGate(IFolderRepository repository, TimePro
             FolderAccessAclOutcome.Unavailable
                 or FolderAccessAclOutcome.Malformed
                 or FolderAccessAclOutcome.Stale => FolderResultCode.AclEvidenceUnavailable,
-            _ => FolderResultCode.AclEvidenceUnavailable,
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future FolderAccessAclOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as AclEvidenceUnavailable.
+            _ => MapUnknownAclOutcome(aclEvidence.Outcome),
         };
     }
 
-    private static FolderResultCode Map(TenantAccessOutcome outcome)
+    private static FolderResultCode MapUnknownAclOutcome(FolderAccessAclOutcome outcome)
+    {
+        Activity.Current?.SetTag(UnknownAclOutcomeTag, outcome.ToString());
+        return FolderResultCode.AclEvidenceUnavailable;
+    }
+
+    /// <summary>
+    /// Maps a denied <see cref="TenantAccessOutcome"/> to its fail-closed <see cref="FolderResultCode"/>,
+    /// stamping an OpenTelemetry trace tag when an invariant-violating <see cref="TenantAccessOutcome.Allowed"/>
+    /// or unrecognized enum value is encountered.
+    /// </summary>
+    /// <param name="outcome">The tenant access outcome to map.</param>
+    /// <returns>The corresponding fail-closed <see cref="FolderResultCode"/>.</returns>
+    internal static FolderResultCode Map(TenantAccessOutcome outcome)
     {
         // An IsAllowed=false result with Outcome=Allowed is a caller invariant violation.
         // Match the archive gate: fail closed with safe malformed evidence instead of
@@ -206,7 +261,7 @@ public sealed class FolderAccessTenantGate(IFolderRepository repository, TimePro
         // filters like tag.IsTrue() match correctly.
         if (outcome == TenantAccessOutcome.Allowed)
         {
-            System.Diagnostics.Activity.Current?.SetTag("hexalith.folders.access_gate.allowed_invariant_violation", true);
+            Activity.Current?.SetTag(AllowedInvariantViolationTag, true);
             return FolderResultCode.MalformedEvidence;
         }
 
@@ -221,16 +276,16 @@ public sealed class FolderAccessTenantGate(IFolderRepository repository, TimePro
             TenantAccessOutcome.TenantMismatch => FolderResultCode.TenantMismatch,
             TenantAccessOutcome.MissingAuthoritativeTenant => FolderResultCode.MissingAuthoritativeTenant,
             TenantAccessOutcome.ReplayConflict => FolderResultCode.ReplayConflict,
-            // Stamp the trace span with the unknown enum value (enum names only, no PII)
-            // so a future TenantAccessOutcome addition leaves a discoverable signal
-            // instead of being silently misclassified as MalformedEvidence.
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future TenantAccessOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as MalformedEvidence.
             _ => MapUnknownOutcome(outcome),
         };
     }
 
     private static FolderResultCode MapUnknownOutcome(TenantAccessOutcome outcome)
     {
-        System.Diagnostics.Activity.Current?.SetTag("hexalith.folders.access_gate.unknown_outcome", outcome.ToString());
+        Activity.Current?.SetTag(UnknownOutcomeTag, outcome.ToString());
         return FolderResultCode.MalformedEvidence;
     }
 }
