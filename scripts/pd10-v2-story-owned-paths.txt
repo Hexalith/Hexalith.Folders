@@ -1432,6 +1432,7 @@ tests/Hexalith.Folders.Server.Tests/Pd10AuthorizationAuditSinkTests.cs
 tests/Hexalith.Folders.Server.Tests/Pd10NonSeekableReadStream.cs
 tests/Hexalith.Folders.Server.Tests/Pd10ProtectedOperationCatalogTests.cs
 tests/Hexalith.Folders.Server.Tests/Pd10ProtectedOperationExecutorTests.cs
+tests/Hexalith.Folders.Server.Tests/Pd10RuntimeProblemVocabularyConformanceTests.cs
 tests/Hexalith.Folders.Server.Tests/Pd10V2ReadKeyPrecedenceTests.cs
 tests/Hexalith.Folders.Server.Tests/Pd10V2RequestFolderAuthorizationTests.cs
 tests/Hexalith.Folders.Server.Tests/PermissionObservationSequenceReader.cs

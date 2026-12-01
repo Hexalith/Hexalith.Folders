@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 0594616de206710ce1ddd5b539b45f0525a6fbbfe3e8e207bd31ac701cfa1db4
-artifact_count: 1754
+candidate_set_sha256: fb8dabac9d1b4d3a434b681c79a7d39c6dbf67950dcfe129feafb69aa9798ffc
+artifact_count: 1755
 artifacts:
   - path: ".github/workflows/ci.yml"
     kind: file
@@ -118,8 +118,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 126345
-    sha256: 668e630efa6a884e146f6a1998fdefc3392a64014646a30c8e2707fd05228600
+    bytes: 126429
+    sha256: e02dd7742f97ae7df209a35c92390d733885d4493d381d8ff3e13afbdf7a5451
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -1490,8 +1490,8 @@ artifacts:
     sha256: 12c85e937bf12f8ff90bb98aff4d04393033ef1e0cdd55e185e6631d32ce7706
   - path: "src/Hexalith.Folders.Server/Pd10V2CandidateCompatibilitySeam.cs"
     kind: file
-    bytes: 85646
-    sha256: c1ea6e146b9ddb7a99f110e239f3b134a71c78f8fa96baba4eacb6e1ff2182e2
+    bytes: 85927
+    sha256: 7b8f479798af2f3f0faaca6ed77e04edcf1c5c14e432d5fcc3c224935c2faa45
   - path: "src/Hexalith.Folders.Server/Pd10V2RuntimeResponseCatalog.g.cs"
     kind: file
     bytes: 57905
@@ -5756,6 +5756,10 @@ artifacts:
     kind: file
     bytes: 10793
     sha256: 938b5936a35ac55f1454729422f0f4607b86f3cf12c5f451f8caae6deca0d722
+  - path: "tests/Hexalith.Folders.Server.Tests/Pd10RuntimeProblemVocabularyConformanceTests.cs"
+    kind: file
+    bytes: 85407
+    sha256: 3883ac2e4e7ce5d9e71a5365ac2b2fa12ffe2704e7b3c2bc568a46577c3b4840
   - path: "tests/Hexalith.Folders.Server.Tests/Pd10V2ReadKeyPrecedenceTests.cs"
     kind: file
     bytes: 3038

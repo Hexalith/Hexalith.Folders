@@ -982,6 +982,7 @@ public static partial class Pd10V2CandidateCompatibilitySeam
         // The v2 candidate owns a closed Problem Details shape, so retain only schema-owned fields.
         problem.Remove("taskId");
         problem.Remove("retryAfterSeconds");
+        problem.Remove("traceId");
         problem.Remove("detail");
         problem.Remove("instance");
         if (problem["details"] is JsonObject details)
@@ -1027,6 +1028,7 @@ public static partial class Pd10V2CandidateCompatibilitySeam
 
         problem["clientAction"] = (category, code) switch
         {
+            (_, "confidential_operation_not_durable") => "correct_input",
             ("authentication_failure", _) => "check_credentials",
             ("validation_error", "tampered_cursor_or_changed_filter") => "restart_query",
             ("validation_error", _) or ("duplicate_binding", _) or ("idempotency_conflict", _)
@@ -1042,7 +1044,8 @@ public static partial class Pd10V2CandidateCompatibilitySeam
             ("idempotency_admission_unavailable", _) => "retry",
             ("lock_conflict", _) or ("lock_expired", _) or ("projection_stale", _)
                 or ("projection_unavailable", _) or ("provider_unavailable", _)
-                or ("file_policy_unavailable", _) or ("read_model_unavailable", _) => "retry",
+                or ("file_policy_unavailable", _) or ("read_model_unavailable", _)
+                or ("provider_rate_limited", _) => "retry",
             _ => problem["clientAction"]?.DeepClone(),
         };
 
@@ -1099,6 +1102,7 @@ public static partial class Pd10V2CandidateCompatibilitySeam
                 || details.ValueKind != JsonValueKind.Object
                 || !details.TryGetProperty("visibility", out JsonElement visibility)
                 || visibility.ValueKind != JsonValueKind.String
+                || visibility.GetString() is not ("redacted" or "metadata_only" or "withheld" or "unavailable" or "absent")
                 || details.EnumerateObject().Any(property => property.Value.ValueKind != JsonValueKind.String))
             {
                 return false;
