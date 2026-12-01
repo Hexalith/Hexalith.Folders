@@ -373,20 +373,51 @@ public sealed partial class FolderDomainProcessor
         try
         {
             var events = new List<IEventPayload>();
+            int replayedItems = 0;
             foreach (var item in payloads)
             {
                 var single = envelope with { MessageId = WorkspaceContentBinding.BatchItemKey(envelope.MessageId, item.OperationId), Payload = item.Payload };
                 DomainResult result = await ProcessSingleFileMutationAsync(single, cancellationToken).ConfigureAwait(false);
+                if (result.IsNoOp && IsIdempotentReplay(result.ResultPayload))
+                {
+                    replayedItems++;
+                    continue;
+                }
+
                 if (!result.IsSuccess)
                 {
                     var code = result.Events.FirstOrDefault() is FolderCommandRejected failure && Enum.TryParse<FolderResultCode>(failure.Code, out var failureCode)
                         ? failureCode : FolderResultCode.AppendConflict;
                     return Rejection(envelope, code, null);
                 }
+
                 events.AddRange(result.Events);
             }
+
+            if (events.Count == 0)
+            {
+                if (replayedItems != payloads.Count || contentBatch.Request is not null || contentBatch.Changes is not { Count: 0 })
+                {
+                    return Rejection(envelope, FolderResultCode.ValidationFailed, null);
+                }
+
+                string taskId = ReadRequiredTaskId(envelope);
+                FolderProcessResultPayload replayPayload = new(
+                    Status: "accepted",
+                    IdempotentReplay: true,
+                    CorrelationId: FolderCanonicalSegmentIdentifier.IsValid(envelope.CorrelationId) ? envelope.CorrelationId : null,
+                    TaskId: FolderCanonicalSegmentIdentifier.IsValid(taskId) ? taskId : null,
+                    IdempotencyKey: ResultIdempotencyKey(envelope, envelope.MessageId));
+                return new PayloadDomainResult(JsonSerializer.Serialize(replayPayload, PayloadJsonOptions), []);
+            }
+
+            int freshItems = payloads.Count - replayedItems;
             ContentPublicationRequest publication = contentBatch.Complete();
-            if (publication.Changes.Count != payloads.Count) return Rejection(envelope, FolderResultCode.ValidationFailed, null);
+            if (publication.Changes.Count != freshItems || events.Count != freshItems)
+            {
+                return Rejection(envelope, FolderResultCode.ValidationFailed, null);
+            }
+
             var stream = FolderStreamName.Create(publication.Scope.TenantId, publication.Scope.AggregateId);
             if (!CanFoldContentBatch(_actorFolderRepository.Load(stream), publication.Scope, events))
                 return Rejection(envelope, FolderResultCode.AppendConflict, null);

@@ -631,5 +631,267 @@ public sealed class WorkspaceContentProductionTests
         rangeResponse.StatusCode.ShouldBe(HttpStatusCode.OK, await rangeResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
         JsonConvert.DeserializeObject<FileRangeReadCompleteResult>(await rangeResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
     }
+
+    /// <summary>Verifies that redelivering a MutateFiles batch whose items all replay returns clean empty-event replay matching single-item replay.</summary>
+    /// <param name="itemCount">The number of items in the batch.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AllReplayedContentBatchReturnsCleanEmptyEventReplay(int itemCount)
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        var items = new List<object>(itemCount);
+        for (int index = 0; index < itemCount; index++)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes($"batch-replay-item-{index}");
+            ContentReceipt receipt = await fixture.StageAsync(bytes).ConfigureAwait(true);
+            items.Add(CreateBatchItem($"operation-replay-{index}", $"docs/replay-{index}.txt", bytes, receipt));
+        }
+
+        CommandEnvelope batchCommand = CreateBatchCommand($"batch-replay-{itemCount}", items);
+        var firstResult = await ExecuteProcessCommandAsync(fixture, batchCommand, token).ConfigureAwait(true);
+        firstResult.IsRejection.ShouldBeFalse();
+        firstResult.IsSuccess.ShouldBeTrue();
+        firstResult.Events.Count.ShouldBe(itemCount);
+        foreach (WorkspaceFileMutationAccepted accepted in firstResult.Events.Cast<WorkspaceFileMutationAccepted>())
+        {
+            fixture.Gateway.Events.Add(accepted);
+        }
+
+        using (var recoverScope = fixture.Scope())
+        {
+            var store = recoverScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+            (await store.RecoverAsync(fixture.Principal, fixture.ContentScope, batchCommand.MessageId, token).ConfigureAwait(true))
+                .ShouldBe(ContentPublicationOutcome.Accepted);
+        }
+
+        string persistedBefore = SnapshotPersistedContent(fixture);
+        int writesBefore = fixture.Dapr.TrySaveByteOperations.Count;
+
+        var replayResult = await ExecuteProcessCommandAsync(fixture, batchCommand, token).ConfigureAwait(true);
+        replayResult.IsRejection.ShouldBeFalse();
+        replayResult.IsNoOp.ShouldBeTrue();
+        replayResult.Events.ShouldBeEmpty();
+        using (JsonDocument replayDoc = JsonDocument.Parse(replayResult.ResultPayload.ShouldNotBeNull()))
+        {
+            replayDoc.RootElement.GetProperty("status").GetString().ShouldBe("accepted");
+            replayDoc.RootElement.GetProperty("idempotentReplay").GetBoolean().ShouldBeTrue();
+            replayDoc.RootElement.GetProperty("correlationId").GetString().ShouldBe("correlation-a");
+            replayDoc.RootElement.GetProperty("taskId").GetString().ShouldBe("task-a");
+            replayDoc.RootElement.GetProperty("idempotencyKey").GetString().ShouldBe(batchCommand.MessageId);
+        }
+
+        fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+        SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+    }
+
+    /// <summary>Verifies that a mixed batch with one replayed item and one fresh item publishes only the fresh item and emits only its event.</summary>
+    [Fact]
+    public async Task MixedContentBatchReplaysAppliedItemAndPublishesOnlyFreshItem()
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        const string batchMessageId = "batch-mixed";
+        byte[] firstBytes = Encoding.UTF8.GetBytes("already-applied-first-item");
+        ContentReceipt firstReceipt = await fixture.StageAsync(firstBytes).ConfigureAwait(true);
+        byte[] secondBytes = Encoding.UTF8.GetBytes("fresh-second-item");
+        ContentReceipt secondReceipt = await fixture.StageAsync(secondBytes).ConfigureAwait(true);
+
+        // Seed the first item via single-item MutateFiles using the batch item's deterministic idempotency key.
+        string firstItemKey = WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-first");
+        CommandEnvelope singleSeed = new(
+            firstItemKey,
+            "tenant-a",
+            "folders",
+            "folder-a",
+            FoldersServerModule.MutateFilesCommandType,
+            JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                requestSchemaVersion = "v1",
+                workspaceId = "workspace-a",
+                taskId = "task-a",
+                operationId = "op-first",
+                fileOperationKind = "add",
+                transportOperation = "PutFileInline",
+                pathMetadata = WorkspaceContentProductionFixture.Path("docs/first.txt"),
+                contentHashReference = "hashref_" + firstReceipt.Sha256,
+                byteLength = firstBytes.Length,
+                mediaType = "text/plain",
+                transportEvidenceKind = "inline_decoded",
+                observedByteLength = firstBytes.Length,
+                contentReceiptId = firstReceipt.Id,
+                expectedLockFence = 1,
+                expectedFileVersion = 0,
+            }),
+            "correlation-a",
+            null,
+            "user-a",
+            new Dictionary<string, string> { ["taskId"] = "task-a" });
+        var seedResult = await ExecuteProcessCommandAsync(fixture, singleSeed, token).ConfigureAwait(true);
+        seedResult.IsSuccess.ShouldBeTrue();
+        WorkspaceFileMutationAccepted firstAccepted = seedResult.Events.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceFileMutationAccepted>();
+        fixture.Gateway.Events.Add(firstAccepted);
+
+        using (var recoverSeedScope = fixture.Scope())
+        {
+            var store = recoverSeedScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+            (await store.RecoverAsync(fixture.Principal, fixture.ContentScope, firstItemKey, token).ConfigureAwait(true))
+                .ShouldBe(ContentPublicationOutcome.Accepted);
+        }
+
+        CommandEnvelope mixedBatch = CreateBatchCommand(
+            batchMessageId,
+            [
+                CreateBatchItem("op-first", "docs/first.txt", firstBytes, firstReceipt),
+                CreateBatchItem("op-second", "docs/second.txt", secondBytes, secondReceipt),
+            ]);
+        var mixedResult = await ExecuteProcessCommandAsync(fixture, mixedBatch, token).ConfigureAwait(true);
+        mixedResult.IsRejection.ShouldBeFalse();
+        mixedResult.IsSuccess.ShouldBeTrue();
+        WorkspaceFileMutationAccepted freshAccepted = mixedResult.Events.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceFileMutationAccepted>();
+        freshAccepted.OperationId.ShouldBe("op-second");
+        freshAccepted.IdempotencyKey.ShouldBe(WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-second"));
+        freshAccepted.ContentBinding.ShouldNotBeNull();
+        freshAccepted.ContentBinding!.CommandId.ShouldBe(batchMessageId);
+        fixture.Gateway.Events.Add(freshAccepted);
+
+        using var verifyScope = fixture.Scope();
+        var authoritativeStore = verifyScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+        (await authoritativeStore.RecoverAsync(fixture.Principal, fixture.ContentScope, batchMessageId, token).ConfigureAwait(true))
+            .ShouldBe(ContentPublicationOutcome.Accepted);
+        var visibleFiles = await authoritativeStore.ListAsync(fixture.Principal, fixture.ContentScope, token).ConfigureAwait(true);
+        visibleFiles.Count.ShouldBe(2);
+        visibleFiles.ShouldContain(file => file.Change.FileId == firstAccepted.OwnerFileId && file.Receipt.Id == firstReceipt.Id);
+        visibleFiles.ShouldContain(file => file.Change.FileId == freshAccepted.OwnerFileId && file.Receipt.Id == secondReceipt.Id);
+    }
+
+    /// <summary>Verifies that a redelivered batch with a conflicting payload rejects with IdempotencyConflict and leaks no uncommitted content.</summary>
+    [Fact]
+    public async Task RedeliveredContentBatchWithConflictingPayloadRejectsWithIdempotencyConflictAndLeaksNoContent()
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        const string batchMessageId = "batch-conflict";
+        byte[] originalBytes = Encoding.UTF8.GetBytes("original-content");
+        ContentReceipt originalReceipt = await fixture.StageAsync(originalBytes).ConfigureAwait(true);
+        byte[] siblingBytes = Encoding.UTF8.GetBytes("fresh-sibling-must-not-publish");
+        ContentReceipt siblingReceipt = await fixture.StageAsync(siblingBytes).ConfigureAwait(true);
+        byte[] conflictingBytes = Encoding.UTF8.GetBytes("conflicting-content-different-bytes");
+        ContentReceipt conflictingReceipt = await fixture.StageAsync(conflictingBytes).ConfigureAwait(true);
+
+        CommandEnvelope initialBatch = CreateBatchCommand(
+            batchMessageId,
+            [CreateBatchItem("op-conflict", "docs/original.txt", originalBytes, originalReceipt)]);
+        var initialResult = await ExecuteProcessCommandAsync(fixture, initialBatch, token).ConfigureAwait(true);
+        initialResult.IsSuccess.ShouldBeTrue();
+        WorkspaceFileMutationAccepted initialAccepted = initialResult.Events.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceFileMutationAccepted>();
+        fixture.Gateway.Events.Add(initialAccepted);
+
+        using (var recoverScope = fixture.Scope())
+        {
+            var store = recoverScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+            (await store.RecoverAsync(fixture.Principal, fixture.ContentScope, batchMessageId, token).ConfigureAwait(true))
+                .ShouldBe(ContentPublicationOutcome.Accepted);
+        }
+
+        string persistedBefore = SnapshotPersistedContent(fixture);
+        int writesBefore = fixture.Dapr.TrySaveByteOperations.Count;
+
+        // First item is a fresh sibling that stages into the in-memory batch; second item conflicts on the existing key.
+        CommandEnvelope conflictingBatch = CreateBatchCommand(
+            batchMessageId,
+            [
+                CreateBatchItem("op-sibling", "docs/sibling.txt", siblingBytes, siblingReceipt),
+                CreateBatchItem("op-conflict", "docs/original.txt", conflictingBytes, conflictingReceipt),
+            ]);
+        var conflictResult = await ExecuteProcessCommandAsync(fixture, conflictingBatch, token).ConfigureAwait(true);
+        conflictResult.IsRejection.ShouldBeTrue();
+        conflictResult.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>()
+            .Code.ShouldBe(nameof(FolderResultCode.IdempotencyConflict));
+
+        fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+        SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+
+        using var verifyScope = fixture.Scope();
+        var authoritativeStore = verifyScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+        var visibleFiles = await authoritativeStore.ListAsync(fixture.Principal, fixture.ContentScope, token).ConfigureAwait(true);
+        var onlyFile = visibleFiles.ShouldHaveSingleItem();
+        onlyFile.Change.FileId.ShouldBe(initialAccepted.OwnerFileId);
+        onlyFile.Receipt.Id.ShouldBe(originalReceipt.Id);
+    }
+
+    private static object CreateBatchItem(string operationId, string path, byte[] bytes, ContentReceipt receipt)
+        => new
+        {
+            operationId,
+            fileOperationKind = "add",
+            transportOperation = "PutFileInline",
+            pathMetadata = WorkspaceContentProductionFixture.Path(path),
+            contentHashReference = "hashref_" + receipt.Sha256,
+            byteLength = bytes.Length,
+            mediaType = "text/plain",
+            transportEvidenceKind = "inline_decoded",
+            observedByteLength = bytes.Length,
+            contentReceiptId = receipt.Id,
+            expectedLockFence = 1,
+            expectedFileVersion = 0,
+        };
+
+    private static CommandEnvelope CreateBatchCommand(string messageId, IReadOnlyList<object> items)
+        => new(
+            messageId,
+            "tenant-a",
+            "folders",
+            "folder-a",
+            FoldersServerModule.MutateFilesCommandType,
+            JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                requestSchemaVersion = "v1",
+                workspaceId = "workspace-a",
+                taskId = "task-a",
+                items,
+            }),
+            "correlation-a",
+            null,
+            "user-a",
+            new Dictionary<string, string> { ["taskId"] = "task-a" });
+
+    private static async Task<Hexalith.EventStore.Contracts.Results.DomainResult> ExecuteProcessCommandAsync(
+        WorkspaceContentProductionFixture fixture,
+        CommandEnvelope command,
+        CancellationToken cancellationToken)
+    {
+        using var scope = fixture.Scope();
+        var services = scope.ServiceProvider;
+        var authorization = await services.GetRequiredService<LayeredFolderAuthorizationService>().AuthorizeAsync(
+            new(
+                "tenant-a",
+                "user-a",
+                "user-a",
+                "mutate_files",
+                LayeredFolderOperationPolicy.Mutation(),
+                EventStoreClaimTransformEvidence.Allowed("tenant-a", "user-a", ["mutate_files"]),
+                "folder-a",
+                "correlation-a",
+                "task-a",
+                null,
+                null),
+            cancellationToken).ConfigureAwait(true);
+        services.GetRequiredService<Hexalith.Folders.Server.Authorization.ILayeredFolderAuthorizationResultAccessor>()
+            .BeginScope(authorization);
+        long sequence = fixture.Gateway.Events.Count;
+        var current = new DomainServiceCurrentState(JsonSerializer.SerializeToElement(fixture.State), [], sequence, sequence);
+        var processor = services.GetServices<Hexalith.EventStore.Client.Handlers.IDomainProcessor>()
+            .OfType<FolderDomainProcessor>()
+            .Single();
+        return await processor.ProcessAsync(command, current).ConfigureAwait(true);
+    }
 }
 
