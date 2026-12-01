@@ -197,7 +197,30 @@ public sealed class FinalAclReauthorizationTests
     }
 
     private static BindRepositoryRequest BindRequest()
-        => new(
+    {
+        string repositoryBindingId = FolderCommandValidator.DeriveRepositoryBindingId(
+            "tenant-a",
+            "folder-a",
+            "provider-binding-a",
+            "external-repository-a",
+            "branch-ref-policy-a");
+        string intentFingerprint = FolderCommandValidator.Validate(new BindRepository(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "v1",
+            repositoryBindingId,
+            "provider-binding-a",
+            "external-repository-a",
+            "branch-ref-policy-a",
+            "tenant-installation",
+            "principal-a",
+            "correlation-a",
+            "task-a",
+            "idempotency-bind-a",
+            PayloadTenantId: null)).IdempotencyFingerprint!;
+
+        return new BindRepositoryRequest(
             "tenant-a",
             "principal-a",
             EventStoreClaimTransformEvidence.Allowed(
@@ -215,7 +238,11 @@ public sealed class FinalAclReauthorizationTests
             IdempotencyKey: "idempotency-bind-a",
             PayloadTenantId: null,
             ClientControlledTenantValues: new Dictionary<string, string?>(StringComparer.Ordinal),
-            ClientControlledPrincipalValues: new Dictionary<string, string?>(StringComparer.Ordinal));
+            ClientControlledPrincipalValues: new Dictionary<string, string?>(StringComparer.Ordinal),
+            IdempotencyAdmission: new ProviderIdempotencyAdmission(
+                ProviderIdempotencyDisposition.Execute,
+                intentFingerprint));
+    }
 
     private sealed class AllowingRepositoryBindingReadinessValidator : IRepositoryBindingReadinessValidator
     {

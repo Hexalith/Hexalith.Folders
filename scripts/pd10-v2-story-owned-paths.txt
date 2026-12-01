@@ -357,6 +357,7 @@ src/Hexalith.Folders.Server/FoldersTenantEventHandler.cs
 src/Hexalith.Folders.Server/GatewayCommandPayloadTranslator.cs
 src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj
 src/Hexalith.Folders.Server/HistoricalMutationAuthorization.cs
+src/Hexalith.Folders.Server/IRepositoryBindingIdempotencyAdmissionResolver.cs
 src/Hexalith.Folders.Server/OperationalStatusProjectionHandler.cs
 src/Hexalith.Folders.Server/OpsConsoleDiagnosticsEndpoints.cs
 src/Hexalith.Folders.Server/OrganizationAclAuthorizationDeniedException.cs

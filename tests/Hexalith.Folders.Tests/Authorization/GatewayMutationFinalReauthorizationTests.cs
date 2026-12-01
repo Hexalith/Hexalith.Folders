@@ -81,11 +81,21 @@ public sealed class GatewayMutationFinalReauthorizationTests
             AuthorizationService(evidence), new ReadyBindingValidator(), new ReadyBindingReader(),
             new RecordingProviderCapabilityResolver(FakeGitProvider.GitHubLike()), repository);
 
+        string repositoryBindingId = FolderCommandValidator.DeriveRepositoryBindingId(
+            "tenant-a", "folder-a", "provider-binding-a", "external-repository-a", "branch-ref-policy-a");
+        string intentFingerprint = FolderCommandValidator.Validate(new BindRepository(
+            "tenant-a", "tenant-a", "folder-a", "v1", repositoryBindingId,
+            "provider-binding-a", "external-repository-a", "branch-ref-policy-a",
+            "tenant-installation", "user-a", "correlation-a", "task-a", "idempotency-bind-a", null))
+            .IdempotencyFingerprint!;
+
         FolderResult result = await service.BindAsync(new BindRepositoryRequest(
             "tenant-a", "user-a", Claim(RepositoryBindingService.ActionToken),
             "folder-a", "v1", "provider-binding-a", "external-repository-a", "branch-ref-policy-a",
             "tenant-installation", "correlation-a", "task-a", "idempotency-bind-a", null,
-            EmptyValues(), EmptyValues()), TestContext.Current.CancellationToken);
+            EmptyValues(), EmptyValues(),
+            new ProviderIdempotencyAdmission(ProviderIdempotencyDisposition.Execute, intentFingerprint)),
+            TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(FolderResultCode.FolderAclDenied);
         repository.EventsAppended.ShouldBe(0);

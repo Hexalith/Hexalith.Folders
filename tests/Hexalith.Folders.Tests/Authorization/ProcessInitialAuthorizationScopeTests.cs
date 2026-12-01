@@ -287,7 +287,30 @@ public sealed class ProcessInitialAuthorizationScopeTests
     }
 
     private static BindRepositoryRequest BindRequest(string idempotencyKey)
-        => new(
+    {
+        string repositoryBindingId = FolderCommandValidator.DeriveRepositoryBindingId(
+            "tenant-a",
+            "folder-a",
+            "provider-binding-a",
+            "external-repository-a",
+            "branch-ref-policy-a");
+        string intentFingerprint = FolderCommandValidator.Validate(new BindRepository(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "v1",
+            repositoryBindingId,
+            "provider-binding-a",
+            "external-repository-a",
+            "branch-ref-policy-a",
+            "tenant-installation",
+            "principal-a",
+            "corr-a",
+            "task-a",
+            idempotencyKey,
+            PayloadTenantId: null)).IdempotencyFingerprint!;
+
+        return new BindRepositoryRequest(
             "tenant-a",
             "principal-a",
             EventStoreClaimTransformEvidence.Allowed(
@@ -305,7 +328,11 @@ public sealed class ProcessInitialAuthorizationScopeTests
             IdempotencyKey: idempotencyKey,
             PayloadTenantId: null,
             ClientControlledTenantValues: new Dictionary<string, string?>(StringComparer.Ordinal),
-            ClientControlledPrincipalValues: new Dictionary<string, string?>(StringComparer.Ordinal));
+            ClientControlledPrincipalValues: new Dictionary<string, string?>(StringComparer.Ordinal),
+            IdempotencyAdmission: new ProviderIdempotencyAdmission(
+                ProviderIdempotencyDisposition.Execute,
+                intentFingerprint));
+    }
 
     private sealed class CountingPermissionProvider : IFolderPermissionEvidenceProvider
     {

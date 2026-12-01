@@ -34,10 +34,13 @@ public sealed class RepositoryProvisioningProcessManager
         if (!ContextMatchesRequested(requested, context)
             || context.IdempotencyAdmission is null
             || context.IdempotencyAdmission.Disposition != ProviderIdempotencyDisposition.Execute
+            || string.IsNullOrWhiteSpace(requested.IdempotencyFingerprint)
+            || string.IsNullOrWhiteSpace(context.IdempotencyAdmission.IntentFingerprint)
             || !string.Equals(
                 context.IdempotencyAdmission.IntentFingerprint,
                 requested.IdempotencyFingerprint,
-                StringComparison.Ordinal))
+                StringComparison.Ordinal)
+            || !HasNoPriorOutcomeFields(context.IdempotencyAdmission))
         {
             return Result(RepositoryProvisioningResultCode.ContextMismatch, "repository_provisioning_context_mismatch", requested, null);
         }
@@ -266,6 +269,18 @@ public sealed class RepositoryProvisioningProcessManager
             requested.RepositoryBindingId,
             requested.ProviderBindingRef,
             appendOutcome);
+
+    private static bool HasNoPriorOutcomeFields(ProviderIdempotencyAdmission admission)
+        => admission.PriorSafeOutcomeFingerprint is null
+            && admission.PriorReconciliationReference is null
+            && admission.PriorOperationReference is null
+            && admission.PriorOutcomeDisposition is null
+            && admission.PriorFailureCategory == ProviderFailureCategory.None
+            && admission.PriorReasonCode is null
+            && admission.PriorRemediationCode is null
+            && !admission.PriorRetryable
+            && admission.PriorRetryAfter is null
+            && admission.PriorCanonicalRepositoryId is null;
 
     private static bool ContextMatchesRequested(RepositoryBindingRequested requested, RepositoryProvisioningContext context)
         => string.Equals(context.ManagedTenantId, requested.ManagedTenantId, StringComparison.Ordinal)

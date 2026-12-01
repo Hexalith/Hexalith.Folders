@@ -111,6 +111,13 @@ public sealed class RepositoryBindingService(
             return FolderResult.Rejected(command, validation.Code);
         }
 
+        if (ValidateIdempotencyAdmission(request.IdempotencyAdmission, validation.IdempotencyFingerprint) is { } admissionFailure)
+        {
+            return FolderResult.Rejected(command, admissionFailure);
+        }
+
+        ProviderIdempotencyAdmission idempotencyAdmission = request.IdempotencyAdmission!;
+
         FolderStreamName streamName = _repository.CreateStreamName(command.ManagedTenantId, command.FolderId);
         FolderState state = _repository.Load(streamName);
         FolderResult aggregateResult = FolderAggregate.Handle(state, command, _timeProvider.GetUtcNow());
@@ -194,9 +201,7 @@ public sealed class RepositoryBindingService(
                 "fresh"),
             command.CorrelationId,
             command.IdempotencyKey,
-            new ProviderIdempotencyAdmission(
-                ProviderIdempotencyDisposition.Execute,
-                validation.IdempotencyFingerprint!));
+            idempotencyAdmission);
 
         ProviderRepositoryBindingResult providerResult;
         if (verifiedScopeReader is not null)
@@ -555,6 +560,51 @@ public sealed class RepositoryBindingService(
             "idempotency_key_expired" => FolderResultCode.IdempotencyKeyExpired,
             _ => FolderResultCode.RepositoryConflict,
         };
+
+    private static FolderResultCode? ValidateIdempotencyAdmission(
+        ProviderIdempotencyAdmission? admission,
+        string? expectedIntentFingerprint)
+    {
+        if (admission is null
+            || !Enum.IsDefined(admission.Disposition)
+            || string.IsNullOrWhiteSpace(expectedIntentFingerprint)
+            || string.IsNullOrWhiteSpace(admission.IntentFingerprint)
+            || !string.Equals(admission.IntentFingerprint, expectedIntentFingerprint, StringComparison.Ordinal))
+        {
+            return FolderResultCode.MalformedEvidence;
+        }
+
+        if (admission.Disposition != ProviderIdempotencyDisposition.EquivalentReplay
+            && !HasNoPriorOutcomeFields(admission))
+        {
+            return FolderResultCode.MalformedEvidence;
+        }
+
+        return admission.Disposition switch
+        {
+            ProviderIdempotencyDisposition.Execute => null,
+            ProviderIdempotencyDisposition.EquivalentReplay =>
+                admission.PriorOutcomeDisposition is not null
+                && Enum.IsDefined(admission.PriorOutcomeDisposition.Value)
+                    ? null
+                    : FolderResultCode.MalformedEvidence,
+            ProviderIdempotencyDisposition.Expired => FolderResultCode.IdempotencyKeyExpired,
+            ProviderIdempotencyDisposition.Conflict => FolderResultCode.IdempotencyConflict,
+            _ => FolderResultCode.MalformedEvidence,
+        };
+    }
+
+    private static bool HasNoPriorOutcomeFields(ProviderIdempotencyAdmission admission)
+        => admission.PriorSafeOutcomeFingerprint is null
+            && admission.PriorReconciliationReference is null
+            && admission.PriorOperationReference is null
+            && admission.PriorOutcomeDisposition is null
+            && admission.PriorFailureCategory == ProviderFailureCategory.None
+            && admission.PriorReasonCode is null
+            && admission.PriorRemediationCode is null
+            && !admission.PriorRetryable
+            && admission.PriorRetryAfter is null
+            && admission.PriorCanonicalRepositoryId is null;
 
     private static string SafeHash(string value)
     {

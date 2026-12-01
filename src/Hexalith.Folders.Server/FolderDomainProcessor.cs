@@ -10,6 +10,7 @@ using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Observability;
+using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Server.Authorization;
 using Hexalith.Folders.Server.Provisioning;
@@ -40,7 +41,8 @@ public sealed partial class FolderDomainProcessor(
     Microsoft.AspNetCore.Http.IHttpContextAccessor? httpContextAccessor = null,
     Content.WorkspaceContentBatch? contentBatch = null,
     Hexalith.EventStore.DomainService.Content.IAuthoritativeContentStore? authoritativeContent = null,
-    OrganizationAclTenantGate? organizationAclGate = null) : IDomainProcessor, IAsyncDomainProcessor, Hexalith.EventStore.DomainService.IDomainCommandPayloadInventory
+    OrganizationAclTenantGate? organizationAclGate = null,
+    IRepositoryBindingIdempotencyAdmissionResolver? repositoryBindingAdmissionResolver = null) : IDomainProcessor, IAsyncDomainProcessor, Hexalith.EventStore.DomainService.IDomainCommandPayloadInventory
 {
     /// <inheritdoc/>
     public IReadOnlyList<Type> CommandPayloadTypes => CatalogPayloadTypes;
@@ -1009,35 +1011,52 @@ public sealed partial class FolderDomainProcessor(
             principalValues["eventstore_envelope_user"] = envelope.UserId;
         }
 
-        BindRepositoryRequest request = new(
-            allowed.AuthoritativeTenantId,
-            allowed.ActorSafeIdentifier,
-            EventStoreClaimTransformEvidence.Allowed(
-                allowed.AuthoritativeTenantId,
-                allowed.ActorSafeIdentifier,
-                [
-                    RepositoryBindingService.ActionToken,
-                    ProviderReadinessValidationService.ReadActionToken,
-                ]),
-            envelope.AggregateId,
-            payload.RequestSchemaVersion ?? string.Empty,
-            payload.ProviderBindingRef ?? string.Empty,
-            payload.ExternalRepositoryRef ?? string.Empty,
-            payload.BranchRefPolicy.PolicyRef ?? string.Empty,
-            "provider_binding",
-            envelope.CorrelationId,
-            taskId,
-            envelope.MessageId,
-            PayloadTenantId: null,
-            ClientControlledTenantValues: new Dictionary<string, string?>(StringComparer.Ordinal)
-            {
-                ["eventstore_envelope_tenant"] = envelope.TenantId,
-            },
-            ClientControlledPrincipalValues: principalValues);
+        string requestSchemaVersion = payload.RequestSchemaVersion ?? string.Empty;
+        string providerBindingRef = payload.ProviderBindingRef ?? string.Empty;
+        string externalRepositoryRef = payload.ExternalRepositoryRef ?? string.Empty;
+        string branchRefPolicyRef = payload.BranchRefPolicy.PolicyRef ?? string.Empty;
+        const string credentialScopeClass = "provider_binding";
 
         FolderResult result;
         try
         {
+            ProviderIdempotencyAdmission? idempotencyAdmission = ResolveBindRepositoryIdempotencyAdmission(
+                allowed,
+                envelope,
+                requestSchemaVersion,
+                providerBindingRef,
+                externalRepositoryRef,
+                branchRefPolicyRef,
+                credentialScopeClass,
+                taskId);
+
+            BindRepositoryRequest request = new(
+                allowed.AuthoritativeTenantId,
+                allowed.ActorSafeIdentifier,
+                EventStoreClaimTransformEvidence.Allowed(
+                    allowed.AuthoritativeTenantId,
+                    allowed.ActorSafeIdentifier,
+                    [
+                        RepositoryBindingService.ActionToken,
+                        ProviderReadinessValidationService.ReadActionToken,
+                    ]),
+                envelope.AggregateId,
+                requestSchemaVersion,
+                providerBindingRef,
+                externalRepositoryRef,
+                branchRefPolicyRef,
+                credentialScopeClass,
+                envelope.CorrelationId,
+                taskId,
+                envelope.MessageId,
+                PayloadTenantId: null,
+                ClientControlledTenantValues: new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["eventstore_envelope_tenant"] = envelope.TenantId,
+                },
+                ClientControlledPrincipalValues: principalValues,
+                IdempotencyAdmission: idempotencyAdmission);
+
             result = await _repositoryBindingService.BindAsync(request, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1046,6 +1065,57 @@ public sealed partial class FolderDomainProcessor(
         }
 
         return ToDomainResult(envelope, result);
+    }
+
+    private ProviderIdempotencyAdmission? ResolveBindRepositoryIdempotencyAdmission(
+        LayeredFolderAuthorizationAllowedContext allowed,
+        CommandEnvelope envelope,
+        string requestSchemaVersion,
+        string providerBindingRef,
+        string externalRepositoryRef,
+        string branchRefPolicyRef,
+        string credentialScopeClass,
+        string taskId)
+    {
+        if (string.IsNullOrWhiteSpace(allowed.OrganizationId))
+        {
+            return null;
+        }
+
+        string repositoryBindingId = FolderCommandValidator.DeriveRepositoryBindingId(
+            allowed.AuthoritativeTenantId,
+            envelope.AggregateId,
+            providerBindingRef,
+            externalRepositoryRef,
+            branchRefPolicyRef);
+
+        BindRepository candidate = new(
+            allowed.AuthoritativeTenantId,
+            allowed.OrganizationId,
+            envelope.AggregateId,
+            requestSchemaVersion,
+            repositoryBindingId,
+            providerBindingRef,
+            externalRepositoryRef,
+            branchRefPolicyRef,
+            credentialScopeClass,
+            allowed.ActorSafeIdentifier,
+            envelope.CorrelationId,
+            taskId,
+            envelope.MessageId,
+            PayloadTenantId: null);
+
+        FolderCommandValidationResult validation = FolderCommandValidator.Validate(candidate);
+        if (!validation.IsAccepted || string.IsNullOrWhiteSpace(validation.IdempotencyFingerprint))
+        {
+            return null;
+        }
+
+        return repositoryBindingAdmissionResolver is not null
+            ? repositoryBindingAdmissionResolver.Resolve(candidate, validation.IdempotencyFingerprint)
+            : new ProviderIdempotencyAdmission(
+                ProviderIdempotencyDisposition.Execute,
+                validation.IdempotencyFingerprint);
     }
 
     private async Task<DomainResult> ProcessConfigureBranchRefPolicyAsync(CommandEnvelope envelope)

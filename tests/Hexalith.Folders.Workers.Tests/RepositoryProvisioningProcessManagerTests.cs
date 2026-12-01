@@ -401,6 +401,71 @@ public sealed class RepositoryProvisioningProcessManagerTests
         repository.EventsAppended.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(ProviderIdempotencyDisposition.Expired)]
+    [InlineData(ProviderIdempotencyDisposition.Conflict)]
+    [InlineData(ProviderIdempotencyDisposition.EquivalentReplay)]
+    public async Task NonExecuteDispositionsShouldReturnContextMismatchWithoutProviderCalls(
+        ProviderIdempotencyDisposition disposition)
+    {
+        RecordingFolderRepository repository = RepositoryWithRequestedBinding();
+        RecordingGitProvider provider = RecordingGitProvider.Success();
+        RecordingProviderResolver resolver = new(provider);
+        RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
+
+        RepositoryProvisioningResult result = await manager.HandleAsync(
+            Requested(),
+            Context() with
+            {
+                IdempotencyAdmission = new ProviderIdempotencyAdmission(
+                    disposition,
+                    "fingerprint-a"),
+            },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
+        resolver.ResolveCalls.ShouldBe(0);
+        provider.CreateRepositoryCalls.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task BlankFingerprintOrStrayPriorOutcomeFieldsShouldReturnContextMismatchWithoutProviderCalls()
+    {
+        RecordingFolderRepository repository = RepositoryWithRequestedBinding();
+        RecordingGitProvider provider = RecordingGitProvider.Success();
+        RecordingProviderResolver resolver = new(provider);
+        RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
+
+        RepositoryProvisioningResult blankResult = await manager.HandleAsync(
+            Requested() with { IdempotencyFingerprint = "   " },
+            Context() with
+            {
+                IdempotencyAdmission = new ProviderIdempotencyAdmission(
+                    ProviderIdempotencyDisposition.Execute,
+                    "   "),
+            },
+            TestContext.Current.CancellationToken);
+
+        blankResult.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
+
+        RepositoryProvisioningResult priorFieldsResult = await manager.HandleAsync(
+            Requested(),
+            Context() with
+            {
+                IdempotencyAdmission = new ProviderIdempotencyAdmission(
+                    ProviderIdempotencyDisposition.Execute,
+                    "fingerprint-a",
+                    PriorOperationReference: "01JBQ8Z4R7WYVX2K5N9M3T6P0A"),
+            },
+            TestContext.Current.CancellationToken);
+
+        priorFieldsResult.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
+        resolver.ResolveCalls.ShouldBe(0);
+        provider.CreateRepositoryCalls.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
     private static RepositoryProvisioningProcessManager CreateManager(
         RecordingFolderRepository repository,
         RecordingGitProvider provider)

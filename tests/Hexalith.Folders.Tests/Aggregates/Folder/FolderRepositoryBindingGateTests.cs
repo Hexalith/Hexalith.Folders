@@ -3,6 +3,7 @@ using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.GitHub;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Providers;
 using Shouldly;
@@ -346,6 +347,214 @@ public sealed class FolderRepositoryBindingGateTests
         ProviderRepositoryBindingRequest forwarded = resolver.LastBindingRequest.ShouldNotBeNull();
         forwarded.IdempotencyAdmission.Disposition.ShouldBe(ProviderIdempotencyDisposition.Execute);
         forwarded.IdempotencyAdmission.IntentFingerprint.ShouldBe(BindingFingerprint());
+    }
+
+    [Fact]
+    public async Task NullIdempotencyAdmissionShouldFailClosedBeforeRepositoryReadinessBindingOrProviderObservation()
+    {
+        RecordingFolderRepository repository = SeededRepository();
+        RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+        RecordingProviderBindingReader bindingReader = new(Binding());
+        RecordingProviderCapabilityResolver resolver = new(FakeGitProvider.GitHubLike());
+        RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+        FolderResult result = await service.BindAsync(
+            Request() with { IdempotencyAdmission = null },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+        result.Events.ShouldBeEmpty();
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.IdempotencyLookups.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        readiness.Calls.ShouldBe(0);
+        bindingReader.Calls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.ProviderCalls.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(ProviderIdempotencyDisposition.Execute, "")]
+    [InlineData(ProviderIdempotencyDisposition.Execute, "   ")]
+    [InlineData(ProviderIdempotencyDisposition.Execute, "mismatched-fingerprint")]
+    [InlineData(ProviderIdempotencyDisposition.Expired, "mismatched-fingerprint")]
+    [InlineData(ProviderIdempotencyDisposition.Conflict, "mismatched-fingerprint")]
+    [InlineData(ProviderIdempotencyDisposition.EquivalentReplay, "mismatched-fingerprint")]
+    public async Task MismatchedOrBlankAdmissionIntentFingerprintShouldFailClosedBeforeRepositoryReadinessBindingOrProviderObservation(
+        ProviderIdempotencyDisposition disposition,
+        string intentFingerprint)
+    {
+        RecordingFolderRepository repository = SeededRepository();
+        RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+        RecordingProviderBindingReader bindingReader = new(Binding());
+        RecordingProviderCapabilityResolver resolver = new(FakeGitProvider.GitHubLike());
+        RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+        ProviderIdempotencyAdmission admission = disposition == ProviderIdempotencyDisposition.EquivalentReplay
+            ? new ProviderIdempotencyAdmission(
+                disposition,
+                intentFingerprint,
+                PriorSafeOutcomeFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                PriorOperationReference: "01JBQ8Z4R7WYVX2K5N9M3T6P0A",
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "101")
+            : new ProviderIdempotencyAdmission(disposition, intentFingerprint);
+
+        FolderResult result = await service.BindAsync(
+            Request() with { IdempotencyAdmission = admission },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+        result.Events.ShouldBeEmpty();
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        readiness.Calls.ShouldBe(0);
+        bindingReader.Calls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.ProviderCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task FreshOrMalformedAdmissionShouldFailClosedBeforeRepositoryReadinessBindingOrProviderObservation()
+    {
+        string fingerprint = BindingFingerprint();
+        ProviderIdempotencyAdmission[] malformedAdmissions =
+        [
+            new(ProviderIdempotencyDisposition.Fresh, fingerprint),
+            new((ProviderIdempotencyDisposition)999, fingerprint),
+            new(
+                ProviderIdempotencyDisposition.Execute,
+                fingerprint,
+                PriorOperationReference: "01JBQ8Z4R7WYVX2K5N9M3T6P0A"),
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorOutcomeDisposition: null),
+        ];
+
+        foreach (ProviderIdempotencyAdmission admission in malformedAdmissions)
+        {
+            RecordingFolderRepository repository = SeededRepository();
+            RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+            RecordingProviderBindingReader bindingReader = new(Binding());
+            RecordingProviderCapabilityResolver resolver = new(FakeGitProvider.GitHubLike());
+            RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+            FolderResult result = await service.BindAsync(
+                Request() with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+
+            result.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+            result.Events.ShouldBeEmpty();
+            repository.StreamNamesConstructed.ShouldBe(0);
+            repository.StreamsLoaded.ShouldBe(0);
+            repository.AppendsAttempted.ShouldBe(0);
+            readiness.Calls.ShouldBe(0);
+            bindingReader.Calls.ShouldBe(0);
+            resolver.Calls.ShouldBe(0);
+            resolver.ProviderCalls.ShouldBe(0);
+        }
+    }
+
+    [Fact]
+    public async Task ExpiredIdempotencyAdmissionShouldRejectWithIdempotencyKeyExpiredBeforeRepositoryReadinessBindingOrProviderObservation()
+    {
+        RecordingFolderRepository repository = SeededRepository();
+        RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+        RecordingProviderBindingReader bindingReader = new(Binding());
+        RecordingProviderCapabilityResolver resolver = new(FakeGitProvider.GitHubLike());
+        RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+        FolderResult result = await service.BindAsync(
+            Request() with
+            {
+                IdempotencyAdmission = new ProviderIdempotencyAdmission(
+                    ProviderIdempotencyDisposition.Expired,
+                    BindingFingerprint()),
+            },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.IdempotencyKeyExpired);
+        result.Events.ShouldBeEmpty();
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        readiness.Calls.ShouldBe(0);
+        bindingReader.Calls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.ProviderCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ConflictIdempotencyAdmissionShouldRejectWithIdempotencyConflictBeforeRepositoryReadinessBindingOrProviderObservation()
+    {
+        RecordingFolderRepository repository = SeededRepository();
+        RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+        RecordingProviderBindingReader bindingReader = new(Binding());
+        RecordingProviderCapabilityResolver resolver = new(FakeGitProvider.GitHubLike());
+        RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+        FolderResult result = await service.BindAsync(
+            Request() with
+            {
+                IdempotencyAdmission = new ProviderIdempotencyAdmission(
+                    ProviderIdempotencyDisposition.Conflict,
+                    BindingFingerprint()),
+            },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.IdempotencyConflict);
+        result.Events.ShouldBeEmpty();
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        readiness.Calls.ShouldBe(0);
+        bindingReader.Calls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.ProviderCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task EquivalentReplayAdmissionShouldPropagateToGitHubProviderAndAppendRepositoryBindingReplayedWithoutExternalCalls()
+    {
+        const string priorOutcomeFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string priorOperationRef = "01JBQ8Z4R7WYVX2K5N9M3T6P0A";
+        ProviderIdempotencyAdmission replayAdmission = new(
+            ProviderIdempotencyDisposition.EquivalentReplay,
+            BindingFingerprint(),
+            PriorSafeOutcomeFingerprint: priorOutcomeFingerprint,
+            PriorOperationReference: priorOperationRef,
+            PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+            PriorCanonicalRepositoryId: "101");
+
+        RecordingFolderRepository repository = SeededRepository();
+        RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+        RecordingProviderBindingReader bindingReader = new(Binding());
+        CountingNoCallTargetResolver targetResolver = new();
+        CountingNoCallGitHubCredentialResolver credentialResolver = new();
+        CountingNoCallGitHubApiClientFactory apiClientFactory = new();
+        GitHubProvider gitHubProvider = new(credentialResolver, apiClientFactory, targetResolver);
+        RecordingProviderCapabilityResolver resolver = new(gitHubProvider);
+        RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+        FolderResult result = await service.BindAsync(
+            Request() with { IdempotencyAdmission = replayAdmission },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.Accepted);
+        repository.AppendsAttempted.ShouldBe(1);
+        repository.LastAppendedEvents[0].ShouldBeOfType<ExistingRepositoryBindingRequested>();
+        RepositoryBindingReplayed replayed = repository.LastAppendedEvents[1].ShouldBeOfType<RepositoryBindingReplayed>();
+        replayed.PriorSafeOutcomeFingerprint.ShouldBe(priorOutcomeFingerprint);
+        replayed.PriorOperationReference.ShouldBe(priorOperationRef);
+        replayed.SafeTargetFingerprint.ShouldNotBeNullOrWhiteSpace();
+        resolver.ProviderCalls.ShouldBe(1);
+        resolver.LastBindingRequest.ShouldNotBeNull().IdempotencyAdmission.ShouldBe(replayAdmission);
+        targetResolver.Calls.ShouldBe(0);
+        credentialResolver.Calls.ShouldBe(0);
+        apiClientFactory.Calls.ShouldBe(0);
     }
 
     [Fact]
@@ -737,7 +946,8 @@ public sealed class FolderRepositoryBindingGateTests
         string? authoritativeTenantId = "tenant-a",
         string principalId = "user-a",
         string idempotencyKey = "idempotency-bind-a",
-        string? payloadTenantId = null)
+        string? payloadTenantId = null,
+        ProviderIdempotencyAdmission? idempotencyAdmission = null)
         => new(
             authoritativeTenantId,
             principalId,
@@ -756,7 +966,10 @@ public sealed class FolderRepositoryBindingGateTests
             IdempotencyKey: idempotencyKey,
             PayloadTenantId: payloadTenantId,
             ClientControlledTenantValues: new Dictionary<string, string?>(StringComparer.Ordinal),
-            ClientControlledPrincipalValues: new Dictionary<string, string?>(StringComparer.Ordinal));
+            ClientControlledPrincipalValues: new Dictionary<string, string?>(StringComparer.Ordinal),
+            IdempotencyAdmission: idempotencyAdmission ?? new ProviderIdempotencyAdmission(
+                ProviderIdempotencyDisposition.Execute,
+                BindingFingerprint()));
 
     private static string BindingFingerprint()
     {
@@ -1222,5 +1435,53 @@ public sealed class FolderRepositoryBindingGateTests
             CancellationToken cancellationToken = default)
             => Task.FromResult(ProviderCapabilityAuthorizationResult.Allowed(
                 new ProviderAuthorizationEvidenceSnapshot("authz-cap-fresh", now, "fresh")));
+    }
+
+    private sealed class CountingNoCallTargetResolver : IProviderRepositoryTargetResolver
+    {
+        public int Calls { get; private set; }
+
+        public ValueTask<ProviderRepositoryTargetResolutionResult> ResolveCreationAsync(
+            ProviderRepositoryCreationTargetResolutionRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            throw new InvalidOperationException("Target resolution must not be called on equivalent replay.");
+        }
+
+        public ValueTask<ProviderRepositoryTargetResolutionResult> ResolveBindingAsync(
+            ProviderRepositoryBindingTargetResolutionRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            throw new InvalidOperationException("Target resolution must not be called on equivalent replay.");
+        }
+    }
+
+    private sealed class CountingNoCallGitHubCredentialResolver : IGitHubCredentialResolver
+    {
+        public int Calls { get; private set; }
+
+        public ValueTask<GitHubCredentialResolutionResult> ResolveAsync(
+            GitHubCredentialResolutionRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            throw new InvalidOperationException("Credential resolution must not be called on equivalent replay.");
+        }
+    }
+
+    private sealed class CountingNoCallGitHubApiClientFactory : IGitHubApiClientFactory
+    {
+        public int Calls { get; private set; }
+
+        public ValueTask<IGitHubApiClient> CreateAsync(
+            GitHubApiClientRequest request,
+            GitHubCredentialLease credential,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            throw new InvalidOperationException("GitHub API client creation must not be called on equivalent replay.");
+        }
     }
 }
