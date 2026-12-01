@@ -13,8 +13,8 @@ public static class HexalithFoldersGeneratedArtifacts
 {
     public const string ContractSpineSha256 = "62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759";
     public const string GenerationConfigurationSha256 = "16973966e48c29f9bb046eda08be9b06bca5bc3e32ad407bff301041f4ddb2cd";
-    public const string GeneratedHelpersSha256 = "d159a8dc3e41852bb00dce4d690f00a4e8418a54b8f37d1f89fdd547106af491";
-    private const string GeneratedClientSha256 = "9470a4842087b670742819c249e1cd7ea7e722471043495ffe3ac3b7d819eeb6";
+    public const string GeneratedHelpersSha256 = "1797ed1fa523a85c977f8c4be33290cf090025ccb3024ee803336686846ee644";
+    private const string GeneratedClientSha256 = "66dc4b21f1901f5620c0bd10801ed6c499683c9f16e5060684807d22f1cc9852";
 
     // HelperSchemaVersion is a deterministic SHA-256 prefix of the canonical helper-signature
     // shape (schema names, parameter names in declared order, idempotency field paths per

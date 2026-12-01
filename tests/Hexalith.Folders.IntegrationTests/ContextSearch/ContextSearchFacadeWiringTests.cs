@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Client.Generated;
 using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
@@ -78,6 +80,98 @@ public sealed class ContextSearchFacadeWiringTests
             json.ShouldNotContain("totalCount", Case.Insensitive);
             AssertNoLeakageCorpusValue(json);
             document.RootElement.GetProperty("freshness").GetProperty("readConsistency").GetString().ShouldBe("eventually_consistent");
+        }
+        finally
+        {
+            await host.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SdkSearchWithOmittedLimitShouldUseDefaultWhileZeroOrNegativeFailsValidation()
+    {
+        const string folderId = "folder_01HZY7Z6N7J4Q2X8Y9V0FLD001";
+        const string workspaceId = "workspace_01HZY7Z6N7J4Q2X8Y9V0WKS001";
+        FakeFolderSearchSource source = new()
+        {
+            Hits =
+            [
+                new FolderSearchSourceHit("tenant-a", "org-a", folderId, workspaceId, "fv-a", 2.0),
+            ],
+            TotalCount = 1,
+        };
+        SeededBridgeReadModel bridge = new();
+        bridge.Add(Entry("tenant-a", folderId, workspaceId, "fv-a"));
+
+        TestHost host = await StartHostAsync(source, bridge, enableV2Seam: true).ConfigureAwait(true);
+        try
+        {
+            SeedTenant(host, "tenant-a", "user-a");
+            SeedContextSearchPermission(host, "tenant-a", "org-a", folderId, "user-a");
+            var sdk = new Hexalith.Folders.Client.Generated.Client(host.Client);
+
+            // Omitting Limit (null) must omit "limit" on the wire and succeed with the server default (500).
+            ContextIndexSearchResult omittedResult = await sdk.SearchFolderIndexedFilesAsync(
+                folderId,
+                workspaceId,
+                "corr-sdk-omitted-limit-0001",
+                "task-sdk-omitted-limit-0001",
+                ReadConsistencyClass.Eventually_consistent,
+                new ContextIndexSearchRequest
+                {
+                    RequestSchemaVersion = "v2",
+                    QueryFamily = ContextSearchQueryHandler.QueryFamily,
+                    QueryText = "needle",
+                },
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            omittedResult.Items.Count.ShouldBe(1);
+            omittedResult.Limits.ConfiguredLimit.ShouldBe(500);
+            source.Calls.ShouldBe(1);
+            source.LastRequest.ShouldNotBeNull().Limit.ShouldBe(500);
+
+            // Explicit positive limit is forwarded intact.
+            ContextIndexSearchResult explicitResult = await sdk.SearchFolderIndexedFilesAsync(
+                folderId,
+                workspaceId,
+                "corr-sdk-explicit-limit-0002",
+                "task-sdk-explicit-limit-0002",
+                ReadConsistencyClass.Eventually_consistent,
+                new ContextIndexSearchRequest
+                {
+                    RequestSchemaVersion = "v2",
+                    QueryFamily = ContextSearchQueryHandler.QueryFamily,
+                    QueryText = "needle",
+                    Limit = 10,
+                },
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            explicitResult.Limits.ConfiguredLimit.ShouldBe(10);
+            source.Calls.ShouldBe(2);
+            source.LastRequest.ShouldNotBeNull().Limit.ShouldBe(10);
+
+            // Explicit Limit = 0 and Limit = -1 must still be rejected by server minimum validation (HTTP 400).
+            foreach (int invalidLimit in new[] { 0, -1 })
+            {
+                HexalithFoldersApiException error = await Should.ThrowAsync<HexalithFoldersApiException>(async () =>
+                    await sdk.SearchFolderIndexedFilesAsync(
+                        folderId,
+                        workspaceId,
+                        $"corr-sdk-invalid-limit-000{(invalidLimit == 0 ? 3 : 4)}",
+                        $"task-sdk-invalid-limit-000{(invalidLimit == 0 ? 3 : 4)}",
+                        ReadConsistencyClass.Eventually_consistent,
+                        new ContextIndexSearchRequest
+                        {
+                            RequestSchemaVersion = "v2",
+                            QueryFamily = ContextSearchQueryHandler.QueryFamily,
+                            QueryText = "needle",
+                            Limit = invalidLimit,
+                        },
+                        TestContext.Current.CancellationToken).ConfigureAwait(true)).ConfigureAwait(true);
+                error.StatusCode.ShouldBe(400);
+            }
+
+            source.Calls.ShouldBe(2, "invalid limits must fail server validation before egress");
         }
         finally
         {
@@ -502,7 +596,10 @@ public sealed class ContextSearchFacadeWiringTests
             RevocationFreshnessEstablished: true,
             TaskScope: null));
 
-    private static async Task<TestHost> StartHostAsync(IFolderSearchSource source, ISemanticIndexingBridgeReadModel bridge)
+    private static async Task<TestHost> StartHostAsync(
+        IFolderSearchSource source,
+        ISemanticIndexingBridgeReadModel bridge,
+        bool enableV2Seam = false)
     {
         MutableTenantAndClaimContext context = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore tenantStore = new();
@@ -550,6 +647,26 @@ public sealed class ContextSearchFacadeWiringTests
         builder.Services.AddSingleton(bridge);
 
         WebApplication app = builder.Build();
+        if (enableV2Seam)
+        {
+            app.Use(async (http, next) =>
+            {
+                List<Claim> claims =
+                [
+                    new("eventstore:tenant", context.AuthoritativeTenantId ?? string.Empty),
+                    new("sub", context.PrincipalId ?? string.Empty),
+                    new(ClaimTypes.NameIdentifier, context.PrincipalId ?? string.Empty),
+                    new("eventstore:permission", ContextSearchQueryHandler.ActionToken),
+                ];
+                http.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "context-search-test"));
+                await next(http).ConfigureAwait(true);
+            });
+            app.UseAuthentication();
+            app.UsePd10V2CandidateCompatibilitySeam();
+            app.UseRouting();
+            app.UseAuthorization();
+        }
+
         app.MapFoldersServerEndpoints();
         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         hostUri = new Uri(app.Urls.First());
@@ -608,10 +725,13 @@ public sealed class ContextSearchFacadeWiringTests
 
         public int Calls => _calls;
 
+        public FolderSearchSourceRequest? LastRequest { get; private set; }
+
         public Task<FolderSearchSourceResult> SearchAsync(
             FolderSearchSourceRequest request,
             CancellationToken cancellationToken = default)
         {
+            LastRequest = request;
             Interlocked.Increment(ref _calls);
             return Task.FromResult(new FolderSearchSourceResult(
                 Status,

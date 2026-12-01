@@ -11925,7 +11925,7 @@ namespace Hexalith.Folders.Client.Generated
         /// C4 result bound; defaults to the maximum when omitted. TODO(reference-pending): docs/exit-criteria/c4-input-limits.md PM approval state is proposed.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("limit", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public int Limit { get; set; }
+        public int? Limit { get; set; }
 
         /// <summary>
         /// Opaque, non-secret pagination cursor returned by a prior call's `nextCursor`. Echo back to retrieve the next page. The server MUST treat the cursor as non-authoritative for tenant access, ACL, or sensitivity classification.

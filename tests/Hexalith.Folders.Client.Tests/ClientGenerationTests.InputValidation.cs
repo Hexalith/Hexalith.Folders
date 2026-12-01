@@ -260,6 +260,49 @@ public sealed partial class ClientGenerationTests
         });
     }
 
+    [Fact]
+    public void GeneratorFailsClosedWhenOptionalNumericRequestPropertyIsMissingFromClient()
+    {
+        WithInputValidationDirectory(temp =>
+        {
+            YamlMappingNode contract = LoadInputValidationContract();
+            YamlMappingNode schemas = RequiredMapping(RequiredMapping(contract, "components"), "schemas");
+            YamlMappingNode properties = RequiredMapping(RequiredMapping(schemas, "ContextIndexSearchRequest"), "properties");
+            properties.Add("missingOptionalNumeric", new YamlMappingNode { { "type", "integer" } });
+
+            ProcessResult result = RunInputValidationGenerator(temp, RepositoryRoot, SaveInputValidationContract(temp, contract));
+            result.ExitCode.ShouldNotBe(0);
+            RedactDiagnosticOutput(result.Output, temp)
+                .ShouldContain("Generated-client optional numeric request property 'ContextIndexSearchRequest.missingOptionalNumeric' matched 0 time(s); expected 1.");
+            AssertInputValidationOutputsUntouched(temp);
+        });
+    }
+
+    [Fact]
+    public void GeneratorPostProcessingIsIdempotentForOptionalNumericRequestProperties()
+    {
+        WithInputValidationDirectory(temp =>
+        {
+            string contractPath = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Contracts", "openapi", "hexalith.folders.v2.yaml");
+            ProcessResult first = RunInputValidationGenerator(temp, RepositoryRoot, contractPath);
+            first.ExitCode.ShouldBe(0, RedactDiagnosticOutput(first.Output, temp));
+
+            string client = Path.Combine(temp, "client.cs");
+            string output = Path.Combine(temp, "helpers.cs");
+            string afterFirstClient = File.ReadAllText(client);
+            string afterFirstHelpers = File.ReadAllText(output);
+
+            string configuration = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "nswag.json");
+            ProcessResult second = RunProcess("dotnet",
+                $"\"{InputValidationGenerator.Value}\" --repository-root \"{RepositoryRoot}\" --contract \"{contractPath}\" --configuration \"{configuration}\" --output \"{output}\" --client \"{client}\"",
+                temp, 120_000);
+            second.ExitCode.ShouldBe(0, RedactDiagnosticOutput(second.Output, temp));
+
+            File.ReadAllText(client).ShouldBe(afterFirstClient);
+            File.ReadAllText(output).ShouldBe(afterFirstHelpers);
+        });
+    }
+
     private static YamlMappingNode QueryParameter(string name) => new()
     {
         { "name", name },

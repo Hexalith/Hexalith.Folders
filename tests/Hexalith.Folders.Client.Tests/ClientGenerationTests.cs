@@ -668,6 +668,201 @@ Lock_not_owned=52
     }
 
     [Fact]
+    public void OptionalNumericRequestPropertiesAreNullableAndOmitNullOnSerialization()
+    {
+        typeof(ContextIndexSearchRequest).GetProperty(nameof(ContextIndexSearchRequest.Limit))
+            .ShouldNotBeNull()
+            .PropertyType.ShouldBe(typeof(int?));
+        typeof(FileMutationRequest).GetProperty(nameof(FileMutationRequest.ByteLength))
+            .ShouldNotBeNull()
+            .PropertyType.ShouldBe(typeof(int?));
+
+        // Required numeric request properties remain non-nullable value types.
+        typeof(FileSearchRequest).GetProperty(nameof(FileSearchRequest.Limit))
+            .ShouldNotBeNull()
+            .PropertyType.ShouldBe(typeof(int));
+        typeof(FileGlobRequest).GetProperty(nameof(FileGlobRequest.Limit))
+            .ShouldNotBeNull()
+            .PropertyType.ShouldBe(typeof(int));
+        typeof(FileRangeReadRequest).GetProperty(nameof(FileRangeReadRequest.StartOffset))
+            .ShouldNotBeNull()
+            .PropertyType.ShouldBe(typeof(long));
+        typeof(FileRangeReadRequest).GetProperty(nameof(FileRangeReadRequest.EndOffset))
+            .ShouldNotBeNull()
+            .PropertyType.ShouldBe(typeof(long));
+        typeof(LockWorkspaceRequest).GetProperty(nameof(LockWorkspaceRequest.RequestedLeaseSeconds))
+            .ShouldNotBeNull()
+            .PropertyType.ShouldBe(typeof(int));
+
+        // Spine-wide check: every non-required numeric property on any request schema DTO is nullable.
+        YamlMappingNode root = LoadInputValidationContract();
+        YamlMappingNode schemas = RequiredMapping(RequiredMapping(root, "components"), "schemas");
+        Assembly clientAssembly = typeof(ContextIndexSearchRequest).Assembly;
+        foreach (string schemaName in LoadOperations().Select(static op => op.RequestSchema).OfType<string>().Distinct(StringComparer.Ordinal))
+        {
+            Type? dtoType = clientAssembly.GetType("Hexalith.Folders.Client.Generated." + schemaName);
+            if (dtoType is null)
+            {
+                continue;
+            }
+
+            YamlMappingNode schema = RequiredMapping(schemas, schemaName);
+            HashSet<string> required = ReadStringSequence(schema, "required").ToHashSet(StringComparer.Ordinal);
+            if (!schema.Children.TryGetValue(new YamlScalarNode("properties"), out YamlNode? propertiesNode))
+            {
+                continue;
+            }
+
+            foreach ((YamlNode propKey, YamlNode propValue) in propertiesNode.ShouldBeMapping($"{schemaName}.properties").Children)
+            {
+                string wireName = propKey.ShouldBeScalar($"{schemaName} property").Value ?? string.Empty;
+                YamlMappingNode propSchema = propValue.ShouldBeMapping($"{schemaName}.{wireName}");
+                if (required.Contains(wireName)
+                    || !propSchema.Children.TryGetValue(new YamlScalarNode("type"), out YamlNode? typeNode)
+                    || typeNode is not YamlScalarNode typeScalar
+                    || typeScalar.Value is not ("integer" or "number"))
+                {
+                    continue;
+                }
+
+                PropertyInfo property = dtoType.GetProperty(ToPropertyName(wireName)).ShouldNotBeNull($"{schemaName}.{wireName}");
+                Nullable.GetUnderlyingType(property.PropertyType).ShouldNotBeNull($"{schemaName}.{wireName} must be nullable");
+            }
+        }
+
+        var omitted = new ContextIndexSearchRequest
+        {
+            RequestSchemaVersion = "v2",
+            QueryFamily = "semantic_reference_pending",
+            QueryText = "needle",
+        };
+        omitted.Limit.ShouldBeNull();
+        JObject omittedJson = JObject.Parse(JsonConvert.SerializeObject(omitted));
+        omittedJson.ContainsKey("limit").ShouldBeFalse("omitted optional Limit must not serialize limit:0 or limit:null");
+
+        var zero = new ContextIndexSearchRequest
+        {
+            RequestSchemaVersion = "v2",
+            QueryFamily = "semantic_reference_pending",
+            QueryText = "needle",
+            Limit = 0,
+        };
+        JObject zeroJson = JObject.Parse(JsonConvert.SerializeObject(zero));
+        zeroJson["limit"]!.Value<int>().ShouldBe(0);
+
+        var negative = new ContextIndexSearchRequest
+        {
+            RequestSchemaVersion = "v2",
+            QueryFamily = "semantic_reference_pending",
+            QueryText = "needle",
+            Limit = -1,
+        };
+        JObject negativeJson = JObject.Parse(JsonConvert.SerializeObject(negative));
+        negativeJson["limit"]!.Value<int>().ShouldBe(-1);
+
+        var explicitLimit = new ContextIndexSearchRequest
+        {
+            RequestSchemaVersion = "v2",
+            QueryFamily = "semantic_reference_pending",
+            QueryText = "needle",
+            Limit = 25,
+        };
+        JObject explicitJson = JObject.Parse(JsonConvert.SerializeObject(explicitLimit));
+        explicitJson["limit"]!.Value<int>().ShouldBe(25);
+
+        ContextIndexSearchRequest deserializedOmitted = JsonConvert.DeserializeObject<ContextIndexSearchRequest>(
+            """{"requestSchemaVersion":"v2","queryFamily":"semantic_reference_pending","queryText":"needle"}""")
+            .ShouldNotBeNull();
+        deserializedOmitted.Limit.ShouldBeNull();
+
+        ContextIndexSearchRequest deserializedZero = JsonConvert.DeserializeObject<ContextIndexSearchRequest>(
+            """{"requestSchemaVersion":"v2","queryFamily":"semantic_reference_pending","queryText":"needle","limit":0}""")
+            .ShouldNotBeNull();
+        deserializedZero.Limit.ShouldBe(0);
+
+        ContextIndexSearchRequest deserializedExplicit = JsonConvert.DeserializeObject<ContextIndexSearchRequest>(
+            """{"requestSchemaVersion":"v2","queryFamily":"semantic_reference_pending","queryText":"needle","limit":25}""")
+            .ShouldNotBeNull();
+        deserializedExplicit.Limit.ShouldBe(25);
+
+        Should.Throw<JsonSerializationException>(() => JsonConvert.DeserializeObject<ContextIndexSearchRequest>(
+            """{"requestSchemaVersion":"v2","queryFamily":"semantic_reference_pending","queryText":"needle","limit":null}"""));
+    }
+
+    [Fact]
+    public async Task SearchFolderIndexedFilesClientOmitsNullLimitAndSendsExplicitZero()
+    {
+        const string validResponseJson = """
+            {
+              "items": [],
+              "limits": {
+                "queryFamily": "semantic_reference_pending",
+                "configuredLimit": 500,
+                "actualCount": 0,
+                "actualBytes": 128,
+                "elapsedMilliseconds": 1,
+                "isTruncated": false,
+                "truncatedReason": "not_truncated"
+              },
+              "freshness": {
+                "readConsistency": "eventually_consistent",
+                "observedAt": "2026-06-24T11:00:00Z"
+              }
+            }
+            """;
+
+        string? capturedOmittedBody;
+        using (StaticResponseHandler handler = new(HttpStatusCode.OK, validResponseJson))
+        using (HttpClient httpClient = new(handler) { BaseAddress = new Uri("https://folders.test/") })
+        {
+            var sdk = new Hexalith.Folders.Client.Generated.Client(httpClient);
+            ContextIndexSearchResult result = await sdk.SearchFolderIndexedFilesAsync(
+                "folder_01HZY7Z6N7J4Q2X8Y9V0FLD001",
+                "workspace_01HZY7Z6N7J4Q2X8Y9V0WKS001",
+                "correlation_01HZY7Z6N7J4Q2X8Y9V0COR001",
+                "task_01HZY7Z6N7J4Q2X8Y9V0TSK001",
+                ReadConsistencyClass.Eventually_consistent,
+                new ContextIndexSearchRequest
+                {
+                    RequestSchemaVersion = "v2",
+                    QueryFamily = "semantic_reference_pending",
+                    QueryText = "needle",
+                },
+                TestContext.Current.CancellationToken);
+            result.Limits.ConfiguredLimit.ShouldBe(500);
+            capturedOmittedBody = handler.RequestBody;
+        }
+
+        JObject omittedWire = JObject.Parse(capturedOmittedBody.ShouldNotBeNull());
+        omittedWire.ContainsKey("limit").ShouldBeFalse();
+
+        string? capturedZeroBody;
+        using (StaticResponseHandler handler = new(HttpStatusCode.OK, validResponseJson))
+        using (HttpClient httpClient = new(handler) { BaseAddress = new Uri("https://folders.test/") })
+        {
+            var sdk = new Hexalith.Folders.Client.Generated.Client(httpClient);
+            _ = await sdk.SearchFolderIndexedFilesAsync(
+                "folder_01HZY7Z6N7J4Q2X8Y9V0FLD001",
+                "workspace_01HZY7Z6N7J4Q2X8Y9V0WKS001",
+                "correlation_01HZY7Z6N7J4Q2X8Y9V0COR002",
+                "task_01HZY7Z6N7J4Q2X8Y9V0TSK001",
+                ReadConsistencyClass.Eventually_consistent,
+                new ContextIndexSearchRequest
+                {
+                    RequestSchemaVersion = "v2",
+                    QueryFamily = "semantic_reference_pending",
+                    QueryText = "needle",
+                    Limit = 0,
+                },
+                TestContext.Current.CancellationToken);
+            capturedZeroBody = handler.RequestBody;
+        }
+
+        JObject zeroWire = JObject.Parse(capturedZeroBody.ShouldNotBeNull());
+        zeroWire["limit"]!.Value<int>().ShouldBe(0);
+    }
+
+    [Fact]
     public void CanonicalHasherFailsClosedForMalformedMetadata()
     {
         Should.Throw<InvalidOperationException>(() => HexalithIdempotencyHasher.Compute("Test", [
@@ -2164,14 +2359,19 @@ Lock_not_owned=52
     {
         public HttpRequestMessage? Request { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public string? RequestBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Request = request;
-            return Task.FromResult(new HttpResponseMessage(statusCode)
+            RequestBody = request.Content is null
+                ? null
+                : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return new HttpResponseMessage(statusCode)
             {
                 Content = new StringContent(json, Encoding.UTF8, "application/json"),
                 RequestMessage = request,
-            });
+            };
         }
     }
 }

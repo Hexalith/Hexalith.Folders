@@ -111,6 +111,7 @@ internal static class GeneratedClientPostProcessor
         source = RequireClosedProblemFields(source);
         source = RequireClosedSuccessFields(source, contractPath);
         source = RestoreOperationUnavailableEnumUnions(source, contractPath);
+        source = MakeOptionalNumericRequestPropertiesNullable(source, contractPath);
 
         return source;
     }
@@ -374,6 +375,211 @@ internal static class GeneratedClientPostProcessor
         }
 
         return names;
+    }
+
+    private static string MakeOptionalNumericRequestPropertiesNullable(string source, string contractPath)
+    {
+        YamlMappingNode root = LoadYaml(contractPath);
+        YamlMappingNode components = RequiredMapping(root, "components");
+        YamlMappingNode schemas = RequiredMapping(components, "schemas");
+        HashSet<string> requestSchemas = CollectRequestSchemas(root, components, schemas);
+
+        foreach (string typeName in requestSchemas.Order(StringComparer.Ordinal))
+        {
+            if (!schemas.Children.TryGetValue(new YamlScalarNode(typeName), out YamlNode? schemaNode)
+                || FindClassDeclaration(source, typeName) < 0)
+            {
+                continue;
+            }
+
+            YamlMappingNode schema = schemaNode.ShouldBeMapping($"schema {typeName}");
+            HashSet<string> required = ReadStringSequence(schema, "required").ToHashSet(StringComparer.Ordinal);
+            Dictionary<string, YamlMappingNode> ownProperties = new(StringComparer.Ordinal);
+
+            if (schema.Children.TryGetValue(new YamlScalarNode("properties"), out YamlNode? propertiesNode))
+            {
+                foreach ((YamlNode propertyNameNode, YamlNode propertySchemaNode) in propertiesNode.ShouldBeMapping($"{typeName}.properties").Children)
+                {
+                    string propertyName = propertyNameNode.ShouldBeScalar($"{typeName} property name").Value ?? string.Empty;
+                    ownProperties[propertyName] = propertySchemaNode.ShouldBeMapping($"{typeName}.{propertyName}");
+                }
+            }
+
+            if (schema.Children.TryGetValue(new YamlScalarNode("allOf"), out YamlNode? allOfNode))
+            {
+                foreach (YamlNode branchNode in allOfNode.ShouldBeSequence($"{typeName}.allOf"))
+                {
+                    if (branchNode is not YamlMappingNode branch)
+                    {
+                        continue;
+                    }
+
+                    required.UnionWith(ReadStringSequence(branch, "required"));
+                    if (!branch.Children.ContainsKey(new YamlScalarNode("$ref"))
+                        && branch.Children.TryGetValue(new YamlScalarNode("properties"), out YamlNode? branchPropertiesNode))
+                    {
+                        foreach ((YamlNode propertyNameNode, YamlNode propertySchemaNode) in branchPropertiesNode.ShouldBeMapping($"{typeName}.allOf.properties").Children)
+                        {
+                            string propertyName = propertyNameNode.ShouldBeScalar($"{typeName} property name").Value ?? string.Empty;
+                            ownProperties[propertyName] = propertySchemaNode.ShouldBeMapping($"{typeName}.{propertyName}");
+                        }
+                    }
+                }
+            }
+
+            foreach ((string wireName, YamlMappingNode propertySchema) in ownProperties.OrderBy(static entry => entry.Key, StringComparer.Ordinal))
+            {
+                if (required.Contains(wireName))
+                {
+                    continue;
+                }
+
+                if (!IsNonEnumNumericSchema(propertySchema, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance)))
+                {
+                    continue;
+                }
+
+                source = MakeNumericPropertyNullable(source, typeName, wireName);
+            }
+        }
+
+        return source;
+    }
+
+    private static HashSet<string> CollectRequestSchemas(
+        YamlMappingNode root,
+        YamlMappingNode components,
+        YamlMappingNode schemas)
+    {
+        HashSet<string> names = new(StringComparer.Ordinal);
+        foreach (YamlNode pathItemNode in RequiredMapping(root, "paths").Children.Values)
+        {
+            foreach ((YamlNode methodNode, YamlNode operationNode) in pathItemNode.ShouldBeMapping("path item").Children)
+            {
+                string method = methodNode.ShouldBeScalar("method").Value ?? string.Empty;
+                if (method is not ("get" or "post" or "put" or "patch" or "delete")
+                    || operationNode is not YamlMappingNode operation
+                    || !operation.Children.TryGetValue(new YamlScalarNode("requestBody"), out YamlNode? requestBodyNode))
+                {
+                    continue;
+                }
+
+                YamlMappingNode requestBody = requestBodyNode.ShouldBeMapping("requestBody");
+                if (requestBody.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? requestBodyReference))
+                {
+                    string reference = requestBodyReference.ShouldBeScalar("requestBody $ref").Value ?? string.Empty;
+                    const string prefix = "#/components/requestBodies/";
+                    requestBody = RequiredMapping(components, "requestBodies").Children[
+                        new YamlScalarNode(reference[prefix.Length..])].ShouldBeMapping("referenced requestBody");
+                }
+
+                CollectSchemaReferences(requestBody, schemas, names);
+            }
+        }
+
+        return names;
+    }
+
+    private static bool IsNonEnumNumericSchema(
+        YamlMappingNode propertySchema,
+        YamlMappingNode schemas,
+        HashSet<YamlMappingNode> visiting)
+    {
+        if (!visiting.Add(propertySchema))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (propertySchema.Children.ContainsKey(new YamlScalarNode("enum")))
+            {
+                return false;
+            }
+
+            if (propertySchema.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? referenceNode))
+            {
+                string reference = referenceNode.ShouldBeScalar("$ref").Value ?? string.Empty;
+                const string prefix = "#/components/schemas/";
+                if (reference.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    string targetName = reference[prefix.Length..];
+                    if (schemas.Children.TryGetValue(new YamlScalarNode(targetName), out YamlNode? targetNode)
+                        && targetNode is YamlMappingNode targetMapping)
+                    {
+                        return IsNonEnumNumericSchema(targetMapping, schemas, visiting);
+                    }
+                }
+            }
+
+            if (propertySchema.Children.TryGetValue(new YamlScalarNode("type"), out YamlNode? typeNode))
+            {
+                if (typeNode is YamlScalarNode scalar)
+                {
+                    return scalar.Value is "integer" or "number";
+                }
+
+                if (typeNode is YamlSequenceNode sequence)
+                {
+                    return sequence.Children.Any(static item => item is YamlScalarNode s && s.Value is "integer" or "number");
+                }
+            }
+
+            if (propertySchema.Children.TryGetValue(new YamlScalarNode("allOf"), out YamlNode? allOfNode)
+                && allOfNode is YamlSequenceNode allOfSequence)
+            {
+                return allOfSequence.Children
+                    .OfType<YamlMappingNode>()
+                    .Any(branch => IsNonEnumNumericSchema(branch, schemas, visiting));
+            }
+
+            return false;
+        }
+        finally
+        {
+            visiting.Remove(propertySchema);
+        }
+    }
+
+    private static string MakeNumericPropertyNullable(string source, string typeName, string wireName)
+    {
+        int start = FindClassDeclaration(source, typeName);
+        int end = start < 0 ? -1 : source.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+        if (start < 0 || end < 0)
+        {
+            throw new InvalidOperationException(
+                $"Generated-client request type '{typeName}' was not found for optional numeric nullability.");
+        }
+
+        string block = source[start..end];
+        Regex propertyPattern = new(
+            $@"(\[Newtonsoft\.Json\.JsonProperty\(""{Regex.Escape(wireName)}"",\s*)(?<args>[^\]]*)(\)\]\n(?:\s*\[[^\n]+\]\n)*\s*public\s+)(?<type>int|long|double|float|decimal|short|byte|sbyte|uint|ulong|ushort)(?<nullable>\??)(\s+[A-Za-z0-9_]+\s*\{{\s*get;\s*set;\s*\}})",
+            RegexOptions.CultureInvariant);
+        MatchCollection matches = propertyPattern.Matches(block);
+        if (matches.Count != 1)
+        {
+            throw new InvalidOperationException(
+                $"Generated-client optional numeric request property '{typeName}.{wireName}' matched {matches.Count} time(s); expected 1.");
+        }
+
+        Match match = matches[0];
+        string args = match.Groups["args"].Value;
+        if (args.Contains("Required = Newtonsoft.Json.Required.Always", StringComparison.Ordinal))
+        {
+            args = args.Replace(
+                "Required = Newtonsoft.Json.Required.Always",
+                "Required = Newtonsoft.Json.Required.DisallowNull",
+                StringComparison.Ordinal);
+        }
+
+        if (!args.Contains("NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore", StringComparison.Ordinal))
+        {
+            args += ", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore";
+        }
+
+        string replacement = $"{match.Groups[1].Value}{args}{match.Groups[2].Value}{match.Groups["type"].Value}?{match.Groups[3].Value}";
+        string updatedBlock = block[..match.Index] + replacement + block[(match.Index + match.Length)..];
+        return source[..start] + updatedBlock + source[end..];
     }
 
     private static void CollectSchemaReferences(
