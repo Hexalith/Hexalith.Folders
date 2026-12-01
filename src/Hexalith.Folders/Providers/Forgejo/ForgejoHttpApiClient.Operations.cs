@@ -77,7 +77,8 @@ internal sealed partial class ForgejoHttpApiClient
                 request,
                 deadline.Token,
                 nativePermit).ConfigureAwait(false);
-            return result.FailureCondition == ForgejoApiFailureCondition.CancellationBeforeDispatch
+            return result.FailureCondition is ForgejoApiFailureCondition.CancellationBeforeDispatch
+                    or ForgejoApiFailureCondition.ObservationCancelled
                 && !cancellationToken.IsCancellationRequested
                 && deadline.IsCancellationRequested
                     ? ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.OperationTimedOut)
@@ -173,7 +174,8 @@ internal sealed partial class ForgejoHttpApiClient
                     nativePermit).ConfigureAwait(false);
             mutationDispatched = result.MutationDispatched;
             if (!result.IsSuccess
-                && result.FailureCondition == ForgejoApiFailureCondition.CancellationBeforeDispatch
+                && result.FailureCondition is ForgejoApiFailureCondition.CancellationBeforeDispatch
+                    or ForgejoApiFailureCondition.ObservationCancelled
                 && !cancellationToken.IsCancellationRequested
                 && deadline.IsCancellationRequested)
             {

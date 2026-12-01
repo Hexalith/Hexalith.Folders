@@ -838,6 +838,55 @@ public sealed class ForgejoHttpApiClientTests
         handler.Requests.Count.ShouldBe(2);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdvertisementBodyCancellationReturnsObservationCancelledWithoutDispatch(bool commit)
+    {
+        ProviderGitOperationResolvedTarget target = OperationStatusRequest().Target;
+        using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        HttpResponseMessage advertisement = new(HttpStatusCode.OK)
+        {
+            Content = new ForgejoThrowingHttpContent(
+                new OperationCanceledException("private advertisement read cancellation", cancellation.Token)),
+        };
+        advertisement.Content.Headers.ContentType = new MediaTypeHeaderValue(
+            "application/x-git-upload-pack-advertisement");
+        RecordingHttpMessageHandler handler = new(
+            JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""),
+            (Func<HttpResponseMessage>)(() =>
+            {
+                cancellation.Cancel();
+                return advertisement;
+            }));
+        ForgejoHttpApiClient client = CreateOperationClient(handler);
+
+        if (commit)
+        {
+            ForgejoCommitResult result = await client.CommitAsync(
+                CommitOperationRequest(target),
+                cancellation.Token).ConfigureAwait(true);
+
+            result.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ObservationCancelled);
+            result.FailureCondition.ShouldNotBe(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+            result.MutationDispatched.ShouldBeFalse();
+            JsonSerializer.Serialize(result).ShouldNotContain("private", Case.Sensitive);
+        }
+        else
+        {
+            ForgejoFileMutationResult result = await client.StageFileChangesAsync(
+                FileMutationRequest(target),
+                cancellation.Token).ConfigureAwait(true);
+
+            result.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ObservationCancelled);
+            result.FailureCondition.ShouldNotBe(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+            JsonSerializer.Serialize(result).ShouldNotContain("private", Case.Sensitive);
+        }
+
+        handler.Requests.Count.ShouldBe(2);
+    }
+
     [Fact]
     public async Task CommitReceiveAdvertisementRateLimitPreservesBoundedRetryAfter()
     {

@@ -27,7 +27,7 @@ internal sealed class ForgejoNativeOperationState(
 
         if (cancellationToken.IsCancellationRequested)
         {
-            return Fail(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+            return Fail(ForgejoApiFailureCondition.ObservationCancelled);
         }
 
         if (_elapsed.Elapsed >= deadline)

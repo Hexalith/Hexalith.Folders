@@ -45,6 +45,7 @@ public sealed partial class ForgejoProvider
         "forgejo_malformed_response",
         "missing_forgejo_credential_mode",
         "ambiguous_forgejo_credential_mode",
+        "forgejo_observation_cancelled",
         "forgejo_operation_cancelled_before_dispatch",
         "forgejo_operation_outcome_store_unavailable",
         "forgejo_operation_pending",
@@ -108,7 +109,7 @@ public sealed partial class ForgejoProvider
         ArgumentNullException.ThrowIfNull(request);
         if (cancellationToken.IsCancellationRequested)
         {
-            return FileMutationFailure(request, ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch");
+            return FileMutationFailure(request, ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch");
         }
 
         if (!TrySnapshotDeclaredRequest(request, out ProviderFileMutationRequest requestSnapshot))
@@ -265,7 +266,7 @@ public sealed partial class ForgejoProvider
         ArgumentNullException.ThrowIfNull(request);
         if (cancellationToken.IsCancellationRequested)
         {
-            return CommitFailure(request, ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch");
+            return CommitFailure(request, ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch");
         }
 
         (ProviderFailureCategory Category, string ReasonCode)? boundaryFailure = ValidateOperationBoundary(request);
@@ -460,7 +461,7 @@ public sealed partial class ForgejoProvider
         ArgumentNullException.ThrowIfNull(request);
         if (cancellationToken.IsCancellationRequested)
         {
-            return StatusFailure(request, ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch");
+            return StatusFailure(request, ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch");
         }
 
         (ProviderFailureCategory Category, string ReasonCode)? boundaryFailure = ValidateOperationBoundary(request);
@@ -536,7 +537,8 @@ public sealed partial class ForgejoProvider
                     or ProviderFailureCategory.ProviderRateLimited
                     or ProviderFailureCategory.ProviderTransientFailure
                 || result.FailureCondition is ForgejoApiFailureCondition.MalformedResponse
-                    or ForgejoApiFailureCondition.ResponseLimitExceeded))
+                    or ForgejoApiFailureCondition.ResponseLimitExceeded
+                    or ForgejoApiFailureCondition.ObservationCancelled))
             {
                 return StatusFailure(request, ProviderFailureCategory.ReconciliationRequired, "forgejo_reconciliation_checks_exhausted");
             }
@@ -1362,7 +1364,7 @@ public sealed partial class ForgejoProvider
         }
         catch (OperationCanceledException)
         {
-            return (null, null, ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch", null);
+            return (null, null, ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch", null);
         }
         catch (Exception)
         {
@@ -1404,7 +1406,7 @@ public sealed partial class ForgejoProvider
         }
         catch (OperationCanceledException)
         {
-            return (credential, null, ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch", null);
+            return (credential, null, ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch", null);
         }
         catch (Exception)
         {
@@ -2171,7 +2173,8 @@ public sealed partial class ForgejoProvider
         => category switch
         {
             ProviderFailureCategory.ProviderValidationFailed => "forgejo_validation_failed",
-            ProviderFailureCategory.ProviderTransientFailure => "forgejo_operation_cancelled_before_dispatch",
+            ProviderFailureCategory.ProviderTransientFailure => "forgejo_operation_timed_out",
+            ProviderFailureCategory.ProviderFailureKnown => "forgejo_malformed_response",
             ProviderFailureCategory.ProviderConflict => "forgejo_ref_head_conflict",
             ProviderFailureCategory.ProviderAuthenticationRequired => "forgejo_authentication_required",
             ProviderFailureCategory.ProviderPermissionInsufficient => "forgejo_permission_insufficient",

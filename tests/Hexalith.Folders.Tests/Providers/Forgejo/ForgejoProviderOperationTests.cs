@@ -560,7 +560,8 @@ public sealed class ForgejoProviderOperationTests
     }
 
     [Theory]
-    [InlineData("CancellationBeforeDispatch", ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch", true)]
+    [InlineData("CancellationBeforeDispatch", ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch", false)]
+    [InlineData("ObservationCancelled", ProviderFailureCategory.ProviderFailureKnown, "forgejo_observation_cancelled", false)]
     [InlineData("ReservationInvalidated", ProviderFailureCategory.ProviderConflict, "forgejo_operation_reservation_invalidated", false)]
     public async Task CommitNoDispatchConditionsFinalizeWithoutTerminalKnownFailure(
         string conditionName,
@@ -572,9 +573,10 @@ public sealed class ForgejoProviderOperationTests
         OperationSourceResolver source = new();
         RecordingForgejoOperationClient client = new()
         {
-            CommitResult = condition == ForgejoApiFailureCondition.CancellationBeforeDispatch
-                ? ForgejoCommitResult.Failure(condition)
-                : ForgejoCommitResult.Success(OperationSourceResolver.CommitSha),
+            CommitResult = condition is ForgejoApiFailureCondition.CancellationBeforeDispatch
+                or ForgejoApiFailureCondition.ObservationCancelled
+                    ? ForgejoCommitResult.Failure(condition)
+                    : ForgejoCommitResult.Success(OperationSourceResolver.CommitSha),
         };
         RecordingProviderOperationOutcomeStore store = RecordingProviderOperationOutcomeStore.Acquired(
             validationResult: condition != ForgejoApiFailureCondition.ReservationInvalidated);
@@ -616,7 +618,7 @@ public sealed class ForgejoProviderOperationTests
     }
 
     [Theory]
-    [InlineData(true, ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch")]
+    [InlineData(true, ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch")]
     [InlineData(false, ProviderFailureCategory.ProviderUnavailable, "forgejo_server_unavailable")]
     public async Task ReservationRevalidationCancellationAndStoreFailureNeverBecomeInvalidation(
         bool cancelled,
@@ -759,13 +761,58 @@ public sealed class ForgejoProviderOperationTests
             CommitRequest(source.CommitSource),
             TestContext.Current.CancellationToken);
 
-        result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderTransientFailure);
+        result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderFailureKnown);
         result.ReasonCode.ShouldBe("forgejo_operation_cancelled_before_dispatch");
-        result.Retryable.ShouldBeTrue();
+        result.Retryable.ShouldBeFalse();
         result.OpaqueOperationReference.ShouldBe(OperationReference);
         store.FinalizeCalls.ShouldBe(1);
         store.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
         client.CommitCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task StageAndCommitCallerCancellationMapToNonRetryableKnownFailureAndKeepTimeoutTransient()
+    {
+        ForgejoFailureMapper.KnownFailureMappings["cancellation_before_dispatch"]
+            .ShouldBe(ProviderFailureCategory.ProviderFailureKnown.ToCategoryCode());
+        ForgejoFailureMapper.KnownFailureMappings["observation_cancelled"]
+            .ShouldBe(ProviderFailureCategory.ProviderFailureKnown.ToCategoryCode());
+        ForgejoFailureMapper.KnownFailureMappings["operation_timed_out"]
+            .ShouldBe(ProviderFailureCategory.ProviderTransientFailure.ToCategoryCode());
+
+        ForgejoFailureMapper.ToProviderOperationFailure(ForgejoApiFailureCondition.CancellationBeforeDispatch)
+            .ShouldBe((ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch"));
+        ForgejoFailureMapper.ToProviderOperationFailure(ForgejoApiFailureCondition.ObservationCancelled)
+            .ShouldBe((ProviderFailureCategory.ProviderFailureKnown, "forgejo_observation_cancelled"));
+        ForgejoFailureMapper.ToProviderOperationFailure(ForgejoApiFailureCondition.OperationTimedOut)
+            .ShouldBe((ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_timed_out"));
+        ForgejoFailureMapper.ToProviderNoDispatchFailure(ForgejoApiFailureCondition.CancellationDuringMutation)
+            .ShouldBe((ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch"));
+
+        OperationSourceResolver source = new();
+        RecordingForgejoOperationClient cancelledStageClient = new()
+        {
+            StageResult = ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.ObservationCancelled),
+        };
+        RecordingProviderOperationOutcomeStore stageStore = RecordingProviderOperationOutcomeStore.Acquired();
+        ProviderFileMutationResult stageResult = await Provider(source, cancelledStageClient, stageStore)
+            .StageFileChangesAsync(FileMutationRequest(source.FileMutationSource), TestContext.Current.CancellationToken);
+        stageResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderFailureKnown);
+        stageResult.ReasonCode.ShouldBe("forgejo_observation_cancelled");
+        stageResult.Retryable.ShouldBeFalse();
+        stageStore.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+
+        RecordingForgejoOperationClient timedOutCommitClient = new()
+        {
+            CommitResult = ForgejoCommitResult.Failure(ForgejoApiFailureCondition.OperationTimedOut),
+        };
+        RecordingProviderOperationOutcomeStore commitStore = RecordingProviderOperationOutcomeStore.Acquired();
+        ProviderCommitResult commitTimeout = await Provider(source, timedOutCommitClient, commitStore)
+            .CommitAsync(CommitRequest(source.CommitSource), TestContext.Current.CancellationToken);
+        commitTimeout.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderTransientFailure);
+        commitTimeout.ReasonCode.ShouldBe("forgejo_operation_timed_out");
+        commitTimeout.Retryable.ShouldBeTrue();
+        commitStore.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
     }
 
     [Fact]

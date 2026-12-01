@@ -10,9 +10,9 @@ internal static class ForgejoFailureMapper
             ["success"] = ProviderFailureCategory.None.ToCategoryCode(),
             ["existing_equivalent"] = ProviderFailureCategory.None.ToCategoryCode(),
             ["validation"] = ProviderFailureCategory.ProviderValidationFailed.ToCategoryCode(),
-            ["cancellation_before_dispatch"] = ProviderFailureCategory.ProviderTransientFailure.ToCategoryCode(),
+            ["cancellation_before_dispatch"] = ProviderFailureCategory.ProviderFailureKnown.ToCategoryCode(),
             ["reservation_invalidated"] = ProviderFailureCategory.ProviderConflict.ToCategoryCode(),
-            ["observation_cancelled"] = ProviderFailureCategory.ProviderUnavailable.ToCategoryCode(),
+            ["observation_cancelled"] = ProviderFailureCategory.ProviderFailureKnown.ToCategoryCode(),
             ["authentication"] = ProviderFailureCategory.ProviderAuthenticationRequired.ToCategoryCode(),
             ["permission"] = ProviderFailureCategory.ProviderPermissionInsufficient.ToCategoryCode(),
             ["contents_permission"] = ProviderFailureCategory.ProviderPermissionInsufficient.ToCategoryCode(),
@@ -56,9 +56,9 @@ internal static class ForgejoFailureMapper
         => condition switch
         {
             ForgejoApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "forgejo_validation_failed"),
-            ForgejoApiFailureCondition.CancellationBeforeDispatch => (ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch"),
+            ForgejoApiFailureCondition.CancellationBeforeDispatch => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch"),
             ForgejoApiFailureCondition.ReservationInvalidated => (ProviderFailureCategory.ProviderConflict, "forgejo_operation_reservation_invalidated"),
-            ForgejoApiFailureCondition.ObservationCancelled => (ProviderFailureCategory.ProviderUnavailable, "forgejo_status_evidence_unavailable"),
+            ForgejoApiFailureCondition.ObservationCancelled => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_observation_cancelled"),
             ForgejoApiFailureCondition.AuthenticationRequired => (ProviderFailureCategory.ProviderAuthenticationRequired, "forgejo_authentication_required"),
             ForgejoApiFailureCondition.PermissionInsufficient or ForgejoApiFailureCondition.ContentsPermissionInsufficient
                 => (ProviderFailureCategory.ProviderPermissionInsufficient, "forgejo_permission_insufficient"),
@@ -124,7 +124,7 @@ internal static class ForgejoFailureMapper
             ForgejoApiFailureCondition.TimeoutDuringMutation
                 => (ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_timed_out"),
             ForgejoApiFailureCondition.CancellationDuringMutation
-                => (ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_cancelled_before_dispatch"),
+                => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch"),
             _ => (ProviderFailureCategory.ProviderUnavailable, "forgejo_server_unavailable"),
         };
     }

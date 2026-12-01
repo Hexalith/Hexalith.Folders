@@ -51,6 +51,11 @@ internal sealed class ForgejoSmartHttpGitTransport(
         CancellationToken cancellationToken,
         ForgejoNativeOperationPermit? nativePermit = null)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+        }
+
         try
         {
             (ForgejoApiFailureCondition? Failure, TimeSpan? RetryAfter) advertisement =
@@ -58,12 +63,18 @@ internal sealed class ForgejoSmartHttpGitTransport(
                     request.Target,
                     "git-upload-pack",
                     requireReportStatus: false,
+                    advertisementReadPreviously: false,
                     cancellationToken).ConfigureAwait(false);
             if (advertisement.Failure is not null)
             {
                 return ForgejoFileMutationResult.Failure(
                     advertisement.Failure.Value,
                     advertisement.RetryAfter);
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.ObservationCancelled);
             }
 
             Task<ForgejoFileMutationResult> nativeTask = StartNativeTask(
@@ -77,7 +88,10 @@ internal sealed class ForgejoSmartHttpGitTransport(
         }
         catch (OperationCanceledException)
         {
-            return ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+            return ForgejoFileMutationResult.Failure(
+                cancellationToken.IsCancellationRequested
+                    ? ForgejoApiFailureCondition.ObservationCancelled
+                    : ForgejoApiFailureCondition.OperationTimedOut);
         }
         catch (DllNotFoundException)
         {
@@ -101,6 +115,11 @@ internal sealed class ForgejoSmartHttpGitTransport(
         CancellationToken cancellationToken,
         ForgejoNativeOperationPermit? nativePermit = null)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ForgejoCommitResult.Failure(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+        }
+
         ForgejoCommitDispatchState dispatchState = new();
         try
         {
@@ -109,6 +128,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
                     request.Target,
                     "git-upload-pack",
                     requireReportStatus: false,
+                    advertisementReadPreviously: false,
                     cancellationToken).ConfigureAwait(false);
             if (uploadAdvertisement.Failure is not null)
             {
@@ -122,12 +142,18 @@ internal sealed class ForgejoSmartHttpGitTransport(
                     request.Target,
                     "git-receive-pack",
                     requireReportStatus: true,
+                    advertisementReadPreviously: true,
                     cancellationToken).ConfigureAwait(false);
             if (receiveAdvertisement.Failure is not null)
             {
                 return ForgejoCommitResult.Failure(
                     receiveAdvertisement.Failure.Value,
                     receiveAdvertisement.RetryAfter);
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return ForgejoCommitResult.Failure(ForgejoApiFailureCondition.ObservationCancelled);
             }
 
             Task<ForgejoCommitResult> nativeTask = StartNativeTask(
@@ -145,7 +171,9 @@ internal sealed class ForgejoSmartHttpGitTransport(
         {
             return InterruptedCommitResult(
                 dispatchState,
-                ForgejoApiFailureCondition.CancellationBeforeDispatch);
+                cancellationToken.IsCancellationRequested
+                    ? ForgejoApiFailureCondition.ObservationCancelled
+                    : ForgejoApiFailureCondition.OperationTimedOut);
         }
         catch (DllNotFoundException)
         {
@@ -225,8 +253,15 @@ internal sealed class ForgejoSmartHttpGitTransport(
                 state?.FailureCondition is { } stateFailure and not ForgejoApiFailureCondition.None
                     ? stateFailure
                     : cancellationToken.IsCancellationRequested
-                        ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                        ? ForgejoApiFailureCondition.ObservationCancelled
                         : ForgejoApiFailureCondition.OperationTimedOut);
+        }
+        catch (OperationCanceledException)
+        {
+            result = ForgejoFileMutationResult.Failure(
+                cancellationToken.IsCancellationRequested
+                    ? ForgejoApiFailureCondition.ObservationCancelled
+                    : ForgejoApiFailureCondition.OperationTimedOut);
         }
         catch (NonFastForwardException)
         {
@@ -481,6 +516,14 @@ internal sealed class ForgejoSmartHttpGitTransport(
                 observedCommitSha: createdCommitSha,
                 mutationDispatched: dispatchState.MutationDispatched);
         }
+        catch (OperationCanceledException)
+        {
+            return InterruptedCommitResult(
+                dispatchState,
+                cancellationToken.IsCancellationRequested
+                    ? ForgejoApiFailureCondition.ObservationCancelled
+                    : ForgejoApiFailureCondition.OperationTimedOut);
+        }
         catch (UserCancelledException)
         {
             return ForgejoCommitResult.Failure(
@@ -493,7 +536,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
                             : state.FailureCondition != ForgejoApiFailureCondition.None
                                 ? state.FailureCondition
                                 : cancellationToken.IsCancellationRequested
-                                    ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                                    ? ForgejoApiFailureCondition.ObservationCancelled
                                     : ForgejoApiFailureCondition.OperationTimedOut,
                 observedCommitSha: createdCommitSha,
                 mutationDispatched: dispatchState.MutationDispatched);
@@ -555,10 +598,19 @@ internal sealed class ForgejoSmartHttpGitTransport(
         ProviderGitOperationResolvedTarget target,
         string service,
         bool requireReportStatus,
+        bool advertisementReadPreviously,
         CancellationToken cancellationToken)
     {
+        bool advertisementObserved = advertisementReadPreviously;
         try
         {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return (advertisementObserved
+                    ? ForgejoApiFailureCondition.ObservationCancelled
+                    : ForgejoApiFailureCondition.CancellationBeforeDispatch, null);
+            }
+
             UriBuilder builder = new(RemoteUrl(target))
             {
                 Query = $"service={service}",
@@ -615,6 +667,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
                 return (ForgejoApiFailureCondition.ResponseLimitExceeded, null);
             }
 
+            advertisementObserved = true;
             byte[] bytes = await ReadBoundedAsync(response.Content, cancellationToken).ConfigureAwait(false);
             return TryValidateAdvertisement(bytes, service, target, requireReportStatus, out ForgejoApiFailureCondition failure)
                 ? (null, null)
@@ -627,7 +680,9 @@ internal sealed class ForgejoSmartHttpGitTransport(
         catch (OperationCanceledException)
         {
             return (cancellationToken.IsCancellationRequested
-                ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                ? advertisementObserved
+                    ? ForgejoApiFailureCondition.ObservationCancelled
+                    : ForgejoApiFailureCondition.CancellationBeforeDispatch
                 : ForgejoApiFailureCondition.OperationTimedOut, null);
         }
         catch (HttpRequestException)

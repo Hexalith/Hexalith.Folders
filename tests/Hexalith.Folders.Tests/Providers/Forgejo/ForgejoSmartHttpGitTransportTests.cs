@@ -163,6 +163,27 @@ public sealed class ForgejoSmartHttpGitTransportTests
     }
 
     [Fact]
+    public void NativeCallbackCancellationRecordsObservationCancelled()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"hxf-forgejo-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        try
+        {
+            using CancellationTokenSource cancellation = new();
+            ForgejoNativeOperationState state = new(path, cancellation.Token, TimeSpan.FromMinutes(1), long.MaxValue, long.MaxValue);
+            cancellation.Cancel();
+
+            state.Check(0).ShouldBeFalse();
+            state.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ObservationCancelled);
+            state.FailureCondition.ShouldNotBe(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+        }
+        finally
+        {
+            Directory.Delete(path, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task UserCancelledExceptionPreservesTheCallbackSelectedCeilingAsync()
     {
         ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
@@ -659,7 +680,7 @@ public sealed class ForgejoSmartHttpGitTransportTests
 
         firstResult.ShouldNotBeNull().FailureCondition.ShouldBe(
             cancelCaller
-                ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                ? ForgejoApiFailureCondition.ObservationCancelled
                 : ForgejoApiFailureCondition.OperationTimedOut);
         secondResult.ShouldNotBeNull().FailureCondition.ShouldBe(ForgejoApiFailureCondition.OperationTimedOut);
         cleanupAttempts.ShouldBe(1);
@@ -763,7 +784,7 @@ public sealed class ForgejoSmartHttpGitTransportTests
 
         firstResult.ShouldNotBeNull().FailureCondition.ShouldBe(
             cancelCaller
-                ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                ? ForgejoApiFailureCondition.ObservationCancelled
                 : ForgejoApiFailureCondition.OperationTimedOut);
         firstResult.MutationDispatched.ShouldBeFalse();
         secondResult.ShouldNotBeNull().FailureCondition.ShouldBe(ForgejoApiFailureCondition.OperationTimedOut);
@@ -825,6 +846,188 @@ public sealed class ForgejoSmartHttpGitTransportTests
             target,
             requireReportStatus: true,
             out _).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreDispatchCancellationReturnsCancellationBeforeDispatchWithoutHttpAccessAsync(bool commit)
+    {
+        ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+        AdvertisementHandler handler = new(target);
+        using HttpClient httpClient = new(handler);
+        ForgejoSmartHttpGitTransport transport = new(
+            httpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            new ForgejoAuthorizationHeader("Bearer", "token"));
+        using CancellationTokenSource cancelled = new();
+        cancelled.Cancel();
+
+        ForgejoApiFailureCondition condition;
+        if (commit)
+        {
+            ForgejoCommitResult result = await transport.CommitAsync(
+                CommitRequest(target),
+                cancelled.Token).ConfigureAwait(true);
+            result.IsSuccess.ShouldBeFalse();
+            result.MutationDispatched.ShouldBeFalse();
+            condition = result.FailureCondition;
+        }
+        else
+        {
+            ForgejoFileMutationResult result = await transport.StageAsync(
+                StageRequest(target),
+                cancelled.Token).ConfigureAwait(true);
+            result.IsSuccess.ShouldBeFalse();
+            condition = result.FailureCondition;
+        }
+
+        condition.ShouldBe(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+        handler.Requests.ShouldBeEmpty();
+        (ProviderFailureCategory Category, string ReasonCode) mapped =
+            ForgejoFailureMapper.ToProviderOperationFailure(condition);
+        mapped.ShouldBe((ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch"));
+        mapped.Category.IsRetryableByDefault().ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellationAfterAdvertisementBytesAreReadIsClassifiedAsObservationCancelledAsync(bool commit)
+    {
+        ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        byte[] prefix = Encoding.UTF8.GetBytes("001e# service=git-upload-pack\n");
+        HttpResponseMessage response = new(HttpStatusCode.OK)
+        {
+            Content = new PartialAdvertisementHttpContent(
+                prefix,
+                () =>
+                {
+                    callerCancellation.Cancel();
+                    return new OperationCanceledException("cancelled after reading advertisement bytes", callerCancellation.Token);
+                }),
+        };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-git-upload-pack-advertisement");
+        using HttpClient httpClient = new(new ForgejoStaticHttpMessageHandler(response));
+        ForgejoSmartHttpGitTransport transport = new(
+            httpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            new ForgejoAuthorizationHeader("Bearer", "token"));
+
+        ForgejoApiFailureCondition condition;
+        if (commit)
+        {
+            ForgejoCommitResult result = await transport.CommitAsync(
+                CommitRequest(target),
+                callerCancellation.Token).ConfigureAwait(true);
+            result.IsSuccess.ShouldBeFalse();
+            result.MutationDispatched.ShouldBeFalse();
+            condition = result.FailureCondition;
+        }
+        else
+        {
+            ForgejoFileMutationResult result = await transport.StageAsync(
+                StageRequest(target),
+                callerCancellation.Token).ConfigureAwait(true);
+            result.IsSuccess.ShouldBeFalse();
+            condition = result.FailureCondition;
+        }
+
+        condition.ShouldBe(ForgejoApiFailureCondition.ObservationCancelled);
+        condition.ShouldNotBe(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+        (ProviderFailureCategory Category, string ReasonCode) mapped =
+            ForgejoFailureMapper.ToProviderOperationFailure(condition);
+        mapped.ShouldBe((ProviderFailureCategory.ProviderFailureKnown, "forgejo_observation_cancelled"));
+        mapped.Category.IsRetryableByDefault().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CommitCancellationDuringReceiveAdvertisementAfterUploadBytesReadIsObservationCancelledAsync()
+    {
+        ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        byte[] uploadAdvertisement = Advertisement("git-upload-pack", target.ExpectedHeadSha, target.FullRef, "object-format=sha1");
+        int requestCount = 0;
+        using HttpClient httpClient = new(new DelegateHttpMessageHandler((request, _) =>
+        {
+            requestCount++;
+            if (requestCount == 1)
+            {
+                ByteArrayContent content = new(uploadAdvertisement);
+                content.Headers.ContentType = new MediaTypeHeaderValue("application/x-git-upload-pack-advertisement");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = content,
+                    RequestMessage = request,
+                });
+            }
+
+            callerCancellation.Cancel();
+            throw new OperationCanceledException("cancelled during receive-pack advertisement", callerCancellation.Token);
+        }));
+        ForgejoSmartHttpGitTransport transport = new(
+            httpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            new ForgejoAuthorizationHeader("Bearer", "token"));
+
+        ForgejoCommitResult result = await transport.CommitAsync(
+            CommitRequest(target),
+            callerCancellation.Token).ConfigureAwait(true);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ObservationCancelled);
+        result.FailureCondition.ShouldNotBe(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+        result.MutationDispatched.ShouldBeFalse();
+        requestCount.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdvertisementReadTimeoutWithoutCallerCancellationRemainsOperationTimedOutAsync(bool commit)
+    {
+        ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+        byte[] prefix = Encoding.UTF8.GetBytes("001e# service=git-upload-pack\n");
+        HttpResponseMessage response = new(HttpStatusCode.OK)
+        {
+            Content = new PartialAdvertisementHttpContent(
+                prefix,
+                static () => new TaskCanceledException("simulated transport read timeout")),
+        };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-git-upload-pack-advertisement");
+        using HttpClient httpClient = new(new ForgejoStaticHttpMessageHandler(response));
+        ForgejoSmartHttpGitTransport transport = new(
+            httpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            new ForgejoAuthorizationHeader("Bearer", "token"));
+
+        ForgejoApiFailureCondition condition;
+        if (commit)
+        {
+            ForgejoCommitResult result = await transport.CommitAsync(
+                CommitRequest(target),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            result.IsSuccess.ShouldBeFalse();
+            result.MutationDispatched.ShouldBeFalse();
+            condition = result.FailureCondition;
+        }
+        else
+        {
+            ForgejoFileMutationResult result = await transport.StageAsync(
+                StageRequest(target),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            result.IsSuccess.ShouldBeFalse();
+            condition = result.FailureCondition;
+        }
+
+        condition.ShouldBe(ForgejoApiFailureCondition.OperationTimedOut);
+        (ProviderFailureCategory Category, string ReasonCode) mapped =
+            ForgejoFailureMapper.ToProviderOperationFailure(condition);
+        mapped.ShouldBe((ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_timed_out"));
+        mapped.Category.IsRetryableByDefault().ShouldBeTrue();
     }
 
     private static byte[] Advertisement(string service, string objectId, string fullRef, string capabilities)
@@ -928,6 +1131,89 @@ public sealed class ForgejoSmartHttpGitTransportTests
                 Content = content,
                 RequestMessage = request,
             });
+        }
+    }
+
+    private sealed class DelegateHttpMessageHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+            => responder(request, cancellationToken);
+    }
+
+    private sealed class PartialAdvertisementHttpContent(
+        byte[] prefix,
+        Func<Exception> failureFactory) : HttpContent
+    {
+        protected override Task<Stream> CreateContentReadStreamAsync()
+            => Task.FromResult<Stream>(new PartialReadFailingStream(prefix, failureFactory));
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => throw new NotSupportedException();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        private sealed class PartialReadFailingStream(
+            byte[] prefix,
+            Func<Exception> failureFactory) : Stream
+        {
+            private bool _prefixRead;
+
+            public override bool CanRead => true;
+
+            public override bool CanSeek => false;
+
+            public override bool CanWrite => false;
+
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override void Flush()
+            {
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (!_prefixRead)
+                {
+                    _prefixRead = true;
+                    int bytesToCopy = Math.Min(count, prefix.Length);
+                    Buffer.BlockCopy(prefix, 0, buffer, offset, bytesToCopy);
+                    return bytesToCopy;
+                }
+
+                throw failureFactory();
+            }
+
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                if (!_prefixRead)
+                {
+                    _prefixRead = true;
+                    int bytesToCopy = Math.Min(buffer.Length, prefix.Length);
+                    prefix.AsSpan(0, bytesToCopy).CopyTo(buffer.Span);
+                    return ValueTask.FromResult(bytesToCopy);
+                }
+
+                return ValueTask.FromException<int>(failureFactory());
+            }
+
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+            public override void SetLength(long value) => throw new NotSupportedException();
+
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         }
     }
 }
