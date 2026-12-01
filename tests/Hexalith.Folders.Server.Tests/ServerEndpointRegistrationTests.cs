@@ -52,6 +52,8 @@ public sealed class ServerEndpointRegistrationTests
             .ShouldBeOfType<ActorFoldedFolderRepository>();
         scope.ServiceProvider.GetRequiredService<IOrganizationAclRepository>()
             .ShouldBeOfType<ActorFoldedOrganizationProviderBindingRepository>();
+        scope.ServiceProvider.GetRequiredService<OrganizationAclTenantGate>()
+            .ShouldBeOfType<OrganizationAclTenantGate>();
         EventStoreFolderEffectivePermissionsReadModel folderView = scope.ServiceProvider
             .GetRequiredService<EventStoreFolderEffectivePermissionsReadModel>();
         scope.ServiceProvider.GetRequiredService<IEffectivePermissionsReadModel>()

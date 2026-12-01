@@ -1423,6 +1423,7 @@ tests/Hexalith.Folders.Server.Tests/OperationalStatusPermissionEvidence.cs
 tests/Hexalith.Folders.Server.Tests/OperationalStatusProjectionHandlerTests.cs
 tests/Hexalith.Folders.Server.Tests/OpsConsoleDiagnosticsEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/OrganizationAclReauthorizationTests.cs
+tests/Hexalith.Folders.Server.Tests/OrganizationAclTenantGateProcessTests.cs
 tests/Hexalith.Folders.Server.Tests/OrganizationOperationalProjectionTests.cs
 tests/Hexalith.Folders.Server.Tests/OrphanOperationalProjectionHandler.cs
 tests/Hexalith.Folders.Server.Tests/OtlpExporterClientMarker.cs
@@ -1457,6 +1458,7 @@ tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationPresen
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationStreams.cs
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationTests.cs
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningUnavailableDispatchProbe.cs
+tests/Hexalith.Folders.Server.Tests/RecordingServerOrganizationAclRepository.cs
 tests/Hexalith.Folders.Server.Tests/RepositoryBackedFolderEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/SafeAuthorizationDenialMappingTests.cs
 tests/Hexalith.Folders.Server.Tests/ScopeCheckingFolderPermissionEvidenceProvider.cs

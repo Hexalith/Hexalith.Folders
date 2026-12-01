@@ -2,6 +2,7 @@ using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Tests.Authorization;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
@@ -216,6 +217,275 @@ public sealed class OrganizationAclTenantEvidenceGateTests
         repository.StreamsLoaded.ShouldBe(1);
         repository.AppendsAttempted.ShouldBe(1);
         repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ConstructorShouldRejectNullRepository()
+    {
+        Should.Throw<ArgumentNullException>(() => new OrganizationAclTenantGate(null!));
+    }
+
+    [Fact]
+    public void AddOrganizationAclTenantGateShouldRegisterScopedGateOverRepository()
+    {
+        ServiceCollection services = new();
+        RecordingOrganizationAclRepository repository = new();
+        services.AddSingleton<IOrganizationAclRepository>(repository);
+        services.AddOrganizationAclTenantGate();
+
+        using ServiceProvider provider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true,
+        });
+
+        using IServiceScope scopeA = provider.CreateScope();
+        using IServiceScope scopeB = provider.CreateScope();
+
+        OrganizationAclTenantGate gateA1 = scopeA.ServiceProvider.GetRequiredService<OrganizationAclTenantGate>();
+        OrganizationAclTenantGate gateA2 = scopeA.ServiceProvider.GetRequiredService<OrganizationAclTenantGate>();
+        OrganizationAclTenantGate gateB = scopeB.ServiceProvider.GetRequiredService<OrganizationAclTenantGate>();
+
+        gateA1.ShouldBeSameAs(gateA2);
+        gateA1.ShouldNotBeSameAs(gateB);
+    }
+
+    [Theory]
+    [InlineData(TenantAccessOutcome.Denied, OrganizationAclResultCode.TenantAccessDenied)]
+    [InlineData(TenantAccessOutcome.TenantMismatch, OrganizationAclResultCode.TenantMismatch)]
+    [InlineData(TenantAccessOutcome.DisabledTenant, OrganizationAclResultCode.DisabledTenant)]
+    [InlineData(TenantAccessOutcome.StaleProjection, OrganizationAclResultCode.StaleProjection)]
+    [InlineData(TenantAccessOutcome.UnavailableProjection, OrganizationAclResultCode.UnavailableProjection)]
+    [InlineData((TenantAccessOutcome)999, OrganizationAclResultCode.MalformedEvidence)]
+    public async Task HandleAsyncDeniedTenantEvidenceShouldNeverTouchRepositoryOrHooks(
+        TenantAccessOutcome outcome,
+        OrganizationAclResultCode expectedCode)
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        bool beforeHandleCalled = false;
+        bool beforeAppendCalled = false;
+
+        OrganizationAclResult result = await gate.HandleAsync(
+            AclCommandFactory.Grant(),
+            Evidence(outcome),
+            beforeHandle: (_, _) =>
+            {
+                beforeHandleCalled = true;
+                return null;
+            },
+            beforeAppendAsync: (_, _, _) =>
+            {
+                beforeAppendCalled = true;
+                return ValueTask.FromResult<OrganizationAclResult?>(null);
+            },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(expectedCode);
+        result.Events.ShouldBeEmpty();
+        beforeHandleCalled.ShouldBeFalse();
+        beforeAppendCalled.ShouldBeFalse();
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+        repository.IdempotencyLookups.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task HandleAsyncPayloadTenantMismatchShouldNeverTouchRepositoryOrHooks()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        bool beforeHandleCalled = false;
+        bool beforeAppendCalled = false;
+
+        OrganizationAclResult result = await gate.HandleAsync(
+            AclCommandFactory.Grant(payloadTenantId: "tenant-other"),
+            Evidence(TenantAccessOutcome.Allowed, tenantId: "tenant-a"),
+            beforeHandle: (_, _) =>
+            {
+                beforeHandleCalled = true;
+                return null;
+            },
+            beforeAppendAsync: (_, _, _) =>
+            {
+                beforeAppendCalled = true;
+                return ValueTask.FromResult<OrganizationAclResult?>(null);
+            },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(OrganizationAclResultCode.TenantMismatch);
+        result.Events.ShouldBeEmpty();
+        beforeHandleCalled.ShouldBeFalse();
+        beforeAppendCalled.ShouldBeFalse();
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task HandleAsyncBeforeHandleRejectionShouldStopBeforeAppendHookAndRepositoryAppend()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        bool beforeAppendCalled = false;
+
+        OrganizationAclResult result = await gate.HandleAsync(
+            AclCommandFactory.Grant(),
+            Evidence(TenantAccessOutcome.Allowed),
+            beforeHandle: (_, authoritativeCommand) =>
+                OrganizationAclResult.Rejected(authoritativeCommand, OrganizationAclResultCode.DuplicateEntry),
+            beforeAppendAsync: (_, _, _) =>
+            {
+                beforeAppendCalled = true;
+                return ValueTask.FromResult<OrganizationAclResult?>(null);
+            },
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(OrganizationAclResultCode.DuplicateEntry);
+        result.Events.ShouldBeEmpty();
+        beforeAppendCalled.ShouldBeFalse();
+        repository.StreamNamesConstructed.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task HandleAsyncBeforeAppendRejectionShouldPreventAppend()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+
+        OrganizationAclResult result = await gate.HandleAsync(
+            AclCommandFactory.Grant(),
+            Evidence(TenantAccessOutcome.Allowed),
+            beforeAppendAsync: (authoritativeCommand, _, _) =>
+                ValueTask.FromResult<OrganizationAclResult?>(
+                    OrganizationAclResult.Rejected(authoritativeCommand, OrganizationAclResultCode.TenantAccessDenied)),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(OrganizationAclResultCode.TenantAccessDenied);
+        result.Events.ShouldBeEmpty();
+        repository.StreamNamesConstructed.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task HandleAsyncBeforeAppendExceptionShouldPropagateWithoutAppending()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+
+        InvalidOperationException ex = await Should.ThrowAsync<InvalidOperationException>(() =>
+            gate.HandleAsync(
+                AclCommandFactory.Grant(),
+                Evidence(TenantAccessOutcome.Allowed),
+                beforeAppendAsync: (_, _, _) => throw new InvalidOperationException("reauthorization denied"),
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        ex.Message.ShouldBe("reauthorization denied");
+        repository.StreamNamesConstructed.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task HandleAsyncShouldInvokeHooksInOrderAndSkipBeforeAppendOnAlreadyAppliedReplay()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        GrantOrganizationAclPrincipal command = AclCommandFactory.Grant(idempotencyKey: "idem-async");
+        List<string> trace = [];
+
+        OrganizationAclResult accepted = await gate.HandleAsync(
+            command,
+            Evidence(TenantAccessOutcome.Allowed),
+            beforeHandle: (_, _) =>
+            {
+                trace.Add("beforeHandle");
+                return null;
+            },
+            beforeAppendAsync: (_, produced, _) =>
+            {
+                trace.Add($"beforeAppend:{produced.Events.Count}");
+                return ValueTask.FromResult<OrganizationAclResult?>(null);
+            },
+            TestContext.Current.CancellationToken);
+
+        accepted.Code.ShouldBe(OrganizationAclResultCode.Accepted);
+        trace.ShouldBe(["beforeHandle", "beforeAppend:2"]);
+        repository.AppendsAttempted.ShouldBe(1);
+        repository.EventsAppended.ShouldBe(2);
+
+        trace.Clear();
+        OrganizationAclResult replay = await gate.HandleAsync(
+            command,
+            Evidence(TenantAccessOutcome.Allowed),
+            beforeHandle: (_, _) =>
+            {
+                trace.Add("beforeHandle");
+                return null;
+            },
+            beforeAppendAsync: (_, _, _) =>
+            {
+                trace.Add("beforeAppend");
+                return ValueTask.FromResult<OrganizationAclResult?>(null);
+            },
+            TestContext.Current.CancellationToken);
+
+        replay.Code.ShouldBe(OrganizationAclResultCode.AlreadyApplied);
+        replay.Events.ShouldBeEmpty();
+        trace.ShouldBe(["beforeHandle"]);
+        repository.AppendsAttempted.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(OrganizationAclAppendOutcome.FingerprintMatched, OrganizationAclResultCode.AlreadyApplied)]
+    [InlineData(OrganizationAclAppendOutcome.FingerprintConflict, OrganizationAclResultCode.IdempotencyConflict)]
+    public async Task HandleAsyncAppendRaceOutcomesShouldReturnStableIdempotencyResults(
+        OrganizationAclAppendOutcome appendOutcome,
+        OrganizationAclResultCode expectedCode)
+    {
+        RecordingOrganizationAclRepository repository = new()
+        {
+            ForcedAppendOutcome = appendOutcome,
+        };
+        OrganizationAclTenantGate gate = new(repository);
+
+        OrganizationAclResult result = await gate.HandleAsync(
+            AclCommandFactory.Grant(),
+            Evidence(TenantAccessOutcome.Allowed),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(expectedCode);
+        result.Events.ShouldBeEmpty();
+        repository.AppendsAttempted.ShouldBe(1);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task HandleAsyncCancelledTokenShouldThrowBeforeTouchingRepository()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            gate.HandleAsync(
+                AclCommandFactory.Grant(),
+                Evidence(TenantAccessOutcome.Allowed),
+                cancellationToken: cts.Token));
+
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
     }
 
     private static TenantAccessAuthorizationResult Evidence(TenantAccessOutcome outcome, string? tenantId = "tenant-a")

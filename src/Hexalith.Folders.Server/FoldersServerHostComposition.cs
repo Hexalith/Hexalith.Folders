@@ -85,6 +85,7 @@ public static class FoldersServerHostComposition
             sp.GetRequiredService<ActorFoldedOrganizationProviderBindingRepository>());
         builder.Services.AddScoped<IOrganizationAclRepository>(static sp =>
             sp.GetRequiredService<ActorFoldedOrganizationProviderBindingRepository>());
+        builder.Services.AddOrganizationAclTenantGate();
 
         builder.Services.AddSingleton(new LegacyProjectionCatalogRegistration(
             FoldersRuntimeCatalogDeclarations.Routes.Where(route => route.Kind == "projection").ToArray()));

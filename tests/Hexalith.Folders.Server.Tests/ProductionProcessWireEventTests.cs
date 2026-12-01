@@ -378,6 +378,7 @@ public sealed class ProductionProcessWireEventTests
             service.GetRequiredService<ActorFoldedOrganizationProviderBindingRepository>());
         builder.Services.AddScoped<IOrganizationAclRepository>(service =>
             service.GetRequiredService<ActorFoldedOrganizationProviderBindingRepository>());
+        builder.Services.AddOrganizationAclTenantGate();
         builder.Services.RemoveAll<IFolderPermissionEvidenceProvider>();
         builder.Services.AddSingleton<ScopeCheckingFolderPermissionEvidenceProvider>(service => new(
             new EffectivePermissionsFolderPermissionEvidenceProvider(permissions, service.GetRequiredService<IUtcClock>())));

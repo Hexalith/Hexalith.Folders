@@ -163,6 +163,7 @@ public sealed class OrganizationAclReauthorizationTests
         builder.Services.AddScoped<IFolderRepository, ActorFoldedFolderRepository>();
         builder.Services.AddScoped<ActorFoldedOrganizationProviderBindingRepository>();
         builder.Services.AddScoped<IOrganizationAclRepository>(sp => sp.GetRequiredService<ActorFoldedOrganizationProviderBindingRepository>());
+        builder.Services.AddOrganizationAclTenantGate();
         builder.Services.AddScoped<IOrganizationProviderBindingRepository>(sp => sp.GetRequiredService<ActorFoldedOrganizationProviderBindingRepository>());
         WebApplication app = builder.Build();
         app.MapFoldersServerEndpoints();

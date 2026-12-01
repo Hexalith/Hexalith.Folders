@@ -2,6 +2,7 @@ using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Client.Streams;
 using Dapr.Client;
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Observability;
 using Hexalith.EventStore.Client.Registration;
@@ -59,6 +60,21 @@ public static class FoldersServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IFolderRepository, InMemoryFolderRepository>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers <see cref="OrganizationAclTenantGate"/> as a scoped service over the host's
+    /// registered <see cref="IOrganizationAclRepository"/>.
+    /// </summary>
+    /// <param name="services">The service collection to register the gate into.</param>
+    /// <returns>The updated service collection.</returns>
+    public static IServiceCollection AddOrganizationAclTenantGate(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddScoped<OrganizationAclTenantGate>();
 
         return services;
     }

@@ -39,7 +39,8 @@ public sealed partial class FolderDomainProcessor(
     IOrganizationAclRepository? actorOrganizationAclRepository = null,
     Microsoft.AspNetCore.Http.IHttpContextAccessor? httpContextAccessor = null,
     Content.WorkspaceContentBatch? contentBatch = null,
-    Hexalith.EventStore.DomainService.Content.IAuthoritativeContentStore? authoritativeContent = null) : IDomainProcessor, IAsyncDomainProcessor, Hexalith.EventStore.DomainService.IDomainCommandPayloadInventory
+    Hexalith.EventStore.DomainService.Content.IAuthoritativeContentStore? authoritativeContent = null,
+    OrganizationAclTenantGate? organizationAclGate = null) : IDomainProcessor, IAsyncDomainProcessor, Hexalith.EventStore.DomainService.IDomainCommandPayloadInventory
 {
     /// <inheritdoc/>
     public IReadOnlyList<Type> CommandPayloadTypes => CatalogPayloadTypes;
@@ -98,6 +99,8 @@ public sealed partial class FolderDomainProcessor(
     private readonly IFolderRepository? _actorFolderRepository = actorFolderRepository;
     private readonly IOrganizationProviderBindingRepository? _actorOrganizationRepository = actorOrganizationRepository;
     private readonly IOrganizationAclRepository? _actorOrganizationAclRepository = actorOrganizationAclRepository;
+    private readonly OrganizationAclTenantGate? _organizationAclGate = organizationAclGate
+        ?? (actorOrganizationAclRepository is not null ? new OrganizationAclTenantGate(actorOrganizationAclRepository) : null);
 
     public Task<DomainResult> ProcessAsync(CommandEnvelope command, object? currentState)
         => ProcessWithObservationAsync(command, currentState, CancellationToken.None);
@@ -179,7 +182,7 @@ public sealed partial class FolderDomainProcessor(
 
         if (IsOrganizationAclCommand(command.CommandType))
         {
-            return await ProcessOrganizationAclAsync(command).ConfigureAwait(false);
+            return await ProcessOrganizationAclAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.ArchiveFolderCommandType, StringComparison.Ordinal))
@@ -246,9 +249,11 @@ public sealed partial class FolderDomainProcessor(
             or FoldersServerModule.GrantOrganizationAclPrincipalCommandType
             or FoldersServerModule.RevokeOrganizationAclPrincipalCommandType;
 
-    private async Task<DomainResult> ProcessOrganizationAclAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessOrganizationAclAsync(
+        CommandEnvelope envelope,
+        CancellationToken cancellationToken)
     {
-        if (_actorOrganizationAclRepository is null)
+        if (_organizationAclGate is null)
         {
             return Rejection(envelope, FolderResultCode.UnavailableProjection, null);
         }
@@ -302,36 +307,60 @@ public sealed partial class FolderDomainProcessor(
         string taskId = ReadRequiredTaskId(envelope);
         IOrganizationAclCommand command = initializing
             ? new InitializeOrganizationAclBaseline(allowed.AuthoritativeTenantId, envelope.AggregateId,
-                operations, envelope.CorrelationId, taskId, envelope.MessageId, null)
+                operations, envelope.CorrelationId, taskId, envelope.MessageId, envelope.TenantId)
             : envelope.CommandType == FoldersServerModule.GrantOrganizationAclPrincipalCommandType
                 ? new GrantOrganizationAclPrincipal(allowed.AuthoritativeTenantId, envelope.AggregateId,
                     operations[0].PrincipalKind, operations[0].PrincipalId, operations[0].Action,
-                    envelope.CorrelationId, taskId, envelope.MessageId, null)
+                    envelope.CorrelationId, taskId, envelope.MessageId, envelope.TenantId)
                 : new RevokeOrganizationAclPrincipal(allowed.AuthoritativeTenantId, envelope.AggregateId,
                     operations[0].PrincipalKind, operations[0].PrincipalId, operations[0].Action,
-                    envelope.CorrelationId, taskId, envelope.MessageId, null);
+                    envelope.CorrelationId, taskId, envelope.MessageId, envelope.TenantId);
 
-        OrganizationAclCommandValidationResult validation = OrganizationAclCommandValidator.Validate(command);
-        if (!validation.IsAccepted)
-        {
-            return Rejection(envelope, MapOrganizationAclResultCode(validation.Code), null);
-        }
+        TenantAccessAuthorizationResult tenantAccess = BuildTenantAccess(allowed);
+        bool uninitializedBaselineDenied = false;
+        OrganizationAclResult result = await _organizationAclGate.HandleAsync(
+            command,
+            tenantAccess,
+            beforeHandle: (state, authoritativeCommand) =>
+            {
+                if (initializing && state.IsInitialized
+                    && !state.IdempotencyFingerprints.ContainsKey(authoritativeCommand.IdempotencyKey))
+                {
+                    return OrganizationAclResult.Rejected(authoritativeCommand, OrganizationAclResultCode.DuplicateEntry);
+                }
 
-        OrganizationStreamName stream = _actorOrganizationAclRepository.CreateStreamName(
-            allowed.AuthoritativeTenantId, envelope.AggregateId);
-        OrganizationState state = _actorOrganizationAclRepository.Load(stream);
-        if (initializing && state.IsInitialized
-            && !state.IdempotencyFingerprints.ContainsKey(envelope.MessageId))
-        {
-            return Rejection(envelope, FolderResultCode.DuplicateEntry, null);
-        }
+                if (!initializing && !state.IsInitialized)
+                {
+                    uninitializedBaselineDenied = true;
+                    return OrganizationAclResult.Rejected(authoritativeCommand, OrganizationAclResultCode.TenantAccessDenied);
+                }
 
-        if (!initializing && !state.IsInitialized)
+                return null;
+            },
+            beforeAppendAsync: async (_, _, ct) =>
+            {
+                LayeredFolderAuthorizationResult finalAuthorization = await _authorizationService
+                    .ReauthorizeOrganizationAclMutationAsync(new LayeredFolderAuthorizationContext(
+                        allowed.AuthoritativeTenantId, allowed.PrincipalId, allowed.ActorSafeIdentifier,
+                        "manage_organization_acl", LayeredFolderOperationPolicy.Mutation(),
+                        EventStoreClaimTransformEvidence.Allowed(allowed.AuthoritativeTenantId,
+                            allowed.PrincipalId, ["manage_organization_acl"]),
+                        FolderStreamName.ReservedOrganizationPermissionScope, envelope.CorrelationId, taskId, null, null), initializing, ct)
+                    .ConfigureAwait(false);
+                if (!finalAuthorization.IsAllowed)
+                {
+                    throw new OrganizationAclAuthorizationDeniedException(finalAuthorization);
+                }
+
+                return null;
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        if (uninitializedBaselineDenied)
         {
             return Rejection(envelope, FolderResultCode.FolderAclDenied, null);
         }
 
-        OrganizationAclResult result = OrganizationAggregate.Handle(state, command);
         if (result.Code is OrganizationAclResultCode.AlreadyApplied)
         {
             return new PayloadDomainResult(JsonSerializer.Serialize(new FolderProcessResultPayload(
@@ -343,30 +372,9 @@ public sealed partial class FolderDomainProcessor(
             return Rejection(envelope, MapOrganizationAclResultCode(result.Code), null);
         }
 
-        LayeredFolderAuthorizationResult finalAuthorization = await _authorizationService
-            .ReauthorizeOrganizationAclMutationAsync(new LayeredFolderAuthorizationContext(
-                allowed.AuthoritativeTenantId, allowed.PrincipalId, allowed.ActorSafeIdentifier,
-                "manage_organization_acl", LayeredFolderOperationPolicy.Mutation(),
-                EventStoreClaimTransformEvidence.Allowed(allowed.AuthoritativeTenantId,
-                    allowed.PrincipalId, ["manage_organization_acl"]),
-                FolderStreamName.ReservedOrganizationPermissionScope, envelope.CorrelationId, taskId, null, null), initializing)
-            .ConfigureAwait(false);
-        if (!finalAuthorization.IsAllowed)
-        {
-            throw new OrganizationAclAuthorizationDeniedException(finalAuthorization);
-        }
-
-        OrganizationAclAppendOutcome outcome = _actorOrganizationAclRepository.AppendIfFingerprintAbsent(
-            stream, envelope.MessageId, validation.IdempotencyFingerprint, result.Events);
-        if (outcome == OrganizationAclAppendOutcome.FingerprintConflict)
-        {
-            return Rejection(envelope, FolderResultCode.IdempotencyConflict, null);
-        }
-
         return new PayloadDomainResult(JsonSerializer.Serialize(new FolderProcessResultPayload(
-            "accepted", outcome == OrganizationAclAppendOutcome.FingerprintMatched,
-            envelope.CorrelationId, taskId, envelope.MessageId), PayloadJsonOptions),
-            outcome == OrganizationAclAppendOutcome.Appended ? [.. result.Events.Cast<IEventPayload>()] : []);
+            "accepted", false, envelope.CorrelationId, taskId, envelope.MessageId), PayloadJsonOptions),
+            [.. result.Events.Cast<IEventPayload>()]);
     }
 
     private static FolderResultCode MapOrganizationAclResultCode(OrganizationAclResultCode code)
@@ -379,8 +387,11 @@ public sealed partial class FolderDomainProcessor(
             OrganizationAclResultCode.InvalidPrincipal => FolderResultCode.InvalidPrincipal,
             OrganizationAclResultCode.StaleProjection => FolderResultCode.StaleProjection,
             OrganizationAclResultCode.UnavailableProjection => FolderResultCode.UnavailableProjection,
-            OrganizationAclResultCode.TenantAccessDenied or OrganizationAclResultCode.DisabledTenant => FolderResultCode.TenantAccessDenied,
+            OrganizationAclResultCode.TenantAccessDenied
+                or OrganizationAclResultCode.DisabledTenant
+                or OrganizationAclResultCode.UnknownTenant => FolderResultCode.TenantAccessDenied,
             OrganizationAclResultCode.TenantMismatch => FolderResultCode.TenantMismatch,
+            OrganizationAclResultCode.MissingAuthoritativeTenant => FolderResultCode.MissingAuthoritativeTenant,
             OrganizationAclResultCode.MalformedEvidence => FolderResultCode.MalformedEvidence,
             _ => FolderResultCode.ValidationFailed,
         };
