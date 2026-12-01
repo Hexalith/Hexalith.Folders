@@ -80,85 +80,223 @@ public sealed class FolderTenantAccessHandler(
             return;
         }
 
-        if (@event.SequenceNumber <= projection.Watermark)
+        if (HasConflictingSequenceNumber(projection, @event.SequenceNumber))
         {
-            // Legitimate out-of-order at-least-once delivery: a newer-sequence event already advanced the
-            // watermark. Dropping silently (rather than flagging MalformedEvidence) keeps the tenant healthy
-            // through normal pub/sub redelivery patterns.
-            logger?.LogDebug(
-                "Dropping out-of-order tenant event {EventKind} for tenant {TenantId}: sequence {Sequence} <= watermark {Watermark}.",
-                @event.Kind, @event.TenantId, @event.SequenceNumber, projection.Watermark);
+            projection.ReplayConflict = true;
+            await store.SaveAsync(projection, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        Apply(projection, @event);
+        bool applied = TryApply(projection, @event);
         projection.ProcessedMessages[@event.MessageId] = evidence;
-        projection.Watermark = @event.SequenceNumber;
-        projection.LastEventTimestamp = @event.Timestamp;
-        projection.ProjectionWatermark = $"{@event.TenantId}:{@event.SequenceNumber}";
+
+        if (@event.SequenceNumber > projection.Watermark)
+        {
+            projection.Watermark = @event.SequenceNumber;
+            projection.ProjectionWatermark = $"{@event.TenantId}:{@event.SequenceNumber}";
+            AdvanceLastEventTimestamp(projection, @event.Timestamp);
+        }
+        else if (applied)
+        {
+            AdvanceLastEventTimestamp(projection, @event.Timestamp);
+            logger?.LogDebug(
+                "Applied out-of-order tenant event {EventKind} for tenant {TenantId} at sequence {Sequence} below watermark {Watermark}.",
+                @event.Kind, @event.TenantId, @event.SequenceNumber, projection.Watermark);
+        }
+        else
+        {
+            // Legitimate out-of-order at-least-once delivery superseded by a newer-sequence event for the
+            // same state target. Recording dedup evidence without regressing state or flagging
+            // MalformedEvidence keeps the tenant healthy through normal pub/sub redelivery patterns.
+            logger?.LogDebug(
+                "Ignored superseded out-of-order tenant event {EventKind} for tenant {TenantId} at sequence {Sequence} <= watermark {Watermark}.",
+                @event.Kind, @event.TenantId, @event.SequenceNumber, projection.Watermark);
+        }
 
         await store.SaveAsync(projection, cancellationToken).ConfigureAwait(false);
     }
 
-    private static void Apply(FolderTenantAccessProjection projection, FolderTenantAccessEvent @event)
+    private static bool TryApply(FolderTenantAccessProjection projection, FolderTenantAccessEvent @event)
     {
         switch (@event.Kind)
         {
             case FolderTenantAccessEventKind.TenantCreated:
             case FolderTenantAccessEventKind.TenantEnabled:
+                if (@event.SequenceNumber <= GetEffectiveLifecycleSequenceNumber(projection))
+                {
+                    return false;
+                }
+
                 projection.Enabled = true;
-                break;
+                projection.LifecycleSequenceNumber = @event.SequenceNumber;
+                return true;
             case FolderTenantAccessEventKind.TenantDisabled:
+                if (@event.SequenceNumber <= GetEffectiveLifecycleSequenceNumber(projection))
+                {
+                    return false;
+                }
+
                 projection.Enabled = false;
-                break;
+                projection.LifecycleSequenceNumber = @event.SequenceNumber;
+                return true;
             case FolderTenantAccessEventKind.UserAddedToTenant:
             case FolderTenantAccessEventKind.UserRoleChanged:
-                if (!string.IsNullOrWhiteSpace(@event.PrincipalId) && !string.IsNullOrWhiteSpace(@event.Role))
+                if (string.IsNullOrWhiteSpace(@event.PrincipalId) || string.IsNullOrWhiteSpace(@event.Role))
                 {
-                    projection.Principals[@event.PrincipalId] = new FolderTenantPrincipalEvidence(@event.PrincipalId, @event.Role);
+                    return false;
                 }
 
-                break;
+                if (@event.SequenceNumber <= GetEffectivePrincipalSequenceNumber(projection, @event.PrincipalId))
+                {
+                    return false;
+                }
+
+                projection.Principals[@event.PrincipalId] = new FolderTenantPrincipalEvidence(@event.PrincipalId, @event.Role);
+                projection.PrincipalSequenceNumbers[@event.PrincipalId] = @event.SequenceNumber;
+                return true;
             case FolderTenantAccessEventKind.UserRemovedFromTenant:
-                if (!string.IsNullOrWhiteSpace(@event.PrincipalId))
+                if (string.IsNullOrWhiteSpace(@event.PrincipalId))
                 {
-                    _ = projection.Principals.Remove(@event.PrincipalId);
+                    return false;
                 }
 
-                break;
+                if (@event.SequenceNumber <= GetEffectivePrincipalSequenceNumber(projection, @event.PrincipalId))
+                {
+                    return false;
+                }
+
+                _ = projection.Principals.Remove(@event.PrincipalId);
+                projection.PrincipalSequenceNumbers[@event.PrincipalId] = @event.SequenceNumber;
+                return true;
             case FolderTenantAccessEventKind.TenantConfigurationSet:
-                AddConfigurationKey(projection, @event.ConfigurationKey);
-                break;
+                return TryAddConfigurationKey(projection, @event.ConfigurationKey, @event.SequenceNumber);
             case FolderTenantAccessEventKind.TenantConfigurationRemoved:
-                RemoveConfigurationKey(projection, @event.ConfigurationKey);
-                break;
+                return TryRemoveConfigurationKey(projection, @event.ConfigurationKey, @event.SequenceNumber);
             case FolderTenantAccessEventKind.TenantUpdated:
             default:
-                break;
+                return false;
         }
     }
 
-    private static void AddConfigurationKey(FolderTenantAccessProjection projection, string? key)
+    private static bool TryAddConfigurationKey(FolderTenantAccessProjection projection, string? key, long sequenceNumber)
     {
         if (key is null || !IsFoldersConfigurationKey(key))
         {
-            return;
+            return false;
+        }
+
+        if (sequenceNumber <= GetEffectiveConfigurationKeySequenceNumber(projection, key))
+        {
+            return false;
         }
 
         _ = projection.ConfigurationKeys.Add(key);
         _ = projection.RemovedConfigurationKeys.Remove(key);
+        projection.ConfigurationKeySequenceNumbers[key] = sequenceNumber;
+        return true;
     }
 
-    private static void RemoveConfigurationKey(FolderTenantAccessProjection projection, string? key)
+    private static bool TryRemoveConfigurationKey(FolderTenantAccessProjection projection, string? key, long sequenceNumber)
     {
         if (key is null || !IsFoldersConfigurationKey(key))
         {
-            return;
+            return false;
+        }
+
+        if (sequenceNumber <= GetEffectiveConfigurationKeySequenceNumber(projection, key))
+        {
+            return false;
         }
 
         _ = projection.ConfigurationKeys.Remove(key);
         _ = projection.RemovedConfigurationKeys.Add(key);
+        projection.ConfigurationKeySequenceNumbers[key] = sequenceNumber;
+        return true;
     }
+
+    private static void AdvanceLastEventTimestamp(FolderTenantAccessProjection projection, DateTimeOffset timestamp)
+    {
+        if (projection.LastEventTimestamp is null || timestamp > projection.LastEventTimestamp.Value)
+        {
+            projection.LastEventTimestamp = timestamp;
+        }
+    }
+
+    private static bool HasConflictingSequenceNumber(FolderTenantAccessProjection projection, long sequenceNumber)
+        => projection.ProcessedMessages.Values.Any(item => item.SequenceNumber == sequenceNumber);
+
+    private static long GetEffectiveLifecycleSequenceNumber(FolderTenantAccessProjection projection)
+    {
+        if (projection.LifecycleSequenceNumber > 0)
+        {
+            return projection.LifecycleSequenceNumber;
+        }
+
+        long maxRecordedLifecycle = 0;
+        foreach (FolderTenantEventEvidence item in projection.ProcessedMessages.Values)
+        {
+            if (IsLifecycleEventType(item.EventTypeName) && item.SequenceNumber > maxRecordedLifecycle)
+            {
+                maxRecordedLifecycle = item.SequenceNumber;
+            }
+        }
+
+        if (maxRecordedLifecycle > 0)
+        {
+            return maxRecordedLifecycle;
+        }
+
+        // Legacy or seeded projection with Enabled=true and no recorded lifecycle sequence:
+        // treat Watermark as the lifecycle floor so older out-of-order events cannot revert it.
+        return projection.Enabled ? projection.Watermark : 0;
+    }
+
+    private static long GetEffectivePrincipalSequenceNumber(FolderTenantAccessProjection projection, string principalId)
+    {
+        if (projection.PrincipalSequenceNumbers.TryGetValue(principalId, out long sequenceNumber))
+        {
+            return sequenceNumber;
+        }
+
+        if (projection.Principals.ContainsKey(principalId))
+        {
+            return projection.Watermark;
+        }
+
+        if (projection.PrincipalSequenceNumbers.Count == 0)
+        {
+            long maxLegacyRemoval = 0;
+            foreach (FolderTenantEventEvidence item in projection.ProcessedMessages.Values)
+            {
+                if (string.Equals(item.EventTypeName, nameof(FolderTenantAccessEventKind.UserRemovedFromTenant), StringComparison.Ordinal)
+                    && item.SequenceNumber > maxLegacyRemoval)
+                {
+                    maxLegacyRemoval = item.SequenceNumber;
+                }
+            }
+
+            return maxLegacyRemoval;
+        }
+
+        return 0;
+    }
+
+    private static long GetEffectiveConfigurationKeySequenceNumber(FolderTenantAccessProjection projection, string key)
+    {
+        if (projection.ConfigurationKeySequenceNumbers.TryGetValue(key, out long sequenceNumber))
+        {
+            return sequenceNumber;
+        }
+
+        return projection.ConfigurationKeys.Contains(key) || projection.RemovedConfigurationKeys.Contains(key)
+            ? projection.Watermark
+            : 0;
+    }
+
+    private static bool IsLifecycleEventType(string eventTypeName)
+        => string.Equals(eventTypeName, nameof(FolderTenantAccessEventKind.TenantCreated), StringComparison.Ordinal)
+            || string.Equals(eventTypeName, nameof(FolderTenantAccessEventKind.TenantEnabled), StringComparison.Ordinal)
+            || string.Equals(eventTypeName, nameof(FolderTenantAccessEventKind.TenantDisabled), StringComparison.Ordinal);
 
     private bool IsMalformed(FolderTenantAccessEvent @event)
         => string.IsNullOrWhiteSpace(@event.MessageId)

@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 860ddaaafa573af80aa471f3680ee4f32c8f889a84a84f8841779475a25837f4
+candidate_set_sha256: 58d5a63c1e9d049e9c7f8e9adceb4e61301304d4fce4bab55897803d6ef73ec9
 artifact_count: 1760
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -3126,12 +3126,12 @@ artifacts:
     sha256: fcb2c01dae79504cfca7995531b2c89e646f00fbb6be5990ebd587fd9724b769
   - path: "src/Hexalith.Folders/Projections/TenantAccess/FolderTenantAccessHandler.cs"
     kind: file
-    bytes: 7666
-    sha256: f076108e83c25ffb2276e6c50b400e0fe7c0ccb80c205dc8149d173afa76db17
+    bytes: 13407
+    sha256: 6c5b53c8cab6288ea3f38f58fbd4e491d6e4c04698ff02c52a57febe68142b07
   - path: "src/Hexalith.Folders/Projections/TenantAccess/FolderTenantAccessProjection.cs"
     kind: file
-    bytes: 2093
-    sha256: b36f4e56a913b8c0345c3722f4b207aac8973432bb752829aa39ab7ce154e102
+    bytes: 3728
+    sha256: cc86f39e407ba3d66350131855689aa48bd2ce9ac9129280b614e7a19619b090
   - path: "src/Hexalith.Folders/Projections/TenantAccess/FolderTenantEventEvidence.cs"
     kind: file
     bytes: 589
@@ -5378,8 +5378,8 @@ artifacts:
     sha256: 95b4531570a09abbf0e192c12c241ceabaed96c903ff8a72788c21c42f2a32c7
   - path: "tests/Hexalith.Folders.Server.Tests/EventStoreFolderTenantAccessProjectionStoreTests.cs"
     kind: file
-    bytes: 6508
-    sha256: c188e26d26d5e1f4f6a1d6a75d22fe5d5a420acf9614f4423ce49b237eea4e3b
+    bytes: 16264
+    sha256: 22bd38a7d556a8af3ce18cd189f07b1504f4edad3191d2c14d209dde1d8e4801
   - path: "tests/Hexalith.Folders.Server.Tests/EventStoreOrganizationEffectivePermissionsReadModelTests.cs"
     kind: file
     bytes: 76173
@@ -6522,8 +6522,8 @@ artifacts:
     sha256: 657d1fa06d0da8666bc752861880a0e491b21d30718de8ede74e386cdeab5073
   - path: "tests/Hexalith.Folders.Tests/Projections/TenantAccess/FolderTenantAccessHandlerTests.cs"
     kind: file
-    bytes: 13935
-    sha256: 4df0d9ccaf796bd6d710abecc4c9fc0a979069d4db8025170f3b052fa2e7a21d
+    bytes: 29629
+    sha256: d17411192f42be927bd5da6b49d7b338ca1d374b3b8556d46e1fe84d40a10751
   - path: "tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityBoundaryTests.cs"
     kind: file
     bytes: 7261

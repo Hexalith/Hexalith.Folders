@@ -235,6 +235,268 @@ public sealed class FolderTenantAccessHandlerTests
         store.SaveAttempts.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task OutOfOrderEarlierGrantShouldBeAppliedWithoutRegressingWatermark()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        TenantAccessOptions options = new();
+        DateTimeOffset laterTimestamp = EventTimestamp.AddSeconds(30);
+        FolderTenantAccessHandler handler = new(store, new FixedUtcClock(laterTimestamp.AddMinutes(1)), options);
+        TenantAccessAuthorizer authorizer = new(store, new FixedUtcClock(laterTimestamp.AddMinutes(1)), options);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-a", "01J00000000000000000000102", 2, timestamp: laterTimestamp),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000101", 1, principalId: "user-a", role: "TenantOwner", timestamp: EventTimestamp),
+            cancellationToken);
+
+        FolderTenantAccessProjection? projection = await store.GetAsync("tenant-a", cancellationToken);
+
+        projection.ShouldNotBeNull();
+        projection.Enabled.ShouldBeTrue();
+        projection.LifecycleSequenceNumber.ShouldBe(2);
+        projection.Principals.ShouldContainKey("user-a");
+        projection.Principals["user-a"].Role.ShouldBe("TenantOwner");
+        projection.PrincipalSequenceNumbers["user-a"].ShouldBe(1);
+        projection.Watermark.ShouldBe(2);
+        projection.ProjectionWatermark.ShouldBe("tenant-a:2");
+        projection.LastEventTimestamp.ShouldBe(laterTimestamp);
+        projection.ProcessedMessages.ShouldContainKey("01J00000000000000000000101");
+        projection.ProcessedMessages.ShouldContainKey("01J00000000000000000000102");
+        projection.MalformedEvidence.ShouldBeFalse();
+        projection.ReplayConflict.ShouldBeFalse();
+        (await authorizer.AuthorizeMutationAsync(Context("tenant-a", "user-a"), cancellationToken)).Outcome.ShouldBe(TenantAccessOutcome.Allowed);
+    }
+
+    [Fact]
+    public async Task OutOfOrderEarlierTenantCreatedAfterPrincipalGrantShouldEnableTenant()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        TenantAccessOptions options = new();
+        FolderTenantAccessHandler handler = new(store, new FixedUtcClock(EventTimestamp.AddMinutes(1)), options);
+        TenantAccessAuthorizer authorizer = new(store, new FixedUtcClock(EventTimestamp.AddMinutes(1)), options);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000112", 2, principalId: "user-a", role: "TenantOwner"),
+            cancellationToken);
+        (await authorizer.AuthorizeMutationAsync(Context("tenant-a", "user-a"), cancellationToken)).Outcome.ShouldBe(TenantAccessOutcome.DisabledTenant);
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-a", "01J00000000000000000000111", 1),
+            cancellationToken);
+
+        FolderTenantAccessProjection? projection = await store.GetAsync("tenant-a", cancellationToken);
+        projection.ShouldNotBeNull();
+        projection.Enabled.ShouldBeTrue();
+        projection.LifecycleSequenceNumber.ShouldBe(1);
+        projection.Watermark.ShouldBe(2);
+        (await authorizer.AuthorizeMutationAsync(Context("tenant-a", "user-a"), cancellationToken)).Outcome.ShouldBe(TenantAccessOutcome.Allowed);
+    }
+
+    [Fact]
+    public async Task OutOfOrderEarlierRevokeShouldRevokePrincipalWithoutRegressingWatermark()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        TenantAccessOptions options = new();
+        FolderTenantAccessHandler handler = new(store, new FixedUtcClock(EventTimestamp.AddMinutes(1)), options);
+        TenantAccessAuthorizer authorizer = new(store, new FixedUtcClock(EventTimestamp.AddMinutes(1)), options);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-a", "01J00000000000000000000121", 1),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000122", 2, principalId: "user-a", role: "TenantOwner"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000124", 4, principalId: "user-b", role: "TenantReader"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserRemovedFromTenant, "tenant-a", "01J00000000000000000000123", 3, principalId: "user-a"),
+            cancellationToken);
+
+        FolderTenantAccessProjection? projection = await store.GetAsync("tenant-a", cancellationToken);
+
+        projection.ShouldNotBeNull();
+        projection.Watermark.ShouldBe(4);
+        projection.ProjectionWatermark.ShouldBe("tenant-a:4");
+        projection.Principals.ShouldNotContainKey("user-a");
+        projection.PrincipalSequenceNumbers["user-a"].ShouldBe(3);
+        projection.Principals.ShouldContainKey("user-b");
+        projection.PrincipalSequenceNumbers["user-b"].ShouldBe(4);
+        projection.MalformedEvidence.ShouldBeFalse();
+        projection.ReplayConflict.ShouldBeFalse();
+        (await authorizer.AuthorizeMutationAsync(Context("tenant-a", "user-a"), cancellationToken)).Outcome.ShouldBe(TenantAccessOutcome.Denied);
+        (await authorizer.AuthorizeMutationAsync(Context("tenant-a", "user-b"), cancellationToken)).Outcome.ShouldBe(TenantAccessOutcome.Allowed);
+    }
+
+    [Fact]
+    public async Task OutOfOrderEarlierTenantDisabledShouldApplyWhenNewerThanPriorLifecycleEvent()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        TenantAccessOptions options = new();
+        FolderTenantAccessHandler handler = new(store, new FixedUtcClock(EventTimestamp.AddMinutes(1)), options);
+        TenantAccessAuthorizer authorizer = new(store, new FixedUtcClock(EventTimestamp.AddMinutes(1)), options);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-a", "01J00000000000000000000131", 1),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000133", 3, principalId: "user-a", role: "TenantOwner"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantDisabled, "tenant-a", "01J00000000000000000000132", 2),
+            cancellationToken);
+
+        FolderTenantAccessProjection? projection = await store.GetAsync("tenant-a", cancellationToken);
+
+        projection.ShouldNotBeNull();
+        projection.Enabled.ShouldBeFalse();
+        projection.LifecycleSequenceNumber.ShouldBe(2);
+        projection.Watermark.ShouldBe(3);
+        (await authorizer.AuthorizeMutationAsync(Context("tenant-a", "user-a"), cancellationToken)).Outcome.ShouldBe(TenantAccessOutcome.DisabledTenant);
+    }
+
+    [Fact]
+    public async Task OutOfOrderStaleEventForSamePrincipalShouldNotOverwriteNewerRevokeOrGrant()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        FolderTenantAccessHandler handler = CreateHandler(store, EventTimestamp.AddMinutes(1));
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        // Stale grant (seq 2) arriving after newer revoke (seq 3) must not resurrect principal.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-a", "01J00000000000000000000141", 1),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserRemovedFromTenant, "tenant-a", "01J00000000000000000000143", 3, principalId: "user-a"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000142", 2, principalId: "user-a", role: "TenantOwner", payloadFingerprint: "grant-a"),
+            cancellationToken);
+        // Exact redelivery of superseded message remains idempotent.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000142", 2, principalId: "user-a", role: "TenantOwner", payloadFingerprint: "grant-a", correlationId: "corr-retry"),
+            cancellationToken);
+
+        FolderTenantAccessProjection? revokedProjection = await store.GetAsync("tenant-a", cancellationToken);
+        revokedProjection.ShouldNotBeNull();
+        revokedProjection.Principals.ShouldNotContainKey("user-a");
+        revokedProjection.PrincipalSequenceNumbers["user-a"].ShouldBe(3);
+        revokedProjection.ProcessedMessages.ShouldContainKey("01J00000000000000000000142");
+        revokedProjection.MalformedEvidence.ShouldBeFalse();
+        revokedProjection.ReplayConflict.ShouldBeFalse();
+
+        // Conflicting redelivery of superseded message ID must fail closed.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000142", 4, principalId: "user-a", role: "TenantOwner", payloadFingerprint: "tampered"),
+            cancellationToken);
+        (await store.GetAsync("tenant-a", cancellationToken)).ShouldNotBeNull().ReplayConflict.ShouldBeTrue();
+
+        // Stale revoke (seq 2) arriving after newer grant (seq 3) must not revoke principal.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-b", "01J00000000000000000000151", 1),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-b", "01J00000000000000000000153", 3, principalId: "user-a", role: "TenantOwner"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserRemovedFromTenant, "tenant-b", "01J00000000000000000000152", 2, principalId: "user-a"),
+            cancellationToken);
+
+        FolderTenantAccessProjection? grantedProjection = await store.GetAsync("tenant-b", cancellationToken);
+        grantedProjection.ShouldNotBeNull();
+        grantedProjection.Principals.ShouldContainKey("user-a");
+        grantedProjection.Principals["user-a"].Role.ShouldBe("TenantOwner");
+        grantedProjection.PrincipalSequenceNumbers["user-a"].ShouldBe(3);
+        grantedProjection.MalformedEvidence.ShouldBeFalse();
+        grantedProjection.ReplayConflict.ShouldBeFalse();
+
+        // Stale role change (seq 2) arriving after newer role change (seq 3) must not downgrade role.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-c", "01J00000000000000000000161", 1),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserRoleChanged, "tenant-c", "01J00000000000000000000163", 3, principalId: "user-a", role: "TenantOwner"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserRoleChanged, "tenant-c", "01J00000000000000000000162", 2, principalId: "user-a", role: "TenantReader"),
+            cancellationToken);
+
+        FolderTenantAccessProjection? roleProjection = await store.GetAsync("tenant-c", cancellationToken);
+        roleProjection.ShouldNotBeNull();
+        roleProjection.Principals["user-a"].Role.ShouldBe("TenantOwner");
+        roleProjection.PrincipalSequenceNumbers["user-a"].ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task OutOfOrderConfigurationEventsShouldTrackSequencePerKey()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        FolderTenantAccessHandler handler = CreateHandler(store, EventTimestamp.AddMinutes(1));
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-a", "01J00000000000000000000171", 1),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantConfigurationRemoved, "tenant-a", "01J00000000000000000000173", 3, configurationKey: "folders.a"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantConfigurationSet, "tenant-a", "01J00000000000000000000176", 6, configurationKey: "folders.b"),
+            cancellationToken);
+        // Stale set (seq 2) for folders.a must not overwrite seq 3 removal.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantConfigurationSet, "tenant-a", "01J00000000000000000000172", 2, configurationKey: "folders.a"),
+            cancellationToken);
+        // Unseen earlier set (seq 4) for folders.c must apply even though watermark is 6.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantConfigurationSet, "tenant-a", "01J00000000000000000000174", 4, configurationKey: "folders.c"),
+            cancellationToken);
+        // Unseen earlier removal (seq 5) for folders.c (newer than seq 4) must tombstone folders.c.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantConfigurationRemoved, "tenant-a", "01J00000000000000000000175", 5, configurationKey: "folders.c"),
+            cancellationToken);
+
+        FolderTenantAccessProjection? projection = await store.GetAsync("tenant-a", cancellationToken);
+
+        projection.ShouldNotBeNull();
+        projection.Watermark.ShouldBe(6);
+        projection.ConfigurationKeys.ShouldContain("folders.b");
+        projection.ConfigurationKeys.ShouldNotContain("folders.a");
+        projection.ConfigurationKeys.ShouldNotContain("folders.c");
+        projection.RemovedConfigurationKeys.ShouldContain("folders.a");
+        projection.RemovedConfigurationKeys.ShouldContain("folders.c");
+        projection.ConfigurationKeySequenceNumbers["folders.a"].ShouldBe(3);
+        projection.ConfigurationKeySequenceNumbers["folders.b"].ShouldBe(6);
+        projection.ConfigurationKeySequenceNumbers["folders.c"].ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task DifferentMessageIdAtAlreadyProcessedSequenceNumberShouldRecordReplayConflict()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        FolderTenantAccessHandler handler = CreateHandler(store, EventTimestamp.AddMinutes(1));
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-a", "01J00000000000000000000181", 2),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000182", 2, principalId: "user-a", role: "TenantOwner"),
+            cancellationToken);
+
+        FolderTenantAccessProjection? projection = await store.GetAsync("tenant-a", cancellationToken);
+
+        projection.ShouldNotBeNull();
+        projection.ReplayConflict.ShouldBeTrue();
+        projection.Principals.ShouldNotContainKey("user-a");
+    }
+
     private static FolderTenantAccessEvent Event(
         FolderTenantAccessEventKind kind,
         string tenantId,
