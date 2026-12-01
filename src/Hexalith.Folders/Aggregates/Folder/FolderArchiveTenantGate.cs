@@ -1,9 +1,23 @@
+using System.Diagnostics;
+
 using Hexalith.Folders.Authorization;
 
 namespace Hexalith.Folders.Aggregates.Folder;
 
 public sealed class FolderArchiveTenantGate(IFolderRepository repository, TimeProvider timeProvider)
 {
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an invariant-violating <see cref="TenantAccessOutcome.Allowed"/>
+    /// outcome reaches the archive gate denial mapper.
+    /// </summary>
+    internal const string AllowedInvariantViolationTag = "hexalith.folders.archive_gate.allowed_invariant_violation";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="TenantAccessOutcome"/>
+    /// enum value reaches the archive gate denial mapper.
+    /// </summary>
+    internal const string UnknownOutcomeTag = "hexalith.folders.archive_gate.unknown_outcome";
+
     private readonly IFolderRepository _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
@@ -244,13 +258,30 @@ public sealed class FolderArchiveTenantGate(IFolderRepository repository, TimePr
         };
     }
 
-    private static FolderResultCode Map(TenantAccessOutcome outcome)
-        => outcome switch
+    /// <summary>
+    /// Maps a denied <see cref="TenantAccessOutcome"/> to its fail-closed <see cref="FolderResultCode"/>,
+    /// stamping an OpenTelemetry trace tag when an invariant-violating <see cref="TenantAccessOutcome.Allowed"/>
+    /// or unrecognized enum value is encountered.
+    /// </summary>
+    /// <param name="outcome">The tenant access outcome to map.</param>
+    /// <returns>The corresponding fail-closed <see cref="FolderResultCode"/>.</returns>
+    internal static FolderResultCode Map(TenantAccessOutcome outcome)
+    {
+        // An IsAllowed=false result with Outcome=Allowed is a caller invariant violation.
+        // Fail closed to MalformedEvidence rather than throwing — the gate's contract is
+        // to return a safe denial result, never to throw on hostile evidence shapes.
+        // Tag the active trace span so the impossible-state branch leaves a metadata-only
+        // signal for operators even though it returns a generic safe denial. Pass the
+        // boolean `true` (not the string "true") so OTel filters like tag.IsTrue() match
+        // correctly.
+        if (outcome == TenantAccessOutcome.Allowed)
         {
-            // An IsAllowed=false result with Outcome=Allowed is a caller invariant violation.
-            // Fail closed to MalformedEvidence rather than throwing — the gate's contract is
-            // to return a safe denial result, never to throw on hostile evidence shapes.
-            TenantAccessOutcome.Allowed => FolderResultCode.MalformedEvidence,
+            Activity.Current?.SetTag(AllowedInvariantViolationTag, true);
+            return FolderResultCode.MalformedEvidence;
+        }
+
+        return outcome switch
+        {
             TenantAccessOutcome.Denied => FolderResultCode.TenantAccessDenied,
             TenantAccessOutcome.StaleProjection => FolderResultCode.StaleProjection,
             TenantAccessOutcome.UnavailableProjection => FolderResultCode.UnavailableProjection,
@@ -260,6 +291,16 @@ public sealed class FolderArchiveTenantGate(IFolderRepository repository, TimePr
             TenantAccessOutcome.TenantMismatch => FolderResultCode.TenantMismatch,
             TenantAccessOutcome.MissingAuthoritativeTenant => FolderResultCode.MissingAuthoritativeTenant,
             TenantAccessOutcome.ReplayConflict => FolderResultCode.ReplayConflict,
-            _ => FolderResultCode.MalformedEvidence,
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future TenantAccessOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as MalformedEvidence.
+            _ => MapUnknownOutcome(outcome),
         };
+    }
+
+    private static FolderResultCode MapUnknownOutcome(TenantAccessOutcome outcome)
+    {
+        Activity.Current?.SetTag(UnknownOutcomeTag, outcome.ToString());
+        return FolderResultCode.MalformedEvidence;
+    }
 }

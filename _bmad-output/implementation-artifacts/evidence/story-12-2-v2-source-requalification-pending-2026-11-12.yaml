@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 0ecbbef0d0eb377bad09a3cd6838e050f2e1aaec274d0faf5a4aa59c01f5f8d4
+candidate_set_sha256: 70ac6b6a2f5aefd0c3497d8f97c62da1742a346473557c72d70fd01cf25a5952
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -2034,8 +2034,8 @@ artifacts:
     sha256: daefffdadadd7f72a894de29af06d8f6858156233b7d8076ffa21fc7b39aed82
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderArchiveTenantGate.cs"
     kind: file
-    bytes: 12097
-    sha256: 64fd192149ae0b715a38e85f3ed86affd45e8b70327f3ef621ef696d97127ee7
+    bytes: 14098
+    sha256: 1d089c6487c5f72302c708695be9f586554ff369a265ca9e42e11a7d312227d3
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderArchived.cs"
     kind: file
     bytes: 1230
@@ -6034,8 +6034,8 @@ artifacts:
     sha256: ebc198a8c6fddeeeae2fa9d2d0733e1bb53d89771d1733f5d4e45e6d34102e93
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveAuthorizationGateTests.cs"
     kind: file
-    bytes: 19314
-    sha256: e654f04f1033291721da292b1f37fb4a61654aa14d787d81302ca7958eaeec3a
+    bytes: 24223
+    sha256: f859f66923229efb497e41337f91e391d0e942e2c9ff88be08f0f5c8908120a1
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveCommandValidationTests.cs"
     kind: file
     bytes: 5490

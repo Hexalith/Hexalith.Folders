@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Shouldly;
@@ -85,6 +87,88 @@ public sealed class FolderArchiveAuthorizationGateTests
         repository.AuditResourcesQueried.ShouldBe(0);
         repository.ProviderReadinessChecked.ShouldBe(0);
         repository.RepositoriesCreated.ShouldBe(0);
+    }
+
+    [Fact]
+    public void MapAllowedOutcomeShouldStampInvariantViolationTagAndFailClosed()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            FolderResultCode result = FolderArchiveTenantGate.Map(TenantAccessOutcome.Allowed);
+
+            result.ShouldBe(FolderResultCode.MalformedEvidence);
+            activity.GetTagItem("hexalith.folders.archive_gate.allowed_invariant_violation").ShouldBe(true);
+            activity.GetTagItem("hexalith.folders.archive_gate.unknown_outcome").ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public void UnknownTenantAccessOutcomeShouldStampUnknownOutcomeTagAndFailClosedBeforeResourceObservation()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingFolderRepository repository = new();
+            FolderArchiveTenantGate gate = new(repository);
+            const TenantAccessOutcome unknownOutcome = (TenantAccessOutcome)999;
+
+            FolderResult result = gate.Handle(
+                FolderCommandFactory.Archive(),
+                Evidence(unknownOutcome),
+                FolderArchiveAclEvidence.Allowed("tenant-a", "tenant-a", "folder-a", "principal-a"),
+                FolderArchivePolicyEvidence.Allowed("tenant-a", "tenant-a", "folder-a", "policy-v1"));
+
+            result.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+            result.ManagedTenantId.ShouldBeNull();
+            result.OrganizationId.ShouldBeNull();
+            result.FolderId.ShouldBeNull();
+            repository.StreamNamesConstructed.ShouldBe(0);
+            repository.IdempotencyLookups.ShouldBe(0);
+            repository.StreamsLoaded.ShouldBe(0);
+            repository.AppendsAttempted.ShouldBe(0);
+            repository.EventsAppended.ShouldBe(0);
+            activity.GetTagItem("hexalith.folders.archive_gate.unknown_outcome").ShouldBe("999");
+            activity.GetTagItem("hexalith.folders.archive_gate.allowed_invariant_violation").ShouldBeNull();
+        }
+    }
+
+    [Theory]
+    [InlineData(TenantAccessOutcome.Denied, FolderResultCode.TenantAccessDenied)]
+    [InlineData(TenantAccessOutcome.StaleProjection, FolderResultCode.StaleProjection)]
+    [InlineData(TenantAccessOutcome.UnavailableProjection, FolderResultCode.UnavailableProjection)]
+    [InlineData(TenantAccessOutcome.UnknownTenant, FolderResultCode.UnknownTenant)]
+    [InlineData(TenantAccessOutcome.DisabledTenant, FolderResultCode.DisabledTenant)]
+    [InlineData(TenantAccessOutcome.MalformedEvidence, FolderResultCode.MalformedEvidence)]
+    [InlineData(TenantAccessOutcome.TenantMismatch, FolderResultCode.TenantMismatch)]
+    [InlineData(TenantAccessOutcome.MissingAuthoritativeTenant, FolderResultCode.MissingAuthoritativeTenant)]
+    [InlineData(TenantAccessOutcome.ReplayConflict, FolderResultCode.ReplayConflict)]
+    public void KnownDeniedTenantAccessOutcomesShouldNotStampInvariantOrUnknownTags(
+        TenantAccessOutcome outcome,
+        FolderResultCode expectedCode)
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingFolderRepository repository = new();
+            FolderArchiveTenantGate gate = new(repository);
+
+            FolderResult result = gate.Handle(
+                FolderCommandFactory.Archive(),
+                Evidence(outcome),
+                FolderArchiveAclEvidence.Allowed("tenant-a", "tenant-a", "folder-a", "principal-a"),
+                FolderArchivePolicyEvidence.Allowed("tenant-a", "tenant-a", "folder-a", "policy-v1"));
+
+            result.Code.ShouldBe(expectedCode);
+            activity.GetTagItem("hexalith.folders.archive_gate.allowed_invariant_violation").ShouldBeNull();
+            activity.GetTagItem("hexalith.folders.archive_gate.unknown_outcome").ShouldBeNull();
+        }
     }
 
     [Fact]
@@ -379,6 +463,20 @@ public sealed class FolderArchiveAuthorizationGateTests
             repository.DiagnosticsQueried,
             repository.AuditResourcesQueried,
             repository.ProviderReadinessChecked);
+    }
+
+    private static (ActivitySource Source, ActivityListener Listener, Activity Activity) StartIsolatedActivity()
+    {
+        string sourceName = $"Hexalith.Folders.Tests.ArchiveGate.{Guid.NewGuid():N}";
+        ActivitySource source = new(sourceName);
+        ActivityListener listener = new()
+        {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, sourceName, StringComparison.Ordinal),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+        Activity activity = source.StartActivity("archive-gate-test").ShouldNotBeNull();
+        return (source, listener, activity);
     }
 
     private static TenantAccessAuthorizationResult Evidence(
