@@ -1,0 +1,8 @@
+xUnit.net v3 In-Process Runner v4.0.3+384aa7f0b4 (64-bit .NET 11.0.0)
+[37m  Discovering: Hexalith.Folders.IntegrationTests
+[0m[37m  Discovered:  Hexalith.Folders.IntegrationTests
+[0m[37m  Starting:    Hexalith.Folders.IntegrationTests
+[0m[37m  Finished:    Hexalith.Folders.IntegrationTests (ID = 'ffb3ae776950998e7fafa075ada2b90909d00d092b43ef50f30b868345ee9ba7')
+[0m[37m=== TEST EXECUTION SUMMARY ===
+[0m[37m   Hexalith.Folders.IntegrationTests  Total: 587, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0, Time: 0.466s
+[0m[0m

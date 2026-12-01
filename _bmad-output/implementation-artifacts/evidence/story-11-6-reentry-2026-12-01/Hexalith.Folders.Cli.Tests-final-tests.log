@@ -1,0 +1,8 @@
+xUnit.net v3 In-Process Runner v4.0.3+384aa7f0b4 (64-bit .NET 11.0.0)
+[37m  Discovering: Hexalith.Folders.Cli.Tests
+[0m[37m  Discovered:  Hexalith.Folders.Cli.Tests
+[0m[37m  Starting:    Hexalith.Folders.Cli.Tests
+[0m[37m  Finished:    Hexalith.Folders.Cli.Tests (ID = '18fe3f09aaad7b8dac387904739285a4202ff4a87b84b4b4377346e08b31a146')
+[0m[37m=== TEST EXECUTION SUMMARY ===
+[0m[37m   Hexalith.Folders.Cli.Tests  Total: 812, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0, Time: 0.380s
+[0m[0m

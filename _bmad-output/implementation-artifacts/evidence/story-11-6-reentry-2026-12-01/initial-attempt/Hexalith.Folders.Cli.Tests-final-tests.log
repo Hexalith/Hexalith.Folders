@@ -1,0 +1,20 @@
+xUnit.net v3 In-Process Runner v4.0.3+384aa7f0b4 (64-bit .NET 11.0.0)
+[37m  Discovering: Hexalith.Folders.Cli.Tests
+[0m[37m  Discovered:  Hexalith.Folders.Cli.Tests
+[0m[37m  Starting:    Hexalith.Folders.Cli.Tests
+[0m[91m    Hexalith.Folders.Cli.Tests.CliReferenceDocumentationTests.ReferenceDocumentsEveryLeafCommandExactlyOnce [FAIL]
+[0m[37m      System.IO.DirectoryNotFoundException : Could not find a part of the path '/tmp/hexalith-job.tdrSr7Rk/docs/sdk/cli-reference.md'.
+[0m[90m      Stack Trace:
+[0m[37m           at Interop.ThrowExceptionForIoErrno(ErrorInfo errorInfo, String path, Boolean isDirError)
+[0m[37m           at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String path, OpenFlags flags, Int32 mode, Boolean failForSymlink, Boolean& wasSymlink, Func`4 createOpenException)
+[0m[37m           at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, UnixFileMode openPermissions, Int64& fileLength, UnixFileMode& filePermissions, Boolean failForSymlink, Boolean& wasSymlink, Func`4 createOpenException)
+[0m[37m           at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+[0m[37m           at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Int32 bufferSize)
+[0m[37m           at System.IO.File.ReadAllText(String path, Encoding encoding)
+[0m[37m        tests/Hexalith.Folders.Cli.Tests/CliReferenceDocumentationTests.cs(37,0): at Hexalith.Folders.Cli.Tests.CliReferenceDocumentationTests.ReferenceDocumentsEveryLeafCommandExactlyOnce()
+[0m[37m           at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+[0m[37m           at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[0m[37m  Finished:    Hexalith.Folders.Cli.Tests (ID = 'a43650707040e8c392c01ee58175523aef4597576714d9256e487cde6ff0c3e6')
+[0m[37m=== TEST EXECUTION SUMMARY ===
+[0m[37m   Hexalith.Folders.Cli.Tests  Total: 812, Errors: 0, Failed: 1, Skipped: 0, Not Run: 0, Time: 0.352s
+[0m[0m

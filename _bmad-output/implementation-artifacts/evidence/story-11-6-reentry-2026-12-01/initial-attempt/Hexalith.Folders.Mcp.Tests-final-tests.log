@@ -1,0 +1,8 @@
+xUnit.net v3 In-Process Runner v4.0.3+384aa7f0b4 (64-bit .NET 11.0.0)
+[37m  Discovering: Hexalith.Folders.Mcp.Tests
+[0m[37m  Discovered:  Hexalith.Folders.Mcp.Tests
+[0m[37m  Starting:    Hexalith.Folders.Mcp.Tests
+[0m[37m  Finished:    Hexalith.Folders.Mcp.Tests (ID = 'baa468828c060432ddc4753c29948c3c5cca40ed9fdfaeb8c8d7fced1c8623ac')
+[0m[37m=== TEST EXECUTION SUMMARY ===
+[0m[37m   Hexalith.Folders.Mcp.Tests  Total: 760, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0, Time: 0.610s
+[0m[0m

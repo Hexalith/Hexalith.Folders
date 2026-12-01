@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-12-01T08:54:03.101869+00:00",
+  "story_key": "11-6-consolidate-cli-mcp-adapter-core-and-secure-bearer-transport",
+  "spec_path": "_bmad-output/implementation-artifacts/spec-11-6-consolidate-cli-mcp-adapter-core-and-secure-bearer-transport-2.md",
+  "status": "bounded-verification-passed-delivery-held",
+  "previous_receipt": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-11-16/receipt.json",
+  "source_revisions": {
+    ".": "3b1fb2d241e631ebcf0ba91c1cc470658fee15ca",
+    "references/Hexalith.AI.Tools": "cf31b84df92786c37593b6d3d31a27cde1366cf7",
+    "references/Hexalith.Builds": "6d560cb3726c95ce3d2a574cb2bf692d8dda6223",
+    "references/Hexalith.CiCd": "2c2ae9c5bd490ff0891e6072805249b8581ec6b1",
+    "references/Hexalith.Commons": "15c616edc7b0a3f7d4360fff3456f6e92445a081",
+    "references/Hexalith.EventStore": "cb4cd5ddc097cbbffed323aaa39978a842c09209",
+    "references/Hexalith.FrontComposer": "408c7c5692e85e88f9e6d2aeb3c9bb1cc129f246",
+    "references/Hexalith.McpCli": "4dea2534d4b5e20765acb16753f884e43bb6160d",
+    "references/Hexalith.Memories": "85b44f3118ca568ef7b66ef132b2512c635da081",
+    "references/Hexalith.Parties": "89323c5181fdd11fb1a490c22e4f492cc84bf501",
+    "references/Hexalith.Platform": "e1be7961807b90743f46f5cb88c44540e200e258",
+    "references/Hexalith.PolymorphicSerializations": "225b7ddfea73b69be5f168c58544d615f20b3776",
+    "references/Hexalith.Projects": "f25edf325820f0b52031309c6ff4a2e77e2442af",
+    "references/Hexalith.Tenants": "a8a1c272abf973c5363db41f90f14a1d73f6ab53"
+  },
+  "post_2026_11_16_adapter_and_doc_commits_covered": [
+    {
+      "sha": "47a4653c8322082bdbbca15c0ffd7f05e4a313d6",
+      "date": "2026-11-24",
+      "subject": "fix(cli): reject blank required resource identifiers (DW-356)",
+      "coverage_scope": "Covered by executed CLI, MCP, and CrossAdapterBehavioralParityTests Debug project-reference suites only; Contracts.Tests, ScaffoldContractTests, and Release/NuGet builds were not run."
+    },
+    {
+      "sha": "a6f3cd652dd8e3138dc1be9300af80e1fcf2593e",
+      "date": "2026-11-24",
+      "subject": "docs(cli): document the context index-search command",
+      "coverage_scope": "CLI CliReferenceDocumentationTests executed in Debug CLI suite; Contracts.Tests doc/catalog conformance suites, ScaffoldContractTests, and Release/NuGet builds were not run."
+    },
+    {
+      "sha": "d897a83dfbeb28fb8f8397827e87e933a9b02d97",
+      "date": "2026-11-25",
+      "subject": "fix(adapters): omit content entries from metadata (ledger L3199)",
+      "coverage_scope": "Covered by executed CLI, MCP, and CrossAdapterBehavioralParityTests Debug project-reference suites only; Contracts.Tests, ScaffoldContractTests, and Release/NuGet builds were not run."
+    },
+    {
+      "sha": "bfb301d122f019a62eb813e58b8f05eb066b143d",
+      "date": "2026-11-25",
+      "subject": "fix(review): tighten deferred cases (L3199, L3287, L3321)",
+      "coverage_scope": "Covered by executed CLI, MCP, and CrossAdapterBehavioralParityTests Debug project-reference suites only; Contracts.Tests, ScaffoldContractTests, and Release/NuGet builds were not run."
+    },
+    {
+      "sha": "d6513d831f654cc9e33ac700edc713a230730d00",
+      "date": "2026-11-30",
+      "subject": "fix(contracts): align workspace content error vocabulary and handoff",
+      "coverage_scope": "CLI, MCP, and CrossAdapterBehavioralParityTests Debug suites executed; Contracts.Tests doc/catalog conformance suites, ScaffoldContractTests, and Release/NuGet builds were not run."
+    }
+  ],
+  "coverage_scope": "Only Hexalith.Folders.Cli.Tests, Hexalith.Folders.Mcp.Tests, and Hexalith.Folders.IntegrationTests (-class '*CrossAdapterBehavioralParityTests') Debug project-reference (-p:UseNuGetDeps=false) builds and suites ran. Hexalith.Folders.Contracts.Tests doc/catalog conformance suites, ScaffoldContractTests, and Release/NuGet package-mode builds were not run; commits a6f3cd65 and d6513d83 are verified only within the executed CLI, MCP, and cross-adapter parity Debug suites.",
+  "sdk": "11.0.100",
+  "target_framework": "net11.0",
+  "configuration": "Debug",
+  "dependency_mode": "project references; UseNuGetDeps=false",
+  "referenced_harness": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-11-16/verify.sh",
+  "commands": {
+    "initial_attempt": "run-with-temp bash _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-11-16/verify.sh _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01",
+    "initial_attempt_relocation": "mkdir -p \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt\" && mv \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01\"/Hexalith.Folders.*-final-*.log \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/\"",
+    "final_run": "run-with-temp bash -c 'ln -s \"$PWD/docs\" \"$TMPDIR/docs\" && exec bash _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-11-16/verify.sh \"$1\"' _ _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01"
+  },
+  "final_run_logs": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.{Cli.Tests,Mcp.Tests,IntegrationTests}-final-{build,tests}.log",
+  "rerun_instruction": "Choose a fresh output directory (targeting a directory with existing *-final-*.log exits 2 before any build) and pre-link $TMPDIR/docs -> $PWD/docs (omitting it fails CliReferenceDocumentationTests with exit 1): run-with-temp bash -c 'ln -s \"$PWD/docs\" \"$TMPDIR/docs\" && exec bash _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-11-16/verify.sh \"$1\"' _ <fresh-output-dir>",
+  "disposable_outputs": "$TMPDIR/artifacts; run-with-temp cleaned up temporary artifacts and symlinks after completion",
+  "fixtures": "Temporary disposable symlinks in $TMPDIR to unchanged source Hexalith.Folders.slnx, tests/, and docs/; no source, test, doc, or retained 2026-11-16 harness edits",
+  "initial_attempt": {
+    "exit": 1,
+    "logs_dir": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt",
+    "cause": "Retained 2026-11-16 verify.sh links Hexalith.Folders.slnx and tests/ into $TMPDIR but predates commit a6f3cd65 (2026-11-24), which added CliReferenceDocumentationTests reading docs/sdk/cli-reference.md relative to ParityOracle.OraclePath ($TMPDIR/docs/sdk/cli-reference.md). All three builds passed (0 warnings, 0 errors); 811/812 CLI tests, 760/760 MCP tests, and 587/587 parity tests passed, with only ReferenceDocumentsEveryLeafCommandExactlyOnce failing with DirectoryNotFoundException on $TMPDIR/docs/sdk/cli-reference.md.",
+    "resolution": "Relocated the six initial-attempt *-final-*.log files out of the 2026-12-01 directory into initial-attempt/ via `mkdir -p \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt\" && mv \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01\"/Hexalith.Folders.*-final-*.log \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/\"` before reusing _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01 so the unchanged 2026-11-16 verify.sh overwrite guard passed, then invoked the exact unmodified 2026-11-16 verify.sh inside run-with-temp after creating a disposable read-only symlink $TMPDIR/docs -> $PWD/docs; all three builds and all 2,159 tests passed with 0 warnings, 0 errors, 0 failures, 0 skips, and 0 not-run cases.",
+    "results": [
+      {
+        "project": "Hexalith.Folders.Cli.Tests",
+        "selection": "full assembly",
+        "build_exit": 0,
+        "build_warnings": 0,
+        "build_errors": 0,
+        "test_exit": 1,
+        "total": 812,
+        "errors": 0,
+        "failed": 1,
+        "skipped": 0,
+        "not_run": 0,
+        "build_arguments": [
+          "dotnet",
+          "build",
+          "tests/Hexalith.Folders.Cli.Tests/Hexalith.Folders.Cli.Tests.csproj",
+          "--configuration",
+          "Debug",
+          "-p:UseNuGetDeps=false",
+          "--artifacts-path",
+          "/tmp/hexalith-job.tdrSr7Rk/artifacts",
+          "-m:1"
+        ],
+        "test_arguments": [
+          "dotnet",
+          "/tmp/hexalith-job.tdrSr7Rk/artifacts/bin/Hexalith.Folders.Cli.Tests/debug/Hexalith.Folders.Cli.Tests.dll"
+        ]
+      },
+      {
+        "project": "Hexalith.Folders.Mcp.Tests",
+        "selection": "full assembly",
+        "build_exit": 0,
+        "build_warnings": 0,
+        "build_errors": 0,
+        "test_exit": 0,
+        "total": 760,
+        "errors": 0,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "build_arguments": [
+          "dotnet",
+          "build",
+          "tests/Hexalith.Folders.Mcp.Tests/Hexalith.Folders.Mcp.Tests.csproj",
+          "--configuration",
+          "Debug",
+          "-p:UseNuGetDeps=false",
+          "--artifacts-path",
+          "/tmp/hexalith-job.tdrSr7Rk/artifacts",
+          "-m:1"
+        ],
+        "test_arguments": [
+          "dotnet",
+          "/tmp/hexalith-job.tdrSr7Rk/artifacts/bin/Hexalith.Folders.Mcp.Tests/debug/Hexalith.Folders.Mcp.Tests.dll"
+        ]
+      },
+      {
+        "project": "Hexalith.Folders.IntegrationTests",
+        "selection": "*CrossAdapterBehavioralParityTests",
+        "build_exit": 0,
+        "build_warnings": 0,
+        "build_errors": 0,
+        "test_exit": 0,
+        "total": 587,
+        "errors": 0,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "build_arguments": [
+          "dotnet",
+          "build",
+          "tests/Hexalith.Folders.IntegrationTests/Hexalith.Folders.IntegrationTests.csproj",
+          "--configuration",
+          "Debug",
+          "-p:UseNuGetDeps=false",
+          "--artifacts-path",
+          "/tmp/hexalith-job.tdrSr7Rk/artifacts",
+          "-m:1"
+        ],
+        "test_arguments": [
+          "dotnet",
+          "/tmp/hexalith-job.tdrSr7Rk/artifacts/bin/Hexalith.Folders.IntegrationTests/debug/Hexalith.Folders.IntegrationTests.dll",
+          "-class",
+          "*CrossAdapterBehavioralParityTests"
+        ]
+      }
+    ],
+    "relocation_command": "mkdir -p \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt\" && mv \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01\"/Hexalith.Folders.*-final-*.log \"_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/\""
+  },
+  "results": [
+    {
+      "project": "Hexalith.Folders.Cli.Tests",
+      "selection": "full assembly",
+      "build_exit": 0,
+      "build_warnings": 0,
+      "build_errors": 0,
+      "test_exit": 0,
+      "total": 812,
+      "errors": 0,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "build_arguments": [
+        "dotnet",
+        "build",
+        "tests/Hexalith.Folders.Cli.Tests/Hexalith.Folders.Cli.Tests.csproj",
+        "--configuration",
+        "Debug",
+        "-p:UseNuGetDeps=false",
+        "--artifacts-path",
+        "/tmp/hexalith-job.EIAZR7pf/artifacts",
+        "-m:1"
+      ],
+      "test_arguments": [
+        "dotnet",
+        "/tmp/hexalith-job.EIAZR7pf/artifacts/bin/Hexalith.Folders.Cli.Tests/debug/Hexalith.Folders.Cli.Tests.dll"
+      ]
+    },
+    {
+      "project": "Hexalith.Folders.Mcp.Tests",
+      "selection": "full assembly",
+      "build_exit": 0,
+      "build_warnings": 0,
+      "build_errors": 0,
+      "test_exit": 0,
+      "total": 760,
+      "errors": 0,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "build_arguments": [
+        "dotnet",
+        "build",
+        "tests/Hexalith.Folders.Mcp.Tests/Hexalith.Folders.Mcp.Tests.csproj",
+        "--configuration",
+        "Debug",
+        "-p:UseNuGetDeps=false",
+        "--artifacts-path",
+        "/tmp/hexalith-job.EIAZR7pf/artifacts",
+        "-m:1"
+      ],
+      "test_arguments": [
+        "dotnet",
+        "/tmp/hexalith-job.EIAZR7pf/artifacts/bin/Hexalith.Folders.Mcp.Tests/debug/Hexalith.Folders.Mcp.Tests.dll"
+      ]
+    },
+    {
+      "project": "Hexalith.Folders.IntegrationTests",
+      "selection": "*CrossAdapterBehavioralParityTests",
+      "build_exit": 0,
+      "build_warnings": 0,
+      "build_errors": 0,
+      "test_exit": 0,
+      "total": 587,
+      "errors": 0,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "build_arguments": [
+        "dotnet",
+        "build",
+        "tests/Hexalith.Folders.IntegrationTests/Hexalith.Folders.IntegrationTests.csproj",
+        "--configuration",
+        "Debug",
+        "-p:UseNuGetDeps=false",
+        "--artifacts-path",
+        "/tmp/hexalith-job.EIAZR7pf/artifacts",
+        "-m:1"
+      ],
+      "test_arguments": [
+        "dotnet",
+        "/tmp/hexalith-job.EIAZR7pf/artifacts/bin/Hexalith.Folders.IntegrationTests/debug/Hexalith.Folders.IntegrationTests.dll",
+        "-class",
+        "*CrossAdapterBehavioralParityTests"
+      ]
+    }
+  ],
+  "passed_total": 2159,
+  "protected_tracked_paths_unchanged_from_head": [
+    "src",
+    "tests",
+    "docs",
+    "Directory.Build.props",
+    "Directory.Build.targets",
+    "Directory.Packages.props",
+    "global.json",
+    ".gitmodules",
+    "_bmad-output/implementation-artifacts/sprint-status.yaml",
+    "_bmad-output/planning-artifacts/planning-story-manifest.yaml",
+    "_bmad-output/planning-artifacts/epics.md",
+    "_bmad-output/implementation-artifacts/spec-11-6-consolidate-cli-mcp-adapter-core-and-secure-bearer-transport.md",
+    "_bmad-output/implementation-artifacts/spec-11-6-verify-current-adapter-safety-and-delivery-hold.md",
+    "_bmad-output/implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md",
+    "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-11-16",
+    "_bmad-output/implementation-artifacts/story-1-17-closure-prepared-handoff-2026-11-16.json",
+    "_bmad-output/implementation-artifacts/deferred-work.md"
+  ],
+  "delivery": {
+    "story_11_6_sprint_status": "backlog",
+    "execution_authorization_status": "held",
+    "delivery_evidence_status": "open",
+    "prerequisites": [
+      "DEC-A8-HOLD",
+      "1.17"
+    ],
+    "story_1_17_status": "backlog; V1Only; operational entry and story closure remain HOLD",
+    "story_1_17_intake": "_bmad-output/implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md",
+    "story_1_17_handoff": "_bmad-output/implementation-artifacts/story-1-17-closure-prepared-handoff-2026-11-16.json",
+    "frozen_legacy_policy": "Hexalith.McpCli is the target surface; legacy CLI/MCP adapters and AdapterCore remain frozen compatibility surfaces owned for retirement by Story 5.15.",
+    "scope": "Local Linux component and cross-adapter parity verification only; does not satisfy Story 1.17, V1Only/v2 activation, cross-platform, real-provider, or hosted/deployed-path qualification, and does not close Story 11.6."
+  },
+  "platform": {
+    "system": "Linux",
+    "release": "6.6.87.2-microsoft-standard-WSL2",
+    "machine": "x86_64",
+    "rid": "linux-x64",
+    "dotnet_info": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/platform.txt",
+    "limit": "Linux-only component verification; no Windows/macOS, real-provider, or hosted transport qualification is claimed."
+  },
+  "source_worktrees": {
+    ".": {
+      "captured_after_final_run": true,
+      "porcelain_status": " M _bmad-output/implementation-artifacts/epic-11-context.md\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/.gitattributes\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/.gitignore\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.Cli.Tests-final-build.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.Cli.Tests-final-tests.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.IntegrationTests-final-build.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.IntegrationTests-final-tests.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.Mcp.Tests-final-build.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.Mcp.Tests-final-tests.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.Cli.Tests-final-build.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.Cli.Tests-final-tests.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.IntegrationTests-final-build.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.IntegrationTests-final-tests.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.Mcp.Tests-final-build.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.Mcp.Tests-final-tests.log\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/platform.txt\n?? _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/receipt.json\n?? _bmad-output/implementation-artifacts/spec-11-6-consolidate-cli-mcp-adapter-core-and-secure-bearer-transport-2.md",
+      "clean": false
+    },
+    "references/Hexalith.AI.Tools": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.Builds": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.CiCd": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.Commons": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.EventStore": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.FrontComposer": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.McpCli": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.Memories": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.Parties": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.Platform": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.PolymorphicSerializations": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.Projects": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    },
+    "references/Hexalith.Tenants": {
+      "captured_after_final_run": true,
+      "porcelain_status": "",
+      "clean": true
+    }
+  },
+  "root_worktree_limit": "Root changes are strictly limited to refreshed epic-11-context.md, the 2026-12-01 continuation spec, and _bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/. All protected product, test, docs, build, governance, sprint-status, and retained 2026-11-16 paths match HEAD verbatim, and all 13 initialized submodules report clean working trees.",
+  "artifacts": [
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/.gitattributes",
+      "sha256": "0b0e8d26992188e2d73407c2d78e4f8da414bb4e99973239f0865182e6533bdb",
+      "bytes": 58
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/.gitignore",
+      "sha256": "e027cf8ebf80d6dcdacced8a4dbd1c440e2436fb1868ec851db4061cb67bb787",
+      "bytes": 7
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.Cli.Tests-final-build.log",
+      "sha256": "4d39eb3462ef3d1f3da544fce0518e1615f3e6865baa1bd803072bed2a467e6c",
+      "bytes": 3772
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.Cli.Tests-final-tests.log",
+      "sha256": "7d4699bde25e65be943cbb5b45bf23608d1a4f6063d44c1d1ea85d23e3a265d0",
+      "bytes": 503
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.IntegrationTests-final-build.log",
+      "sha256": "9f4152ecddcd96e089e0d80c48ce7306dd200b04b3962b35f400e4dcc5fc89c4",
+      "bytes": 6701
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.IntegrationTests-final-tests.log",
+      "sha256": "8d6705c6bd3fdc50b71a2a67b3ffb924eaa91fe9fecf1e4ab9fdd20d1e9676ee",
+      "bytes": 538
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.Mcp.Tests-final-build.log",
+      "sha256": "8676d6a9e5b6ce43eb2bb9c192ca7fd7e047a5c205669d87e1814393f62376b2",
+      "bytes": 2041
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/Hexalith.Folders.Mcp.Tests-final-tests.log",
+      "sha256": "9765c1756560ae191c08fcea1f4e7a0efe01dfe570dc29f6f63cf404b2978a9a",
+      "bytes": 503
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.Cli.Tests-final-build.log",
+      "sha256": "3788883b94d514f0837b2714025c3ebeaa4b1dfe4e38b50d517b4710d1ce9e4c",
+      "bytes": 3773
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.Cli.Tests-final-tests.log",
+      "sha256": "a3e40411f6c6c15c08a7e31dce6f31ad5d8c38f2a13d4de63ac92e92a25f2216",
+      "bytes": 2247
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.IntegrationTests-final-build.log",
+      "sha256": "2fcadbcd59bb1929bbd06950d0ecc17d9eb4b3ce18cbce3148b48218af7a961d",
+      "bytes": 6703
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.IntegrationTests-final-tests.log",
+      "sha256": "03d8e0cc930103d22404d88e9142d3aaa16783a521a186776fdf7fc157d8ce5d",
+      "bytes": 538
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.Mcp.Tests-final-build.log",
+      "sha256": "7aaf2492e85097334316a42e3a6244ecfe2d2de85543fe46d435c5b6f4d27cc2",
+      "bytes": 2039
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/initial-attempt/Hexalith.Folders.Mcp.Tests-final-tests.log",
+      "sha256": "dc021201008b96750e12ee2beb1c0445d4a7776332ac6eac34c20326c3ff72a9",
+      "bytes": 503
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-12-01/platform.txt",
+      "sha256": "df0e5dfe7cf6aed9d2e5101c7eaa22ab9fcc32b7c070403e192ea1db90de92fd",
+      "bytes": 3036
+    },
+    {
+      "path": "_bmad-output/implementation-artifacts/evidence/story-11-6-reentry-2026-11-16/verify.sh",
+      "sha256": "294d511762a6979a8fd301646492fb1378c082efd9b81514a8e955dd5cbf1910",
+      "bytes": 2578
+    }
+  ]
+}
