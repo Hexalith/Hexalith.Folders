@@ -99,7 +99,8 @@ public sealed class FolderRepositoryBackedCreationGateTests
     [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.UnknownProviderOutcome), "failed", nameof(FolderResultCode.UnknownProviderOutcome))]
     [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ReconciliationRequired), "failed", nameof(FolderResultCode.ReconciliationRequired))]
     [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderUnavailable), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
-    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderRateLimited), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderRateLimited), "degraded", nameof(FolderResultCode.ProviderRateLimited))]
+    [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderTransientFailure), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
     [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderPermissionInsufficient), "failed", nameof(FolderResultCode.ProviderPermissionInsufficient))]
     [InlineData(nameof(ProviderReadinessResultCode.Allowed), nameof(ProviderFailureCategory.ProviderConflict), "failed", nameof(FolderResultCode.RepositoryConflict))]
     public async Task ReadinessFailuresShouldMapToCanonicalFolderResultBeforeIdempotencyOrAppend(

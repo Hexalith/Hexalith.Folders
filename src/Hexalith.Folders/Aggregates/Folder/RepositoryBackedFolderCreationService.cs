@@ -185,8 +185,8 @@ public sealed class RepositoryBackedFolderCreationService(
             ProviderFailureCategory.UnsupportedProviderCapability => FolderResultCode.UnsupportedProviderCapability,
             ProviderFailureCategory.UnknownProviderOutcome => FolderResultCode.UnknownProviderOutcome,
             ProviderFailureCategory.ReconciliationRequired => FolderResultCode.ReconciliationRequired,
+            ProviderFailureCategory.ProviderRateLimited => FolderResultCode.ProviderRateLimited,
             ProviderFailureCategory.ProviderUnavailable
-                or ProviderFailureCategory.ProviderRateLimited
                 or ProviderFailureCategory.ProviderTransientFailure => FolderResultCode.ProviderUnavailable,
             ProviderFailureCategory.ProviderAuthenticationRequired
                 or ProviderFailureCategory.ProviderPermissionInsufficient => FolderResultCode.ProviderPermissionInsufficient,

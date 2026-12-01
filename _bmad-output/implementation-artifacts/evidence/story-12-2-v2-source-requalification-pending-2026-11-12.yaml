@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 881f97d05e432aa1ff1598527a9285f06075a8ce8b6dcdce1c356dfa291c9228
+candidate_set_sha256: ce424d16afa26fb39b15311e0e145bf17156338090800171796f7443e9e0686c
 artifact_count: 1756
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -1898,8 +1898,8 @@ artifacts:
     sha256: 0e2bd20f1f115a14beb51ecfec9b623858cf2de69207b6b976523e5ec1156ce6
   - path: "src/Hexalith.Folders/Aggregates/Folder/BranchRefPolicyConfigurationService.cs"
     kind: file
-    bytes: 8563
-    sha256: 4f6495f55902f7b16ce043a299697de7c088fcba609d5e4caceeea5eef23ed90
+    bytes: 8597
+    sha256: 7cbb96953dba280e84692a3729f570cb5a5d31ecebf24afe9d9ddf955dce1fa1
   - path: "src/Hexalith.Folders/Aggregates/Folder/BranchRefPolicyConfigured.cs"
     kind: file
     bytes: 525
@@ -2270,8 +2270,8 @@ artifacts:
     sha256: f745e874d1c480550e283625795e775ae33b61bd4df2f53dd7818f877af6ab6b
   - path: "src/Hexalith.Folders/Aggregates/Folder/RepositoryBackedFolderCreationService.cs"
     kind: file
-    bytes: 8885
-    sha256: 77d2375af08ad26529a517aeecdeb5428769e313a9fd00735950ef183dded06b
+    bytes: 8919
+    sha256: 8c14998f54114060dd66f51bb7e2d8595644f73170f0b214ab00e7b2a6a0b8b6
   - path: "src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingFailed.cs"
     kind: file
     bytes: 414
@@ -6074,8 +6074,8 @@ artifacts:
     sha256: 8aedd8c0bac51888f74fd2a193e23466f6e779693ec519d3a871901d70765bf9
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderBranchRefPolicyConfigurationServiceTests.cs"
     kind: file
-    bytes: 12888
-    sha256: 9f7c0ddc67cfc4f0fda12662c3569834b943f8eba90cb435798c1a4121276900
+    bytes: 14403
+    sha256: b5aa0722b39f4a70d2ca19d7ee637e0fca6937bd921fa6a3fde4b4f01e80891e
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderCommandFactory.cs"
     kind: file
     bytes: 10912
@@ -6126,8 +6126,8 @@ artifacts:
     sha256: 93fa8d86b48e239a2dd02b40b630890a1fbe9d065cd2672352edcf580a2a04c5
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderRepositoryBackedCreationGateTests.cs"
     kind: file
-    bytes: 20264
-    sha256: 0edc8758b23b66e1f17efe501cb16ed24e85acc14d3dd64ca32e37f2525b967f
+    bytes: 20442
+    sha256: a8e0c5e9228e94907b41004661f89f1d8003548c756403f9d3018061d1bb9f43
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderRepositoryBindingGateTests.cs"
     kind: file
     bytes: 53439

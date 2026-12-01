@@ -89,6 +89,32 @@ public sealed class FolderBranchRefPolicyConfigurationServiceTests
         readiness.LastRequest.ProviderBindingRef.ShouldBe("provider-binding-a");
     }
 
+    [Theory]
+    [InlineData(nameof(ProviderFailureCategory.ProviderUnavailable), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
+    [InlineData(nameof(ProviderFailureCategory.ProviderRateLimited), "degraded", nameof(FolderResultCode.ProviderRateLimited))]
+    [InlineData(nameof(ProviderFailureCategory.ProviderTransientFailure), "degraded", nameof(FolderResultCode.ProviderUnavailable))]
+    public async Task ReadinessFailuresShouldMapToCanonicalFolderResultBeforeIdempotencyOrAppend(
+        string failureCategoryName,
+        string status,
+        string expectedResultName)
+    {
+        RecordingFolderRepository repository = BoundRepository();
+        ProviderFailureCategory failureCategory = Enum.Parse<ProviderFailureCategory>(failureCategoryName);
+        FolderResultCode expectedResult = Enum.Parse<FolderResultCode>(expectedResultName);
+        RecordingBranchRefPolicyReadinessValidator readiness = new(Readiness(status, failureCategory));
+        BranchRefPolicyConfigurationService service = Service(repository, readiness);
+
+        FolderResult result = await service.ConfigureAsync(
+            Request(),
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(expectedResult);
+        repository.IdempotencyLookups.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        readiness.Calls.ShouldBe(1);
+        readiness.LastRequest.ShouldNotBeNull().RequestedCapability.ShouldBe(ProviderReadinessRequestedCapability.BranchRefPolicy);
+    }
+
     private static BranchRefPolicyConfigurationService Service(
         IFolderRepository repository,
         IBranchRefPolicyReadinessValidator readiness)
