@@ -562,6 +562,7 @@ src/Hexalith.Folders/Aggregates/Folder/ReleaseWorkspaceLock.cs
 src/Hexalith.Folders/Aggregates/Folder/RepositoryBackedFolderCreationRequest.cs
 src/Hexalith.Folders/Aggregates/Folder/RepositoryBackedFolderCreationService.cs
 src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingFailed.cs
+src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingReplayed.cs
 src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingRequested.cs
 src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs
 src/Hexalith.Folders/Aggregates/Folder/RepositoryBound.cs

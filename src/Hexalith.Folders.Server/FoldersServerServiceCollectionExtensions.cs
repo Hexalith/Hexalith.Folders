@@ -44,6 +44,7 @@ public static class FoldersServerServiceCollectionExtensions
         services.AddKnownEventPayload<RepositoryBindingRequested>();
         services.AddKnownEventPayload<ExistingRepositoryBindingRequested>();
         services.AddKnownEventPayload<RepositoryBound>();
+        services.AddKnownEventPayload<RepositoryBindingReplayed>();
         services.AddKnownEventPayload<RepositoryBindingFailed>();
         services.AddKnownEventPayload<ProviderOutcomeUnknown>();
         services.AddKnownEventPayload<BranchRefPolicyConfigured>();

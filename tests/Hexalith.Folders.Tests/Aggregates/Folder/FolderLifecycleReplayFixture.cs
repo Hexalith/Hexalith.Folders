@@ -66,6 +66,14 @@ internal static class FolderLifecycleReplayFixture
             RepositoryBound("idempotency-existing-repository-bound-a", OccurredAt.AddMinutes(2)),
         ];
 
+    public static IReadOnlyList<IFolderEvent> RepositoryBindingReplayedLifecycle()
+        =>
+        [
+            .. CreatedEvents(),
+            ExistingRepositoryBindingRequested("idempotency-replayed-binding-request-a", OccurredAt.AddMinutes(1)),
+            RepositoryBindingReplayed("idempotency-replayed-repository-bound-a", OccurredAt.AddMinutes(2)),
+        ];
+
     public static IReadOnlyList<IFolderEvent> RepositoryFailureLifecycle()
         =>
         [
@@ -445,6 +453,22 @@ internal static class FolderLifecycleReplayFixture
             FolderId,
             RepositoryBindingId,
             ProviderBindingRef,
+            CorrelationId,
+            TaskId,
+            idempotencyKey,
+            $"fingerprint-{idempotencyKey}",
+            occurredAt);
+
+    private static RepositoryBindingReplayed RepositoryBindingReplayed(string idempotencyKey, DateTimeOffset occurredAt)
+        => Hexalith.Folders.Aggregates.Folder.RepositoryBindingReplayed.Create(
+            ManagedTenantId,
+            OrganizationId,
+            FolderId,
+            RepositoryBindingId,
+            ProviderBindingRef,
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "01JBQ8Z4R7WYVX2K5N9M3T6P0A",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             CorrelationId,
             TaskId,
             idempotencyKey,

@@ -287,17 +287,38 @@ public sealed class RepositoryBindingService(
         List<IFolderEvent> events = [.. requestedEvents];
         if (providerResult.IsSuccess)
         {
-            events.Add(new RepositoryBound(
-                command.ManagedTenantId,
-                command.OrganizationId,
-                command.FolderId,
-                command.RepositoryBindingId,
-                command.ProviderBindingRef,
-                command.CorrelationId,
-                command.TaskId,
-                command.IdempotencyKey,
-                fingerprint,
-                occurredAt));
+            if (providerResult.EquivalentExisting)
+            {
+                events.Add(RepositoryBindingReplayed.Create(
+                    command.ManagedTenantId,
+                    command.OrganizationId,
+                    command.FolderId,
+                    command.RepositoryBindingId,
+                    command.ProviderBindingRef,
+                    providerResult.PriorSafeOutcomeFingerprint,
+                    providerResult.PriorOperationReference,
+                    providerResult.SafeTargetFingerprint,
+                    command.CorrelationId,
+                    command.TaskId,
+                    command.IdempotencyKey,
+                    fingerprint,
+                    occurredAt));
+            }
+            else
+            {
+                events.Add(new RepositoryBound(
+                    command.ManagedTenantId,
+                    command.OrganizationId,
+                    command.FolderId,
+                    command.RepositoryBindingId,
+                    command.ProviderBindingRef,
+                    command.CorrelationId,
+                    command.TaskId,
+                    command.IdempotencyKey,
+                    fingerprint,
+                    occurredAt));
+            }
+
             return events;
         }
 

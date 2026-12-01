@@ -31,6 +31,7 @@ public sealed class FolderLifecycleReplayDeterminismTests
             { "commit_reconciliation_required", FolderLifecycleReplayFixture.CommitUnknownOutcomeLifecycle(true), FolderWorkspaceLifecycleState.UnknownProviderOutcome },
             { "archived_folder", FolderLifecycleReplayFixture.ArchivedLifecycle(), null },
             { "existing_repository_binding", FolderLifecycleReplayFixture.ExistingRepositoryBindingLifecycle(), FolderWorkspaceLifecycleState.Preparing },
+            { "repository_binding_replayed", FolderLifecycleReplayFixture.RepositoryBindingReplayedLifecycle(), FolderWorkspaceLifecycleState.Preparing },
         };
 
     [Theory]
@@ -51,6 +52,12 @@ public sealed class FolderLifecycleReplayDeterminismTests
         {
             first.RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.ReconciliationRequired, scenario);
             first.RepositoryBindingOutcomeCategory.ShouldBe("reconciliation_required", scenario);
+        }
+
+        if (string.Equals(scenario, "repository_binding_replayed", StringComparison.Ordinal))
+        {
+            first.RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.Bound, scenario);
+            first.WorkspaceLifecycleEvent.ShouldBe(FolderWorkspaceLifecycleEvent.RepositoryBound, scenario);
         }
 
         if (string.Equals(scenario, "commit_reconciliation_required", StringComparison.Ordinal))
@@ -87,12 +94,13 @@ public sealed class FolderLifecycleReplayDeterminismTests
     {
         var events = FolderLifecycleReplayFixture.SuccessfulLifecycle()
             .Concat(FolderLifecycleReplayFixture.ExistingRepositoryBindingLifecycle())
+            .Concat(FolderLifecycleReplayFixture.RepositoryBindingReplayedLifecycle())
             .Concat(FolderLifecycleReplayFixture.RepositoryFailureLifecycle())
             .Concat(FolderLifecycleReplayFixture.RepositoryUnknownOutcomeLifecycle(false))
             .Concat(FolderLifecycleReplayFixture.CommitFailureLifecycle())
             .Concat(FolderLifecycleReplayFixture.CommitUnknownOutcomeLifecycle(false));
         Type[] types = [typeof(RepositoryBindingRequested), typeof(ExistingRepositoryBindingRequested),
-            typeof(RepositoryBound), typeof(RepositoryBindingFailed), typeof(ProviderOutcomeUnknown),
+            typeof(RepositoryBound), typeof(RepositoryBindingReplayed), typeof(RepositoryBindingFailed), typeof(ProviderOutcomeUnknown),
             typeof(FolderWorkspaceLifecycleEventRecorded), typeof(WorkspaceLockAcquired), typeof(WorkspaceLockReleased),
             typeof(WorkspaceFileMutationAccepted), typeof(WorkspaceCommitSucceeded), typeof(WorkspaceCommitFailed),
             typeof(WorkspaceCommitOutcomeUnknown)];
@@ -160,6 +168,7 @@ public sealed class FolderLifecycleReplayDeterminismTests
             typeof(RepositoryBindingRequested),
             typeof(ExistingRepositoryBindingRequested),
             typeof(RepositoryBound),
+            typeof(RepositoryBindingReplayed),
             typeof(BranchRefPolicyConfigured),
             typeof(RepositoryBindingFailed),
             typeof(ProviderOutcomeUnknown),
@@ -219,6 +228,41 @@ public sealed class FolderLifecycleReplayDeterminismTests
             () => FolderState.Empty.Apply([.. FolderLifecycleReplayFixture.CreatedEvents(), unknownEvent], FolderLifecycleReplayFixture.StreamName));
 
         exception.Message.ShouldBe($"Unhandled folder event type: result code {FolderResultCode.StateTransitionInvalid}.");
+    }
+
+    [Theory]
+    [InlineData("https://github.com/org/secret-repo", null, null)]
+    [InlineData("not-a-hex-sha256", null, null)]
+    [InlineData(null, "ghp_123456789012345678901234567890123456", null)]
+    [InlineData(null, "https://provider.invalid/op/1", null)]
+    [InlineData(null, null, "https://provider.invalid/repo/1")]
+    [InlineData(null, null, "secret_target_value")]
+    public void RepositoryBindingReplayedWithUnsafePriorEvidenceShouldFailFold(
+        string? priorSafeOutcomeFingerprint,
+        string? priorOperationReference,
+        string? safeTargetFingerprint)
+    {
+        IReadOnlyList<IFolderEvent> prefix = FolderLifecycleReplayFixture.ExistingRepositoryBindingLifecycle()
+            .Take(2)
+            .ToArray();
+        RepositoryBindingReplayed malformed = new(
+            FolderLifecycleReplayFixture.ManagedTenantId,
+            FolderLifecycleReplayFixture.OrganizationId,
+            FolderLifecycleReplayFixture.FolderId,
+            FolderLifecycleReplayFixture.RepositoryBindingId,
+            FolderLifecycleReplayFixture.ProviderBindingRef,
+            priorSafeOutcomeFingerprint,
+            priorOperationReference,
+            safeTargetFingerprint,
+            FolderLifecycleReplayFixture.CorrelationId,
+            FolderLifecycleReplayFixture.TaskId,
+            "idempotency-malformed-replay",
+            "fingerprint-malformed-replay",
+            FolderLifecycleReplayFixture.OccurredAt.AddMinutes(2));
+
+        Should.Throw<InvalidOperationException>(
+            () => FolderState.Empty.Apply([.. prefix, malformed], FolderLifecycleReplayFixture.StreamName))
+            .Message.ShouldBe("Malformed repository binding replay evidence.");
     }
 
     private static string Snapshot(FolderState state)

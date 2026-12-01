@@ -124,6 +124,73 @@ public sealed class FolderRepositoryBindingProjectionReplayTests
             .Message.ShouldContain("before any FolderCreated event", Case.Sensitive);
     }
 
+    [Fact]
+    public async Task ReplayedRepositoryBindingProjectionAndLifecycleSnapshotShouldRemainDeterministicAndMetadataOnly()
+    {
+        FolderProjectionEnvelope[] envelopes =
+        [
+            new("tenant-a", 1, Created()),
+            new("tenant-a", 2, ExistingRequested()),
+            new("tenant-a", 3, Replayed()),
+        ];
+
+        FolderListItem first = FolderListProjection.Empty.Apply(envelopes).Get("tenant-a", "folder-a").ShouldNotBeNull();
+        FolderListItem second = FolderListProjection.Empty.Apply(envelopes.Reverse()).Get("tenant-a", "folder-a").ShouldNotBeNull();
+
+        first.Tags.ShouldBe(second.Tags);
+        (first with { Tags = [] }).ShouldBe(second with { Tags = [] });
+        first.RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.Bound);
+        first.RepositoryBindingId.ShouldBe("repository-binding-a");
+        first.ProviderBindingRef.ShouldBe("provider-binding-a");
+        first.RepositoryBindingFailureCategory.ShouldBeNull();
+        first.RepositoryBindingOutcomeCategory.ShouldBeNull();
+        first.Sequence.ShouldBe(3);
+
+        InMemoryFolderLifecycleStatusReadModel readModel = new(new FixedUtcClock(OccurredAt));
+        InMemoryFolderRepository repository = new(readModel);
+        FolderStreamName streamName = FolderStreamName.Create("tenant-a", "folder-a");
+        repository.Seed(streamName, [Created(), ExistingRequested(), Replayed()]);
+
+        FolderLifecycleStatusReadModelSnapshot snapshot = (await readModel.GetAsync(
+            LifecycleRequest(),
+            TestContext.Current.CancellationToken).ConfigureAwait(true)).Snapshot.ShouldNotBeNull();
+
+        snapshot.LifecycleState.ShouldBe(FolderLifecycleProjectionState.Active);
+        snapshot.BindingStatus.ShouldBe(FolderRepositoryBindingStatus.Bound);
+        snapshot.RepositoryBindingId.ShouldBe("repository-binding-a");
+        snapshot.ProviderBindingRef.ShouldBe("provider-binding-a");
+        snapshot.DiagnosticSentinels.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ReplayedRepositoryBindingWithUnsafePriorEvidenceShouldFailProjection()
+    {
+        RepositoryBindingReplayed unsafeEvent = new(
+            "tenant-a",
+            "organization-a",
+            "folder-a",
+            "repository-binding-a",
+            "provider-binding-a",
+            "not-a-valid-sha256",
+            null,
+            null,
+            "correlation-bound-a",
+            "task-bound-a",
+            "idempotency-replayed-unsafe",
+            "fingerprint-replayed-unsafe",
+            OccurredAt.AddMinutes(2));
+
+        Action replay = () => FolderListProjection.Empty.Apply(
+            [
+                new FolderProjectionEnvelope("tenant-a", 1, Created()),
+                new FolderProjectionEnvelope("tenant-a", 2, ExistingRequested()),
+                new FolderProjectionEnvelope("tenant-a", 3, unsafeEvent),
+            ]);
+
+        replay.ShouldThrow<InvalidOperationException>()
+            .Message.ShouldBe("Malformed repository binding replay evidence.");
+    }
+
     private static FolderCreated Created()
         => new(
             "tenant-a",
@@ -169,6 +236,22 @@ public sealed class FolderRepositoryBindingProjectionReplayTests
             "task-bound-a",
             "idempotency-bound-a",
             "fingerprint-bound-a",
+            OccurredAt.AddMinutes(2));
+
+    private static RepositoryBindingReplayed Replayed()
+        => RepositoryBindingReplayed.Create(
+            "tenant-a",
+            "organization-a",
+            "folder-a",
+            "repository-binding-a",
+            "provider-binding-a",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "01JBQ8Z4R7WYVX2K5N9M3T6P0A",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "correlation-bound-a",
+            "task-bound-a",
+            "idempotency-replayed-a",
+            "fingerprint-replayed-a",
             OccurredAt.AddMinutes(2));
 
     private static RepositoryBindingFailed Failed()

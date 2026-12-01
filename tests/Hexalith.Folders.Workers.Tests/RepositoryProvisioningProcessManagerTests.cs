@@ -150,6 +150,59 @@ public sealed class RepositoryProvisioningProcessManagerTests
         firstProvider.CreateRepositoryCalls.ShouldBe(1);
         restartedProvider.CreateRepositoryCalls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(1);
+        RepositoryBindingReplayed replayed = repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBindingReplayed>();
+        replayed.RepositoryBindingId.ShouldBe("binding-a");
+        replayed.ProviderBindingRef.ShouldBe("provider-binding-a");
+        replayed.SafeTargetFingerprint.ShouldBe("safe-target-a");
+    }
+
+    [Fact]
+    public async Task EquivalentExistingOutcomeShouldAppendRepositoryBindingReplayedWithBoundedPriorEvidenceAndSanitizeUnsafeValues()
+    {
+        const string priorOutcomeFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string priorOperationReference = "01JBQ8Z4R7WYVX2K5N9M3T6P0A";
+        const string safeTargetFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+        RecordingFolderRepository repository = RepositoryWithRequestedBinding();
+        RecordingGitProvider provider = RecordingGitProvider.EquivalentExisting(
+            safeTargetFingerprint,
+            priorOutcomeFingerprint,
+            priorOperationReference);
+        RepositoryProvisioningProcessManager manager = CreateManager(repository, provider);
+
+        RepositoryProvisioningResult result = await manager.HandleAsync(
+            Requested(),
+            Context(),
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
+        RepositoryBindingReplayed replayed = repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBindingReplayed>();
+        replayed.PriorSafeOutcomeFingerprint.ShouldBe(priorOutcomeFingerprint);
+        replayed.PriorOperationReference.ShouldBe(priorOperationReference);
+        replayed.SafeTargetFingerprint.ShouldBe(safeTargetFingerprint);
+        replayed.IdempotencyKey.ShouldStartWith("provisioning-");
+
+        FolderState state = repository.Load(FolderStreamName.Create("tenant-a", "folder-a"));
+        state.RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.Bound);
+        state.WorkspaceLifecycleState.ShouldBe(FolderWorkspaceLifecycleState.Preparing);
+        state.WorkspaceLifecycleEvent.ShouldBe(FolderWorkspaceLifecycleEvent.RepositoryBound);
+
+        RecordingFolderRepository sanitizedRepository = RepositoryWithRequestedBinding();
+        RecordingGitProvider unsafeProvider = RecordingGitProvider.EquivalentExisting(
+            safeTargetFingerprint: "https://provider.invalid/org/repo?secret=1",
+            priorSafeOutcomeFingerprint: "not-hex",
+            priorOperationReference: "ghp_123456789012345678901234567890123456");
+
+        RepositoryProvisioningResult sanitizedResult = await CreateManager(sanitizedRepository, unsafeProvider).HandleAsync(
+            Requested(),
+            Context(),
+            TestContext.Current.CancellationToken);
+
+        sanitizedResult.Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
+        RepositoryBindingReplayed sanitized = sanitizedRepository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBindingReplayed>();
+        sanitized.PriorSafeOutcomeFingerprint.ShouldBeNull();
+        sanitized.PriorOperationReference.ShouldBeNull();
+        sanitized.SafeTargetFingerprint.ShouldBeNull();
     }
 
     [Fact]
@@ -425,8 +478,17 @@ public sealed class RepositoryProvisioningProcessManagerTests
         public static RecordingGitProvider Success()
             => new(null);
 
-        public static RecordingGitProvider EquivalentExisting()
-            => new(ProviderRepositoryCreationResult.Success(MinimalRequest(), equivalentExisting: true, "safe-target-a"));
+        public static RecordingGitProvider EquivalentExisting(
+            string safeTargetFingerprint = "safe-target-a",
+            string? priorSafeOutcomeFingerprint = null,
+            string? priorOperationReference = null)
+            => new(ProviderRepositoryCreationResult.Success(
+                MinimalRequest(),
+                equivalentExisting: true,
+                safeTargetFingerprint,
+                canonicalRepositoryId: "101",
+                priorSafeOutcomeFingerprint: priorSafeOutcomeFingerprint,
+                priorOperationReference: priorOperationReference));
 
         public static RecordingGitProvider Failing(ProviderFailureCategory category, string reasonCode)
             => new(ProviderRepositoryCreationResult.Failure(

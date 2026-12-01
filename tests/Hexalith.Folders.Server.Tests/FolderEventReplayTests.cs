@@ -1,14 +1,16 @@
-using System.Text.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 using Hexalith.EventStore.Client.Events;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Events;
 using Hexalith.EventStore.Contracts.Projections;
+using Hexalith.EventStore.Contracts.Serialization;
 using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Projections.OperationalStatus;
+using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Routing;
 using Hexalith.Folders.Server;
 
@@ -347,6 +349,7 @@ public sealed class FolderEventReplayTests
 
         frozen.Append(typeof(WorkspaceContentErasureAuthorized).FullName!)
             .Append(typeof(WorkspaceNativeTaskChanged).FullName!)
+            .Append(typeof(RepositoryBindingReplayed).FullName!)
             .Order(StringComparer.Ordinal)
             .ShouldBe(current);
     }
@@ -742,6 +745,94 @@ public sealed class FolderEventReplayTests
             Should.Throw<EventPayloadEvolutionException>(() => registry.Read(name, 2,
                 "{}"u8.ToArray(), validateDeserialization: false));
         }
+    }
+
+    [Fact]
+    public void RepositoryBindingReplayedShouldBeRegisteredRoundTripAndFoldOperationalStatusWithoutMutatingOpenApiEnum()
+    {
+        using ServiceProvider services = new ServiceCollection().AddFoldersDomainServices().BuildServiceProvider();
+        EventPayloadEvolutionRegistry registry = services.GetRequiredService<EventPayloadEvolutionRegistry>();
+        FolderEventReplay replay = services.GetRequiredService<FolderEventReplay>();
+
+        RepositoryBindingReplayed replayed = RepositoryBindingReplayed.Create(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "binding-a",
+            "provider-binding-a",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "01JBQ8Z4R7WYVX2K5N9M3T6P0A",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "correlation-a",
+            "task-a",
+            "idempotency-replayed-a",
+            "fingerprint-replayed-a",
+            OccurredAt.AddMinutes(2));
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(replayed, EventStorePayloadSerialization.Options);
+
+        ResolvedEventPayload resolved = registry.Read(typeof(RepositoryBindingReplayed).FullName!, 1, payload);
+        resolved.EventType.ShouldBe(typeof(RepositoryBindingReplayed));
+        RepositoryBindingReplayed restored = JsonSerializer.Deserialize<RepositoryBindingReplayed>(
+            resolved.Payload,
+            EventStorePayloadSerialization.Options).ShouldNotBeNull();
+        restored.ShouldBe(replayed);
+
+        Should.Throw<EventPayloadEvolutionException>(() => registry.Read(
+            typeof(RepositoryBindingReplayed).FullName!,
+            2,
+            payload,
+            validateDeserialization: false));
+
+        ExistingRepositoryBindingRequested requested = new(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "binding-a",
+            "provider-binding-a",
+            "external-fingerprint-a",
+            "policy-a",
+            "user-a",
+            "correlation-a",
+            "task-a",
+            "idempotency-request-a",
+            "fingerprint-request-a",
+            OccurredAt.AddMinutes(1));
+        DomainServiceCurrentState retained = new(
+            null,
+            [
+                Envelope(Created()),
+                Envelope(typeof(ExistingRepositoryBindingRequested).FullName!, JsonSerializer.SerializeToUtf8Bytes(requested, EventStorePayloadSerialization.Options), 2),
+                Envelope(typeof(RepositoryBindingReplayed).FullName!, payload, 3),
+            ],
+            0,
+            3);
+
+        FolderState actorState = replay.FoldFolder(retained, "tenant-a", "folder-a");
+        actorState.RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.Bound);
+        actorState.WorkspaceLifecycleState.ShouldBe(FolderWorkspaceLifecycleState.Preparing);
+        actorState.WorkspaceLifecycleEvent.ShouldBe(FolderWorkspaceLifecycleEvent.RepositoryBound);
+
+        OperationalStatusEvent[] operationalEvents =
+        [
+            OperationalStatusEventReader.ReadStored(new ProjectionEventDto(
+                typeof(FolderCreated).FullName!,
+                JsonSerializer.SerializeToUtf8Bytes(Created(), EventStorePayloadSerialization.Options),
+                "json", 1, OccurredAt, "correlation-a", "msg-1", "user-a", 1) { MetadataVersion = 1, StoredPayloadVersion = 1 }),
+            OperationalStatusEventReader.ReadStored(new ProjectionEventDto(
+                typeof(ExistingRepositoryBindingRequested).FullName!,
+                JsonSerializer.SerializeToUtf8Bytes(requested, EventStorePayloadSerialization.Options),
+                "json", 2, OccurredAt.AddMinutes(1), "correlation-a", "msg-2", "user-a", 2) { MetadataVersion = 1, StoredPayloadVersion = 1 }),
+            OperationalStatusEventReader.ReadStored(new ProjectionEventDto(
+                typeof(RepositoryBindingReplayed).FullName!,
+                payload,
+                "json", 3, OccurredAt.AddMinutes(2), "correlation-a", "msg-3", "user-a", 3) { MetadataVersion = 1, StoredPayloadVersion = 1 }),
+        ];
+
+        OperationalStatusFoldResult folded = OperationalStatusFold.Apply("tenant-a", "folder-a", null, operationalEvents);
+        folded.Lifecycle.BindingStatus.ShouldBe(FolderRepositoryBindingStatus.Bound);
+        folded.Lifecycle.RepositoryBindingId.ShouldBe("binding-a");
+        folded.Lifecycle.ProviderBindingRef.ShouldBe("provider-binding-a");
+        folded.Checkpoint.State.WorkspaceLifecycleEvent.ShouldBe(FolderWorkspaceLifecycleEvent.RepositoryBound);
     }
 
     [Fact]

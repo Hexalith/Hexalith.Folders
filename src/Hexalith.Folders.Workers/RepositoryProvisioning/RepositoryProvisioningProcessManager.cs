@@ -142,7 +142,9 @@ public sealed class RepositoryProvisioningProcessManager
 
         if (result.IsSuccess)
         {
-            return (RepositoryBoundEvent(requested), RepositoryProvisioningResultCode.Bound);
+            return result.EquivalentExisting
+                ? (RepositoryBindingReplayedEvent(requested, result), RepositoryProvisioningResultCode.Bound)
+                : (RepositoryBoundEvent(requested), RepositoryProvisioningResultCode.Bound);
         }
 
         if (result.FailureCategory == ProviderFailureCategory.ReconciliationRequired)
@@ -181,6 +183,27 @@ public sealed class RepositoryProvisioningProcessManager
             requested.TaskId,
             idempotencyKey,
             OutcomeFingerprint("repository_bound", requested, ProviderFailureCategory.None.ToCategoryCode()),
+            _timeProvider.GetUtcNow());
+    }
+
+    private RepositoryBindingReplayed RepositoryBindingReplayedEvent(
+        RepositoryBindingRequested requested,
+        ProviderRepositoryCreationResult result)
+    {
+        string idempotencyKey = OutcomeIdempotencyKey(requested);
+        return RepositoryBindingReplayed.Create(
+            requested.ManagedTenantId,
+            requested.OrganizationId,
+            requested.FolderId,
+            requested.RepositoryBindingId,
+            requested.ProviderBindingRef,
+            result.PriorSafeOutcomeFingerprint,
+            result.PriorOperationReference,
+            result.SafeTargetFingerprint,
+            requested.CorrelationId,
+            requested.TaskId,
+            idempotencyKey,
+            OutcomeFingerprint("repository_binding_replayed", requested, ProviderFailureCategory.None.ToCategoryCode()),
             _timeProvider.GetUtcNow());
     }
 

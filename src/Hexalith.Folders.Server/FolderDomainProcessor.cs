@@ -1612,7 +1612,7 @@ public sealed partial class FolderDomainProcessor(
         bool replay = IsIdempotentReplay(result.ResultPayload);
         FolderResultCode? failureCode = ReadFailureCode(result.ResultPayload);
         string? taskId = TryReadCanonicalExtension(command.Extensions, "taskId");
-        FolderAuditObservation observation = new FolderAuditObservationBuilder
+        FolderAuditObservationBuilder observationBuilder = new()
         {
             OperationKind = FolderAuditOperationKind.ProcessCommand,
             Result = result.IsRejection
@@ -1635,8 +1635,21 @@ public sealed partial class FolderDomainProcessor(
             IsRetry = false,
             IsIdempotentReplay = replay,
             IsDuplicate = false,
-        }.AddClassification("command.type", CommandTypeClassification(command.CommandType))
-            .Build();
+        };
+        observationBuilder.AddClassification("command.type", CommandTypeClassification(command.CommandType));
+        if (!result.IsRejection && !replay && failureCode is null)
+        {
+            if (result.Events.OfType<RepositoryBindingReplayed>().Any())
+            {
+                observationBuilder.AddClassification("binding.outcome", "equivalent_replay");
+            }
+            else if (result.Events.OfType<RepositoryBound>().Any())
+            {
+                observationBuilder.AddClassification("binding.outcome", "fresh_bind");
+            }
+        }
+
+        FolderAuditObservation observation = observationBuilder.Build();
 
         await _telemetryEmitter.EmitAsync(observation).ConfigureAwait(false);
     }

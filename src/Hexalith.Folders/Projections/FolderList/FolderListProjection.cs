@@ -147,6 +147,24 @@ public sealed record FolderListProjection
                     };
                     break;
 
+                case RepositoryBindingReplayed replayed:
+                    if (!RepositoryBindingReplayed.HasValidPriorEvidence(replayed))
+                    {
+                        throw new InvalidOperationException("Malformed repository binding replay evidence.");
+                    }
+
+                    folders[key] = RequireCurrent(folders, key, envelope) with
+                    {
+                        RepositoryBindingState = FolderRepositoryBindingState.Bound,
+                        RepositoryBindingId = replayed.RepositoryBindingId,
+                        ProviderBindingRef = replayed.ProviderBindingRef,
+                        RepositoryBindingFailureCategory = null,
+                        RepositoryBindingOutcomeCategory = null,
+                        RepositoryBindingUpdatedAt = replayed.OccurredAt,
+                        Sequence = envelope.Sequence,
+                    };
+                    break;
+
                 case RepositoryBindingFailed failed:
                     folders[key] = RequireCurrent(folders, key, envelope) with
                     {

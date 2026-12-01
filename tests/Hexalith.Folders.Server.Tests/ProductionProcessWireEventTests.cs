@@ -731,6 +731,167 @@ public sealed class ProductionProcessWireEventTests
         }
     }
 
+    [Theory]
+    [InlineData(false, typeof(RepositoryBound), "fresh_bind")]
+    [InlineData(true, typeof(RepositoryBindingReplayed), "equivalent_replay")]
+    public async Task BindRepositoryProcessShouldDistinguishFreshBindAndEquivalentReplayInWireEventsAndAudit(
+        bool equivalentExisting,
+        Type expectedOutcomeEventType,
+        string expectedAuditBindingOutcome)
+    {
+        ArgumentNullException.ThrowIfNull(expectedOutcomeEventType);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        InMemoryFolderTenantAccessProjectionStore tenants = new();
+        await tenants.SaveAsync(new FolderTenantAccessProjection
+        {
+            TenantId = "tenant-a",
+            Enabled = true,
+            Principals = new Dictionary<string, FolderTenantPrincipalEvidence>(StringComparer.Ordinal)
+            {
+                ["user-a"] = new("user-a", "TenantOwner"),
+            },
+            Watermark = 1,
+            LastEventTimestamp = now,
+            ProjectionWatermark = "tenant-a:1",
+        }, TestContext.Current.CancellationToken);
+        InMemoryEffectivePermissionsReadModel permissions = new();
+        permissions.Save(new EffectivePermissionsReadModelSnapshot(
+            "tenant-a", "tenant-a", "organization_baseline",
+            EffectivePermissionsFolderLifecycleState.Active,
+            [new(EffectivePermissionEvidenceSource.OrganizationBaselineGrant,
+                EffectivePermissionPrincipal.User("user-a"), "create_folder", 1, now)],
+            new EffectivePermissionsFreshness("read_your_writes", now, "1", false, null),
+            RevocationFreshnessEstablished: true, TaskScope: null));
+        permissions.Save(new EffectivePermissionsReadModelSnapshot(
+            "tenant-a", "tenant-a", "folder-a",
+            EffectivePermissionsFolderLifecycleState.Active,
+            [new(EffectivePermissionEvidenceSource.OrganizationBaselineGrant,
+                EffectivePermissionPrincipal.User("user-a"), "bind_repository", 1, now)],
+            new EffectivePermissionsFreshness("read_your_writes", now, "1", false, null),
+            RevocationFreshnessEstablished: true, TaskScope: null));
+
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Microsoft.Extensions.Hosting.Environments.Development,
+        });
+        builder.Configuration["urls"] = "http://127.0.0.1:0";
+        builder.Services.AddFoldersServerTestDefaults();
+        builder.Services.AddFoldersServer();
+        builder.Services.RemoveAll<ITenantContextAccessor>();
+        builder.Services.AddSingleton<ITenantContextAccessor>(new ProductionProcessTenantContextAccessor());
+        builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new ProductionProcessClaimTransformEvidenceAccessor());
+        builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
+        builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(tenants);
+        builder.Services.RemoveAll<IEffectivePermissionsReadModel>();
+        builder.Services.AddSingleton<IEffectivePermissionsReadModel>(permissions);
+        builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();
+        builder.Services.AddSingleton<IEventStoreAuthorizationValidator, AllowingEventStoreAuthorizationValidator>();
+        builder.Services.RemoveAll<IFolderRepository>();
+        builder.Services.AddScoped<IFolderRepository, ActorFoldedFolderRepository>();
+        builder.Services.RemoveAll<IFolderPermissionEvidenceProvider>();
+        builder.Services.AddSingleton<IFolderPermissionEvidenceProvider>(service =>
+            new EffectivePermissionsFolderPermissionEvidenceProvider(permissions, service.GetRequiredService<IUtcClock>()));
+        builder.Services.RemoveAll<IRepositoryBindingReadinessValidator>();
+        builder.Services.AddSingleton<IRepositoryBindingReadinessValidator, ProcessBindingReadinessValidator>();
+        builder.Services.RemoveAll<IProviderReadinessBindingReader>();
+        builder.Services.AddSingleton<IProviderReadinessBindingReader, ProcessProviderBindingReader>();
+        InMemoryFolderAuditObserver audit = new();
+        builder.Services.AddSingleton<IFolderAuditObserver>(audit);
+        builder.Services.RemoveAll<IProviderCapabilityResolver>();
+        builder.Services.AddSingleton<IProviderCapabilityResolver>(
+            new RecordingProviderCapabilityResolver(new OutcomeModeBindingGitProvider(equivalentExisting)));
+
+        await using WebApplication app = builder.Build();
+        app.MapFoldersServerEndpoints();
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            CommandEnvelope createCommand = Command("folder-a", FoldersServerModule.CreateFolderCommandType,
+                "message-folder-create", new
+                {
+                    requestSchemaVersion = "v1",
+                    folderId = "folder-a",
+                    folderMetadata = new { displayName = "Folder A" },
+                });
+            DomainServiceWireResult created = await ProcessAsync(client, createCommand, null);
+            DomainServiceCurrentState folderState = Retain(createCommand, created);
+
+            CommandEnvelope bindCommand = Command("folder-a", FoldersServerModule.BindRepositoryCommandType,
+                "message-bind-outcome", new
+                {
+                    requestSchemaVersion = "v1",
+                    providerBindingRef = "binding-a",
+                    externalRepositoryRef = "repository-a",
+                    branchRefPolicy = new { requestSchemaVersion = "v1", repositoryBindingId = "repository-binding-a", policyRef = "policy-a" },
+                });
+            DomainServiceWireResult boundResult = await ProcessAsync(client, bindCommand, folderState);
+            boundResult.IsRejection.ShouldBeFalse();
+            boundResult.Events.Select(item => item.EventTypeName).ShouldBe([
+                typeof(ExistingRepositoryBindingRequested).FullName,
+                expectedOutcomeEventType.FullName,
+            ]);
+
+            if (equivalentExisting)
+            {
+                RepositoryBindingReplayed replayedEvent = JsonSerializer.Deserialize<RepositoryBindingReplayed>(
+                    boundResult.Events[1].Payload,
+                    EventStorePayloadSerialization.Options).ShouldNotBeNull();
+                replayedEvent.PriorSafeOutcomeFingerprint.ShouldBe("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+                replayedEvent.PriorOperationReference.ShouldBe("01JBQ8Z4R7WYVX2K5N9M3T6P0A");
+                replayedEvent.SafeTargetFingerprint.ShouldBe("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+            }
+
+            FolderState folded = app.Services.GetRequiredService<FolderEventReplay>()
+                .FoldFolder(Retain(bindCommand, boundResult, folderState), "tenant-a", "folder-a");
+            folded.RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.Bound);
+            folded.WorkspaceLifecycleEvent.ShouldBe(FolderWorkspaceLifecycleEvent.RepositoryBound);
+
+            FolderAuditObservation auditObservation = audit.Observations.Single(item => item.OperationId == bindCommand.MessageId);
+            auditObservation.Result.ShouldBe(FolderAuditResult.Success);
+            auditObservation.SanitizedCategory.ShouldBe("accepted");
+            auditObservation.Classifications["binding.outcome"].ShouldBe(expectedAuditBindingOutcome);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    private sealed class OutcomeModeBindingGitProvider(bool equivalentExisting) : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(ProviderRepositoryBindingResult.Success(
+                request,
+                equivalentExisting,
+                safeTargetFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                canonicalRepositoryId: "101",
+                priorSafeOutcomeFingerprint: equivalentExisting ? "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" : null,
+                priorOperationReference: equivalentExisting ? "01JBQ8Z4R7WYVX2K5N9M3T6P0A" : null));
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => throw new NotSupportedException();
+    }
+
     private static CommandEnvelope Command(string actorId, string type, string messageId, object payload)
         => new(messageId, "tenant-a", "folders", actorId, type,
             JsonSerializer.SerializeToUtf8Bytes(payload), "correlation-a", null, "user-a",

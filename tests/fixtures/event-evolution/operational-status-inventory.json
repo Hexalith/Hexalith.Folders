@@ -38,6 +38,10 @@
       "payloadVersion": 1
     },
     {
+      "eventTypeName": "Hexalith.Folders.Aggregates.Folder.RepositoryBindingReplayed",
+      "payloadVersion": 1
+    },
+    {
       "eventTypeName": "Hexalith.Folders.Aggregates.Folder.RepositoryBindingRequested",
       "payloadVersion": 1
     },

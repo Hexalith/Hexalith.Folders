@@ -349,6 +349,65 @@ public sealed class FolderRepositoryBindingGateTests
     }
 
     [Fact]
+    public async Task EquivalentExistingProviderOutcomeShouldAppendRepositoryBindingReplayedWithBoundedPriorEvidence()
+    {
+        const string priorOutcomeFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string priorOperationRef = "01JBQ8Z4R7WYVX2K5N9M3T6P0A";
+        const string safeTargetFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+        RecordingFolderRepository repository = SeededRepository();
+        RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+        RecordingProviderBindingReader bindingReader = new(Binding());
+        RecordingProviderCapabilityResolver resolver = new(new EquivalentExistingBindingGitProvider(
+            safeTargetFingerprint,
+            priorOutcomeFingerprint,
+            priorOperationRef));
+        RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+        FolderResult result = await service.BindAsync(
+            Request(),
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.Accepted);
+        repository.AppendsAttempted.ShouldBe(1);
+        repository.LastAppendedEvents[0].ShouldBeOfType<ExistingRepositoryBindingRequested>();
+        RepositoryBindingReplayed replayed = repository.LastAppendedEvents[1].ShouldBeOfType<RepositoryBindingReplayed>();
+        replayed.RepositoryBindingId.ShouldBe(repository.Load(FolderStreamName.Create("tenant-a", "folder-a")).RepositoryBindingId);
+        replayed.ProviderBindingRef.ShouldBe("provider-binding-a");
+        replayed.PriorSafeOutcomeFingerprint.ShouldBe(priorOutcomeFingerprint);
+        replayed.PriorOperationReference.ShouldBe(priorOperationRef);
+        replayed.SafeTargetFingerprint.ShouldBe(safeTargetFingerprint);
+
+        FolderState folded = repository.Load(FolderStreamName.Create("tenant-a", "folder-a"));
+        folded.RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.Bound);
+        folded.WorkspaceLifecycleState.ShouldBe(FolderWorkspaceLifecycleState.Preparing);
+        folded.WorkspaceLifecycleEvent.ShouldBe(FolderWorkspaceLifecycleEvent.RepositoryBound);
+    }
+
+    [Fact]
+    public async Task EquivalentExistingProviderOutcomeShouldSanitizeUnsafePriorEvidenceBeforePersisting()
+    {
+        RecordingFolderRepository repository = SeededRepository();
+        RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+        RecordingProviderBindingReader bindingReader = new(Binding());
+        RecordingProviderCapabilityResolver resolver = new(new EquivalentExistingBindingGitProvider(
+            safeTargetFingerprint: "https://provider.invalid/org/repo?token=secret",
+            priorSafeOutcomeFingerprint: "not-a-sha256-digest",
+            priorOperationReference: "ghp_123456789012345678901234567890123456"));
+        RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+        FolderResult result = await service.BindAsync(
+            Request(),
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.Accepted);
+        RepositoryBindingReplayed replayed = repository.LastAppendedEvents[1].ShouldBeOfType<RepositoryBindingReplayed>();
+        replayed.PriorSafeOutcomeFingerprint.ShouldBeNull();
+        replayed.PriorOperationReference.ShouldBeNull();
+        replayed.SafeTargetFingerprint.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task ForgejoBindingWithoutVersionMetadataForwardsUnknownEvidenceInsteadOfGuessingSupportedVersion()
     {
         RecordingFolderRepository repository = SeededRepository();
@@ -1032,6 +1091,42 @@ public sealed class FolderRepositoryBindingGateTests
                 .ValidateRepositoryBindingAsync(request, cancellationToken)
                 .ConfigureAwait(false);
         }
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class EquivalentExistingBindingGitProvider(
+        string safeTargetFingerprint,
+        string? priorSafeOutcomeFingerprint,
+        string? priorOperationReference) : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(ProviderRepositoryBindingResult.Success(
+                request,
+                equivalentExisting: true,
+                safeTargetFingerprint,
+                canonicalRepositoryId: "101",
+                priorSafeOutcomeFingerprint: priorSafeOutcomeFingerprint,
+                priorOperationReference: priorOperationReference));
 
         public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
             ProviderCapabilityProfile current,

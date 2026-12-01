@@ -145,6 +145,7 @@ public static class FolderStateApply
             RepositoryBindingRequested requested => ApplyRepositoryBindingRequested(state, requested),
             ExistingRepositoryBindingRequested requested => ApplyExistingRepositoryBindingRequested(state, requested),
             RepositoryBound bound => ApplyRepositoryBound(state, bound),
+            RepositoryBindingReplayed replayed => ApplyRepositoryBindingReplayed(state, replayed),
             BranchRefPolicyConfigured configured => state with
             {
                 BranchRefPolicy = new BranchRefPolicyMetadata(
@@ -266,6 +267,36 @@ public static class FolderStateApply
             RepositoryBindingTaskId = bound.TaskId,
             RepositoryBindingIdempotencyKey = bound.IdempotencyKey,
             RepositoryBindingIdempotencyFingerprint = bound.IdempotencyFingerprint,
+        };
+    }
+
+    private static FolderState ApplyRepositoryBindingReplayed(FolderState state, RepositoryBindingReplayed replayed)
+    {
+        if (!RepositoryBindingReplayed.HasValidPriorEvidence(replayed))
+        {
+            throw new InvalidOperationException("Malformed repository binding replay evidence.");
+        }
+
+        FolderWorkspaceTransitionResult transition = FolderStateTransitions.Transition(
+            state.WorkspaceLifecycleState,
+            FolderWorkspaceLifecycleEvent.RepositoryBound);
+        if (!transition.IsAccepted)
+        {
+            throw new InvalidOperationException("Invalid retained folder workspace transition.");
+        }
+
+        return WithWorkspaceTransition(state, replayed, transition, state.WorkspaceId, replayed.RepositoryBindingId) with
+        {
+            RepositoryBindingState = FolderRepositoryBindingState.Bound,
+            RepositoryBindingId = replayed.RepositoryBindingId,
+            ProviderBindingRef = replayed.ProviderBindingRef,
+            RepositoryBindingFailureCategory = null,
+            RepositoryBindingOutcomeCategory = null,
+            RepositoryBindingUpdatedAt = replayed.OccurredAt,
+            RepositoryBindingCorrelationId = replayed.CorrelationId,
+            RepositoryBindingTaskId = replayed.TaskId,
+            RepositoryBindingIdempotencyKey = replayed.IdempotencyKey,
+            RepositoryBindingIdempotencyFingerprint = replayed.IdempotencyFingerprint,
         };
     }
 
