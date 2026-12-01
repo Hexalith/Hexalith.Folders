@@ -1,138 +1,49 @@
 name: Release
-
-# Publication is an explicit operator action. The unprotected source proof runs
-# before the protected production environment can expose publication credentials.
 on:
   workflow_dispatch:
-
+    inputs:
+      delivered-sha:
+        description: Validated delivered-state commit
+        type: string
+        required: false
+        default: ''
+permissions: {}
+cache-mode: none
 concurrency:
-  group: release-production
+  group: release
   cancel-in-progress: false
-
-permissions:
-  contents: read
-
 jobs:
-  verify-source:
-    name: Verify exact green main source
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Require current main with successful exact-source CI
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          DISPATCH_REF: ${{ github.ref }}
-          DISPATCH_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if [ "$DISPATCH_REF" != "refs/heads/main" ]; then
-            echo "Release must be dispatched from refs/heads/main." >&2
-            exit 1
-          fi
-          if [[ ! "$DISPATCH_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "The dispatch source must be an exact lowercase commit SHA." >&2
-            exit 1
-          fi
-
-          live_main_sha="$(gh api "repos/${REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
-          if [[ ! "$live_main_sha" =~ ^[0-9a-f]{40}$ ]] || [ "$DISPATCH_SHA" != "$live_main_sha" ]; then
-            echo "The dispatched source is no longer the exact live main tip." >&2
-            exit 1
-          fi
-
-          ci_runs="$(gh api --method GET \
-            "repos/${REPOSITORY}/actions/workflows/ci.yml/runs" \
-            -f branch=main \
-            -f event=push \
-            -f head_sha="$DISPATCH_SHA" \
-            -f status=success \
-            -f per_page=100)"
-          if ! printf '%s\n' "$ci_runs" | jq -e --arg sha "$DISPATCH_SHA" '
-            [.workflow_runs[] | select(
-              .head_sha == $sha and
-              .head_branch == "main" and
-              .event == "push" and
-              .status == "completed" and
-              .conclusion == "success"
-            )] | length > 0
-          ' >/dev/null; then
-            echo "No successful push CI run exists for the exact current main SHA." >&2
-            exit 1
-          fi
-
   release:
-    needs: verify-source
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment: production
+    uses: "Hexalith/Hexalith.Builds/.github/workflows/release.yml@v6.12.1"
     permissions:
-      actions: read
       contents: write
+      actions: read
+      security-events: write
+    with:
+      delivered-sha: ${{ inputs.delivered-sha }}
+    secrets:
+      registry-pull-username: ${{ secrets.HEXALITH_REGISTRY_PULL_USERNAME }}
+      registry-pull-password: ${{ secrets.HEXALITH_REGISTRY_PULL_PASSWORD }}
+  publish:
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment: hexalith-release
+    permissions:
+      contents: write
+      actions: read
       id-token: write
-      issues: write
-      pull-requests: write
     steps:
-      - name: Checkout exact dispatched source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: "Hexalith/Hexalith.Builds/Github/publish@v6.12.1"
         with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-          submodules: false
-      - name: Prepare ordinary domain release
-        id: prepare
-        uses: Hexalith/Hexalith.Builds/Github/prepare-domain-release@763fc0e937413cb44e533391e573c43640263b40
-        with:
-          solution: Hexalith.Folders.CI.slnx
-          node-version: '26.13.1'
-          package-prepare-script: scripts/prepare-ci-topology-projects.sh
-          builds-execution-sha: 763fc0e937413cb44e533391e573c43640263b40
-          source-branch: main
-          source-ci-workflow: ci.yml
-          package-manifest: tools/release-packages.json
-          expected-package-count: 6
-          publication-flag: ${{ vars.HEXALITH_RELEASE_PUBLISH_ENABLED }}
-          nuget-user: ${{ vars.NUGET_USER }}
-      - name: Authenticate NuGet trusted publishing
-        id: nuget-login
-        if: ${{ steps.prepare.outputs.publish-enabled == 'true' }}
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
-        with:
-          user: ${{ vars.NUGET_USER }}
-      - name: Semantic Release
-        if: ${{ steps.prepare.outputs.publish-enabled == 'true' }}
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-          HEXALITH_BUILDS_EXECUTION_SHA: 763fc0e937413cb44e533391e573c43640263b40
-          HEXALITH_RELEASE_ENVIRONMENT: production
-          HEXALITH_RELEASE_SOURCE_BRANCH: main
-          HEXALITH_RELEASE_SOURCE_CI_WORKFLOW: ci.yml
-          HEXALITH_RELEASE_PACKAGE_MANIFEST: tools/release-packages.json
-          HEXALITH_RELEASE_EXPECTED_PACKAGE_COUNT: '6'
-          HEXALITH_RELEASE_REQUIRE_AUTHORITY: 'false'
-        run: npm exec --no -- semantic-release
-      - name: Retain failed release package report
-        if: ${{ always() && failure() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-package-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: _bmad-output/gates/release-packages/latest.json
-          retention-days: 7
-          if-no-files-found: ignore
-      - name: Retain failed release package archives
-        if: ${{ always() && failure() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-package-archives-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            nupkgs/*.nupkg
-            nupkgs/*.snupkg
-          retention-days: 7
-          if-no-files-found: ignore
+          publish: ${{ needs.release.outputs.publish }}
+          version: ${{ needs.release.outputs.version }}
+          sha: ${{ needs.release.outputs.sha }}
+          last-tag: ${{ needs.release.outputs.last-tag }}
+          draft-id: ${{ needs.release.outputs.draft-id }}
+          artifact-id: ${{ needs.release.outputs.artifact-id }}
+          artifact-digest: ${{ needs.release.outputs.artifact-digest }}
+          artifact-run: ${{ needs.release.outputs.artifact-run }}
+          nuget-user: ${{ vars.HEXALITH_NUGET_USER }}
+          registry-username: ${{ secrets.HEXALITH_REGISTRY_USERNAME }}
+          registry-password: ${{ secrets.HEXALITH_REGISTRY_PASSWORD }}

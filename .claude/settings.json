@@ -11,6 +11,12 @@
       "Bash(gh auth *)",
       "Bash(git config *)",
       "Bash(command -v gh)"
+    ],
+    "deny": [
+      "Edit(/.github/workflows/**)",
+      "Edit(/.github/hexalith-ci.json)",
+      "Edit(/.github/dependabot.yml)",
+      "Edit(/references/Hexalith.Builds/**)"
     ]
   },
   "hooks": {
