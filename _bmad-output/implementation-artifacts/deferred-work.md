@@ -1671,7 +1671,8 @@ archived: 2026-11-30
 origin: migrated from legacy ledger ("Deferred from: code review of 2-2-implement-organization-aggregate-acl-baseline (2026-05-18)"), 2026-08-24
 location: src/Hexalith.Folders/Aggregates/Organization/OrganizationAclTenantGate.cs
 reason: `OrganizationAclTenantGate` has no DI/composition root wiring yet [`src/Hexalith.Folders/Aggregates/Organization/OrganizationAclTenantGate.cs`] — the gate is unreachable from any handler/controller/actor in the diff. Spec scope is "domain only"; production wiring belongs to a later Epic 2 worker/handler story. Tracking note so a downstream story does not bypass the gate.
-status: open
+status: done 2026-12-01
+resolution: Registered `OrganizationAclTenantGate` via `AddOrganizationAclTenantGate()` in `FoldersServerHostComposition` and routed `FolderDomainProcessor.ProcessOrganizationAclAsync` through `OrganizationAclTenantGate.HandleAsync` (preserving initialization guards, pre-append `ReauthorizeOrganizationAclMutationAsync`, OTel fallback trace tags, competing `ManagedTenantId` rejection, and non-Accepted callback guard), with unit and no-touch `/process` integration tests. Implementation: fcedb1dd3d28a03071d7d81a4d2d7f50646ab0b0; review follow-up: d5560502742544fa87cbbb67e8b7f0f07243806c.
 decision: 2026-08-25 Wire in Story 12.1 — Add the gate to the real organization command path with DI registration and no-touch tenant-denial integration evidence.
 
 ### DW-260: Validator silently overwrites identical-tuple operations via `unique[$"{intent}|{tupleKey}"] = operation`
@@ -1803,7 +1804,8 @@ archived: 2026-09-18
 origin: migrated from legacy ledger ("Deferred from: code review of story-10.5 (2026-06-24)"), 2026-08-24
 location: limit:0
 reason: SDK `ContextIndexSearchRequest.Limit` is generated as a non-nullable `int` (NSwag), so an SDK caller who omits `limit` serializes `limit:0`, which the server's `<= 0` guard rejects — contradicting the OpenAPI "defaults to the maximum when omitted". **Pre-existing systemic NSwag pattern**, identical to `FileSearchRequest.Limit`/`WorkspaceFileContextQueryHandler`; 10.5 faithfully mirrors the convention. Spine-wide fix: emit nullable `int?` for optional non-required numerics (preferred, keeps `minimum:1`), or relax the server guard to treat absent-or-zero as default — applied uniformly across the spine, not in 10.5.
-status: open
+status: done 2026-12-01
+resolution: Extended `GeneratedClientPostProcessor` to convert non-required non-enum numeric properties across OpenAPI `paths.*.requestBody` schemas to nullable CLR types with `NullValueHandling.Ignore` (fixing `ContextIndexSearchRequest.Limit` omitting `"limit"` when null while preserving `<= 0` validation), regenerated `HexalithFoldersClient.g.cs` and `HexalithFoldersIdempotencyHelpers.g.cs`, and added generator, serialization, and end-to-end SDK tests. Implementation: ae7c6b1fff3dc1c517c35ae2e7a1d155438504c7; review follow-up: d5560502742544fa87cbbb67e8b7f0f07243806c.
 decision: 2026-08-25 Generate nullable limits — Make non-required numeric request properties nullable spine-wide, regenerate clients, and preserve minimum validation for supplied values.
 
 ### DW-281: `GetFolderIndexingStatus`'s generated `parity-contract.yaml` row lists `adapter_expectations: [cli, mcp, rest, sdk]` while the op's `transportParity` is `[rest, sdk, mcp]` and the CLI deliberately…
@@ -1845,7 +1847,8 @@ archived: 2026-09-18
 origin: migrated from legacy ledger ("Deferred from: code review of 10-5-expose-authorized-folders-query-facade-over-memories (2026-06-26)"), 2026-08-24
 location: src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs:11383
 reason: Generated `ContextIndexSearchRequest.Limit` is non-nullable despite optional OpenAPI semantics (`src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs:11383`) — pre-existing systemic NSwag optional-numeric pattern already recorded for 10.5; fix spine-wide rather than hand-edit generated code.
-status: open
+status: done 2026-12-01
+resolution: Resolved alongside DW-280 in ae7c6b1fff3dc1c517c35ae2e7a1d155438504c7 and d5560502742544fa87cbbb67e8b7f0f07243806c (`ContextIndexSearchRequest.Limit` is now generated as `int?` with `NullValueHandling.Ignore`).
 
 ### DW-287: Required test lane still has the pre-existing `.slnx` inventory red
 
@@ -1925,7 +1928,8 @@ origin: code review of spec-3-10-github-repository-provisioning-binding-and-bran
 location: src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisioningProcessManager.cs (MapProviderResult); src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs (BuildOutcomeEvents)
 source_spec: _bmad-output/implementation-artifacts/spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md
 reason: Both outcome mappers branch on `IsSuccess` only and discard `EquivalentExisting`, so an `existing_equivalent` replay appends a plain `RepositoryBound`. Nothing durable records that no provider work happened, which weakens later reconciliation and audit evidence. Pre-existing shape, but Story 3.10 makes replay reachable through the provider gate.
-status: open
+status: done 2026-12-01
+resolution: Introduced additive `RepositoryBindingReplayed` (`IFolderEvent`) with bounded sanitized prior replay evidence, emitted it on `EquivalentExisting` replays in `RepositoryBindingService` and `RepositoryProvisioningProcessManager` (sharing the logical `"repository_bound"` outcome fingerprint for concurrent at-least-once safety), updated `FolderStateApply`, `FolderListProjection`, `FolderDomainProcessor` audit classification, known-event registration, event-evolution inventory, and added full replay/projection/serialization/wire tests. Implementation: c6438b7a6910666cafe6cee844fa02b0395c94cd; review follow-up: d5560502742544fa87cbbb67e8b7f0f07243806c.
 decision: 2026-08-28 Add replay outcome event — Introduce an additive replay outcome event with bounded prior evidence and update projections, audit mapping, serialization, and replay tests.
 decision: 2026-08-28 Add replay outcome event — Introduce an additive replay outcome event with bounded prior evidence and update projections, audit mapping, serialization, and replay tests.
 
@@ -3369,6 +3373,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-5-13-admit-and-authorize-gateway-dispatched-folders-commands.md`
   summary: Address FolderAclContract.DeriveAclEntryId Base64Url length overflow (>128 chars) for valid 80-128 char opaque subjectRef values on GrantFolderAccess/RevokeFolderAccess.
   evidence: Pre-existing FolderAclContract.DeriveAclEntryId encodes {kind}|{principalId}|{permissionLevel} with Base64Url, exceeding the 128-char AclEntryId contract bound when principalId is 80-128 chars.
+  status: done 2026-12-01
+  resolution: Capped `FolderAclContract.DeriveAclEntryId` and its `FolderAccessIdempotencyIntent.DeriveAclEntryId` mirror to 128 characters by preserving exact Base64Url when <= 128 chars (<= 96 UTF-8 bytes) and falling back deterministically to `acl_{sha256_lower_hex}` (68 chars, provably disjoint from valid UTF-8 Base64Url outputs), added null/whitespace and `'|'` delimiter guards, and verified domain/admission/process/HTTP round-trips for 128-char `subjectRef` values. Implementation: 786ea59063a9bbe1381c91acd7a766331e32b8b4; review follow-up: d5560502742544fa87cbbb67e8b7f0f07243806c.
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-5-14-serve-folders-reads-through-gateway-query-handlers.md`
   summary: Implement Gateway IDomainQueryHandler registrations and verified-caller bridging for the 5 live file-context queries (Q07 GetFolderFileMetadata, Q27 GlobFolderFiles, Q30 ListFolderFiles, Q32 ReadFileRange, Q33 SearchFolderFiles), including Q32 range-window validation and the HXF-MCP-001 vs V06 content read-back decision.
   evidence: Split from Story 5.14 during Step 2 scope gate so the primary spec stays within the 900-1600 token target and delivers the core /query pipeline plus all 17 durable projection and provider queries first.
@@ -3493,12 +3499,30 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-2.md`
   summary: Handle unexpected item-level `IsNoOp` replays across subsequent items in `FolderDomainProcessor.ProcessDecoratedContentBatchAsync` if content-store ingress evidence is absent for an already-appended folder stream mutation.
   evidence: Pre-existing outside L3200's `ProcessContentBatchAsync` fix: `FolderDomainProcessor.ContentBatch.cs:245-248` returns immediately on the first non-`IsSuccess` item without checking subsequent batch items if `ValidateIngress` ever passes for an already-appended item.
+  status: done 2026-12-01
+  resolution: Unified `ProcessDecoratedContentBatchAsync` and `ProcessContentBatchAsync` through shared `ExecuteContentBatchAsync` and `ExtractBatchFailureCode`, permitted same-batch committed `ContentBinding` replays through `ValidateIngress`, skipped redundant inline `UploadAsync` and staged `VerifyUploadAsync` on replayed items, enforced `initialPolicy` match against `finalPolicy`, and added all-replay, mixed-batch, conflict, and policy-rotation regression tests. Implementation: 9a37ff6da43d493714bc5ec4e6f7d5381ebb8371; review follow-up: d5560502742544fa87cbbb67e8b7f0f07243806c.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-2.md`
   summary: Validate `request.IdempotencyKey` with `ProviderAdapterGuards.IsSafeOpaqueValue` in both `GitHubProvider` and `ForgejoProvider` repository creation and binding `ValidateBoundary` methods.
   evidence: Pre-existing in both `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:790-879` and `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:1240-1350`, outside L3087's GitHub-vs-Forgejo guard asymmetry scope.
+  status: done 2026-12-01
+  resolution: Added `ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)` validation to all four GitHub and Forgejo repository creation and binding `ValidateBoundary` methods (failing closed with `ProviderValidationFailed` before replay/target/credential/API access), with symmetric cross-provider parity regression tests. Implementation: 3128c6321c98da3f2842b603f6c3e43894586952.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-2.md`
   summary: Emit OTel trace tags for unknown `FolderAppendOutcome` in `FolderArchiveTenantGate` (`line 148`) and for `TenantAccessOutcome.Allowed` invariant violations and unknown outcomes in `OrganizationProviderBindingTenantGate` (`lines 97,107`).
   evidence: Pre-existing untagged fallback arms in sibling tenant gates outside L3467's `FolderCreateTenantGate` scope.
+  status: done 2026-12-01
+  resolution: Emitted OTel `Activity.Current?.SetTag` tags for unknown `FolderAppendOutcome`, `FolderArchiveAclOutcome`, and `FolderArchivePolicyOutcome` fallbacks in `FolderArchiveTenantGate` and for `TenantAccessOutcome.Allowed` invariant violation, unknown `TenantAccessOutcome`, and unknown `OrganizationAclAppendOutcome` in `OrganizationProviderBindingTenantGate`, with isolated `ActivityListener` unit tests. Implementation: 9a8930dea8b7fab5d8509096346c4f483c11d1d6.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-3.md`
+  summary: Emit OTel trace tags on `FolderAccessTenantGate` unknown `FolderAppendOutcome` (`line 110`) and unknown `FolderAccessAclOutcome` (`line 195`) fallback arms.
+  evidence: Pre-existing untagged fallback arms in untouched `src/Hexalith.Folders/Aggregates/Folder/FolderAccessTenantGate.cs:101-111,186-196`, outside L3501's `FolderArchiveTenantGate` and `OrganizationProviderBindingTenantGate` scope.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-3.md`
+  summary: Preserve distinct `FolderResultCode.ReplayConflict`, `DisabledTenant`, and `UnknownTenant` mappings in `FolderDomainProcessor.MapOrganizationAclResultCode` (`lines 380-397`) instead of collapsing them to `IdempotencyConflict`/`TenantAccessDenied`.
+  evidence: Pre-existing in `src/Hexalith.Folders.Server/FolderDomainProcessor.cs:380-397` prior to DW-259; verify caller/REST error mapping expectations before changing result-code granularity.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-3.md`
+  summary: Validate `request.CorrelationId`, `request.RepositoryBindingId`, `request.ProviderBindingRef`, and `request.CredentialReferenceId` with `ProviderAdapterGuards.IsSafeOpaqueValue` in both `GitHubProvider` and `ForgejoProvider` repository create/bind `ValidateBoundary`, and guard null `AuthorizationEvidence`/`TargetEvidence` in `GitHubProvider.ValidateBoundary`.
+  evidence: Pre-existing in `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:789-883` and `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:1240-1352` outside L3497's `IdempotencyKey` validation scope; `GitHubProvider.ValidateBoundary` currently dereferences `request.AuthorizationEvidence` and `request.TargetEvidence` without null checks, unlike `ForgejoProvider.ValidateBoundary`.
 
