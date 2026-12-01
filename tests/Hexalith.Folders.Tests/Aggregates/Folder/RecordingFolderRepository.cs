@@ -36,6 +36,8 @@ internal sealed class RecordingFolderRepository : IFolderRepository
 
     public bool SimulateFingerprintConflict { get; set; }
 
+    public FolderAppendOutcome? SimulatedAppendOutcome { get; set; }
+
     public IReadOnlyList<IFolderEvent> ConcurrentAppendEvents { get; set; } = [];
 
     public string? LastDurableKey { get; private set; }
@@ -66,6 +68,12 @@ internal sealed class RecordingFolderRepository : IFolderRepository
         IReadOnlyList<IFolderEvent> events)
     {
         AppendsAttempted++;
+
+        if (SimulatedAppendOutcome is { } simulatedOutcome)
+        {
+            return simulatedOutcome;
+        }
+
         string ledgerKey = LedgerKey(streamName, idempotencyKey);
 
         if (_idempotencyFingerprints.TryGetValue(ledgerKey, out string? priorFingerprint))

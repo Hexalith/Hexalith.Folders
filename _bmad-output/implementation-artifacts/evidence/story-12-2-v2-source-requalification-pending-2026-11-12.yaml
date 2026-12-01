@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 127b8fba8012cbeda00c13658c8474abfcdca6884060a318123d29bde6232f89
+candidate_set_sha256: 30385f254499ba8da9fd8bde157249500282796afe9832d2ebf8bb2e8bab34b8
 artifact_count: 1756
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -2062,8 +2062,8 @@ artifacts:
     sha256: 3ac3663191a23b1f542f20d90b50ac3f1841e06a36091403c92269c410880c92
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderCreateTenantGate.cs"
     kind: file
-    bytes: 7091
-    sha256: 3d535ad145466d322b3c074fc160d971c8407e0103d48c8a55f58a000f9a22ed
+    bytes: 11257
+    sha256: d719d1c23fbd2426276fafde740988e109c9c7fe23e76fab1a91f0374de2c356
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderCreated.cs"
     kind: file
     bytes: 1068
@@ -6102,8 +6102,8 @@ artifacts:
     sha256: 3b8c5f61289fc0a761b48d3b0006cde5f4e3ab19f749ec394f1b4ef6b861481f
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderCreationTenantEvidenceGateTests.cs"
     kind: file
-    bytes: 4542
-    sha256: a3a91eb2ca89d22f9adce6a11c08f8f11a2fc19b9c7bfba24e0a3c3826396df2
+    bytes: 13243
+    sha256: 4deb2316dd3d013e153d7696c92180b1b04b26c5597eb45bc1015e08d0e20ce8
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderEnumJsonWireShapeTests.cs"
     kind: file
     bytes: 3333
@@ -6190,8 +6190,8 @@ artifacts:
     sha256: df1acdb80de5504f5620ecf0c7bb4185d241f9b8117157ba6bd84b1fc9f329c0
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/RecordingFolderRepository.cs"
     kind: file
-    bytes: 5527
-    sha256: fc5c68c691256ba0a3038b4eaa1330156235579c5ba8cc71de1f7bbbb3dbd710
+    bytes: 5716
+    sha256: 5427c91b9406d0f043e06062de2f298d07190f62603ed315502e643db1ec2c21
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/SequencedFolderPermissionEvidenceProvider.cs"
     kind: file
     bytes: 727

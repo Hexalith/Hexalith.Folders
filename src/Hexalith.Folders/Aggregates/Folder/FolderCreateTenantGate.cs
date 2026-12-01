@@ -1,9 +1,29 @@
+using System.Diagnostics;
+
 using Hexalith.Folders.Authorization;
 
 namespace Hexalith.Folders.Aggregates.Folder;
 
 public sealed class FolderCreateTenantGate
 {
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an invariant-violating <see cref="TenantAccessOutcome.Allowed"/>
+    /// outcome reaches the create gate denial mapper.
+    /// </summary>
+    internal const string AllowedInvariantViolationTag = "hexalith.folders.create_gate.allowed_invariant_violation";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="TenantAccessOutcome"/>
+    /// enum value reaches the create gate denial mapper.
+    /// </summary>
+    internal const string UnknownOutcomeTag = "hexalith.folders.create_gate.unknown_outcome";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="FolderAppendOutcome"/>
+    /// enum value reaches the create gate append-outcome mapper.
+    /// </summary>
+    internal const string UnknownAppendOutcomeTag = "hexalith.folders.create_gate.unknown_append_outcome";
+
     private readonly IFolderRepository _repository;
     private readonly TimeProvider _timeProvider;
 
@@ -96,9 +116,28 @@ public sealed class FolderCreateTenantGate
             validation.IdempotencyFingerprint!,
             result.Events);
 
-        return outcome switch
+        return MapAppendOutcome(outcome, authoritativeCommand, result);
+    }
+
+    /// <summary>
+    /// Maps a <see cref="FolderAppendOutcome"/> to the final <see cref="FolderResult"/>,
+    /// stamping an OpenTelemetry trace tag when an unrecognized enum value is encountered.
+    /// </summary>
+    /// <param name="appendOutcome">The repository append outcome to map.</param>
+    /// <param name="authoritativeCommand">The command with authoritative tenant binding applied.</param>
+    /// <param name="appendedResult">The aggregate result to return when the append succeeded.</param>
+    /// <returns>The final <see cref="FolderResult"/> for the create operation.</returns>
+    internal static FolderResult MapAppendOutcome(
+        FolderAppendOutcome appendOutcome,
+        CreateFolder authoritativeCommand,
+        FolderResult appendedResult)
+    {
+        ArgumentNullException.ThrowIfNull(authoritativeCommand);
+        ArgumentNullException.ThrowIfNull(appendedResult);
+
+        return appendOutcome switch
         {
-            FolderAppendOutcome.Appended => result,
+            FolderAppendOutcome.Appended => appendedResult,
             FolderAppendOutcome.FingerprintMatched =>
                 FolderResult.Replayed(authoritativeCommand),
             FolderAppendOutcome.FingerprintConflict =>
@@ -107,8 +146,19 @@ public sealed class FolderCreateTenantGate
                 FolderResult.Rejected(authoritativeCommand, FolderResultCode.AppendConflict),
             // Unknown outcomes from a future adapter must fail closed without throwing,
             // so the FolderResult contract is preserved at the gate's public boundary.
-            _ => FolderResult.Rejected(authoritativeCommand, FolderResultCode.MalformedEvidence),
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future FolderAppendOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as MalformedEvidence.
+            _ => MapUnknownAppendOutcome(appendOutcome, authoritativeCommand),
         };
+    }
+
+    private static FolderResult MapUnknownAppendOutcome(
+        FolderAppendOutcome appendOutcome,
+        CreateFolder authoritativeCommand)
+    {
+        Activity.Current?.SetTag(UnknownAppendOutcomeTag, appendOutcome.ToString());
+        return FolderResult.Rejected(authoritativeCommand, FolderResultCode.MalformedEvidence);
     }
 
     // Returns:
@@ -139,10 +189,30 @@ public sealed class FolderCreateTenantGate
         };
     }
 
-    private static FolderResultCode Map(TenantAccessOutcome outcome)
-        => outcome switch
+    /// <summary>
+    /// Maps a denied <see cref="TenantAccessOutcome"/> to its fail-closed <see cref="FolderResultCode"/>,
+    /// stamping an OpenTelemetry trace tag when an invariant-violating <see cref="TenantAccessOutcome.Allowed"/>
+    /// or unrecognized enum value is encountered.
+    /// </summary>
+    /// <param name="outcome">The tenant access outcome to map.</param>
+    /// <returns>The corresponding fail-closed <see cref="FolderResultCode"/>.</returns>
+    internal static FolderResultCode Map(TenantAccessOutcome outcome)
+    {
+        // An IsAllowed=false result with Outcome=Allowed is a caller invariant violation.
+        // Fail closed to MalformedEvidence rather than throwing — the gate's contract is
+        // to return a safe denial result, never to throw on hostile evidence shapes.
+        // Tag the active trace span so the impossible-state branch leaves a metadata-only
+        // signal for operators even though it returns a generic safe denial. Pass the
+        // boolean `true` (not the string "true") so OTel filters like tag.IsTrue() match
+        // correctly.
+        if (outcome == TenantAccessOutcome.Allowed)
         {
-            TenantAccessOutcome.Allowed => FolderResultCode.MalformedEvidence,
+            Activity.Current?.SetTag(AllowedInvariantViolationTag, true);
+            return FolderResultCode.MalformedEvidence;
+        }
+
+        return outcome switch
+        {
             TenantAccessOutcome.Denied => FolderResultCode.TenantAccessDenied,
             TenantAccessOutcome.StaleProjection => FolderResultCode.StaleProjection,
             TenantAccessOutcome.UnavailableProjection => FolderResultCode.UnavailableProjection,
@@ -152,6 +222,16 @@ public sealed class FolderCreateTenantGate
             TenantAccessOutcome.TenantMismatch => FolderResultCode.TenantMismatch,
             TenantAccessOutcome.MissingAuthoritativeTenant => FolderResultCode.MissingAuthoritativeTenant,
             TenantAccessOutcome.ReplayConflict => FolderResultCode.ReplayConflict,
-            _ => FolderResultCode.MalformedEvidence,
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future TenantAccessOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as MalformedEvidence.
+            _ => MapUnknownOutcome(outcome),
         };
+    }
+
+    private static FolderResultCode MapUnknownOutcome(TenantAccessOutcome outcome)
+    {
+        Activity.Current?.SetTag(UnknownOutcomeTag, outcome.ToString());
+        return FolderResultCode.MalformedEvidence;
+    }
 }

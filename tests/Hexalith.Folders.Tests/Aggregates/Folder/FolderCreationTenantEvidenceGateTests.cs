@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Shouldly;
@@ -87,6 +89,186 @@ public sealed class FolderCreationTenantEvidenceGateTests
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public void MapAllowedOutcomeShouldStampInvariantViolationTagAndFailClosed()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            FolderResultCode result = FolderCreateTenantGate.Map(TenantAccessOutcome.Allowed);
+
+            result.ShouldBe(FolderResultCode.MalformedEvidence);
+            activity.GetTagItem(FolderCreateTenantGate.AllowedInvariantViolationTag).ShouldBe(true);
+            activity.GetTagItem(FolderCreateTenantGate.UnknownOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public void UnknownTenantAccessOutcomeShouldStampUnknownOutcomeTagAndFailClosedBeforeSideEffects()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingFolderRepository repository = new();
+            FolderCreateTenantGate gate = new(repository);
+            const TenantAccessOutcome unknownOutcome = (TenantAccessOutcome)999;
+
+            FolderResult result = gate.Handle(
+                FolderCommandFactory.Create(),
+                Evidence(unknownOutcome),
+                FolderCreateAclEvidence.Allowed("tenant-a", "tenant-a", "principal-a"));
+
+            result.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+            result.IsAccepted.ShouldBeFalse();
+            result.Events.ShouldBeEmpty();
+            repository.StreamNamesConstructed.ShouldBe(0);
+            repository.StreamsLoaded.ShouldBe(0);
+            repository.AppendsAttempted.ShouldBe(0);
+            repository.EventsAppended.ShouldBe(0);
+            activity.GetTagItem(FolderCreateTenantGate.UnknownOutcomeTag).ShouldBe("999");
+            activity.GetTagItem(FolderCreateTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Theory]
+    [InlineData(TenantAccessOutcome.Denied, FolderResultCode.TenantAccessDenied)]
+    [InlineData(TenantAccessOutcome.StaleProjection, FolderResultCode.StaleProjection)]
+    [InlineData(TenantAccessOutcome.UnavailableProjection, FolderResultCode.UnavailableProjection)]
+    [InlineData(TenantAccessOutcome.UnknownTenant, FolderResultCode.UnknownTenant)]
+    [InlineData(TenantAccessOutcome.DisabledTenant, FolderResultCode.DisabledTenant)]
+    [InlineData(TenantAccessOutcome.MalformedEvidence, FolderResultCode.MalformedEvidence)]
+    [InlineData(TenantAccessOutcome.TenantMismatch, FolderResultCode.TenantMismatch)]
+    [InlineData(TenantAccessOutcome.MissingAuthoritativeTenant, FolderResultCode.MissingAuthoritativeTenant)]
+    [InlineData(TenantAccessOutcome.ReplayConflict, FolderResultCode.ReplayConflict)]
+    public void KnownDeniedTenantAccessOutcomesShouldNotStampInvariantOrUnknownTags(
+        TenantAccessOutcome outcome,
+        FolderResultCode expectedCode)
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingFolderRepository repository = new();
+            FolderCreateTenantGate gate = new(repository);
+
+            FolderResult result = gate.Handle(
+                FolderCommandFactory.Create(),
+                Evidence(outcome),
+                FolderCreateAclEvidence.Allowed("tenant-a", "tenant-a", "principal-a"));
+
+            result.Code.ShouldBe(expectedCode);
+            activity.GetTagItem(FolderCreateTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public void UnknownAppendOutcomeShouldStampUnknownAppendOutcomeTagAndFailClosed()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            const FolderAppendOutcome unknownAppendOutcome = (FolderAppendOutcome)999;
+            RecordingFolderRepository repository = new() { SimulatedAppendOutcome = unknownAppendOutcome };
+            FolderCreateTenantGate gate = new(repository);
+
+            FolderResult result = gate.Handle(
+                FolderCommandFactory.Create(),
+                Evidence(TenantAccessOutcome.Allowed),
+                FolderCreateAclEvidence.Allowed("tenant-a", "tenant-a", "principal-a"));
+
+            result.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+            result.IsAccepted.ShouldBeFalse();
+            result.Events.ShouldBeEmpty();
+            repository.AppendsAttempted.ShouldBe(1);
+            repository.EventsAppended.ShouldBe(0);
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAppendOutcomeTag).ShouldBe("999");
+            activity.GetTagItem(FolderCreateTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Theory]
+    [InlineData(FolderAppendOutcome.Appended, FolderResultCode.Created)]
+    [InlineData(FolderAppendOutcome.FingerprintMatched, FolderResultCode.IdempotentReplay)]
+    [InlineData(FolderAppendOutcome.FingerprintConflict, FolderResultCode.IdempotencyConflict)]
+    [InlineData(FolderAppendOutcome.AppendConflict, FolderResultCode.AppendConflict)]
+    public void KnownAppendOutcomesShouldNotStampUnknownAppendOutcomeTag(
+        FolderAppendOutcome appendOutcome,
+        FolderResultCode expectedCode)
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            CreateFolder command = FolderCommandFactory.Create();
+            FolderResult appendedResult = FolderAggregate.Handle(FolderState.Empty, command);
+
+            FolderResult result = FolderCreateTenantGate.MapAppendOutcome(appendOutcome, command, appendedResult);
+
+            result.Code.ShouldBe(expectedCode);
+            activity.GetTagItem(FolderCreateTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(FolderCreateTenantGate.UnknownOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public void TaggedArmsShouldNotThrowWhenCurrentActivityIsNull()
+    {
+        Activity? previous = Activity.Current;
+        try
+        {
+            Activity.Current = null;
+
+            FolderCreateTenantGate.Map(TenantAccessOutcome.Allowed).ShouldBe(FolderResultCode.MalformedEvidence);
+            FolderCreateTenantGate.Map((TenantAccessOutcome)999).ShouldBe(FolderResultCode.MalformedEvidence);
+
+            RecordingFolderRepository repository = new() { SimulatedAppendOutcome = (FolderAppendOutcome)999 };
+            FolderCreateTenantGate gate = new(repository);
+
+            FolderResult appendResult = gate.Handle(
+                FolderCommandFactory.Create(),
+                Evidence(TenantAccessOutcome.Allowed),
+                FolderCreateAclEvidence.Allowed("tenant-a", "tenant-a", "principal-a"));
+
+            appendResult.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+            appendResult.IsAccepted.ShouldBeFalse();
+            appendResult.Events.ShouldBeEmpty();
+            repository.AppendsAttempted.ShouldBe(1);
+            repository.EventsAppended.ShouldBe(0);
+        }
+        finally
+        {
+            Activity.Current = previous;
+        }
+    }
+
+    private static (ActivitySource Source, ActivityListener Listener, Activity Activity) StartIsolatedActivity()
+    {
+        string sourceName = $"Hexalith.Folders.Tests.CreateGate.{Guid.NewGuid():N}";
+        ActivitySource source = new(sourceName);
+        ActivityListener listener = new()
+        {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, sourceName, StringComparison.Ordinal),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+        Activity activity = source.StartActivity("create-gate-test").ShouldNotBeNull();
+        return (source, listener, activity);
     }
 
     private static TenantAccessAuthorizationResult Evidence(TenantAccessOutcome outcome, string? tenantId = "tenant-a")
