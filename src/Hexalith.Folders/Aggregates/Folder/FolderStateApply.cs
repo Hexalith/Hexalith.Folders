@@ -91,6 +91,8 @@ public static class FolderStateApply
                 IsCreated = true,
                 ProvisioningReceipt = created.ProvisioningReceipt,
                 InheritOrganizationPermissions = created.InheritOrganizationPermissions,
+                ParentFolderId = created.ParentFolderId,
+                MetadataClass = created.MetadataClass,
                 ManagedTenantId = created.ManagedTenantId,
                 OrganizationId = created.OrganizationId,
                 FolderId = created.FolderId,
@@ -203,6 +205,7 @@ public static class FolderStateApply
 
         return WithWorkspaceTransition(state, requested, transition, null, requested.RepositoryBindingId) with
         {
+            MetadataClass = requested.MetadataClass ?? state.MetadataClass,
             RepositoryBindingState = FolderRepositoryBindingState.BindingRequested,
             RepositoryBindingId = requested.RepositoryBindingId,
             ProviderBindingRef = requested.ProviderBindingRef,

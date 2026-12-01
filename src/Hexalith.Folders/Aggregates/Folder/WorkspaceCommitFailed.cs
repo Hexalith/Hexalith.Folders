@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Hexalith.Folders.Aggregates.Folder;
 
 public sealed record WorkspaceCommitFailed(
@@ -18,4 +20,9 @@ public sealed record WorkspaceCommitFailed(
     string TaskId,
     string IdempotencyKey,
     string IdempotencyFingerprint,
-    DateTimeOffset OccurredAt) : IFolderEvent;
+    DateTimeOffset OccurredAt) : IFolderEvent
+{
+    /// <summary>Gets the optional canonical audit metadata keys supplied on the commit command.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? AuditMetadataKeys { get; init; }
+}

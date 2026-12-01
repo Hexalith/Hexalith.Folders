@@ -13,10 +13,15 @@ public static partial class FolderCommandValidator
     internal const int MaxIdentifierLength = StreamNameSegment.MaxLength;
     internal const int MaxTagCount = 32;
     internal const int MaxBranchRefPatternCount = 16;
-    private const int MaxDisplayNameLength = 128;
+
+    /// <summary>The maximum number of audit metadata keys permitted on a workspace commit command.</summary>
+    internal const int MaxAuditMetadataKeyCount = 24;
+
+    /// <summary>The maximum trimmed display name length in UTF-16 code units.</summary>
+    internal const int MaxDisplayNameLength = 160;
 
     /// <summary>The maximum trimmed display name length in UTF-16 code units for owner provisioning.</summary>
-    internal const int MaxProvisioningDisplayNameLength = 160;
+    internal const int MaxProvisioningDisplayNameLength = MaxDisplayNameLength;
     private const int MaxDescriptionLength = 512;
     private const int MinimumWorkspaceLockLeaseSeconds = 1;
     private const int MaximumWorkspaceLockLeaseSeconds = 86400;
@@ -146,7 +151,8 @@ public static partial class FolderCommandValidator
                 || !IsValidIdentifier(repositoryBacked.RepositoryProfileRef)
                 || !IsValidIdentifier(repositoryBacked.BranchRefPolicyRef)
                 || !IsValidIdentifier(repositoryBacked.CredentialScopeClass)
-                || !IsSafeMetadata(repositoryBacked.FolderMetadataDisplayName, required: true, MaxDisplayNameLength))
+                || !IsSafeMetadata(repositoryBacked.FolderMetadataDisplayName, required: true, MaxDisplayNameLength)
+                || (repositoryBacked.MetadataClass is not null && !IsValidMetadataClass(repositoryBacked.MetadataClass)))
             {
                 return FolderCommandValidationResult.Rejected(FolderResultCode.ValidationFailed);
             }
@@ -259,10 +265,18 @@ public static partial class FolderCommandValidator
             return FolderCommandValidationResult.Rejected(FolderResultCode.ValidationFailed);
         }
 
+        if (create.ParentFolderId is not null
+            && (string.Equals(create.ParentFolderId, create.FolderId, StringComparison.Ordinal)
+                || !FolderStreamName.TryCreate(create.ManagedTenantId, create.ParentFolderId, out _, out _)))
+        {
+            return FolderCommandValidationResult.Rejected(FolderResultCode.InvalidFolderId);
+        }
+
         IReadOnlyList<string>? tags = ValidateAndCanonicalizeTags(create.Tags);
         if (!IsSafeMetadata(create.DisplayName, required: true, maxCreateDisplayNameLength)
             || !IsSafeMetadata(create.Description, required: false, MaxDescriptionLength)
             || !IsSafePathLabel(create.PathLabel)
+            || (create.MetadataClass is not null && !IsValidMetadataClass(create.MetadataClass))
             || tags is null)
         {
             return FolderCommandValidationResult.Rejected(FolderResultCode.InvalidFolderMetadata);
@@ -299,6 +313,18 @@ public static partial class FolderCommandValidator
         }
 
         LengthPrefixedHash.AppendField(hash, command.ActorPrincipalId);
+
+        if (command.ParentFolderId is not null)
+        {
+            LengthPrefixedHash.AppendField(hash, "parent_folder_id");
+            LengthPrefixedHash.AppendField(hash, command.ParentFolderId);
+        }
+
+        if (command.MetadataClass is not null)
+        {
+            LengthPrefixedHash.AppendField(hash, "metadata_class");
+            LengthPrefixedHash.AppendField(hash, command.MetadataClass);
+        }
 
         return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
@@ -362,6 +388,12 @@ public static partial class FolderCommandValidator
         LengthPrefixedHash.AppendField(hash, command.RepositoryBindingId);
         LengthPrefixedHash.AppendField(hash, command.RepositoryProfileRef);
         LengthPrefixedHash.AppendField(hash, command.BranchRefPolicyRef);
+
+        if (command.MetadataClass is not null)
+        {
+            LengthPrefixedHash.AppendField(hash, "metadata_class");
+            LengthPrefixedHash.AppendField(hash, command.MetadataClass);
+        }
 
         return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
@@ -561,6 +593,19 @@ public static partial class FolderCommandValidator
         LengthPrefixedHash.AppendField(hash, command.TaskId);
         LengthPrefixedHash.AppendField(hash, command.WorkspaceId);
 
+        if (command.AuditMetadataKeys is { Count: > 0 } auditMetadataKeys)
+        {
+            string[] canonicalKeys = auditMetadataKeys
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+            LengthPrefixedHash.AppendField(hash, "audit_metadata_keys");
+            LengthPrefixedHash.AppendInt32(hash, canonicalKeys.Length);
+            foreach (string key in canonicalKeys)
+            {
+                LengthPrefixedHash.AppendField(hash, key);
+            }
+        }
+
         return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
@@ -571,7 +616,36 @@ public static partial class FolderCommandValidator
         && IsValidAuthorMetadataReference(command.AuthorMetadataReference)
         && IsValidBranchRefTarget(command.BranchRefTarget)
         && IsValidCommitMessageClassification(command.CommitMessageClassification)
-        && IsValidChangedPathMetadataDigest(command.ChangedPathMetadataDigest);
+        && IsValidChangedPathMetadataDigest(command.ChangedPathMetadataDigest)
+        && AreValidAuditMetadataKeys(command.AuditMetadataKeys);
+
+    /// <summary>Returns whether <paramref name="value"/> is a supported sensitive metadata classification tier.</summary>
+    internal static bool IsValidMetadataClass(string? value)
+        => value is "public_metadata" or "tenant_sensitive" or "credential_sensitive" or "secret";
+
+    private static bool AreValidAuditMetadataKeys(IReadOnlyList<string>? auditMetadataKeys)
+    {
+        if (auditMetadataKeys is null)
+        {
+            return true;
+        }
+
+        if (auditMetadataKeys.Count > MaxAuditMetadataKeyCount)
+        {
+            return false;
+        }
+
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        foreach (string key in auditMetadataKeys)
+        {
+            if (!IsValidLowerSnakeMetadata(key, 80) || !seen.Add(key))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     internal static bool IsValidCommitReference(string? value)
         => !string.IsNullOrWhiteSpace(value)

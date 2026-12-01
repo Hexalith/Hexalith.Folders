@@ -72,6 +72,14 @@ public sealed record FolderState(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? InheritOrganizationPermissions { get; init; }
 
+    /// <summary>Gets the optional parent folder identifier recorded at creation.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ParentFolderId { get; init; }
+
+    /// <summary>Gets the optional folder metadata sensitivity classification recorded on the stream.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? MetadataClass { get; init; }
+
     /// <summary>Gets irrevocable metadata-only receipt erasure reservations serialized by the source actor.</summary>
     public IReadOnlyDictionary<string, long> ContentErasureGrants { get; init; }
         = FrozenDictionary<string, long>.Empty;

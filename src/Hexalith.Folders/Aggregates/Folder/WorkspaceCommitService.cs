@@ -91,7 +91,8 @@ public sealed class WorkspaceCommitService(
             request.IdempotencyKey,
             request.PayloadTenantId,
             clientTenantValues,
-            request.ClientControlledPrincipalValues);
+            request.ClientControlledPrincipalValues,
+            request.AuditMetadataKeys);
 
         FolderCommandValidationResult validation = FolderCommandValidator.Validate(command);
         if (!validation.IsAccepted)
@@ -131,6 +132,13 @@ public sealed class WorkspaceCommitService(
             return FolderResult.Rejected(command, FolderAuthorizationResultMapper.Map(finalAuthorization.Decision.OutcomeCode));
         }
 
+        IReadOnlyList<string>? executionAuditMetadataKeys = command.AuditMetadataKeys switch
+        {
+            null => null,
+            { Count: 0 } => [],
+            IReadOnlyList<string> keys => keys.Order(StringComparer.Ordinal).ToArray(),
+        };
+
         WorkspaceCommitExecutionResult execution = await _commitExecutor.CommitAsync(
             new WorkspaceCommitExecutionRequest(
                 command.ManagedTenantId,
@@ -142,7 +150,8 @@ public sealed class WorkspaceCommitService(
                 command.AuthorMetadataReference,
                 command.BranchRefTarget,
                 command.CommitMessageClassification,
-                command.ChangedPathMetadataDigest),
+                command.ChangedPathMetadataDigest,
+                executionAuditMetadataKeys),
             cancellationToken).ConfigureAwait(false);
 
         FolderResult aggregateResult = FolderAggregate.Handle(state, command, execution, now);

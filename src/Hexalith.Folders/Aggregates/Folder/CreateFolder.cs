@@ -12,7 +12,9 @@ public sealed record CreateFolder(
     string CorrelationId,
     string TaskId,
     string IdempotencyKey,
-    string? PayloadTenantId) : IFolderCommand
+    string? PayloadTenantId,
+    string? ParentFolderId = null,
+    string? MetadataClass = null) : IFolderCommand
 {
     public string CommandType => nameof(CreateFolder);
 

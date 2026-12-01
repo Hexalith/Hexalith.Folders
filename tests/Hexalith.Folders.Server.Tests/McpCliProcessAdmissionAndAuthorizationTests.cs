@@ -1410,6 +1410,275 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
         harness.PermissionProvider.Calls.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(129)]
+    [InlineData(160)]
+    public async Task CreateFolderAndRepositoryBackedFolderAccept129To160CharDisplayNamesAndForwardMetadata(int displayNameLength)
+    {
+        ProcessHarness harness = await ProcessHarness.CreateAsync().ConfigureAwait(true);
+        await using var cleanup = harness.ConfigureAwait(true);
+
+        string displayName = new('a', displayNameLength);
+        const string parentFolderId = "Opaque_Parent_01ARZ3NDEKTS";
+
+        (DomainServiceWireResult createResult, List<EventEnvelope> folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateFolderCommandType,
+            SerializeDecorated(new ContractsCreateFolder(
+                new FolderMetadata(displayName, SensitiveMetadataTier.TenantSensitive),
+                OpaqueIdempotencyKey,
+                OpaqueFolderId,
+                parentFolderId)),
+            [],
+            ["create_folder"],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H01").ConfigureAwait(true);
+
+        FolderCreated created = JsonSerializer.Deserialize<FolderCreated>(
+            createResult.Events.ShouldHaveSingleItem().Payload,
+            EventStorePayloadSerialization.Options).ShouldNotBeNull();
+        created.DisplayName.ShouldBe(displayName);
+        created.ParentFolderId.ShouldBe(parentFolderId);
+        created.MetadataClass.ShouldBe("tenant_sensitive");
+
+        FolderState createdState = harness.FoldFolder(OpaqueFolderId, folderEvents);
+        createdState.DisplayName.ShouldBe(displayName);
+        createdState.ParentFolderId.ShouldBe(parentFolderId);
+        createdState.MetadataClass.ShouldBe("tenant_sensitive");
+
+        (DomainServiceWireResult repoResult, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateRepositoryBackedFolderCommandType,
+            SerializeDecorated(new ContractsCreateRepositoryBackedFolder(
+                OpaqueFolderId,
+                ProviderBindingRef,
+                RepositoryProfileRef,
+                new FolderMetadata(displayName, SensitiveMetadataTier.PublicMetadata),
+                new BranchRefPolicyRequest(RepositoryBindingId, BranchPolicyRef, "branch_ref_main01", ["branch_ref_main01"]),
+                "01ARZ3NDEKTSV4RRFFQ69G5HD1")),
+            folderEvents,
+            ["create_repository_backed_folder", ProviderReadinessValidationService.ReadActionToken],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H02").ConfigureAwait(true);
+
+        RepositoryBindingRequested requested = JsonSerializer.Deserialize<RepositoryBindingRequested>(
+            repoResult.Events.ShouldHaveSingleItem().Payload,
+            EventStorePayloadSerialization.Options).ShouldNotBeNull();
+        requested.MetadataClass.ShouldBe("public_metadata");
+
+        FolderState repoState = harness.FoldFolder(OpaqueFolderId, folderEvents);
+        repoState.MetadataClass.ShouldBe("public_metadata");
+    }
+
+    [Fact]
+    public async Task CreateFolderAndRepositoryBackedFolderReject161CharDisplayNamesAndInvalidParentFolderIdFailClosed()
+    {
+        ProcessHarness harness = await ProcessHarness.CreateAsync().ConfigureAwait(true);
+        await using var cleanup = harness.ConfigureAwait(true);
+
+        string oversizedDisplayName = new('a', 161);
+
+        RejectedWirePayload createTooLong = await harness.ExecuteRejectedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateFolderCommandType,
+            SerializeDecorated(new ContractsCreateFolder(
+                new FolderMetadata(oversizedDisplayName, SensitiveMetadataTier.TenantSensitive),
+                OpaqueIdempotencyKey,
+                OpaqueFolderId)),
+            [],
+            ["create_folder"]).ConfigureAwait(true);
+        createTooLong.Code.ShouldBe(nameof(FolderResultCode.ValidationFailed));
+
+        RejectedWirePayload legacyCreateTooLong = await harness.ExecuteRejectedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateFolderCommandType,
+            JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                requestSchemaVersion = "v1",
+                folderId = OpaqueFolderId,
+                folderMetadata = new { displayName = oversizedDisplayName, metadataClass = "tenant_sensitive" },
+            }),
+            [],
+            ["create_folder"]).ConfigureAwait(true);
+        legacyCreateTooLong.Code.ShouldBe(nameof(FolderResultCode.InvalidFolderMetadata));
+
+        RejectedWirePayload selfParent = await harness.ExecuteRejectedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateFolderCommandType,
+            SerializeDecorated(new ContractsCreateFolder(
+                new FolderMetadata("Self Parent", SensitiveMetadataTier.TenantSensitive),
+                OpaqueIdempotencyKey,
+                OpaqueFolderId,
+                OpaqueFolderId)),
+            [],
+            ["create_folder"]).ConfigureAwait(true);
+        selfParent.Code.ShouldBe(nameof(FolderResultCode.InvalidFolderId));
+
+        RejectedWirePayload reservedParent = await harness.ExecuteRejectedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateFolderCommandType,
+            SerializeDecorated(new ContractsCreateFolder(
+                new FolderMetadata("Reserved Parent", SensitiveMetadataTier.TenantSensitive),
+                OpaqueIdempotencyKey,
+                OpaqueFolderId,
+                FolderStreamName.ReservedOrganizationPermissionScope)),
+            [],
+            ["create_folder"]).ConfigureAwait(true);
+        reservedParent.Code.ShouldBe(nameof(FolderResultCode.InvalidFolderId));
+
+        (_, List<EventEnvelope> folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateFolderCommandType,
+            SerializeDecorated(new ContractsCreateFolder(
+                new FolderMetadata("Valid Folder", SensitiveMetadataTier.TenantSensitive),
+                OpaqueIdempotencyKey,
+                OpaqueFolderId)),
+            [],
+            ["create_folder"],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H03").ConfigureAwait(true);
+
+        RejectedWirePayload repoTooLong = await harness.ExecuteRejectedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateRepositoryBackedFolderCommandType,
+            SerializeDecorated(new ContractsCreateRepositoryBackedFolder(
+                OpaqueFolderId,
+                ProviderBindingRef,
+                RepositoryProfileRef,
+                new FolderMetadata(oversizedDisplayName, SensitiveMetadataTier.TenantSensitive),
+                new BranchRefPolicyRequest(RepositoryBindingId, BranchPolicyRef, "branch_ref_main01", ["branch_ref_main01"]),
+                "01ARZ3NDEKTSV4RRFFQ69G5HD2")),
+            folderEvents,
+            ["create_repository_backed_folder", ProviderReadinessValidationService.ReadActionToken]).ConfigureAwait(true);
+        repoTooLong.Code.ShouldBe(nameof(FolderResultCode.ValidationFailed));
+    }
+
+    [Fact]
+    public async Task CommitWorkspaceForwardsAuditMetadataKeysIntoDomainExecutionAndEvent()
+    {
+        ProcessHarness harness = await ProcessHarness.CreateAsync().ConfigureAwait(true);
+        await using var cleanup = harness.ConfigureAwait(true);
+
+        List<EventEnvelope> folderEvents = [];
+        (_, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateFolderCommandType,
+            SerializeDecorated(new ContractsCreateFolder(
+                new FolderMetadata("Commit Workspace Folder", SensitiveMetadataTier.TenantSensitive),
+                OpaqueIdempotencyKey,
+                OpaqueFolderId)),
+            folderEvents,
+            ["create_folder"],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H10").ConfigureAwait(true);
+
+        (_, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.BindRepositoryCommandType,
+            SerializeDecorated(new ContractsBindRepository(
+                ProviderBindingRef,
+                ExternalRepositoryRef,
+                new BranchRefPolicyRequest(RepositoryBindingId, BranchPolicyRef, "branch_ref_main01", ["branch_ref_main01"]),
+                OpaqueFolderId,
+                "01ARZ3NDEKTSV4RRFFQ69G5H11")),
+            folderEvents,
+            ["bind_repository", ProviderReadinessValidationService.ReadActionToken],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H11").ConfigureAwait(true);
+        string boundRepoId = harness.FoldFolder(OpaqueFolderId, folderEvents).RepositoryBindingId.ShouldNotBeNull();
+
+        (_, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.ConfigureBranchRefPolicyCommandType,
+            SerializeDecorated(new ContractsConfigureBranchRefPolicy(
+                boundRepoId,
+                BranchPolicyRef,
+                "branch_ref_main01",
+                ["branch_ref_main01"],
+                OpaqueFolderId,
+                "01ARZ3NDEKTSV4RRFFQ69G5H12")),
+            folderEvents,
+            ["configure_branch_ref_policy", ProviderReadinessValidationService.ReadActionToken],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H12").ConfigureAwait(true);
+
+        (_, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.PrepareWorkspaceCommandType,
+            SerializeDecorated(new ContractsPrepareWorkspace(
+                boundRepoId,
+                BranchPolicyRef,
+                WorkspacePolicyRef,
+                OpaqueFolderId,
+                OpaqueWorkspaceId,
+                "01ARZ3NDEKTSV4RRFFQ69G5H13",
+                OpaqueTaskId)),
+            folderEvents,
+            ["prepare_workspace", ProviderReadinessValidationService.ReadActionToken],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H13").ConfigureAwait(true);
+
+        (_, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.LockWorkspaceCommandType,
+            SerializeDecorated(new ContractsLockWorkspace(
+                LockWorkspaceLockIntent.ExclusiveWrite,
+                1800,
+                OpaqueFolderId,
+                OpaqueWorkspaceId,
+                "01ARZ3NDEKTSV4RRFFQ69G5H14",
+                OpaqueTaskId)),
+            folderEvents,
+            ["lock_workspace"],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H14").ConfigureAwait(true);
+        FolderState lockedState = harness.FoldFolder(OpaqueFolderId, folderEvents);
+
+        byte[] contentBytes = "audit-metadata-forwarding"u8.ToArray();
+        string contentHash = "hashref_" + Convert.ToHexStringLower(SHA256.HashData(contentBytes));
+        (_, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.MutateFilesCommandType,
+            SerializeDecorated(new ContractsMutateFiles(
+                [
+                    new FileMutationRequest(
+                        ExpectedFileVersion: 0,
+                        ExpectedLockFence: lockedState.WorkspaceLockFence,
+                        FileOperationKind: FileMutationRequestFileOperationKind.Add,
+                        TransportOperation: FileMutationRequestTransportOperation.PutFileInline,
+                        OperationId: "Opaque_FileOpH_01ARZ3NDEKT",
+                        PathMetadata: new ContractsPathMetadata("docs/audit.md", "audit.md", PathMetadataPathPolicyClass.ContentAllowed, PathMetadataUnicodeNormalization.NFC),
+                        ContentHashReference: contentHash,
+                        ByteLength: contentBytes.Length,
+                        InlineContent: new PutFileInline("text/plain", Convert.ToBase64String(contentBytes))),
+                ],
+                OpaqueFolderId,
+                OpaqueWorkspaceId,
+                "01ARZ3NDEKTSV4RRFFQ69G5H15",
+                OpaqueTaskId)),
+            folderEvents,
+            ["mutate_files"],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H15").ConfigureAwait(true);
+
+        (DomainServiceWireResult commitResult, _) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CommitWorkspaceCommandType,
+            SerializeDecorated(new ContractsCommitWorkspace(
+                "Opaque_CommitH_01ARZ3NDEKT",
+                OpaqueTaskId,
+                "branchref_main01",
+                "digest_0123456789abcdef",
+                "authorref_0123456789",
+                "generated_summary",
+                [AuditMetadataKey.TaskId, AuditMetadataKey.OperationId],
+                OpaqueFolderId,
+                OpaqueWorkspaceId,
+                "01ARZ3NDEKTSV4RRFFQ69G5H16")),
+            folderEvents,
+            ["commit", ProviderReadinessValidationService.ReadActionToken],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5H16").ConfigureAwait(true);
+
+        WorkspaceCommitExecutionRequest forwarded = harness.CommitExecutor.Requests.ShouldHaveSingleItem();
+        forwarded.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+
+        WorkspaceCommitSucceeded succeeded = JsonSerializer.Deserialize<WorkspaceCommitSucceeded>(
+            commitResult.Events.ShouldHaveSingleItem().Payload,
+            EventStorePayloadSerialization.Options).ShouldNotBeNull();
+        succeeded.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+    }
+
     private static byte[] SerializeDecorated<T>(T command)
         => JsonSerializer.SerializeToUtf8Bytes(command, DecoratedJsonOptions);
 
@@ -1435,6 +1704,7 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
         public MutableClock Clock { get; }
         public ControlledPermissionEvidenceProvider PermissionProvider { get; }
         public ContentStoreProbe ContentProbe { get; }
+        public SucceedingCommitExecutor CommitExecutor { get; }
 
         private ProcessHarness(
             WebApplication app,
@@ -1444,7 +1714,8 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             MutableClock clock,
             ControlledPermissionEvidenceProvider permissionProvider,
             RecordingDaprClient dapr,
-            ContentStoreProbe contentProbe)
+            ContentStoreProbe contentProbe,
+            SucceedingCommitExecutor commitExecutor)
         {
             _app = app;
             Client = client;
@@ -1454,6 +1725,7 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             PermissionProvider = permissionProvider;
             _dapr = dapr;
             ContentProbe = contentProbe;
+            CommitExecutor = commitExecutor;
         }
 
         public static async Task<ProcessHarness> CreateAsync()
@@ -1463,6 +1735,7 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             ControlledPermissionEvidenceProvider permissionProvider = new();
             RecordingDaprClient dapr = new() { PersistTypedState = true };
             ContentStoreProbe contentProbe = new();
+            SucceedingCommitExecutor commitExecutor = new();
 
             InMemoryFolderTenantAccessProjectionStore tenants = new();
             await tenants.SaveAsync(new FolderTenantAccessProjection
@@ -1546,7 +1819,7 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             builder.Services.RemoveAll<IWorkspaceCommitReadinessValidator>();
             builder.Services.AddSingleton<IWorkspaceCommitReadinessValidator>(new ReadyWorkspaceCommitValidator());
             builder.Services.RemoveAll<IWorkspaceCommitExecutor>();
-            builder.Services.AddSingleton<IWorkspaceCommitExecutor>(new SucceedingCommitExecutor());
+            builder.Services.AddSingleton<IWorkspaceCommitExecutor>(commitExecutor);
             builder.Services.RemoveAll<IProviderReadinessBindingReader>();
             builder.Services.AddSingleton<IProviderReadinessBindingReader>(new StaticProviderBindingReader());
             builder.Services.RemoveAll<IProviderCapabilityResolver>();
@@ -1599,7 +1872,8 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
                 clock,
                 permissionProvider,
                 dapr,
-                contentProbe);
+                contentProbe,
+                commitExecutor);
         }
 
         public Task<ContentReceipt> StageStreamedUploadAsync(
@@ -2107,12 +2381,17 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
 
     private sealed class SucceedingCommitExecutor : IWorkspaceCommitExecutor
     {
+        public List<WorkspaceCommitExecutionRequest> Requests { get; } = [];
+
         public Task<WorkspaceCommitExecutionResult> CommitAsync(
             WorkspaceCommitExecutionRequest request,
             CancellationToken cancellationToken = default)
-            => Task.FromResult(WorkspaceCommitExecutionResult.Succeeded(
+        {
+            Requests.Add(request);
+            return Task.FromResult(WorkspaceCommitExecutionResult.Succeeded(
                 "commitref_0123456789abcdef",
                 "provider_corr_0123456789"));
+        }
     }
 
     private sealed class AllCommandsRouteCatalog(IServiceProvider services, Func<IEnumerable<Endpoint>> endpoints) : IRouteCatalogAuthority

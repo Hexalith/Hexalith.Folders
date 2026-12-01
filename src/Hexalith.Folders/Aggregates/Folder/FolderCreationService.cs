@@ -97,7 +97,9 @@ public sealed class FolderCreationService(
             request.CorrelationId,
             request.TaskId,
             request.IdempotencyKey,
-            request.PayloadTenantId);
+            request.PayloadTenantId,
+            request.ParentFolderId,
+            request.MetadataClass);
 
         FolderCommandValidationResult validation = FolderCommandValidator.Validate(command);
         if (!validation.IsAccepted)

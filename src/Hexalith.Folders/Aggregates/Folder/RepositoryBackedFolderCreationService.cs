@@ -87,7 +87,8 @@ public sealed class RepositoryBackedFolderCreationService(
             request.CorrelationId,
             request.TaskId,
             request.IdempotencyKey,
-            request.PayloadTenantId);
+            request.PayloadTenantId,
+            request.MetadataClass);
 
         FolderCommandValidationResult validation = FolderCommandValidator.Validate(command);
         if (!validation.IsAccepted)

@@ -99,6 +99,32 @@ public sealed class FolderWorkspaceCommitServiceTests
     }
 
     [Fact]
+    public async Task CommitServiceShouldForwardCanonicalAuditMetadataKeysToExecutorAndRejectInvalidKeysBeforeExecution()
+    {
+        RecordingFolderRepository repository = StagedRepository();
+        RecordingCommitExecutor executor = new();
+        WorkspaceCommitService service = Service(repository, executor);
+
+        FolderResult rejected = await service.CommitAsync(
+            Request(auditMetadataKeys: ["operation_id", "operation_id"]),
+            TestContext.Current.CancellationToken);
+
+        rejected.Code.ShouldBe(FolderResultCode.ValidationFailed);
+        repository.StreamsLoaded.ShouldBe(0);
+        executor.Requests.ShouldBeEmpty();
+
+        FolderResult accepted = await service.CommitAsync(
+            Request(auditMetadataKeys: ["task_id", "operation_id"]),
+            TestContext.Current.CancellationToken);
+
+        accepted.Code.ShouldBe(FolderResultCode.Accepted);
+        WorkspaceCommitExecutionRequest executionRequest = executor.Requests.ShouldHaveSingleItem();
+        executionRequest.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+        WorkspaceCommitSucceeded succeeded = repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceCommitSucceeded>();
+        succeeded.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+    }
+
+    [Fact]
     public async Task RevokedAuthorityAfterReadinessShouldRejectBeforeCommitExecutorOrAppend()
     {
         RecordingFolderRepository repository = StagedRepository();
@@ -307,7 +333,8 @@ public sealed class FolderWorkspaceCommitServiceTests
     private static WorkspaceCommitRequest Request(
         string? authoritativeTenantId = "tenant-a",
         string operationId = "operation-a",
-        string branchRefTarget = "branchref_primary")
+        string branchRefTarget = "branchref_primary",
+        IReadOnlyList<string>? auditMetadataKeys = null)
         => new(
             authoritativeTenantId ?? string.Empty,
             PrincipalId: "user-a",
@@ -327,7 +354,8 @@ public sealed class FolderWorkspaceCommitServiceTests
             IdempotencyKey: "idempotency-commit-a",
             PayloadTenantId: null,
             ClientControlledTenantValues: new Dictionary<string, string?>(StringComparer.Ordinal),
-            ClientControlledPrincipalValues: new Dictionary<string, string?>(StringComparer.Ordinal));
+            ClientControlledPrincipalValues: new Dictionary<string, string?>(StringComparer.Ordinal),
+            AuditMetadataKeys: auditMetadataKeys);
 
     private static CommitWorkspace CommitCommand()
         => new(

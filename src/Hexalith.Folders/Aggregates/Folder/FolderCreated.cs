@@ -26,4 +26,12 @@ public sealed record FolderCreated(
     /// <summary>Gets the explicit inheritance choice for restricted provisioning. Legacy creation omits it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? InheritOrganizationPermissions { get; init; }
+
+    /// <summary>Gets the optional parent folder identifier supplied at folder creation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ParentFolderId { get; init; }
+
+    /// <summary>Gets the optional folder metadata sensitivity classification supplied at creation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MetadataClass { get; init; }
 }

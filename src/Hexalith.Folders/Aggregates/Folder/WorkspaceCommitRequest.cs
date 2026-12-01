@@ -19,4 +19,5 @@ public sealed record WorkspaceCommitRequest(
     string IdempotencyKey,
     string? PayloadTenantId,
     IReadOnlyDictionary<string, string?> ClientControlledTenantValues,
-    IReadOnlyDictionary<string, string?> ClientControlledPrincipalValues);
+    IReadOnlyDictionary<string, string?> ClientControlledPrincipalValues,
+    IReadOnlyList<string>? AuditMetadataKeys = null);

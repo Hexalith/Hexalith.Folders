@@ -150,6 +150,74 @@ public sealed class FolderRepositoryBackedAggregateTests
         item.ProviderBindingRef.ShouldBe("provider-binding-a");
     }
 
+    [Theory]
+    [InlineData(129)]
+    [InlineData(160)]
+    public void RepositoryBackedFolderShouldAcceptDisplayNameUpTo160Characters(int length)
+    {
+        FolderState active = CreatedState();
+        CreateRepositoryBackedFolder command = FolderCommandFactory.CreateRepositoryBackedFolder(
+            folderMetadataDisplayName: new string('a', length));
+
+        FolderResult result = FolderAggregate.Handle(active, command, OccurredAt);
+
+        result.Code.ShouldBe(FolderResultCode.Accepted);
+        result.Events.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBindingRequested>();
+    }
+
+    [Fact]
+    public void RepositoryBackedFolderShouldRejectDisplayNameExceeding160Characters()
+    {
+        FolderState active = CreatedState();
+        CreateRepositoryBackedFolder command = FolderCommandFactory.CreateRepositoryBackedFolder(
+            folderMetadataDisplayName: new string('a', 161));
+
+        FolderResult result = FolderAggregate.Handle(active, command, OccurredAt);
+
+        result.Code.ShouldBe(FolderResultCode.ValidationFailed);
+        result.Events.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RepositoryBackedFolderShouldValidatePersistAndFingerprintMetadataClass()
+    {
+        FolderState active = CreatedState();
+        CreateRepositoryBackedFolder baseline = FolderCommandFactory.CreateRepositoryBackedFolder();
+        CreateRepositoryBackedFolder enriched = baseline with { MetadataClass = "public_metadata" };
+
+        FolderResult result = FolderAggregate.Handle(active, enriched, OccurredAt);
+
+        result.Code.ShouldBe(FolderResultCode.Accepted);
+        RepositoryBindingRequested requested = result.Events.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBindingRequested>();
+        requested.MetadataClass.ShouldBe("public_metadata");
+
+        FolderState applied = active.Apply(result.Events, FolderStreamName.Create("tenant-a", "folder-a"));
+        applied.MetadataClass.ShouldBe("public_metadata");
+
+        FolderAggregate.Handle(applied, enriched with { MetadataClass = "tenant_sensitive" }, OccurredAt)
+            .Code.ShouldBe(FolderResultCode.IdempotencyConflict);
+        FolderCommandValidator.Validate(enriched).IdempotencyFingerprint
+            .ShouldNotBe(FolderCommandValidator.Validate(baseline).IdempotencyFingerprint);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("unknown_tier")]
+    [InlineData("PUBLIC_METADATA")]
+    public void RepositoryBackedFolderShouldRejectInvalidMetadataClassFailClosed(string metadataClass)
+    {
+        FolderState active = CreatedState();
+        CreateRepositoryBackedFolder command = FolderCommandFactory.CreateRepositoryBackedFolder() with
+        {
+            MetadataClass = metadataClass,
+        };
+
+        FolderResult result = FolderAggregate.Handle(active, command, OccurredAt);
+
+        result.Code.ShouldBe(FolderResultCode.ValidationFailed);
+        result.Events.ShouldBeEmpty();
+    }
+
     private static FolderState CreatedState()
     {
         FolderState empty = FolderState.Empty;

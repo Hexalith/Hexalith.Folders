@@ -17,7 +17,8 @@ public sealed record CommitWorkspace(
     string IdempotencyKey,
     string? PayloadTenantId,
     IReadOnlyDictionary<string, string?>? ClientControlledTenantIds = null,
-    IReadOnlyDictionary<string, string?>? ClientControlledPrincipalIds = null) : IFolderCommand
+    IReadOnlyDictionary<string, string?>? ClientControlledPrincipalIds = null,
+    IReadOnlyList<string>? AuditMetadataKeys = null) : IFolderCommand
 {
     public const string CommandTypeName = "Hexalith.Folders.Commands.CommitWorkspace";
 

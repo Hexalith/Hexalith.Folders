@@ -48,7 +48,11 @@ public static class FolderAggregate
             command.TaskId,
             command.IdempotencyKey,
             validation.IdempotencyFingerprint!,
-            occurredAt);
+            occurredAt)
+        {
+            ParentFolderId = command.ParentFolderId,
+            MetadataClass = command.MetadataClass,
+        };
 
         return FolderResult.Accepted(command, [created]);
     }
@@ -193,7 +197,10 @@ public static class FolderAggregate
             command.TaskId,
             command.IdempotencyKey,
             validation.IdempotencyFingerprint!,
-            occurredAt);
+            occurredAt)
+        {
+            MetadataClass = command.MetadataClass,
+        };
 
         return FolderResult.Accepted(command, [requested]);
     }
@@ -761,6 +768,10 @@ public static class FolderAggregate
             return FolderResult.Rejected(command, FolderResultCode.MalformedEvidence);
         }
 
+        IReadOnlyList<string>? canonicalAuditMetadataKeys = command.AuditMetadataKeys is { Count: > 0 }
+            ? command.AuditMetadataKeys.Order(StringComparer.Ordinal).ToArray()
+            : null;
+
         IFolderEvent folderEvent = execution.Status switch
         {
             WorkspaceCommitExecutionStatus.Succeeded => new WorkspaceCommitSucceeded(
@@ -781,7 +792,10 @@ public static class FolderAggregate
                 command.TaskId,
                 command.IdempotencyKey,
                 validation.IdempotencyFingerprint!,
-                occurredAt),
+                occurredAt)
+            {
+                AuditMetadataKeys = canonicalAuditMetadataKeys,
+            },
             WorkspaceCommitExecutionStatus.KnownFailure => new WorkspaceCommitFailed(
                 command.ManagedTenantId,
                 command.OrganizationId,
@@ -800,7 +814,10 @@ public static class FolderAggregate
                 command.TaskId,
                 command.IdempotencyKey,
                 validation.IdempotencyFingerprint!,
-                occurredAt),
+                occurredAt)
+            {
+                AuditMetadataKeys = canonicalAuditMetadataKeys,
+            },
             WorkspaceCommitExecutionStatus.UnknownOutcome or WorkspaceCommitExecutionStatus.ReconciliationRequired => new WorkspaceCommitOutcomeUnknown(
                 command.ManagedTenantId,
                 command.OrganizationId,
@@ -820,7 +837,10 @@ public static class FolderAggregate
                 command.TaskId,
                 command.IdempotencyKey,
                 validation.IdempotencyFingerprint!,
-                occurredAt),
+                occurredAt)
+            {
+                AuditMetadataKeys = canonicalAuditMetadataKeys,
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(execution), execution.Status, "Unknown commit execution status."),
         };
 

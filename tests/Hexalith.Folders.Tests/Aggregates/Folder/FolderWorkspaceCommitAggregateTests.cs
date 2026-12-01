@@ -219,6 +219,53 @@ public sealed class FolderWorkspaceCommitAggregateTests
         FolderCommandValidator.IsValidCommitReconciliationReference("reconcile_abcdef123456\n").ShouldBeFalse();
     }
 
+    [Fact]
+    public void CommitShouldCanonicalizePersistAndFingerprintAuditMetadataKeys()
+    {
+        FolderStreamName streamName = FolderStreamName.Create("tenant-a", "folder-a");
+        FolderState staged = StagedState(streamName);
+        CommitWorkspace baseline = Commit();
+        CommitWorkspace withKeys = baseline with { AuditMetadataKeys = ["task_id", "operation_id"] };
+        CommitWorkspace reordered = baseline with { AuditMetadataKeys = ["operation_id", "task_id"] };
+        CommitWorkspace different = baseline with { AuditMetadataKeys = ["operation_id"] };
+
+        FolderCommandValidationResult baselineValidation = FolderCommandValidator.Validate(baseline);
+        FolderCommandValidationResult emptyValidation = FolderCommandValidator.Validate(baseline with { AuditMetadataKeys = [] });
+        FolderCommandValidationResult keysValidation = FolderCommandValidator.Validate(withKeys);
+        FolderCommandValidationResult reorderedValidation = FolderCommandValidator.Validate(reordered);
+        FolderCommandValidationResult differentValidation = FolderCommandValidator.Validate(different);
+
+        emptyValidation.IdempotencyFingerprint.ShouldBe(baselineValidation.IdempotencyFingerprint);
+        keysValidation.IdempotencyFingerprint.ShouldNotBe(baselineValidation.IdempotencyFingerprint);
+        reorderedValidation.IdempotencyFingerprint.ShouldBe(keysValidation.IdempotencyFingerprint);
+        differentValidation.IdempotencyFingerprint.ShouldNotBe(keysValidation.IdempotencyFingerprint);
+
+        FolderResult result = FolderAggregate.Handle(
+            staged,
+            withKeys,
+            WorkspaceCommitExecutionResult.Succeeded("commitref_abc123"),
+            Now);
+
+        result.Code.ShouldBe(FolderResultCode.Accepted);
+        WorkspaceCommitSucceeded succeeded = result.Events.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceCommitSucceeded>();
+        succeeded.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+    }
+
+    [Fact]
+    public void CommitShouldRejectDuplicateOversizedOrInvalidAuditMetadataKeys()
+    {
+        CommitWorkspace baseline = Commit();
+
+        FolderCommandValidator.Validate(baseline with { AuditMetadataKeys = ["operation_id", "operation_id"] })
+            .IsAccepted.ShouldBeFalse();
+        FolderCommandValidator.Validate(baseline with { AuditMetadataKeys = Enumerable.Range(0, 25).Select(i => $"key_{i}").ToArray() })
+            .IsAccepted.ShouldBeFalse();
+        FolderCommandValidator.Validate(baseline with { AuditMetadataKeys = ["InvalidKey"] })
+            .IsAccepted.ShouldBeFalse();
+        FolderCommandValidator.Validate(baseline with { AuditMetadataKeys = ["operation_id\n"] })
+            .IsAccepted.ShouldBeFalse();
+    }
+
     private static CommitWorkspace Commit(
         string workspaceId = "workspace-a",
         string operationId = "operation-a",

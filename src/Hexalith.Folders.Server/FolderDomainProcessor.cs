@@ -463,7 +463,9 @@ public sealed partial class FolderDomainProcessor(
             {
                 ["eventstore_envelope_tenant"] = envelope.TenantId,
             },
-            ClientControlledPrincipalValues: principalValues);
+            ClientControlledPrincipalValues: principalValues,
+            ParentFolderId: payload.ParentFolderId,
+            MetadataClass: payload.FolderMetadata.MetadataClass);
 
         FolderResult result;
         try
@@ -912,7 +914,8 @@ public sealed partial class FolderDomainProcessor(
             {
                 ["eventstore_envelope_tenant"] = envelope.TenantId,
             },
-            ClientControlledPrincipalValues: principalValues);
+            ClientControlledPrincipalValues: principalValues,
+            MetadataClass: payload.FolderMetadata.MetadataClass);
 
         FolderResult result;
         try
@@ -1567,7 +1570,8 @@ public sealed partial class FolderDomainProcessor(
             {
                 ["eventstore_envelope_tenant"] = envelope.TenantId,
             },
-            ClientControlledPrincipalValues: principalValues);
+            ClientControlledPrincipalValues: principalValues,
+            AuditMetadataKeys: payload.AuditMetadataKeys);
 
         FolderResult result;
         try

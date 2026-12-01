@@ -142,4 +142,94 @@ public sealed class FolderCreationCommandValidationTests
         conflict.Code.ShouldBe(FolderResultCode.IdempotencyConflict);
         conflict.Events.ShouldBeEmpty();
     }
+
+    [Theory]
+    [InlineData(129)]
+    [InlineData(160)]
+    public void CreateFolderShouldAcceptDisplayNameUpTo160Characters(int length)
+    {
+        string displayName = new('a', length);
+        CreateFolder command = FolderCommandFactory.Create(displayName: displayName);
+
+        FolderResult result = FolderAggregate.Handle(FolderState.Empty, command);
+
+        result.Code.ShouldBe(FolderResultCode.Created);
+        FolderCreated created = result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCreated>();
+        created.DisplayName.ShouldBe(displayName);
+    }
+
+    [Fact]
+    public void CreateFolderShouldRejectDisplayNameExceeding160Characters()
+    {
+        CreateFolder command = FolderCommandFactory.Create(displayName: new string('a', 161));
+
+        FolderResult result = FolderAggregate.Handle(FolderState.Empty, command);
+
+        result.Code.ShouldBe(FolderResultCode.InvalidFolderMetadata);
+        result.Events.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void CreateFolderShouldValidatePersistAndFingerprintParentFolderIdAndMetadataClass()
+    {
+        CreateFolder baseline = FolderCommandFactory.Create();
+        CreateFolder enriched = baseline with
+        {
+            ParentFolderId = "Opaque_Parent_01ARZ3NDEKTS",
+            MetadataClass = "tenant_sensitive",
+        };
+
+        FolderResult result = FolderAggregate.Handle(FolderState.Empty, enriched);
+
+        result.Code.ShouldBe(FolderResultCode.Created);
+        FolderCreated created = result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCreated>();
+        created.ParentFolderId.ShouldBe("Opaque_Parent_01ARZ3NDEKTS");
+        created.MetadataClass.ShouldBe("tenant_sensitive");
+
+        FolderState state = FolderState.Empty.Apply(result.Events, FolderStreamName.Create("tenant-a", "folder-a"));
+        state.ParentFolderId.ShouldBe("Opaque_Parent_01ARZ3NDEKTS");
+        state.MetadataClass.ShouldBe("tenant_sensitive");
+
+        FolderCommandValidationResult baselineValidation = FolderCommandValidator.Validate(baseline);
+        FolderCommandValidationResult enrichedValidation = FolderCommandValidator.Validate(enriched);
+        FolderCommandValidationResult differentParent = FolderCommandValidator.Validate(enriched with { ParentFolderId = "parent-b" });
+        FolderCommandValidationResult differentClass = FolderCommandValidator.Validate(enriched with { MetadataClass = "public_metadata" });
+
+        enrichedValidation.IdempotencyFingerprint.ShouldNotBe(baselineValidation.IdempotencyFingerprint);
+        differentParent.IdempotencyFingerprint.ShouldNotBe(enrichedValidation.IdempotencyFingerprint);
+        differentClass.IdempotencyFingerprint.ShouldNotBe(enrichedValidation.IdempotencyFingerprint);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("folder-a")]
+    [InlineData("tenant-a")]
+    [InlineData("organization_baseline")]
+    [InlineData("provider-binding-a")]
+    [InlineData("invalid/parent")]
+    public void CreateFolderShouldRejectInvalidParentFolderIdFailClosed(string parentFolderId)
+    {
+        CreateFolder command = FolderCommandFactory.Create() with { ParentFolderId = parentFolderId };
+
+        FolderResult result = FolderAggregate.Handle(FolderState.Empty, command);
+
+        result.Code.ShouldBe(FolderResultCode.InvalidFolderId);
+        result.Events.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("unknown_tier")]
+    [InlineData("TENANT_SENSITIVE")]
+    public void CreateFolderShouldRejectInvalidMetadataClassFailClosed(string metadataClass)
+    {
+        CreateFolder command = FolderCommandFactory.Create() with { MetadataClass = metadataClass };
+
+        FolderResult result = FolderAggregate.Handle(FolderState.Empty, command);
+
+        result.Code.ShouldBe(FolderResultCode.InvalidFolderMetadata);
+        result.Events.ShouldBeEmpty();
+    }
 }

@@ -17,6 +17,8 @@ namespace Hexalith.Folders.Aggregates.Folder;
 /// <param name="PayloadTenantId">Optional client-asserted payload tenant id (comparison input only).</param>
 /// <param name="ClientControlledTenantValues">Client-asserted tenant signals (comparison inputs only).</param>
 /// <param name="ClientControlledPrincipalValues">Client-asserted principal signals (comparison inputs only).</param>
+/// <param name="ParentFolderId">Optional parent folder identifier when creating a nested folder.</param>
+/// <param name="MetadataClass">Optional folder metadata sensitivity classification tier.</param>
 public sealed record FolderCreationRequest(
     string? AuthoritativeTenantId,
     string PrincipalId,
@@ -28,4 +30,6 @@ public sealed record FolderCreationRequest(
     string IdempotencyKey,
     string? PayloadTenantId,
     IReadOnlyDictionary<string, string?> ClientControlledTenantValues,
-    IReadOnlyDictionary<string, string?> ClientControlledPrincipalValues);
+    IReadOnlyDictionary<string, string?> ClientControlledPrincipalValues,
+    string? ParentFolderId = null,
+    string? MetadataClass = null);

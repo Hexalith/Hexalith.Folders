@@ -15,7 +15,8 @@ public sealed record CreateRepositoryBackedFolder(
     string CorrelationId,
     string TaskId,
     string IdempotencyKey,
-    string? PayloadTenantId) : IFolderCommand
+    string? PayloadTenantId,
+    string? MetadataClass = null) : IFolderCommand
 {
     public string CommandType => nameof(CreateRepositoryBackedFolder);
 

@@ -10,4 +10,5 @@ public sealed record WorkspaceCommitExecutionRequest(
     string AuthorMetadataReference,
     string BranchRefTarget,
     string CommitMessageClassification,
-    string ChangedPathMetadataDigest);
+    string ChangedPathMetadataDigest,
+    IReadOnlyList<string>? AuditMetadataKeys = null);
