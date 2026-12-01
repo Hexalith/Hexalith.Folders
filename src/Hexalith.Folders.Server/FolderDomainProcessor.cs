@@ -378,6 +378,12 @@ public sealed partial class FolderDomainProcessor(
     }
 
     /// <summary>
+    /// OpenTelemetry span tag recorded when <see cref="MapOrganizationAclResultCode"/> encounters an
+    /// unrecognized <see cref="OrganizationAclResultCode"/> value.
+    /// </summary>
+    internal const string UnknownOrganizationAclResultCodeTag = "hexalith.folders.organization_acl.unknown_result_code";
+
+    /// <summary>
     /// Creates a domain rejection result for an organization ACL failure code, preserving the mapped
     /// <see cref="FolderResultCode"/> on <see cref="FolderCommandRejected"/> and the active trace span.
     /// </summary>
@@ -390,7 +396,8 @@ public sealed partial class FolderDomainProcessor(
     /// <summary>
     /// Maps an <see cref="OrganizationAclResultCode"/> failure to its distinct <see cref="FolderResultCode"/>
     /// counterpart without collapsing <see cref="OrganizationAclResultCode.ReplayConflict"/>,
-    /// <see cref="OrganizationAclResultCode.DisabledTenant"/>, or <see cref="OrganizationAclResultCode.UnknownTenant"/>.
+    /// <see cref="OrganizationAclResultCode.DisabledTenant"/>, <see cref="OrganizationAclResultCode.UnknownTenant"/>,
+    /// <see cref="OrganizationAclResultCode.InvalidTenant"/>, or <see cref="OrganizationAclResultCode.ReservedTenant"/>.
     /// </summary>
     /// <param name="code">The organization ACL result code to map.</param>
     /// <returns>The corresponding <see cref="FolderResultCode"/>.</returns>
@@ -403,6 +410,9 @@ public sealed partial class FolderDomainProcessor(
             OrganizationAclResultCode.DuplicateEntry => FolderResultCode.DuplicateEntry,
             OrganizationAclResultCode.UnsupportedAction => FolderResultCode.UnsupportedAction,
             OrganizationAclResultCode.InvalidPrincipal => FolderResultCode.InvalidPrincipal,
+            OrganizationAclResultCode.InvalidOrganization => FolderResultCode.ValidationFailed,
+            OrganizationAclResultCode.InvalidTenant => FolderResultCode.InvalidTenant,
+            OrganizationAclResultCode.ReservedTenant => FolderResultCode.ReservedTenant,
             OrganizationAclResultCode.StaleProjection => FolderResultCode.StaleProjection,
             OrganizationAclResultCode.UnavailableProjection => FolderResultCode.UnavailableProjection,
             OrganizationAclResultCode.TenantAccessDenied => FolderResultCode.TenantAccessDenied,
@@ -411,8 +421,14 @@ public sealed partial class FolderDomainProcessor(
             OrganizationAclResultCode.TenantMismatch => FolderResultCode.TenantMismatch,
             OrganizationAclResultCode.MissingAuthoritativeTenant => FolderResultCode.MissingAuthoritativeTenant,
             OrganizationAclResultCode.MalformedEvidence => FolderResultCode.MalformedEvidence,
-            _ => FolderResultCode.ValidationFailed,
+            _ => MapUnknownOrganizationAclResultCode(code),
         };
+
+    private static FolderResultCode MapUnknownOrganizationAclResultCode(OrganizationAclResultCode code)
+    {
+        _ = Activity.Current?.SetTag(UnknownOrganizationAclResultCodeTag, code.ToString());
+        return FolderResultCode.ValidationFailed;
+    }
 
     private async Task<DomainResult> ProcessCreateFolderAsync(CommandEnvelope envelope)
     {

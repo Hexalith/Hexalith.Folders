@@ -122,6 +122,27 @@ public sealed class FolderWorkspaceCommitServiceTests
         executionRequest.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
         WorkspaceCommitSucceeded succeeded = repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceCommitSucceeded>();
         succeeded.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+        repository.Load(FolderStreamName.Create("tenant-a", "folder-a")).WorkspaceCommitAuditMetadataKeys
+            .ShouldBe(["operation_id", "task_id"]);
+    }
+
+    [Fact]
+    public async Task CommitServiceShouldNormalizeEmptyAuditMetadataKeysToNullOnExecutorAndState()
+    {
+        RecordingFolderRepository repository = StagedRepository();
+        RecordingCommitExecutor executor = new();
+        WorkspaceCommitService service = Service(repository, executor);
+
+        FolderResult accepted = await service.CommitAsync(
+            Request(auditMetadataKeys: []),
+            TestContext.Current.CancellationToken);
+
+        accepted.Code.ShouldBe(FolderResultCode.Accepted);
+        WorkspaceCommitExecutionRequest executionRequest = executor.Requests.ShouldHaveSingleItem();
+        executionRequest.AuditMetadataKeys.ShouldBeNull();
+        WorkspaceCommitSucceeded succeeded = repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceCommitSucceeded>();
+        succeeded.AuditMetadataKeys.ShouldBeNull();
+        repository.Load(FolderStreamName.Create("tenant-a", "folder-a")).WorkspaceCommitAuditMetadataKeys.ShouldBeNull();
     }
 
     [Fact]

@@ -87,8 +87,9 @@ public sealed class FolderTenantAccessHandler(
             return;
         }
 
+        PreserveLegacyLifecycleFloor(projection);
         bool applied = TryApply(projection, @event);
-        projection.ProcessedMessages[@event.MessageId] = evidence;
+        projection.RecordProcessedMessage(@event.MessageId, evidence);
 
         if (@event.SequenceNumber > projection.Watermark)
         {
@@ -223,7 +224,19 @@ public sealed class FolderTenantAccessHandler(
     }
 
     private static bool HasConflictingSequenceNumber(FolderTenantAccessProjection projection, long sequenceNumber)
-        => projection.ProcessedMessages.Values.Any(item => item.SequenceNumber == sequenceNumber);
+        => projection.HasProcessedSequenceNumber(sequenceNumber);
+
+    private static void PreserveLegacyLifecycleFloor(FolderTenantAccessProjection projection)
+    {
+        if (projection.LifecycleSequenceNumber == 0 && projection.Watermark > 0)
+        {
+            long effectiveLifecycleFloor = GetEffectiveLifecycleSequenceNumber(projection);
+            if (effectiveLifecycleFloor > 0)
+            {
+                projection.LifecycleSequenceNumber = effectiveLifecycleFloor;
+            }
+        }
+    }
 
     private static long GetEffectiveLifecycleSequenceNumber(FolderTenantAccessProjection projection)
     {
@@ -233,8 +246,14 @@ public sealed class FolderTenantAccessHandler(
         }
 
         long maxRecordedLifecycle = 0;
+        long maxProcessedSequence = 0;
         foreach (FolderTenantEventEvidence item in projection.ProcessedMessages.Values)
         {
+            if (item.SequenceNumber > maxProcessedSequence)
+            {
+                maxProcessedSequence = item.SequenceNumber;
+            }
+
             if (IsLifecycleEventType(item.EventTypeName) && item.SequenceNumber > maxRecordedLifecycle)
             {
                 maxRecordedLifecycle = item.SequenceNumber;
@@ -246,9 +265,15 @@ public sealed class FolderTenantAccessHandler(
             return maxRecordedLifecycle;
         }
 
-        // Legacy or seeded projection with Enabled=true and no recorded lifecycle sequence:
-        // treat Watermark as the lifecycle floor so older out-of-order events cannot revert it.
-        return projection.Enabled ? projection.Watermark : 0;
+        // A seeded or legacy projection whose Watermark is not accounted for by ProcessedMessages
+        // (whether Enabled is true or false), or any projection already marked Enabled=true without
+        // a recorded lifecycle sequence, treats Watermark as the lifecycle floor so older out-of-order
+        // lifecycle events cannot re-enable or revert it. Conversely, a brand-new projection that has
+        // only processed non-lifecycle events (e.g. an out-of-order UserAddedToTenant before TenantCreated)
+        // has Enabled=false and ProcessedMessages covering Watermark, so its lifecycle floor remains 0.
+        return projection.Watermark > 0 && (projection.Enabled || maxProcessedSequence < projection.Watermark)
+            ? projection.Watermark
+            : 0;
     }
 
     private static long GetEffectivePrincipalSequenceNumber(FolderTenantAccessProjection projection, string principalId)
@@ -263,22 +288,21 @@ public sealed class FolderTenantAccessHandler(
             return projection.Watermark;
         }
 
-        if (projection.PrincipalSequenceNumbers.Count == 0)
+        HashSet<long>? trackedPrincipalSequences = projection.PrincipalSequenceNumbers.Count > 0
+            ? [.. projection.PrincipalSequenceNumbers.Values]
+            : null;
+        long maxLegacyRemoval = 0;
+        foreach (FolderTenantEventEvidence item in projection.ProcessedMessages.Values)
         {
-            long maxLegacyRemoval = 0;
-            foreach (FolderTenantEventEvidence item in projection.ProcessedMessages.Values)
+            if (string.Equals(item.EventTypeName, nameof(FolderTenantAccessEventKind.UserRemovedFromTenant), StringComparison.Ordinal)
+                && (trackedPrincipalSequences is null || !trackedPrincipalSequences.Contains(item.SequenceNumber))
+                && item.SequenceNumber > maxLegacyRemoval)
             {
-                if (string.Equals(item.EventTypeName, nameof(FolderTenantAccessEventKind.UserRemovedFromTenant), StringComparison.Ordinal)
-                    && item.SequenceNumber > maxLegacyRemoval)
-                {
-                    maxLegacyRemoval = item.SequenceNumber;
-                }
+                maxLegacyRemoval = item.SequenceNumber;
             }
-
-            return maxLegacyRemoval;
         }
 
-        return 0;
+        return maxLegacyRemoval;
     }
 
     private static long GetEffectiveConfigurationKeySequenceNumber(FolderTenantAccessProjection projection, string key)

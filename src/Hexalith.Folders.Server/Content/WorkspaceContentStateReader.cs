@@ -43,27 +43,72 @@ internal sealed class WorkspaceContentStateReader(IFolderRepository repository, 
         var result = await new AuthoritativeEventStreamReader(gateway, clock, TimeSpan.FromSeconds(2))
             .ReadAsync(new AggregateIdentity(scope.TenantId, scope.Domain, scope.AggregateId), token).ConfigureAwait(false);
         var stream = result.Stream ?? throw new ContentUnavailableException();
+        (FolderState folded, long? generation) = FoldCommittedStreamWithDisposition(replay, stream, scope, dispositionReceipt);
+        return new(folded, stream.Head, stream.Events, false, generation);
+    }
+
+    /// <summary>
+    /// Folds an authoritative committed event stream and computes the receipt disposition generation
+    /// via the O(n) accumulator-backed transition view when <paramref name="dispositionReceipt"/> is provided.
+    /// </summary>
+    internal static (FolderState State, long? DispositionGeneration) FoldCommittedStreamWithDisposition(
+        FolderEventReplay replay,
+        AuthoritativeEventStream stream,
+        ContentScope scope,
+        ContentReceipt? dispositionReceipt)
+    {
+        if (dispositionReceipt is null)
+        {
+            return (FoldCommittedStream(replay, stream, scope.TenantId, scope.Domain, scope.AggregateId), null);
+        }
+
         // The previous stored epoch was a nonnegative stream head. A separate
         // range makes every pre-migration cleanup epoch take fresh eligibility proof.
         long generation = long.MinValue;
-        void ObserveDisposition(FolderState before, FolderState after)
-        {
-            if (WorkspaceContentErasure.DispositionChanged(before, after, scope, dispositionReceipt!))
-                generation = checked(generation + 1);
-        }
-        var folded = FoldCommittedStream(replay, stream, scope.TenantId, scope.Domain, scope.AggregateId,
-            dispositionReceipt is null ? null : ObserveDisposition);
-        return new(folded, stream.Head, stream.Events, false, dispositionReceipt is null ? null : generation);
+        (long LockFence, bool HasActiveTask, bool AssignedTaskClosed, bool HasLiveReference)? previousDisposition = null;
+        FolderState folded = FoldCommittedStream(
+            replay,
+            stream,
+            scope.TenantId,
+            scope.Domain,
+            scope.AggregateId,
+            view =>
+            {
+                (long LockFence, bool HasActiveTask, bool AssignedTaskClosed, bool HasLiveReference) current =
+                    WorkspaceContentErasure.CaptureDisposition(view, scope, dispositionReceipt);
+                if (previousDisposition is { } previous && previous != current)
+                {
+                    generation = checked(generation + 1);
+                }
+
+                previousDisposition = current;
+            });
+        return (folded, generation);
     }
 
     internal static FolderState FoldCommittedStream(FolderEventReplay replay, AuthoritativeEventStream stream,
         string tenantId, string domain, string folderId, Action<FolderState, FolderState>? observe = null)
+        => replay.FoldFolder(CreateCurrentState(stream, tenantId, domain, folderId), tenantId, folderId, observe);
+
+    /// <summary>
+    /// Folds an authoritative committed event stream using the O(n) batch accumulator while notifying
+    /// <paramref name="observe"/> via <see cref="FolderStateTransitionView"/>.
+    /// </summary>
+    internal static FolderState FoldCommittedStream(FolderEventReplay replay, AuthoritativeEventStream stream,
+        string tenantId, string domain, string folderId, Action<FolderStateTransitionView> observe)
+        => replay.FoldFolder(CreateCurrentState(stream, tenantId, domain, folderId), tenantId, folderId, observe);
+
+    private static DomainServiceCurrentState CreateCurrentState(
+        AuthoritativeEventStream stream,
+        string tenantId,
+        string domain,
+        string folderId)
     {
         EventEnvelope[] events = stream.Events.Select(item => new EventEnvelope(new EventMetadata(item.MessageId,
             folderId, "folder", tenantId, domain, item.SequenceNumber, item.GlobalPosition, item.Timestamp,
             item.CorrelationId ?? "source", item.CausationId ?? "source", item.UserId ?? "source", "source", item.EventTypeName,
             item.MetadataVersion, item.SerializationFormat)
         { PayloadVersion = item.PayloadVersion }, item.Payload, null)).ToArray();
-        return replay.FoldFolder(new DomainServiceCurrentState(null, events, 0, stream.Head), tenantId, folderId, observe);
+        return new DomainServiceCurrentState(null, events, 0, stream.Head);
     }
 }

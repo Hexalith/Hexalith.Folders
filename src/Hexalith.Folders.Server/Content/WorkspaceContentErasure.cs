@@ -19,6 +19,21 @@ internal static class WorkspaceContentErasure
 
     internal static bool HasActiveTask(FolderState state) => state.WorkspaceTaskId is { } task
         && (state.WorkspaceId is null || !state.IsTaskClosed(state.WorkspaceId, task));
+
+    internal static bool HasActiveTask(FolderStateTransitionView view) => view.WorkspaceTaskId is { } task
+        && (view.WorkspaceId is null || !view.IsTaskClosed(view.WorkspaceId, task));
+
+    /// <summary>Captures the O(1) disposition tuple tracked across accumulator-backed transitions for a receipt.</summary>
+    internal static (long LockFence, bool HasActiveTask, bool AssignedTaskClosed, bool HasLiveReference) CaptureDisposition(
+        FolderStateTransitionView view,
+        ContentScope scope,
+        ContentReceipt receipt)
+        => (
+            view.WorkspaceLockFence,
+            HasActiveTask(view),
+            receipt.TaskId is { } task && view.IsTaskClosed(scope.WorkspaceId, task),
+            view.HasLiveContentReference(receipt.Id));
+
     internal static bool HasLiveReference(FolderState state, string receiptId)
         => state.CommittedContentReferences.Values.Contains(receiptId, StringComparer.Ordinal)
             || state.ContentPublications.Values.Any(binding => binding.ReceiptId == receiptId

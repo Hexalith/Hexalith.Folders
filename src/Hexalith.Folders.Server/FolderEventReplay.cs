@@ -73,6 +73,32 @@ public sealed class FolderEventReplay(EventPayloadEvolutionRegistry evolution)
     internal FolderState FoldFolder(object? currentState, string tenantId, string aggregateId,
         Action<FolderState, FolderState>? observe = null)
     {
+        (FolderState state, List<IFolderEvent> events) = DecodeFolderStream(currentState, tenantId, aggregateId);
+        return FolderStateApply.ApplyBatch(state, events, FolderStreamName.Create(tenantId, aggregateId), observe);
+    }
+
+    /// <summary>
+    /// Folds the command's actor-owned folder stream using the O(n) batch accumulator while notifying
+    /// <paramref name="observe"/> via <see cref="FolderStateTransitionView"/>.
+    /// </summary>
+    /// <param name="currentState">The actor-supplied current state payload.</param>
+    /// <param name="tenantId">The authoritative tenant identifier.</param>
+    /// <param name="aggregateId">The folder aggregate identifier.</param>
+    /// <param name="observe">Observer invoked before the first event and after each transition.</param>
+    /// <returns>The folded immutable <see cref="FolderState"/>.</returns>
+    internal FolderState FoldFolder(object? currentState, string tenantId, string aggregateId,
+        Action<FolderStateTransitionView> observe)
+    {
+        ArgumentNullException.ThrowIfNull(observe);
+        (FolderState state, List<IFolderEvent> events) = DecodeFolderStream(currentState, tenantId, aggregateId);
+        return FolderStateApply.ApplyBatch(state, events, FolderStreamName.Create(tenantId, aggregateId), observe);
+    }
+
+    private (FolderState State, List<IFolderEvent> Events) DecodeFolderStream(
+        object? currentState,
+        string tenantId,
+        string aggregateId)
+    {
         DomainServiceCurrentState? source = ReadCurrentState(currentState);
         FolderState state = ReadFolderSnapshot(source?.SnapshotState, tenantId, aggregateId);
         long sequence = source?.LastSnapshotSequence ?? 0;
@@ -99,7 +125,7 @@ public sealed class FolderEventReplay(EventPayloadEvolutionRegistry evolution)
         }
 
         RequireSequence(source?.CurrentSequence ?? 0, sequence);
-        return FolderStateApply.ApplyBatch(state, events, FolderStreamName.Create(tenantId, aggregateId), observe);
+        return (state, events);
     }
 
     /// <summary>Folds the command's actor-owned organization binding stream.</summary>

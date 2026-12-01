@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Projections.OperationalStatus;
 
 using Shouldly;
 using Xunit;
@@ -249,6 +250,66 @@ public sealed class FolderWorkspaceCommitAggregateTests
         result.Code.ShouldBe(FolderResultCode.Accepted);
         WorkspaceCommitSucceeded succeeded = result.Events.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceCommitSucceeded>();
         succeeded.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+
+        FolderState appliedSucceeded = staged.Apply(result.Events, streamName);
+        appliedSucceeded.WorkspaceCommitAuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+
+        // Failed and unknown commit outcomes also populate WorkspaceCommitAuditMetadataKeys on FolderState.
+        FolderResult failedResult = FolderAggregate.Handle(
+            staged,
+            withKeys,
+            WorkspaceCommitExecutionResult.KnownFailure("provider_unavailable"),
+            Now);
+        FolderState appliedFailed = staged.Apply(failedResult.Events, streamName);
+        appliedFailed.WorkspaceCommitAuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+
+        FolderResult unknownResult = FolderAggregate.Handle(
+            staged,
+            withKeys,
+            WorkspaceCommitExecutionResult.UnknownOutcome("reconcile_commit_a"),
+            Now);
+        FolderState appliedUnknown = staged.Apply(unknownResult.Events, streamName);
+        appliedUnknown.WorkspaceCommitAuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+
+        // Preparing a new workspace clears WorkspaceCommitAuditMetadataKeys alongside the other commit fields.
+        FolderState preparedNextWorkspace = appliedSucceeded.Apply(
+            [
+                new WorkspacePreparationRequested(
+                    "tenant-a",
+                    "tenant-a",
+                    "folder-a",
+                    "workspace-b",
+                    "repository-binding-a",
+                    "branch-ref-policy-a",
+                    "workspace-policy-a",
+                    "principal-a",
+                    "correlation-prepare-b",
+                    "task-b",
+                    "idempotency-prepare-b",
+                    "fingerprint-prepare-b",
+                    Now.AddMinutes(2)),
+            ],
+            streamName);
+        preparedNextWorkspace.WorkspaceCommitAuditMetadataKeys.ShouldBeNull();
+
+        // When AuditMetadataKeys is null or empty, WorkspaceCommitAuditMetadataKeys stays null,
+        // is omitted from JSON, and leaves OperationalStatusIntegrity.Digest unchanged.
+        FolderResult nullKeysResult = FolderAggregate.Handle(
+            staged,
+            baseline,
+            WorkspaceCommitExecutionResult.Succeeded("commitref_abc123"),
+            Now);
+        FolderResult emptyKeysResult = FolderAggregate.Handle(
+            staged,
+            baseline with { AuditMetadataKeys = [] },
+            WorkspaceCommitExecutionResult.Succeeded("commitref_abc123"),
+            Now);
+        FolderState appliedNullKeys = staged.Apply(nullKeysResult.Events, streamName);
+        FolderState appliedEmptyKeys = staged.Apply(emptyKeysResult.Events, streamName);
+        appliedNullKeys.WorkspaceCommitAuditMetadataKeys.ShouldBeNull();
+        appliedEmptyKeys.WorkspaceCommitAuditMetadataKeys.ShouldBeNull();
+        JsonSerializer.Serialize(appliedNullKeys).ShouldNotContain(nameof(FolderState.WorkspaceCommitAuditMetadataKeys));
+        OperationalStatusIntegrity.Digest(appliedEmptyKeys).ShouldBe(OperationalStatusIntegrity.Digest(appliedNullKeys));
     }
 
     [Fact]

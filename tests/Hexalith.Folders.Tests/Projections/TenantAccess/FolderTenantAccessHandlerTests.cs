@@ -497,6 +497,141 @@ public sealed class FolderTenantAccessHandlerTests
         projection.Principals.ShouldNotContainKey("user-a");
     }
 
+    [Fact]
+    public async Task LegacyPrincipalRemovalFloorShouldSurviveAnotherPrincipalEventWhileAllowingFreshGrants()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        FolderTenantAccessHandler handler = CreateHandler(store, EventTimestamp.AddMinutes(1));
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        // Seed a legacy projection where alice was removed at seq 5 before PrincipalSequenceNumbers existed.
+        await store.SaveAsync(
+            new FolderTenantAccessProjection
+            {
+                TenantId = "tenant-a",
+                Enabled = true,
+                Watermark = 5,
+                ProjectionWatermark = "tenant-a:5",
+                LastEventTimestamp = EventTimestamp,
+                ProcessedMessages =
+                {
+                    ["01J00000000000000000000201"] = new FolderTenantEventEvidence(
+                        "01J00000000000000000000201",
+                        "tenant-a",
+                        nameof(FolderTenantAccessEventKind.UserRemovedFromTenant),
+                        5,
+                        EventTimestamp,
+                        "tenant-a"),
+                },
+            },
+            cancellationToken);
+
+        // Adding bob at seq 10 populates PrincipalSequenceNumbers without erasing alice's legacy removal floor.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000210", 10, principalId: "bob", role: "TenantReader"),
+            cancellationToken);
+
+        // Delayed out-of-order grant for alice at seq 3 must remain ignored so alice is not resurrected.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000203", 3, principalId: "alice", role: "TenantOwner"),
+            cancellationToken);
+
+        FolderTenantAccessProjection? afterDelayedAlice = await store.GetAsync("tenant-a", cancellationToken);
+        afterDelayedAlice.ShouldNotBeNull();
+        afterDelayedAlice.Principals.ShouldNotContainKey("alice");
+        afterDelayedAlice.Principals.ShouldContainKey("bob");
+        afterDelayedAlice.PrincipalSequenceNumbers["bob"].ShouldBe(10);
+        afterDelayedAlice.MalformedEvidence.ShouldBeFalse();
+        afterDelayedAlice.ReplayConflict.ShouldBeFalse();
+
+        // A new removal of bob at seq 11 is tracked in PrincipalSequenceNumbers["bob"] = 11, so it does
+        // not raise the legacy removal floor above seq 5; a fresh grant for charlie at seq 6 still applies.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserRemovedFromTenant, "tenant-a", "01J00000000000000000000211", 11, principalId: "bob"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-a", "01J00000000000000000000206", 6, principalId: "charlie", role: "TenantReader"),
+            cancellationToken);
+
+        FolderTenantAccessProjection? finalProjection = await store.GetAsync("tenant-a", cancellationToken);
+        finalProjection.ShouldNotBeNull();
+        finalProjection.Principals.ShouldNotContainKey("alice");
+        finalProjection.Principals.ShouldNotContainKey("bob");
+        finalProjection.PrincipalSequenceNumbers["bob"].ShouldBe(11);
+        finalProjection.Principals.ShouldContainKey("charlie");
+        finalProjection.PrincipalSequenceNumbers["charlie"].ShouldBe(6);
+        finalProjection.MalformedEvidence.ShouldBeFalse();
+        finalProjection.ReplayConflict.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task LegacyDisabledProjectionShouldIgnoreOutOfOrderEnableAtOrBelowWatermark()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        FolderTenantAccessHandler handler = CreateHandler(store, EventTimestamp.AddMinutes(1));
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        // Seeded/legacy disabled projection with Watermark = 5 and no lifecycle sequence recorded.
+        await store.SaveAsync(
+            new FolderTenantAccessProjection
+            {
+                TenantId = "tenant-disabled-a",
+                Enabled = false,
+                Watermark = 5,
+                ProjectionWatermark = "tenant-disabled-a:5",
+                LastEventTimestamp = EventTimestamp,
+            },
+            cancellationToken);
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-disabled-a", "01J00000000000000000000303", 3),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantEnabled, "tenant-disabled-a", "01J00000000000000000000305", 5),
+            cancellationToken);
+
+        FolderTenantAccessProjection? stillDisabled = await store.GetAsync("tenant-disabled-a", cancellationToken);
+        stillDisabled.ShouldNotBeNull();
+        stillDisabled.Enabled.ShouldBeFalse();
+        stillDisabled.LifecycleSequenceNumber.ShouldBe(5);
+        stillDisabled.MalformedEvidence.ShouldBeFalse();
+        stillDisabled.ReplayConflict.ShouldBeFalse();
+
+        // Also ensure an intervening non-lifecycle event on a seeded disabled projection preserves the legacy floor.
+        await store.SaveAsync(
+            new FolderTenantAccessProjection
+            {
+                TenantId = "tenant-disabled-b",
+                Enabled = false,
+                Watermark = 5,
+                ProjectionWatermark = "tenant-disabled-b:5",
+                LastEventTimestamp = EventTimestamp,
+            },
+            cancellationToken);
+
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.UserAddedToTenant, "tenant-disabled-b", "01J00000000000000000000310", 10, principalId: "bob", role: "TenantReader"),
+            cancellationToken);
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantCreated, "tenant-disabled-b", "01J00000000000000000000304", 4),
+            cancellationToken);
+
+        FolderTenantAccessProjection? preserved = await store.GetAsync("tenant-disabled-b", cancellationToken);
+        preserved.ShouldNotBeNull();
+        preserved.Enabled.ShouldBeFalse();
+        preserved.LifecycleSequenceNumber.ShouldBe(5);
+
+        // A genuinely newer TenantEnabled above the legacy watermark (seq 6 > 5) re-enables the tenant.
+        await handler.HandleAsync(
+            Event(FolderTenantAccessEventKind.TenantEnabled, "tenant-disabled-b", "01J00000000000000000000306", 6),
+            cancellationToken);
+
+        FolderTenantAccessProjection? reEnabled = await store.GetAsync("tenant-disabled-b", cancellationToken);
+        reEnabled.ShouldNotBeNull();
+        reEnabled.Enabled.ShouldBeTrue();
+        reEnabled.LifecycleSequenceNumber.ShouldBe(6);
+    }
+
     private static FolderTenantAccessEvent Event(
         FolderTenantAccessEventKind kind,
         string tenantId,

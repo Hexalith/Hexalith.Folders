@@ -21,68 +21,174 @@ public static class FolderFileIdentityState
     public static IReadOnlyDictionary<string, FolderFileIdentity> Apply(
         IReadOnlyDictionary<string, FolderFileIdentity> current, WorkspaceFileMutationAccepted mutation)
     {
-        ArgumentNullException.ThrowIfNull(current); ArgumentNullException.ThrowIfNull(mutation);
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(mutation);
+
+        Dictionary<string, FolderFileIdentity> next = new(current, StringComparer.Ordinal);
+        ApplyInto(next, mutation, batch: null);
+        return next.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Validates and applies a single file-identity transition into <paramref name="identities"/>,
+    /// using <paramref name="batch"/> for O(1) active-target and project-reference index operations
+    /// during batch folds.
+    /// </summary>
+    /// <param name="identities">The mutable file-identity map being updated.</param>
+    /// <param name="mutation">The accepted file mutation event.</param>
+    /// <param name="batch">Optional batch accumulator maintaining O(1) lookup indexes.</param>
+    internal static void ApplyInto(
+        Dictionary<string, FolderFileIdentity> identities,
+        WorkspaceFileMutationAccepted mutation,
+        FolderStateBatchAccumulator? batch)
+    {
+        ArgumentNullException.ThrowIfNull(identities);
+        ArgumentNullException.ThrowIfNull(mutation);
+
         if (mutation.ManagedTenantId != mutation.OrganizationId || string.IsNullOrWhiteSpace(mutation.PathMetadataDigest))
+        {
             throw new InvalidOperationException("Invalid File owner scope.");
+        }
+
         bool identified = mutation.OwnerFileId is not null || mutation.ProjectFileReferenceId is not null;
         if (identified && (!IsCanonical(mutation.OwnerFileId)
             || mutation.ProjectFileReferenceId is not null && !IsProjectReference(mutation.ProjectFileReferenceId)))
+        {
             throw new InvalidOperationException("Invalid File owner identity.");
-        var next = new Dictionary<string, FolderFileIdentity>(current, StringComparer.Ordinal);
+        }
+
         if (mutation.FileOperationKind == "add" && identified
-            && (next.ContainsKey(mutation.OwnerFileId!) || next.Count >= MaximumIdentities))
+            && (identities.ContainsKey(mutation.OwnerFileId!) || identities.Count >= MaximumIdentities))
+        {
             throw new InvalidOperationException("File owner identity cannot be reused or exceed its retained-history bound.");
+        }
+
         if (mutation.FileOperationKind == "add" && identified && mutation.ProjectFileReferenceId is not null
-            && next.Values.Any(item => item.ProjectFileReferenceId == mutation.ProjectFileReferenceId))
+            && IsProjectReferenceBound(identities, batch, mutation.ProjectFileReferenceId, excludedOwnerId: null))
+        {
             throw new InvalidOperationException("Projects File reference is already bound.");
+        }
+
         bool exactTarget = mutation.MutationTargetDigest is { Length: 64 } target
-            && target.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+            && target.All(static character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
         if (!exactTarget)
         {
             // A historic event has no exact native target. Its descriptive digest cannot establish
             // continuity; conservatively invalidate retained facts rather than guessing a path.
-            foreach (var item in current.Values.Where(item => item.Active)) next[item.OwnerFileId] = item with { Active = false };
+            if (batch is not null)
+            {
+                batch.DeactivateAllFileIdentities();
+            }
+            else
+            {
+                foreach (FolderFileIdentity item in identities.Values.Where(static item => item.Active).ToArray())
+                {
+                    identities[item.OwnerFileId] = item with { Active = false };
+                }
+            }
+
             if (identified && mutation.FileOperationKind == "add")
-                next.Add(mutation.OwnerFileId!, new(mutation.OwnerFileId!, mutation.ProjectFileReferenceId,
-                    mutation.PathMetadataDigest, false)
-                { NativeMutationId = mutation.IdempotencyKey });
-            return next.ToFrozenDictionary(StringComparer.Ordinal);
+            {
+                FolderFileIdentity added = new(
+                    mutation.OwnerFileId!,
+                    mutation.ProjectFileReferenceId,
+                    mutation.PathMetadataDigest,
+                    false)
+                {
+                    NativeMutationId = mutation.IdempotencyKey,
+                };
+                identities.Add(added.OwnerFileId, added);
+                batch?.OnFileIdentityAdded(added);
+            }
+
+            return;
         }
+
         if (identified && mutation.FileOperationKind != "add")
         {
-            if (!next.TryGetValue(mutation.OwnerFileId!, out var prior) || !prior.Active
+            if (!identities.TryGetValue(mutation.OwnerFileId!, out FolderFileIdentity? prior) || !prior.Active
                 || prior.MutationTargetDigest != mutation.MutationTargetDigest
                 || prior.ProjectFileReferenceId is not null && prior.ProjectFileReferenceId != mutation.ProjectFileReferenceId)
+            {
                 throw new InvalidOperationException("File owner binding does not match the native mutation.");
+            }
         }
-        foreach (var item in current.Values.Where(item => item.Active
-            && (item.MutationTargetDigest is null || item.MutationTargetDigest == mutation.MutationTargetDigest)))
+
+        if (identified && mutation.FileOperationKind == "change" && mutation.ProjectFileReferenceId is not null
+            && IsProjectReferenceBound(identities, batch, mutation.ProjectFileReferenceId, excludedOwnerId: mutation.OwnerFileId))
         {
-            if (mutation.FileOperationKind == "change" && identified && item.OwnerFileId == mutation.OwnerFileId) continue;
-            next[item.OwnerFileId] = item with { Active = false };
+            throw new InvalidOperationException("Projects File reference is already bound.");
         }
+
+        string? keepOwnerId = mutation.FileOperationKind == "change" && identified ? mutation.OwnerFileId : null;
+        if (batch is not null)
+        {
+            batch.DeactivateMatchingFileIdentities(mutation.MutationTargetDigest!, keepOwnerId);
+        }
+        else
+        {
+            foreach (FolderFileIdentity item in identities.Values
+                .Where(item => item.Active
+                    && (item.MutationTargetDigest is null || item.MutationTargetDigest == mutation.MutationTargetDigest))
+                .ToArray())
+            {
+                if (keepOwnerId is not null && item.OwnerFileId == keepOwnerId)
+                {
+                    continue;
+                }
+
+                identities[item.OwnerFileId] = item with { Active = false };
+            }
+        }
+
         if (mutation.FileOperationKind == "add" && identified)
         {
-            if (mutation.ProjectFileReferenceId is not null && next.Values.Any(item => item.ProjectFileReferenceId == mutation.ProjectFileReferenceId))
-                throw new InvalidOperationException("Projects File reference is already bound.");
-            next.Add(mutation.OwnerFileId!, new(mutation.OwnerFileId!, mutation.ProjectFileReferenceId,
-                mutation.PathMetadataDigest, true)
+            FolderFileIdentity added = new(
+                mutation.OwnerFileId!,
+                mutation.ProjectFileReferenceId,
+                mutation.PathMetadataDigest,
+                true)
             {
                 NativeMutationId = mutation.IdempotencyKey,
-                MutationTargetDigest = mutation.MutationTargetDigest
-            });
+                MutationTargetDigest = mutation.MutationTargetDigest,
+            };
+            identities.Add(added.OwnerFileId, added);
+            batch?.OnFileIdentityAdded(added);
         }
+
         if (identified && mutation.FileOperationKind == "change")
         {
-            if (mutation.ProjectFileReferenceId is not null && next.Values.Any(item => item.OwnerFileId != mutation.OwnerFileId && item.ProjectFileReferenceId == mutation.ProjectFileReferenceId))
-                throw new InvalidOperationException("Projects File reference is already bound.");
-            next[mutation.OwnerFileId!] = next[mutation.OwnerFileId!] with
+            FolderFileIdentity updated = identities[mutation.OwnerFileId!] with
             {
                 ProjectFileReferenceId = mutation.ProjectFileReferenceId,
                 PathMetadataDigest = mutation.PathMetadataDigest,
-                NativeMutationId = mutation.IdempotencyKey
+                NativeMutationId = mutation.IdempotencyKey,
             };
+            identities[updated.OwnerFileId] = updated;
+            batch?.OnFileIdentityUpdated(updated);
         }
-        return next.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    private static bool IsProjectReferenceBound(
+        Dictionary<string, FolderFileIdentity> identities,
+        FolderStateBatchAccumulator? batch,
+        string projectFileReferenceId,
+        string? excludedOwnerId)
+    {
+        if (batch is not null)
+        {
+            return batch.IsProjectReferenceBound(projectFileReferenceId, excludedOwnerId);
+        }
+
+        foreach (FolderFileIdentity item in identities.Values)
+        {
+            if (item.ProjectFileReferenceId == projectFileReferenceId
+                && (excludedOwnerId is null || item.OwnerFileId != excludedOwnerId))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

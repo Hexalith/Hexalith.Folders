@@ -134,8 +134,7 @@ public sealed class WorkspaceCommitService(
 
         IReadOnlyList<string>? executionAuditMetadataKeys = command.AuditMetadataKeys switch
         {
-            null => null,
-            { Count: 0 } => [],
+            null or { Count: 0 } => null,
             IReadOnlyList<string> keys => keys.Order(StringComparer.Ordinal).ToArray(),
         };
 

@@ -54,6 +54,41 @@ public static class FolderStateApply
         return batch.Finish(state);
     }
 
+    /// <summary>
+    /// Applies a batch of folder events using <see cref="FolderStateBatchAccumulator"/> while notifying
+    /// <paramref name="observe"/> with an O(1) <see cref="FolderStateTransitionView"/> before the first
+    /// event and after each event transition.
+    /// </summary>
+    /// <param name="state">The initial folder state.</param>
+    /// <param name="events">The ordered folder events to apply.</param>
+    /// <param name="expectedStreamName">The authoritative stream identity.</param>
+    /// <param name="observe">Observer invoked before the first event and after each transition.</param>
+    /// <returns>The finalized immutable <see cref="FolderState"/>.</returns>
+    internal static FolderState ApplyBatch(
+        FolderState state,
+        IEnumerable<IFolderEvent> events,
+        FolderStreamName expectedStreamName,
+        Action<FolderStateTransitionView> observe)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(events);
+        ArgumentNullException.ThrowIfNull(expectedStreamName);
+        ArgumentNullException.ThrowIfNull(observe);
+
+        IReadOnlyDictionary<string, string> initialFingerprints = state.IdempotencyFingerprints;
+        FolderStateBatchAccumulator batch = new();
+        observe(new FolderStateTransitionView(state, batch));
+        foreach (IFolderEvent folderEvent in events)
+        {
+            ArgumentNullException.ThrowIfNull(folderEvent);
+            state = ApplyTransition(state, folderEvent, expectedStreamName, batch);
+            batch.RecordIdempotency(initialFingerprints, folderEvent);
+            observe(new FolderStateTransitionView(state, batch));
+        }
+
+        return batch.Finish(state);
+    }
+
     private static FolderState ApplyTransition(
         FolderState state,
         IFolderEvent folderEvent,
@@ -143,6 +178,7 @@ public static class FolderStateApply
                 WorkspaceCommitChangedPathMetadataDigest = null,
                 WorkspaceCommitReconciliationReference = null,
                 WorkspaceCommitReconciliationRequired = false,
+                WorkspaceCommitAuditMetadataKeys = null,
             },
             FolderAccessGranted granted => ApplyFolderAccessGranted(state, granted, batch),
             FolderAccessRevoked revoked => ApplyFolderAccessRevoked(state, revoked, batch),
@@ -598,6 +634,7 @@ public static class FolderStateApply
             WorkspaceCommitChangedPathMetadataDigest = succeeded.ChangedPathMetadataDigest,
             WorkspaceCommitReconciliationReference = null,
             WorkspaceCommitReconciliationRequired = false,
+            WorkspaceCommitAuditMetadataKeys = CanonicalizeAuditMetadataKeys(succeeded.AuditMetadataKeys),
         };
 
         return CloseTask(next, succeeded.WorkspaceId, succeeded.TaskId, "committed", succeeded.OperationId,
@@ -643,6 +680,7 @@ public static class FolderStateApply
             WorkspaceCommitChangedPathMetadataDigest = failed.ChangedPathMetadataDigest,
             WorkspaceCommitReconciliationReference = null,
             WorkspaceCommitReconciliationRequired = false,
+            WorkspaceCommitAuditMetadataKeys = CanonicalizeAuditMetadataKeys(failed.AuditMetadataKeys),
         };
     }
 
@@ -668,6 +706,7 @@ public static class FolderStateApply
             WorkspaceCommitChangedPathMetadataDigest = unknown.ChangedPathMetadataDigest,
             WorkspaceCommitReconciliationReference = unknown.ReconciliationReference,
             WorkspaceCommitReconciliationRequired = unknown.ReconciliationRequired,
+            WorkspaceCommitAuditMetadataKeys = CanonicalizeAuditMetadataKeys(unknown.AuditMetadataKeys),
         };
     }
 
@@ -699,6 +738,7 @@ public static class FolderStateApply
             WorkspaceCommitChangedPathMetadataDigest = null,
             WorkspaceCommitReconciliationReference = null,
             WorkspaceCommitReconciliationRequired = false,
+            WorkspaceCommitAuditMetadataKeys = null,
         };
     }
 
@@ -888,4 +928,9 @@ public static class FolderStateApply
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToArray();
+
+    private static IReadOnlyList<string>? CanonicalizeAuditMetadataKeys(IReadOnlyList<string>? auditMetadataKeys)
+        => auditMetadataKeys is { Count: > 0 }
+            ? auditMetadataKeys.Order(StringComparer.Ordinal).ToArray()
+            : null;
 }

@@ -110,6 +110,10 @@ public sealed record FolderState(
     /// <summary>Gets the source operation for the most recent retained commit outcome.</summary>
     public string? WorkspaceCommitOperationId { get; init; }
 
+    /// <summary>Gets the canonical audit metadata keys recorded on the most recent retained commit outcome.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? WorkspaceCommitAuditMetadataKeys { get; init; }
+
     /// <summary>Gets terminal task results retained independently of later workspace transitions.</summary>
     public IReadOnlyDictionary<string, FolderTaskClosure> TaskClosures { get; init; }
         = FrozenDictionary<string, FolderTaskClosure>.Empty;

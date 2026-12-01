@@ -11,7 +11,11 @@ internal sealed class FolderStateBatchAccumulator
     private Dictionary<string, string>? _fingerprints;
     private Dictionary<string, WorkspaceContentBinding>? _contentPublications;
     private Dictionary<string, long>? _maxContentVersionByFile;
+    private Dictionary<string, string?>? _latestBindingReceiptByFile;
     private Dictionary<string, (long Version, string ReceiptId)>? _latestReceiptByFile;
+    private Dictionary<string, string>? _liveStagedReceiptByFile;
+    private Dictionary<string, int>? _liveStagedReceiptCounts;
+    private HashSet<string>? _committedReceiptSet;
     private Dictionary<string, FolderFileIdentity>? _fileIdentities;
     private HashSet<string>? _activeFileIdentityIds;
     private HashSet<string>? _activeNullTargetFileIdentityIds;
@@ -94,162 +98,132 @@ internal sealed class FolderStateBatchAccumulator
         EnsureContentPublications(state.ContentPublications);
         _contentPublications![idempotencyKey] = binding;
         _maxContentVersionByFile![binding.FileId] = binding.Version;
+        _latestBindingReceiptByFile![binding.FileId] = binding.ReceiptId;
         if (binding.ReceiptId is not null
             && (!_latestReceiptByFile!.TryGetValue(binding.FileId, out (long Version, string ReceiptId) latest)
                 || binding.Version > latest.Version))
         {
             _latestReceiptByFile[binding.FileId] = (binding.Version, binding.ReceiptId);
         }
+
+        SyncLiveStagedReceipt(state, binding.FileId);
     }
 
-    /// <summary>Applies a file identity transition using O(1) amortized active-target and project-reference indexes.</summary>
+    /// <summary>Applies a file identity transition via the shared <see cref="FolderFileIdentityState.ApplyInto"/> core.</summary>
     /// <param name="state">The current folder state.</param>
     /// <param name="mutation">The accepted file mutation event.</param>
     internal void ApplyFileIdentity(FolderState state, WorkspaceFileMutationAccepted mutation)
     {
-        if (mutation.ManagedTenantId != mutation.OrganizationId || string.IsNullOrWhiteSpace(mutation.PathMetadataDigest))
-        {
-            throw new InvalidOperationException("Invalid File owner scope.");
-        }
-
-        bool identified = mutation.OwnerFileId is not null || mutation.ProjectFileReferenceId is not null;
-        if (identified && (!FolderFileIdentityState.IsCanonical(mutation.OwnerFileId)
-            || mutation.ProjectFileReferenceId is not null && !FolderFileIdentityState.IsProjectReference(mutation.ProjectFileReferenceId)))
-        {
-            throw new InvalidOperationException("Invalid File owner identity.");
-        }
-
         EnsureFileIdentities(state.FileIdentities);
+        FolderFileIdentityState.ApplyInto(_fileIdentities!, mutation, this);
+    }
 
-        if (mutation.FileOperationKind == "add" && identified
-            && (_fileIdentities!.ContainsKey(mutation.OwnerFileId!) || _fileIdentities.Count >= FolderFileIdentityState.MaximumIdentities))
+    /// <summary>Checks in O(1) whether a project file reference is bound (optionally excluding one owner).</summary>
+    /// <param name="projectFileReferenceId">The project file reference identifier.</param>
+    /// <param name="excludedOwnerId">An optional owner file identifier to exclude from the conflict check.</param>
+    /// <returns><see langword="true"/> if bound to another owner; otherwise <see langword="false"/>.</returns>
+    internal bool IsProjectReferenceBound(string projectFileReferenceId, string? excludedOwnerId)
+        => _projectReferenceOwners!.TryGetValue(projectFileReferenceId, out string? existingOwner)
+            && (excludedOwnerId is null || existingOwner != excludedOwnerId);
+
+    /// <summary>Marks every currently active file identity inactive and clears active lookup indexes.</summary>
+    internal void DeactivateAllFileIdentities()
+    {
+        foreach (string activeId in _activeFileIdentityIds!)
         {
-            throw new InvalidOperationException("File owner identity cannot be reused or exceed its retained-history bound.");
+            _fileIdentities![activeId] = _fileIdentities[activeId] with { Active = false };
         }
 
-        if (mutation.FileOperationKind == "add" && identified && mutation.ProjectFileReferenceId is not null
-            && _projectReferenceOwners!.ContainsKey(mutation.ProjectFileReferenceId))
-        {
-            throw new InvalidOperationException("Projects File reference is already bound.");
-        }
+        _activeFileIdentityIds.Clear();
+        _activeNullTargetFileIdentityIds!.Clear();
+        _activeFileIdentitiesByTarget!.Clear();
+        _liveStagedReceiptByFile?.Clear();
+        _liveStagedReceiptCounts?.Clear();
+    }
 
-        bool exactTarget = mutation.MutationTargetDigest is { Length: 64 } target
-            && target.All(static character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
-        if (!exactTarget)
-        {
-            // A historic event has no exact native target. Its descriptive digest cannot establish
-            // continuity; conservatively invalidate retained facts rather than guessing a path.
-            foreach (string activeId in _activeFileIdentityIds!)
-            {
-                _fileIdentities![activeId] = _fileIdentities[activeId] with { Active = false };
-            }
-
-            _activeFileIdentityIds.Clear();
-            _activeNullTargetFileIdentityIds!.Clear();
-            _activeFileIdentitiesByTarget!.Clear();
-
-            if (identified && mutation.FileOperationKind == "add")
-            {
-                _fileIdentities!.Add(mutation.OwnerFileId!, new(mutation.OwnerFileId!, mutation.ProjectFileReferenceId,
-                    mutation.PathMetadataDigest, false)
-                { NativeMutationId = mutation.IdempotencyKey });
-                if (mutation.ProjectFileReferenceId is not null)
-                {
-                    _projectReferenceOwners![mutation.ProjectFileReferenceId] = mutation.OwnerFileId!;
-                }
-            }
-
-            return;
-        }
-
-        if (identified && mutation.FileOperationKind != "add")
-        {
-            if (!_fileIdentities!.TryGetValue(mutation.OwnerFileId!, out FolderFileIdentity? prior) || !prior.Active
-                || prior.MutationTargetDigest != mutation.MutationTargetDigest
-                || prior.ProjectFileReferenceId is not null && prior.ProjectFileReferenceId != mutation.ProjectFileReferenceId)
-            {
-                throw new InvalidOperationException("File owner binding does not match the native mutation.");
-            }
-        }
-
-        if (identified && mutation.FileOperationKind == "change" && mutation.ProjectFileReferenceId is not null
-            && _projectReferenceOwners!.TryGetValue(mutation.ProjectFileReferenceId, out string? existingOwner)
-            && existingOwner != mutation.OwnerFileId)
-        {
-            throw new InvalidOperationException("Projects File reference is already bound.");
-        }
-
+    /// <summary>Marks active file identities with a null or matching target digest inactive, optionally preserving one owner.</summary>
+    /// <param name="targetDigest">The exact mutation target digest.</param>
+    /// <param name="keepOwnerId">An optional owner file identifier to keep active on an in-place change.</param>
+    internal void DeactivateMatchingFileIdentities(string targetDigest, string? keepOwnerId)
+    {
         if (_activeNullTargetFileIdentityIds!.Count > 0)
         {
             foreach (string activeId in _activeNullTargetFileIdentityIds)
             {
                 _fileIdentities![activeId] = _fileIdentities[activeId] with { Active = false };
-                _activeFileIdentityIds!.Remove(activeId);
+                _ = _activeFileIdentityIds!.Remove(activeId);
+                RemoveLiveStagedReceiptForFile(activeId);
             }
 
             _activeNullTargetFileIdentityIds.Clear();
         }
 
-        if (_activeFileIdentitiesByTarget!.TryGetValue(mutation.MutationTargetDigest!, out HashSet<string>? matching))
+        if (_activeFileIdentitiesByTarget!.TryGetValue(targetDigest, out HashSet<string>? matching))
         {
             bool keepSelf = false;
             foreach (string activeId in matching)
             {
-                if (mutation.FileOperationKind == "change" && identified && activeId == mutation.OwnerFileId)
+                if (keepOwnerId is not null && activeId == keepOwnerId)
                 {
                     keepSelf = true;
                     continue;
                 }
 
                 _fileIdentities![activeId] = _fileIdentities[activeId] with { Active = false };
-                _activeFileIdentityIds!.Remove(activeId);
+                _ = _activeFileIdentityIds!.Remove(activeId);
+                RemoveLiveStagedReceiptForFile(activeId);
             }
 
             if (keepSelf)
             {
                 matching.Clear();
-                matching.Add(mutation.OwnerFileId!);
+                _ = matching.Add(keepOwnerId!);
             }
             else
             {
-                _activeFileIdentitiesByTarget.Remove(mutation.MutationTargetDigest!);
+                _ = _activeFileIdentitiesByTarget.Remove(targetDigest);
             }
         }
+    }
 
-        if (mutation.FileOperationKind == "add" && identified)
+    /// <summary>Updates active, project-reference, and live-receipt indexes after adding a file identity.</summary>
+    /// <param name="added">The newly added file identity.</param>
+    internal void OnFileIdentityAdded(FolderFileIdentity added)
+    {
+        if (added.Active)
         {
-            _fileIdentities!.Add(mutation.OwnerFileId!, new(mutation.OwnerFileId!, mutation.ProjectFileReferenceId,
-                mutation.PathMetadataDigest, true)
+            _ = _activeFileIdentityIds!.Add(added.OwnerFileId);
+            if (added.MutationTargetDigest is null)
             {
-                NativeMutationId = mutation.IdempotencyKey,
-                MutationTargetDigest = mutation.MutationTargetDigest,
-            });
-            _activeFileIdentityIds!.Add(mutation.OwnerFileId!);
-            if (!_activeFileIdentitiesByTarget.TryGetValue(mutation.MutationTargetDigest!, out HashSet<string>? ids))
+                _ = _activeNullTargetFileIdentityIds!.Add(added.OwnerFileId);
+            }
+            else
             {
-                ids = new HashSet<string>(StringComparer.Ordinal);
-                _activeFileIdentitiesByTarget[mutation.MutationTargetDigest!] = ids;
+                if (!_activeFileIdentitiesByTarget!.TryGetValue(added.MutationTargetDigest, out HashSet<string>? ids))
+                {
+                    ids = new HashSet<string>(StringComparer.Ordinal);
+                    _activeFileIdentitiesByTarget[added.MutationTargetDigest] = ids;
+                }
+
+                _ = ids.Add(added.OwnerFileId);
             }
 
-            ids.Add(mutation.OwnerFileId!);
-            if (mutation.ProjectFileReferenceId is not null)
-            {
-                _projectReferenceOwners![mutation.ProjectFileReferenceId] = mutation.OwnerFileId!;
-            }
+            SyncLiveStagedReceiptForActiveFile(added.OwnerFileId);
         }
 
-        if (identified && mutation.FileOperationKind == "change")
+        if (added.ProjectFileReferenceId is not null)
         {
-            _fileIdentities![mutation.OwnerFileId!] = _fileIdentities[mutation.OwnerFileId!] with
-            {
-                ProjectFileReferenceId = mutation.ProjectFileReferenceId,
-                PathMetadataDigest = mutation.PathMetadataDigest,
-                NativeMutationId = mutation.IdempotencyKey,
-            };
-            if (mutation.ProjectFileReferenceId is not null)
-            {
-                _projectReferenceOwners![mutation.ProjectFileReferenceId] = mutation.OwnerFileId!;
-            }
+            _projectReferenceOwners![added.ProjectFileReferenceId] = added.OwnerFileId;
+        }
+    }
+
+    /// <summary>Updates project-reference indexes after updating an existing active file identity.</summary>
+    /// <param name="updated">The updated file identity.</param>
+    internal void OnFileIdentityUpdated(FolderFileIdentity updated)
+    {
+        if (updated.ProjectFileReferenceId is not null)
+        {
+            _projectReferenceOwners![updated.ProjectFileReferenceId] = updated.OwnerFileId;
         }
     }
 
@@ -291,6 +265,21 @@ internal sealed class FolderStateBatchAccumulator
         }
 
         _committedContentReferences = committed;
+        if (_committedReceiptSet is not null)
+        {
+            _committedReceiptSet = new HashSet<string>(committed.Values, StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>Checks in O(1) amortized time whether a content receipt has a live committed or active staged reference.</summary>
+    /// <param name="state">The current folder state.</param>
+    /// <param name="receiptId">The content receipt identifier.</param>
+    /// <returns><see langword="true"/> if the receipt has a live reference; otherwise <see langword="false"/>.</returns>
+    internal bool HasLiveContentReference(FolderState state, string receiptId)
+    {
+        EnsureLiveReferenceTracking(state);
+        return _committedReceiptSet!.Contains(receiptId)
+            || _liveStagedReceiptCounts!.ContainsKey(receiptId);
     }
 
     /// <summary>Checks whether a task is closed in the batch accumulator or initial state.</summary>
@@ -308,7 +297,7 @@ internal sealed class FolderStateBatchAccumulator
     internal void TryAddTaskClosure(FolderState state, string key, FolderTaskClosure closure)
     {
         _taskClosures ??= new Dictionary<string, FolderTaskClosure>(state.TaskClosures, StringComparer.Ordinal);
-        _taskClosures.TryAdd(key, closure);
+        _ = _taskClosures.TryAdd(key, closure);
     }
 
     /// <summary>Sets a task closure for the workspace/task binding.</summary>
@@ -386,6 +375,7 @@ internal sealed class FolderStateBatchAccumulator
 
         _contentPublications = new Dictionary<string, WorkspaceContentBinding>(initial, StringComparer.Ordinal);
         _maxContentVersionByFile = new Dictionary<string, long>(StringComparer.Ordinal);
+        _latestBindingReceiptByFile = new Dictionary<string, string?>(StringComparer.Ordinal);
         _latestReceiptByFile = new Dictionary<string, (long Version, string ReceiptId)>(StringComparer.Ordinal);
 
         foreach (WorkspaceContentBinding existing in initial.Values)
@@ -394,6 +384,7 @@ internal sealed class FolderStateBatchAccumulator
                 || existing.Version > currentVersion)
             {
                 _maxContentVersionByFile[existing.FileId] = existing.Version;
+                _latestBindingReceiptByFile[existing.FileId] = existing.ReceiptId;
             }
 
             if (existing.ReceiptId is not null
@@ -402,6 +393,105 @@ internal sealed class FolderStateBatchAccumulator
             {
                 _latestReceiptByFile[existing.FileId] = (existing.Version, existing.ReceiptId);
             }
+        }
+    }
+
+    private void EnsureLiveReferenceTracking(FolderState state)
+    {
+        if (_liveStagedReceiptCounts is not null)
+        {
+            return;
+        }
+
+        EnsureContentPublications(state.ContentPublications);
+        IReadOnlyDictionary<string, FolderFileIdentity> identities = _fileIdentities ?? state.FileIdentities;
+        _liveStagedReceiptByFile = new Dictionary<string, string>(StringComparer.Ordinal);
+        _liveStagedReceiptCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        foreach ((string fileId, string? receiptId) in _latestBindingReceiptByFile!)
+        {
+            if (receiptId is not null
+                && identities.TryGetValue(fileId, out FolderFileIdentity? file)
+                && file.Active)
+            {
+                _liveStagedReceiptByFile[fileId] = receiptId;
+                _liveStagedReceiptCounts[receiptId] = _liveStagedReceiptCounts.GetValueOrDefault(receiptId) + 1;
+            }
+        }
+
+        IReadOnlyDictionary<string, string> committed = _committedContentReferences ?? state.CommittedContentReferences;
+        _committedReceiptSet = new HashSet<string>(committed.Values, StringComparer.Ordinal);
+    }
+
+    private void SyncLiveStagedReceipt(FolderState state, string fileId)
+    {
+        if (_liveStagedReceiptCounts is null)
+        {
+            return;
+        }
+
+        IReadOnlyDictionary<string, FolderFileIdentity> identities = _fileIdentities ?? state.FileIdentities;
+        bool isActive = identities.TryGetValue(fileId, out FolderFileIdentity? identity) && identity.Active;
+        string? newReceipt = isActive
+            && _latestBindingReceiptByFile is not null
+            && _latestBindingReceiptByFile.TryGetValue(fileId, out string? receiptId)
+            ? receiptId
+            : null;
+        UpdateLiveStagedReceipt(fileId, newReceipt);
+    }
+
+    private void SyncLiveStagedReceiptForActiveFile(string fileId)
+    {
+        if (_liveStagedReceiptCounts is null)
+        {
+            return;
+        }
+
+        string? newReceipt = _latestBindingReceiptByFile is not null
+            && _latestBindingReceiptByFile.TryGetValue(fileId, out string? receiptId)
+            ? receiptId
+            : null;
+        UpdateLiveStagedReceipt(fileId, newReceipt);
+    }
+
+    private void RemoveLiveStagedReceiptForFile(string fileId)
+    {
+        if (_liveStagedReceiptCounts is null)
+        {
+            return;
+        }
+
+        UpdateLiveStagedReceipt(fileId, newReceipt: null);
+    }
+
+    private void UpdateLiveStagedReceipt(string fileId, string? newReceipt)
+    {
+        _ = _liveStagedReceiptByFile!.TryGetValue(fileId, out string? oldReceipt);
+        if (string.Equals(oldReceipt, newReceipt, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (oldReceipt is not null && _liveStagedReceiptCounts!.TryGetValue(oldReceipt, out int oldCount))
+        {
+            if (oldCount <= 1)
+            {
+                _ = _liveStagedReceiptCounts.Remove(oldReceipt);
+            }
+            else
+            {
+                _liveStagedReceiptCounts[oldReceipt] = oldCount - 1;
+            }
+        }
+
+        if (newReceipt is not null)
+        {
+            _liveStagedReceiptByFile[fileId] = newReceipt;
+            _liveStagedReceiptCounts![newReceipt] = _liveStagedReceiptCounts.GetValueOrDefault(newReceipt) + 1;
+        }
+        else
+        {
+            _ = _liveStagedReceiptByFile.Remove(fileId);
         }
     }
 
@@ -440,10 +530,10 @@ internal sealed class FolderStateBatchAccumulator
                 continue;
             }
 
-            _activeFileIdentityIds.Add(item.OwnerFileId);
+            _ = _activeFileIdentityIds.Add(item.OwnerFileId);
             if (item.MutationTargetDigest is null)
             {
-                _activeNullTargetFileIdentityIds.Add(item.OwnerFileId);
+                _ = _activeNullTargetFileIdentityIds.Add(item.OwnerFileId);
             }
             else
             {
@@ -453,7 +543,7 @@ internal sealed class FolderStateBatchAccumulator
                     _activeFileIdentitiesByTarget[item.MutationTargetDigest] = ids;
                 }
 
-                ids.Add(item.OwnerFileId);
+                _ = ids.Add(item.OwnerFileId);
             }
         }
     }

@@ -288,4 +288,213 @@ public sealed class WorkspaceContentErasureGrantTests
         result.IsRejection.ShouldBeTrue();
         result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>().Code.ShouldBe(nameof(FolderResultCode.ValidationFailed));
     }
+
+    [Fact]
+    public async Task WorkspaceContentStateReaderFoldsLargeHistoryWithDispositionReceiptInLinearAllocationsAndExactParity()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        DateTimeOffset baseTime = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        ContentScope scope = new("tenant-a", "folders", "folder-a", "workspace-a");
+        string trackedReceiptId = "content_" + Sha256Hex("tracked-v1");
+        ContentReceipt trackedReceipt = new(trackedReceiptId, Sha256Hex("tracked-v1"), 42, "text/plain", "task-a");
+
+        static string Sha256Hex(string seed)
+            => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seed)));
+
+        WorkspaceFileMutationAccepted CreateMutation(
+            string path,
+            string fileId,
+            string operationId,
+            string commandId,
+            string kind,
+            long version,
+            long lockFence,
+            string taskId,
+            string? receiptSeed)
+        {
+            PathMetadata metadata = new(path, path.Split('/')[^1], "content_allowed", "NFC");
+            string pathDigest = WorkspacePathPolicyValidator.ComputePathMetadataDigest(metadata);
+            string targetDigest = WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", metadata);
+            bool remove = kind == "remove";
+            string? receiptId = remove ? null : "content_" + Sha256Hex(receiptSeed!);
+            string? hashRef = remove ? null : "hashref_" + Sha256Hex(receiptSeed!);
+            long? byteLength = remove ? null : 42;
+            string? mediaType = remove ? null : "text/plain";
+            WorkspaceContentBinding binding = new(
+                "tenant-a",
+                "folder-a",
+                "workspace-a",
+                taskId,
+                commandId,
+                operationId,
+                fileId,
+                version,
+                ExpectedVersion: version - 1,
+                lockFence,
+                receiptId,
+                hashRef,
+                byteLength,
+                mediaType,
+                PolicyVersion: "1.1.0",
+                PolicyDigest: "policy-digest-1",
+                kind,
+                pathDigest,
+                ContentReadable: !remove);
+
+            return new WorkspaceFileMutationAccepted(
+                "tenant-a",
+                "tenant-a",
+                "folder-a",
+                "workspace-a",
+                FolderWorkspaceLifecycleEvent.FileMutated,
+                operationId,
+                kind,
+                remove ? "RemoveFile" : "PutFileInline",
+                "content_allowed",
+                pathDigest,
+                hashRef,
+                byteLength,
+                mediaType,
+                remove ? null : "inline_decoded",
+                byteLength,
+                "user-a",
+                "corr-1",
+                taskId,
+                commandId,
+                $"fp-{commandId}",
+                baseTime.AddSeconds(version))
+            {
+                ContentBinding = binding,
+                OwnerFileId = fileId,
+                MutationTargetDigest = targetDigest,
+            };
+        }
+
+        List<IFolderEvent> BuildHistory(int extraFileCount)
+        {
+            List<IFolderEvent> events =
+            [
+                new FolderCreated("tenant-a", "tenant-a", "folder-a", "Disposition Folder", null, null, [],
+                    FolderLifecycleState.Active, FolderRepositoryBindingState.Unbound,
+                    "user-a", "corr-1", "task-a", "created", "fp-created", baseTime),
+                new RepositoryBindingRequested("tenant-a", "tenant-a", "folder-a", "binding-a", "provider-a", "profile-a",
+                    "policy-a", "user-a", "corr-1", "task-a", "binding-req", "fp-binding-req", baseTime),
+                new RepositoryBound("tenant-a", "tenant-a", "folder-a", "binding-a", "provider-a",
+                    "corr-1", "task-a", "binding-done", "fp-binding-done", baseTime),
+                new FolderWorkspaceLifecycleEventRecorded("tenant-a", "tenant-a", "folder-a", "workspace-a",
+                    FolderWorkspaceLifecycleEvent.WorkspacePrepared, null, "prepare-1", "corr-1", "task-a",
+                    "prepared", "fp-prepared", baseTime),
+                new WorkspaceLockAcquired("tenant-a", "tenant-a", "folder-a", "workspace-a",
+                    FolderWorkspaceLifecycleEvent.WorkspaceLocked, "lock-1", "exclusive_write", 300, "task-a",
+                    baseTime, baseTime, baseTime.AddSeconds(300), "lease_until_expiry",
+                    "user-a", "corr-1", "task-a", "lock-key-1", "fp-lock-1", baseTime)
+                { LockFence = 1 },
+                // Stage tracked receipt on file-tracked, then commit it, then supersede and re-commit in a second task.
+                CreateMutation("docs/tracked.txt", "file-tracked", "op-tr-1", "cmd-tr-1", "add", 1, 1, "task-a", "tracked-v1"),
+            ];
+
+            for (int fileIndex = 0; fileIndex < extraFileCount; fileIndex++)
+            {
+                string fileId = $"file-{fileIndex:D4}";
+                string path = $"docs/dir-{fileIndex / 100:D2}/file-{fileIndex:D4}.txt";
+                events.Add(CreateMutation(path, fileId, $"op-{fileIndex:D4}-1", $"cmd-{fileIndex:D4}-1", "add", 1, 1, "task-a", $"seed-{fileIndex:D4}-1"));
+                events.Add(CreateMutation(path, fileId, $"op-{fileIndex:D4}-2", $"cmd-{fileIndex:D4}-2", "change", 2, 1, "task-a", $"seed-{fileIndex:D4}-2"));
+                if (fileIndex % 2 == 0)
+                {
+                    events.Add(CreateMutation(path, fileId, $"op-{fileIndex:D4}-3", $"cmd-{fileIndex:D4}-3", "remove", 3, 1, "task-a", null));
+                }
+            }
+
+            events.Add(new WorkspaceCommitSucceeded("tenant-a", "tenant-a", "folder-a", "workspace-a",
+                FolderWorkspaceLifecycleEvent.CommitSucceeded, "commit-1", "sha-commit-1", "success",
+                "author-ref", "main", "standard", "digest-commit-1", "user-a", "corr-1", "task-a",
+                "commit-key-1", "fp-commit-1", baseTime.AddMinutes(1)));
+            events.Add(new WorkspaceLockReleased("tenant-a", "tenant-a", "folder-a", "workspace-a",
+                FolderWorkspaceLifecycleEvent.WorkspaceLockReleased, "lock-1", "task-a", "caller_completed", "lease_until_expiry",
+                baseTime, baseTime, baseTime.AddSeconds(300), "user-a", "corr-1", "task-a",
+                "release-key-1", "fp-release-1", baseTime.AddMinutes(2)));
+            events.Add(new WorkspaceLockAcquired("tenant-a", "tenant-a", "folder-a", "workspace-a",
+                FolderWorkspaceLifecycleEvent.WorkspaceLocked, "lock-2", "exclusive_write", 300, "task-b",
+                baseTime.AddMinutes(3), baseTime.AddMinutes(3), baseTime.AddMinutes(8), "lease_until_expiry",
+                "user-a", "corr-2", "task-b", "lock-key-2", "fp-lock-2", baseTime.AddMinutes(3))
+            { LockFence = 2 });
+            events.Add(CreateMutation("docs/tracked.txt", "file-tracked", "op-tr-2", "cmd-tr-2", "change", 2, 2, "task-b", "tracked-v2"));
+            events.Add(new WorkspaceCommitSucceeded("tenant-a", "tenant-a", "folder-a", "workspace-a",
+                FolderWorkspaceLifecycleEvent.CommitSucceeded, "commit-2", "sha-commit-2", "success",
+                "author-ref", "main", "standard", "digest-commit-2", "user-a", "corr-2", "task-b",
+                "commit-key-2", "fp-commit-2", baseTime.AddMinutes(4)));
+            return events;
+        }
+
+        Type[] folderEventTypes = typeof(IFolderEvent).Assembly
+            .GetTypes()
+            .Where(static type => type.IsClass && !type.IsAbstract && typeof(IFolderEvent).IsAssignableFrom(type))
+            .ToArray();
+        FolderEventReplay replay = new(new Hexalith.EventStore.Client.Events.EventPayloadEvolutionRegistry(folderEventTypes, []));
+
+        // 1. Exact DispositionGeneration parity against legacy Action<FolderState, FolderState> observer.
+        List<IFolderEvent> parityEvents = BuildHistory(extraFileCount: 10);
+        long expectedGeneration = long.MinValue;
+        FolderState legacyFolded = FolderStateApply.ApplyBatch(
+            FolderState.Empty,
+            parityEvents,
+            FolderStreamName.Create("tenant-a", "folder-a"),
+            (before, after) =>
+            {
+                if (WorkspaceContentErasure.DispositionChanged(before, after, scope, trackedReceipt))
+                {
+                    expectedGeneration = checked(expectedGeneration + 1);
+                }
+            });
+
+        WorkspaceContentProductionGateway parityGateway = new();
+        parityGateway.Events.AddRange(parityEvents);
+        WorkspaceContentStateReader parityReader = new(new InMemoryFolderRepository(), parityGateway, replay, TimeProvider.System);
+        WorkspaceContentState parityState = await parityReader.ReadAsync(scope, cancellationToken, trackedReceipt).ConfigureAwait(true);
+        parityState.DispositionGeneration.ShouldBe(expectedGeneration);
+        parityState.State.ContentPublications.Count.ShouldBe(legacyFolded.ContentPublications.Count);
+        parityState.State.CommittedContentReferences.ShouldBe(legacyFolded.CommittedContentReferences, ignoreOrder: true);
+        WorkspaceContentErasure.HasLiveReference(parityState.State, trackedReceiptId).ShouldBeFalse();
+
+        // 2. Linear O(n) allocation scaling across 5x stream size (200 vs 1,000 extra files) with dispositionReceipt.
+        WorkspaceContentProductionGateway smallGateway = new();
+        smallGateway.Events.AddRange(BuildHistory(extraFileCount: 200));
+        WorkspaceContentStateReader smallReader = new(new InMemoryFolderRepository(), smallGateway, replay, TimeProvider.System);
+        WorkspaceContentState smallResult = await smallReader.ReadAsync(scope, cancellationToken, trackedReceipt).ConfigureAwait(true);
+
+        WorkspaceContentProductionGateway largeGateway = new();
+        largeGateway.Events.AddRange(BuildHistory(extraFileCount: 1_000));
+        WorkspaceContentStateReader largeReader = new(new InMemoryFolderRepository(), largeGateway, replay, TimeProvider.System);
+        WorkspaceContentState largeResult = await largeReader.ReadAsync(scope, cancellationToken, trackedReceipt).ConfigureAwait(true);
+
+        smallResult.DispositionGeneration.ShouldBe(expectedGeneration);
+        largeResult.DispositionGeneration.ShouldBe(expectedGeneration);
+        largeResult.State.ContentPublications.Count.ShouldBe(2_502);
+
+        // Measure the synchronous fold path directly on the current thread so async thread hops never skew GC counters.
+        Hexalith.EventStore.Contracts.Identity.AggregateIdentity identity = new(scope.TenantId, scope.Domain, scope.AggregateId);
+        Hexalith.EventStore.Contracts.Streams.AuthoritativeEventStream smallStream = (await new Hexalith.EventStore.Client.Streams.AuthoritativeEventStreamReader(
+            smallGateway, TimeProvider.System, TimeSpan.FromSeconds(2)).ReadAsync(identity, cancellationToken).ConfigureAwait(true)).Stream.ShouldNotBeNull();
+        Hexalith.EventStore.Contracts.Streams.AuthoritativeEventStream largeStream = (await new Hexalith.EventStore.Client.Streams.AuthoritativeEventStreamReader(
+            largeGateway, TimeProvider.System, TimeSpan.FromSeconds(2)).ReadAsync(identity, cancellationToken).ConfigureAwait(true)).Stream.ShouldNotBeNull();
+
+        // Warm JIT before measuring allocations.
+        _ = WorkspaceContentStateReader.FoldCommittedStreamWithDisposition(replay, smallStream, scope, trackedReceipt);
+
+        long smallBefore = GC.GetAllocatedBytesForCurrentThread();
+        (_, long? smallSyncGeneration) = WorkspaceContentStateReader.FoldCommittedStreamWithDisposition(replay, smallStream, scope, trackedReceipt);
+        long smallAllocated = GC.GetAllocatedBytesForCurrentThread() - smallBefore;
+
+        long largeBefore = GC.GetAllocatedBytesForCurrentThread();
+        (FolderState largeSyncFolded, long? largeSyncGeneration) = WorkspaceContentStateReader.FoldCommittedStreamWithDisposition(replay, largeStream, scope, trackedReceipt);
+        long largeAllocated = GC.GetAllocatedBytesForCurrentThread() - largeBefore;
+
+        smallSyncGeneration.ShouldBe(expectedGeneration);
+        largeSyncGeneration.ShouldBe(expectedGeneration);
+        largeSyncFolded.ContentPublications.Count.ShouldBe(2_502);
+        smallAllocated.ShouldBeGreaterThan(0);
+        double scalingRatio = (double)largeAllocated / smallAllocated;
+        scalingRatio.ShouldBeLessThan(10.0);
+        largeAllocated.ShouldBeLessThan(64L * 1024 * 1024);
+    }
 }

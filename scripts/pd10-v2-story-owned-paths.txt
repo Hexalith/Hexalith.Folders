@@ -522,6 +522,7 @@ src/Hexalith.Folders/Aggregates/Folder/FolderResultCode.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderState.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderStateApply.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderStateBatchAccumulator.cs
+src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitionView.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderStreamName.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderTaskClosure.cs

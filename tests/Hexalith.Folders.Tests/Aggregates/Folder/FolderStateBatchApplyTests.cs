@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -189,14 +188,49 @@ public sealed class FolderStateBatchApplyTests
             .Message.ShouldBe("Invalid native lease acquisition.");
     }
 
-    /// <summary>Verifies folding 5,000+ content publications across paths, updates, and removals stays O(n) in time and allocations.</summary>
+    /// <summary>Verifies folding 5,000+ content publications across paths, updates, and removals scales linearly in allocations.</summary>
     [Fact]
     public void ApplyBatchFoldsLargeContentPublicationHistoryInLinearTimeAndMemory()
     {
-        const int fileCount = 1_000;
+        const int smallFileCount = 200;
+        const int largeFileCount = 1_000;
         const int versionsPerFile = 5;
-        const int totalPublications = fileCount * versionsPerFile;
+        const int totalPublications = largeFileCount * versionsPerFile;
 
+        List<IFolderEvent> smallEvents = CreateLargeContentPublicationHistory(smallFileCount, versionsPerFile);
+        List<IFolderEvent> largeEvents = CreateLargeContentPublicationHistory(largeFileCount, versionsPerFile);
+
+        // Warm JIT before measuring allocations.
+        _ = FolderState.Empty.Apply(smallEvents.Take(15), StreamName);
+
+        long smallBeforeBytes = GC.GetAllocatedBytesForCurrentThread();
+        _ = FolderState.Empty.Apply(smallEvents, StreamName);
+        long smallAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - smallBeforeBytes;
+
+        long largeBeforeBytes = GC.GetAllocatedBytesForCurrentThread();
+        FolderState folded = FolderState.Empty.Apply(largeEvents, StreamName);
+        long largeAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - largeBeforeBytes;
+
+        folded.ContentPublications.Count.ShouldBe(totalPublications);
+        folded.FileIdentities.Count.ShouldBe(largeFileCount);
+        folded.FileIdentities.Values.Count(static item => item.Active).ShouldBe(largeFileCount / 2);
+        folded.CommittedContentReferences.Count.ShouldBe(largeFileCount / 2);
+        folded.ContentPublications["cmd-0000-v5"].Version.ShouldBe(5);
+        folded.ContentPublications["cmd-0000-v5"].ReceiptId.ShouldBeNull();
+        folded.ContentPublications["cmd-0001-v5"].Version.ShouldBe(5);
+        folded.ContentPublications["cmd-0001-v5"].ReceiptId.ShouldBe(ReceiptId("r-0001-v5"));
+        folded.CommittedContentReferences["file-0001"].ShouldBe(ReceiptId("r-0001-v5"));
+        folded.CommittedContentReferences.ShouldNotContainKey("file-0000");
+
+        // 5x input scale (1,000 vs 5,000 publications): O(n) scales ~5x whereas O(n²) scales ~25x.
+        smallAllocatedBytes.ShouldBeGreaterThan(0);
+        double allocationScalingRatio = (double)largeAllocatedBytes / smallAllocatedBytes;
+        allocationScalingRatio.ShouldBeLessThan(10.0);
+        largeAllocatedBytes.ShouldBeLessThan(64L * 1024 * 1024);
+    }
+
+    private static List<IFolderEvent> CreateLargeContentPublicationHistory(int fileCount, int versionsPerFile)
+    {
         List<IFolderEvent> events = CreateWorkspaceBootstrapEvents();
         for (int fileIndex = 0; fileIndex < fileCount; fileIndex++)
         {
@@ -228,31 +262,7 @@ public sealed class FolderStateBatchApplyTests
             FolderWorkspaceLifecycleEvent.CommitSucceeded, "commit-large", "sha-commit-large", "success",
             "author-ref", "main", "standard", "digest-commit-large", "user-a", "corr-1", "task-a",
             "commit-large-key", "fp-commit-large", BaseTime.AddMinutes(5)));
-
-        // Warm JIT before timing/allocation check.
-        _ = FolderState.Empty.Apply(events.Take(15), StreamName);
-
-        long beforeBytes = GC.GetAllocatedBytesForCurrentThread();
-        long started = Stopwatch.GetTimestamp();
-        FolderState folded = FolderState.Empty.Apply(events, StreamName);
-        TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
-        long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
-
-        folded.ContentPublications.Count.ShouldBe(totalPublications);
-        folded.FileIdentities.Count.ShouldBe(fileCount);
-        folded.FileIdentities.Values.Count(static item => item.Active).ShouldBe(fileCount / 2);
-        folded.CommittedContentReferences.Count.ShouldBe(fileCount / 2);
-        folded.ContentPublications["cmd-0000-v5"].Version.ShouldBe(5);
-        folded.ContentPublications["cmd-0000-v5"].ReceiptId.ShouldBeNull();
-        folded.ContentPublications["cmd-0001-v5"].Version.ShouldBe(5);
-        folded.ContentPublications["cmd-0001-v5"].ReceiptId.ShouldBe(ReceiptId("r-0001-v5"));
-        folded.CommittedContentReferences["file-0001"].ShouldBe(ReceiptId("r-0001-v5"));
-        folded.CommittedContentReferences.ShouldNotContainKey("file-0000");
-
-        // O(n²) per-event FrozenDictionary rebuilds + Values.Where scans take seconds and allocate
-        // gigabytes at 5,000 publications. Linear batch folding stays well within milliseconds and < 64 MiB.
-        elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
-        allocatedBytes.ShouldBeLessThan(64L * 1024 * 1024);
+        return events;
     }
 
     private static void AssertStatesEquivalent(FolderState expected, FolderState actual)

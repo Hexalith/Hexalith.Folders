@@ -369,8 +369,8 @@ public sealed class OrganizationAclTenantGateProcessTests
     [InlineData(OrganizationAclResultCode.MissingAuthoritativeTenant, FolderResultCode.MissingAuthoritativeTenant, StatusCodes.Status401Unauthorized, "authentication_failure", false, "no_action")]
     [InlineData(OrganizationAclResultCode.MalformedEvidence, FolderResultCode.MalformedEvidence, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
     [InlineData(OrganizationAclResultCode.InvalidOrganization, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
-    [InlineData(OrganizationAclResultCode.InvalidTenant, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
-    [InlineData(OrganizationAclResultCode.ReservedTenant, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.InvalidTenant, FolderResultCode.InvalidTenant, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationAclResultCode.ReservedTenant, FolderResultCode.ReservedTenant, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
     public void MapOrganizationAclResultCodeShouldPreserveDistinctResultCodes(
         OrganizationAclResultCode sourceCode,
         FolderResultCode expectedFolderCode,
@@ -388,6 +388,35 @@ public sealed class OrganizationAclTenantGateProcessTests
         category.ShouldBe(expectedCategory);
         retryable.ShouldBe(expectedRetryable);
         clientAction.ShouldBe(expectedClientAction);
+    }
+
+    /// <summary>
+    /// Verifies that an unrecognized <see cref="OrganizationAclResultCode"/> falls back to
+    /// <see cref="FolderResultCode.ValidationFailed"/> and stamps
+    /// <see cref="FolderDomainProcessor.UnknownOrganizationAclResultCodeTag"/> on the active
+    /// <see cref="Activity"/>, whereas explicit codes do not stamp the unknown-code tag.
+    /// </summary>
+    [Fact]
+    public void MapOrganizationAclResultCodeShouldTagUnknownResultCodeOnCurrentActivity()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            FolderDomainProcessor.MapOrganizationAclResultCode(OrganizationAclResultCode.InvalidTenant)
+                .ShouldBe(FolderResultCode.InvalidTenant);
+            FolderDomainProcessor.MapOrganizationAclResultCode(OrganizationAclResultCode.ReservedTenant)
+                .ShouldBe(FolderResultCode.ReservedTenant);
+            FolderDomainProcessor.MapOrganizationAclResultCode(OrganizationAclResultCode.InvalidOrganization)
+                .ShouldBe(FolderResultCode.ValidationFailed);
+            activity.GetTagItem(FolderDomainProcessor.UnknownOrganizationAclResultCodeTag).ShouldBeNull();
+
+            OrganizationAclResultCode unknownCode = (OrganizationAclResultCode)9999;
+            FolderDomainProcessor.MapOrganizationAclResultCode(unknownCode)
+                .ShouldBe(FolderResultCode.ValidationFailed);
+            activity.GetTagItem(FolderDomainProcessor.UnknownOrganizationAclResultCodeTag).ShouldBe("9999");
+        }
     }
 
     /// <summary>
