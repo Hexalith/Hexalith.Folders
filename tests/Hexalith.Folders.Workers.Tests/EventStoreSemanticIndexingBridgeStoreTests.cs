@@ -423,6 +423,371 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
         readModelStore.Keys.ShouldContain($"statestore:{identity.ReadModelKey}");
     }
 
+    [Fact]
+    public async Task RemovedFileVersionsShouldBePrunedFromActiveIndexAndBoundedInListFolderAsync()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+        long sequence = 0;
+
+        WorkspaceFileMutationAccepted activeZero = MutationForPath("active-0", "op-active-0", "sha256:active-0");
+        WorkspaceFileMutationAccepted activeOne = MutationForPath("active-1", "op-active-1", "sha256:active-1");
+        string activeZeroKey = SemanticIndexingFileVersionIdentity.From(activeZero).ReadModelKey;
+        string activeOneKey = SemanticIndexingFileVersionIdentity.From(activeOne).ReadModelKey;
+        await bridgeStore.ApplyFolderEventsAsync(
+            [
+                new FolderProjectionEnvelope("tenant-a", ++sequence, activeZero),
+                new FolderProjectionEnvelope("tenant-a", ++sequence, activeOne),
+            ],
+            cancellationToken).ConfigureAwait(true);
+
+        int firstBatchCount = EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys + 30;
+        List<SemanticIndexingFileVersionIdentity> removedIdentities = [];
+        for (int i = 0; i < firstBatchCount; i++)
+        {
+            WorkspaceFileMutationAccepted add = MutationForPath($"removed-{i:D3}", $"op-add-{i:D3}", $"sha256:rem-{i:D3}");
+            WorkspaceFileMutationAccepted remove = MutationForPath($"removed-{i:D3}", $"op-rem-{i:D3}", contentHashReference: null, fileOperationKind: "remove");
+            removedIdentities.Add(SemanticIndexingFileVersionIdentity.From(add));
+            await bridgeStore.ApplyFolderEventsAsync(
+                [
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, add),
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, remove),
+                ],
+                cancellationToken).ConfigureAwait(true);
+        }
+
+        JsonElement persistedIndex = readModelStore.ReadRawJson(StoreName, FolderIndexKey);
+        string[] activeKeys = ReadStringArray(persistedIndex, "entryKeys");
+        string[] tombstonedKeys = ReadStringArray(persistedIndex, "tombstonedEntryKeys");
+        activeKeys.ShouldBe(new[] { activeZeroKey, activeOneKey }.Order(StringComparer.Ordinal).ToArray());
+        tombstonedKeys.Length.ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+        tombstonedKeys.ShouldBe(removedIdentities
+            .Skip(firstBatchCount - EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys)
+            .Select(static id => id.ReadModelKey)
+            .ToArray());
+
+        readModelStore.ResetGetCallCount();
+        IReadOnlyList<SemanticIndexingBridgeEntry> listed = await bridgeStore
+            .ListFolderAsync("tenant-a", "folder-a", cancellationToken)
+            .ConfigureAwait(true);
+        int expectedListReads = 1 + 2 + EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys;
+        readModelStore.GetCallCount.ShouldBe(expectedListReads);
+        listed.Count.ShouldBe(2 + EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+        listed.Count(static entry => entry.Status == SemanticIndexingBridgeStatus.Stale).ShouldBe(2);
+        listed.Count(static entry => entry.Status == SemanticIndexingBridgeStatus.Tombstoned)
+            .ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+
+        // Removing another wave must keep ListFolderAsync reads strictly bounded rather than growing monotonically.
+        for (int i = firstBatchCount; i < firstBatchCount + 40; i++)
+        {
+            WorkspaceFileMutationAccepted add = MutationForPath($"removed-{i:D3}", $"op-add-{i:D3}", $"sha256:rem-{i:D3}");
+            WorkspaceFileMutationAccepted remove = MutationForPath($"removed-{i:D3}", $"op-rem-{i:D3}", contentHashReference: null, fileOperationKind: "remove");
+            await bridgeStore.ApplyFolderEventsAsync(
+                [
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, add),
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, remove),
+                ],
+                cancellationToken).ConfigureAwait(true);
+        }
+
+        readModelStore.ResetGetCallCount();
+        IReadOnlyList<SemanticIndexingBridgeEntry> listedAfterSecondWave = await bridgeStore
+            .ListFolderAsync("tenant-a", "folder-a", cancellationToken)
+            .ConfigureAwait(true);
+        readModelStore.GetCallCount.ShouldBe(expectedListReads);
+        listedAfterSecondWave.Count.ShouldBe(2 + EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+
+        // Evicted tombstones remain authoritatively readable by point-get for ContextSearchQueryHandler hydration.
+        SemanticIndexingFileVersionIdentity evictedIdentity = removedIdentities[0];
+        SemanticIndexingBridgeEntry? byIdentity = await bridgeStore
+            .GetFileVersionAsync(evictedIdentity, cancellationToken)
+            .ConfigureAwait(true);
+        SemanticIndexingBridgeEntry? byId = await bridgeStore
+            .GetFileVersionByIdAsync(evictedIdentity.ManagedTenantId, evictedIdentity.FolderId, evictedIdentity.FileVersionId, cancellationToken)
+            .ConfigureAwait(true);
+        byIdentity.ShouldNotBeNull().Status.ShouldBe(SemanticIndexingBridgeStatus.Tombstoned);
+        byId.ShouldBe(byIdentity);
+
+        // Folder-scoped commit events only scan active EntryKeys (1 index + 2 active = 3 reads, plus 2 UpdateAsync reads).
+        readModelStore.ResetGetCallCount();
+        long commitSequence = ++sequence;
+        IReadOnlyList<SemanticIndexingBridgeEntry> committed = await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", commitSequence, CommitSucceeded(commitSequence))], cancellationToken)
+            .ConfigureAwait(true);
+        committed.Count.ShouldBe(2);
+        readModelStore.GetCallCount.ShouldBe(1 + 2 + 2);
+    }
+
+    [Fact]
+    public async Task FolderArchiveShouldPruneActiveKeysAndBoundListFolderLoads()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+        int fileCount = EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys + 20;
+        List<SemanticIndexingFileVersionIdentity> identities = [];
+        List<FolderProjectionEnvelope> addEnvelopes = [];
+
+        for (int i = 0; i < fileCount; i++)
+        {
+            WorkspaceFileMutationAccepted add = MutationForPath($"archive-file-{i:D3}", $"op-arch-{i:D3}", $"sha256:arch-{i:D3}");
+            identities.Add(SemanticIndexingFileVersionIdentity.From(add));
+            addEnvelopes.Add(new FolderProjectionEnvelope("tenant-a", i + 1, add));
+        }
+
+        await bridgeStore.ApplyFolderEventsAsync(addEnvelopes, cancellationToken).ConfigureAwait(true);
+
+        IReadOnlyList<SemanticIndexingBridgeEntry> archived = await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", fileCount + 1, Archived())], cancellationToken)
+            .ConfigureAwait(true);
+        archived.Count.ShouldBe(fileCount);
+        archived.ShouldAllBe(static entry => entry.Status == SemanticIndexingBridgeStatus.Tombstoned
+            && entry.ReasonCode == "folder_archived");
+
+        JsonElement persistedIndex = readModelStore.ReadRawJson(StoreName, FolderIndexKey);
+        ReadStringArray(persistedIndex, "entryKeys").ShouldBeEmpty();
+        ReadStringArray(persistedIndex, "tombstonedEntryKeys").Length
+            .ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+
+        readModelStore.RoundTripJson(StoreName, FolderIndexKey);
+        EventStoreSemanticIndexingBridgeStore reloaded = new(readModelStore);
+        readModelStore.ResetGetCallCount();
+        IReadOnlyList<SemanticIndexingBridgeEntry> listed = await reloaded
+            .ListFolderAsync("tenant-a", "folder-a", cancellationToken)
+            .ConfigureAwait(true);
+        readModelStore.GetCallCount.ShouldBe(1 + EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+        listed.Count.ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+        listed.ShouldAllBe(static entry => entry.Status == SemanticIndexingBridgeStatus.Tombstoned);
+
+        // Even an archived entry evicted from the bounded listing window remains readable by point-get.
+        SemanticIndexingBridgeEntry? evicted = await reloaded
+            .GetFileVersionAsync(identities[0], cancellationToken)
+            .ConfigureAwait(true);
+        evicted.ShouldNotBeNull().Status.ShouldBe(SemanticIndexingBridgeStatus.Tombstoned);
+
+        // Duplicate archive delivery does zero entry loads because EntryKeys is empty.
+        readModelStore.ResetGetCallCount();
+        IReadOnlyList<SemanticIndexingBridgeEntry> duplicateArchive = await reloaded
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", fileCount + 1, Archived())], cancellationToken)
+            .ConfigureAwait(true);
+        duplicateArchive.ShouldBeEmpty();
+        readModelStore.GetCallCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task RedeliveredRemoveAndReAddShouldPreserveIdempotencyWithoutPhantomKeys()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+        WorkspaceFileMutationAccepted addV1 = MutationForPath("shared-path", "op-add-1", "sha256:v1");
+        SemanticIndexingFileVersionIdentity v1Identity = SemanticIndexingFileVersionIdentity.From(addV1);
+        WorkspaceFileMutationAccepted removeV1 = MutationForPath("shared-path", "op-remove-1", contentHashReference: null, fileOperationKind: "remove");
+
+        await bridgeStore.ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 1, addV1)], cancellationToken).ConfigureAwait(true);
+        await bridgeStore.RecordIndexingResultAsync(
+            new SemanticIndexingResultUpdate(
+                v1Identity,
+                SemanticIndexingBridgeStatus.Indexed,
+                "memories_accepted",
+                retryable: false,
+                "corr-index-1",
+                "task-index-1",
+                "folders://tenant-a/published-v1",
+                "result-fp-v1",
+                OccurredAt.AddMinutes(1)),
+            cancellationToken).ConfigureAwait(true);
+
+        SemanticIndexingBridgeEntry firstRemove = (await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 2, removeV1)], cancellationToken)
+            .ConfigureAwait(true)).ShouldHaveSingleItem();
+        firstRemove.Identity.ReadModelKey.ShouldBe(v1Identity.ReadModelKey);
+        firstRemove.Evidence.PublishedEventId.ShouldBe("folders://tenant-a/published-v1");
+        string[] keysAfterFirstRemove = readModelStore.Keys.ToArray();
+
+        // Redelivering the exact same remove must reuse the tombstoned v1 entry (preserving PublishedEventId for retry)
+        // and must not write a phantom never-indexed tombstone row at removeV1's identity key.
+        SemanticIndexingBridgeEntry redeliveredRemove = (await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 2, removeV1)], cancellationToken)
+            .ConfigureAwait(true)).ShouldHaveSingleItem();
+        redeliveredRemove.ShouldBe(firstRemove);
+        readModelStore.Keys.ToArray().ShouldBe(keysAfterFirstRemove);
+
+        // Stale redelivery of addV1 after tombstone must not re-add v1 to active EntryKeys.
+        SemanticIndexingBridgeEntry staleAdd = (await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 1, addV1)], cancellationToken)
+            .ConfigureAwait(true)).ShouldHaveSingleItem();
+        staleAdd.Status.ShouldBe(SemanticIndexingBridgeStatus.Tombstoned);
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "entryKeys").ShouldBeEmpty();
+
+        // Re-adding the same path at a higher sequence creates a live v2 entry; an out-of-order stale remove must leave v2 active.
+        WorkspaceFileMutationAccepted addV2 = MutationForPath("shared-path", "op-add-2", "sha256:v2");
+        string v2Key = SemanticIndexingFileVersionIdentity.From(addV2).ReadModelKey;
+        await bridgeStore.ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 3, addV2)], cancellationToken).ConfigureAwait(true);
+        SemanticIndexingBridgeEntry afterStaleRemove = (await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 2, removeV1)], cancellationToken)
+            .ConfigureAwait(true)).ShouldHaveSingleItem();
+        afterStaleRemove.Identity.ReadModelKey.ShouldBe(v2Key);
+        afterStaleRemove.Status.ShouldBe(SemanticIndexingBridgeStatus.Stale);
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "entryKeys").ShouldBe([v2Key]);
+
+        // Removing v2 at sequence 4 prunes v2 from EntryKeys without overwriting v1's prior tombstone.
+        WorkspaceFileMutationAccepted removeV2 = MutationForPath("shared-path", "op-remove-2", contentHashReference: null, fileOperationKind: "remove");
+        SemanticIndexingBridgeEntry removedV2 = (await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 4, removeV2)], cancellationToken)
+            .ConfigureAwait(true)).ShouldHaveSingleItem();
+        removedV2.Identity.ReadModelKey.ShouldBe(v2Key);
+        removedV2.Status.ShouldBe(SemanticIndexingBridgeStatus.Tombstoned);
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "entryKeys").ShouldBeEmpty();
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys")
+            .ShouldBe([v1Identity.ReadModelKey, v2Key]);
+    }
+
+    [Fact]
+    public async Task LegacyFolderIndexWithoutTombstonedFieldShouldMigrateAndPromoteRetryableRemovals()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+
+        WorkspaceFileMutationAccepted activeMutation = MutationForPath("legacy-active", "op-leg-1", "sha256:leg-1");
+        WorkspaceFileMutationAccepted tombstonedMutation = MutationForPath("legacy-tomb", "op-leg-2", "sha256:leg-2");
+        SemanticIndexingFileVersionIdentity activeIdentity = SemanticIndexingFileVersionIdentity.From(activeMutation);
+        SemanticIndexingFileVersionIdentity tombstonedIdentity = SemanticIndexingFileVersionIdentity.From(tombstonedMutation);
+
+        SemanticIndexingBridgeEntry activeEntry = new(
+            activeIdentity,
+            SemanticIndexingBridgeStatus.Indexed,
+            "memories_accepted",
+            retryable: false,
+            "corr-leg-1",
+            "task-leg-1",
+            OccurredAt,
+            freshness: new SemanticIndexingProjectionFreshness(1, nameof(WorkspaceFileMutationAccepted), "fp-leg-1", OccurredAt));
+        SemanticIndexingBridgeEntry tombstonedEntry = new(
+            tombstonedIdentity,
+            SemanticIndexingBridgeStatus.Tombstoned,
+            "folder_file_removed",
+            retryable: false,
+            "corr-leg-2",
+            "task-leg-2",
+            OccurredAt,
+            evidence: new SemanticIndexingEvidence(publishedEventId: "folders://tenant-a/published-leg-2"),
+            freshness: new SemanticIndexingProjectionFreshness(2, nameof(WorkspaceFileMutationAccepted), "fp-leg-2", OccurredAt));
+
+        await readModelStore.SaveAsync(StoreName, activeIdentity.ReadModelKey, activeEntry, cancellationToken).ConfigureAwait(true);
+        await readModelStore.SaveAsync(StoreName, tombstonedIdentity.ReadModelKey, tombstonedEntry, cancellationToken).ConfigureAwait(true);
+
+        string legacyJson = JsonSerializer.Serialize(new
+        {
+            managedTenantId = "tenant-a",
+            folderId = "folder-a",
+            entryKeys = new[] { activeIdentity.ReadModelKey, tombstonedIdentity.ReadModelKey },
+        });
+        using JsonDocument legacyDocument = JsonDocument.Parse(legacyJson);
+        await readModelStore.SaveAsync<object>(StoreName, FolderIndexKey, legacyDocument.RootElement.Clone(), cancellationToken).ConfigureAwait(true);
+
+        // Legacy JSON without tombstonedEntryKeys deserializes and lists both entries cleanly.
+        IReadOnlyList<SemanticIndexingBridgeEntry> beforeMigration = await bridgeStore
+            .ListFolderAsync("tenant-a", "folder-a", cancellationToken)
+            .ConfigureAwait(true);
+        beforeMigration.Count.ShouldBe(2);
+
+        // Next folder-scoped event migrates the legacy tombstoned key out of EntryKeys into TombstonedEntryKeys.
+        IReadOnlyList<SemanticIndexingBridgeEntry> committed = await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 3, CommitSucceeded(3))], cancellationToken)
+            .ConfigureAwait(true);
+        committed.ShouldHaveSingleItem().Identity.ReadModelKey.ShouldBe(activeIdentity.ReadModelKey);
+
+        JsonElement migratedIndex = readModelStore.ReadRawJson(StoreName, FolderIndexKey);
+        ReadStringArray(migratedIndex, "entryKeys").ShouldBe([activeIdentity.ReadModelKey]);
+        ReadStringArray(migratedIndex, "tombstonedEntryKeys").ShouldBe([tombstonedIdentity.ReadModelKey]);
+
+        // After filling the tombstone window with other removals, recording a retryable removal failure promotes
+        // the failed tombstone back into the retained window so operators continue to see it.
+        long sequence = 3;
+        for (int i = 0; i < EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys + 5; i++)
+        {
+            WorkspaceFileMutationAccepted remove = MutationForPath($"other-rem-{i:D3}", $"op-orem-{i:D3}", contentHashReference: null, fileOperationKind: "remove");
+            await bridgeStore.ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", ++sequence, remove)], cancellationToken).ConfigureAwait(true);
+        }
+
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys")
+            .ShouldNotContain(tombstonedIdentity.ReadModelKey);
+
+        SemanticIndexingBridgeEntry? retried = await bridgeStore.RecordRemovalEvidenceAsync(
+            new SemanticIndexingRemovalEvidenceUpdate(
+                tombstonedIdentity,
+                "memories_publish_error",
+                retryable: true,
+                "corr-retry-leg-2",
+                "task-retry-leg-2",
+                "folders://tenant-a/published-leg-2",
+                "result-fp-retry-leg-2",
+                tombstonedEntry.Freshness.Watermark,
+                OccurredAt.AddMinutes(5)),
+            cancellationToken).ConfigureAwait(true);
+        retried.ShouldNotBeNull().Retryable.ShouldBeTrue();
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys")
+            .Last().ShouldBe(tombstonedIdentity.ReadModelKey);
+    }
+
+    private static string[] ReadStringArray(JsonElement root, string propertyName)
+        => root.GetProperty(propertyName)
+            .EnumerateArray()
+            .Select(static item => item.GetString()!)
+            .ToArray();
+
+    private static WorkspaceFileMutationAccepted MutationForPath(
+        string pathMetadataDigest,
+        string operationId,
+        string? contentHashReference = "sha256:a",
+        string fileOperationKind = "add")
+        => new(
+            "tenant-a",
+            "organization-a",
+            "folder-a",
+            "workspace-a",
+            FolderWorkspaceLifecycleEvent.FileMutated,
+            operationId,
+            fileOperationKind,
+            fileOperationKind == "remove" ? "metadataOnlyRemoval" : "PutFileInline",
+            "tenant-sensitive",
+            pathMetadataDigest,
+            contentHashReference,
+            fileOperationKind == "remove" ? null : 128,
+            fileOperationKind == "remove" ? null : "text/plain",
+            fileOperationKind == "remove" ? null : "inline_decoded",
+            fileOperationKind == "remove" ? null : 128,
+            "principal-a",
+            $"correlation-{operationId}",
+            $"task-{operationId}",
+            $"idempotency-{operationId}",
+            $"fingerprint-{operationId}",
+            OccurredAt);
+
+    private static WorkspaceCommitSucceeded CommitSucceeded(long sequence)
+        => new(
+            "tenant-a",
+            "organization-a",
+            "folder-a",
+            "workspace-a",
+            FolderWorkspaceLifecycleEvent.CommitSucceeded,
+            $"commit-op-{sequence}",
+            $"commit-ref-{sequence}",
+            "provider_commit_accepted",
+            "author-ref-a",
+            "main",
+            "commit-message-safe",
+            "path-digest-commit",
+            "principal-a",
+            $"correlation-commit-{sequence}",
+            $"task-commit-{sequence}",
+            $"idempotency-commit-{sequence}",
+            $"fingerprint-commit-{sequence}",
+            OccurredAt.AddMinutes(2));
+
     private static SemanticIndexingFileVersionIdentity LookupIdentity()
         => new(
             "tenant-a",
@@ -498,8 +863,21 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
         private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
         private long _etagSequence;
+        private int _getCallCount;
 
         public IReadOnlyCollection<string> Keys => _entries.Keys.Order(StringComparer.Ordinal).ToArray();
+
+        public int GetCallCount => Volatile.Read(ref _getCallCount);
+
+        public void ResetGetCallCount() => Interlocked.Exchange(ref _getCallCount, 0);
+
+        public JsonElement ReadRawJson(string storeName, string key)
+        {
+            Entry entry = _entries[Compose(storeName, key)];
+            return entry.Value is JsonElement json
+                ? json.Clone()
+                : JsonSerializer.SerializeToElement(entry.Value, JsonOptions);
+        }
 
         public void RoundTripJson(string storeName, string key)
         {
@@ -517,6 +895,7 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
             ArgumentException.ThrowIfNullOrWhiteSpace(storeName);
             ArgumentException.ThrowIfNullOrWhiteSpace(key);
             cancellationToken.ThrowIfCancellationRequested();
+            Interlocked.Increment(ref _getCallCount);
 
             if (!_entries.TryGetValue(Compose(storeName, key), out Entry? entry))
             {

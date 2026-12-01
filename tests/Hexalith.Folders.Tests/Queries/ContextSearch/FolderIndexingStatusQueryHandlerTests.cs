@@ -1,4 +1,7 @@
+using Hexalith.EventStore.Testing.Fakes;
+using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Projections.FolderList;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.ContextSearch;
@@ -148,6 +151,106 @@ public sealed class FolderIndexingStatusQueryHandlerTests
         serialized.ShouldNotContain("sourceUri", Case.Insensitive);
         serialized.ShouldNotContain("normalizedPath", Case.Insensitive);
     }
+
+    [Fact]
+    public async Task EventStoreBridgeShouldSurfaceActiveAndBoundedRecentTombstonedStatusesAfterManyRemovals()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStore readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridge = new(readModelStore);
+        long sequence = 0;
+
+        WorkspaceFileMutationAccepted activeIndexed = FileMutation("active-indexed", "op-active-1", "sha256:active-1");
+        WorkspaceFileMutationAccepted activeFailed = FileMutation("active-failed", "op-active-2", "sha256:active-2");
+        SemanticIndexingFileVersionIdentity indexedIdentity = SemanticIndexingFileVersionIdentity.From(activeIndexed);
+        SemanticIndexingFileVersionIdentity failedIdentity = SemanticIndexingFileVersionIdentity.From(activeFailed);
+
+        await bridge.ApplyFolderEventsAsync(
+            [
+                new FolderProjectionEnvelope("tenant-a", ++sequence, activeIndexed),
+                new FolderProjectionEnvelope("tenant-a", ++sequence, activeFailed),
+            ],
+            cancellationToken);
+        await bridge.RecordIndexingResultAsync(
+            new SemanticIndexingResultUpdate(
+                indexedIdentity,
+                SemanticIndexingBridgeStatus.Indexed,
+                "memories_accepted",
+                retryable: false,
+                "corr-idx",
+                "task-idx",
+                "folders://tenant-a/published-idx",
+                "fp-idx",
+                Now),
+            cancellationToken);
+        await bridge.RecordIndexingResultAsync(
+            new SemanticIndexingResultUpdate(
+                failedIdentity,
+                SemanticIndexingBridgeStatus.Failed,
+                "memories_rejected",
+                retryable: true,
+                "corr-fail",
+                "task-fail",
+                null,
+                "fp-fail",
+                Now),
+            cancellationToken);
+
+        int removedCount = EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys + 20;
+        SemanticIndexingFileVersionIdentity? lastRemoved = null;
+        for (int i = 0; i < removedCount; i++)
+        {
+            WorkspaceFileMutationAccepted add = FileMutation($"removed-{i:D3}", $"op-rem-add-{i:D3}", $"sha256:rem-{i:D3}");
+            WorkspaceFileMutationAccepted remove = FileMutation($"removed-{i:D3}", $"op-rem-del-{i:D3}", contentHashReference: null, fileOperationKind: "remove");
+            lastRemoved = SemanticIndexingFileVersionIdentity.From(add);
+            await bridge.ApplyFolderEventsAsync(
+                [
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, add),
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, remove),
+                ],
+                cancellationToken);
+        }
+
+        FolderIndexingStatusQueryHandler handler = Handler(bridge);
+        FolderIndexingStatusQueryResult result = await handler.HandleAsync(Query(), cancellationToken);
+
+        result.Code.ShouldBe(FolderIndexingStatusResultCode.Allowed);
+        result.IsTruncated.ShouldBeFalse();
+        result.Items.Count.ShouldBe(2 + EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+        result.Items.ShouldContain(item => item.FileVersionReference == failedIdentity.FileVersionId && item.IndexingStatus == "failed");
+        result.Items.ShouldContain(item => item.FileVersionReference == indexedIdentity.FileVersionId && item.IndexingStatus == "indexed");
+        result.Items.ShouldContain(item => item.FileVersionReference == lastRemoved!.FileVersionId && item.IndexingStatus == "tombstoned");
+        result.Items.Count(static item => item.IndexingStatus == "tombstoned")
+            .ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+    }
+
+    private static WorkspaceFileMutationAccepted FileMutation(
+        string pathMetadataDigest,
+        string operationId,
+        string? contentHashReference,
+        string fileOperationKind = "add")
+        => new(
+            "tenant-a",
+            "org-a",
+            "folder-a",
+            "workspace-a",
+            FolderWorkspaceLifecycleEvent.FileMutated,
+            operationId,
+            fileOperationKind,
+            fileOperationKind == "remove" ? "metadataOnlyRemoval" : "PutFileInline",
+            "tenant_sensitive_document",
+            pathMetadataDigest,
+            contentHashReference,
+            fileOperationKind == "remove" ? null : 64,
+            fileOperationKind == "remove" ? null : "text/plain",
+            fileOperationKind == "remove" ? null : "inline_decoded",
+            fileOperationKind == "remove" ? null : 64,
+            "user-a",
+            $"corr-{operationId}",
+            $"task-{operationId}",
+            $"idemp-{operationId}",
+            $"fp-{operationId}",
+            Now);
 
     private static FolderIndexingStatusQueryHandler Handler(
         ISemanticIndexingBridgeReadModel bridge,

@@ -21,6 +21,13 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
     /// <summary>Dapr state-store name used for every bridge read and write.</summary>
     public const string StateStoreName = "statestore";
 
+    /// <summary>
+    /// Maximum number of recently tombstoned file-version keys retained in a folder index so
+    /// <see cref="ListFolderAsync"/> preserves recent <see cref="SemanticIndexingBridgeStatus.Tombstoned"/>
+    /// status visibility without unbounded N+1 reads over removed or archived history.
+    /// </summary>
+    public const int MaxRetainedTombstoneKeys = 64;
+
     private readonly ILogger<EventStoreSemanticIndexingBridgeStore> _logger;
     private readonly IReadModelStore _store;
 
@@ -105,10 +112,11 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         ArgumentException.ThrowIfNullOrWhiteSpace(folderId);
 
         // IReadModelStore has no scan/enumerate primitive, so the tenant-prefixed folder index record is the only
-        // safe enumeration mechanism: read the index, then fan out a point GetAsync per entry key (read-only — no
-        // ReadModelWritePolicy). The index key is tenant-prefixed by construction; each loaded entry is additionally
-        // guarded against the requested (managedTenantId, folderId) so a poisoned index can never surface a foreign
-        // tenant's or folder's entry (belt-and-braces, mirroring IsSamePath's defense).
+        // safe enumeration mechanism: read the index, then fan out a point GetAsync per active entry key plus the
+        // bounded recent-tombstone window (read-only — no ReadModelWritePolicy). The index key is tenant-prefixed
+        // by construction; each loaded entry is additionally guarded against the requested (managedTenantId, folderId)
+        // so a poisoned index can never surface a foreign tenant's or folder's entry (belt-and-braces, mirroring
+        // IsSamePath's defense).
         ReadModelEntry<SemanticIndexingBridgeFolderIndex> index = await _store
             .GetAsync<SemanticIndexingBridgeFolderIndex>(StateStoreName, FolderIndexKey(managedTenantId, folderId), cancellationToken)
             .ConfigureAwait(false);
@@ -118,7 +126,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         }
 
         List<SemanticIndexingBridgeEntry> entries = [];
-        foreach (string key in index.Value.EntryKeys.Order(StringComparer.Ordinal))
+        foreach (string key in index.Value.GetEnumeratedKeys(MaxRetainedTombstoneKeys))
         {
             ReadModelEntry<SemanticIndexingBridgeEntry> current = await _store
                 .GetAsync<SemanticIndexingBridgeEntry>(StateStoreName, key, cancellationToken)
@@ -155,12 +163,14 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             switch (envelope.Event)
             {
                 case WorkspaceFileMutationAccepted accepted:
-                    IReadOnlyList<SemanticIndexingBridgeEntry> fileEntries = IsRemove(accepted)
-                        ? await ApplyRemoveFileEventAsync(envelope, accepted, cancellationToken).ConfigureAwait(false)
-                        : [await ApplyFileEventAsync(envelope, accepted, cancellationToken).ConfigureAwait(false)];
-                    foreach (SemanticIndexingBridgeEntry entry in fileEntries)
+                    if (IsRemove(accepted))
                     {
-                        await AddToFolderIndexAsync(entry, cancellationToken).ConfigureAwait(false);
+                        persisted.AddRange(await ApplyRemoveFileEventAsync(envelope, accepted, cancellationToken).ConfigureAwait(false));
+                    }
+                    else
+                    {
+                        SemanticIndexingBridgeEntry entry = await ApplyFileEventAsync(envelope, accepted, cancellationToken).ConfigureAwait(false);
+                        await SyncFileEntryFolderIndexAsync(entry, cancellationToken).ConfigureAwait(false);
                         persisted.Add(entry);
                     }
 
@@ -226,7 +236,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             return null;
         }
 
-        return await ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeEntry>(
+        SemanticIndexingBridgeEntry updated = await ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeEntry>(
             _store,
             StateStoreName,
             update.Identity.ReadModelKey,
@@ -237,6 +247,35 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 update.CorrelationId),
             _logger,
             cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        if (updated.Status is SemanticIndexingBridgeStatus.Tombstoned)
+        {
+            ReadModelEntry<SemanticIndexingBridgeFolderIndex> index = await _store
+                .GetAsync<SemanticIndexingBridgeFolderIndex>(
+                    StateStoreName,
+                    FolderIndexKey(updated.Identity.ManagedTenantId, updated.Identity.FolderId),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (index.Value is not null)
+            {
+                string key = updated.Identity.ReadModelKey;
+                bool inActiveIndex = index.Value.EntryKeys.Contains(key, StringComparer.Ordinal);
+                bool needsRetryPromotion = updated.Retryable
+                    && (index.Value.TombstonedEntryKeys.Count == 0
+                        || !string.Equals(index.Value.TombstonedEntryKeys[^1], key, StringComparison.Ordinal));
+                if (inActiveIndex || needsRetryPromotion)
+                {
+                    await RecordTombstonedInFolderIndexAsync(
+                        updated.Identity.ManagedTenantId,
+                        updated.Identity.FolderId,
+                        [key],
+                        update.CorrelationId,
+                        cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        return updated;
     }
 
     private async Task<SemanticIndexingBridgeEntry> ApplyFileEventAsync(
@@ -277,39 +316,167 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             .ConfigureAwait(false);
 
         List<SemanticIndexingBridgeEntry> updated = [];
+        List<string> legacyTombstonedKeys = [];
+        List<string> newlyTombstonedKeys = [];
+        List<SemanticIndexingBridgeEntry> duplicateTombstoneMatches = [];
+        List<SemanticIndexingBridgeEntry> newerTombstoneMatches = [];
+
         if (index.Value is not null)
         {
-            foreach (string key in index.Value.EntryKeys.Order(StringComparer.Ordinal))
+            foreach (string key in index.Value.GetActiveKeys())
             {
                 ReadModelEntry<SemanticIndexingBridgeEntry> current = await _store
                     .GetAsync<SemanticIndexingBridgeEntry>(StateStoreName, key, cancellationToken)
                     .ConfigureAwait(false);
-                if (current.Value is null || !IsSamePath(current.Value.Identity, removeIdentity))
+                if (current.Value is null
+                    || !MatchesFolderIndexEntry(current.Value.Identity, key, removeIdentity.ManagedTenantId, removeIdentity.FolderId))
                 {
                     continue;
                 }
 
-                SemanticIndexingBridgeEntry entry = await ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeEntry>(
-                    _store,
-                    StateStoreName,
-                    key,
-                    loaded => Project(loaded ?? current.Value, envelope, key),
-                    new ReadModelWriteContext(
-                        "folders semantic indexing bridge",
-                        nameof(SemanticIndexingBridgeEntry),
-                        accepted.CorrelationId),
-                    _logger,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (current.Value.Status is SemanticIndexingBridgeStatus.Tombstoned)
+                {
+                    legacyTombstonedKeys.Add(key);
+                    if (IsSamePath(current.Value.Identity, removeIdentity))
+                    {
+                        ClassifyTombstonedRemoveMatch(
+                            current.Value,
+                            envelope,
+                            accepted,
+                            key,
+                            duplicateTombstoneMatches,
+                            newerTombstoneMatches);
+                    }
+
+                    continue;
+                }
+
+                if (!IsSamePath(current.Value.Identity, removeIdentity))
+                {
+                    continue;
+                }
+
+                SemanticIndexingBridgeEntry entry = await UpdateRemoveMatchAsync(
+                    key, current.Value, envelope, accepted, cancellationToken).ConfigureAwait(false);
                 updated.Add(entry);
+                if (entry.Status is SemanticIndexingBridgeStatus.Tombstoned)
+                {
+                    newlyTombstonedKeys.Add(key);
+                }
+            }
+
+            // If no active entry matched, inspect the bounded recent-tombstone window so a redelivered or retried
+            // remove event reuses the previously-tombstoned version (preserving PublishedEventId for hard-delete retry)
+            // instead of writing a phantom never-indexed tombstone row at removeIdentity.ReadModelKey.
+            if (updated.Count == 0 && index.Value.TombstonedEntryKeys.Count > 0)
+            {
+                foreach (string key in index.Value.GetRetainedTombstoneKeys(MaxRetainedTombstoneKeys))
+                {
+                    ReadModelEntry<SemanticIndexingBridgeEntry> current = await _store
+                        .GetAsync<SemanticIndexingBridgeEntry>(StateStoreName, key, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (current.Value is null
+                        || !MatchesFolderIndexEntry(current.Value.Identity, key, removeIdentity.ManagedTenantId, removeIdentity.FolderId)
+                        || !IsSamePath(current.Value.Identity, removeIdentity))
+                    {
+                        continue;
+                    }
+
+                    ClassifyTombstonedRemoveMatch(
+                        current.Value,
+                        envelope,
+                        accepted,
+                        key,
+                        duplicateTombstoneMatches,
+                        newerTombstoneMatches);
+                }
+            }
+
+            if (updated.Count == 0)
+            {
+                if (duplicateTombstoneMatches.Count > 0)
+                {
+                    updated.AddRange(duplicateTombstoneMatches);
+                }
+                else if (newerTombstoneMatches.Count > 0)
+                {
+                    updated.AddRange(newerTombstoneMatches);
+                }
             }
         }
 
         if (updated.Count == 0)
         {
-            updated.Add(await ApplyFileEventAsync(envelope, accepted, cancellationToken).ConfigureAwait(false));
+            SemanticIndexingBridgeEntry entry = await ApplyFileEventAsync(envelope, accepted, cancellationToken).ConfigureAwait(false);
+            updated.Add(entry);
+            if (entry.Status is SemanticIndexingBridgeStatus.Tombstoned)
+            {
+                newlyTombstonedKeys.Add(entry.Identity.ReadModelKey);
+            }
+        }
+
+        if (legacyTombstonedKeys.Count > 0 || newlyTombstonedKeys.Count > 0)
+        {
+            List<string> keysToRecord = new(legacyTombstonedKeys.Count + newlyTombstonedKeys.Count);
+            keysToRecord.AddRange(legacyTombstonedKeys);
+            keysToRecord.AddRange(newlyTombstonedKeys);
+            await RecordTombstonedInFolderIndexAsync(
+                removeIdentity.ManagedTenantId,
+                removeIdentity.FolderId,
+                keysToRecord,
+                accepted.CorrelationId,
+                cancellationToken).ConfigureAwait(false);
         }
 
         return updated;
+    }
+
+    private static void ClassifyTombstonedRemoveMatch(
+        SemanticIndexingBridgeEntry current,
+        FolderProjectionEnvelope envelope,
+        WorkspaceFileMutationAccepted accepted,
+        string key,
+        List<SemanticIndexingBridgeEntry> duplicateMatches,
+        List<SemanticIndexingBridgeEntry> newerMatches)
+    {
+        if (string.Equals(current.Freshness.LastEventFingerprint, accepted.IdempotencyFingerprint, StringComparison.Ordinal))
+        {
+            duplicateMatches.Add(current);
+        }
+        else if (current.Freshness.Watermark > envelope.Sequence)
+        {
+            newerMatches.Add(current);
+        }
+        else if (current.Freshness.Watermark == envelope.Sequence)
+        {
+            _ = Project(current, envelope, key);
+        }
+    }
+
+    private async Task<SemanticIndexingBridgeEntry> UpdateRemoveMatchAsync(
+        string key,
+        SemanticIndexingBridgeEntry current,
+        FolderProjectionEnvelope envelope,
+        WorkspaceFileMutationAccepted accepted,
+        CancellationToken cancellationToken)
+    {
+        if (string.Equals(current.Freshness.LastEventFingerprint, accepted.IdempotencyFingerprint, StringComparison.Ordinal)
+            || current.Freshness.Watermark > envelope.Sequence)
+        {
+            return current;
+        }
+
+        return await ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeEntry>(
+            _store,
+            StateStoreName,
+            key,
+            loaded => Project(loaded ?? current, envelope, key),
+            new ReadModelWriteContext(
+                "folders semantic indexing bridge",
+                nameof(SemanticIndexingBridgeEntry),
+                accepted.CorrelationId),
+            _logger,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<SemanticIndexingBridgeEntry>> ApplyFolderScopedEventAsync(
@@ -327,13 +494,24 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         }
 
         List<SemanticIndexingBridgeEntry> updated = [];
-        foreach (string key in index.Value.EntryKeys.Order(StringComparer.Ordinal))
+        List<string> legacyTombstonedKeys = [];
+        List<string> newlyTombstonedKeys = [];
+        string? indexCorrelationId = null;
+
+        foreach (string key in index.Value.GetActiveKeys())
         {
             ReadModelEntry<SemanticIndexingBridgeEntry> current = await _store
                 .GetAsync<SemanticIndexingBridgeEntry>(StateStoreName, key, cancellationToken)
                 .ConfigureAwait(false);
             if (current.Value is null || !MatchesFolderIndexEntry(current.Value.Identity, key, managedTenantId, folderId))
             {
+                continue;
+            }
+
+            if (current.Value.Status is SemanticIndexingBridgeStatus.Tombstoned)
+            {
+                legacyTombstonedKeys.Add(key);
+                indexCorrelationId ??= current.Value.CorrelationId;
                 continue;
             }
 
@@ -351,9 +529,56 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 _logger,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             updated.Add(entry);
+            if (entry.Status is SemanticIndexingBridgeStatus.Tombstoned)
+            {
+                newlyTombstonedKeys.Add(key);
+                indexCorrelationId ??= entry.CorrelationId;
+            }
+        }
+
+        if (legacyTombstonedKeys.Count > 0 || newlyTombstonedKeys.Count > 0)
+        {
+            List<string> keysToRecord = new(legacyTombstonedKeys.Count + newlyTombstonedKeys.Count);
+            keysToRecord.AddRange(legacyTombstonedKeys);
+            keysToRecord.AddRange(newlyTombstonedKeys);
+            await RecordTombstonedInFolderIndexAsync(
+                managedTenantId,
+                folderId,
+                keysToRecord,
+                indexCorrelationId ?? envelope.Event.CorrelationId,
+                cancellationToken).ConfigureAwait(false);
         }
 
         return updated;
+    }
+
+    private async Task SyncFileEntryFolderIndexAsync(
+        SemanticIndexingBridgeEntry entry,
+        CancellationToken cancellationToken)
+    {
+        if (entry.Status is not SemanticIndexingBridgeStatus.Tombstoned)
+        {
+            await AddToFolderIndexAsync(entry, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        // An already-tombstoned entry returned from a non-remove event (e.g., stale or duplicate redelivery of an
+        // earlier add/update) must never be re-added to EntryKeys. Only prune it if a legacy index still lists it there.
+        ReadModelEntry<SemanticIndexingBridgeFolderIndex> index = await _store
+            .GetAsync<SemanticIndexingBridgeFolderIndex>(
+                StateStoreName,
+                FolderIndexKey(entry.Identity.ManagedTenantId, entry.Identity.FolderId),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (index.Value is not null && index.Value.EntryKeys.Contains(entry.Identity.ReadModelKey, StringComparer.Ordinal))
+        {
+            await RecordTombstonedInFolderIndexAsync(
+                entry.Identity.ManagedTenantId,
+                entry.Identity.FolderId,
+                [entry.Identity.ReadModelKey],
+                entry.CorrelationId,
+                cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private Task<SemanticIndexingBridgeFolderIndex> AddToFolderIndexAsync(
@@ -363,11 +588,30 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             _store,
             StateStoreName,
             FolderIndexKey(entry.Identity.ManagedTenantId, entry.Identity.FolderId),
-            current => (current ?? new SemanticIndexingBridgeFolderIndex(entry.Identity.ManagedTenantId, entry.Identity.FolderId, [])).Add(entry.Identity.ReadModelKey),
+            current => (current ?? new SemanticIndexingBridgeFolderIndex(entry.Identity.ManagedTenantId, entry.Identity.FolderId, [])).AddActive(entry.Identity.ReadModelKey),
             new ReadModelWriteContext(
                 "folders semantic indexing bridge folder index",
                 nameof(SemanticIndexingBridgeFolderIndex),
                 entry.CorrelationId),
+            _logger,
+            cancellationToken: cancellationToken);
+
+    private Task<SemanticIndexingBridgeFolderIndex> RecordTombstonedInFolderIndexAsync(
+        string managedTenantId,
+        string folderId,
+        IReadOnlyCollection<string> keys,
+        string correlationId,
+        CancellationToken cancellationToken)
+        => ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeFolderIndex>(
+            _store,
+            StateStoreName,
+            FolderIndexKey(managedTenantId, folderId),
+            current => (current ?? new SemanticIndexingBridgeFolderIndex(managedTenantId, folderId, []))
+                .RecordTombstoned(keys, MaxRetainedTombstoneKeys),
+            new ReadModelWriteContext(
+                "folders semantic indexing bridge folder index",
+                nameof(SemanticIndexingBridgeFolderIndex),
+                correlationId),
             _logger,
             cancellationToken: cancellationToken);
 
@@ -412,22 +656,114 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
     private sealed record SemanticIndexingBridgeFolderIndex(
         string ManagedTenantId,
         string FolderId,
-        IReadOnlyList<string> EntryKeys)
+        IReadOnlyList<string> EntryKeys,
+        IReadOnlyList<string>? TombstonedEntryKeys = null)
     {
         public IReadOnlyList<string> EntryKeys { get; init; } = EntryKeys
             ?? throw new JsonException("Semantic indexing bridge folder index is missing its entry keys.");
 
-        public SemanticIndexingBridgeFolderIndex Add(string key)
+        public IReadOnlyList<string> TombstonedEntryKeys { get; init; } = TombstonedEntryKeys ?? [];
+
+        public IReadOnlyList<string> GetActiveKeys()
+            => EntryKeys
+                .Where(static key => !string.IsNullOrWhiteSpace(key))
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+
+        public IReadOnlyList<string> GetRetainedTombstoneKeys(int maxRetained)
+        {
+            if (maxRetained <= 0 || TombstonedEntryKeys.Count == 0)
+            {
+                return [];
+            }
+
+            return TombstonedEntryKeys
+                .Where(static key => !string.IsNullOrWhiteSpace(key))
+                .TakeLast(maxRetained)
+                .ToArray();
+        }
+
+        public IReadOnlyList<string> GetEnumeratedKeys(int maxRetainedTombstoneKeys)
+            => GetActiveKeys()
+                .Concat(GetRetainedTombstoneKeys(maxRetainedTombstoneKeys))
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+
+        public SemanticIndexingBridgeFolderIndex AddActive(string key)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
             return this with
             {
                 EntryKeys = EntryKeys
+                    .Where(static existing => !string.IsNullOrWhiteSpace(existing))
                     .Append(key)
                     .Distinct(StringComparer.Ordinal)
                     .Order(StringComparer.Ordinal)
                     .ToArray(),
+                TombstonedEntryKeys = TombstonedEntryKeys
+                    .Where(existing => !string.IsNullOrWhiteSpace(existing) && !string.Equals(existing, key, StringComparison.Ordinal))
+                    .ToArray(),
+            };
+        }
+
+        public SemanticIndexingBridgeFolderIndex RecordTombstoned(
+            IReadOnlyCollection<string> keys,
+            int maxRetained)
+        {
+            ArgumentNullException.ThrowIfNull(keys);
+            if (keys.Count == 0)
+            {
+                return this;
+            }
+
+            List<string> normalizedKeys = [];
+            HashSet<string> keySet = new(StringComparer.Ordinal);
+            foreach (string key in keys)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(key);
+                if (keySet.Add(key))
+                {
+                    normalizedKeys.Add(key);
+                }
+            }
+
+            string[] nextActive = EntryKeys
+                .Where(existing => !string.IsNullOrWhiteSpace(existing) && !keySet.Contains(existing))
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+
+            if (maxRetained <= 0)
+            {
+                return this with
+                {
+                    EntryKeys = nextActive,
+                    TombstonedEntryKeys = [],
+                };
+            }
+
+            List<string> nextTombstoned = new(TombstonedEntryKeys.Count + normalizedKeys.Count);
+            foreach (string existing in TombstonedEntryKeys)
+            {
+                if (!string.IsNullOrWhiteSpace(existing) && !keySet.Contains(existing))
+                {
+                    nextTombstoned.Add(existing);
+                }
+            }
+
+            nextTombstoned.AddRange(normalizedKeys);
+            if (nextTombstoned.Count > maxRetained)
+            {
+                nextTombstoned.RemoveRange(0, nextTombstoned.Count - maxRetained);
+            }
+
+            return this with
+            {
+                EntryKeys = nextActive,
+                TombstonedEntryKeys = nextTombstoned.ToArray(),
             };
         }
     }

@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 2e295129cc932e368b3569eaa903053c5d692638f4e94b2dbf58b5d9c69061eb
+candidate_set_sha256: 860ddaaafa573af80aa471f3680ee4f32c8f889a84a84f8841779475a25837f4
 artifact_count: 1760
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -3042,8 +3042,8 @@ artifacts:
     sha256: 950f79c8e05232da8ee261ef0f753603aa10647b64ad3b96afe42fa93141192d
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/EventStoreSemanticIndexingBridgeStore.cs"
     kind: file
-    bytes: 19722
-    sha256: 9d9cefe8d3b640aabbe1de2c6ac7a7bad6ee531287513793389a35b048fb319e
+    bytes: 33575
+    sha256: 292a98a4a1388b3bf809f8ada0313661d38dc60efd0f52dddd5114508830d9be
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/FoldersSemanticIndexingAttributes.cs"
     kind: file
     bytes: 3504
@@ -6726,8 +6726,8 @@ artifacts:
     sha256: 3c07d6a18490abe90a2a7dab6b56ae87e857285573e5f6e19ff3b5f6d5b535c6
   - path: "tests/Hexalith.Folders.Tests/Queries/ContextSearch/FolderIndexingStatusQueryHandlerTests.cs"
     kind: file
-    bytes: 11851
-    sha256: 8bd9d95340de590a93ebb40f8a5c68735165195174a75d78995307e9b1b88824
+    bytes: 16855
+    sha256: 2bfb1f34db6a60b07c1f2fe55b6eb6a5ff952e153d49ba1a3d06966154898f2e
   - path: "tests/Hexalith.Folders.Tests/Queries/FileContext/WorkspaceFileContentClassificationTests.cs"
     kind: file
     bytes: 1391
