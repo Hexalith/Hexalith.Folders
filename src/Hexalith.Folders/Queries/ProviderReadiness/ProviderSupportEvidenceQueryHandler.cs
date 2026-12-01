@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using Hexalith.Folders.Authorization;
@@ -16,8 +17,19 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
 {
     public const string ReadActionToken = "tenant-context-and-provider-support-read";
 
+    /// <summary>Default page limit applied when the caller does not provide a positive limit.</summary>
+    public const int DefaultLimit = 50;
+
+    /// <summary>Hard upper bound on items returned by a single bounded diagnostic read.</summary>
+    public const int MaxLimit = 100;
+
+    /// <summary>Hard upper bound on the serialized UTF-8 byte size of the returned evidence items.</summary>
+    public const int MaxSerializedPayloadBytes = 64 * 1024;
+
     private const string EventuallyConsistent = "eventually_consistent";
     private const string DeniedSafe = "denied_safe";
+
+    private static readonly JsonSerializerOptions SizingJsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly TenantAccessAuthorizer _tenantAccessAuthorizer = tenantAccessAuthorizer ?? throw new ArgumentNullException(nameof(tenantAccessAuthorizer));
     private readonly IProviderSupportEvidenceReadModel _readModel = readModel ?? throw new ArgumentNullException(nameof(readModel));
@@ -33,8 +45,9 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
         cancellationToken.ThrowIfCancellationRequested();
 
         string correlationId = SafeCorrelationId(query.CorrelationId);
+        int effectiveLimit = query.Limit <= 0 ? DefaultLimit : Math.Min(query.Limit, MaxLimit);
         ProviderReadinessFreshness deniedFreshness = new(EventuallyConsistent, _clock.UtcNow, null, Stale: true);
-        ProviderSupportEvidencePage emptyPage = new(null, query.Limit, IsTruncated: false, TruncatedReason: null);
+        ProviderSupportEvidencePage emptyPage = new(null, effectiveLimit, IsTruncated: false, TruncatedReason: null);
 
         if (string.IsNullOrWhiteSpace(query.AuthoritativeTenantId)
             || string.IsNullOrWhiteSpace(query.PrincipalId))
@@ -70,7 +83,7 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
                     principalId,
                     ReadActionToken,
                     query.Cursor,
-                    query.Limit,
+                    effectiveLimit,
                     correlationId,
                     tenantAccess.ProjectionWatermark,
                     EventuallyConsistent,
@@ -91,21 +104,45 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
                 correlationId);
         }
 
-        ProviderSupportEvidencePage page = new(
-            readModelResult.NextCursor,
-            query.Limit,
-            readModelResult.NextCursor is not null,
-            readModelResult.NextCursor is null ? null : "result_count_limit");
-
-        return readModelResult.Status switch
+        if (readModelResult.Status == ProviderSupportEvidenceReadModelStatus.Available)
         {
-            ProviderSupportEvidenceReadModelStatus.Available => new(
+            IReadOnlyList<ProviderSupportEvidenceItem> rawItems = readModelResult.Items ?? [];
+            bool countTruncated = rawItems.Count > effectiveLimit;
+            IReadOnlyList<ProviderSupportEvidenceItem> boundedItems = countTruncated
+                ? rawItems.Take(effectiveLimit).ToArray()
+                : rawItems;
+
+            if (JsonSerializer.SerializeToUtf8Bytes(boundedItems, SizingJsonOptions).Length > MaxSerializedPayloadBytes)
+            {
+                _logger.LogWarning(
+                    "Provider support evidence read-model payload exceeded {MaxBytes} bytes; returning ReadModelUnavailable.",
+                    MaxSerializedPayloadBytes);
+                return SafeResult(
+                    ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable,
+                    "response_limit_exceeded",
+                    readModelResult.Freshness,
+                    emptyPage,
+                    correlationId);
+            }
+
+            bool isTruncated = readModelResult.NextCursor is not null || countTruncated;
+            ProviderSupportEvidencePage page = new(
+                readModelResult.NextCursor,
+                effectiveLimit,
+                isTruncated,
+                isTruncated ? "result_count_limit" : null);
+
+            return new(
                 ProviderSupportEvidenceQueryResultCode.Allowed,
-                readModelResult.Items,
+                boundedItems,
                 page,
                 readModelResult.Freshness,
                 correlationId,
-                "success"),
+                "success");
+        }
+
+        return readModelResult.Status switch
+        {
             ProviderSupportEvidenceReadModelStatus.Stale => SafeResult(
                 ProviderSupportEvidenceQueryResultCode.ProjectionStale,
                 "projection_stale",

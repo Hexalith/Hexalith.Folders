@@ -406,6 +406,61 @@ public sealed class OpsConsoleDiagnosticsEndpointTests
         json.ShouldContain("\"category\":\"projection_stale\"");
     }
 
+    [Theory]
+    [InlineData(ReadinessPath)]
+    [InlineData(ProjectionFreshnessPath)]
+    [InlineData(LockPath)]
+    [InlineData(ProviderStatusPath)]
+    public async Task DiagnosticsShouldFailClosedWhenReadModelExceedsClassificationCountBound(string path)
+    {
+        InMemoryOpsConsoleDiagnosticsReadModel readModel = SeededReadModel();
+        DiagnosticReadFreshness freshness = new("eventually_consistent", Now, "watermark_v1", Stale: false);
+        DiagnosticTrustEvidenceView trust = new("available", 420, "not_stale", "none");
+        RedactionMetadataView visible = new("metadata_only", "not_redacted");
+        DiagnosticFieldClassificationView[] tooManyClassifications = Enumerable
+            .Range(0, OpsConsoleDiagnosticBounds.MaxFieldClassifications + 1)
+            .Select(i => new DiagnosticFieldClassificationView($"field_{i}", "operator_sanitized"))
+            .ToArray();
+
+        readModel.Save(new ReadinessDiagnosticsView(
+            "tenant-a", "authorized_operator", "degraded", "degraded_but_serving", trust,
+            tooManyClassifications,
+            new RedactableDiagnosticIdentifierView("opaque_provider_005", "operator_sanitized", visible),
+            new RedactableDiagnosticIdentifierView("opaque_folder_005", "operator_sanitized", visible),
+            new RedactableDiagnosticIdentifierView("opaque_workspace_005", "operator_sanitized", visible),
+            freshness));
+        readModel.Save(new ProjectionFreshnessDiagnosticsView(
+            "tenant-a", "authorized_operator", "folders_workspace_status", "stale", 1800, 32, "projection_lag", "none",
+            "bounded_target_v1",
+            tooManyClassifications,
+            freshness));
+        readModel.Save(new LockDiagnosticsView(
+            "tenant-a", "folder-a", "workspace-a", "authorized_operator", "locked", "degraded_but_serving", trust,
+            tooManyClassifications,
+            new RedactableDiagnosticIdentifierView("opaque_lock_001", "operator_sanitized", visible),
+            freshness));
+        readModel.Save(new ProviderStatusDiagnosticsView(
+            "tenant-a", "folder-a", "authorized_operator", "degraded", "degraded_but_serving", trust,
+            tooManyClassifications,
+            new RedactableDiagnosticIdentifierView("opaque_binding_009", "operator_sanitized", visible),
+            "provref_009",
+            freshness));
+
+        await using WebApplication app = BuildApp(readModel);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        using HttpClient client = app.GetTestClient();
+        using HttpRequestMessage request = new(HttpMethod.Get, path);
+        request.Headers.Add("X-Correlation-Id", "corr-bound-exceeded");
+
+        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        string json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable, json);
+        json.ShouldContain("\"code\":\"read_model_unavailable\"");
+        json.ShouldNotContain("field_32", Case.Sensitive);
+    }
+
     // -------------------------------------------------------------------------------------------------
     // Helpers.
     // -------------------------------------------------------------------------------------------------

@@ -1145,6 +1145,7 @@ src/Hexalith.Folders/Queries/OpsConsole/FolderScopedDiagnosticsQueryHandler.cs
 src/Hexalith.Folders/Queries/OpsConsole/IOpsConsoleDiagnosticsReadModel.cs
 src/Hexalith.Folders/Queries/OpsConsole/InMemoryOpsConsoleDiagnosticsReadModel.cs
 src/Hexalith.Folders/Queries/OpsConsole/LockDiagnosticsView.cs
+src/Hexalith.Folders/Queries/OpsConsole/OpsConsoleDiagnosticBounds.cs
 src/Hexalith.Folders/Queries/OpsConsole/OpsConsoleDiagnosticReadResult.cs
 src/Hexalith.Folders/Queries/OpsConsole/ProjectionFreshnessDiagnosticsView.cs
 src/Hexalith.Folders/Queries/OpsConsole/ProviderStatusDiagnosticsView.cs
@@ -1313,6 +1314,7 @@ tests/Hexalith.Folders.Server.Tests/AuditEndpointsSentinelTests.cs
 tests/Hexalith.Folders.Server.Tests/AuditEndpointsTests.cs
 tests/Hexalith.Folders.Server.Tests/AuditRedactionConsistencyTests.cs
 tests/Hexalith.Folders.Server.Tests/Authentication/FoldersProductionAuthenticationTests.cs
+tests/Hexalith.Folders.Server.Tests/BoundedDiagnosticReadBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/BranchRefPolicyEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CallbackFixtureCatalogDeclarations.cs
 tests/Hexalith.Folders.Server.Tests/CallbackQueryResultHandler.cs
@@ -1323,6 +1325,7 @@ tests/Hexalith.Folders.Server.Tests/ConfigureProviderBindingEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CreateFolderEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CurrentSdkSourceHeadBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/DeniedTenantAccessProjectionStore.cs
+tests/Hexalith.Folders.Server.Tests/DiagnosticBoundaryAuthStub.cs
 tests/Hexalith.Folders.Server.Tests/DiagnosticCompositionAssertionIssuer.cs
 tests/Hexalith.Folders.Server.Tests/EffectivePermissionsEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/EnrolledWorkloadIssuerTransport.cs
@@ -1449,6 +1452,7 @@ tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationPresen
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationStreams.cs
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationTests.cs
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningUnavailableDispatchProbe.cs
+tests/Hexalith.Folders.Server.Tests/RecordingDiagnosticSeamSpy.cs
 tests/Hexalith.Folders.Server.Tests/RecordingServerOrganizationAclRepository.cs
 tests/Hexalith.Folders.Server.Tests/RepositoryBackedFolderEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/SafeAuthorizationDenialMappingTests.cs
@@ -1582,6 +1586,7 @@ tests/Hexalith.Folders.Tests/Authorization/OwnerMetadataReaderStub.cs
 tests/Hexalith.Folders.Tests/Authorization/PermissionProjectionDeadlineCleanupTests.cs
 tests/Hexalith.Folders.Tests/Authorization/ProcessInitialAuthorizationScopeTests.cs
 tests/Hexalith.Folders.Tests/Authorization/ReadyRepositoryCreationReadinessValidator.cs
+tests/Hexalith.Folders.Tests/Authorization/RecordingCoreDiagnosticSeamSpy.cs
 tests/Hexalith.Folders.Tests/Authorization/RevokingFolderPermissionEvidenceProvider.cs
 tests/Hexalith.Folders.Tests/Authorization/TenantAccessAuthorizerTests.cs
 tests/Hexalith.Folders.Tests/Authorization/WorkspaceLockActionCatalogTests.cs
@@ -1661,6 +1666,7 @@ tests/Hexalith.Folders.Tests/Providers/GitHub/RecordingProviderRepositoryTargetR
 tests/Hexalith.Folders.Tests/Providers/GitHub/StalledGitHubResponseContent.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/ThrowingProviderRepositoryTargetResolver.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/ThrowingReadOnlyList.cs
+tests/Hexalith.Folders.Tests/Providers/Readiness/OverproducingProviderSupportEvidenceReadModel.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderReadinessValidationServiceTests.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderSupportEvidenceQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/Audit/AuditQueryHandlerTests.cs
@@ -1685,6 +1691,8 @@ tests/Hexalith.Folders.Tests/Queries/Folders/WorkspaceCleanupStatusQueryHandlerT
 tests/Hexalith.Folders.Tests/Queries/Folders/WorkspaceLifecycleProjectionDeterminismTests.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/WorkspaceLockStatusProjectionTests.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/WorkspaceStatusQueryHandlerTests.cs
+tests/Hexalith.Folders.Tests/Queries/OpsConsole/CountingOpsConsoleDiagnosticsReadModel.cs
+tests/Hexalith.Folders.Tests/Queries/OpsConsole/OpsConsoleDiagnosticsQueryHandlerBoundsTests.cs
 tests/Hexalith.Folders.Tests/Queries/ProviderReadiness/DurableProviderBindingTests.cs
 tests/Hexalith.Folders.UI.Tests/AuditTrailPageTests.cs
 tests/Hexalith.Folders.UI.Tests/ConsoleErrorPanelTests.cs

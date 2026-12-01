@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.ProviderReadiness;
@@ -254,6 +256,53 @@ public sealed class ProviderSupportEvidenceQueryHandlerTests
         result.Code.ShouldBe(ProviderSupportEvidenceQueryResultCode.ProjectionStale);
         result.Items.ShouldBeEmpty();
         result.Freshness.Stale.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(0, ProviderSupportEvidenceQueryHandler.DefaultLimit)]
+    [InlineData(-5, ProviderSupportEvidenceQueryHandler.DefaultLimit)]
+    [InlineData(5000, ProviderSupportEvidenceQueryHandler.MaxLimit)]
+    public async Task HandleAsync_ShouldClampIncomingLimitToHandlerBounds(int requestedLimit, int expectedLimit)
+    {
+        ProviderSupportEvidenceItem[] manyItems = Enumerable.Range(0, ProviderSupportEvidenceQueryHandler.MaxLimit + 40)
+            .Select(i => new ProviderSupportEvidenceItem($"profile_{i:D16}", "repository_creation", "supported"))
+            .ToArray();
+        OverproducingProviderSupportEvidenceReadModel readModel = new(manyItems);
+        ProviderSupportEvidenceQueryHandler handler = Handler(readModel);
+
+        ProviderSupportEvidenceQueryResult result = await handler.HandleAsync(
+            Query(limit: requestedLimit),
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(ProviderSupportEvidenceQueryResultCode.Allowed);
+        readModel.ObservedLimit.ShouldBe(expectedLimit);
+        result.Page.Limit.ShouldBe(expectedLimit);
+        result.Items.Count.ShouldBe(expectedLimit);
+        result.Page.IsTruncated.ShouldBeTrue();
+        result.Page.TruncatedReason.ShouldBe("result_count_limit");
+        JsonSerializer.SerializeToUtf8Bytes(result.Items).Length
+            .ShouldBeLessThanOrEqualTo(ProviderSupportEvidenceQueryHandler.MaxSerializedPayloadBytes);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShouldFailClosedWhenReadModelPayloadExceedsByteCeiling()
+    {
+        ProviderSupportEvidenceItem[] oversizedItems =
+        [
+            new(new string('p', ProviderSupportEvidenceQueryHandler.MaxSerializedPayloadBytes + 256), "repository_creation", "supported"),
+        ];
+        OverproducingProviderSupportEvidenceReadModel readModel = new(oversizedItems);
+        ProviderSupportEvidenceQueryHandler handler = Handler(readModel);
+
+        ProviderSupportEvidenceQueryResult result = await handler.HandleAsync(
+            Query(limit: 10),
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable);
+        result.ReasonCode.ShouldBe("response_limit_exceeded");
+        result.Items.ShouldBeEmpty();
+        result.Freshness.Stale.ShouldBeTrue();
+        JsonSerializer.SerializeToUtf8Bytes(result).Length.ShouldBeLessThanOrEqualTo(2048);
     }
 
     private static ProviderSupportEvidenceQueryHandler Handler(

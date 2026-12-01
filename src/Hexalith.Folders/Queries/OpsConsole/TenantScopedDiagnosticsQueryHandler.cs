@@ -67,9 +67,18 @@ public sealed partial class TenantScopedDiagnosticsQueryHandler(
             return new OpsConsoleDiagnosticReadResult<ReadinessDiagnosticsView>(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
-        return view is null || !string.Equals(view.ManagedTenantId, authorization.ManagedTenantId, StringComparison.Ordinal)
-            ? new OpsConsoleDiagnosticReadResult<ReadinessDiagnosticsView>(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId)
-            : new OpsConsoleDiagnosticReadResult<ReadinessDiagnosticsView>(DiagnosticReadResultCode.Allowed, view, safeCorrelationId);
+        if (view is null || !string.Equals(view.ManagedTenantId, authorization.ManagedTenantId, StringComparison.Ordinal))
+        {
+            return new OpsConsoleDiagnosticReadResult<ReadinessDiagnosticsView>(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId);
+        }
+
+        if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, view.FieldClassifications))
+        {
+            LogBoundsExceeded(typeof(ReadinessDiagnosticsView).Name);
+            return new OpsConsoleDiagnosticReadResult<ReadinessDiagnosticsView>(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
+        }
+
+        return new OpsConsoleDiagnosticReadResult<ReadinessDiagnosticsView>(DiagnosticReadResultCode.Allowed, view, safeCorrelationId);
     }
 
     /// <summary>Reads projection-freshness diagnostics for the authoritative tenant.</summary>
@@ -113,9 +122,18 @@ public sealed partial class TenantScopedDiagnosticsQueryHandler(
             return new OpsConsoleDiagnosticReadResult<ProjectionFreshnessDiagnosticsView>(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
-        return view is null || !string.Equals(view.ManagedTenantId, authorization.ManagedTenantId, StringComparison.Ordinal)
-            ? new OpsConsoleDiagnosticReadResult<ProjectionFreshnessDiagnosticsView>(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId)
-            : new OpsConsoleDiagnosticReadResult<ProjectionFreshnessDiagnosticsView>(DiagnosticReadResultCode.Allowed, view, safeCorrelationId);
+        if (view is null || !string.Equals(view.ManagedTenantId, authorization.ManagedTenantId, StringComparison.Ordinal))
+        {
+            return new OpsConsoleDiagnosticReadResult<ProjectionFreshnessDiagnosticsView>(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId);
+        }
+
+        if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, view.FieldClassifications))
+        {
+            LogBoundsExceeded(typeof(ProjectionFreshnessDiagnosticsView).Name);
+            return new OpsConsoleDiagnosticReadResult<ProjectionFreshnessDiagnosticsView>(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
+        }
+
+        return new OpsConsoleDiagnosticReadResult<ProjectionFreshnessDiagnosticsView>(DiagnosticReadResultCode.Allowed, view, safeCorrelationId);
     }
 
     private async Task<(DiagnosticAuthorization Authorization, string SafeCorrelationId)> AuthorizeAsync(
@@ -170,6 +188,11 @@ public sealed partial class TenantScopedDiagnosticsQueryHandler(
             ex,
             "Ops-console diagnostics read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}",
             exceptionType);
+
+    private void LogBoundsExceeded(string viewType)
+        => _logger.LogWarning(
+            "Ops-console diagnostics view {ViewType} exceeded metadata-only count or size bounds; returning ReadModelUnavailable.",
+            viewType);
 
     private static bool IsClaimTransformEvidenceValid(
         EventStoreClaimTransformEvidence evidence,

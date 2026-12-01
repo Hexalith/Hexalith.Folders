@@ -39,6 +39,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
             workspaceId,
             (allowed, ct) => _readModel.GetLockAsync(allowed.AuthoritativeTenantId, request.FolderId, workspaceId, ct),
             static (view, request, workspaceId) => MatchesWorkspace(view.ManagedTenantId, view.FolderId, view.WorkspaceId, request.AuthoritativeTenantId, request.FolderId, workspaceId),
+            static view => view.FieldClassifications,
             cancellationToken);
 
     /// <summary>Reads workspace dirty-state diagnostics.</summary>
@@ -51,6 +52,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
             workspaceId,
             (allowed, ct) => _readModel.GetDirtyStateAsync(allowed.AuthoritativeTenantId, request.FolderId, workspaceId, ct),
             static (view, request, workspaceId) => MatchesWorkspace(view.ManagedTenantId, view.FolderId, view.WorkspaceId, request.AuthoritativeTenantId, request.FolderId, workspaceId),
+            static view => view.FieldClassifications,
             cancellationToken);
 
     /// <summary>Reads workspace failed-operation diagnostics.</summary>
@@ -63,6 +65,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
             workspaceId,
             (allowed, ct) => _readModel.GetFailedOperationAsync(allowed.AuthoritativeTenantId, request.FolderId, workspaceId, ct),
             static (view, request, workspaceId) => MatchesWorkspace(view.ManagedTenantId, view.FolderId, view.WorkspaceId, request.AuthoritativeTenantId, request.FolderId, workspaceId),
+            static view => view.FieldClassifications,
             cancellationToken);
 
     /// <summary>Reads workspace sync-status diagnostics.</summary>
@@ -75,6 +78,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
             workspaceId,
             (allowed, ct) => _readModel.GetSyncStatusAsync(allowed.AuthoritativeTenantId, request.FolderId, workspaceId, ct),
             static (view, request, workspaceId) => MatchesWorkspace(view.ManagedTenantId, view.FolderId, view.WorkspaceId, request.AuthoritativeTenantId, request.FolderId, workspaceId),
+            static view => view.FieldClassifications,
             cancellationToken);
 
     /// <summary>Reads folder provider-status diagnostics (no workspace selector).</summary>
@@ -114,11 +118,20 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
             return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
-        return view is null
+        if (view is null
             || !string.Equals(view.ManagedTenantId, allowed.AuthoritativeTenantId, StringComparison.Ordinal)
-            || !string.Equals(view.FolderId, request.FolderId, StringComparison.Ordinal)
-            ? new(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId)
-            : new(DiagnosticReadResultCode.Allowed, view, safeCorrelationId);
+            || !string.Equals(view.FolderId, request.FolderId, StringComparison.Ordinal))
+        {
+            return new(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId);
+        }
+
+        if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, view.FieldClassifications))
+        {
+            LogBoundsExceeded(typeof(ProviderStatusDiagnosticsView).Name);
+            return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
+        }
+
+        return new(DiagnosticReadResultCode.Allowed, view, safeCorrelationId);
     }
 
     private async Task<OpsConsoleDiagnosticReadResult<TView>> ReadWorkspaceAsync<TView>(
@@ -126,6 +139,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
         string workspaceId,
         Func<LayeredFolderAuthorizationAllowedContext, CancellationToken, Task<TView?>> read,
         Func<TView, DiagnosticReadRequest, string, bool> matches,
+        Func<TView, IReadOnlyList<DiagnosticFieldClassificationView>?> fieldClassifications,
         CancellationToken cancellationToken)
         where TView : class
     {
@@ -160,9 +174,18 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
             return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
-        return view is null || !matches(view, request, workspaceId)
-            ? new(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId)
-            : new(DiagnosticReadResultCode.Allowed, view, safeCorrelationId);
+        if (view is null || !matches(view, request, workspaceId))
+        {
+            return new(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId);
+        }
+
+        if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, fieldClassifications(view)))
+        {
+            LogBoundsExceeded(typeof(TView).Name);
+            return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
+        }
+
+        return new(DiagnosticReadResultCode.Allowed, view, safeCorrelationId);
     }
 
     private Task<LayeredFolderAuthorizationResult> AuthorizeAsync(DiagnosticReadRequest request, CancellationToken cancellationToken)
@@ -186,6 +209,11 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
             ex,
             "Ops-console diagnostics read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}",
             exceptionType);
+
+    private void LogBoundsExceeded(string viewType)
+        => _logger.LogWarning(
+            "Ops-console diagnostics view {ViewType} exceeded metadata-only count or size bounds; returning ReadModelUnavailable.",
+            viewType);
 
     private static bool MatchesWorkspace(
         string viewTenantId,

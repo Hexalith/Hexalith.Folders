@@ -1,6 +1,9 @@
+using System.Text;
 using System.Text.Json;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shouldly;
 using Xunit;
 
@@ -231,6 +234,83 @@ public sealed class LayeredFolderAuthorizationServiceTests
         result.Decision.FreshnessClass.ShouldBe("bounded_stale");
         result.AllowedContext.ShouldNotBeNull();
         result.AllowedContext.FreshnessWatermark.ShouldBe("folder_stale_watermark_v1");
+    }
+
+    [Fact]
+    public async Task BoundedDiagnosticReadShouldRespectMetadataBoundsAndNeverTouchProtectedSeams()
+    {
+        const int maxDecisionPayloadBytes = 4 * 1024;
+        RecordingCoreDiagnosticSeamSpy spy = new();
+        ServiceCollection services = new();
+        services.AddFoldersLayeredAuthorization();
+        services.AddFoldersOpsConsoleDiagnostics();
+        services.AddFoldersProviderReadiness();
+        services.AddFoldersLifecycleStatus();
+        services.AddFoldersFileContextQueries();
+        services.AddInMemoryFolderRepository();
+
+        services.RemoveAll<IUtcClock>();
+        services.AddSingleton<IUtcClock>(new FixedUtcClock(Now));
+        services.RemoveAll<TenantAccessOptions>();
+        services.AddSingleton(new TenantAccessOptions
+        {
+            MutationFreshnessBudget = TimeSpan.FromMinutes(1),
+            DiagnosticStalenessBudget = TimeSpan.FromMinutes(5),
+        });
+        services.RemoveAll<IFolderTenantAccessProjectionStore>();
+        services.AddSingleton<IFolderTenantAccessProjectionStore>(
+            TenantStore("tenant-a", "user-a", lastEventTimestamp: Now.AddMinutes(-2)));
+        services.RemoveAll<IFolderPermissionEvidenceProvider>();
+        services.AddSingleton<IFolderPermissionEvidenceProvider>(
+            new RecordingFolderPermissionEvidenceProvider(FolderPermissionEvidenceResult.Allowed(
+                freshnessWatermark: "folder_stale_watermark_v1",
+                freshnessClass: "bounded_stale")));
+        services.RemoveAll<IEventStoreAuthorizationValidator>();
+        services.AddSingleton<IEventStoreAuthorizationValidator>(
+            new RecordingEventStoreAuthorizationValidator(EventStoreAuthorizationValidationResult.Allowed("validator_watermark_v1")));
+        services.RemoveAll<IDaprPolicyEvidenceProvider>();
+        services.AddSingleton<IDaprPolicyEvidenceProvider>(
+            new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Allowed("folders", "diagnostic_read")));
+        spy.RegisterInto(services);
+
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        provider.GetRequiredService<Hexalith.Folders.Providers.Abstractions.IProviderCapabilityResolver>().ShouldBeSameAs(spy);
+        provider.GetRequiredService<Hexalith.Folders.Aggregates.Folder.IFolderRepository>().ShouldBeSameAs(spy);
+        provider.GetRequiredService<Hexalith.Folders.Queries.FileContext.IWorkspaceFileContextSource>().ShouldBeSameAs(spy);
+        provider.GetRequiredService<Hexalith.Folders.Aggregates.Folder.IWorkspaceCommitExecutor>().ShouldBeSameAs(spy);
+
+        LayeredFolderAuthorizationService service = provider.GetRequiredService<LayeredFolderAuthorizationService>();
+
+        LayeredFolderAuthorizationResult allowed = await service.AuthorizeAsync(
+            Context(operationPolicy: LayeredFolderOperationPolicy.BoundedDiagnosticRead()),
+            TestContext.Current.CancellationToken);
+        LayeredFolderAuthorizationResult deniedAuth = await service.AuthorizeAsync(
+            Context(authoritativeTenantId: null, operationPolicy: LayeredFolderOperationPolicy.BoundedDiagnosticRead()),
+            TestContext.Current.CancellationToken);
+        LayeredFolderAuthorizationResult deniedClientMismatch = await service.AuthorizeAsync(
+            Context(
+                operationPolicy: LayeredFolderOperationPolicy.BoundedDiagnosticRead(),
+                clientTenantValues: new Dictionary<string, string?> { ["query_tenant"] = "tenant-secret-victim" }),
+            TestContext.Current.CancellationToken);
+
+        allowed.IsAllowed.ShouldBeTrue();
+        allowed.EvaluatedLayers.Count.ShouldBeLessThanOrEqualTo(AuthorizationOrder.LayeredFolderAuthorization.Count);
+        allowed.AllowedContext.ShouldNotBeNull();
+        allowed.AllowedContext.PolicyLayers.Count.ShouldBeLessThanOrEqualTo(AuthorizationOrder.LayeredFolderAuthorization.Count);
+
+        deniedAuth.IsAllowed.ShouldBeFalse();
+        deniedAuth.EvaluatedLayers.Count.ShouldBeLessThanOrEqualTo(AuthorizationOrder.LayeredFolderAuthorization.Count);
+        deniedClientMismatch.IsAllowed.ShouldBeFalse();
+        deniedClientMismatch.EvaluatedLayers.Count.ShouldBeLessThanOrEqualTo(AuthorizationOrder.LayeredFolderAuthorization.Count);
+
+        foreach (LayeredFolderAuthorizationResult result in new[] { allowed, deniedAuth, deniedClientMismatch })
+        {
+            string json = JsonSerializer.Serialize(result);
+            Encoding.UTF8.GetByteCount(json).ShouldBeLessThanOrEqualTo(maxDecisionPayloadBytes);
+            json.ShouldNotContain("tenant-secret-victim", Case.Sensitive);
+        }
+
+        spy.AssertZeroTouches();
     }
 
     [Fact]
