@@ -21,9 +21,9 @@ internal sealed class ForgejoSmartHttpGitTransportTestHooks
     public Func<string>? TemporaryRepositoryPathFactory { get; init; }
 
     /// <summary>
-    /// Gets or sets a deterministic commit transport result used to exercise the concrete HTTP client caller boundary.
+    /// Gets or sets a deterministic commit transport operation used to exercise the concrete HTTP client caller boundary.
     /// </summary>
-    public Func<ForgejoCommitRequest, CancellationToken, Task<ForgejoCommitResult>>? CommitOperation { get; init; }
+    public Func<ForgejoCommitRequest, ForgejoCommitDispatchState, CancellationToken, Task<ForgejoCommitResult>>? CommitOperation { get; init; }
 
     /// <summary>
     /// Gets or sets an observer invoked after a repository is opened and before it is configured.

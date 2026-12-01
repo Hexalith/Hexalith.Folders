@@ -17,7 +17,6 @@ using Xunit.Sdk;
 
 namespace Hexalith.Folders.Tests.Providers.Forgejo;
 
-[Collection(ForgejoNativeOperationGateCollection.Name)]
 public sealed class ForgejoSmartHttpGitTransportIntegrationTests
 {
     private const string SafeFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

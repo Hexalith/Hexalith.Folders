@@ -18,6 +18,7 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
     private readonly Action? _beforeReceivePackDispatch;
     private readonly CertificateCheckHandler? _certificateCheck;
     private readonly ForgejoSmartHttpGitTransportTestHooks? _transportTestHooks;
+    private readonly ForgejoNativeOperationGate _nativeOperationGate = new();
 
     public ForgejoHttpApiClient(
         HttpClient client,
@@ -39,8 +40,14 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                 : null;
     }
 
+    /// <summary>
+    /// Gets whether the client's instance-scoped native operation gate has disposed its semaphore.
+    /// </summary>
+    internal bool IsNativeOperationGateDisposed => _nativeOperationGate.IsUnderlyingSemaphoreDisposed;
+
     public ValueTask DisposeAsync()
     {
+        _nativeOperationGate.Dispose();
         _client.Dispose();
         return ValueTask.CompletedTask;
     }

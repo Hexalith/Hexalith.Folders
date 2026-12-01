@@ -887,6 +887,7 @@ src/Hexalith.Folders/Providers/Forgejo/ForgejoFileMutationResult.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClient.Operations.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClient.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClientFactory.cs
+src/Hexalith.Folders/Providers/Forgejo/ForgejoNativeOperationGate.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoNativeOperationPermit.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoNativeOperationState.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoOperationSourceBindings.cs
@@ -1629,7 +1630,6 @@ tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoFixedTimeProvider.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoHttpApiClientTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoLiveEvidenceTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoManifestAndDriftTests.cs
-tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoNativeOperationGateCollection.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderOperationTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderReadinessValidationServiceTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderTests.cs

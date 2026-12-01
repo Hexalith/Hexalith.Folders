@@ -113,14 +113,15 @@ internal sealed class ForgejoSmartHttpGitTransport(
     public async Task<ForgejoCommitResult> CommitAsync(
         ForgejoCommitRequest request,
         CancellationToken cancellationToken,
-        ForgejoNativeOperationPermit? nativePermit = null)
+        ForgejoNativeOperationPermit? nativePermit = null,
+        ForgejoCommitDispatchState? dispatchState = null)
     {
         if (cancellationToken.IsCancellationRequested)
         {
             return ForgejoCommitResult.Failure(ForgejoApiFailureCondition.CancellationBeforeDispatch);
         }
 
-        ForgejoCommitDispatchState dispatchState = new();
+        dispatchState ??= new ForgejoCommitDispatchState();
         try
         {
             (ForgejoApiFailureCondition? Failure, TimeSpan? RetryAfter) uploadAdvertisement =

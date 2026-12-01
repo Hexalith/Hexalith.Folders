@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Hexalith.Folders.Tests.Providers.Forgejo;
 
-[Collection(ForgejoNativeOperationGateCollection.Name)]
 public sealed class ForgejoHttpApiClientTests
 {
     [Theory]
@@ -958,11 +957,13 @@ public sealed class ForgejoHttpApiClientTests
                 })));
         ForgejoSmartHttpGitTransportTestHooks hooks = new()
         {
-            CommitOperation = async (request, cancellationToken) =>
+            CommitOperation = async (request, dispatchState, cancellationToken) =>
             {
                 (await request.ValidateReservationAsync(cancellationToken).ConfigureAwait(false))
                     .ShouldBe(ForgejoReservationValidationStatus.Valid);
                 (await request.RecordCreatedCommitAsync(intendedCommit).ConfigureAwait(false)).ShouldBeTrue();
+                dispatchState.RecordCreatedCommit(intendedCommit);
+                dispatchState.TryClaimMutationDispatch().ShouldBeTrue();
                 return transportRejected
                     ? ForgejoCommitResult.Failure(
                         ForgejoApiFailureCondition.RemoteRejected,
@@ -971,7 +972,7 @@ public sealed class ForgejoHttpApiClientTests
                     : ForgejoCommitResult.Success(intendedCommit);
             },
         };
-        ForgejoHttpApiClient client = CreateOperationClient(handler, hooks);
+        await using ForgejoHttpApiClient client = CreateOperationClient(handler, hooks);
 
         ForgejoCommitResult result = await client.CommitAsync(
             CommitOperationRequest(target),
@@ -985,6 +986,95 @@ public sealed class ForgejoHttpApiClientTests
             "/api/v1/version",
             "/api/v1/repos/forgejo-owner/forgejo-repository/git/refs/heads%2Fmain",
         ]);
+    }
+
+    [Theory]
+    [InlineData("caller-cancelled", "CancellationBeforeDispatch")]
+    [InlineData("timeout", "OperationTimedOut")]
+    [InlineData("unexpected", "ServerUnavailable")]
+    public async Task CommitTransportFailureBeforeReceivePackDispatchDoesNotReportAmbiguousMutationAsync(
+        string failureKind,
+        string expectedCondition)
+    {
+        ProviderGitOperationResolvedTarget target = OperationStatusRequest().Target;
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        RecordingHttpMessageHandler handler = new(
+            JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""));
+        ForgejoSmartHttpGitTransportTestHooks hooks = new()
+        {
+            CommitOperation = (_, _, _) =>
+            {
+                if (failureKind == "caller-cancelled")
+                {
+                    callerCancellation.Cancel();
+                    throw new OperationCanceledException("cancelled before receive-pack dispatch", callerCancellation.Token);
+                }
+
+                if (failureKind == "timeout")
+                {
+                    throw new TaskCanceledException("timed out before receive-pack dispatch");
+                }
+
+                throw new InvalidOperationException("unexpected failure before receive-pack dispatch");
+            },
+        };
+        await using ForgejoHttpApiClient client = CreateOperationClient(handler, hooks);
+
+        ForgejoCommitResult result = await client.CommitAsync(
+            CommitOperationRequest(target),
+            callerCancellation.Token).ConfigureAwait(true);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.FailureCondition.ShouldBe(Enum.Parse<ForgejoApiFailureCondition>(expectedCondition));
+        result.FailureCondition.ShouldNotBe(ForgejoApiFailureCondition.AmbiguousMutationResponse);
+        result.MutationDispatched.ShouldBeFalse();
+        handler.Requests.ShouldHaveSingleItem().Uri.AbsolutePath.ShouldBe("/api/v1/version");
+    }
+
+    [Theory]
+    [InlineData("caller-cancelled")]
+    [InlineData("timeout")]
+    [InlineData("unexpected")]
+    public async Task CommitTransportFailureAfterReceivePackDispatchReportsAmbiguousMutationAsync(string failureKind)
+    {
+        const string intendedCommit = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        ProviderGitOperationResolvedTarget target = OperationStatusRequest().Target;
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        RecordingHttpMessageHandler handler = new(
+            JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""));
+        ForgejoSmartHttpGitTransportTestHooks hooks = new()
+        {
+            CommitOperation = (_, dispatchState, _) =>
+            {
+                dispatchState.RecordCreatedCommit(intendedCommit);
+                dispatchState.TryClaimMutationDispatch().ShouldBeTrue();
+                if (failureKind == "caller-cancelled")
+                {
+                    callerCancellation.Cancel();
+                    throw new OperationCanceledException("cancelled after receive-pack dispatch", callerCancellation.Token);
+                }
+
+                if (failureKind == "timeout")
+                {
+                    throw new TaskCanceledException("timed out after receive-pack dispatch");
+                }
+
+                throw new InvalidOperationException("unexpected failure after receive-pack dispatch");
+            },
+        };
+        await using ForgejoHttpApiClient client = CreateOperationClient(handler, hooks);
+
+        ForgejoCommitResult result = await client.CommitAsync(
+            CommitOperationRequest(target),
+            callerCancellation.Token).ConfigureAwait(true);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.FailureCondition.ShouldBe(ForgejoApiFailureCondition.AmbiguousMutationResponse);
+        result.MutationDispatched.ShouldBeTrue();
+        result.ObservedCommitSha.ShouldBe(intendedCommit);
+        handler.Requests.ShouldHaveSingleItem().Uri.AbsolutePath.ShouldBe("/api/v1/version");
     }
 
     [Fact]

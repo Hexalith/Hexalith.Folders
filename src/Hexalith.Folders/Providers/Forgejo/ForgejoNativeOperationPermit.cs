@@ -3,7 +3,7 @@ namespace Hexalith.Folders.Providers.Forgejo;
 /// <summary>
 /// Transfers one native-operation gate permit from its caller to the native worker.
 /// </summary>
-internal sealed class ForgejoNativeOperationPermit(SemaphoreSlim gate)
+internal sealed class ForgejoNativeOperationPermit(ForgejoNativeOperationGate gate)
 {
     private const int CallerOwned = 0;
     private const int NativeTaskOwned = 1;
@@ -28,7 +28,7 @@ internal sealed class ForgejoNativeOperationPermit(SemaphoreSlim gate)
     {
         if (Interlocked.CompareExchange(ref _state, Released, CallerOwned) == CallerOwned)
         {
-            gate.Release();
+            gate.ReleasePermit();
         }
     }
 
@@ -39,7 +39,7 @@ internal sealed class ForgejoNativeOperationPermit(SemaphoreSlim gate)
     {
         if (Interlocked.CompareExchange(ref _state, Released, NativeTaskOwned) == NativeTaskOwned)
         {
-            gate.Release();
+            gate.ReleasePermit();
         }
     }
 }

@@ -12,10 +12,8 @@ using Xunit;
 
 namespace Hexalith.Folders.Tests.Providers.Forgejo;
 
-[Collection(ForgejoNativeOperationGateCollection.Name)]
 public sealed class ForgejoSmartHttpGitTransportTests
 {
-    private static readonly SemaphoreSlim _nativePermitVerificationGate = new(1, 1);
 
     [Fact]
     public void NativeRuntimeBuildsExactOrderedTreeWithoutChangingUnrelatedPaths()
@@ -592,78 +590,67 @@ public sealed class ForgejoSmartHttpGitTransportTests
     [InlineData(true)]
     public async Task TimedOutOrCancelledNativeWorkerRetainsPermitUntilExactlyOnceCleanupAsync(bool cancelCaller)
     {
-        await _nativePermitVerificationGate.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
-        try
-        {
-            await VerifyTimedOutOrCancelledNativeWorkerAsync(cancelCaller).ConfigureAwait(true);
-        }
-        finally
-        {
-            _nativePermitVerificationGate.Release();
-        }
-    }
-
-    private static async Task VerifyTimedOutOrCancelledNativeWorkerAsync(bool cancelCaller)
-    {
         ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
         AdvertisementHandler handler = new(target);
-        using HttpClient firstHttpClient = AuthorizedHttpClient(handler);
-        using HttpClient secondHttpClient = AuthorizedHttpClient(handler);
+        using HttpClient httpClient = AuthorizedHttpClient(handler);
         using ManualResetEventSlim releaseWorker = new(initialState: false);
         TaskCompletionSource workerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource workerCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int cleanupAttempts = 0;
-        int secondWorkerStarts = 0;
+        int workerStarts = 0;
         string? temporaryPath = null;
-        ForgejoSmartHttpGitTransportTestHooks firstHooks = new()
+        ForgejoSmartHttpGitTransportTestHooks hooks = new()
         {
             AllowAmbientConfigurationForTests = true,
             OperationTimeout = cancelCaller ? TimeSpan.FromSeconds(5) : TimeSpan.FromMilliseconds(250),
             BeforeRepositoryOpen = path =>
             {
-                temporaryPath = path;
-                workerStarted.TrySetResult();
-                releaseWorker.Wait();
+                int start = Interlocked.Increment(ref workerStarts);
+                if (start == 1)
+                {
+                    temporaryPath = path;
+                    workerStarted.TrySetResult();
+                    releaseWorker.Wait();
+                }
+
                 throw new InvalidOperationException("controlled worker completion");
             },
             CleanupAttempted = () => Interlocked.Increment(ref cleanupAttempts),
             NativeOperationCompleted = () => workerCompleted.TrySetResult(),
         };
-        ForgejoSmartHttpGitTransportTestHooks secondHooks = new()
-        {
-            AllowAmbientConfigurationForTests = true,
-            OperationTimeout = TimeSpan.FromMilliseconds(100),
-            BeforeFetch = (_, _) => Interlocked.Increment(ref secondWorkerStarts),
-        };
-        ForgejoHttpApiClient firstClient = new(
-            firstHttpClient,
+        ForgejoHttpApiClient client = new(
+            httpClient,
             new Uri("https://forgejo.invalid/", UriKind.Absolute),
-            transportTestHooks: firstHooks);
-        ForgejoHttpApiClient secondClient = new(
-            secondHttpClient,
-            new Uri("https://forgejo.invalid/", UriKind.Absolute),
-            transportTestHooks: secondHooks);
+            transportTestHooks: hooks);
         using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
-        if (cancelCaller)
-        {
-            callerCancellation.CancelAfter(TimeSpan.FromMilliseconds(250));
-        }
+        using CancellationTokenSource secondCallCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
 
         ForgejoFileMutationResult? firstResult = null;
         ForgejoFileMutationResult? secondResult = null;
         try
         {
-            Task<ForgejoFileMutationResult> firstCall = firstClient.StageFileChangesAsync(
+            Task<ForgejoFileMutationResult> firstCall = client.StageFileChangesAsync(
                 StageRequest(target),
                 cancelCaller ? callerCancellation.Token : TestContext.Current.CancellationToken);
             await workerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
-            firstResult = await firstCall.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
-            secondResult = await secondClient.StageFileChangesAsync(
-                StageRequest(target),
-                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            if (cancelCaller)
+            {
+                callerCancellation.Cancel();
+            }
 
-            secondWorkerStarts.ShouldBe(0);
+            firstResult = await firstCall.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+            if (cancelCaller)
+            {
+                secondCallCancellation.CancelAfter(TimeSpan.FromMilliseconds(150));
+            }
+
+            secondResult = await client.StageFileChangesAsync(
+                StageRequest(target),
+                cancelCaller ? secondCallCancellation.Token : TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            workerStarts.ShouldBe(1);
             cleanupAttempts.ShouldBe(0);
             temporaryPath.ShouldNotBeNull();
             Directory.Exists(temporaryPath).ShouldBeTrue();
@@ -674,17 +661,20 @@ public sealed class ForgejoSmartHttpGitTransportTests
             await workerCompleted.Task.WaitAsync(
                 TimeSpan.FromSeconds(5),
                 TestContext.Current.CancellationToken).ConfigureAwait(true);
-            await firstClient.DisposeAsync().ConfigureAwait(true);
-            await secondClient.DisposeAsync().ConfigureAwait(true);
+            await client.DisposeAsync().ConfigureAwait(true);
         }
 
         firstResult.ShouldNotBeNull().FailureCondition.ShouldBe(
             cancelCaller
                 ? ForgejoApiFailureCondition.ObservationCancelled
                 : ForgejoApiFailureCondition.OperationTimedOut);
-        secondResult.ShouldNotBeNull().FailureCondition.ShouldBe(ForgejoApiFailureCondition.OperationTimedOut);
+        secondResult.ShouldNotBeNull().FailureCondition.ShouldBe(
+            cancelCaller
+                ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                : ForgejoApiFailureCondition.OperationTimedOut);
         cleanupAttempts.ShouldBe(1);
         Directory.Exists(temporaryPath).ShouldBeFalse();
+        client.IsNativeOperationGateDisposed.ShouldBeTrue();
     }
 
     [Theory]
@@ -692,18 +682,103 @@ public sealed class ForgejoSmartHttpGitTransportTests
     [InlineData(true)]
     public async Task TimedOutOrCancelledCommitWorkerRetainsPermitUntilExactlyOnceCleanupAsync(bool cancelCaller)
     {
-        await _nativePermitVerificationGate.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+        ForgejoCommitRequest commitRequest = CommitRequest(target) with
+        {
+            Changes = StageRequest(target).Changes,
+        };
+        AdvertisementHandler handler = new(target);
+        using HttpClient httpClient = AuthorizedHttpClient(handler);
+        using ManualResetEventSlim releaseWorker = new(initialState: false);
+        TaskCompletionSource workerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource workerCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int cleanupAttempts = 0;
+        int workerStarts = 0;
+        string? temporaryPath = null;
+        ForgejoSmartHttpGitTransportTestHooks hooks = new()
+        {
+            AllowAmbientConfigurationForTests = true,
+            OperationTimeout = cancelCaller ? TimeSpan.FromSeconds(5) : TimeSpan.FromMilliseconds(250),
+            BeforeRepositoryOpen = path =>
+            {
+                int start = Interlocked.Increment(ref workerStarts);
+                if (start == 1)
+                {
+                    temporaryPath = path;
+                    workerStarted.TrySetResult();
+                    releaseWorker.Wait();
+                }
+
+                throw new InvalidOperationException("controlled worker completion");
+            },
+            CleanupAttempted = () => Interlocked.Increment(ref cleanupAttempts),
+            NativeOperationCompleted = () => workerCompleted.TrySetResult(),
+        };
+        ForgejoHttpApiClient client = new(
+            httpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            transportTestHooks: hooks);
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        using CancellationTokenSource secondCallCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+
+        ForgejoCommitResult? firstResult = null;
+        ForgejoCommitResult? secondResult = null;
         try
         {
-            await VerifyTimedOutOrCancelledCommitWorkerAsync(cancelCaller).ConfigureAwait(true);
+            Task<ForgejoCommitResult> firstCall = client.CommitAsync(
+                commitRequest,
+                cancelCaller ? callerCancellation.Token : TestContext.Current.CancellationToken);
+            await workerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+            if (cancelCaller)
+            {
+                callerCancellation.Cancel();
+            }
+
+            firstResult = await firstCall.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+            if (cancelCaller)
+            {
+                secondCallCancellation.CancelAfter(TimeSpan.FromMilliseconds(150));
+            }
+
+            secondResult = await client.CommitAsync(
+                commitRequest,
+                cancelCaller ? secondCallCancellation.Token : TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            workerStarts.ShouldBe(1);
+            cleanupAttempts.ShouldBe(0);
+            temporaryPath.ShouldNotBeNull();
+            Directory.Exists(temporaryPath).ShouldBeTrue();
         }
         finally
         {
-            _nativePermitVerificationGate.Release();
+            releaseWorker.Set();
+            await workerCompleted.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            await client.DisposeAsync().ConfigureAwait(true);
         }
+
+        firstResult.ShouldNotBeNull().FailureCondition.ShouldBe(
+            cancelCaller
+                ? ForgejoApiFailureCondition.ObservationCancelled
+                : ForgejoApiFailureCondition.OperationTimedOut);
+        firstResult.MutationDispatched.ShouldBeFalse();
+        secondResult.ShouldNotBeNull().FailureCondition.ShouldBe(
+            cancelCaller
+                ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                : ForgejoApiFailureCondition.OperationTimedOut);
+        secondResult.MutationDispatched.ShouldBeFalse();
+        cleanupAttempts.ShouldBe(1);
+        Directory.Exists(temporaryPath).ShouldBeFalse();
+        client.IsNativeOperationGateDisposed.ShouldBeTrue();
     }
 
-    private static async Task VerifyTimedOutOrCancelledCommitWorkerAsync(bool cancelCaller)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IndependentClientsRunNativeOperationsConcurrentlyWithoutBlockingEachOtherAsync(bool commit)
     {
         ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
         ForgejoCommitRequest commitRequest = CommitRequest(target) with
@@ -713,16 +788,115 @@ public sealed class ForgejoSmartHttpGitTransportTests
         AdvertisementHandler handler = new(target);
         using HttpClient firstHttpClient = AuthorizedHttpClient(handler);
         using HttpClient secondHttpClient = AuthorizedHttpClient(handler);
+        using ManualResetEventSlim releaseFirstWorker = new(initialState: false);
+        TaskCompletionSource firstWorkerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource firstWorkerCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource secondWorkerCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int secondWorkerStarts = 0;
+        string? firstTemporaryPath = null;
+        string? secondTemporaryPath = null;
+        ForgejoSmartHttpGitTransportTestHooks firstHooks = new()
+        {
+            AllowAmbientConfigurationForTests = true,
+            OperationTimeout = TimeSpan.FromSeconds(5),
+            BeforeRepositoryOpen = path =>
+            {
+                firstTemporaryPath = path;
+                firstWorkerStarted.TrySetResult();
+                releaseFirstWorker.Wait();
+                throw new InvalidOperationException("controlled first worker completion");
+            },
+            NativeOperationCompleted = () => firstWorkerCompleted.TrySetResult(),
+        };
+        ForgejoSmartHttpGitTransportTestHooks secondHooks = new()
+        {
+            AllowAmbientConfigurationForTests = true,
+            OperationTimeout = TimeSpan.FromSeconds(5),
+            BeforeRepositoryOpen = path =>
+            {
+                secondTemporaryPath = path;
+                Interlocked.Increment(ref secondWorkerStarts);
+                throw new InvalidOperationException("controlled second worker completion");
+            },
+            NativeOperationCompleted = () => secondWorkerCompleted.TrySetResult(),
+        };
+        ForgejoHttpApiClient firstClient = new(
+            firstHttpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            transportTestHooks: firstHooks);
+        ForgejoHttpApiClient secondClient = new(
+            secondHttpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            transportTestHooks: secondHooks);
+
+        try
+        {
+            Task firstCall = commit
+                ? firstClient.CommitAsync(commitRequest, TestContext.Current.CancellationToken)
+                : firstClient.StageFileChangesAsync(StageRequest(target), TestContext.Current.CancellationToken);
+            await firstWorkerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            if (commit)
+            {
+                ForgejoCommitResult secondResult = await secondClient.CommitAsync(
+                    commitRequest,
+                    TestContext.Current.CancellationToken).ConfigureAwait(true);
+                secondResult.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ServerUnavailable);
+                secondResult.MutationDispatched.ShouldBeFalse();
+            }
+            else
+            {
+                ForgejoFileMutationResult secondResult = await secondClient.StageFileChangesAsync(
+                    StageRequest(target),
+                    TestContext.Current.CancellationToken).ConfigureAwait(true);
+                secondResult.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ServerUnavailable);
+            }
+
+            await secondWorkerCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+            secondWorkerStarts.ShouldBe(1);
+            firstWorkerCompleted.Task.IsCompleted.ShouldBeFalse();
+
+            releaseFirstWorker.Set();
+            await firstCall.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+            await firstWorkerCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            releaseFirstWorker.Set();
+            await firstClient.DisposeAsync().ConfigureAwait(true);
+            await secondClient.DisposeAsync().ConfigureAwait(true);
+        }
+
+        firstTemporaryPath.ShouldNotBeNull();
+        secondTemporaryPath.ShouldNotBeNull();
+        firstTemporaryPath.ShouldNotBe(secondTemporaryPath);
+        Directory.Exists(firstTemporaryPath).ShouldBeFalse();
+        Directory.Exists(secondTemporaryPath).ShouldBeFalse();
+        firstClient.IsNativeOperationGateDisposed.ShouldBeTrue();
+        secondClient.IsNativeOperationGateDisposed.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DisposeWhileTimedOutNativeWorkerHoldsPermitDefersGateDisposalUntilCleanupAsync(bool commit)
+    {
+        ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+        ForgejoCommitRequest commitRequest = CommitRequest(target) with
+        {
+            Changes = StageRequest(target).Changes,
+        };
+        AdvertisementHandler handler = new(target);
+        using HttpClient httpClient = AuthorizedHttpClient(handler);
         using ManualResetEventSlim releaseWorker = new(initialState: false);
         TaskCompletionSource workerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource workerCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int cleanupAttempts = 0;
-        int secondWorkerStarts = 0;
         string? temporaryPath = null;
-        ForgejoSmartHttpGitTransportTestHooks firstHooks = new()
+        ForgejoSmartHttpGitTransportTestHooks hooks = new()
         {
             AllowAmbientConfigurationForTests = true,
-            OperationTimeout = cancelCaller ? TimeSpan.FromSeconds(5) : TimeSpan.FromMilliseconds(250),
+            OperationTimeout = TimeSpan.FromMilliseconds(250),
             BeforeRepositoryOpen = path =>
             {
                 temporaryPath = path;
@@ -733,44 +907,52 @@ public sealed class ForgejoSmartHttpGitTransportTests
             CleanupAttempted = () => Interlocked.Increment(ref cleanupAttempts),
             NativeOperationCompleted = () => workerCompleted.TrySetResult(),
         };
-        ForgejoSmartHttpGitTransportTestHooks secondHooks = new()
-        {
-            AllowAmbientConfigurationForTests = true,
-            OperationTimeout = TimeSpan.FromMilliseconds(100),
-            BeforeFetch = (_, _) => Interlocked.Increment(ref secondWorkerStarts),
-        };
-        ForgejoHttpApiClient firstClient = new(
-            firstHttpClient,
+        ForgejoHttpApiClient client = new(
+            httpClient,
             new Uri("https://forgejo.invalid/", UriKind.Absolute),
-            transportTestHooks: firstHooks);
-        ForgejoHttpApiClient secondClient = new(
-            secondHttpClient,
-            new Uri("https://forgejo.invalid/", UriKind.Absolute),
-            transportTestHooks: secondHooks);
-        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            TestContext.Current.CancellationToken);
-        if (cancelCaller)
-        {
-            callerCancellation.CancelAfter(TimeSpan.FromMilliseconds(250));
-        }
+            transportTestHooks: hooks);
 
-        ForgejoCommitResult? firstResult = null;
-        ForgejoCommitResult? secondResult = null;
         try
         {
-            Task<ForgejoCommitResult> firstCall = firstClient.CommitAsync(
-                commitRequest,
-                cancelCaller ? callerCancellation.Token : TestContext.Current.CancellationToken);
-            await workerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
-            firstResult = await firstCall.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
-            secondResult = await secondClient.CommitAsync(
-                commitRequest,
-                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            if (commit)
+            {
+                Task<ForgejoCommitResult> call = client.CommitAsync(
+                    commitRequest,
+                    TestContext.Current.CancellationToken);
+                await workerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+                ForgejoCommitResult timedOut = await call.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+                timedOut.FailureCondition.ShouldBe(ForgejoApiFailureCondition.OperationTimedOut);
+                timedOut.MutationDispatched.ShouldBeFalse();
+            }
+            else
+            {
+                Task<ForgejoFileMutationResult> call = client.StageFileChangesAsync(
+                    StageRequest(target),
+                    TestContext.Current.CancellationToken);
+                await workerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+                ForgejoFileMutationResult timedOut = await call.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+                timedOut.FailureCondition.ShouldBe(ForgejoApiFailureCondition.OperationTimedOut);
+            }
 
-            secondWorkerStarts.ShouldBe(0);
-            cleanupAttempts.ShouldBe(0);
-            temporaryPath.ShouldNotBeNull();
-            Directory.Exists(temporaryPath).ShouldBeTrue();
+            await client.DisposeAsync().ConfigureAwait(true);
+            await client.DisposeAsync().ConfigureAwait(true);
+            client.IsNativeOperationGateDisposed.ShouldBeFalse();
+
+            if (commit)
+            {
+                ForgejoCommitResult afterDispose = await client.CommitAsync(
+                    commitRequest,
+                    TestContext.Current.CancellationToken).ConfigureAwait(true);
+                afterDispose.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ServerUnavailable);
+                afterDispose.MutationDispatched.ShouldBeFalse();
+            }
+            else
+            {
+                ForgejoFileMutationResult afterDispose = await client.StageFileChangesAsync(
+                    StageRequest(target),
+                    TestContext.Current.CancellationToken).ConfigureAwait(true);
+                afterDispose.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ServerUnavailable);
+            }
         }
         finally
         {
@@ -778,19 +960,12 @@ public sealed class ForgejoSmartHttpGitTransportTests
             await workerCompleted.Task.WaitAsync(
                 TimeSpan.FromSeconds(5),
                 TestContext.Current.CancellationToken).ConfigureAwait(true);
-            await firstClient.DisposeAsync().ConfigureAwait(true);
-            await secondClient.DisposeAsync().ConfigureAwait(true);
         }
 
-        firstResult.ShouldNotBeNull().FailureCondition.ShouldBe(
-            cancelCaller
-                ? ForgejoApiFailureCondition.ObservationCancelled
-                : ForgejoApiFailureCondition.OperationTimedOut);
-        firstResult.MutationDispatched.ShouldBeFalse();
-        secondResult.ShouldNotBeNull().FailureCondition.ShouldBe(ForgejoApiFailureCondition.OperationTimedOut);
-        secondResult.MutationDispatched.ShouldBeFalse();
         cleanupAttempts.ShouldBe(1);
+        temporaryPath.ShouldNotBeNull();
         Directory.Exists(temporaryPath).ShouldBeFalse();
+        client.IsNativeOperationGateDisposed.ShouldBeTrue();
     }
 
     [Fact]

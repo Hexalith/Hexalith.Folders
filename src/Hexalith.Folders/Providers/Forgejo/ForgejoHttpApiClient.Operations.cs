@@ -12,7 +12,6 @@ internal sealed partial class ForgejoHttpApiClient
     private const long MaximumOperationAggregateBytes = 10L * 1024 * 1024;
     private const int MaximumOperationPathCharacters = 500;
     private const int MaximumOperationBranchCharacters = 100;
-    private static readonly SemaphoreSlim NativeOperationGate = new(1, 1);
     private static readonly TimeSpan OperationResponseTimeout = TimeSpan.FromSeconds(30);
 
     public async Task<ForgejoFileMutationResult> StageFileChangesAsync(
@@ -46,8 +45,7 @@ internal sealed partial class ForgejoHttpApiClient
         ForgejoNativeOperationPermit? nativePermit = null;
         try
         {
-            await NativeOperationGate.WaitAsync(deadline.Token).ConfigureAwait(false);
-            nativePermit = new ForgejoNativeOperationPermit(NativeOperationGate);
+            nativePermit = await _nativeOperationGate.AcquireAsync(deadline.Token).ConfigureAwait(false);
             ForgejoReservationValidationStatus reservation =
                 await request.ValidateReservationAsync(deadline.Token).ConfigureAwait(false);
             if (reservation != ForgejoReservationValidationStatus.Valid)
@@ -133,13 +131,12 @@ internal sealed partial class ForgejoHttpApiClient
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(EffectiveOperationTimeout());
         ForgejoNativeOperationPermit? nativePermit = null;
+        ForgejoCommitDispatchState dispatchState = new();
         string? dispatchedCommitSha = null;
         bool mutationDispatched = false;
-        bool transportInvoked = false;
         try
         {
-            await NativeOperationGate.WaitAsync(deadline.Token).ConfigureAwait(false);
-            nativePermit = new ForgejoNativeOperationPermit(NativeOperationGate);
+            nativePermit = await _nativeOperationGate.AcquireAsync(deadline.Token).ConfigureAwait(false);
             ForgejoReservationValidationStatus reservation =
                 await request.ValidateReservationAsync(deadline.Token).ConfigureAwait(false);
             if (reservation != ForgejoReservationValidationStatus.Valid)
@@ -165,15 +162,16 @@ internal sealed partial class ForgejoHttpApiClient
                 _certificateCheck,
                 _beforeReceivePackDispatch,
                 _transportTestHooks);
-            transportInvoked = true;
             ForgejoCommitResult result = _transportTestHooks?.CommitOperation is { } commitOperation
-                ? await commitOperation(request, deadline.Token).ConfigureAwait(false)
+                ? await commitOperation(request, dispatchState, deadline.Token).ConfigureAwait(false)
                 : await transport.CommitAsync(
                     request,
                     deadline.Token,
-                    nativePermit).ConfigureAwait(false);
-            mutationDispatched = result.MutationDispatched;
+                    nativePermit,
+                    dispatchState).ConfigureAwait(false);
+            mutationDispatched = result.MutationDispatched || dispatchState.MutationDispatched;
             if (!result.IsSuccess
+                && !mutationDispatched
                 && result.FailureCondition is ForgejoApiFailureCondition.CancellationBeforeDispatch
                     or ForgejoApiFailureCondition.ObservationCancelled
                 && !cancellationToken.IsCancellationRequested
@@ -181,28 +179,36 @@ internal sealed partial class ForgejoHttpApiClient
             {
                 return ForgejoCommitResult.Failure(
                     ForgejoApiFailureCondition.OperationTimedOut,
-                    observedCommitSha: result.ObservedCommitSha);
+                    observedCommitSha: result.ObservedCommitSha ?? dispatchState.CreatedCommitSha);
             }
 
             if (!result.IsSuccess)
             {
+                if (mutationDispatched && !result.MutationDispatched)
+                {
+                    return ForgejoCommitResult.Failure(
+                        ForgejoApiFailureCondition.AmbiguousMutationResponse,
+                        observedCommitSha: result.ObservedCommitSha ?? dispatchState.CreatedCommitSha,
+                        mutationDispatched: true);
+                }
+
                 if (result.FailureCondition is ForgejoApiFailureCondition.RemoteRejected
                     or ForgejoApiFailureCondition.RemotePolicyRejected)
                 {
-                    if (!result.MutationDispatched)
+                    if (!mutationDispatched)
                     {
                         return result;
                     }
 
-                    dispatchedCommitSha = result.ObservedCommitSha;
+                    dispatchedCommitSha = result.ObservedCommitSha ?? dispatchState.CreatedCommitSha;
                     (ForgejoApiFailureCondition? RefFailure, ForgejoRefObservation? Observation, TimeSpan? RetryAfter) rejectedRef =
                         await ObserveExactRefAsync(request.Target, deadline.Token).ConfigureAwait(false);
                     return ReconcileRejectedCommit(result, request.Target, rejectedRef);
                 }
                 else if (result.FailureCondition == ForgejoApiFailureCondition.AmbiguousMutationResponse)
                 {
-                    dispatchedCommitSha = result.MutationDispatched
-                        ? result.ObservedCommitSha
+                    dispatchedCommitSha = mutationDispatched
+                        ? result.ObservedCommitSha ?? dispatchState.CreatedCommitSha
                         : null;
                 }
 
@@ -225,39 +231,25 @@ internal sealed partial class ForgejoHttpApiClient
         }
         catch (OperationCanceledException)
         {
-            if (transportInvoked && !mutationDispatched)
-            {
-                return ForgejoCommitResult.Failure(
-                    ForgejoApiFailureCondition.AmbiguousMutationResponse,
-                    observedCommitSha: dispatchedCommitSha,
-                    mutationDispatched: true);
-            }
-
+            bool dispatched = mutationDispatched || !dispatchState.TryRecordCallerInterruption();
             return ForgejoCommitResult.Failure(
-                mutationDispatched
+                dispatched
                     ? ForgejoApiFailureCondition.AmbiguousMutationResponse
                     : cancellationToken.IsCancellationRequested
-                    ? ForgejoApiFailureCondition.CancellationBeforeDispatch
-                    : ForgejoApiFailureCondition.OperationTimedOut,
-                observedCommitSha: dispatchedCommitSha,
-                mutationDispatched: mutationDispatched);
+                        ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                        : ForgejoApiFailureCondition.OperationTimedOut,
+                observedCommitSha: dispatchedCommitSha ?? dispatchState.CreatedCommitSha,
+                mutationDispatched: dispatched);
         }
         catch (Exception)
         {
-            if (transportInvoked && !mutationDispatched)
-            {
-                return ForgejoCommitResult.Failure(
-                    ForgejoApiFailureCondition.AmbiguousMutationResponse,
-                    observedCommitSha: dispatchedCommitSha,
-                    mutationDispatched: true);
-            }
-
+            bool dispatched = mutationDispatched || !dispatchState.TryRecordCallerInterruption();
             return ForgejoCommitResult.Failure(
-                mutationDispatched
+                dispatched
                     ? ForgejoApiFailureCondition.AmbiguousMutationResponse
                     : ForgejoApiFailureCondition.ServerUnavailable,
-                observedCommitSha: dispatchedCommitSha,
-                mutationDispatched: mutationDispatched);
+                observedCommitSha: dispatchedCommitSha ?? dispatchState.CreatedCommitSha,
+                mutationDispatched: dispatched);
         }
         finally
         {
