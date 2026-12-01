@@ -49,6 +49,7 @@ internal sealed class CommitWorkspaceIdempotencyIntentAdapter : IDeclaredIdempot
                 ["workspace_id"] = FoldersCanonicalIntentBuilder.ReadString(root, "workspaceId"),
             },
             delegatedTaskScope: taskScope,
+            credentialScope: FoldersCanonicalIntentBuilder.ReadCredentialScope(root),
             canonicalGuardRoot: normalized?.RootElement);
     }
 }

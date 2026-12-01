@@ -34,10 +34,11 @@ internal sealed class MutateFilesIdempotencyIntentAdapter : IDeclaredIdempotency
         using JsonDocument document = FoldersCanonicalIntentBuilder.ParsePayload(command);
         JsonElement root = document.RootElement;
         string? taskScope = FoldersCanonicalIntentBuilder.ReadTaskScope(command, root);
+        string credentialScope = FoldersCanonicalIntentBuilder.ReadCredentialScope(root);
 
         if (root.TryGetProperty("changes", out JsonElement changes))
         {
-            return CreateDecoratedBatchIntent(command, root, changes, taskScope!);
+            return CreateDecoratedBatchIntent(command, root, changes, taskScope!, credentialScope);
         }
 
         return FoldersCanonicalIntentBuilder.Create(
@@ -52,14 +53,16 @@ internal sealed class MutateFilesIdempotencyIntentAdapter : IDeclaredIdempotency
                 ["task_id"] = taskScope,
                 ["workspace_id"] = FoldersCanonicalIntentBuilder.ReadString(root, "workspaceId"),
             },
-            delegatedTaskScope: taskScope);
+            delegatedTaskScope: taskScope,
+            credentialScope: credentialScope);
     }
 
     private static IdempotencyCanonicalIntent CreateDecoratedBatchIntent(
         IdempotencyIntentCommand command,
         JsonElement root,
         JsonElement changes,
-        string taskScope)
+        string taskScope,
+        string credentialScope)
     {
         if (root.TryGetProperty("requestSchemaVersion", out _) || root.TryGetProperty("items", out _))
         {
@@ -102,6 +105,7 @@ internal sealed class MutateFilesIdempotencyIntentAdapter : IDeclaredIdempotency
                     ["workspace_id"] = workspaceId,
                 },
                 delegatedTaskScope: taskScope,
+                credentialScope: credentialScope,
                 canonicalGuardRoot: normalizedGuard.RootElement);
         }
 
@@ -138,6 +142,7 @@ internal sealed class MutateFilesIdempotencyIntentAdapter : IDeclaredIdempotency
                 ["workspace_id"] = workspaceId,
             },
             delegatedTaskScope: taskScope,
+            credentialScope: credentialScope,
             canonicalGuardRoot: normalizedBatchGuard.RootElement);
     }
 
