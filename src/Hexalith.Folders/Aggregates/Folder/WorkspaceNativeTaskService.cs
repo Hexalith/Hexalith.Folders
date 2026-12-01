@@ -13,6 +13,13 @@ public static class WorkspaceNativeTaskService
 
     /// <summary>Folds only owner-admitted lease events; completion preserves all body/publication evidence.</summary>
     public static FolderState Apply(FolderState state, WorkspaceNativeTaskChanged change)
+        => Apply(state, change, batch: null);
+
+    /// <summary>Folds an owner-admitted lease event, optionally recording collection mutations into a batch accumulator.</summary>
+    internal static FolderState Apply(
+        FolderState state,
+        WorkspaceNativeTaskChanged change,
+        FolderStateBatchAccumulator? batch)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(change);
@@ -28,8 +35,11 @@ public static class WorkspaceNativeTaskService
         };
         if (change.Operation == "acquire")
         {
+            bool isTaskClosed = batch is null
+                ? state.IsTaskClosed(change.WorkspaceId, change.TaskId)
+                : batch.IsTaskClosed(state, change.WorkspaceId, change.TaskId);
             if (state.WorkspaceLifecycleState != FolderWorkspaceLifecycleState.Ready || state.WorkspaceLockHolderTaskId is not null
-                || change.LockFence != checked(state.WorkspaceLockFence + 1) || state.IsTaskClosed(change.WorkspaceId, change.TaskId))
+                || change.LockFence != checked(state.WorkspaceLockFence + 1) || isTaskClosed)
                 throw new InvalidOperationException("Invalid native lease acquisition.");
             return state with
             {
@@ -61,11 +71,44 @@ public static class WorkspaceNativeTaskService
         }
         if (state.WorkspaceNativeProviderWork) throw new InvalidOperationException("Native task contains provider work.");
         if (change.Operation is not ("complete" or "release")) throw new InvalidOperationException("Unknown native decision.");
-        var closures = new Dictionary<string, FolderTaskClosure>(state.TaskClosures, StringComparer.Ordinal);
-        var released = new Dictionary<string, long>(state.NativeReleasedLeaseFences, StringComparer.Ordinal);
-        if (change.Operation == "complete") closures[FolderState.TaskBindingKey(change.WorkspaceId, change.TaskId)] = new(change.WorkspaceId,
-            change.TaskId, "native_completed", change.PublicationCommandId!, change.CorrelationId, change.OccurredAt);
-        else released[FolderState.TaskBindingKey(change.TaskId, change.LockId)] = change.LockFence;
+
+        IReadOnlyDictionary<string, FolderTaskClosure> taskClosures = state.TaskClosures;
+        IReadOnlyDictionary<string, long> releasedFences = state.NativeReleasedLeaseFences;
+        if (change.Operation == "complete")
+        {
+            string closureKey = FolderState.TaskBindingKey(change.WorkspaceId, change.TaskId);
+            FolderTaskClosure closure = new(change.WorkspaceId, change.TaskId, "native_completed",
+                change.PublicationCommandId!, change.CorrelationId, change.OccurredAt);
+            if (batch is not null)
+            {
+                batch.SetTaskClosure(state, closureKey, closure);
+            }
+            else
+            {
+                Dictionary<string, FolderTaskClosure> closures = new(state.TaskClosures, StringComparer.Ordinal)
+                {
+                    [closureKey] = closure,
+                };
+                taskClosures = System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(closures, StringComparer.Ordinal);
+            }
+        }
+        else
+        {
+            string releaseKey = FolderState.TaskBindingKey(change.TaskId, change.LockId);
+            if (batch is not null)
+            {
+                batch.SetNativeReleasedLeaseFence(state, releaseKey, change.LockFence);
+            }
+            else
+            {
+                Dictionary<string, long> released = new(state.NativeReleasedLeaseFences, StringComparer.Ordinal)
+                {
+                    [releaseKey] = change.LockFence,
+                };
+                releasedFences = System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(released, StringComparer.Ordinal);
+            }
+        }
+
         return state with
         {
             WorkspaceLifecycleState = FolderWorkspaceLifecycleState.Ready,
@@ -77,8 +120,8 @@ public static class WorkspaceNativeTaskService
             WorkspaceLockExpiresAt = null,
             WorkspaceLockRetryEligibilityBasis = null,
             WorkspaceNativeLease = false,
-            NativeReleasedLeaseFences = System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(released, StringComparer.Ordinal),
-            TaskClosures = System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(closures, StringComparer.Ordinal),
+            NativeReleasedLeaseFences = releasedFences,
+            TaskClosures = taskClosures,
             WorkspaceLifecycleUpdatedAt = change.OccurredAt
         };
     }

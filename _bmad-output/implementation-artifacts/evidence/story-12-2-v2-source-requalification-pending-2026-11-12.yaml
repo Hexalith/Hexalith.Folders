@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 58d5a63c1e9d049e9c7f8e9adceb4e61301304d4fce4bab55897803d6ef73ec9
-artifact_count: 1760
+candidate_set_sha256: 19af1e3ce4668dcee01b8b6c7907cb04ff3a1758d35688c9c4e863519ad143d9
+artifact_count: 1762
 artifacts:
   - path: ".github/workflows/ci.yml"
     kind: file
@@ -118,8 +118,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 126784
-    sha256: 333a0cfec2c9e6479dc78dbdaa036dd7d62efa6708946dbffd8156d3bb26bea2
+    bytes: 126931
+    sha256: 1a17170b28bc0f4ba700eae9b72d861bfef6f8490e6b75e267ea02072073d3be
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -2122,8 +2122,12 @@ artifacts:
     sha256: 00eafc9434c95844fffe1681b25b3ac3ddd977bb290ada9eb973b1cd97372760
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderStateApply.cs"
     kind: file
-    bytes: 38852
-    sha256: bfbd1dbc77d7248373f1c6a62cffb81f127a8e4ef8fc6027df3e15f1ac74322e
+    bytes: 43570
+    sha256: abd9e60437b1a4c98774549ea407d0efea0421027dbc1cb036d54685df4d9b61
+  - path: "src/Hexalith.Folders/Aggregates/Folder/FolderStateBatchAccumulator.cs"
+    kind: file
+    bytes: 22538
+    sha256: 957810a32eb242fbe74d0be52a9bcc4f7f9fe48fc9b9538abe02e67e63449977
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs"
     kind: file
     bytes: 11819
@@ -2410,8 +2414,8 @@ artifacts:
     sha256: 9e5dd1e559386e17c89c33ceb0e9ec53fef807ab4cf01475442c2db3bbf940ee
   - path: "src/Hexalith.Folders/Aggregates/Folder/WorkspaceNativeTaskService.cs"
     kind: file
-    bytes: 5481
-    sha256: aacc7378574a1a9cc31d3132e2e557ac0e34e2259f457d3baff6e6843bca3bca
+    bytes: 6903
+    sha256: e42e4ebfc69974bbd34b91f662cc6f48d5a2f9b593422f3996bef56e8d57845f
   - path: "src/Hexalith.Folders/Aggregates/Folder/WorkspacePathPolicyDecision.cs"
     kind: file
     bytes: 696
@@ -5422,8 +5426,8 @@ artifacts:
     sha256: eef70367cdaee990886e7252c369bf19252b49c1c842dc8243875539007f9948
   - path: "tests/Hexalith.Folders.Server.Tests/FolderEventReplayTests.cs"
     kind: file
-    bytes: 53116
-    sha256: 238b99409d676052c9bfa4a9b89d2ae6aa9c24ebcfd633d9553ebf80fecca3ac
+    bytes: 59674
+    sha256: 8c03a503e14140aab990d8eb371a20e1de241c5f42b06943bf97a97d195b77b8
   - path: "tests/Hexalith.Folders.Server.Tests/FolderFileIdentityProjectionTests.cs"
     kind: file
     bytes: 4437
@@ -5954,8 +5958,8 @@ artifacts:
     sha256: 784846db26fd61bd6616904affe981e1e5cdb2a89066d2bd7c8604fcd5103b2c
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionGateway.cs"
     kind: file
-    bytes: 4226
-    sha256: 13db4ce556a7c9a616ed0bdaaae6895e730adb9dead3283c0cbf5d602bc987e2
+    bytes: 5224
+    sha256: 540af188a0acfae084dd79933e73a3a011d39f6633268928c0be831314e8bc50
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionPermissionProvider.cs"
     kind: file
     bytes: 1782
@@ -5970,8 +5974,8 @@ artifacts:
     sha256: 25027101a0db0e8fc96eea4f1a604e6b5d2266e17d69d555f19f3a502ba8c6b1
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionTests.cs"
     kind: file
-    bytes: 111361
-    sha256: c3d08d93ce36aedbbac00dd500c29e8bc361a7d0e44d2f8d94ef7b26fe9065e3
+    bytes: 115150
+    sha256: ee699ea88b22c2390f05d3a8ac3fd34cea20006569e21a4275d0ab2230f8af07
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionValidator.cs"
     kind: file
     bytes: 783
@@ -6148,6 +6152,10 @@ artifacts:
     kind: file
     bytes: 60627
     sha256: c939d325931c71b0441c927e4f4ec34d5f5a3d854a880eb12cde711589f83aeb
+  - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderStateBatchApplyTests.cs"
+    kind: file
+    bytes: 23806
+    sha256: 8ae24c01637b1498c59c0caec4106ac056d43f92db9f616766bfafeadbfca8a1
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderStateTransitionsTests.cs"
     kind: file
     bytes: 19242

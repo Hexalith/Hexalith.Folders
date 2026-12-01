@@ -174,6 +174,70 @@ public sealed class WorkspaceContentProductionTests
         result.ContentBytes.ShouldBe(expected == WorkspaceFileContextSourceStatus.Available ? "bA==" : null);
     }
 
+    /// <summary>Verifies an authoritative context read over a large content publication history reads the stream once, rechecks head only, and folds in linear time within the 2 s deadline.</summary>
+    [Fact]
+    public async Task LargeContentHistoryRangeQueryFoldsOnceAndCompletesWithinDeadline()
+    {
+        const int retiredFiles = 200;
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync().ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+
+        // Seed 600 historical add/change/remove content publication events so the stream carries
+        // substantial ContentPublications + FileIdentities history before the live file.
+        for (int index = 0; index < retiredFiles; index++)
+        {
+            string fileId = $"hist-file-{index:D4}";
+            string path = $"docs/history/file-{index:D4}.txt";
+            PathMetadata metadata = WorkspaceContentProductionFixture.Path(path);
+            string pathDigest = WorkspacePathPolicyValidator.ComputePathMetadataDigest(metadata);
+            string targetDigest = WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", metadata);
+            for (int version = 1; version <= 3; version++)
+            {
+                string kind = version == 1 ? "add" : version == 2 ? "change" : "remove";
+                bool remove = kind == "remove";
+                string commandId = $"hist-cmd-{index:D4}-v{version}";
+                string opId = $"hist-op-{index:D4}-v{version}";
+                string? hash = remove ? null : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(commandId)));
+                string? receiptId = remove ? null : "content_" + hash;
+                string? hashRef = remove ? null : "hashref_" + hash;
+                long? byteLength = remove ? null : 32;
+                string? mediaType = remove ? null : "text/plain";
+                WorkspaceContentBinding binding = new("tenant-a", "folder-a", "workspace-a", "task-a", commandId, opId,
+                    fileId, version, version - 1, 1, receiptId, hashRef, byteLength, mediaType,
+                    "1.1.0", "policy-digest", kind, pathDigest, !remove);
+                fixture.Gateway.Events.Add(new WorkspaceFileMutationAccepted("tenant-a", "tenant-a", "folder-a", "workspace-a",
+                    FolderWorkspaceLifecycleEvent.FileMutated, opId, kind, remove ? "RemoveFile" : "PutFileInline",
+                    "content_allowed", pathDigest, hashRef, byteLength, mediaType, remove ? null : "inline_decoded",
+                    byteLength, "user-a", "correlation-a", "task-a", commandId, $"fp-{commandId}", fixture.Clock.Now)
+                {
+                    ContentBinding = binding,
+                    OwnerFileId = fileId,
+                    MutationTargetDigest = targetDigest,
+                });
+            }
+        }
+
+        _ = await fixture.PublishAsync("docs/a.txt", "live receipt").ConfigureAwait(true);
+
+        fixture.Gateway.EventPageReads = 0;
+        int headChecks = 0;
+        fixture.Gateway.ObserveHead = page =>
+        {
+            headChecks++;
+            return page;
+        };
+
+        int expectedSingleStreamPages = (fixture.Gateway.Events.Count + 99) / 100;
+        using var scope = fixture.Scope();
+        var result = await scope.ServiceProvider.GetRequiredService<IWorkspaceFileContextSource>()
+            .QueryAsync(fixture.RangeRequest(0, 4), TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        result.Status.ShouldBe(WorkspaceFileContextSourceStatus.Available);
+        result.ContentBytes.ShouldBe(Convert.ToBase64String("live"u8));
+        fixture.Gateway.EventPageReads.ShouldBe(expectedSingleStreamPages);
+        headChecks.ShouldBeGreaterThanOrEqualTo(4);
+    }
+
     [Fact]
     public async Task AChangedSourceHeadDuringClassificationReturnsSourceUnavailability()
     {

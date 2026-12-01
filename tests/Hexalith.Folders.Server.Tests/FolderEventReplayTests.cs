@@ -73,6 +73,109 @@ public sealed class FolderEventReplayTests
     }
 
     [Fact]
+    public void LargeContentPublicationHistoryFoldsOnceForActorAndProjectionWithoutQuadraticCopies()
+    {
+        const int fileCount = 1_000;
+        const int versionsPerFile = 5;
+        const int totalPublications = fileCount * versionsPerFile;
+
+        FolderCreated created = Created();
+        RepositoryBindingRequested bindingRequested = new("tenant-a", "tenant-a", "folder-a", "binding-a", "provider-a",
+            "profile-a", "policy-a", "user-a", "correlation-a", "task-a", "binding-req", "fp-binding-req", OccurredAt);
+        RepositoryBound bound = new("tenant-a", "tenant-a", "folder-a", "binding-a", "provider-a",
+            "correlation-a", "task-a", "binding-done", "fp-binding-done", OccurredAt);
+        FolderWorkspaceLifecycleEventRecorded prepared = new("tenant-a", "tenant-a", "folder-a", "workspace-a",
+            FolderWorkspaceLifecycleEvent.WorkspacePrepared, null, "prepare-1", "correlation-a", "task-a",
+            "prepared", "fp-prepared", OccurredAt);
+        WorkspaceLockAcquired locked = new("tenant-a", "tenant-a", "folder-a", "workspace-a",
+            FolderWorkspaceLifecycleEvent.WorkspaceLocked, "lock-1", "exclusive_write", 300, "task-a",
+            OccurredAt, OccurredAt, OccurredAt.AddSeconds(300), "lease_until_expiry",
+            "user-a", "correlation-a", "task-a", "lock-1", "fp-lock-1", OccurredAt)
+        { LockFence = 1 };
+
+        IFolderEvent[] bootstrap = [created, bindingRequested, bound, prepared, locked];
+        FolderStreamName stream = FolderStreamName.Create("tenant-a", "folder-a");
+        FolderState snapshot = FolderState.Empty.Apply(bootstrap, stream);
+
+        List<EventEnvelope> retained = [];
+        foreach (IFolderEvent item in bootstrap)
+        {
+            retained.Add(Envelope(item.GetType().FullName!, JsonSerializer.SerializeToUtf8Bytes(item, item.GetType()), retained.Count + 1));
+        }
+
+        for (int fileIndex = 0; fileIndex < fileCount; fileIndex++)
+        {
+            string fileId = $"file-{fileIndex:D4}";
+            string path = $"docs/dir-{fileIndex / 100:D2}/file-{fileIndex:D4}.txt";
+            PathMetadata metadata = new(path, $"file-{fileIndex:D4}.txt", "content_allowed", "NFC");
+            string pathDigest = WorkspacePathPolicyValidator.ComputePathMetadataDigest(metadata);
+            string targetDigest = WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", metadata);
+            bool removeFinal = fileIndex % 2 == 0;
+            for (int version = 1; version <= versionsPerFile; version++)
+            {
+                string kind = version == 1 ? "add" : version == versionsPerFile && removeFinal ? "remove" : "change";
+                bool remove = kind == "remove";
+                string commandId = $"pub-{fileIndex:D4}-v{version}";
+                string opId = $"op-{fileIndex:D4}-v{version}";
+                string? hashSeed = remove ? null : Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(commandId)));
+                string? receiptId = remove ? null : "content_" + hashSeed;
+                string? hashRef = remove ? null : "hashref_" + hashSeed;
+                long? byteLength = remove ? null : 64;
+                string? mediaType = remove ? null : "text/plain";
+                WorkspaceContentBinding binding = new("tenant-a", "folder-a", "workspace-a", "task-a", commandId, opId,
+                    fileId, version, version - 1, 1, receiptId, hashRef, byteLength, mediaType,
+                    "1.1.0", "policy-digest", kind, pathDigest, !remove);
+                WorkspaceFileMutationAccepted mutation = new("tenant-a", "tenant-a", "folder-a", "workspace-a",
+                    FolderWorkspaceLifecycleEvent.FileMutated, opId, kind, remove ? "RemoveFile" : "PutFileInline",
+                    "content_allowed", pathDigest, hashRef, byteLength, mediaType, remove ? null : "inline_decoded",
+                    byteLength, "user-a", "correlation-a", "task-a", commandId, $"fp-{commandId}", OccurredAt)
+                {
+                    ContentBinding = binding,
+                    OwnerFileId = fileId,
+                    MutationTargetDigest = targetDigest,
+                };
+                retained.Add(Envelope(typeof(WorkspaceFileMutationAccepted).FullName!,
+                    JsonSerializer.SerializeToUtf8Bytes(mutation), retained.Count + 1));
+            }
+        }
+
+        ProjectionRequest request = new("tenant-a", "folders", "folder-a", retained.Select(item =>
+            new ProjectionEventDto(item.Metadata.EventTypeName, item.Payload, "json", item.Metadata.SequenceNumber,
+                OccurredAt, "correlation-a")
+            { MetadataVersion = 1 }).ToArray());
+        var tail = new DomainServiceCurrentState(snapshot, retained.Skip(bootstrap.Length).ToArray(), bootstrap.Length, retained.Count);
+        FolderEventReplay replay = new(new([
+            typeof(FolderCreated),
+            typeof(RepositoryBindingRequested),
+            typeof(RepositoryBound),
+            typeof(FolderWorkspaceLifecycleEventRecorded),
+            typeof(WorkspaceLockAcquired),
+            typeof(WorkspaceFileMutationAccepted),
+        ], []));
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        FolderState actor = replay.FoldFolder(tail, "tenant-a", "folder-a");
+        FolderState projection = FolderEventReplay.FoldFolder(request);
+        long foldedBytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+
+        actor.ContentPublications.Count.ShouldBe(totalPublications);
+        projection.ContentPublications.Count.ShouldBe(totalPublications);
+        actor.FileIdentities.Count.ShouldBe(fileCount);
+        projection.FileIdentities.Count.ShouldBe(fileCount);
+        actor.ContentPublications["pub-0000-v5"].Version.ShouldBe(5);
+        actor.ContentPublications["pub-0000-v5"].ReceiptId.ShouldBeNull();
+        actor.ContentPublications["pub-0001-v5"].Version.ShouldBe(5);
+        actor.ContentPublications["pub-0001-v5"].ReceiptId.ShouldNotBeNull();
+        projection.ContentPublications.ShouldBe(actor.ContentPublications, ignoreOrder: true);
+        projection.FileIdentities.ShouldBe(actor.FileIdentities, ignoreOrder: true);
+        snapshot.ContentPublications.ShouldBeEmpty();
+        snapshot.FileIdentities.ShouldBeEmpty();
+        // Linear fold + JSON deserialization for 5,000 events twice stays well under 128 MiB;
+        // quadratic per-event FrozenDictionary copies would allocate gigabytes.
+        foldedBytes.ShouldBeLessThan(128L * 1024 * 1024);
+    }
+
+    [Fact]
     public void LargeOrganizationHistoryFoldsOnceForActorAndProjectionWithoutQuadraticCopies()
     {
         const int grants = 10_000;

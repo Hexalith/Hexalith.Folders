@@ -521,6 +521,7 @@ src/Hexalith.Folders/Aggregates/Folder/FolderResult.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderResultCode.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderState.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderStateApply.cs
+src/Hexalith.Folders/Aggregates/Folder/FolderStateBatchAccumulator.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderStreamName.cs
 src/Hexalith.Folders/Aggregates/Folder/FolderTaskClosure.cs
@@ -1518,6 +1519,7 @@ tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderLifecycleSecurityBoundaryTe
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderRepositoryBackedAggregateTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderRepositoryBackedCreationGateTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderRepositoryBindingGateTests.cs
+tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderStateBatchApplyTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderStateTransitionsTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderStreamShapeTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderWorkspaceCommitAggregateTests.cs

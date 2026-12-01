@@ -57,12 +57,39 @@ internal sealed class WorkspaceContentProductionGateway : IEventStoreGatewayClie
     public Task<StreamReadPage> ReadStreamAsync(StreamReadRequest request, CancellationToken cancellationToken = default)
     {
         long head = Events.Count + RetainedRejections.Count;
-        var events = Events.Select((e, i) => new StreamReadEvent(i + 1, e.GetType().FullName!, JsonSerializer.SerializeToUtf8Bytes(e, e.GetType()), "json", 1,
-            e.IdempotencyKey, e.CorrelationId, e.IdempotencyKey, e.OccurredAt, "user-a"))
-            .Concat(RetainedRejections)
-            .Where(e => e.SequenceNumber > request.FromSequence && e.SequenceNumber <= (request.ToSequence ?? head)).Take(request.PageSize).ToArray();
+        long effectiveTo = request.ToSequence ?? head;
+        List<StreamReadEvent> selected = [];
+        if (effectiveTo > request.FromSequence)
+        {
+            int startIndex = (int)Math.Min(request.FromSequence, Events.Count);
+            int endIndex = (int)Math.Min(effectiveTo, Events.Count);
+            for (int index = startIndex; index < endIndex && selected.Count < request.PageSize; index++)
+            {
+                IFolderEvent item = Events[index];
+                selected.Add(new StreamReadEvent(index + 1, item.GetType().FullName!,
+                    JsonSerializer.SerializeToUtf8Bytes(item, item.GetType()), "json", 1,
+                    item.IdempotencyKey, item.CorrelationId, item.IdempotencyKey, item.OccurredAt, "user-a"));
+            }
+
+            foreach (StreamReadEvent rejection in RetainedRejections)
+            {
+                if (selected.Count >= request.PageSize)
+                {
+                    break;
+                }
+
+                if (rejection.SequenceNumber > request.FromSequence && rejection.SequenceNumber <= effectiveTo)
+                {
+                    selected.Add(rejection);
+                }
+            }
+        }
+
+        StreamReadEvent[] events = selected.ToArray();
+        long? lastSequence = events.Length == 0 ? null : events[^1].SequenceNumber;
+        bool isTruncated = lastSequence is not null && lastSequence.Value < effectiveTo && lastSequence.Value < head;
         var page = new StreamReadPage(request.Tenant, request.Domain, request.AggregateId, events,
-            new(request.FromSequence, request.ToSequence, events.LastOrDefault()?.SequenceNumber, head, events.Length, false, null));
+            new(request.FromSequence, request.ToSequence, lastSequence, head, events.Length, isTruncated, null));
         if (request.ToSequence != 0) EventPageReads++;
         else if (ObserveHead is { } observe) page = observe(page);
         return Task.FromResult(page);

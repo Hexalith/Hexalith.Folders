@@ -13,32 +13,52 @@ public static class FolderStateApply
         ArgumentNullException.ThrowIfNull(folderEvent);
         ArgumentNullException.ThrowIfNull(expectedStreamName);
 
-        FolderState next = ApplyTransition(state, folderEvent, expectedStreamName);
+        FolderState next = ApplyTransition(state, folderEvent, expectedStreamName, batch: null);
         return WithFingerprints(next, RecordIdempotency(null, state.IdempotencyFingerprints, folderEvent));
     }
 
     internal static FolderState ApplyBatch(FolderState state, IEnumerable<IFolderEvent> events, FolderStreamName expectedStreamName,
         Action<FolderState, FolderState>? observe = null)
     {
+        ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(expectedStreamName);
 
         IReadOnlyDictionary<string, string> initialFingerprints = state.IdempotencyFingerprints;
-        Dictionary<string, string>? fingerprints = null;
+        if (observe is not null)
+        {
+            Dictionary<string, string>? fingerprints = null;
+            foreach (IFolderEvent folderEvent in events)
+            {
+                ArgumentNullException.ThrowIfNull(folderEvent);
+                // Observers inspect per-transition collection snapshots and references, so keep
+                // transition collections materialized while still batching idempotency fingerprints.
+                FolderState next = ApplyTransition(state, folderEvent, expectedStreamName, batch: null);
+                observe(state, next);
+                state = next;
+                fingerprints = RecordIdempotency(fingerprints, initialFingerprints, folderEvent);
+            }
+
+            return WithFingerprints(state, fingerprints);
+        }
+
+        FolderStateBatchAccumulator batch = new();
         foreach (IFolderEvent folderEvent in events)
         {
             ArgumentNullException.ThrowIfNull(folderEvent);
             // Value equality cannot distinguish a repeated delivery from a second invalid retained transition.
-            FolderState next = ApplyTransition(state, folderEvent, expectedStreamName);
-            observe?.Invoke(state, next);
-            state = next;
-            fingerprints = RecordIdempotency(fingerprints, initialFingerprints, folderEvent);
+            state = ApplyTransition(state, folderEvent, expectedStreamName, batch);
+            batch.RecordIdempotency(initialFingerprints, folderEvent);
         }
 
-        return WithFingerprints(state, fingerprints);
+        return batch.Finish(state);
     }
 
-    private static FolderState ApplyTransition(FolderState state, IFolderEvent folderEvent, FolderStreamName expectedStreamName)
+    private static FolderState ApplyTransition(
+        FolderState state,
+        IFolderEvent folderEvent,
+        FolderStreamName expectedStreamName,
+        FolderStateBatchAccumulator? batch)
     {
         FolderStreamName actual = FolderStreamName.Create(folderEvent.ManagedTenantId, folderEvent.FolderId);
         if (!string.Equals(actual.Value, expectedStreamName.Value, StringComparison.Ordinal))
@@ -65,7 +85,7 @@ public static class FolderStateApply
 
         return folderEvent switch
         {
-            WorkspaceNativeTaskChanged native => WorkspaceNativeTaskService.Apply(state, native),
+            WorkspaceNativeTaskChanged native => WorkspaceNativeTaskService.Apply(state, native, batch),
             FolderCreated created => state with
             {
                 IsCreated = true,
@@ -122,16 +142,8 @@ public static class FolderStateApply
                 WorkspaceCommitReconciliationReference = null,
                 WorkspaceCommitReconciliationRequired = false,
             },
-            FolderAccessGranted granted => state with
-            {
-                AccessOverrides = RecordGrant(state.AccessOverrides, granted),
-                AccessSequence = AdvanceWatermark(state.AccessSequence, granted.AccessSequence),
-            },
-            FolderAccessRevoked revoked => state with
-            {
-                AccessOverrides = RecordRevoke(state.AccessOverrides, revoked),
-                AccessSequence = AdvanceWatermark(state.AccessSequence, revoked.AccessSequence),
-            },
+            FolderAccessGranted granted => ApplyFolderAccessGranted(state, granted, batch),
+            FolderAccessRevoked revoked => ApplyFolderAccessRevoked(state, revoked, batch),
             FolderArchived archived => state with
             {
                 LifecycleState = FolderLifecycleState.Archived,
@@ -164,16 +176,12 @@ public static class FolderStateApply
             RepositoryBindingFailed failed => ApplyRepositoryBindingFailed(state, failed),
             ProviderOutcomeUnknown unknown => ApplyProviderOutcomeUnknown(state, unknown),
             WorkspacePreparationRequested requested => ApplyWorkspacePreparationRequested(state, requested),
-            FolderWorkspaceLifecycleEventRecorded recorded => ApplyWorkspaceLifecycleEvent(state, recorded),
+            FolderWorkspaceLifecycleEventRecorded recorded => ApplyWorkspaceLifecycleEvent(state, recorded, batch),
             WorkspaceLockAcquired acquired => ApplyWorkspaceLockAcquired(state, acquired),
-            WorkspaceLockReleased released => ApplyWorkspaceLockReleased(state, released),
-            WorkspaceContentErasureAuthorized erased => state with
-            {
-                ContentErasureGrants = new Dictionary<string, long>(state.ContentErasureGrants, StringComparer.Ordinal)
-                { [erased.ReceiptId] = erased.SourceGeneration }.ToFrozenDictionary(StringComparer.Ordinal),
-            },
-            WorkspaceFileMutationAccepted accepted => ApplyWorkspaceFileMutationAccepted(state, accepted),
-            WorkspaceCommitSucceeded succeeded => ApplyWorkspaceCommitSucceeded(state, succeeded),
+            WorkspaceLockReleased released => ApplyWorkspaceLockReleased(state, released, batch),
+            WorkspaceContentErasureAuthorized erased => ApplyWorkspaceContentErasureAuthorized(state, erased, batch),
+            WorkspaceFileMutationAccepted accepted => ApplyWorkspaceFileMutationAccepted(state, accepted, batch),
+            WorkspaceCommitSucceeded succeeded => ApplyWorkspaceCommitSucceeded(state, succeeded, batch),
             WorkspaceCommitFailed failed => ApplyWorkspaceCommitFailed(state, failed),
             WorkspaceCommitOutcomeUnknown unknown => ApplyWorkspaceCommitOutcomeUnknown(state, unknown),
             // Unknown event types fail loudly. Silently no-op'ing would let a future event
@@ -354,7 +362,8 @@ public static class FolderStateApply
 
     private static FolderState ApplyWorkspaceLifecycleEvent(
         FolderState state,
-        FolderWorkspaceLifecycleEventRecorded recorded)
+        FolderWorkspaceLifecycleEventRecorded recorded,
+        FolderStateBatchAccumulator? batch)
     {
         FolderWorkspaceTransitionResult transition = FolderStateTransitions.Transition(
             state.WorkspaceLifecycleState,
@@ -377,7 +386,7 @@ public static class FolderStateApply
                 WorkspaceCommitReconciliationRequired = false,
                 WorkspaceCommitFailureCategory = null
             },
-                recorded.WorkspaceId, recorded.TaskId, "committed", recorded.OperationId, recorded.CorrelationId, recorded.OccurredAt)
+                recorded.WorkspaceId, recorded.TaskId, "committed", recorded.OperationId, recorded.CorrelationId, recorded.OccurredAt, batch)
             : next;
     }
 
@@ -405,7 +414,10 @@ public static class FolderStateApply
         };
     }
 
-    private static FolderState ApplyWorkspaceLockReleased(FolderState state, WorkspaceLockReleased released)
+    private static FolderState ApplyWorkspaceLockReleased(
+        FolderState state,
+        WorkspaceLockReleased released,
+        FolderStateBatchAccumulator? batch)
     {
         FolderWorkspaceTransitionResult transition = FolderStateTransitions.Transition(
             state.WorkspaceLifecycleState,
@@ -429,11 +441,32 @@ public static class FolderStateApply
 
         return state.WorkspaceLifecycleState == FolderWorkspaceLifecycleState.Locked
             ? CloseTask(next, released.WorkspaceId, released.HolderTaskId, "ready", released.LockId,
-                released.CorrelationId, released.OccurredAt)
+                released.CorrelationId, released.OccurredAt, batch)
             : next;
     }
 
-    private static FolderState ApplyWorkspaceFileMutationAccepted(FolderState state, WorkspaceFileMutationAccepted accepted)
+    private static FolderState ApplyWorkspaceContentErasureAuthorized(
+        FolderState state,
+        WorkspaceContentErasureAuthorized erased,
+        FolderStateBatchAccumulator? batch)
+    {
+        if (batch is not null)
+        {
+            batch.RecordContentErasureGrant(state, erased.ReceiptId, erased.SourceGeneration);
+            return state;
+        }
+
+        return state with
+        {
+            ContentErasureGrants = new Dictionary<string, long>(state.ContentErasureGrants, StringComparer.Ordinal)
+            { [erased.ReceiptId] = erased.SourceGeneration }.ToFrozenDictionary(StringComparer.Ordinal),
+        };
+    }
+
+    private static FolderState ApplyWorkspaceFileMutationAccepted(
+        FolderState state,
+        WorkspaceFileMutationAccepted accepted,
+        FolderStateBatchAccumulator? batch)
     {
         FolderWorkspaceTransitionResult transition = FolderStateTransitions.Transition(
             state.WorkspaceLifecycleState,
@@ -441,6 +474,16 @@ public static class FolderStateApply
         if (!transition.IsAccepted)
         {
             throw new InvalidOperationException("Invalid retained folder workspace transition.");
+        }
+
+        if (batch is not null)
+        {
+            RecordContentPublication(state, accepted, batch);
+            batch.ApplyFileIdentity(state, accepted);
+            return WithWorkspaceTransition(state, accepted, transition, accepted.WorkspaceId, accepted.OperationId) with
+            {
+                WorkspaceNativeProviderWork = state.WorkspaceNativeProviderWork || state.WorkspaceNativeLease && accepted.ContentBinding?.AcceptedSdkKey is null,
+            };
         }
 
         return WithWorkspaceTransition(state, accepted, transition, accepted.WorkspaceId, accepted.OperationId) with
@@ -451,10 +494,50 @@ public static class FolderStateApply
         };
     }
 
+    private static void RecordContentPublication(
+        FolderState state,
+        WorkspaceFileMutationAccepted accepted,
+        FolderStateBatchAccumulator batch)
+    {
+        if (accepted.ContentBinding is not { } binding)
+        {
+            return;
+        }
+
+        ValidateContentBindingFields(state, accepted, binding,
+            hasErasureGrant: binding.ReceiptId is not null && batch.HasContentErasureGrant(state, binding.ReceiptId),
+            hasDuplicateKey: batch.ContainsContentPublication(state, accepted.IdempotencyKey));
+        long previous = batch.GetMaxContentVersion(state, binding.FileId);
+        if (binding.Version != previous + 1)
+        {
+            throw new InvalidOperationException("Invalid workspace content version.");
+        }
+
+        batch.RecordContentPublication(state, accepted.IdempotencyKey, binding);
+    }
+
     private static IReadOnlyDictionary<string, WorkspaceContentBinding> RecordContentPublication(
         FolderState state, WorkspaceFileMutationAccepted accepted)
     {
         if (accepted.ContentBinding is not { } binding) return state.ContentPublications;
+        ValidateContentBindingFields(state, accepted, binding,
+            hasErasureGrant: binding.ReceiptId is not null && state.ContentErasureGrants.ContainsKey(binding.ReceiptId),
+            hasDuplicateKey: state.ContentPublications.ContainsKey(accepted.IdempotencyKey));
+        long previous = state.ContentPublications.Values.Where(item => item.FileId == binding.FileId)
+            .Select(item => item.Version).DefaultIfEmpty(0).Max();
+        if (binding.Version != previous + 1) throw new InvalidOperationException("Invalid workspace content version.");
+        var next = new Dictionary<string, WorkspaceContentBinding>(state.ContentPublications, StringComparer.Ordinal)
+        { [accepted.IdempotencyKey] = binding };
+        return next.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    private static void ValidateContentBindingFields(
+        FolderState state,
+        WorkspaceFileMutationAccepted accepted,
+        WorkspaceContentBinding binding,
+        bool hasErasureGrant,
+        bool hasDuplicateKey)
+    {
         if (binding.ManagedTenantId != accepted.ManagedTenantId || binding.FolderId != accepted.FolderId
             || binding.WorkspaceId != accepted.WorkspaceId || binding.TaskId != accepted.TaskId
             || (binding.CommandId != accepted.IdempotencyKey && accepted.IdempotencyKey != WorkspaceContentBinding.BatchItemKey(binding.CommandId, binding.OperationId))
@@ -466,18 +549,17 @@ public static class FolderStateApply
             || binding.MediaType != accepted.MediaType || binding.PolicyVersion != "1.1.0"
             || string.IsNullOrWhiteSpace(binding.PolicyDigest)
             || (binding.FileOperationKind == "remove") != (binding.ReceiptId is null)
-            || binding.ReceiptId is not null && state.ContentErasureGrants.ContainsKey(binding.ReceiptId)
-            || state.ContentPublications.ContainsKey(accepted.IdempotencyKey))
+            || hasErasureGrant
+            || hasDuplicateKey)
+        {
             throw new InvalidOperationException("Invalid authoritative workspace content binding.");
-        long previous = state.ContentPublications.Values.Where(item => item.FileId == binding.FileId)
-            .Select(item => item.Version).DefaultIfEmpty(0).Max();
-        if (binding.Version != previous + 1) throw new InvalidOperationException("Invalid workspace content version.");
-        var next = new Dictionary<string, WorkspaceContentBinding>(state.ContentPublications, StringComparer.Ordinal)
-        { [accepted.IdempotencyKey] = binding };
-        return next.ToFrozenDictionary(StringComparer.Ordinal);
+        }
     }
 
-    private static FolderState ApplyWorkspaceCommitSucceeded(FolderState state, WorkspaceCommitSucceeded succeeded)
+    private static FolderState ApplyWorkspaceCommitSucceeded(
+        FolderState state,
+        WorkspaceCommitSucceeded succeeded,
+        FolderStateBatchAccumulator? batch)
     {
         FolderWorkspaceTransitionResult transition = FolderStateTransitions.Transition(
             state.WorkspaceLifecycleState,
@@ -487,12 +569,22 @@ public static class FolderStateApply
             throw new InvalidOperationException("Invalid retained folder workspace transition.");
         }
 
-        FolderState next = WithWorkspaceTransition(state, succeeded, transition, succeeded.WorkspaceId, succeeded.OperationId) with
+        IReadOnlyDictionary<string, string> committedReferences = state.CommittedContentReferences;
+        if (batch is not null)
         {
-            CommittedContentReferences = state.ContentPublications.Values
+            batch.SnapshotCommittedContentReferences(state);
+        }
+        else
+        {
+            committedReferences = state.ContentPublications.Values
                 .Where(binding => binding.ReceiptId is not null && state.FileIdentities.TryGetValue(binding.FileId, out var file) && file.Active)
                 .GroupBy(binding => binding.FileId, StringComparer.Ordinal)
-                .ToFrozenDictionary(group => group.Key, group => group.MaxBy(binding => binding.Version)!.ReceiptId!, StringComparer.Ordinal),
+                .ToFrozenDictionary(group => group.Key, group => group.MaxBy(binding => binding.Version)!.ReceiptId!, StringComparer.Ordinal);
+        }
+
+        FolderState next = WithWorkspaceTransition(state, succeeded, transition, succeeded.WorkspaceId, succeeded.OperationId) with
+        {
+            CommittedContentReferences = committedReferences,
             WorkspaceCommitOperationId = succeeded.OperationId,
             WorkspaceCommitReference = succeeded.CommitReference,
             WorkspaceCommitFailureCategory = null,
@@ -506,15 +598,23 @@ public static class FolderStateApply
         };
 
         return CloseTask(next, succeeded.WorkspaceId, succeeded.TaskId, "committed", succeeded.OperationId,
-            succeeded.CorrelationId, succeeded.OccurredAt);
+            succeeded.CorrelationId, succeeded.OccurredAt, batch);
     }
 
     private static FolderState CloseTask(FolderState state, string workspaceId, string taskId,
-        string terminalState, string operationId, string correlationId, DateTimeOffset occurredAt)
+        string terminalState, string operationId, string correlationId, DateTimeOffset occurredAt,
+        FolderStateBatchAccumulator? batch)
     {
+        string key = FolderState.TaskBindingKey(workspaceId, taskId);
+        FolderTaskClosure closure = new(workspaceId, taskId, terminalState, operationId, correlationId, occurredAt);
+        if (batch is not null)
+        {
+            batch.TryAddTaskClosure(state, key, closure);
+            return state;
+        }
+
         Dictionary<string, FolderTaskClosure> closures = new(state.TaskClosures, StringComparer.Ordinal);
-        closures.TryAdd(FolderState.TaskBindingKey(workspaceId, taskId),
-            new(workspaceId, taskId, terminalState, operationId, correlationId, occurredAt));
+        closures.TryAdd(key, closure);
         return state with { TaskClosures = closures.ToFrozenDictionary(StringComparer.Ordinal) };
     }
 
@@ -632,10 +732,13 @@ public static class FolderStateApply
             _ => null,
         };
 
-    private static IReadOnlyDictionary<FolderAccessEntryKey, FolderAccessOverride> RecordGrant(
-        IReadOnlyDictionary<FolderAccessEntryKey, FolderAccessOverride> current,
-        FolderAccessGranted granted)
+    private static FolderState ApplyFolderAccessGranted(
+        FolderState state,
+        FolderAccessGranted granted,
+        FolderStateBatchAccumulator? batch)
     {
+        IReadOnlyDictionary<FolderAccessEntryKey, FolderAccessOverride> current =
+            batch is null ? state.AccessOverrides : batch.CurrentAccessOverrides(state);
         FolderAccessEntryKey key = new(
             granted.ManagedTenantId,
             granted.FolderId,
@@ -646,20 +749,14 @@ public static class FolderStateApply
         // Replace the override only if the new event is at least as recent as the recorded
         // sequence. Stale or out-of-order events keep the existing override intact rather
         // than letting a smaller sequence regress per-override metadata.
-        if (current.TryGetValue(key, out FolderAccessOverride? existing)
-            && granted.AccessSequence < existing.AccessSequence)
+        IReadOnlyDictionary<FolderAccessEntryKey, FolderAccessOverride> nextOverrides = state.AccessOverrides;
+        if (!(current.TryGetValue(key, out FolderAccessOverride? existing)
+            && granted.AccessSequence < existing.AccessSequence))
         {
-            return current;
-        }
-
-        // Preserve prior revocation history across a grant→revoke→grant cycle so C7
-        // freshness checks can still see that this tuple was revoked at a known sequence.
-        IReadOnlyList<FolderAccessRevocationRecord> history = existing?.RevocationHistory ?? [];
-
-        return ReplaceOverride(
-            current,
-            key,
-            new FolderAccessOverride(
+            // Preserve prior revocation history across a grant→revoke→grant cycle so C7
+            // freshness checks can still see that this tuple was revoked at a known sequence.
+            IReadOnlyList<FolderAccessRevocationRecord> history = existing?.RevocationHistory ?? [];
+            FolderAccessOverride replacement = new(
                 key,
                 IsGranted: true,
                 granted.AccessSequence,
@@ -669,13 +766,31 @@ public static class FolderStateApply
                 granted.CorrelationId,
                 granted.TaskId,
                 granted.IdempotencyKey,
-                history));
+                history);
+            if (batch is not null)
+            {
+                batch.SetAccessOverride(state, key, replacement);
+            }
+            else
+            {
+                nextOverrides = ReplaceOverride(current, key, replacement);
+            }
+        }
+
+        return state with
+        {
+            AccessOverrides = nextOverrides,
+            AccessSequence = AdvanceWatermark(state.AccessSequence, granted.AccessSequence),
+        };
     }
 
-    private static IReadOnlyDictionary<FolderAccessEntryKey, FolderAccessOverride> RecordRevoke(
-        IReadOnlyDictionary<FolderAccessEntryKey, FolderAccessOverride> current,
-        FolderAccessRevoked revoked)
+    private static FolderState ApplyFolderAccessRevoked(
+        FolderState state,
+        FolderAccessRevoked revoked,
+        FolderStateBatchAccumulator? batch)
     {
+        IReadOnlyDictionary<FolderAccessEntryKey, FolderAccessOverride> current =
+            batch is null ? state.AccessOverrides : batch.CurrentAccessOverrides(state);
         FolderAccessEntryKey key = new(
             revoked.ManagedTenantId,
             revoked.FolderId,
@@ -683,28 +798,23 @@ public static class FolderStateApply
             revoked.PrincipalId,
             revoked.Action);
 
-        if (current.TryGetValue(key, out FolderAccessOverride? existing)
-            && revoked.AccessSequence < existing.AccessSequence)
+        IReadOnlyDictionary<FolderAccessEntryKey, FolderAccessOverride> nextOverrides = state.AccessOverrides;
+        if (!(current.TryGetValue(key, out FolderAccessOverride? existing)
+            && revoked.AccessSequence < existing.AccessSequence))
         {
-            return current;
-        }
+            FolderAccessRevocationRecord record = new(
+                revoked.AccessSequence,
+                revoked.OccurredAt,
+                revoked.ActorPrincipalId,
+                revoked.CorrelationId,
+                revoked.TaskId,
+                revoked.IdempotencyKey);
 
-        FolderAccessRevocationRecord record = new(
-            revoked.AccessSequence,
-            revoked.OccurredAt,
-            revoked.ActorPrincipalId,
-            revoked.CorrelationId,
-            revoked.TaskId,
-            revoked.IdempotencyKey);
+            IReadOnlyList<FolderAccessRevocationRecord> history = existing is null
+                ? [record]
+                : [.. existing.RevocationHistory, record];
 
-        IReadOnlyList<FolderAccessRevocationRecord> history = existing is null
-            ? [record]
-            : [.. existing.RevocationHistory, record];
-
-        return ReplaceOverride(
-            current,
-            key,
-            new FolderAccessOverride(
+            FolderAccessOverride replacement = new(
                 key,
                 IsGranted: false,
                 revoked.AccessSequence,
@@ -714,7 +824,22 @@ public static class FolderStateApply
                 revoked.CorrelationId,
                 revoked.TaskId,
                 revoked.IdempotencyKey,
-                history));
+                history);
+            if (batch is not null)
+            {
+                batch.SetAccessOverride(state, key, replacement);
+            }
+            else
+            {
+                nextOverrides = ReplaceOverride(current, key, replacement);
+            }
+        }
+
+        return state with
+        {
+            AccessOverrides = nextOverrides,
+            AccessSequence = AdvanceWatermark(state.AccessSequence, revoked.AccessSequence),
+        };
     }
 
     // ACL overrides are part of the transition state. The next event can read what this event wrote.
