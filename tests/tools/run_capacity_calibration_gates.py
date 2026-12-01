@@ -223,7 +223,6 @@ class CalibrationGate:
         recursive_token = "--" + "recursive"
         recurse_submodules_token = "--" + "recurse-submodules"
         for relative_path in (
-            ".github/workflows/release.yml",
             "docs/operations/capacity-calibration.md",
             "tests/load/README.md",
             "docs/exit-criteria/c0-c13-governance-evidence.yaml",

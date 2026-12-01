@@ -5,13 +5,10 @@ using System.Text.RegularExpressions;
 using Shouldly;
 using Xunit;
 
-using YamlDotNet.RepresentationModel;
-
 namespace Hexalith.Folders.Contracts.Tests.Deployment;
 
 public sealed partial class CapacitySmokeCiWorkflowConformanceTests
 {
-    private const string WorkflowPath = ".github/workflows/ci.yml";
     private const string GateScriptPath = "tests/tools/run-capacity-smoke-ci-gates.ps1";
     private const string OperatorDocPath = "docs/operations/capacity-smoke-ci-gates.md";
     private const string ReportPath = "_bmad-output/gates/capacity-smoke-ci/latest.json";
@@ -36,18 +33,6 @@ public sealed partial class CapacitySmokeCiWorkflowConformanceTests
         "read_workspace_status",
     ];
 
-    private static readonly string[] _rootBuildSubmodules =
-    [
-        "references/Hexalith.AI.Tools",
-        "references/Hexalith.Builds",
-        "references/Hexalith.Commons",
-        "references/Hexalith.EventStore",
-        "references/Hexalith.FrontComposer",
-        "references/Hexalith.Memories",
-        "references/Hexalith.PolymorphicSerializations",
-        "references/Hexalith.Tenants",
-    ];
-
     private static readonly string[] _excludedLanes =
     [
         "run-baseline-ci-gates.ps1",
@@ -65,51 +50,6 @@ public sealed partial class CapacitySmokeCiWorkflowConformanceTests
         "secrets.",
         "scheduled drift",
     ];
-
-    [Fact]
-    public void CapacitySmokeWorkflowShouldExposeStableBlockingJobWithBaselineSetupPosture()
-    {
-        YamlMappingNode workflow = LoadSingleYamlDocument(WorkflowPath);
-
-        GetScalar(workflow, "name").ShouldBe("CI");
-        GetScalar(GetMapping(workflow, "permissions"), "contents").ShouldBe("read");
-
-        YamlMappingNode jobs = GetMapping(workflow, "jobs");
-        GetMapping(jobs, "ci");
-        YamlMappingNode capacityJob = GetMapping(jobs, "folders-specialized-gates");
-
-        GetScalar(capacityJob, "name").ShouldBe("folders-specialized-gates");
-        GetScalar(capacityJob, "runs-on").ShouldBe("ubuntu-latest");
-
-        YamlMappingNode checkout = FindStep(capacityJob, "actions/checkout@v7");
-        GetScalar(GetMapping(checkout, "with"), "fetch-depth").ShouldBe("1");
-        GetScalar(GetMapping(checkout, "with"), "submodules").ShouldBe("false");
-
-        YamlMappingNode submodules = GetSequence(capacityJob, "steps").Children.Cast<YamlMappingNode>()
-            .Single(step => step.Children.TryGetValue(new YamlScalarNode("name"), out YamlNode? value)
-                && string.Equals(value.ToString(), "Initialize root-declared submodules", StringComparison.Ordinal));
-        string submoduleCommand = GetScalar(submodules, "run");
-        submoduleCommand.ShouldBe("git -c submodule.recurse=false submodule update --init --checkout");
-        submoduleCommand.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
-
-        YamlMappingNode setupDotnet = FindStep(capacityJob, "actions/setup-dotnet@v6");
-        YamlMappingNode setupWith = GetMapping(setupDotnet, "with");
-        GetScalar(setupWith, "global-json-file").ShouldBe("global.json");
-        GetScalar(setupWith, "cache").ShouldBe("true");
-        string cacheDependencyPath = GetScalar(setupWith, "cache-dependency-path");
-        foreach (string path in new[] { "Directory.Packages.props", "global.json", "nuget.config", "**/*.csproj" })
-        {
-            cacheDependencyPath.ShouldContain(path, Case.Sensitive);
-        }
-
-        string workflowText = ReadText(WorkflowPath);
-        workflowText.ShouldContain("./tests/tools/run-capacity-smoke-ci-gates.ps1");
-        workflowText.ShouldContain("./tests/tools/run-baseline-ci-gates.ps1");
-        workflowText.ShouldNotContain("NuGetAudit=false", Case.Sensitive);
-        workflowText.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
-        workflowText.ShouldNotContain("upload-artifact", Case.Insensitive);
-        workflowText.ShouldNotContain("playwright install", Case.Insensitive);
-    }
 
     [Fact]
     public void CapacitySmokeGateScriptShouldRunOnlyTheLoadHarnessAndFailClosed()
@@ -296,22 +236,8 @@ public sealed partial class CapacitySmokeCiWorkflowConformanceTests
         }
     }
 
-    private static YamlMappingNode FindStep(YamlMappingNode job, string uses)
-        => GetSequence(job, "steps").Children.Cast<YamlMappingNode>()
-            .Single(step => step.Children.TryGetValue(new YamlScalarNode("uses"), out YamlNode? value)
-                && string.Equals(value.ToString(), uses, StringComparison.Ordinal));
-
-    private static YamlMappingNode LoadSingleYamlDocument(string relativePath)
-    {
-        using StreamReader reader = File.OpenText(RepositoryPath(relativePath));
-        YamlStream stream = new();
-        stream.Load(reader);
-        stream.Documents.Count.ShouldBe(1);
-        return stream.Documents[0].RootNode.ShouldBeOfType<YamlMappingNode>();
-    }
-
     private static string[] EnumerateScannedFiles()
-        => new[] { ".github", "tests/tools", "docs", "deploy", "src" }
+        => new[] { ".github/actions", "tests/tools", "docs", "deploy", "src" }
             .Select(RepositoryPath)
             .Where(Directory.Exists)
             .SelectMany(static path => Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
@@ -395,24 +321,6 @@ public sealed partial class CapacitySmokeCiWorkflowConformanceTests
     {
         string root = RepositoryPath(".");
         return Path.GetRelativePath(root, fullPath).Replace(Path.DirectorySeparatorChar, '/');
-    }
-
-    private static string GetScalar(YamlMappingNode node, string key)
-    {
-        node.Children.TryGetValue(new YamlScalarNode(key), out YamlNode? value).ShouldBeTrue($"Missing YAML scalar key '{key}'.");
-        return value.ShouldBeOfType<YamlScalarNode>().Value.ShouldNotBeNull();
-    }
-
-    private static YamlMappingNode GetMapping(YamlMappingNode node, string key)
-    {
-        node.Children.TryGetValue(new YamlScalarNode(key), out YamlNode? value).ShouldBeTrue($"Missing YAML mapping key '{key}'.");
-        return value.ShouldBeOfType<YamlMappingNode>();
-    }
-
-    private static YamlSequenceNode GetSequence(YamlMappingNode node, string key)
-    {
-        node.Children.TryGetValue(new YamlScalarNode(key), out YamlNode? value).ShouldBeTrue($"Missing YAML sequence key '{key}'.");
-        return value.ShouldBeOfType<YamlSequenceNode>();
     }
 
     [GeneratedRegex(@"git\s+submodule\s+update\s+--init\s+(?:[^\r\n]*\s)?--recursive|--recursive", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

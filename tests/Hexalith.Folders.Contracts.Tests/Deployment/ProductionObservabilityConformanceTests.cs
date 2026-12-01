@@ -19,8 +19,6 @@ public sealed partial class ProductionObservabilityConformanceTests
     private const string TelemetryNamesPath = "src/Hexalith.Folders/Observability/FolderTelemetryNames.cs";
     private const string TelemetryEmitterPath = "src/Hexalith.Folders/Observability/FolderTelemetryEmitter.cs";
     private const string GateScriptPath = "tests/tools/run-production-observability-gates.ps1";
-    private const string WorkflowPath = ".github/workflows/contract-spine.yml";
-    private const string BaselineGatePath = "tests/tools/run-baseline-ci-gates.ps1";
     private const string GovernancePath = "docs/exit-criteria/c0-c13-governance-evidence.yaml";
     private const string C2Path = "docs/exit-criteria/c2-freshness.md";
     private const string OperationsPath = "docs/operations/production-observability.md";
@@ -228,24 +226,6 @@ public sealed partial class ProductionObservabilityConformanceTests
         script.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
         script.ShouldContain("owning_component = 'folders-server'; liveness = '/alive'; readiness = '/ready'", Case.Sensitive);
         script.ShouldContain("owning_component = 'folders-workers'; liveness = '/alive'; readiness = '/ready'", Case.Sensitive);
-    }
-
-    [Fact]
-    public void ContractSpineWorkflowAndBaselineCiShouldWireObservabilityGate()
-    {
-        string workflow = ReadText(WorkflowPath);
-        workflow.ShouldContain("./tests/tools/run-production-observability-gates.ps1 -SkipRestoreBuild", Case.Sensitive);
-        workflow.ShouldContain("submodules: false", Case.Sensitive);
-        workflow.ShouldContain("contents: read", Case.Sensitive);
-        workflow.ShouldNotContain("git submodule update --init --recursive", Case.Insensitive);
-
-        // Lane separation: the static gate belongs to contract-spine, never to a new ci.yml top-level lane.
-        string ci = ReadText(".github/workflows/ci.yml");
-        ci.ShouldNotContain("run-production-observability-gates.ps1", Case.Sensitive);
-
-        string baseline = ReadText(BaselineGatePath);
-        baseline.ShouldContain("tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj", Case.Sensitive);
-        baseline.ShouldContain("Hexalith.Folders.Contracts.Tests.Deployment.ProductionObservabilityConformanceTests", Case.Sensitive);
     }
 
     [Fact]

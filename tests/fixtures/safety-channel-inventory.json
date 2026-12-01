@@ -10,7 +10,7 @@
     "src/Hexalith.Folders.Client/Generated",
     "tests/fixtures/parity-contract.yaml",
     "docs/contract",
-    ".github/workflows/contract-spine.yml",
+    ".github/actions/after-unit-tests/action.yml",
     "tests/tools/run-contract-spine-gates.ps1",
     "tests/tools/run-safety-invariant-gates.ps1",
     "tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.cs",
@@ -140,7 +140,7 @@
       "channel": "ci-logs",
       "owning_story": "1-14-wire-contract-spine-drift-and-generated-client-ci-gates",
       "artifact_sources": [
-        ".github/workflows/contract-spine.yml",
+        ".github/actions/after-unit-tests/action.yml",
         "tests/tools/run-safety-invariant-gates.ps1"
       ],
       "prerequisite_status": "covered",

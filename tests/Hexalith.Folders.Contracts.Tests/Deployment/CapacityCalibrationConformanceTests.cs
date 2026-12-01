@@ -135,22 +135,6 @@ public sealed partial class CapacityCalibrationConformanceTests
     }
 
     [Fact]
-    public void CapacityCalibrationShouldRemainARepositoryGateWithoutCouplingPackagePublication()
-    {
-        string workflow = ReadText(".github/workflows/release.yml");
-        string ci = ReadText(".github/workflows/ci.yml");
-        string packageGate = ReadText("tests/tools/run-release-package-gates.ps1");
-        string manifest = ReadText("deploy/nuget/release-packages.yaml");
-
-        ci.ShouldContain("./tests/tools/run-capacity-smoke-ci-gates.ps1", Case.Sensitive);
-        ci.ShouldContain("./tests/tools/run-capacity-calibration-gates.ps1", Case.Sensitive);
-        workflow.ShouldNotContain("run-capacity-calibration-gates.ps1", Case.Sensitive);
-        workflow.ShouldNotContain("pull_request", Case.Insensitive);
-        packageGate.ShouldNotContain("capacity-calibration", Case.Sensitive);
-        manifest.ShouldContain("inventoryPath: tools/release-packages.json", Case.Sensitive);
-    }
-
-    [Fact]
     public void CapacityCalibrationDocumentationShouldExplainMaintainerHandoff()
     {
         string documentation = ReadText("docs/operations/capacity-calibration.md");

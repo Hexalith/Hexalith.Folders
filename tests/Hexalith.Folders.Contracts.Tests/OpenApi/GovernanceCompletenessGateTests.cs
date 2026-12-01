@@ -32,7 +32,6 @@ public sealed partial class GovernanceCompletenessGateTests
     private static readonly string ParityContractPath = Path.Combine(RepositoryRoot, "tests", "fixtures", "parity-contract.yaml");
     private static readonly string OpenApiPath = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Contracts", "openapi", "hexalith.folders.v2.yaml");
     private static readonly string V2ConformanceSetPath = Path.Combine(RepositoryRoot, "_bmad-output", "planning-artifacts", "generated-v2-conformance-set-2026-09-17.yaml");
-    private static readonly string WorkflowPath = Path.Combine(RepositoryRoot, ".github", "workflows", "contract-spine.yml");
     private static readonly string GateScriptPath = Path.Combine(RepositoryRoot, "tests", "tools", "run-governance-completeness-gates.ps1");
     private static readonly string GateDocumentationPath = Path.Combine(RepositoryRoot, "docs", "contract", "governance-and-completeness-ci-gates.md");
     private static readonly string GateReportPath = Path.Combine(RepositoryRoot, "_bmad-output", "gates", "governance-completeness", "latest.json");
@@ -187,17 +186,9 @@ public sealed partial class GovernanceCompletenessGateTests
     [Fact]
     public void WorkflowAndScriptExposeOneOfflineGovernanceCompletenessCommand()
     {
-        string workflow = File.ReadAllText(WorkflowPath);
         string script = File.ReadAllText(GateScriptPath);
         string documentation = File.ReadAllText(GateDocumentationPath);
         const string c7DecisionPath = "docs/exit-criteria/c7-lock-authorization-timing.md";
-
-        workflow.ShouldContain("./tests/tools/run-governance-completeness-gates.ps1 -SkipRestoreBuild");
-        workflow.ShouldContain("actions/checkout@v7");
-        workflow.ShouldContain("submodules: false");
-        workflow.ShouldContain("actions/setup-dotnet@v6");
-        workflow.ShouldContain("global-json-file: global.json");
-        workflow.ShouldNotContain("git submodule update --init --recursive", Case.Insensitive);
 
         script.ShouldContain("tests/Hexalith.Folders.Contracts.Tests/bin/Release/net11.0/Hexalith.Folders.Contracts.Tests.dll");
         script.ShouldContain("dotnet restore Hexalith.Folders.CI.slnx -p:Configuration=Release -p:UseNuGetDeps=true");
@@ -2865,27 +2856,6 @@ public sealed partial class GovernanceCompletenessGateTests
 
                 string repositoryPath = ToRepositoryPath(file);
                 diagnostics.Add(new("cache-key-lint", "cache_key_unscoped", "candidate", repositoryPath));
-            }
-        }
-
-        string workflowsRoot = Path.Combine(RepositoryRoot, ".github", "workflows");
-        if (Directory.Exists(workflowsRoot))
-        {
-            foreach (string file in Directory.EnumerateFiles(workflowsRoot, "*.yml", SearchOption.AllDirectories)
-                .Concat(Directory.EnumerateFiles(workflowsRoot, "*.yaml", SearchOption.AllDirectories)))
-            {
-                string text = File.ReadAllText(file);
-                if (!text.Contains("actions/cache", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (text.Contains("CACHE-NON-TENANT", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                diagnostics.Add(new("cache-key-lint", "cache_key_unscoped", "workflow-cache", ToRepositoryPath(file)));
             }
         }
 

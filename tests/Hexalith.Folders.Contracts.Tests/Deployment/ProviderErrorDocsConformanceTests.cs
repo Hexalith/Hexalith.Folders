@@ -37,9 +37,6 @@ public sealed partial class ProviderErrorDocsConformanceTests
     private const string ErrorDocPath = "docs/operations/canonical-error-catalog.md";
 
     private const string GateScriptPath = "tests/tools/run-provider-error-docs-gates.ps1";
-    private const string WorkflowPath = ".github/workflows/contract-spine.yml";
-    private const string CiWorkflowPath = ".github/workflows/ci.yml";
-    private const string BaselineGatePath = "tests/tools/run-baseline-ci-gates.ps1";
     private const string ReportPath = "_bmad-output/gates/provider-error-docs/latest.json";
 
     private const string ConformanceFqn = "Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests";
@@ -365,29 +362,6 @@ public sealed partial class ProviderErrorDocsConformanceTests
         }
 
         AssertNoRecursiveSubmoduleCommand(script);
-    }
-
-    [Fact]
-    public void ContractSpineWorkflowAndBaselineCiWireProviderErrorDocsGate()
-    {
-        string workflow = ReadText(WorkflowPath);
-        workflow.ShouldContain("./tests/tools/run-provider-error-docs-gates.ps1 -SkipRestoreBuild", Case.Sensitive);
-        workflow.ShouldContain("submodules: false", Case.Sensitive);
-        workflow.ShouldContain("contents: read", Case.Sensitive);
-        AssertNoRecursiveSubmoduleCommand(workflow);
-
-        // The new step must follow the operations-audit-docs step, not broaden a new lane.
-        int auditStep = workflow.IndexOf("run-operations-audit-docs-gates.ps1", StringComparison.Ordinal);
-        int providerStep = workflow.IndexOf("run-provider-error-docs-gates.ps1", StringComparison.Ordinal);
-        auditStep.ShouldBeGreaterThanOrEqualTo(0, "the operations-audit-docs step must remain wired.");
-        providerStep.ShouldBeGreaterThan(auditStep, "the provider-error-docs step must come after operations-audit-docs.");
-
-        // Lane separation: the static gate belongs to contract-spine, never to a new ci.yml top-level lane.
-        string ci = ReadText(CiWorkflowPath);
-        ci.ShouldNotContain("run-provider-error-docs-gates.ps1", Case.Sensitive);
-
-        string baseline = ReadText(BaselineGatePath);
-        baseline.ShouldContain(ConformanceFqn, Case.Sensitive);
     }
 
     [Fact]

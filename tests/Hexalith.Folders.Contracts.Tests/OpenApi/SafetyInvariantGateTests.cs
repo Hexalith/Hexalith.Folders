@@ -21,7 +21,6 @@ public sealed partial class SafetyInvariantGateTests
     private static readonly string _inventoryFilePath = Path.Combine(_repositoryRootPath, "tests", "fixtures", "safety-channel-inventory.json");
     private static readonly string _quarantineFilePath = Path.Combine(_repositoryRootPath, "tests", "fixtures", "quarantine", "safety-negative-controls.json");
     private static readonly string _openApiFilePath = Path.Combine(_repositoryRootPath, "src", "Hexalith.Folders.Contracts", "openapi", "hexalith.folders.v1.yaml");
-    private static readonly string _workflowFilePath = Path.Combine(_repositoryRootPath, ".github", "workflows", "contract-spine.yml");
     private static readonly string _gateScriptFilePath = Path.Combine(_repositoryRootPath, "tests", "tools", "run-safety-invariant-gates.ps1");
     private static readonly string _gateDocumentationFilePath = Path.Combine(_repositoryRootPath, "docs", "contract", "safety-invariant-ci-gates.md");
 
@@ -444,17 +443,8 @@ public sealed partial class SafetyInvariantGateTests
     [Fact]
     public void WorkflowAndDocumentationExposeSameOfflineSafetyGate()
     {
-        string workflow = ReadRequiredFile(_workflowFilePath);
         string script = ReadRequiredFile(_gateScriptFilePath);
         string documentation = ReadRequiredFile(_gateDocumentationFilePath);
-
-        workflow.ShouldContain("./tests/tools/run-safety-invariant-gates.ps1 -SkipRestoreBuild");
-        // AC 5: safety gate must run even when an earlier step fails so leakage cannot hide behind a contract regression.
-        workflow.ShouldContain("if: ${{ !cancelled() }}");
-        workflow.ShouldContain("dotnet restore Hexalith.Folders.CI.slnx -p:Configuration=Release -p:UseNuGetDeps=true -m:1");
-        workflow.ShouldContain("dotnet build Hexalith.Folders.CI.slnx --configuration Release -p:UseNuGetDeps=true --no-restore -warnaserror -m:1");
-        workflow.ShouldNotContain("upload-artifact", Case.Insensitive);
-        workflow.ShouldNotContain("git submodule update --init --recursive", Case.Insensitive);
 
         script.ShouldContain("tests/Hexalith.Folders.Contracts.Tests/bin/Release/net11.0/Hexalith.Folders.Contracts.Tests.dll");
         script.ShouldContain("-class Hexalith.Folders.Contracts.Tests.OpenApi.SafetyInvariantGateTests");

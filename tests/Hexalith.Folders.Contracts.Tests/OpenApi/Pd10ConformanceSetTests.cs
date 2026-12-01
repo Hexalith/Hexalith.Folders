@@ -94,7 +94,7 @@ public sealed class Pd10ConformanceSetTests
 
         entries.Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal)
             .SetEquals(ListedCandidatePaths()).ShouldBeTrue();
-        entries.Select(entry => entry.Path).ShouldNotContain(".github/workflows/release.yml");
+        entries.Select(entry => entry.Path).ShouldNotContain(path => path.StartsWith(".github/workflows/", StringComparison.Ordinal));
         entries.Select(entry => entry.Path).ShouldNotContain("Directory.Packages.props");
         entries.Select(entry => entry.Path).ShouldNotContain(path => path.StartsWith("references/", StringComparison.Ordinal));
     }

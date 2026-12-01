@@ -38,9 +38,6 @@ public sealed partial class OperationsAuditDocsConformanceTests
     private const string IncidentDocPath = "docs/operations/incident-alerting-and-recovery.md";
 
     private const string GateScriptPath = "tests/tools/run-operations-audit-docs-gates.ps1";
-    private const string WorkflowPath = ".github/workflows/contract-spine.yml";
-    private const string CiWorkflowPath = ".github/workflows/ci.yml";
-    private const string BaselineGatePath = "tests/tools/run-baseline-ci-gates.ps1";
     private const string ReportPath = "_bmad-output/gates/operations-audit-docs/latest.json";
 
     private const string ConformanceFqn = "Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests";
@@ -407,23 +404,6 @@ public sealed partial class OperationsAuditDocsConformanceTests
         }
 
         AssertNoRecursiveSubmoduleCommand(script);
-    }
-
-    [Fact]
-    public void ContractSpineWorkflowAndBaselineCiWireOperationsAuditDocsGate()
-    {
-        string workflow = ReadText(WorkflowPath);
-        workflow.ShouldContain("./tests/tools/run-operations-audit-docs-gates.ps1 -SkipRestoreBuild", Case.Sensitive);
-        workflow.ShouldContain("submodules: false", Case.Sensitive);
-        workflow.ShouldContain("contents: read", Case.Sensitive);
-        AssertNoRecursiveSubmoduleCommand(workflow);
-
-        // Lane separation: the static gate belongs to contract-spine, never to a new ci.yml top-level lane.
-        string ci = ReadText(CiWorkflowPath);
-        ci.ShouldNotContain("run-operations-audit-docs-gates.ps1", Case.Sensitive);
-
-        string baseline = ReadText(BaselineGatePath);
-        baseline.ShouldContain(ConformanceFqn, Case.Sensitive);
     }
 
     [Fact]

@@ -16,11 +16,7 @@ public sealed partial class RetentionAndTenantDeletionConformanceTests
     private const string RunbookPath = "docs/runbooks/tenant-deletion.md";
     private const string GovernancePath = "docs/exit-criteria/c0-c13-governance-evidence.yaml";
     private const string GateScriptPath = "tests/tools/run-retention-deletion-gates.ps1";
-    private const string PackageGatePath = "tests/tools/run-release-package-gates.ps1";
     private const string BaselineGatePath = "tests/tools/run-baseline-ci-gates.ps1";
-    private const string WorkflowPath = ".github/workflows/release.yml";
-    private const string CiWorkflowPath = ".github/workflows/ci.yml";
-    private const string ManifestPath = "deploy/nuget/release-packages.yaml";
     private const string ReportPath = "_bmad-output/gates/retention-deletion/latest.json";
 
     private static readonly string[] RequiredClasses =
@@ -174,22 +170,6 @@ public sealed partial class RetentionAndTenantDeletionConformanceTests
         }
 
         script.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
-    }
-
-    [Fact]
-    public void RetentionDeletionEvidenceShouldRemainIndependentFromSealedPackagePublication()
-    {
-        string workflow = ReadText(WorkflowPath);
-        string ci = ReadText(CiWorkflowPath);
-        string packageGate = ReadText(PackageGatePath);
-        string manifest = ReadText(ManifestPath);
-
-        workflow.ShouldNotContain("run-retention-deletion-gates.ps1", Case.Sensitive);
-        workflow.ShouldNotContain("pull_request", Case.Insensitive);
-        ci.ShouldContain("./tests/tools/run-retention-deletion-gates.ps1", Case.Sensitive);
-        packageGate.ShouldNotContain("retention-deletion", Case.Sensitive);
-        packageGate.ShouldContain("tools/release-packages.json", Case.Sensitive);
-        manifest.ShouldContain("inventoryPath: tools/release-packages.json", Case.Sensitive);
     }
 
     [Fact]

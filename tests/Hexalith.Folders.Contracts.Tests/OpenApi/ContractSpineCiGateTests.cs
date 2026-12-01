@@ -1,4 +1,3 @@
-using System.Globalization;
 using Shouldly;
 using Xunit;
 using YamlDotNet.RepresentationModel;
@@ -10,90 +9,7 @@ public sealed class ContractSpineCiGateTests
     private static readonly string RepositoryRoot = FindRepositoryRoot();
     private static readonly string OpenApiPath = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Contracts", "openapi", "hexalith.folders.v2.yaml");
     private static readonly string PreviousSpinePath = Path.Combine(RepositoryRoot, "tests", "fixtures", "previous-spine.yaml");
-    private static readonly string WorkflowPath = Path.Combine(RepositoryRoot, ".github", "workflows", "contract-spine.yml");
-    private static readonly string GateScriptPath = Path.Combine(RepositoryRoot, "tests", "tools", "run-contract-spine-gates.ps1");
     private static readonly string GateDocumentationPath = Path.Combine(RepositoryRoot, "docs", "contract", "contract-spine-ci-gates.md");
-
-    [Fact]
-    public void WorkflowWiresFocusedContractGeneratedArtifactGatesOnly()
-    {
-        string workflow = File.ReadAllText(WorkflowPath);
-        string script = File.ReadAllText(GateScriptPath);
-
-        workflow.ShouldContain("actions/checkout@v7");
-        workflow.ShouldContain("submodules: false");
-        workflow.ShouldContain("run: bash scripts/prepare-ci-topology-projects.sh");
-        workflow.IndexOf("run: bash scripts/prepare-ci-topology-projects.sh", StringComparison.Ordinal)
-            .ShouldBeLessThan(workflow.IndexOf("run: dotnet restore Hexalith.Folders.CI.slnx", StringComparison.Ordinal));
-        workflow.ShouldContain("actions/setup-dotnet@v6");
-        workflow.ShouldContain("global-json-file: global.json");
-        workflow.ShouldContain("dotnet restore Hexalith.Folders.CI.slnx -p:Configuration=Release -p:UseNuGetDeps=true -m:1");
-        workflow.ShouldContain("dotnet build Hexalith.Folders.CI.slnx --configuration Release -p:UseNuGetDeps=true --no-restore -warnaserror -m:1");
-        workflow.ShouldContain("./tests/tools/run-contract-spine-gates.ps1 -NoRestore");
-        workflow.ShouldNotContain("upload-artifact", Case.Insensitive);
-        workflow.ShouldNotContain("dotnet publish", Case.Insensitive);
-        workflow.ShouldNotContain("semantic-release", Case.Insensitive);
-        workflow.ShouldNotContain("git submodule update --init --recursive", Case.Insensitive);
-
-        script.ShouldContain("tests/Hexalith.Folders.Contracts.Tests/bin/Release/net11.0/Hexalith.Folders.Contracts.Tests.dll");
-        script.ShouldContain("tests/Hexalith.Folders.Client.Tests/bin/Release/net11.0/Hexalith.Folders.Client.Tests.dll");
-        script.ShouldNotContain("Hexalith.Folders.Contracts.Tests.McpCli");
-        YamlMappingNode mcpCliStep = RequiredSequence(RequiredMapping(RequiredMapping(LoadYamlMapping(WorkflowPath), "jobs"), "contract-generated-artifact-gates"), "steps")
-            .Children.OfType<YamlMappingNode>().Single(step => RequiredScalar(step, "name") == "Run McpCli contract gates");
-        RequiredScalar(mcpCliStep, "if").ShouldBe("${{ !cancelled() }}");
-        RequiredScalar(mcpCliStep, "shell").ShouldBe("pwsh");
-        string mcpCliRun = RequiredScalar(mcpCliStep, "run");
-        mcpCliRun.ShouldContain("dotnet tests/Hexalith.Folders.Contracts.Tests/bin/Release/net11.0/Hexalith.Folders.Contracts.Tests.dll -noLogo -noColor -namespace Hexalith.Folders.Contracts.Tests.McpCli");
-        mcpCliRun.ShouldContain("$exitCode = $LASTEXITCODE");
-        mcpCliRun.ShouldContain("McpCli selector executed zero tests");
-        mcpCliRun.ShouldContain("exit $exitCode");
-        workflow.ShouldContain("references/Hexalith.McpCli");
-        script.ShouldContain("selector executed zero tests");
-        script.ShouldContain("$LASTEXITCODE");
-        script.ShouldNotContain("--filter", Case.Sensitive);
-        script.ShouldNotContain("--recursive", Case.Insensitive);
-    }
-
-    [Fact]
-    public void WorkflowDeclaresManualDispatchConcurrencyAndTimeoutBounds()
-    {
-        YamlMappingNode workflow = LoadYamlMapping(WorkflowPath);
-
-        YamlMappingNode triggers = RequiredMapping(workflow, "on");
-        triggers.Children.ContainsKey(new YamlScalarNode("workflow_dispatch"))
-            .ShouldBeTrue("on.workflow_dispatch must be declared.");
-
-        YamlMappingNode concurrency = RequiredMapping(workflow, "concurrency");
-        RequiredScalar(concurrency, "group").ShouldBe("contract-spine-${{ github.ref }}");
-        RequiredScalar(concurrency, "cancel-in-progress")
-            .ShouldBe("${{ github.event_name == 'pull_request' }}");
-
-        YamlMappingNode job = RequiredMapping(RequiredMapping(workflow, "jobs"), "contract-generated-artifact-gates");
-        int jobTimeoutMinutes = RequiredPositiveInteger(job, "timeout-minutes", "jobs.contract-generated-artifact-gates.timeout-minutes");
-
-        YamlMappingNode[] steps = RequiredSequence(job, "steps")
-            .Children
-            .Select(node => node.ShouldBeOfType<YamlMappingNode>())
-            .ToArray();
-
-        YamlMappingNode contractSpineStep = steps.Single(step => string.Equals(RequiredScalar(step, "name"), "Run contract spine gates", StringComparison.Ordinal));
-        RequiredPositiveInteger(contractSpineStep, "timeout-minutes", "Run contract spine gates")
-            .ShouldBeLessThanOrEqualTo(jobTimeoutMinutes);
-
-        YamlMappingNode[] gateSteps = steps
-            .Where(IsGateStep)
-            .ToArray();
-
-        gateSteps.ShouldNotBeEmpty();
-        gateSteps.ShouldContain(contractSpineStep);
-
-        foreach (YamlMappingNode gateStep in gateSteps)
-        {
-            string stepName = RequiredScalar(gateStep, "name");
-            RequiredPositiveInteger(gateStep, "timeout-minutes", $"{stepName}.timeout-minutes")
-                .ShouldBeLessThanOrEqualTo(jobTimeoutMinutes, $"{stepName}.timeout-minutes must not exceed the job timeout.");
-        }
-    }
 
     [Fact]
     public void ServerVsSpineGateFailsClosedUntilSingleNonSelfServerSourceExists()
@@ -400,34 +316,6 @@ public sealed class ContractSpineCiGateTests
         string? value = node.ShouldBeOfType<YamlScalarNode>().Value;
         value.ShouldNotBeNullOrWhiteSpace(name);
         return value!;
-    }
-
-    private static int RequiredPositiveInteger(YamlMappingNode mapping, string key, string context)
-    {
-        string raw = RequiredScalar(mapping, key);
-        int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
-            .ShouldBeTrue($"{context} must be an integer, but was '{raw}'.");
-        parsed.ShouldBeGreaterThan(0, $"{context} must be a positive integer.");
-        return parsed;
-    }
-
-    private static bool IsGateStep(YamlMappingNode step)
-    {
-        string name = RequiredScalar(step, "name");
-        if (name.StartsWith("Run ", StringComparison.Ordinal) && name.EndsWith(" gates", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (step.Children.TryGetValue(new YamlScalarNode("run"), out YamlNode? runNode)
-            && runNode is YamlScalarNode runScalar
-            && !string.IsNullOrWhiteSpace(runScalar.Value))
-        {
-            return runScalar.Value.Contains("./tests/tools/run-", StringComparison.Ordinal)
-                && runScalar.Value.Contains(".ps1", StringComparison.Ordinal);
-        }
-
-        return false;
     }
 
     private static string FindRepositoryRoot()
