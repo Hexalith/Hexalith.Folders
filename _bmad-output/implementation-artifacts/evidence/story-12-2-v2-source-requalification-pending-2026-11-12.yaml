@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 32007d9f35c7161bd6f95e9c2feb1b145289d8065a39982fbcb69c065517bd06
-artifact_count: 1763
+candidate_set_sha256: 3ddf62d3fee2386a4339bf05656071c28d21f3fd64844ac06ecbe18fb665ab2d
+artifact_count: 1764
 artifacts:
   - path: ".github/workflows/ci.yml"
     kind: file
@@ -118,8 +118,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 126999
-    sha256: 1a111f83b7dac6ece43aa0fba8c0480c87bcbab858375ccb2b551163a911792b
+    bytes: 127082
+    sha256: 11c0646a37e2492113110108eb2a319c5e651cf99fd5d4c7639ab9833a13569e
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -402,16 +402,16 @@ artifacts:
     sha256: be58e82b7eb106d5524720e8a683ebf2cba9f985010a2ff843ed751e79b8ed54
   - path: "src/Hexalith.Folders.Contracts/Aggregates/Organization/OrganizationAclAction.cs"
     kind: file
-    bytes: 994
-    sha256: 1953870e5b41f7cad6564502dc3836eb385821cd5434ed560f9305fc21ab9b04
+    bytes: 3367
+    sha256: 00d228080a040232ac67749cd1516c19d7936837bb68e9dac62c19f07d934a72
   - path: "src/Hexalith.Folders.Contracts/Aggregates/Organization/OrganizationAclCommandValidationResult.cs"
     kind: file
     bytes: 963
     sha256: cf1a5ead704c31519afa610c59d6887e3d2f3dc518389095b619eb822dbdfbc7
   - path: "src/Hexalith.Folders.Contracts/Aggregates/Organization/OrganizationAclCommandValidator.cs"
     kind: file
-    bytes: 4941
-    sha256: b6a2b685162c4dffc34afb46668efda25045f15146fc368f1774350e9e0c008c
+    bytes: 5199
+    sha256: b20c5c88c0d8e6699ce5f37313cd95236d0a1df30fa09cb827cf536a74722503
   - path: "src/Hexalith.Folders.Contracts/Aggregates/Organization/OrganizationAclEntryKey.cs"
     kind: file
     bytes: 941
@@ -6252,10 +6252,14 @@ artifacts:
     kind: file
     bytes: 5879
     sha256: 74ba1d13c3046d3e656af56f2faf977950f15c3a0b6fa5829098111877ef40d9
+  - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclActionTests.cs"
+    kind: file
+    bytes: 4399
+    sha256: 1e6a370f16fd6335c85358c41f913e90734be631704e0135f11854d93dbcfc4c
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclCommandValidationTests.cs"
     kind: file
-    bytes: 4661
-    sha256: e5adedd93a78e0699c17f0740b0654dbb62181317286db935939788487cf6908
+    bytes: 6311
+    sha256: 0e46a1944d8a015cc3d8e4ef0612f8ad10799ac79862950da9322faba04fad0d
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclEffectivePermissionTests.cs"
     kind: file
     bytes: 2638

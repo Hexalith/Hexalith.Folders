@@ -1544,6 +1544,7 @@ tests/Hexalith.Folders.Tests/Aggregates/Folder/WorkspaceFileMutationLeaseClock.c
 tests/Hexalith.Folders.Tests/Aggregates/Folder/WorkspacePathPolicyValidatorTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/AclCommandFactory.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/InMemoryOrganizationProviderBindingRepositoryTests.cs
+tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclActionTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclCommandValidationTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclEffectivePermissionTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclIdempotencyTests.cs

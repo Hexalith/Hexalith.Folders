@@ -34,6 +34,7 @@ public sealed class OrganizationAclCommandValidationTests
     [InlineData("Read_File_Content")]
     [InlineData("read-file-content")]
     [InlineData("delete_repository")]
+    [InlineData("unknown_action_v2")]
     public void GrantShouldRejectUnsupportedOrNonCanonicalActions(string action)
     {
         GrantOrganizationAclPrincipal command = AclCommandFactory.Grant(action: action);
@@ -42,6 +43,40 @@ public sealed class OrganizationAclCommandValidationTests
 
         result.Code.ShouldBe(OrganizationAclResultCode.UnsupportedAction);
         result.Events.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Verifies actions carrying invisible Unicode format characters or ASCII control characters surface as
+    /// <see cref="OrganizationAclResultCode.MalformedEvidence"/> and are redacted from the rejection payload.
+    /// </summary>
+    /// <param name="action">The malformed action token.</param>
+    [Theory]
+    [InlineData("create_folder\u200B")]
+    [InlineData("\u200Bcreate_folder")]
+    [InlineData("\uFEFFcreate_folder")]
+    [InlineData("create_folder\uFEFF")]
+    [InlineData("create_folder\u200C")]
+    [InlineData("create_folder\u200D")]
+    [InlineData("create_folder\u0000")]
+    [InlineData("create_folder\u0001")]
+    [InlineData("create_folder\n")]
+    [InlineData("create_folder\r\n")]
+    [InlineData("create_folder\t")]
+    [InlineData("create_folder\u007F")]
+    public void GrantShouldRejectActionsWithControlOrInvisibleFormatCharactersAsMalformedEvidence(string action)
+    {
+        GrantOrganizationAclPrincipal command = AclCommandFactory.Grant(action: action);
+
+        OrganizationAclCommandValidationResult validation = OrganizationAclCommandValidator.Validate(command);
+        OrganizationAclResult result = OrganizationAggregate.Handle(OrganizationState.Empty, command);
+
+        validation.Code.ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+        validation.IsAccepted.ShouldBeFalse();
+        result.Code.ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+        result.Events.ShouldBeEmpty();
+        result.Action.ShouldBeNull();
+        result.FailingOperation.ShouldBeNull();
+        result.FailingOperationIndex.ShouldBe(0);
     }
 
     [Theory]

@@ -45,6 +45,11 @@ public static class OrganizationAclCommandValidator
                 return OrganizationAclCommandValidationResult.Rejected(OrganizationAclResultCode.MalformedEvidence, operation);
             }
 
+            if (OrganizationAclAction.ContainsDisallowedControlOrFormatCharacters(operation.Action))
+            {
+                return OrganizationAclCommandValidationResult.Rejected(OrganizationAclResultCode.MalformedEvidence, operation);
+            }
+
             if (!OrganizationAclAction.IsSupported(operation.Action))
             {
                 return OrganizationAclCommandValidationResult.Rejected(OrganizationAclResultCode.UnsupportedAction, operation);
