@@ -74,7 +74,11 @@ public sealed record FolderListProjection
                         ArchiveTaskId: null,
                         ArchiveIdempotencyKey: null,
                         ArchivedAt: null,
-                        envelope.Sequence);
+                        envelope.Sequence)
+                    {
+                        ParentFolderId = created.ParentFolderId,
+                        MetadataClass = created.MetadataClass,
+                    };
                     break;
 
                 case FolderArchived archived:
@@ -103,8 +107,10 @@ public sealed record FolderListProjection
                     break;
 
                 case RepositoryBindingRequested requested:
-                    folders[key] = RequireCurrent(folders, key, envelope) with
+                    FolderListItem currentForBinding = RequireCurrent(folders, key, envelope);
+                    folders[key] = currentForBinding with
                     {
+                        MetadataClass = requested.MetadataClass ?? currentForBinding.MetadataClass,
                         RepositoryBindingState = FolderRepositoryBindingState.BindingRequested,
                         RepositoryBindingId = requested.RepositoryBindingId,
                         ProviderBindingRef = requested.ProviderBindingRef,

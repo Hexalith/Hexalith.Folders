@@ -1601,6 +1601,7 @@ tests/Hexalith.Folders.Tests/Helpers/ProviderTargetFingerprintCompatibilityTests
 tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj
 tests/Hexalith.Folders.Tests/Observability/FolderAuditObservationTests.cs
 tests/Hexalith.Folders.Tests/Projections/FolderList/FolderArchiveProjectionReplayTests.cs
+tests/Hexalith.Folders.Tests/Projections/FolderList/FolderListMetadataProjectionTests.cs
 tests/Hexalith.Folders.Tests/Projections/FolderList/FolderRepositoryBindingProjectionReplayTests.cs
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/CancelingOperationalClock.cs
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/CancelingOperationalEvents.cs

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using Hexalith.Folders.Aggregates.Folder;
 
 namespace Hexalith.Folders.Projections.FolderList;
@@ -26,4 +28,13 @@ public sealed record FolderListItem(
     string? ArchiveTaskId,
     string? ArchiveIdempotencyKey,
     DateTimeOffset? ArchivedAt,
-    long Sequence);
+    long Sequence)
+{
+    /// <summary>Gets the optional parent folder identifier supplied at folder creation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ParentFolderId { get; init; }
+
+    /// <summary>Gets the optional folder metadata sensitivity classification projected from folder creation or repository binding.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MetadataClass { get; init; }
+}

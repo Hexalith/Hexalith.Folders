@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: f887a0f1a76ab137202cdee26f3a628cfb8986200fb1c0866f36a0dcb66a2bb7
-artifact_count: 1774
+candidate_set_sha256: 9b38cd3b322ad6f15a23a264edf1ec36cbc859c9156ea0b5584e58a565c39fca
+artifact_count: 1775
 artifacts:
   - path: ".github/workflows/ci.yml"
     kind: file
@@ -118,8 +118,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 127886
-    sha256: eec1128420ed2c770d3dd57f090541c997725a160b74176030763a5d1f5757ca
+    bytes: 127975
+    sha256: a27f640515f32e76606a2aa06a30330dde3fcd70c2e56307a1bc276f28df678f
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -2950,12 +2950,12 @@ artifacts:
     sha256: 6dd2f1a36ac08f6600ccd49f4caab84cb71a282e2dfb73d40677b160885add57
   - path: "src/Hexalith.Folders/Projections/FolderList/FolderListItem.cs"
     kind: file
-    bytes: 960
-    sha256: c2efb3c4d19ab2e685a56ac8f4a644cd53286e0f18616f4e9a543396bfe012af
+    bytes: 1473
+    sha256: 2145eb527b588e1d23267f88001294bdb00ca59953a7725f50531a1cfc057b7c
   - path: "src/Hexalith.Folders/Projections/FolderList/FolderListProjection.cs"
     kind: file
-    bytes: 12755
-    sha256: 56e72fbd8fa94472d61a6ec90c44f7c642824b1047a77fef9931ea332d735aa0
+    bytes: 13101
+    sha256: 9ff3ba4049521e0ec47a919ef3c1f580e4dccd0cba179e53b8d3b1475c970f3c
   - path: "src/Hexalith.Folders/Projections/FolderList/FolderProjectionEnvelope.cs"
     kind: file
     bytes: 214
@@ -6480,6 +6480,10 @@ artifacts:
     kind: file
     bytes: 3156
     sha256: 1acbd914eaafaa913474c22a5289f569d45e85e870608bc79ddf32081cf30adb
+  - path: "tests/Hexalith.Folders.Tests/Projections/FolderList/FolderListMetadataProjectionTests.cs"
+    kind: file
+    bytes: 15921
+    sha256: c24e2cd59f8c936eeeec9e2f6871f136f6e636300cfbc72e8b620e5b2fea9e6f
   - path: "tests/Hexalith.Folders.Tests/Projections/FolderList/FolderRepositoryBindingProjectionReplayTests.cs"
     kind: file
     bytes: 12709
