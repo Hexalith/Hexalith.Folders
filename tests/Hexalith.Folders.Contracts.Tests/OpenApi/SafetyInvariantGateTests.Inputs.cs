@@ -19,21 +19,29 @@ public sealed partial class SafetyInvariantGateTests
     {
         try
         {
-            using FileStream stream = File.OpenRead(path);
-            long inputLength = stream.Length;
-            if (inputLength > MaxInputBytes)
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using MemoryStream buffer = new();
+            byte[] chunk = new byte[81920];
+            int totalBytes = 0;
+            while (true)
             {
-                throw InputDiagnostic();
+                int remaining = (MaxInputBytes + 1) - totalBytes;
+                int bytesRead = stream.Read(chunk.AsSpan(0, Math.Min(chunk.Length, remaining)));
+                if (bytesRead == 0)
+                {
+                    break;
+                }
+
+                totalBytes += bytesRead;
+                if (totalBytes > MaxInputBytes)
+                {
+                    throw InputDiagnostic();
+                }
+
+                buffer.Write(chunk, 0, bytesRead);
             }
 
-            byte[] bytes = new byte[(int)inputLength];
-            stream.ReadExactly(bytes);
-            if (stream.ReadByte() != -1)
-            {
-                throw InputDiagnostic();
-            }
-
-            return DecodeSafetyText(bytes);
+            return DecodeSafetyText(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
         }
         catch (IOException)
         {

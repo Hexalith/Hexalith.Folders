@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 61c6b802cdcd20a0739885622cfcb30136b863777ac1cd9f2e400110ce7d0327
+candidate_set_sha256: b0a54ad667079de845c6d534e4d3605adae24610b7b5b7cde635c96e4df27e7c
 artifact_count: 1755
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -5118,16 +5118,16 @@ artifacts:
     sha256: fe58289c9006a3b5c5fffbaf5ae2c715756cd119c73e095b069c0310a0be24a4
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.InputTests.cs"
     kind: file
-    bytes: 14216
-    sha256: b7289a8e65a9ae8c23ad138995696885fcc9e12cbeaf01554c4be312aa1e307e
+    bytes: 15593
+    sha256: b54a677e9c069c87702c345137ce7d2ef065803918d1fa0b9e6394fbdc6ce3af
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.Inputs.cs"
     kind: file
-    bytes: 7415
-    sha256: 83373c16ee70a7adbb9f34377d9fd8419b071cd1de6974601326af165e23176c
+    bytes: 7816
+    sha256: 40f9513c80dd48d37391861874ef722f86f28cd1a077b54d9bf4b8409b662f6a
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.RunnerTests.cs"
     kind: file
     bytes: 5314
-    sha256: 43e507f26a4b716fcae7774516251f72784997a7d2a5051c51235bc554811d50
+    sha256: a059f23455e893e2001b029dac6a0fea2ff9bbee13d7fe700b2c766ec2a373c8
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.YamlTests.cs"
     kind: file
     bytes: 1682

@@ -171,6 +171,53 @@ public sealed partial class SafetyInvariantGateTests
     }
 
     [Fact]
+    public void FileInputEnforcesExactMaxInputBytesBoundary()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            byte[] exactBytes = new byte[MaxInputBytes];
+            Array.Fill(exactBytes, (byte)'a');
+            File.WriteAllBytes(path, exactBytes);
+
+            string decoded = ReadRequiredFile(path);
+            decoded.Length.ShouldBe(MaxInputBytes);
+
+            byte[] oversizedBytes = new byte[MaxInputBytes + 1];
+            Array.Fill(oversizedBytes, (byte)'a');
+            File.WriteAllBytes(path, oversizedBytes);
+
+            AssertSafetyInputRejected(() => ReadRequiredFile(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void FileInputReadsFileHeldOpenByConcurrentReadWriteHandle()
+    {
+        string path = Path.GetTempFileName();
+        const string expected = "concurrent-safety-content: caf\u00e9";
+        try
+        {
+            using (FileStream writer = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite))
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes(expected);
+                writer.Write(bytes);
+                writer.Flush();
+
+                ReadRequiredFile(path).ShouldBe(expected);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void MetadataDiagnosticsRejectAbsolutePathsIncludingTheCheckout()
     {
         string[] paths = ["/tmp/private-marker", "/var/private-marker", "/home/private-marker", "/Users/private-marker", _repositoryRootPath];
