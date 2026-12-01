@@ -18,6 +18,24 @@ public sealed class FolderArchiveTenantGate(IFolderRepository repository, TimePr
     /// </summary>
     internal const string UnknownOutcomeTag = "hexalith.folders.archive_gate.unknown_outcome";
 
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="FolderAppendOutcome"/>
+    /// enum value reaches the archive gate append-outcome mapper.
+    /// </summary>
+    internal const string UnknownAppendOutcomeTag = "hexalith.folders.archive_gate.unknown_append_outcome";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="FolderArchiveAclOutcome"/>
+    /// enum value reaches the archive gate ACL evaluator.
+    /// </summary>
+    internal const string UnknownAclOutcomeTag = "hexalith.folders.archive_gate.unknown_acl_outcome";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="FolderArchivePolicyOutcome"/>
+    /// enum value reaches the archive gate policy evaluator.
+    /// </summary>
+    internal const string UnknownPolicyOutcomeTag = "hexalith.folders.archive_gate.unknown_policy_outcome";
+
     private readonly IFolderRepository _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
@@ -142,11 +160,21 @@ public sealed class FolderArchiveTenantGate(IFolderRepository repository, TimePr
                 FolderResult.Rejected(authoritativeCommand, FolderResultCode.IdempotencyConflict),
             FolderAppendOutcome.AppendConflict =>
                 ResolveAppendConflict(_repository, streamName, authoritativeCommand, cancellationToken),
-            // Explicit default — any future FolderAppendOutcome enum value must be wired
-            // before it reaches here. Defaulting silently to MalformedEvidence would hide
-            // real outcomes; fail closed but with a distinct code that tests can detect.
-            _ => FolderResult.Rejected(authoritativeCommand, FolderResultCode.MalformedEvidence),
+            // Unknown outcomes from a future adapter must fail closed without throwing,
+            // so the FolderResult contract is preserved at the gate's public boundary.
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future FolderAppendOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as MalformedEvidence.
+            _ => MapUnknownAppendOutcome(outcome, authoritativeCommand),
         };
+    }
+
+    private static FolderResult MapUnknownAppendOutcome(
+        FolderAppendOutcome appendOutcome,
+        ArchiveFolder authoritativeCommand)
+    {
+        Activity.Current?.SetTag(UnknownAppendOutcomeTag, appendOutcome.ToString());
+        return FolderResult.Rejected(authoritativeCommand, FolderResultCode.MalformedEvidence);
     }
 
     private FolderResult ResolveAppendConflict(
@@ -232,8 +260,17 @@ public sealed class FolderArchiveTenantGate(IFolderRepository repository, TimePr
             FolderArchiveAclOutcome.Unavailable
                 or FolderArchiveAclOutcome.Malformed
                 or FolderArchiveAclOutcome.Stale => FolderResultCode.AclEvidenceUnavailable,
-            _ => FolderResultCode.AclEvidenceUnavailable,
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future FolderArchiveAclOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as AclEvidenceUnavailable.
+            _ => MapUnknownAclOutcome(aclEvidence.Outcome),
         };
+    }
+
+    private static FolderResultCode MapUnknownAclOutcome(FolderArchiveAclOutcome outcome)
+    {
+        Activity.Current?.SetTag(UnknownAclOutcomeTag, outcome.ToString());
+        return FolderResultCode.AclEvidenceUnavailable;
     }
 
     private static FolderResultCode? EvaluatePolicy(ArchiveFolder command, FolderArchivePolicyEvidence policyEvidence)
@@ -254,8 +291,17 @@ public sealed class FolderArchiveTenantGate(IFolderRepository repository, TimePr
             FolderArchivePolicyOutcome.Unavailable => FolderResultCode.PolicyEvidenceUnavailable,
             FolderArchivePolicyOutcome.Malformed => FolderResultCode.PolicyEvidenceMalformed,
             FolderArchivePolicyOutcome.Stale => FolderResultCode.PolicyEvidenceStale,
-            _ => FolderResultCode.PolicyEvidenceMalformed,
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) so a future FolderArchivePolicyOutcome addition leaves a discoverable
+            // signal instead of being silently misclassified as PolicyEvidenceMalformed.
+            _ => MapUnknownPolicyOutcome(policyEvidence.Outcome),
         };
+    }
+
+    private static FolderResultCode MapUnknownPolicyOutcome(FolderArchivePolicyOutcome outcome)
+    {
+        Activity.Current?.SetTag(UnknownPolicyOutcomeTag, outcome.ToString());
+        return FolderResultCode.PolicyEvidenceMalformed;
     }
 
     /// <summary>

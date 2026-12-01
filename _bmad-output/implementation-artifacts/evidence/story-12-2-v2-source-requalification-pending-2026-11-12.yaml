@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: f2862d68786d18201856a1e5fe5345d5116f323bfe2b55d6edb211b59d8ebf3e
+candidate_set_sha256: 25b87472a0ccdbcb6250367771944acb5899269bf8fbf39296ca8c1a92ecc776
 artifact_count: 1760
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -2034,8 +2034,8 @@ artifacts:
     sha256: daefffdadadd7f72a894de29af06d8f6858156233b7d8076ffa21fc7b39aed82
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderArchiveTenantGate.cs"
     kind: file
-    bytes: 14098
-    sha256: 1d089c6487c5f72302c708695be9f586554ff369a265ca9e42e11a7d312227d3
+    bytes: 16540
+    sha256: 3328f06a3b208e3d8b2b5ec94dba9616939da769fc1bc48bd58ed06a5f751885
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderArchived.cs"
     kind: file
     bytes: 1230
@@ -2538,8 +2538,8 @@ artifacts:
     sha256: 4ba44cdd33bc45fbb5ef693a6b83baf1f2ff298b9bf4d54558fefc172e15e925
   - path: "src/Hexalith.Folders/Aggregates/Organization/OrganizationProviderBindingTenantGate.cs"
     kind: file
-    bytes: 5518
-    sha256: 37bdc74fad85df47a4d7b1559f28f78c17a7acba9dd8cfacf63c351510aa04f9
+    bytes: 8755
+    sha256: fe7846d797876b542bb649423249bd2767d769becf8a92ccb7c4c3dd8c5677fd
   - path: "src/Hexalith.Folders/Aggregates/Organization/OrganizationState.cs"
     kind: file
     bytes: 5549
@@ -6062,8 +6062,8 @@ artifacts:
     sha256: c4bd26be19ce2c326e9f133d22274a2bf89b8ef749f200c13866d7e61ee2fbd8
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveAuthorizationGateTests.cs"
     kind: file
-    bytes: 24184
-    sha256: 68ec43e285ea56543da5012c1bce4ec8391d106e675f2cadfa4caa3a466e7ad1
+    bytes: 39922
+    sha256: b88f83576b9e10d9febf710f79fddd08c9e1824a041e522f7535cf9a570242c1
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveCommandValidationTests.cs"
     kind: file
     bytes: 5490
@@ -6270,8 +6270,8 @@ artifacts:
     sha256: e561dd84e74b273cd4aa225ddf21f1306c5899ab0b778680462591155e741246
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationProviderBindingTenantGateTests.cs"
     kind: file
-    bytes: 9367
-    sha256: 518e2a1ec7574d4b58414d564f1c791d9640f715bdadf92ab51ea1da7f4b0b3b
+    bytes: 19888
+    sha256: f3630c919c484aa5f317873201d1ab3848c4d5b472254ade3f1aabc96bcc8ceb
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationProviderBindingValidationTests.cs"
     kind: file
     bytes: 6750
