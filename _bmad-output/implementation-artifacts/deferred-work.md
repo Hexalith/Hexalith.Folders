@@ -1769,7 +1769,8 @@ archived: 2026-11-30
 origin: migrated from legacy ledger ("Deferred from: code review of 2-8b-wire-folder-domain-processor (2026-05-31)"), 2026-08-24
 location: FolderArchiveTenantGate.Map(TenantAccessOutcome.Allowed
 reason: W5: `FolderArchiveTenantGate.Map(TenantAccessOutcome.Allowed)` returns `MalformedEvidence` without an OTel trace tag; `FolderAccessTenantGate` stamps `Activity.Current?.SetTag(...)` for the same branch. Minor observability gap; pre-existing in archive gate.
-status: open
+status: done 2026-12-01
+resolution: `FolderArchiveTenantGate.Map` now stamps `hexalith.folders.archive_gate.allowed_invariant_violation` (`true`) and `hexalith.folders.archive_gate.unknown_outcome` (`outcome.ToString()`) on `Activity.Current`, matching sibling `FolderAccessTenantGate`, verified by isolated `ActivityListener` unit tests in `FolderArchiveAuthorizationGateTests` (commits `12ce0c8c`, `aba6c975`).
 
 ### DW-276: W6: TOCTOU window between `TryGetIdempotencyFingerprint` and `AppendIfFingerprintAbsent` in both gates
 
@@ -2576,10 +2577,14 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-11-3-apply-wire-preserving-repository-hygiene.md`
   summary: Doc/pin and doc/count literals have no derivation or lockstep guard, so the drift this story swept by hand will recur silently.
   evidence: `docs/sdk/mcp-reference.md:5` states `ModelContextProtocol 2.2.0` but no test asserts it; `ConsumerDocsConformanceTests.cs:417` pins only `docs/sdk/cli-reference.md:127`, not the same version at `:18`; nothing derives either literal from `references/Hexalith.Builds/Props/Directory.Packages.props`. The 63/23/28/8/4 E2E counts are now hardcoded in `docs/operations/e2e-ci-gates.md`, `tests/README.md`, and `tests/Hexalith.Folders.UI.E2E.Tests/README.md` with no gate. Owned by Story 11.16; frozen intent here forbids redesigning the gate.
+  status: done 2026-12-01
+  resolution: Updated drifted `ModelContextProtocol` (`2.4.0`), `System.CommandLine` (`3.0.0`), and non-accessibility E2E count (`41`) literals across `docs/sdk/mcp-reference.md`, `docs/sdk/cli-reference.md`, and `docs/operations/e2e-ci-gates.md`; added central-package and UI E2E source-derived lockstep conformance tests with fail-closed MSBuild/C# parsing and negative controls in `ConsumerDocsConformanceTests` (commits `d3e43205`, `aba6c975`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-11-3-apply-wire-preserving-repository-hygiene.md`
   summary: No conformance guard stops untracked litter from re-accreting after this one-shot sweep.
   evidence: `.gitignore:434` already carried `*.lscache` and 22 files were tracked anyway, because ignore rules do not apply to already-tracked paths. The AC's `git ls-files '*.lscache' '_tmp*' '_bmad/*.bak'` check is manual and one-shot. `ScaffoldContractTests` is the existing repo-hygiene conformance home; a tracked-inventory assertion there is new gate work owned by Story 11.16.
+  status: done 2026-12-01
+  resolution: Added `TrackedRepositoryInventoryContainsNoForbiddenLitter` (`git ls-files -z` with isolated git env vars and timeout stream draining) and synthetic negative controls in `ScaffoldContractTests` guarding `*.lscache`, `_tmp*` segments, and `_bmad/**/*.bak` (commits `37da8675`, `aba6c975`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-11-3-apply-wire-preserving-repository-hygiene.md`
   summary: `_bmad-output/project-context.md:99` still instructs agents to keep skipped E2E placeholders until Epic 6 story 6-2.
@@ -2696,10 +2701,14 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
   summary: Bind rolling baseline-CI gate evidence to its source state so a stale `passed` report invalidates automatically.
   evidence: `_bmad-output/gates/baseline-ci/latest.json` has no source digest or automatic invalidation and can continue to report `passed` after the checked source or suites change; this rolling-report behavior predates the PD10 candidate.
+  status: done 2026-12-01
+  resolution: `tests/tools/run-baseline-ci-gates.ps1` now binds deterministic SHA-256 `source_state` over checked baseline inputs (including `src/`, `tests/`, `samples/`, `.github/`, `docs/`, `deploy/`, `scripts/`, solution/build/CPM files), fails closed on symlinks/mid-run mutation/dirty-tree/overflow/invalid flags, and exposes `-VerifyReportFreshness` and `-InvalidateStaleReport`; pinned by end-to-end `pwsh` fixture tests in `BaselineCiWorkflowConformanceTests` (commits `9e4ece54`, `aba6c975`). Follow-up CI wiring and clean `latest.json` refresh tracked separately below.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
   summary: Independently confirm that every live runtime Problem Details field is represented by the generated closed PD10 vocabulary.
   evidence: Review found no concrete missing field, but a source-independent runtime-output inventory would settle whether example-derived code/detail generation can omit a live server value; this remains an unverified medium-severity possibility.
+  status: done 2026-12-01
+  resolution: Added source-independent `Pd10RuntimeProblemVocabularyConformanceTests` validating live `Pd10V2CandidateCompatibilitySeam`, `Pd10HistoricalRouteRetirement`, `FolderProblemDetailsFactory`, `/process`, `/project`, and v1 lifecycle JSON outputs plus complete server Problem Details writer inventory directly against `hexalith.folders.v2.yaml`, and fixed `confidential_operation_not_durable` `clientAction`, `lock_expired` `details.leaseStatus`, `traceId` stripping, and closed `details.visibility` checks in `Pd10V2CandidateCompatibilitySeam` (commits `730787b6`, `aba6c975`).
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
   summary: The Aspire host still pins CommunityToolkit.Aspire.Hosting.Dapr 13.0.0 while the shared catalog follows the 13.5 preview stream.
@@ -2756,10 +2765,14 @@ archived: 2026-11-30
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-3-12-forgejo-repository-provisioning-binding-and-branch-ref-behavior.md`
   summary: Native Forgejo stage and commit can classify a cancellation after advertisement bytes are read as cancellation-before-dispatch and map it to a retryable transient failure.
   evidence: Story 3.13 owns file and commit transport. `ForgejoSmartHttpGitTransport` returns `CancellationBeforeDispatch` from the advertisement read catch, and `ForgejoFailureMapper.ToProviderOperationFailure` maps that condition to `ProviderTransientFailure`.
+  status: done 2026-12-01
+  resolution: `ForgejoSmartHttpGitTransport` and `ForgejoNativeOperationState` classify post-advertisement-read cancellation as `ObservationCancelled` (never `CancellationBeforeDispatch`), `ForgejoFailureMapper` and `ForgejoProvider.Operations` map caller cancellation conditions to non-retryable `ProviderFailureKnown` while preserving retryable `OperationTimedOut` for non-caller timeouts across stage, commit, and status checks, verified by Forgejo transport/client/provider regression tests (commits `26b4b491`, `aba6c975`).
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-3-12-forgejo-repository-provisioning-binding-and-branch-ref-behavior.md`
   summary: Forgejo file and commit operations share one process-wide native gate, and a commit can record transport invocation before receive-pack returns.
   evidence: Story 3.13 owns this transport. `ForgejoHttpApiClient.Operations` holds `SemaphoreSlim NativeOperationGate` and sets `transportInvoked` before the native commit call returns.
+  status: done 2026-12-01
+  resolution: Replaced the process-wide static `NativeOperationGate` with an atomic single-word reference-counted per-client `ForgejoNativeOperationGate` that defers semaphore and `HttpClient` disposal until active permits/waiters drain, and replaced eager `transportInvoked` with shared `ForgejoCommitDispatchState` tracking across `ForgejoSmartHttpGitTransport.CommitAsync`, verified by concurrency, deferred-disposal, and pre/post-dispatch regression tests (commits `4ae09963`, `aba6c975`).
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-3-12-forgejo-repository-provisioning-binding-and-branch-ref-behavior.md`
   summary: Forgejo commit confirmation compares object ids case-insensitively and does not rewrite them to one canonical hex form.
@@ -3450,4 +3463,12 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-idempotency-admission-deferred-sibling-items.md`
   summary: Bind live provider-binding credential-reference identity into EventStore canonical intent admission when async/state-aware scope resolution is available.
   evidence: All six provider-facing intent adapters (BindRepository, CreateRepositoryBackedFolder, ConfigureBranchRefPolicy, PrepareWorkspace, MutateFiles, CommitWorkspace) now bind the fixed server credential scope `"provider_binding"` via synchronous `IIdempotencyIntentAdapter.CreateIntent`, which has no state-store reader; distinguishing rotated `nonSecretCredentialReference` values on an existing provider binding requires an async/lookup-backed EventStore admission scope seam.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01.md`
+  summary: Emit OTel trace tags on `FolderCreateTenantGate.Map` for `TenantAccessOutcome.Allowed` invariant violations and unknown enum outcomes (and unknown `FolderAppendOutcome` values).
+  evidence: `FolderCreateTenantGate.Map` (`src/Hexalith.Folders/Aggregates/Folder/FolderCreateTenantGate.cs:142-156`) has the same fail-closed `Allowed` and `_` arms as `FolderAccessTenantGate` and `FolderArchiveTenantGate` but remains untagged; pre-existing outside DW-275's archive-gate scope.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01.md`
+  summary: Refresh `_bmad-output/gates/baseline-ci/latest.json` from a clean full baseline-CI run and wire `run-baseline-ci-gates.ps1 -VerifyReportFreshness` into release-sealing / `Hexalith.CiCd`-owned CI workflows.
+  evidence: `_bmad-output/gates/baseline-ci/latest.json` remains an unbound legacy `passed` report (now automatically invalidated as `stale` / `missing-source-state` by `-VerifyReportFreshness`), and `.github/workflows/ci.yml` is owned by `Hexalith.CiCd` and does not yet invoke `-VerifyReportFreshness`.
 
