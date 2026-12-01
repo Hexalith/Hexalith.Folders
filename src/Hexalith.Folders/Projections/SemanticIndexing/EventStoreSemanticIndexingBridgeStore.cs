@@ -28,6 +28,9 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
     /// </summary>
     public const int MaxRetainedTombstoneKeys = 64;
 
+    private static readonly IReadOnlyDictionary<string, long> EmptyKeySequences =
+        new Dictionary<string, long>(StringComparer.Ordinal);
+
     private readonly ILogger<EventStoreSemanticIndexingBridgeStore> _logger;
     private readonly IReadModelStore _store;
 
@@ -107,6 +110,13 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         string managedTenantId,
         string folderId,
         CancellationToken cancellationToken = default)
+        => (await ListFolderWithMetadataAsync(managedTenantId, folderId, cancellationToken).ConfigureAwait(false)).Entries;
+
+    /// <inheritdoc />
+    public async Task<SemanticIndexingBridgeFolderListing> ListFolderWithMetadataAsync(
+        string managedTenantId,
+        string folderId,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(managedTenantId);
         ArgumentException.ThrowIfNullOrWhiteSpace(folderId);
@@ -122,7 +132,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             .ConfigureAwait(false);
         if (index.Value is null)
         {
-            return [];
+            return new SemanticIndexingBridgeFolderListing([], HasEvictedTombstones: false);
         }
 
         List<SemanticIndexingBridgeEntry> entries = [];
@@ -137,9 +147,11 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             }
         }
 
-        return entries
-            .OrderBy(static entry => entry.Identity.ReadModelKey, StringComparer.Ordinal)
-            .ToArray();
+        return new SemanticIndexingBridgeFolderListing(
+            entries
+                .OrderBy(static entry => entry.Identity.ReadModelKey, StringComparer.Ordinal)
+                .ToArray(),
+            index.Value.HasEvictedTombstones || index.Value.HasOverflowingTombstoneKeys(MaxRetainedTombstoneKeys));
     }
 
     /// <inheritdoc />
@@ -272,6 +284,8 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                             recentCompletedKeys: [],
                             legacyCompletedKeys: [],
                             pendingRemovalKeys: [key],
+                            EmptyKeySequences,
+                            index.Value,
                             update.CorrelationId,
                             cancellationToken).ConfigureAwait(false);
                     }
@@ -284,6 +298,8 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                         recentCompletedKeys: [key],
                         legacyCompletedKeys: [],
                         pendingRemovalKeys: [],
+                        new Dictionary<string, long>(StringComparer.Ordinal) { [key] = updated.Freshness.Watermark },
+                        index.Value,
                         update.CorrelationId,
                         cancellationToken).ConfigureAwait(false);
                 }
@@ -334,6 +350,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         List<string> legacyTombstonedKeys = [];
         List<string> legacyPendingRemovalKeys = [];
         List<string> newlyTombstonedKeys = [];
+        Dictionary<string, long> completedKeySequences = new(StringComparer.Ordinal);
         List<SemanticIndexingBridgeEntry> duplicateTombstoneMatches = [];
         List<SemanticIndexingBridgeEntry> newerTombstoneMatches = [];
 
@@ -359,6 +376,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                     else
                     {
                         legacyTombstonedKeys.Add(key);
+                        RecordSequence(completedKeySequences, key, current.Value.Freshness.Watermark);
                     }
 
                     if (IsSamePath(current.Value.Identity, removeIdentity))
@@ -386,6 +404,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 if (entry.Status is SemanticIndexingBridgeStatus.Tombstoned)
                 {
                     newlyTombstonedKeys.Add(key);
+                    RecordSequence(completedKeySequences, key, entry.Freshness.Watermark);
                 }
             }
 
@@ -433,13 +452,51 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             }
         }
 
+        bool suppressPhantomWrite = false;
         if (updated.Count == 0)
+        {
+            // Check whether a persisted tombstone already exists at removeIdentity.ReadModelKey (for example,
+            // a never-indexed remove evicted past MaxRetainedTombstoneKeys).
+            ReadModelEntry<SemanticIndexingBridgeEntry> directEntry = await _store
+                .GetAsync<SemanticIndexingBridgeEntry>(StateStoreName, removeIdentity.ReadModelKey, cancellationToken)
+                .ConfigureAwait(false);
+            if (directEntry.Value is { } existingDirect
+                && MatchesFolderIndexEntry(existingDirect.Identity, removeIdentity.ReadModelKey, removeIdentity.ManagedTenantId, removeIdentity.FolderId)
+                && existingDirect.Status is SemanticIndexingBridgeStatus.Tombstoned)
+            {
+                ClassifyTombstonedRemoveMatch(
+                    existingDirect,
+                    envelope,
+                    accepted,
+                    removeIdentity.ReadModelKey,
+                    duplicateTombstoneMatches,
+                    newerTombstoneMatches);
+                if (duplicateTombstoneMatches.Count > 0 || newerTombstoneMatches.Count > 0)
+                {
+                    suppressPhantomWrite = true;
+                }
+            }
+
+            // If no active entry, pending removal, retained tombstone, or direct row matched, check the bounded
+            // eviction watermark: a remove at or below MaxEvictedTombstoneSequence after eviction is a duplicate
+            // or stale redelivery of an already-evicted tombstone (whose persisted row lives under the earlier
+            // indexed FileVersionId) and must not materialize a phantom tombstone row or churn TombstonedEntryKeys.
+            if (!suppressPhantomWrite
+                && index.Value is { HasEvictedTombstones: true, MaxEvictedTombstoneSequence: long maxEvictedSequence }
+                && envelope.Sequence <= maxEvictedSequence)
+            {
+                suppressPhantomWrite = true;
+            }
+        }
+
+        if (updated.Count == 0 && !suppressPhantomWrite)
         {
             SemanticIndexingBridgeEntry entry = await ApplyFileEventAsync(envelope, accepted, cancellationToken).ConfigureAwait(false);
             updated.Add(entry);
             if (entry.Status is SemanticIndexingBridgeStatus.Tombstoned)
             {
                 newlyTombstonedKeys.Add(entry.Identity.ReadModelKey);
+                RecordSequence(completedKeySequences, entry.Identity.ReadModelKey, entry.Freshness.Watermark);
             }
         }
 
@@ -451,6 +508,8 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 recentCompletedKeys: newlyTombstonedKeys,
                 legacyCompletedKeys: legacyTombstonedKeys,
                 pendingRemovalKeys: legacyPendingRemovalKeys,
+                completedKeySequences,
+                index.Value,
                 accepted.CorrelationId,
                 cancellationToken).ConfigureAwait(false);
         }
@@ -524,6 +583,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         List<string> legacyTombstonedKeys = [];
         List<string> legacyPendingRemovalKeys = [];
         List<string> newlyTombstonedKeys = [];
+        Dictionary<string, long> completedKeySequences = new(StringComparer.Ordinal);
         string? indexCorrelationId = null;
 
         foreach (string key in index.Value.GetActiveKeys())
@@ -545,6 +605,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 else
                 {
                     legacyTombstonedKeys.Add(key);
+                    RecordSequence(completedKeySequences, key, current.Value.Freshness.Watermark);
                 }
 
                 indexCorrelationId ??= current.Value.CorrelationId;
@@ -568,6 +629,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             if (entry.Status is SemanticIndexingBridgeStatus.Tombstoned)
             {
                 newlyTombstonedKeys.Add(key);
+                RecordSequence(completedKeySequences, key, entry.Freshness.Watermark);
                 indexCorrelationId ??= entry.CorrelationId;
             }
         }
@@ -580,6 +642,8 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 recentCompletedKeys: newlyTombstonedKeys,
                 legacyCompletedKeys: legacyTombstonedKeys,
                 pendingRemovalKeys: legacyPendingRemovalKeys,
+                completedKeySequences,
+                index.Value,
                 indexCorrelationId ?? envelope.Event.CorrelationId,
                 cancellationToken).ConfigureAwait(false);
         }
@@ -607,12 +671,20 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             .ConfigureAwait(false);
         if (index.Value is not null && index.Value.EntryKeys.Contains(entry.Identity.ReadModelKey, StringComparer.Ordinal))
         {
+            IReadOnlyDictionary<string, long> completedKeySequences = entry.Retryable
+                ? EmptyKeySequences
+                : new Dictionary<string, long>(StringComparer.Ordinal)
+                {
+                    [entry.Identity.ReadModelKey] = entry.Freshness.Watermark,
+                };
             await UpdateFolderIndexTombstonesAsync(
                 entry.Identity.ManagedTenantId,
                 entry.Identity.FolderId,
                 recentCompletedKeys: [],
                 legacyCompletedKeys: entry.Retryable ? [] : [entry.Identity.ReadModelKey],
                 pendingRemovalKeys: entry.Retryable ? [entry.Identity.ReadModelKey] : [],
+                completedKeySequences,
+                index.Value,
                 entry.CorrelationId,
                 cancellationToken).ConfigureAwait(false);
         }
@@ -633,26 +705,98 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             _logger,
             cancellationToken: cancellationToken);
 
-    private Task<SemanticIndexingBridgeFolderIndex> UpdateFolderIndexTombstonesAsync(
+    private async Task<SemanticIndexingBridgeFolderIndex> UpdateFolderIndexTombstonesAsync(
         string managedTenantId,
         string folderId,
         IReadOnlyCollection<string> recentCompletedKeys,
         IReadOnlyCollection<string> legacyCompletedKeys,
         IReadOnlyCollection<string> pendingRemovalKeys,
+        IReadOnlyDictionary<string, long> completedKeySequences,
+        SemanticIndexingBridgeFolderIndex? knownIndex,
         string correlationId,
         CancellationToken cancellationToken)
-        => ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeFolderIndex>(
+    {
+        IReadOnlyDictionary<string, long> effectiveSequences = await ResolveMissingEvictedLegacySequencesAsync(
+            knownIndex,
+            recentCompletedKeys,
+            legacyCompletedKeys,
+            pendingRemovalKeys,
+            completedKeySequences,
+            cancellationToken).ConfigureAwait(false);
+
+        return await ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeFolderIndex>(
             _store,
             StateStoreName,
             FolderIndexKey(managedTenantId, folderId),
             current => (current ?? new SemanticIndexingBridgeFolderIndex(managedTenantId, folderId, []))
-                .RecordTombstoned(recentCompletedKeys, legacyCompletedKeys, pendingRemovalKeys, MaxRetainedTombstoneKeys),
+                .RecordTombstoned(
+                    recentCompletedKeys,
+                    legacyCompletedKeys,
+                    pendingRemovalKeys,
+                    effectiveSequences,
+                    MaxRetainedTombstoneKeys),
             new ReadModelWriteContext(
                 "folders semantic indexing bridge folder index",
                 nameof(SemanticIndexingBridgeFolderIndex),
                 correlationId),
             _logger,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyDictionary<string, long>> ResolveMissingEvictedLegacySequencesAsync(
+        SemanticIndexingBridgeFolderIndex? knownIndex,
+        IReadOnlyCollection<string> recentCompletedKeys,
+        IReadOnlyCollection<string> legacyCompletedKeys,
+        IReadOnlyCollection<string> pendingRemovalKeys,
+        IReadOnlyDictionary<string, long> completedKeySequences,
+        CancellationToken cancellationToken)
+    {
+        if (knownIndex is null)
+        {
+            return completedKeySequences;
+        }
+
+        IReadOnlyList<string> missingKeys = knownIndex.FindEvictedKeysMissingSequence(
+            recentCompletedKeys,
+            legacyCompletedKeys,
+            pendingRemovalKeys,
+            completedKeySequences,
+            MaxRetainedTombstoneKeys);
+        if (missingKeys.Count == 0)
+        {
+            return completedKeySequences;
+        }
+
+        Dictionary<string, long> enriched = new(completedKeySequences, StringComparer.Ordinal);
+        foreach (string evictedKey in missingKeys)
+        {
+            ReadModelEntry<SemanticIndexingBridgeEntry> loaded = await _store
+                .GetAsync<SemanticIndexingBridgeEntry>(StateStoreName, evictedKey, cancellationToken)
+                .ConfigureAwait(false);
+            if (loaded.Value is { } entry
+                && MatchesFolderIndexEntry(entry.Identity, evictedKey, knownIndex.ManagedTenantId, knownIndex.FolderId))
+            {
+                RecordSequence(enriched, evictedKey, entry.Freshness.Watermark);
+            }
+        }
+
+        return enriched;
+    }
+
+    private static void RecordSequence(Dictionary<string, long> sequences, string key, long sequence)
+    {
+        if (sequences.TryGetValue(key, out long existing))
+        {
+            if (sequence > existing)
+            {
+                sequences[key] = sequence;
+            }
+        }
+        else
+        {
+            sequences[key] = sequence;
+        }
+    }
 
     private static SemanticIndexingBridgeEntry Project(
         SemanticIndexingBridgeEntry? current,
@@ -697,7 +841,10 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         string FolderId,
         IReadOnlyList<string> EntryKeys,
         IReadOnlyList<string>? TombstonedEntryKeys = null,
-        IReadOnlyList<string>? PendingRemovalEntryKeys = null)
+        IReadOnlyList<string>? PendingRemovalEntryKeys = null,
+        bool HasEvictedTombstones = false,
+        long? MaxEvictedTombstoneSequence = null,
+        IReadOnlyDictionary<string, long>? TombstonedEntrySequences = null)
     {
         public IReadOnlyList<string> EntryKeys { get; init; } = EntryKeys
             ?? throw new JsonException("Semantic indexing bridge folder index is missing its entry keys.");
@@ -705,6 +852,11 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         public IReadOnlyList<string> TombstonedEntryKeys { get; init; } = TombstonedEntryKeys ?? [];
 
         public IReadOnlyList<string> PendingRemovalEntryKeys { get; init; } = PendingRemovalEntryKeys ?? [];
+
+        public IReadOnlyDictionary<string, long> TombstonedEntrySequences { get; init; } =
+            TombstonedEntrySequences is null
+                ? EmptyKeySequences
+                : new Dictionary<string, long>(TombstonedEntrySequences, StringComparer.Ordinal);
 
         public IReadOnlyList<string> GetActiveKeys()
             => EntryKeys
@@ -727,7 +879,49 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 return [];
             }
 
-            return DeduplicateRetainedTail(TombstonedEntryKeys, maxRetained);
+            List<string> distinct = DeduplicateLatestOccurrenceOrder(TombstonedEntryKeys);
+            int evictCount = Math.Max(0, distinct.Count - maxRetained);
+            return evictCount == 0
+                ? distinct.ToArray()
+                : distinct.GetRange(evictCount, distinct.Count - evictCount).ToArray();
+        }
+
+        public bool HasOverflowingTombstoneKeys(int maxRetained)
+        {
+            if (TombstonedEntryKeys.Count == 0)
+            {
+                return false;
+            }
+
+            HashSet<string> alwaysEnumerated = new(StringComparer.Ordinal);
+            foreach (string key in EntryKeys)
+            {
+                if (!string.IsNullOrWhiteSpace(key))
+                {
+                    _ = alwaysEnumerated.Add(key);
+                }
+            }
+
+            foreach (string key in PendingRemovalEntryKeys)
+            {
+                if (!string.IsNullOrWhiteSpace(key))
+                {
+                    _ = alwaysEnumerated.Add(key);
+                }
+            }
+
+            List<string> distinct = DeduplicateLatestOccurrenceOrder(TombstonedEntryKeys);
+            int retainedCount = Math.Max(0, maxRetained);
+            int overflowCount = Math.Max(0, distinct.Count - retainedCount);
+            for (int i = 0; i < overflowCount; i++)
+            {
+                if (!alwaysEnumerated.Contains(distinct[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public IReadOnlyList<string> GetPendingAndRetainedTombstoneKeys(int maxRetainedTombstoneKeys)
@@ -748,6 +942,14 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
+            IReadOnlyDictionary<string, long> nextSequences = TombstonedEntrySequences;
+            if (TombstonedEntrySequences.ContainsKey(key))
+            {
+                Dictionary<string, long> pruned = new(TombstonedEntrySequences, StringComparer.Ordinal);
+                _ = pruned.Remove(key);
+                nextSequences = pruned;
+            }
+
             return this with
             {
                 EntryKeys = EntryKeys
@@ -762,18 +964,58 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 PendingRemovalEntryKeys = PendingRemovalEntryKeys
                     .Where(existing => !string.IsNullOrWhiteSpace(existing) && !string.Equals(existing, key, StringComparison.Ordinal))
                     .ToArray(),
+                TombstonedEntrySequences = nextSequences,
             };
+        }
+
+        public IReadOnlyList<string> FindEvictedKeysMissingSequence(
+            IReadOnlyCollection<string> recentCompletedKeys,
+            IReadOnlyCollection<string> legacyCompletedKeys,
+            IReadOnlyCollection<string> pendingRemovalKeys,
+            IReadOnlyDictionary<string, long> completedKeySequences,
+            int maxRetained)
+        {
+            if (recentCompletedKeys.Count == 0 && legacyCompletedKeys.Count == 0 && pendingRemovalKeys.Count == 0)
+            {
+                return [];
+            }
+
+            HashSet<string> removedFromActive = new(StringComparer.Ordinal);
+            List<string> normalizedLegacy = NormalizeKeys(legacyCompletedKeys, removedFromActive);
+            List<string> normalizedRecent = NormalizeKeys(recentCompletedKeys, removedFromActive);
+            List<string> normalizedPending = NormalizeKeys(pendingRemovalKeys, removedFromActive);
+            HashSet<string> nextPendingSet = BuildNextPendingSet(normalizedLegacy, normalizedRecent, normalizedPending);
+            List<string> distinct = DeduplicateLatestOccurrenceOrder(BuildCombinedCompletedKeys(normalizedLegacy, normalizedRecent, nextPendingSet));
+            int evictCount = Math.Max(0, distinct.Count - Math.Max(0, maxRetained));
+            if (evictCount == 0)
+            {
+                return [];
+            }
+
+            List<string> missing = [];
+            for (int i = 0; i < evictCount; i++)
+            {
+                string key = distinct[i];
+                if (!TombstonedEntrySequences.ContainsKey(key) && !completedKeySequences.ContainsKey(key))
+                {
+                    missing.Add(key);
+                }
+            }
+
+            return missing;
         }
 
         public SemanticIndexingBridgeFolderIndex RecordTombstoned(
             IReadOnlyCollection<string> recentCompletedKeys,
             IReadOnlyCollection<string> legacyCompletedKeys,
             IReadOnlyCollection<string> pendingRemovalKeys,
+            IReadOnlyDictionary<string, long> completedKeySequences,
             int maxRetained)
         {
             ArgumentNullException.ThrowIfNull(recentCompletedKeys);
             ArgumentNullException.ThrowIfNull(legacyCompletedKeys);
             ArgumentNullException.ThrowIfNull(pendingRemovalKeys);
+            ArgumentNullException.ThrowIfNull(completedKeySequences);
             if (recentCompletedKeys.Count == 0 && legacyCompletedKeys.Count == 0 && pendingRemovalKeys.Count == 0)
             {
                 return this;
@@ -790,6 +1032,66 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 .Order(StringComparer.Ordinal)
                 .ToArray();
 
+            HashSet<string> nextPendingSet = BuildNextPendingSet(normalizedLegacy, normalizedRecent, normalizedPending);
+            string[] nextPending = nextPendingSet
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+
+            Dictionary<string, long> sequenceByKey = new(TombstonedEntrySequences, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, long> pair in completedKeySequences)
+            {
+                if (!string.IsNullOrWhiteSpace(pair.Key))
+                {
+                    RecordSequence(sequenceByKey, pair.Key, pair.Value);
+                }
+            }
+
+            List<string> combined = BuildCombinedCompletedKeys(normalizedLegacy, normalizedRecent, nextPendingSet);
+            List<string> distinct = DeduplicateLatestOccurrenceOrder(combined);
+            int effectiveMax = Math.Max(0, maxRetained);
+            int evictCount = Math.Max(0, distinct.Count - effectiveMax);
+
+            bool nextHasEvicted = HasEvictedTombstones || evictCount > 0;
+            long? nextMaxEvicted = MaxEvictedTombstoneSequence;
+            for (int i = 0; i < evictCount; i++)
+            {
+                if (sequenceByKey.TryGetValue(distinct[i], out long evictedSequence))
+                {
+                    nextMaxEvicted = nextMaxEvicted is long existingMax
+                        ? Math.Max(existingMax, evictedSequence)
+                        : evictedSequence;
+                }
+            }
+
+            string[] nextRetained = evictCount == 0
+                ? distinct.ToArray()
+                : distinct.GetRange(evictCount, distinct.Count - evictCount).ToArray();
+
+            Dictionary<string, long> nextSequences = new(nextRetained.Length, StringComparer.Ordinal);
+            foreach (string retainedKey in nextRetained)
+            {
+                if (sequenceByKey.TryGetValue(retainedKey, out long retainedSequence))
+                {
+                    nextSequences[retainedKey] = retainedSequence;
+                }
+            }
+
+            return this with
+            {
+                EntryKeys = nextActive,
+                TombstonedEntryKeys = nextRetained,
+                PendingRemovalEntryKeys = nextPending,
+                HasEvictedTombstones = nextHasEvicted,
+                MaxEvictedTombstoneSequence = nextMaxEvicted,
+                TombstonedEntrySequences = nextSequences,
+            };
+        }
+
+        private HashSet<string> BuildNextPendingSet(
+            List<string> normalizedLegacy,
+            List<string> normalizedRecent,
+            List<string> normalizedPending)
+        {
             HashSet<string> completedKeySet = new(StringComparer.Ordinal);
             foreach (string key in normalizedLegacy)
             {
@@ -815,20 +1117,14 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 _ = nextPendingSet.Add(pendingKey);
             }
 
-            string[] nextPending = nextPendingSet
-                .Order(StringComparer.Ordinal)
-                .ToArray();
+            return nextPendingSet;
+        }
 
-            if (maxRetained <= 0)
-            {
-                return this with
-                {
-                    EntryKeys = nextActive,
-                    TombstonedEntryKeys = [],
-                    PendingRemovalEntryKeys = nextPending,
-                };
-            }
-
+        private List<string> BuildCombinedCompletedKeys(
+            List<string> normalizedLegacy,
+            List<string> normalizedRecent,
+            HashSet<string> nextPendingSet)
+        {
             // Prepend older migrated legacy tombstones before existing tombstones so newly tombstoned
             // entries are never evicted by older migrated keys, then append newly completed tombstones
             // and deduplicate preserving latest occurrence order within the bounded retention window.
@@ -857,12 +1153,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 }
             }
 
-            return this with
-            {
-                EntryKeys = nextActive,
-                TombstonedEntryKeys = DeduplicateRetainedTail(combined, maxRetained),
-                PendingRemovalEntryKeys = nextPending,
-            };
+            return combined;
         }
 
         private static List<string> NormalizeKeys(IReadOnlyCollection<string> keys, HashSet<string> allKeys)
@@ -882,21 +1173,21 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             return normalized;
         }
 
-        private static string[] DeduplicateRetainedTail(IReadOnlyList<string> keys, int maxRetained)
+        private static List<string> DeduplicateLatestOccurrenceOrder(IReadOnlyList<string> keys)
         {
-            List<string> retained = new(Math.Min(keys.Count, maxRetained));
+            List<string> distinct = new(keys.Count);
             HashSet<string> seen = new(StringComparer.Ordinal);
-            for (int i = keys.Count - 1; i >= 0 && retained.Count < maxRetained; i--)
+            for (int i = keys.Count - 1; i >= 0; i--)
             {
                 string candidate = keys[i];
                 if (!string.IsNullOrWhiteSpace(candidate) && seen.Add(candidate))
                 {
-                    retained.Add(candidate);
+                    distinct.Add(candidate);
                 }
             }
 
-            retained.Reverse();
-            return retained.ToArray();
+            distinct.Reverse();
+            return distinct;
         }
     }
 }

@@ -80,11 +80,11 @@ public sealed class FolderIndexingStatusQueryHandler(
             return SafeResult(FolderIndexingStatusResultCode.ReadModelUnavailable, query);
         }
 
-        IReadOnlyList<SemanticIndexingBridgeEntry> entries;
+        SemanticIndexingBridgeFolderListing listing;
         try
         {
-            entries = await _bridgeReadModel
-                .ListFolderAsync(allowed.AuthoritativeTenantId, query.FolderId, cancellationToken)
+            listing = await _bridgeReadModel
+                .ListFolderWithMetadataAsync(allowed.AuthoritativeTenantId, query.FolderId, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -95,7 +95,8 @@ public sealed class FolderIndexingStatusQueryHandler(
             return SafeResult(FolderIndexingStatusResultCode.ReadModelUnavailable, query);
         }
 
-        bool truncated = entries.Count > MaxItems;
+        IReadOnlyList<SemanticIndexingBridgeEntry> entries = listing.Entries;
+        bool truncated = listing.HasEvictedTombstones || entries.Count > MaxItems;
         List<FolderIndexingStatusItem> items = new(Math.Min(entries.Count, MaxItems));
         foreach (SemanticIndexingBridgeEntry entry in entries
             .OrderByDescending(static entry => StatusPriority(entry.Status))

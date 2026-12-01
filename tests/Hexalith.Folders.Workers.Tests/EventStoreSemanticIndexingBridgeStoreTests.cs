@@ -959,6 +959,288 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
         readModelStore.GetCallCount.ShouldBe(3);
     }
 
+    [Fact]
+    public async Task EvictingTombstonesPastCapShouldSetHasEvictedTombstonesAndPersistAcrossReloads()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+        long sequence = 0;
+
+        long firstRemovedSequence = 0;
+        for (int i = 0; i < EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys; i++)
+        {
+            WorkspaceFileMutationAccepted add = MutationForPath($"cap-file-{i:D3}", $"op-cap-add-{i:D3}", $"sha256:cap-{i:D3}");
+            WorkspaceFileMutationAccepted remove = MutationForPath($"cap-file-{i:D3}", $"op-cap-rem-{i:D3}", contentHashReference: null, fileOperationKind: "remove");
+            long addSeq = ++sequence;
+            long remSeq = ++sequence;
+            if (i == 0)
+            {
+                firstRemovedSequence = remSeq;
+            }
+
+            await bridgeStore.ApplyFolderEventsAsync(
+                [
+                    new FolderProjectionEnvelope("tenant-a", addSeq, add),
+                    new FolderProjectionEnvelope("tenant-a", remSeq, remove),
+                ],
+                cancellationToken).ConfigureAwait(true);
+        }
+
+        SemanticIndexingBridgeFolderListing atCap = await bridgeStore
+            .ListFolderWithMetadataAsync("tenant-a", "folder-a", cancellationToken)
+            .ConfigureAwait(true);
+        atCap.HasEvictedTombstones.ShouldBeFalse();
+        atCap.Entries.Count.ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+
+        WorkspaceFileMutationAccepted overflowAdd = MutationForPath("cap-file-overflow", "op-cap-add-overflow", "sha256:cap-overflow");
+        WorkspaceFileMutationAccepted overflowRemove = MutationForPath("cap-file-overflow", "op-cap-rem-overflow", contentHashReference: null, fileOperationKind: "remove");
+        await bridgeStore.ApplyFolderEventsAsync(
+            [
+                new FolderProjectionEnvelope("tenant-a", ++sequence, overflowAdd),
+                new FolderProjectionEnvelope("tenant-a", ++sequence, overflowRemove),
+            ],
+            cancellationToken).ConfigureAwait(true);
+
+        JsonElement persistedIndex = readModelStore.ReadRawJson(StoreName, FolderIndexKey);
+        persistedIndex.GetProperty("hasEvictedTombstones").GetBoolean().ShouldBeTrue();
+        persistedIndex.GetProperty("maxEvictedTombstoneSequence").GetInt64().ShouldBe(firstRemovedSequence);
+        persistedIndex.GetProperty("tombstonedEntrySequences").EnumerateObject().Count()
+            .ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+
+        readModelStore.RoundTripJson(StoreName, FolderIndexKey);
+        EventStoreSemanticIndexingBridgeStore reloaded = new(readModelStore);
+        SemanticIndexingBridgeFolderListing afterEviction = await reloaded
+            .ListFolderWithMetadataAsync("tenant-a", "folder-a", cancellationToken)
+            .ConfigureAwait(true);
+        afterEviction.HasEvictedTombstones.ShouldBeTrue();
+        afterEviction.Entries.Count.ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+    }
+
+    [Fact]
+    public async Task DuplicateRemoveRedeliveryBeyondRetainedWindowShouldNotWritePhantomTombstoneOrChurnIndex()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+        long sequence = 0;
+
+        // Case A: previously indexed file removed under its add key and then evicted past the 64-entry window.
+        WorkspaceFileMutationAccepted addEvicted = MutationForPath("evicted-indexed", "op-evict-add", "sha256:evict-indexed");
+        WorkspaceFileMutationAccepted removeEvicted = MutationForPath("evicted-indexed", "op-evict-rem", contentHashReference: null, fileOperationKind: "remove");
+        SemanticIndexingFileVersionIdentity addEvictedId = SemanticIndexingFileVersionIdentity.From(addEvicted);
+        SemanticIndexingFileVersionIdentity removeEvictedId = SemanticIndexingFileVersionIdentity.From(removeEvicted);
+        long evictedIndexedRemoveSeq = 2;
+        await bridgeStore.ApplyFolderEventsAsync(
+            [
+                new FolderProjectionEnvelope("tenant-a", ++sequence, addEvicted),
+                new FolderProjectionEnvelope("tenant-a", ++sequence, removeEvicted),
+            ],
+            cancellationToken).ConfigureAwait(true);
+        sequence.ShouldBe(evictedIndexedRemoveSeq);
+
+        // Case B: never-indexed file removed under its remove key and then evicted past the 64-entry window.
+        WorkspaceFileMutationAccepted removeNeverIndexed = MutationForPath("evicted-never-indexed", "op-evict-never", contentHashReference: null, fileOperationKind: "remove");
+        SemanticIndexingFileVersionIdentity removeNeverIndexedId = SemanticIndexingFileVersionIdentity.From(removeNeverIndexed);
+        long evictedNeverIndexedRemoveSeq = ++sequence;
+        await bridgeStore.ApplyFolderEventsAsync(
+            [new FolderProjectionEnvelope("tenant-a", evictedNeverIndexedRemoveSeq, removeNeverIndexed)],
+            cancellationToken).ConfigureAwait(true);
+
+        // Push > MaxRetainedTombstoneKeys newer removals so both Case A and Case B tombstones are evicted.
+        for (int i = 0; i < EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys + 5; i++)
+        {
+            WorkspaceFileMutationAccepted add = MutationForPath($"newer-rem-{i:D3}", $"op-nadd-{i:D3}", $"sha256:nrem-{i:D3}");
+            WorkspaceFileMutationAccepted remove = MutationForPath($"newer-rem-{i:D3}", $"op-nrem-{i:D3}", contentHashReference: null, fileOperationKind: "remove");
+            await bridgeStore.ApplyFolderEventsAsync(
+                [
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, add),
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, remove),
+                ],
+                cancellationToken).ConfigureAwait(true);
+        }
+
+        string[] keysBefore = readModelStore.Keys.ToArray();
+        string[] tombstonesBefore = ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys");
+        tombstonesBefore.ShouldNotContain(addEvictedId.ReadModelKey);
+        tombstonesBefore.ShouldNotContain(removeNeverIndexedId.ReadModelKey);
+        keysBefore.ShouldNotContain($"{StoreName}:{removeEvictedId.ReadModelKey}");
+
+        ReadModelEntry<SemanticIndexingBridgeEntry> neverIndexedBefore = await readModelStore
+            .GetAsync<SemanticIndexingBridgeEntry>(StoreName, removeNeverIndexedId.ReadModelKey, cancellationToken)
+            .ConfigureAwait(true);
+
+        // Redeliver Case A (evicted indexed remove): must not materialize a phantom row or mutate TombstonedEntryKeys.
+        IReadOnlyList<SemanticIndexingBridgeEntry> redeliveredIndexed = await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", evictedIndexedRemoveSeq, removeEvicted)], cancellationToken)
+            .ConfigureAwait(true);
+        redeliveredIndexed.ShouldBeEmpty();
+        readModelStore.Keys.ToArray().ShouldBe(keysBefore);
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys").ShouldBe(tombstonesBefore);
+
+        // Redeliver Case B (evicted never-indexed remove): must not overwrite the row or re-insert into TombstonedEntryKeys.
+        IReadOnlyList<SemanticIndexingBridgeEntry> redeliveredNeverIndexed = await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", evictedNeverIndexedRemoveSeq, removeNeverIndexed)], cancellationToken)
+            .ConfigureAwait(true);
+        redeliveredNeverIndexed.ShouldBeEmpty();
+        readModelStore.Keys.ToArray().ShouldBe(keysBefore);
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys").ShouldBe(tombstonesBefore);
+        ReadModelEntry<SemanticIndexingBridgeEntry> neverIndexedAfter = await readModelStore
+            .GetAsync<SemanticIndexingBridgeEntry>(StoreName, removeNeverIndexedId.ReadModelKey, cancellationToken)
+            .ConfigureAwait(true);
+        neverIndexedAfter.ETag.ShouldBe(neverIndexedBefore.ETag);
+
+        // Conflicting fingerprint at the same sequence for the persisted direct tombstone still fails closed.
+        WorkspaceFileMutationAccepted conflictingNeverIndexed = removeNeverIndexed with { IdempotencyFingerprint = "fingerprint-conflict-evicted" };
+        await Should.ThrowAsync<InvalidOperationException>(() => bridgeStore.ApplyFolderEventsAsync(
+            [new FolderProjectionEnvelope("tenant-a", evictedNeverIndexedRemoveSeq, conflictingNeverIndexed)],
+            cancellationToken));
+    }
+
+    [Fact]
+    public async Task LegitimateNewerRemoveAndOutOfOrderActiveFileRemoveShouldStillSucceedAfterEviction()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+
+        // Add an active file at sequence 1.
+        WorkspaceFileMutationAccepted activeEarly = MutationForPath("active-early", "op-early-add", "sha256:early");
+        SemanticIndexingFileVersionIdentity activeEarlyId = SemanticIndexingFileVersionIdentity.From(activeEarly);
+        await bridgeStore.ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 1, activeEarly)], cancellationToken)
+            .ConfigureAwait(true);
+
+        // Evict > 64 tombstones starting at sequence 10 so MaxEvictedTombstoneSequence >= 11.
+        long sequence = 9;
+        for (int i = 0; i < EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys + 5; i++)
+        {
+            WorkspaceFileMutationAccepted add = MutationForPath($"evict-other-{i:D3}", $"op-eo-add-{i:D3}", $"sha256:eo-{i:D3}");
+            WorkspaceFileMutationAccepted remove = MutationForPath($"evict-other-{i:D3}", $"op-eo-rem-{i:D3}", contentHashReference: null, fileOperationKind: "remove");
+            await bridgeStore.ApplyFolderEventsAsync(
+                [
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, add),
+                    new FolderProjectionEnvelope("tenant-a", ++sequence, remove),
+                ],
+                cancellationToken).ConfigureAwait(true);
+        }
+
+        JsonElement indexBefore = readModelStore.ReadRawJson(StoreName, FolderIndexKey);
+        indexBefore.GetProperty("hasEvictedTombstones").GetBoolean().ShouldBeTrue();
+        long maxEvicted = indexBefore.GetProperty("maxEvictedTombstoneSequence").GetInt64();
+        maxEvicted.ShouldBeGreaterThan(5);
+
+        // Out-of-order remove for the still-active file at sequence 5 (below MaxEvictedTombstoneSequence) must still tombstone it.
+        WorkspaceFileMutationAccepted removeActiveEarly = MutationForPath("active-early", "op-early-rem", contentHashReference: null, fileOperationKind: "remove");
+        SemanticIndexingBridgeEntry tombstonedEarly = (await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 5, removeActiveEarly)], cancellationToken)
+            .ConfigureAwait(true)).ShouldHaveSingleItem();
+        tombstonedEarly.Identity.ReadModelKey.ShouldBe(activeEarlyId.ReadModelKey);
+        tombstonedEarly.Status.ShouldBe(SemanticIndexingBridgeStatus.Tombstoned);
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "entryKeys").ShouldBeEmpty();
+
+        // Brand-new remove at a sequence above MaxEvictedTombstoneSequence must still persist normally.
+        WorkspaceFileMutationAccepted freshRemove = MutationForPath("brand-new-never-indexed", "op-fresh-rem", contentHashReference: null, fileOperationKind: "remove");
+        SemanticIndexingFileVersionIdentity freshRemoveId = SemanticIndexingFileVersionIdentity.From(freshRemove);
+        SemanticIndexingBridgeEntry persistedFresh = (await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", ++sequence, freshRemove)], cancellationToken)
+            .ConfigureAwait(true)).ShouldHaveSingleItem();
+        persistedFresh.Identity.ReadModelKey.ShouldBe(freshRemoveId.ReadModelKey);
+        persistedFresh.Status.ShouldBe(SemanticIndexingBridgeStatus.Tombstoned);
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys")
+            .Last().ShouldBe(freshRemoveId.ReadModelKey);
+    }
+
+    [Fact]
+    public async Task LegacyFolderIndexWithoutEvictionFieldsShouldDeserializeCleanlyAndTrackSubsequentEviction()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+
+        // Seed 64 legacy tombstoned entries with a legacy folder-index JSON that omits the new eviction fields.
+        List<string> legacyKeys = [];
+        WorkspaceFileMutationAccepted firstLegacyAdd = MutationForPath("legacy-evict-000", "op-le-add-000", "sha256:le-000");
+        WorkspaceFileMutationAccepted firstLegacyRemove = MutationForPath("legacy-evict-000", "op-le-rem-000", contentHashReference: null, fileOperationKind: "remove");
+        SemanticIndexingFileVersionIdentity firstLegacyRemoveId = SemanticIndexingFileVersionIdentity.From(firstLegacyRemove);
+        for (int i = 0; i < EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys; i++)
+        {
+            WorkspaceFileMutationAccepted add = i == 0
+                ? firstLegacyAdd
+                : MutationForPath($"legacy-evict-{i:D3}", $"op-le-add-{i:D3}", $"sha256:le-{i:D3}");
+            SemanticIndexingFileVersionIdentity id = SemanticIndexingFileVersionIdentity.From(add);
+            legacyKeys.Add(id.ReadModelKey);
+            await readModelStore.SaveAsync(
+                StoreName,
+                id.ReadModelKey,
+                new SemanticIndexingBridgeEntry(
+                    id,
+                    SemanticIndexingBridgeStatus.Tombstoned,
+                    "folder_file_removed",
+                    retryable: false,
+                    $"corr-le-{i:D3}",
+                    $"task-le-{i:D3}",
+                    OccurredAt,
+                    freshness: new SemanticIndexingProjectionFreshness(i + 10, nameof(WorkspaceFileMutationAccepted), $"fp-le-{i:D3}", OccurredAt)),
+                cancellationToken).ConfigureAwait(true);
+        }
+
+        string legacyIndexJson = JsonSerializer.Serialize(new
+        {
+            managedTenantId = "tenant-a",
+            folderId = "folder-a",
+            entryKeys = Array.Empty<string>(),
+            tombstonedEntryKeys = legacyKeys,
+        });
+        using (JsonDocument doc = JsonDocument.Parse(legacyIndexJson))
+        {
+            await readModelStore.SaveAsync<object>(StoreName, FolderIndexKey, doc.RootElement.Clone(), cancellationToken).ConfigureAwait(true);
+        }
+
+        // Legacy index at cap (64) without eviction fields deserializes with HasEvictedTombstones == false.
+        SemanticIndexingBridgeFolderListing atCap = await bridgeStore
+            .ListFolderWithMetadataAsync("tenant-a", "folder-a", cancellationToken)
+            .ConfigureAwait(true);
+        atCap.HasEvictedTombstones.ShouldBeFalse();
+        atCap.Entries.Count.ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+
+        // Recording a 65th removal evicts legacyKeys[0] (watermark 10), resolving its watermark from storage.
+        WorkspaceFileMutationAccepted extraRemove = MutationForPath("legacy-evict-extra", "op-le-extra", contentHashReference: null, fileOperationKind: "remove");
+        await bridgeStore.ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 200, extraRemove)], cancellationToken)
+            .ConfigureAwait(true);
+
+        JsonElement updatedIndex = readModelStore.ReadRawJson(StoreName, FolderIndexKey);
+        updatedIndex.GetProperty("hasEvictedTombstones").GetBoolean().ShouldBeTrue();
+        updatedIndex.GetProperty("maxEvictedTombstoneSequence").GetInt64().ShouldBe(10);
+
+        // Duplicate redelivery of the evicted legacy remove at sequence 10 must not write a phantom row.
+        string[] keysAfterEviction = readModelStore.Keys.ToArray();
+        IReadOnlyList<SemanticIndexingBridgeEntry> redelivered = await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 10, firstLegacyRemove)], cancellationToken)
+            .ConfigureAwait(true);
+        redelivered.ShouldBeEmpty();
+        readModelStore.Keys.ToArray().ShouldBe(keysAfterEviction);
+        readModelStore.Keys.ShouldNotContain($"{StoreName}:{firstLegacyRemoveId.ReadModelKey}");
+
+        // Legacy index with > 64 tombstonedEntryKeys and omitted hasEvictedTombstones reports HasEvictedTombstones == true on read.
+        string overflowingLegacyJson = JsonSerializer.Serialize(new
+        {
+            managedTenantId = "tenant-a",
+            folderId = "folder-a",
+            entryKeys = Array.Empty<string>(),
+            tombstonedEntryKeys = legacyKeys.Append(SemanticIndexingFileVersionIdentity.From(extraRemove).ReadModelKey).ToArray(),
+        });
+        using (JsonDocument doc = JsonDocument.Parse(overflowingLegacyJson))
+        {
+            await readModelStore.SaveAsync<object>(StoreName, FolderIndexKey, doc.RootElement.Clone(), cancellationToken).ConfigureAwait(true);
+        }
+
+        SemanticIndexingBridgeFolderListing overflowing = await bridgeStore
+            .ListFolderWithMetadataAsync("tenant-a", "folder-a", cancellationToken)
+            .ConfigureAwait(true);
+        overflowing.HasEvictedTombstones.ShouldBeTrue();
+        overflowing.Entries.Count.ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+    }
+
     private static string[] ReadStringArray(JsonElement root, string propertyName)
         => root.GetProperty(propertyName)
             .EnumerateArray()

@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 83fff35821bc1bb83fb9ac692c99c842535f59bcde3ba02fa11d5aab769ad8fe
-artifact_count: 1773
+candidate_set_sha256: f887a0f1a76ab137202cdee26f3a628cfb8986200fb1c0866f36a0dcb66a2bb7
+artifact_count: 1774
 artifacts:
   - path: ".github/workflows/ci.yml"
     kind: file
@@ -118,8 +118,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 127797
-    sha256: 29a16d6ebfa1070e39465996b4fbe2e7ac0dcbdda55d74719f4ddcb2bd464ff9
+    bytes: 127886
+    sha256: eec1128420ed2c770d3dd57f090541c997725a160b74176030763a5d1f5757ca
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -3054,16 +3054,16 @@ artifacts:
     sha256: 950f79c8e05232da8ee261ef0f753603aa10647b64ad3b96afe42fa93141192d
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/EventStoreSemanticIndexingBridgeStore.cs"
     kind: file
-    bytes: 39592
-    sha256: 3488b686265f28142cc1393fbf17d5526f22e6db2d74acbfd4d106852b64310c
+    bytes: 52728
+    sha256: bb4a94b85b89722470e998e47fa1b7d0925f87ee43edc4cde21fc4517ff231e6
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/FoldersSemanticIndexingAttributes.cs"
     kind: file
     bytes: 3504
     sha256: 8829accd803057acf0674561e30902f5c6d780b7f547a73522205c477aae510d
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/ISemanticIndexingBridgeReadModel.cs"
     kind: file
-    bytes: 1627
-    sha256: ee984c403afa36f9176fedba9a3481caed294f7f1e1307f31854b5cbb2cc4621
+    bytes: 2588
+    sha256: 8e761c07b41dcde9b29f656639aee0126faa9704221dbce4e90b264b75748149
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/ISemanticIndexingBridgeWriter.cs"
     kind: file
     bytes: 1032
@@ -3076,6 +3076,10 @@ artifacts:
     kind: file
     bytes: 1900
     sha256: 1004ec208aab1c7f1c41278ed8317061b927023a5f77fab1fcf1895b4f508e61
+  - path: "src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingBridgeFolderListing.cs"
+    kind: file
+    bytes: 1037
+    sha256: d16397c83607187c9e39fcbf628317e0d0f7614e82f1b27e9d0564e9808ad369
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingBridgeKeys.cs"
     kind: file
     bytes: 595
@@ -4094,8 +4098,8 @@ artifacts:
     sha256: f45407ac00ba2191279057e9a486abcf28f790476a78c216aea2c63bb399a04c
   - path: "src/Hexalith.Folders/Queries/ContextSearch/FolderIndexingStatusQueryHandler.cs"
     kind: file
-    bytes: 8945
-    sha256: 3492e2b158700e54c178f44f72da7ea1f2490d93248c3c2c2e80f82feb49b25f
+    bytes: 9060
+    sha256: e500b1760dae527ecc56c8abb5525035c77f2fa6a37e0be9e4848f3c1b717cb1
   - path: "src/Hexalith.Folders/Queries/ContextSearch/FolderIndexingStatusQueryResult.cs"
     kind: file
     bytes: 1313
@@ -5678,8 +5682,8 @@ artifacts:
     sha256: 2ac87d1d33ed7e24ad982736231d61fc8a5d2b2dd10c22cad696b74d47737472
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryHandlersTests.cs"
     kind: file
-    bytes: 55687
-    sha256: 677aeedb9cc57f6671b43b2f308ce4f6ef0db6ac719bc3227cbb40d96caf0003
+    bytes: 57953
+    sha256: 58dc3022b8ea108bf04a2c10a1d76fb63a2833220a010a1c23cff900b0f7d9da
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryOversizedBridge.cs"
     kind: file
     bytes: 2354
@@ -6770,8 +6774,8 @@ artifacts:
     sha256: 3c07d6a18490abe90a2a7dab6b56ae87e857285573e5f6e19ff3b5f6d5b535c6
   - path: "tests/Hexalith.Folders.Tests/Queries/ContextSearch/FolderIndexingStatusQueryHandlerTests.cs"
     kind: file
-    bytes: 16855
-    sha256: 2bfb1f34db6a60b07c1f2fe55b6eb6a5ff952e153d49ba1a3d06966154898f2e
+    bytes: 18190
+    sha256: 5bd5c5da57fe9c5d3c08d3a11c8da016038f6dbfb501a5903e1789ff0177cdc6
   - path: "tests/Hexalith.Folders.Tests/Queries/FileContext/WorkspaceFileContentClassificationTests.cs"
     kind: file
     bytes: 1391

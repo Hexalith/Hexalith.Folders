@@ -4,8 +4,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using Hexalith.EventStore.Contracts.Queries;
+using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Projections.FolderList;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ContextSearch;
@@ -474,6 +476,54 @@ public sealed class McpCliGatewayQueryHandlersTests
             .Single(item => item.GetProperty("fileVersionReference").GetString() == fixture.FileVersion);
         statusItem.GetProperty("indexingStatus").GetString().ShouldBe("reconciliation_required");
         statusItem.GetProperty("reasonCode").GetString().ShouldBe(reasonCode);
+    }
+
+    /// <summary>Preserves bounded tombstone-window eviction truncation on GetFolderIndexingStatus even below MaxItems.</summary>
+    [Fact]
+    public async Task SignedIndexingStatusSurfacesTombstoneEvictionTruncation()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token);
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+
+        QueryEnvelope statusQuery = Query("GetFolderIndexingStatus", "read_context_search", new { folderId = Folder });
+        JsonElement beforeEviction = (await SuccessAsync(fixture, statusQuery, token)).GetPayload();
+        beforeEviction.GetProperty("isTruncated").GetBoolean().ShouldBeFalse();
+
+        EventStoreSemanticIndexingBridgeStore bridge = new(fixture.Store);
+        long sequence = 100;
+        for (int i = 0; i < EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys + 2; i++)
+        {
+            string opId = $"opaque_EvictRem{i:D3}";
+            WorkspaceFileMutationAccepted remove = new(
+                Tenant,
+                Tenant,
+                Folder,
+                Workspace,
+                FolderWorkspaceLifecycleEvent.FileMutated,
+                opId,
+                "remove",
+                "metadataOnlyRemoval",
+                "tenant_sensitive_document",
+                $"digest_evict_{i:D3}",
+                null,
+                null,
+                null,
+                null,
+                null,
+                User,
+                Correlation,
+                TaskId,
+                $"idemp-{opId}",
+                $"fp-{opId}",
+                fixture.SourceObservedAt);
+            await bridge.ApplyFolderEventsAsync([new FolderProjectionEnvelope(Tenant, ++sequence, remove)], token).ConfigureAwait(true);
+        }
+
+        JsonElement afterEviction = (await SuccessAsync(fixture, statusQuery, token)).GetPayload();
+        afterEviction.GetProperty("isTruncated").GetBoolean().ShouldBeTrue();
+        afterEviction.GetProperty("items").GetArrayLength()
+            .ShouldBe(2 + EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
     }
 
     /// <summary>Checks the inclusive budget and reported byte count against the signed callback's encoded payload.</summary>

@@ -759,6 +759,7 @@ src/Hexalith.Folders/Projections/SemanticIndexing/ISemanticIndexingBridgeReadMod
 src/Hexalith.Folders/Projections/SemanticIndexing/ISemanticIndexingBridgeWriter.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/InMemorySemanticIndexingBridgeStore.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingBridgeEntry.cs
+src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingBridgeFolderListing.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingBridgeKeys.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingBridgeProjection.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingBridgeStatus.cs

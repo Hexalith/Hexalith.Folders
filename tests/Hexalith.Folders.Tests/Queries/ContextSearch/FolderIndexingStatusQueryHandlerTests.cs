@@ -215,13 +215,34 @@ public sealed class FolderIndexingStatusQueryHandlerTests
         FolderIndexingStatusQueryResult result = await handler.HandleAsync(Query(), cancellationToken);
 
         result.Code.ShouldBe(FolderIndexingStatusResultCode.Allowed);
-        result.IsTruncated.ShouldBeFalse();
+        result.IsTruncated.ShouldBeTrue();
         result.Items.Count.ShouldBe(2 + EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
         result.Items.ShouldContain(item => item.FileVersionReference == failedIdentity.FileVersionId && item.IndexingStatus == "failed");
         result.Items.ShouldContain(item => item.FileVersionReference == indexedIdentity.FileVersionId && item.IndexingStatus == "indexed");
         result.Items.ShouldContain(item => item.FileVersionReference == lastRemoved!.FileVersionId && item.IndexingStatus == "tombstoned");
         result.Items.Count(static item => item.IndexingStatus == "tombstoned")
             .ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EvictedTombstoneListingMetadataShouldSurfaceAsTruncatedEvenWithinMaxItems(bool hasEvictedTombstones)
+    {
+        StubBridge bridge = new(
+        [
+            Entry("fv-1", SemanticIndexingBridgeStatus.Indexed),
+            Entry("fv-2", SemanticIndexingBridgeStatus.Tombstoned),
+        ],
+        hasEvictedTombstones: hasEvictedTombstones);
+        FolderIndexingStatusQueryHandler handler = Handler(bridge);
+
+        FolderIndexingStatusQueryResult result = await handler.HandleAsync(Query(), TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderIndexingStatusResultCode.Allowed);
+        result.Items.Count.ShouldBe(2);
+        result.IsTruncated.ShouldBe(hasEvictedTombstones);
+        bridge.Requests.ShouldHaveSingleItem().ShouldBe(("tenant-a", "folder-a"));
     }
 
     private static WorkspaceFileMutationAccepted FileMutation(
@@ -323,7 +344,10 @@ public sealed class FolderIndexingStatusQueryHandlerTests
             ProjectionWatermark = "tenant_watermark_v1",
         };
 
-    private sealed class StubBridge(IReadOnlyList<SemanticIndexingBridgeEntry> entries, bool isAvailable = true) : ISemanticIndexingBridgeReadModel
+    private sealed class StubBridge(
+        IReadOnlyList<SemanticIndexingBridgeEntry> entries,
+        bool isAvailable = true,
+        bool hasEvictedTombstones = false) : ISemanticIndexingBridgeReadModel
     {
         public List<(string Tenant, string Folder)> Requests { get; } = [];
 
@@ -351,6 +375,15 @@ public sealed class FolderIndexingStatusQueryHandlerTests
         {
             Requests.Add((managedTenantId, folderId));
             return Task.FromResult(entries);
+        }
+
+        public Task<SemanticIndexingBridgeFolderListing> ListFolderWithMetadataAsync(
+            string managedTenantId,
+            string folderId,
+            CancellationToken cancellationToken = default)
+        {
+            Requests.Add((managedTenantId, folderId));
+            return Task.FromResult(new SemanticIndexingBridgeFolderListing(entries, hasEvictedTombstones));
         }
     }
 
