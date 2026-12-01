@@ -2257,7 +2257,7 @@ So that McpCli can discover and validate Folders operations without importing Fo
 
 ### Story 5.13: Admit and authorize Gateway-dispatched Folders commands
 
-**Requirements:** FR48, FR49 (enabler); architecture A-9, A-12; McpCli Folders inventory G2, G3, V03, V07
+**Requirements:** FR48, FR49 (enabler); architecture A-9, A-12; McpCli Folders inventory G2, G3, V03, V07, V08; decision record `docs/contract/mcpcli-folders-operation-declarations.md`
 
 As a Folders security maintainer,
 I want commands that reach the domain service through the EventStore Gateway from McpCli to pass the same admission and authorization as REST,
@@ -2269,6 +2269,16 @@ So that McpCli callers cannot reach data or effects that REST would deny.
 **When** `/process` admits a decorated Folders command
 **Then** admission accepts them without lowercasing aggregate IDs or weakening McpCli rules, and keeps the caller idempotency key independent of the generated message ID
 **And** replay, changed-input conflict, expiry, and task association behave exactly as A-9 specifies, through admission and persisted effects.
+
+**Given** any of the 13 decorated Folders Commands (`C01` `ArchiveFolder` through `C13` `RevokeFolderAccess`) declared in `docs/contract/mcpcli-folders-operation-declarations.md`
+**When** admission prepares the command for `/process`
+**Then** every Command payload is translated to its target existing domain payload per the `command-payload-translation` table in `docs/contract/mcpcli-folders-operation-declarations.md` rather than forwarded unchanged under the decorated v2 shape, keeping caller idempotency and task context distinct from generated message identity and separating routing/key members
+**And** admission supplies each domain payload's required `requestSchemaVersion` schema discriminator at the domain-accepted value, including root and nested `BranchRefPolicyPayload` discriminators on `C02` and `C07` (E1), derives the reserved `ProviderBindingActorId` on `C05` while rejecting an actor equal to the tenant or any tenant/namespace alias before state access (E5), preserves `payload.FolderId == envelope.AggregateId` on `C06` (E4), resolves required root `RepositoryBindingId` and `CredentialScopeClass` on `C07`, and translates `C10` batch file mutations into `FileMutationPayload` evidence without forwarding the batch unchanged
+**And** on `C03` `CommitWorkspace`, admission enforces `CommitWorkspaceRequest.auditMetadataKeys` uniqueness (`uniqueItems: true`) and rejects duplicate audit metadata keys before execution.
+
+**Given** `C08` `GrantFolderAccess` or `C13` `RevokeFolderAccess` reaching the Gateway, including direct Gateway callers
+**When** admission validates and translates the command per `docs/contract/mcpcli-folders-operation-declarations.md` (E2, V08)
+**Then** `effect` (`grant` or `revoke`) is derived solely from the wire type / operation identity rather than a payload member, any caller-supplied `effect` member is rejected, and ACL entry/subject/permission inputs are translated to authorized `FolderAccessMutationPayload` `operations[{principalKind,principalId,action}]`.
 
 **Given** task and workspace context carried as Payload properties or allowed Envelope extensions
 **When** a mutation or task-required read runs
@@ -2284,7 +2294,7 @@ So that McpCli callers cannot reach data or effects that REST would deny.
 
 ### Story 5.14: Serve Folders reads through Gateway query handlers
 
-**Requirements:** FR48, FR49 (enabler); architecture A-12; McpCli Folders inventory G4, G5, V01, V02, V06
+**Requirements:** FR48, FR49 (enabler); architecture A-12; McpCli Folders inventory G4, G5, V01, V02, V06; decision record `docs/contract/mcpcli-folders-operation-declarations.md`
 
 As a Folders query maintainer,
 I want every agent-eligible Folders read served by a registered Gateway query handler with metadata-only results,
@@ -2299,6 +2309,14 @@ So that McpCli reads return the same authorized, bounded data as REST.
 **Given** the legacy per-operation freshness (V01) and paging/filter inputs (V02)
 **When** a query arrives
 **Then** each operation applies its single freshness value, payload-versus-envelope paging precedence is defined, and conflicting or unsupported combinations are rejected rather than silently dropped.
+
+**Given** a `Q13` `GetProviderBinding` or `Q35` `ValidateProviderReadiness` query carrying a public `ProviderBindingRef` per `docs/contract/mcpcli-folders-operation-declarations.md` (`provider-binding-reserved-actor`, E5)
+**When** the Gateway query handler prepares state access
+**Then** it derives the reserved `ProviderBindingActorId` from `ProviderBindingRef` (`ProviderBindingActorId.Create(providerBindingRef)`), admits only its reserved namespace, and rejects an actor equal to the tenant or any tenant/namespace alias before state access.
+
+**Given** a `Q32` `ReadFileRange` query per `docs/contract/mcpcli-folders-operation-declarations.md` (`read-file-range-window`)
+**When** the Gateway query handler validates the requested byte window
+**Then** it enforces `endOffset >= startOffset` and `endOffset - startOffset <= 262144`, rejecting reversed or oversized windows with the Contract Spine's `400`/`422` outcomes before observation.
 
 **Given** any result or error leaving the domain service
 **When** it is serialized
