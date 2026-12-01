@@ -716,6 +716,217 @@ public sealed partial class GitHubProviderTests
     }
 
     [Fact]
+    public async Task DiscoveryAcceptsValidBoundaryOpaqueFieldsAndRejectsUnsafeValuesWithoutLeakage()
+    {
+        string validMaxOpaque = new('b', 512);
+        {
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                Request() with
+                {
+                    ManagedTenantId = validMaxOpaque,
+                    OrganizationId = validMaxOpaque,
+                    ProviderBindingRef = validMaxOpaque,
+                    CredentialReferenceId = validMaxOpaque,
+                    ProfileSchemaVersion = validMaxOpaque,
+                    CorrelationId = validMaxOpaque,
+                },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeTrue(result.ReasonCode);
+            result.CorrelationId.ShouldBe(validMaxOpaque);
+            credentialResolver.Calls.ShouldBe(1);
+            apiClientFactory.Calls.ShouldBe(1);
+            apiClient.ReadinessCalls.ShouldBe(1);
+        }
+
+        string?[] unsafeValues =
+        [
+            null,
+            string.Empty,
+            "   ",
+            "secret-boundary-sentinel\r\nval",
+            "secret-boundary-sentinel\0val",
+            "secret-boundary-sentinel\tval",
+            "https://unsafe.example/secret-boundary-sentinel",
+            new string('x', 513),
+            "secret-boundary-sentinel-e\u0301",
+        ];
+
+        string[] fields =
+        [
+            "ManagedTenantId",
+            "OrganizationId",
+            "ProviderBindingRef",
+            "CredentialReferenceId",
+            "ProfileSchemaVersion",
+            "CorrelationId",
+        ];
+
+        foreach (string field in fields)
+        {
+            foreach (string? unsafeValue in unsafeValues)
+            {
+                RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+                RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+                RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+                GitHubProvider provider = new(credentialResolver, apiClientFactory);
+
+                ProviderCapabilityDiscoveryRequest request = field switch
+                {
+                    "ManagedTenantId" => Request() with { ManagedTenantId = unsafeValue! },
+                    "OrganizationId" => Request() with { OrganizationId = unsafeValue! },
+                    "ProviderBindingRef" => Request() with { ProviderBindingRef = unsafeValue! },
+                    "CredentialReferenceId" => Request() with { CredentialReferenceId = unsafeValue! },
+                    "ProfileSchemaVersion" => Request() with { ProfileSchemaVersion = unsafeValue! },
+                    _ => Request() with { CorrelationId = unsafeValue! },
+                };
+
+                ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                    request,
+                    TestContext.Current.CancellationToken);
+
+                result.IsSuccess.ShouldBeFalse();
+                result.Profile.ShouldBeNull();
+                result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                result.ReasonCode.ShouldBe("github_operation_evidence_malformed");
+                result.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+                result.CorrelationId.ShouldBe(field == "CorrelationId" ? "correlation_unavailable" : "correlation-a");
+
+                credentialResolver.Calls.ShouldBe(0);
+                apiClientFactory.Calls.ShouldBe(0);
+                apiClient.ReadinessCalls.ShouldBe(0);
+
+                string serialized = JsonSerializer.Serialize(result);
+                serialized.ShouldNotContain("secret-boundary-sentinel", Case.Insensitive);
+                serialized.ShouldNotContain("://", Case.Sensitive);
+                serialized.ShouldNotContain("token-sentinel", Case.Insensitive);
+                if (!string.IsNullOrWhiteSpace(unsafeValue))
+                {
+                    serialized.ShouldNotContain(unsafeValue, Case.Sensitive);
+                }
+            }
+        }
+
+        foreach (string reservedTenant in new[] { "system", "SYSTEM", " system " })
+        {
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                Request() with { ManagedTenantId = reservedTenant },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.Profile.ShouldBeNull();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            result.ReasonCode.ShouldBe("github_operation_evidence_malformed");
+            result.CorrelationId.ShouldBe("correlation-a");
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.ReadinessCalls.ShouldBe(0);
+        }
+
+        foreach (string? unsafeFingerprint in unsafeValues)
+        {
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                Request() with
+                {
+                    AuthorizationEvidence = new ProviderAuthorizationEvidenceSnapshot(
+                        unsafeFingerprint!,
+                        DateTimeOffset.Parse("2026-05-24T06:00:00+00:00"),
+                        "fresh"),
+                },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.Profile.ShouldBeNull();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            result.ReasonCode.ShouldBe("authorization_evidence_malformed");
+            result.CorrelationId.ShouldBe("correlation-a");
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.ReadinessCalls.ShouldBe(0);
+
+            string serialized = JsonSerializer.Serialize(result);
+            serialized.ShouldNotContain("secret-boundary-sentinel", Case.Insensitive);
+            serialized.ShouldNotContain("://", Case.Sensitive);
+            serialized.ShouldNotContain("token-sentinel", Case.Insensitive);
+        }
+
+        // Earlier boundary failures (e.g. unsupported provider family) must also sanitize unsafe correlation IDs.
+        {
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+
+            const string hostile = "https://unsafe.example/secret-boundary-sentinel";
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                Request() with
+                {
+                    ProviderFamily = "unsupported",
+                    CorrelationId = hostile,
+                },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.UnsupportedProviderCapability);
+            result.ReasonCode.ShouldBe("unsupported_provider_family");
+            result.CorrelationId.ShouldBe("correlation_unavailable");
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.ReadinessCalls.ShouldBe(0);
+            JsonSerializer.Serialize(result).ShouldNotContain("secret-boundary-sentinel", Case.Insensitive);
+        }
+    }
+
+    [Fact]
+    public async Task DiscoveryRejectsNullEvidenceWithoutThrowing()
+    {
+        Func<ProviderCapabilityDiscoveryRequest, ProviderCapabilityDiscoveryRequest>[] mutations =
+        [
+            static request => request with { AuthorizationEvidence = null! },
+            static request => request with { TargetEvidence = null! },
+            static request => request with { TargetEvidence = request.TargetEvidence with { Metadata = null! } },
+        ];
+
+        foreach (Func<ProviderCapabilityDiscoveryRequest, ProviderCapabilityDiscoveryRequest> mutate in mutations)
+        {
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                mutate(Request()),
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.Profile.ShouldBeNull();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            result.ReasonCode.ShouldBe("github_operation_evidence_malformed");
+            result.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            result.CorrelationId.ShouldBe("correlation-a");
+
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.ReadinessCalls.ShouldBe(0);
+        }
+    }
+
+    [Fact]
     public async Task ForbiddenTargetLabelsAreRejectedWithoutLeakingSentinels()
     {
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");

@@ -1,3 +1,5 @@
+using Hexalith.Folders.Providers.Shared;
+
 namespace Hexalith.Folders.Providers.Abstractions;
 
 public sealed record ProviderCapabilityDiscoveryResult(
@@ -46,7 +48,7 @@ public sealed record ProviderCapabilityDiscoveryResult(
             string.IsNullOrWhiteSpace(safeRemediationCode) ? $"{categoryCode}_remediation" : safeRemediationCode,
             category.IsRetryableByDefault(),
             retryAfter,
-            string.IsNullOrWhiteSpace(correlationId) ? "correlation_unavailable" : correlationId,
+            ProviderAdapterGuards.IsSafeOpaqueValue(correlationId) ? correlationId : "correlation_unavailable",
             null);
     }
 }

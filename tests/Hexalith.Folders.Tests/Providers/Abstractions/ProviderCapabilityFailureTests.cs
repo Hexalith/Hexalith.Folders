@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Testing.Providers;
 using Shouldly;
@@ -98,5 +100,55 @@ public sealed class ProviderCapabilityFailureTests
         result.IsSuccess.ShouldBeFalse();
         result.FailureCategory.ShouldBe(ProviderFailureCategory.UnsupportedProviderCapability);
         result.ReasonCode.ShouldBe("unsupported_provider_family");
+    }
+
+    [Fact]
+    public void FailurePreservesSafeOpaqueCorrelationIdAndSanitizesUnsafeValues()
+    {
+        string validMaxOpaque = new('c', 512);
+        foreach (string safeCorrelationId in new[] { "correlation-a", validMaxOpaque })
+        {
+            ProviderCapabilityDiscoveryResult result = ProviderCapabilityDiscoveryResult.Failure(
+                ProviderFailureCategory.ProviderValidationFailed,
+                "validation_failed",
+                safeCorrelationId);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.Profile.ShouldBeNull();
+            result.CorrelationId.ShouldBe(safeCorrelationId);
+        }
+
+        string?[] unsafeValues =
+        [
+            null,
+            string.Empty,
+            "   ",
+            "secret-correlation-sentinel\r\nval",
+            "secret-correlation-sentinel\0val",
+            "secret-correlation-sentinel\tval",
+            "https://unsafe.example/secret-correlation-sentinel",
+            new string('x', 513),
+            "secret-correlation-sentinel-e\u0301",
+        ];
+
+        foreach (string? unsafeValue in unsafeValues)
+        {
+            ProviderCapabilityDiscoveryResult result = ProviderCapabilityDiscoveryResult.Failure(
+                ProviderFailureCategory.ProviderValidationFailed,
+                "validation_failed",
+                unsafeValue!);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.Profile.ShouldBeNull();
+            result.CorrelationId.ShouldBe("correlation_unavailable");
+
+            string serialized = JsonSerializer.Serialize(result);
+            serialized.ShouldNotContain("secret-correlation-sentinel", Case.Insensitive);
+            serialized.ShouldNotContain("://", Case.Sensitive);
+            if (!string.IsNullOrWhiteSpace(unsafeValue))
+            {
+                serialized.ShouldNotContain(unsafeValue, Case.Sensitive);
+            }
+        }
     }
 }

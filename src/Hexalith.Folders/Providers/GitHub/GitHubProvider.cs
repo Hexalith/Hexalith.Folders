@@ -531,6 +531,29 @@ public sealed partial class GitHubProvider : IGitProvider
             return Failure(ProviderFailureCategory.ProviderValidationFailed, "provider_identity_malformed", request);
         }
 
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.ManagedTenantId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.OrganizationId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.ProviderBindingRef)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CredentialReferenceId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.ProfileSchemaVersion)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId)
+            || IsReservedTenant(request.ManagedTenantId))
+        {
+            return Failure(ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed", request);
+        }
+
+        if (request.AuthorizationEvidence is null
+            || request.TargetEvidence is null
+            || request.TargetEvidence.Metadata is null)
+        {
+            return Failure(ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed", request);
+        }
+
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.AuthorizationEvidence.Fingerprint))
+        {
+            return Failure(ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed", request);
+        }
+
         if (!string.Equals(request.AuthorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase))
         {
             return Failure(ProviderFailureCategory.ReconciliationRequired, "authorization_evidence_stale", request);

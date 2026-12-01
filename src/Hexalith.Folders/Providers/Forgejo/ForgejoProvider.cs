@@ -1215,6 +1215,17 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
             return Failure(ProviderFailureCategory.ProviderValidationFailed, "provider_identity_malformed", request);
         }
 
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.ManagedTenantId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.OrganizationId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.ProviderBindingRef)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CredentialReferenceId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.ProfileSchemaVersion)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId)
+            || IsReservedTenant(request.ManagedTenantId))
+        {
+            return Failure(ProviderFailureCategory.ProviderValidationFailed, "forgejo_operation_evidence_malformed", request);
+        }
+
         if (request.AuthorizationEvidence is null
             || request.TargetEvidence is null
             || request.TargetEvidence.Metadata is null)

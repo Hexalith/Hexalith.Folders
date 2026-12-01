@@ -1608,6 +1608,263 @@ public sealed class ForgejoProviderTests
     }
 
     [Fact]
+    public async Task DiscoveryAcceptsValidBoundaryOpaqueFieldsAndRejectsUnsafeValuesWithoutLeakage()
+    {
+        string validMaxOpaque = new('b', 512);
+        {
+            SuccessfulForgejoTargetResolver targetResolver = new();
+            RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
+            RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+            RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                Request() with
+                {
+                    ManagedTenantId = validMaxOpaque,
+                    OrganizationId = validMaxOpaque,
+                    ProviderBindingRef = validMaxOpaque,
+                    CredentialReferenceId = validMaxOpaque,
+                    ProfileSchemaVersion = validMaxOpaque,
+                    CorrelationId = validMaxOpaque,
+                },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeTrue(result.ReasonCode);
+            result.CorrelationId.ShouldBe(validMaxOpaque);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(1);
+            apiClientFactory.Calls.ShouldBe(1);
+            apiClient.ReadinessCalls.ShouldBe(1);
+        }
+
+        string?[] unsafeValues =
+        [
+            null,
+            string.Empty,
+            "   ",
+            "secret-boundary-sentinel\r\nval",
+            "secret-boundary-sentinel\0val",
+            "secret-boundary-sentinel\tval",
+            "https://unsafe.example/secret-boundary-sentinel",
+            new string('x', 513),
+            "secret-boundary-sentinel-e\u0301",
+        ];
+
+        string[] fields =
+        [
+            "ManagedTenantId",
+            "OrganizationId",
+            "ProviderBindingRef",
+            "CredentialReferenceId",
+            "ProfileSchemaVersion",
+            "CorrelationId",
+        ];
+
+        ProviderRepositoryBindingTargetResolutionRequest repositoryTarget = new(
+            "tenant-a",
+            "organization-a",
+            "binding-a",
+            "repository-binding-a",
+            "external-repository-a",
+            "external-ref-fingerprint-a",
+            "branch-ref-policy-a",
+            "authz-snapshot-default",
+            "correlation-a");
+
+        foreach (string field in fields)
+        {
+            foreach (string? unsafeValue in unsafeValues)
+            {
+                SuccessfulForgejoTargetResolver targetResolver = new();
+                RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
+                RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+                RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
+                ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+                ProviderCapabilityDiscoveryRequest request = (field switch
+                {
+                    "ManagedTenantId" => Request() with { ManagedTenantId = unsafeValue! },
+                    "OrganizationId" => Request() with { OrganizationId = unsafeValue! },
+                    "ProviderBindingRef" => Request() with { ProviderBindingRef = unsafeValue! },
+                    "CredentialReferenceId" => Request() with { CredentialReferenceId = unsafeValue! },
+                    "ProfileSchemaVersion" => Request() with { ProfileSchemaVersion = unsafeValue! },
+                    _ => Request() with { CorrelationId = unsafeValue! },
+                }) with
+                { RepositoryTarget = repositoryTarget };
+
+                ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                    request,
+                    TestContext.Current.CancellationToken);
+
+                result.IsSuccess.ShouldBeFalse();
+                result.Profile.ShouldBeNull();
+                result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                result.ReasonCode.ShouldBe("forgejo_operation_evidence_malformed");
+                result.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+                result.CorrelationId.ShouldBe(field == "CorrelationId" ? "correlation_unavailable" : "correlation-a");
+
+                targetResolver.CreationCalls.ShouldBe(0);
+                targetResolver.BindingCalls.ShouldBe(0);
+                credentialResolver.Calls.ShouldBe(0);
+                apiClientFactory.Calls.ShouldBe(0);
+                apiClient.ReadinessCalls.ShouldBe(0);
+
+                string serialized = JsonSerializer.Serialize(result);
+                serialized.ShouldNotContain("secret-boundary-sentinel", Case.Insensitive);
+                serialized.ShouldNotContain("://", Case.Sensitive);
+                serialized.ShouldNotContain("provider-secret", Case.Insensitive);
+                if (!string.IsNullOrWhiteSpace(unsafeValue))
+                {
+                    serialized.ShouldNotContain(unsafeValue, Case.Sensitive);
+                }
+            }
+        }
+
+        foreach (string reservedTenant in new[] { "system", "SYSTEM", " system " })
+        {
+            SuccessfulForgejoTargetResolver targetResolver = new();
+            RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
+            RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+            RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                Request() with
+                {
+                    ManagedTenantId = reservedTenant,
+                    RepositoryTarget = repositoryTarget,
+                },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.Profile.ShouldBeNull();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            result.ReasonCode.ShouldBe("forgejo_operation_evidence_malformed");
+            result.CorrelationId.ShouldBe("correlation-a");
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.ReadinessCalls.ShouldBe(0);
+        }
+
+        foreach (string? unsafeFingerprint in unsafeValues)
+        {
+            SuccessfulForgejoTargetResolver targetResolver = new();
+            RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
+            RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+            RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                Request() with
+                {
+                    AuthorizationEvidence = new ProviderAuthorizationEvidenceSnapshot(
+                        unsafeFingerprint!,
+                        DateTimeOffset.Parse("2026-05-24T07:00:00+00:00"),
+                        "fresh"),
+                    RepositoryTarget = repositoryTarget,
+                },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.Profile.ShouldBeNull();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            result.ReasonCode.ShouldBe("authorization_evidence_malformed");
+            result.CorrelationId.ShouldBe("correlation-a");
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.ReadinessCalls.ShouldBe(0);
+
+            string serialized = JsonSerializer.Serialize(result);
+            serialized.ShouldNotContain("secret-boundary-sentinel", Case.Insensitive);
+            serialized.ShouldNotContain("://", Case.Sensitive);
+            serialized.ShouldNotContain("provider-secret", Case.Insensitive);
+        }
+
+        // Earlier boundary failures (e.g. unsupported provider family) must also sanitize unsafe correlation IDs.
+        {
+            SuccessfulForgejoTargetResolver targetResolver = new();
+            RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
+            RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+            RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+            const string hostile = "https://unsafe.example/secret-boundary-sentinel";
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                Request() with
+                {
+                    ProviderFamily = "unsupported",
+                    CorrelationId = hostile,
+                    RepositoryTarget = repositoryTarget,
+                },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.UnsupportedProviderCapability);
+            result.ReasonCode.ShouldBe("unsupported_provider_family");
+            result.CorrelationId.ShouldBe("correlation_unavailable");
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.ReadinessCalls.ShouldBe(0);
+            JsonSerializer.Serialize(result).ShouldNotContain("secret-boundary-sentinel", Case.Insensitive);
+        }
+    }
+
+    [Fact]
+    public async Task DiscoveryRejectsNullEvidenceWithoutThrowing()
+    {
+        Func<ProviderCapabilityDiscoveryRequest, ProviderCapabilityDiscoveryRequest>[] mutations =
+        [
+            static request => request with { AuthorizationEvidence = null! },
+            static request => request with { TargetEvidence = null! },
+            static request => request with { TargetEvidence = request.TargetEvidence with { Metadata = null! } },
+        ];
+
+        ProviderRepositoryBindingTargetResolutionRequest repositoryTarget = new(
+            "tenant-a",
+            "organization-a",
+            "binding-a",
+            "repository-binding-a",
+            "external-repository-a",
+            "external-ref-fingerprint-a",
+            "branch-ref-policy-a",
+            "authz-snapshot-default",
+            "correlation-a");
+
+        foreach (Func<ProviderCapabilityDiscoveryRequest, ProviderCapabilityDiscoveryRequest> mutate in mutations)
+        {
+            SuccessfulForgejoTargetResolver targetResolver = new();
+            RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
+            RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+            RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+            ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+                mutate(Request()) with { RepositoryTarget = repositoryTarget },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.Profile.ShouldBeNull();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            result.ReasonCode.ShouldBe("forgejo_operation_evidence_malformed");
+            result.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            result.CorrelationId.ShouldBe("correlation-a");
+
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.ReadinessCalls.ShouldBe(0);
+        }
+    }
+
+    [Fact]
     public async Task ApiSuccessWithoutCanonicalIdentityFailsClosed()
     {
         ForgejoProvider creationProvider = CreateProvider(
