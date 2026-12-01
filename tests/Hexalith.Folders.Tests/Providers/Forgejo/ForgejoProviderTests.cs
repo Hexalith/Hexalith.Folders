@@ -1048,6 +1048,62 @@ public sealed class ForgejoProviderTests
     }
 
     [Fact]
+    public async Task CreationAndBindingReplayRejectOverlongAndInvalidCharacterPriorReferences()
+    {
+        const string priorFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        string[] invalidReferences = [new string('r', 129), "operation/invalid space"];
+
+        foreach (string invalidReference in invalidReferences)
+        {
+            ProviderIdempotencyAdmission[] invalidAdmissions =
+            [
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "intent-forgejo-a",
+                    PriorSafeOutcomeFingerprint: priorFingerprint,
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                    PriorCanonicalRepositoryId: "42"),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "intent-forgejo-a",
+                    PriorReconciliationReference: invalidReference,
+                    PriorOperationReference: "operation-prior-a",
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+            ];
+
+            foreach (ProviderIdempotencyAdmission admission in invalidAdmissions)
+            {
+                SuccessfulForgejoTargetResolver targetResolver = new();
+                RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
+                RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+                RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
+                ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+                ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                    CreationRequest() with { IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+                ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                    BindingRequest() with { IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+
+                creationResult.IsSuccess.ShouldBeFalse();
+                creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                creationResult.ReasonCode.ShouldBe("forgejo_replay_evidence_malformed");
+                bindingResult.IsSuccess.ShouldBeFalse();
+                bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                bindingResult.ReasonCode.ShouldBe("forgejo_replay_evidence_malformed");
+                targetResolver.CreationCalls.ShouldBe(0);
+                targetResolver.BindingCalls.ShouldBe(0);
+                credentialResolver.Calls.ShouldBe(0);
+                apiClientFactory.Calls.ShouldBe(0);
+                apiClient.RepositoryCreationCalls.ShouldBe(0);
+                apiClient.RepositoryBindingCalls.ShouldBe(0);
+            }
+        }
+    }
+
+    [Fact]
     public async Task ApiSuccessWithoutCanonicalIdentityFailsClosed()
     {
         ForgejoProvider creationProvider = CreateProvider(

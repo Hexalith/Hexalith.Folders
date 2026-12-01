@@ -1585,6 +1585,64 @@ public sealed class ForgejoProviderOperationTests
         handler.Uris.ShouldNotContain(static uri => uri.AbsolutePath.EndsWith("/contents", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task StageAndCommitAcceptDomainLengthIdempotencyKeyAndRejectUnsafeKeys()
+    {
+        string domainLengthKey = new('k', 200);
+        OperationSourceResolver validSource = new();
+        RecordingForgejoOperationClient validClient = new();
+        ForgejoProvider validProvider = Provider(
+            validSource,
+            validClient,
+            RecordingProviderOperationOutcomeStore.Acquired());
+
+        ProviderFileMutationResult stageSuccess = await validProvider.StageFileChangesAsync(
+            FileMutationRequest(validSource.FileMutationSource) with { IdempotencyKey = domainLengthKey },
+            TestContext.Current.CancellationToken);
+        ProviderCommitResult commitSuccess = await validProvider.CommitAsync(
+            CommitRequest(validSource.CommitSource) with { IdempotencyKey = domainLengthKey },
+            TestContext.Current.CancellationToken);
+
+        stageSuccess.IsSuccess.ShouldBeTrue(stageSuccess.ReasonCode);
+        commitSuccess.IsSuccess.ShouldBeTrue(commitSuccess.ReasonCode);
+        validSource.FileMutationCalls.ShouldBe(1);
+        validSource.CommitCalls.ShouldBe(1);
+        validClient.StageCalls.ShouldBe(1);
+        validClient.CommitCalls.ShouldBe(1);
+
+        string[] unsafeKeys = [new string('k', 513), "idempotency\u0007key"];
+        foreach (string unsafeKey in unsafeKeys)
+        {
+            OperationSourceResolver rejectedSource = new();
+            RecordingForgejoOperationClient rejectedClient = new();
+            RecordingForgejoCredentialResolver credentials = new();
+            ForgejoProvider rejectedProvider = Provider(
+                rejectedSource,
+                rejectedClient,
+                RecordingProviderOperationOutcomeStore.Acquired(),
+                credentials);
+
+            ProviderFileMutationResult stageRejected = await rejectedProvider.StageFileChangesAsync(
+                FileMutationRequest(rejectedSource.FileMutationSource) with { IdempotencyKey = unsafeKey },
+                TestContext.Current.CancellationToken);
+            ProviderCommitResult commitRejected = await rejectedProvider.CommitAsync(
+                CommitRequest(rejectedSource.CommitSource) with { IdempotencyKey = unsafeKey },
+                TestContext.Current.CancellationToken);
+
+            stageRejected.IsSuccess.ShouldBeFalse();
+            stageRejected.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            stageRejected.ReasonCode.ShouldBe("forgejo_change_set_malformed");
+            commitRejected.IsSuccess.ShouldBeFalse();
+            commitRejected.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            commitRejected.ReasonCode.ShouldBe("forgejo_commit_intent_malformed");
+            rejectedSource.FileMutationCalls.ShouldBe(0);
+            rejectedSource.CommitCalls.ShouldBe(0);
+            credentials.Calls.ShouldBe(0);
+            rejectedClient.StageCalls.ShouldBe(0);
+            rejectedClient.CommitCalls.ShouldBe(0);
+        }
+    }
+
     private static ForgejoProvider Provider(
         OperationSourceResolver source,
         RecordingForgejoOperationClient client,

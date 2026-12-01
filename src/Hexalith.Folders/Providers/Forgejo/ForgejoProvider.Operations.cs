@@ -775,7 +775,7 @@ public sealed partial class ForgejoProvider
             return (ProviderFailureCategory.ReconciliationRequired, "forgejo_file_policy_evidence_stale_or_malformed");
         }
 
-        if (!ProviderAdapterGuards.IsSafeOperationReference(request.IdempotencyKey)
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)
             || !IsOperationAdmissionWellFormed(request.IdempotencyAdmission)
             || !ProviderAdapterGuards.IsSafeFingerprint(request.SafeResolvedTargetFingerprint)
             || !ProviderAdapterGuards.IsSafeOperationReference(request.ChangeSetReference)
@@ -839,7 +839,7 @@ public sealed partial class ForgejoProvider
             return (ProviderFailureCategory.ProviderPermissionInsufficient, "forgejo_commit_ref_policy_denied");
         }
 
-        return !ProviderAdapterGuards.IsSafeOperationReference(request.IdempotencyKey)
+        return !ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)
             || !IsOperationAdmissionWellFormed(request.IdempotencyAdmission)
             || !ProviderAdapterGuards.IsSafeFingerprint(request.SafeResolvedTargetFingerprint)
             || !ProviderAdapterGuards.IsSafeOperationReference(request.StagedChangeSetReference)

@@ -1650,6 +1650,58 @@ public sealed partial class GitHubProviderTests
     public void EmptyScriptedOutcomeStoreSequenceIsRejectedAtConstruction()
         => Should.Throw<ArgumentException>(() => RecordingProviderOperationOutcomeStore.WithReservations());
 
+    [Fact]
+    public async Task StageAndCommitAcceptDomainLengthIdempotencyKeyAndRejectUnsafeKeys()
+    {
+        string domainLengthKey = new('k', 200);
+        RecordingProviderOperationSourceResolver validSource = RecordingProviderOperationSourceResolver.Success();
+        RecordingGitHubCredentialResolver validCredentials = RecordingGitHubCredentialResolver.SuccessPerCall("token-sentinel");
+        RecordingGitHubApiClient validClient = RecordingGitHubApiClient.Success();
+        GitHubProvider validProvider = OperationProvider(validSource, validCredentials, validClient);
+
+        ProviderFileMutationResult stageSuccess = await validProvider.StageFileChangesAsync(
+            FileMutationRequest() with { IdempotencyKey = domainLengthKey },
+            TestContext.Current.CancellationToken);
+        ProviderCommitResult commitSuccess = await validProvider.CommitAsync(
+            CommitRequest() with { IdempotencyKey = domainLengthKey },
+            TestContext.Current.CancellationToken);
+
+        stageSuccess.IsSuccess.ShouldBeTrue(stageSuccess.ReasonCode);
+        commitSuccess.IsSuccess.ShouldBeTrue(commitSuccess.ReasonCode);
+        validSource.FileMutationCalls.ShouldBe(1);
+        validSource.CommitCalls.ShouldBe(1);
+        validClient.FileMutationCalls.ShouldBe(1);
+        validClient.CommitCalls.ShouldBe(1);
+
+        string[] unsafeKeys = [new string('k', 513), "idempotency\u0007key"];
+        foreach (string unsafeKey in unsafeKeys)
+        {
+            RecordingProviderOperationSourceResolver rejectedSource = RecordingProviderOperationSourceResolver.Success();
+            RecordingGitHubCredentialResolver rejectedCredentials = RecordingGitHubCredentialResolver.SuccessPerCall("token-sentinel");
+            RecordingGitHubApiClient rejectedClient = RecordingGitHubApiClient.Success();
+            GitHubProvider rejectedProvider = OperationProvider(rejectedSource, rejectedCredentials, rejectedClient);
+
+            ProviderFileMutationResult stageRejected = await rejectedProvider.StageFileChangesAsync(
+                FileMutationRequest() with { IdempotencyKey = unsafeKey },
+                TestContext.Current.CancellationToken);
+            ProviderCommitResult commitRejected = await rejectedProvider.CommitAsync(
+                CommitRequest() with { IdempotencyKey = unsafeKey },
+                TestContext.Current.CancellationToken);
+
+            stageRejected.IsSuccess.ShouldBeFalse();
+            stageRejected.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            stageRejected.ReasonCode.ShouldBe("github_change_set_malformed");
+            commitRejected.IsSuccess.ShouldBeFalse();
+            commitRejected.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            commitRejected.ReasonCode.ShouldBe("github_commit_intent_malformed");
+            rejectedSource.FileMutationCalls.ShouldBe(0);
+            rejectedSource.CommitCalls.ShouldBe(0);
+            rejectedCredentials.Calls.ShouldBe(0);
+            rejectedClient.FileMutationCalls.ShouldBe(0);
+            rejectedClient.CommitCalls.ShouldBe(0);
+        }
+    }
+
     private static GitHubProvider CreatePreRegisteredGitHubProvider(IServiceProvider serviceProvider)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);

@@ -1295,6 +1295,59 @@ public sealed partial class GitHubProviderTests
     }
 
     [Fact]
+    public async Task CreationAndBindingReplayRejectOverlongAndInvalidCharacterPriorReferences()
+    {
+        string[] invalidReferences = [new string('r', 129), "operation/invalid space"];
+
+        foreach (string invalidReference in invalidReferences)
+        {
+            ProviderIdempotencyAdmission[] invalidAdmissions =
+            [
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "intent-repository-creation-a",
+                    PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+                    PriorOperationReference: invalidReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                    PriorCanonicalRepositoryId: "101"),
+                new(
+                    ProviderIdempotencyDisposition.EquivalentReplay,
+                    "intent-repository-creation-a",
+                    PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+                    PriorReconciliationReference: invalidReference,
+                    PriorOperationReference: PriorOperationReference,
+                    PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+            ];
+
+            foreach (ProviderIdempotencyAdmission admission in invalidAdmissions)
+            {
+                RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+                RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+                RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
+                GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+
+                ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                    CreationRequest() with { IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+                ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                    BindingRequest() with { IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+
+                creationResult.IsSuccess.ShouldBeFalse();
+                creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                creationResult.ReasonCode.ShouldBe("github_replay_evidence_malformed");
+                bindingResult.IsSuccess.ShouldBeFalse();
+                bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                bindingResult.ReasonCode.ShouldBe("github_replay_evidence_malformed");
+                targetResolver.CreationCalls.ShouldBe(0);
+                targetResolver.BindingCalls.ShouldBe(0);
+                credentialResolver.Calls.ShouldBe(0);
+                apiClientFactory.Calls.ShouldBe(0);
+            }
+        }
+    }
+
+    [Fact]
     public async Task DeniesReservedTenantBeforeAnyTargetCredentialOrProviderAccess()
     {
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();

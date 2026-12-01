@@ -911,7 +911,7 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
 
         if (admission.PriorOutcomeDisposition is null
             || !Enum.IsDefined(admission.PriorOutcomeDisposition.Value)
-            || !ProviderAdapterGuards.IsSafeOpaqueValue(admission.PriorOperationReference))
+            || !ProviderAdapterGuards.IsSafeOperationReference(admission.PriorOperationReference))
         {
             return false;
         }
@@ -926,7 +926,7 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
                 && admission.PriorRemediationCode is null
                 && !admission.PriorRetryable
                 && admission.PriorRetryAfter is null,
-            ProviderPriorOutcomeDisposition.Unknown => ProviderAdapterGuards.IsSafeOpaqueValue(admission.PriorReconciliationReference)
+            ProviderPriorOutcomeDisposition.Unknown => ProviderAdapterGuards.IsSafeOperationReference(admission.PriorReconciliationReference)
                 && admission.PriorCanonicalRepositoryId is null
                 && (admission.PriorSafeOutcomeFingerprint is null || ProviderAdapterGuards.IsSafeFingerprint(admission.PriorSafeOutcomeFingerprint))
                 && admission.PriorFailureCategory == ProviderFailureCategory.None
