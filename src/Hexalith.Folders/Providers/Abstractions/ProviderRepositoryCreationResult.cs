@@ -1,3 +1,5 @@
+using Hexalith.Folders.Providers.Shared;
+
 namespace Hexalith.Folders.Providers.Abstractions;
 
 public sealed record ProviderRepositoryCreationResult(
@@ -70,9 +72,9 @@ public sealed record ProviderRepositoryCreationResult(
             string.IsNullOrWhiteSpace(safeRemediationCode) ? $"{categoryCode}_remediation" : safeRemediationCode,
             retryable ?? category.IsRetryableByDefault(),
             retryAfter,
-            request.RepositoryBindingId,
-            request.ProviderBindingRef,
-            request.CorrelationId,
+            ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryBindingId) ? request.RepositoryBindingId : string.Empty,
+            ProviderAdapterGuards.IsSafeOpaqueValue(request.ProviderBindingRef) ? request.ProviderBindingRef : string.Empty,
+            ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId) ? request.CorrelationId : string.Empty,
             safeTargetFingerprint,
             CanonicalRepositoryId: null,
             priorSafeOutcomeFingerprint,

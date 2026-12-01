@@ -1256,6 +1256,10 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
 
         if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.ManagedTenantId)
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.OrganizationId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.ProviderBindingRef)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CredentialReferenceId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryBindingId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId)
             || IsReservedTenant(request.ManagedTenantId))
         {
             return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "forgejo_operation_evidence_malformed");
@@ -1313,6 +1317,10 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
 
         if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.ManagedTenantId)
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.OrganizationId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.ProviderBindingRef)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CredentialReferenceId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryBindingId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId)
             || IsReservedTenant(request.ManagedTenantId))
         {
             return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "forgejo_operation_evidence_malformed");

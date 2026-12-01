@@ -805,7 +805,18 @@ public sealed partial class GitHubProvider : IGitProvider
 
         if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.ManagedTenantId)
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.OrganizationId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.ProviderBindingRef)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CredentialReferenceId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryBindingId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId)
             || IsReservedTenant(request.ManagedTenantId))
+        {
+            return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
+        }
+
+        if (request.AuthorizationEvidence is null
+            || request.TargetEvidence is null
+            || request.TargetEvidence.Metadata is null)
         {
             return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
         }
@@ -853,7 +864,18 @@ public sealed partial class GitHubProvider : IGitProvider
 
         if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.ManagedTenantId)
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.OrganizationId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.ProviderBindingRef)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CredentialReferenceId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryBindingId)
+            || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId)
             || IsReservedTenant(request.ManagedTenantId))
+        {
+            return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
+        }
+
+        if (request.AuthorizationEvidence is null
+            || request.TargetEvidence is null
+            || request.TargetEvidence.Metadata is null)
         {
             return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
         }
