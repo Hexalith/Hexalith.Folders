@@ -1,0 +1,510 @@
+{
+  "story": "12.2",
+  "phase": "committed-cohort",
+  "date": "2026-11-30",
+  "wrapper_exit_code": 0,
+  "checkout_removed": true,
+  "revisions": {
+    ".": {
+      "commit": "d4a22d510a26df4e836b108369c86377ffc67d88",
+      "tree": "f302b1d3aba6e91b303c49214b7566c04e139a83"
+    },
+    "references/Hexalith.AI.Tools": {
+      "commit": "3e3fe5696e24922a19a6bb8b13b92da41ad4de58",
+      "tree": "22a146a4708b262fff8d0ef2eb614698a13405ce"
+    },
+    "references/Hexalith.Builds": {
+      "commit": "dd4b4864bc44cdde05e9273b1654eeaef56befde",
+      "tree": "5d35e16bf77356d9f2942277237049742d72647d"
+    },
+    "references/Hexalith.CiCd": {
+      "commit": "bb1f0965608e0fdea38d84b8134821b30a37fbc3",
+      "tree": "6312d51a7f1e2a2a4eb13622f2f9de3bf24abc1d"
+    },
+    "references/Hexalith.Commons": {
+      "commit": "0a580989852f1deb28f6bf6e2b68b1b8057037b5",
+      "tree": "4ae1eb5593606767ed08691cebbc7aad9b336b63"
+    },
+    "references/Hexalith.EventStore": {
+      "commit": "37b6df55d9f140cb3594d781e4f773eb1f8fb8a8",
+      "tree": "0eab5ab2dc7bba705a21d88b9def9b20a9ecfa46"
+    },
+    "references/Hexalith.FrontComposer": {
+      "commit": "d1a6f9f79053ad552d17e27e8e58a675e79e5c16",
+      "tree": "218e0ac61f890230e1fd27af66faca2b5ee0c3a2"
+    },
+    "references/Hexalith.McpCli": {
+      "commit": "2a3f3fef7c79ef4c5ccc6f9cc2b4c90343d79af2",
+      "tree": "9c24cfb5a0f2d5e0303a87d1f089b715e88eba8f"
+    },
+    "references/Hexalith.Memories": {
+      "commit": "f1064d316a1088774485677605ed2c3f8cd25a53",
+      "tree": "e9a3c6815335762166b205033528b91661e19d2b"
+    },
+    "references/Hexalith.Parties": {
+      "commit": "a4c1f5a7eb5c8327385284fd0ffc28d39bd742e6",
+      "tree": "ae8e6bcc5cfcbf1ec2fb474ee7025b4f6dde2b61"
+    },
+    "references/Hexalith.Platform": {
+      "commit": "3740f9494861f7b085a0f7fac511a7c463b61325",
+      "tree": "57330fbbf266e0ac9e28fd9156d358a952a1736e"
+    },
+    "references/Hexalith.PolymorphicSerializations": {
+      "commit": "881453f064e99f8b942d3299331b2ea6e2cc0d24",
+      "tree": "a517493fa5f793368a69e3ece979995410578eb3"
+    },
+    "references/Hexalith.Projects": {
+      "commit": "afc89d901612e8e6f37226b7d03ad2c00f5614c9",
+      "tree": "e6afa2e1438630f9f4419c9f62d64dc1c4c51fd4"
+    },
+    "references/Hexalith.Tenants": {
+      "commit": "aeed5a8cdd16378f8202ab07bd2df64009b74640",
+      "tree": "93949ff69405103d7826606ac55b900f0bf5f291"
+    }
+  },
+  "prior_working_source": {
+    "path": "_bmad-output/implementation-artifacts/evidence/story-12-2-working-source-20261130.json",
+    "sha256": "de1fa87eb49cf60dd495c14e24aafd7b0730974660fb0c7976ec30a6423ca507"
+  },
+  "builds": {
+    "solution": {
+      "command": "cd /tmp/hexalith-job.i21d7EJO/folders\ndotnet build Hexalith.Folders.slnx -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.8.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:2 -nr:false -v:quiet",
+      "exit_code": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/solution.log",
+        "sha256": "8ed7aab71b0192a7ff159c5fe1b6785c182a6433a367b82e2011a94c6ea6faf0"
+      },
+      "warnings": 1
+    },
+    "memories": {
+      "command": "cd /tmp/hexalith-job.i21d7EJO/folders/references/Hexalith.Memories\ndotnet build src/Hexalith.Memories.Server/Hexalith.Memories.Server.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.8.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:2 -nr:false -v:quiet",
+      "exit_code": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/memories.log",
+        "sha256": "0314d21b5bf756e835a5bd521ff9d5a605e5e6bde9685f048b055875156fe236"
+      },
+      "warnings": 0
+    },
+    "observer": {
+      "command": "cd /tmp/hexalith-job.i21d7EJO/folders\ndotnet build tests/tools/Task36FoldObserver/Task36FoldObserver.csproj -c Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.8.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification -m:2 -nr:false -v:quiet",
+      "exit_code": 0,
+      "log": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/observer.log",
+        "sha256": "642ba99927a074326fb202867546c3e87bcc907c1f80bc2aac135dac3d1c6eb8"
+      },
+      "warnings": 0
+    }
+  },
+  "producer_audit": {
+    "producers": 236,
+    "restore_graphs": 16,
+    "issues": 0,
+    "protected_bodies_unchanged": {
+      "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusDurabilityAcceptanceTests.cs": true,
+      "tests/Hexalith.Folders.AppHost.Tests/OperationalStatusBoundedHistoryAcceptanceTests.cs": true,
+      "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceTests.cs": true
+    },
+    "parent_frozen_unchanged": true,
+    "receipt": {
+      "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/producer-audit.json",
+      "sha256": "bf9f370faf78e46f76eaf454f9f1f75fcf9881af29659e02b1e98c857cfaa51d"
+    },
+    "comparison_to_working_source": {
+      "audited_producer_copies": 236,
+      "checked_restore_graphs": 16,
+      "changed_ordinary_compile_inputs": [],
+      "changed_hexalith_restore_edges": []
+    }
+  },
+  "platform_provider": {
+    "source_tree_comparison_exit_code": 0,
+    "jar_sha256": "83009556552b986cfcb9b6f4c4515a6551af6e338a7fc761f423d59819cc1a08",
+    "previous_owner_approval_platform_commit": "2fb644bf583e341037d75900efb487e17e981810",
+    "owner_approval_scope": "Recorded decision covers the November 29 disposable cohort"
+  },
+  "component_checks": {
+    "enrollment-configuration": {
+      "exit_code": 0,
+      "command": "cd /tmp/hexalith-job.i21d7EJO/folders\ndotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -class \\*WorkloadEnrollmentConfigurationTests -noLogo -result-xml /home/administrator/projects/hexalith/folders/.artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/enrollment-configuration.xml",
+      "passing": 8,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/enrollment-configuration.xml",
+        "sha256": "becce537474c8021e9e611a3d0c55894d4ecc553127e573649d5e217be9de4e5"
+      }
+    },
+    "workers": {
+      "exit_code": 0,
+      "command": "cd /tmp/hexalith-job.i21d7EJO/folders\ndotnet tests/Hexalith.Folders.Workers.Tests/bin/Debug/net11.0/Hexalith.Folders.Workers.Tests.dll -noLogo -result-xml /home/administrator/projects/hexalith/folders/.artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/workers.xml",
+      "passing": 208,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/workers.xml",
+        "sha256": "0ac0c4de4793adceebdc49b8b367759aeb9de9144a87cc55d65c2374e6500fa9"
+      }
+    },
+    "domain-operational-status-and-tenant-access": {
+      "exit_code": 0,
+      "command": "cd /tmp/hexalith-job.i21d7EJO/folders\ndotnet tests/Hexalith.Folders.Tests/bin/Debug/net11.0/Hexalith.Folders.Tests.dll -noLogo -result-xml /home/administrator/projects/hexalith/folders/.artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/domain-operational-status-and-tenant-access.xml -class \\*OperationalStatus\\* -class \\*TenantAccess\\*",
+      "passing": 205,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "report": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/domain-operational-status-and-tenant-access.xml",
+        "sha256": "cd21bf669997bc56927bd808c1bbd5c9f5af19f705872859a2cbb0432fcb56f2"
+      }
+    }
+  },
+  "frozen_matrix": {
+    "delivery_and_replay": {
+      "LiveDeliveryAndEmptyCheckpointReplayConverge": 10,
+      "ExactDuplicatesCannotAdvanceCheckpointAndDifferentBytesCannotReplaceThem": 1
+    },
+    "task_closure": {
+      "CleanExplicitReleaseClosesTaskAndDeniesNewWorkAfterEquivalentReplay": 1,
+      "CommitTerminalEvidenceSurvivesLaterWorkspaceReleaseWithoutInventingCleanup": 1
+    },
+    "conflict_and_crash": {
+      "InterruptedBatchRecoversItsOriginalManifestBeforeAcknowledgment": 5,
+      "IndependentWritersForTheSameDeliveryConvergeWithoutDoubleAdvance": 1
+    },
+    "denial_and_storage": {
+      "TaskLookupRequiresCurrentFolderAuthorityBeforeStoreObservation": 1,
+      "ReadersDistinguishMissingLaggingUnavailableCorruptAndExpiredEvidence": 1
+    },
+    "retention": {
+      "BoundaryExpiresViewsEvidenceAndPositionRowsWithoutRefreshingTerminalMetadataAsync": 1,
+      "PairedPhysicalExpiryCannotResurrectOriginalLegacyOrNativeCompletionAsync": 2
+    }
+  },
+  "capacity_case_counts": {
+    "CompleteOriginalOwnersRebuildGrowAndPreserveHistoricalTasksWithBoundedValues": 2,
+    "NativeReleaseAndDistinctPublicationHistoriesRemainBoundedAndContinueThroughSdkAsync": 1
+  },
+  "quiet_load_preflight": {
+    "target_one_minute_load": 9,
+    "maximum_wait_seconds": 600,
+    "exit_code": 0,
+    "load": {
+      "samples": 21,
+      "first": 13.44,
+      "min": 8.45,
+      "max": 20.18,
+      "mean": 14.38
+    }
+  },
+  "live": {
+    "operational": {
+      "exit_code": 0,
+      "command": [
+        "/usr/bin/python3",
+        "-B",
+        "/tmp/hexalith-job.i21d7EJO/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py",
+        "--owner",
+        "disposable-folders-acceptance",
+        "--lifetime-seconds",
+        "900",
+        "--",
+        "dotnet",
+        "/tmp/hexalith-job.i21d7EJO/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+        "-class",
+        "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+        "-explicit",
+        "on",
+        "-showLiveOutput",
+        "-result-xml",
+        "/home/administrator/projects/hexalith/folders/.artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/operational-private.xml"
+      ],
+      "cwd": "/tmp/hexalith-job.i21d7EJO/folders",
+      "fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "environment_selection": {
+        "Folders__EventStoreDaprHttpPort": 37559,
+        "HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION": "true"
+      },
+      "test_result": {
+        "assemblies": [
+          {
+            "name": "/tmp/hexalith-job.i21d7EJO/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+            "run-date": "2026-11-30",
+            "run-time": "20:59:48",
+            "errors": "0",
+            "failed": "0",
+            "passed": "1",
+            "skipped": "0",
+            "time": "237.517",
+            "total": "1"
+          }
+        ],
+        "tests": [
+          {
+            "name": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests.RetainedFolderProjectionShouldSurviveRestartRebuildAndSafeFailures",
+            "result": "Pass",
+            "time": "168.907",
+            "type": "Hexalith.Folders.AppHost.Tests.OperationalStatusDurabilityAcceptanceTests",
+            "method": "RetainedFolderProjectionShouldSurviveRestartRebuildAndSafeFailures"
+          }
+        ]
+      },
+      "load": {
+        "samples": 20,
+        "first": 8.45,
+        "min": 8.33,
+        "max": 15.16,
+        "mean": 11.24
+      },
+      "runtime_binding_observations": 578,
+      "runtime_binding_issues": 0,
+      "source_or_head_drift_count": 0,
+      "working_tree_drift_count": 0,
+      "runtime_file_drift_count": 0,
+      "cleanup_counts": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "round_trip_receipt": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/operational-receipt.json",
+        "sha256": "d309a3c7e91394b865fc6a238a412041a054513c668936b2033a7d1ea18b9000"
+      },
+      "passed": true,
+      "runtime_binding_receipt": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/operational-loaded-audit.json",
+        "sha256": "b940d41b18e66c11c82b04434592e4448563b7268a0da7e9429a4a812f1226e1"
+      }
+    },
+    "folder": {
+      "exit_code": 0,
+      "command": [
+        "/usr/bin/python3",
+        "-B",
+        "/tmp/hexalith-job.i21d7EJO/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py",
+        "--owner",
+        "disposable-folders-acceptance",
+        "--lifetime-seconds",
+        "900",
+        "--",
+        "dotnet",
+        "/tmp/hexalith-job.i21d7EJO/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+        "-class",
+        "Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests",
+        "-explicit",
+        "on",
+        "-showLiveOutput",
+        "-result-xml",
+        "/home/administrator/projects/hexalith/folders/.artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/folder-private.xml"
+      ],
+      "cwd": "/tmp/hexalith-job.i21d7EJO/folders",
+      "fixture_selection": {
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "environment_selection": {
+        "Folders__EventStoreDaprHttpPort": 35929,
+        "HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION": "true"
+      },
+      "test_result": {
+        "assemblies": [
+          {
+            "name": "/tmp/hexalith-job.i21d7EJO/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+            "run-date": "2026-11-30",
+            "run-time": "21:04:45",
+            "errors": "0",
+            "failed": "0",
+            "passed": "1",
+            "skipped": "0",
+            "time": "152.012",
+            "total": "1"
+          }
+        ],
+        "tests": [
+          {
+            "name": "Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests.AuthenticatedRepositoryShouldPersistRestartReplayAndFailSafely",
+            "result": "Pass",
+            "time": "72.596",
+            "type": "Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests",
+            "method": "AuthenticatedRepositoryShouldPersistRestartReplayAndFailSafely"
+          }
+        ]
+      },
+      "load": {
+        "samples": 15,
+        "first": 10.24,
+        "min": 7.97,
+        "max": 27.39,
+        "mean": 18.46
+      },
+      "runtime_binding_observations": 289,
+      "runtime_binding_issues": 0,
+      "source_or_head_drift_count": 0,
+      "working_tree_drift_count": 0,
+      "runtime_file_drift_count": 0,
+      "cleanup_counts": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "round_trip_receipt": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/folder-receipt.json",
+        "sha256": "6447e256a51ca81490a44b51aa4c9d1f1889dfe7bcc175e6c85afc6fdaa6bd0e"
+      },
+      "passed": true,
+      "runtime_binding_receipt": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/folder-loaded-audit.json",
+        "sha256": "7833da93ca7c2600205ab9d9509e64c16feac6c7919e3a3804317c098e0a97c1"
+      }
+    },
+    "history": {
+      "exit_code": 0,
+      "command": [
+        "/usr/bin/python3",
+        "-B",
+        "/tmp/hexalith-job.i21d7EJO/folders/references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py",
+        "--owner",
+        "disposable-folders-acceptance",
+        "--lifetime-seconds",
+        "3600",
+        "--",
+        "dotnet",
+        "/tmp/hexalith-job.i21d7EJO/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+        "-class",
+        "Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests",
+        "-explicit",
+        "on",
+        "-showLiveOutput",
+        "-result-xml",
+        "/home/administrator/projects/hexalith/folders/.artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/history-private.xml"
+      ],
+      "cwd": "/tmp/hexalith-job.i21d7EJO/folders",
+      "fixture_selection": {
+        "FOLDERS_BOUNDED_HISTORY_ORIGINAL_SOURCE": "1",
+        "FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED": "true"
+      },
+      "environment_selection": {
+        "Folders__EventStoreDaprHttpPort": 48293,
+        "HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION": "true"
+      },
+      "test_result": {
+        "assemblies": [
+          {
+            "name": "/tmp/hexalith-job.i21d7EJO/folders/tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+            "run-date": "2026-11-30",
+            "run-time": "21:08:47",
+            "errors": "0",
+            "failed": "0",
+            "passed": "1",
+            "skipped": "0",
+            "time": "1822.514",
+            "total": "1"
+          }
+        ],
+        "tests": [
+          {
+            "name": "Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests.OriginalOwnersRebuildGrowAndRetainIdentityThroughAuthenticatedTransport(count: 10001)",
+            "result": "Pass",
+            "time": "1734.57",
+            "type": "Hexalith.Folders.AppHost.Tests.OperationalStatusBoundedHistoryAcceptanceTests",
+            "method": "OriginalOwnersRebuildGrowAndRetainIdentityThroughAuthenticatedTransport"
+          }
+        ]
+      },
+      "load": {
+        "samples": 127,
+        "first": 25.68,
+        "min": 4.34,
+        "max": 47.66,
+        "mean": 19.34
+      },
+      "runtime_binding_observations": 391,
+      "runtime_binding_issues": 0,
+      "source_or_head_drift_count": 0,
+      "working_tree_drift_count": 0,
+      "runtime_file_drift_count": 0,
+      "cleanup_counts": {
+        "remaining_observed_descendants": 0,
+        "remaining_owned_containers": 0,
+        "remaining_unattributed_containers": 0,
+        "remaining_observed_directories": 0
+      },
+      "round_trip_receipt": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/history-receipt.json",
+        "sha256": "82e25f32eacb44868d4b3e31c5cbefebc64098cd3f91835284f33acfc80269e6"
+      },
+      "passed": true,
+      "runtime_binding_receipt": {
+        "path": ".artifacts/story-12-2-committed-cohort-20261130-gIpuKRno/history-loaded-audit.json",
+        "sha256": "1ec89ddde1b846a695b84414eebfa652dc2b8e3eca231fb1770599f6900d7c17"
+      }
+    }
+  },
+  "bounded_history": {
+    "host_process_replacements": [
+      {
+        "resource": "folders",
+        "pid_changed": true
+      },
+      {
+        "resource": "folders-workers",
+        "pid_changed": true
+      },
+      {
+        "resource": "folders-workers-replica",
+        "pid_changed": true
+      },
+      {
+        "resource": "eventstore",
+        "pid_changed": true
+      }
+    ],
+    "final_assertions": {
+      "initial_positions": 10001,
+      "final_positions": 10002,
+      "retained_values": 80717,
+      "max_shared_value_bytes": 9098,
+      "max_identity_value_bytes": 9098,
+      "max_sdk_checkpoint_bytes": 575
+    }
+  },
+  "sm4": {
+    "command_acknowledgement": {
+      "count": 10,
+      "p50_ms": 417.65,
+      "p95_ms": 692.763,
+      "p95_budget_ms": 1000.0,
+      "over_budget": false
+    },
+    "workers_operational_delivery": {
+      "count": 26,
+      "p50_ms": 140.443,
+      "p95_ms": 811.456,
+      "p95_budget_ms": 1000.0,
+      "over_budget": false
+    },
+    "status_read": {
+      "count": 12,
+      "p50_ms": 106.812,
+      "p95_ms": 165.281,
+      "p95_budget_ms": 500.0,
+      "over_budget": false
+    }
+  },
+  "pending_pd10_inventory": {
+    "entries": 1754,
+    "candidate_set_sha256": "9afc988e0f869f4e5fc196860634cc728260feb2c7a3b20beb1314ad2f0686de",
+    "regeneration_cmp_exit_code": 0,
+    "state": "pending-a6b"
+  },
+  "runtime_binding_observations": 1258,
+  "open_gates": [
+    "Platform Story 10.1 staging enrollment and deployed-consumer evidence",
+    "PD10/A6b approval for current candidate",
+    "independent whole-story acceptance"
+  ]
+}
