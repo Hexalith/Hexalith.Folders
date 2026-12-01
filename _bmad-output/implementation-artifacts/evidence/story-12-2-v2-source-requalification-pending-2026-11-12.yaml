@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: ddc66b786daf91c07c3dbe3fbeed1af22981cf00c791550cc0e0e1504cae2c1f
+candidate_set_sha256: 1c0648d09f53254469f66ab7238e54b837099bd8adead62a6d3511804a609839
 artifact_count: 1760
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -1358,8 +1358,8 @@ artifacts:
     sha256: 378e28a076150eec143ec9dc97838677afc6a449c33179c979f45a8ae5aca3a6
   - path: "src/Hexalith.Folders.Server/FolderDomainProcessor.ContentBatch.cs"
     kind: file
-    bytes: 24035
-    sha256: f822714ad186e20db696846575b01f926984fb4b146c37d15605df1560482b02
+    bytes: 25550
+    sha256: 4a26542bb0c2939d4e8f42e52f9555b8d59d5fd3fa3c156b3d23f0f82cb131ef
   - path: "src/Hexalith.Folders.Server/FolderDomainProcessor.Native.cs"
     kind: file
     bytes: 13119
@@ -5970,8 +5970,8 @@ artifacts:
     sha256: 25027101a0db0e8fc96eea4f1a604e6b5d2266e17d69d555f19f3a502ba8c6b1
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionTests.cs"
     kind: file
-    bytes: 59400
-    sha256: 9dedfe10e9939358ee3b3778850b7c0c7d293d4629c46deb7ae9189d4b85dcfc
+    bytes: 93646
+    sha256: 83755892adbf6d014646b524577b03ebb3f8867c74c467389eca3673db064948
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionValidator.cs"
     kind: file
     bytes: 783

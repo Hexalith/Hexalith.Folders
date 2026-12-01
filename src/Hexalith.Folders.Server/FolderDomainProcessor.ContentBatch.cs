@@ -7,6 +7,7 @@ using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Server.Content;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hexalith.Folders.Server;
@@ -89,7 +90,7 @@ public sealed partial class FolderDomainProcessor
 
         httpContext.Items[WorkspaceContentAuthority.ActionItem] = "mutate_files";
         ContentScope scope = new(envelope.TenantId, FoldersServerModule.DomainName, envelope.AggregateId, workspaceId!);
-        List<byte[]> payloads = new(changes.Count);
+        List<(string OperationId, byte[] Payload)> payloads = new(changes.Count);
 
         try
         {
@@ -166,7 +167,9 @@ public sealed partial class FolderDomainProcessor
             {
                 TranslatedFileMutationItem item = changes[index];
                 ContentReceipt? receipt = stagedReceipts[index];
-                if (item.DecodedInlineBytes is { } inlineBytes)
+                string itemKey = WorkspaceContentBinding.BatchItemKey(envelope.MessageId, item.OperationId);
+                if (item.DecodedInlineBytes is { } inlineBytes
+                    && !initialState.IdempotencyFingerprints.ContainsKey(itemKey))
                 {
                     using MemoryStream contentStream = new(inlineBytes, writable: false);
                     receipt = await authoritativeContent.UploadAsync(
@@ -203,7 +206,7 @@ public sealed partial class FolderDomainProcessor
                     ExpectedLockFence = item.ExpectedLockFence,
                     OwnerFileId = item.OwnerFileId,
                 };
-                payloads.Add(JsonSerializer.SerializeToUtf8Bytes(translatedPayload, PayloadJsonOptions));
+                payloads.Add((item.OperationId, JsonSerializer.SerializeToUtf8Bytes(translatedPayload, PayloadJsonOptions)));
             }
         }
         catch (ContentConflictException)
@@ -229,92 +232,15 @@ public sealed partial class FolderDomainProcessor
             return Reject(FolderResultCode.PolicyEvidenceUnavailable);
         }
 
-        contentBatch.Begin();
-        try
-        {
-            List<IEventPayload> events = [];
-            for (int index = 0; index < payloads.Count; index++)
-            {
-                string operationId = changes[index].OperationId;
-                CommandEnvelope single = envelope with
-                {
-                    MessageId = WorkspaceContentBinding.BatchItemKey(envelope.MessageId, operationId),
-                    Payload = payloads[index],
-                };
-                DomainResult result = await ProcessSingleFileMutationAsync(single, cancellationToken, callerKey).ConfigureAwait(false);
-                if (!result.IsSuccess)
-                {
-                    return result;
-                }
-
-                events.AddRange(result.Events);
-            }
-
-            ContentPublicationRequest publication = contentBatch.Complete();
-            if (publication.Changes.Count != payloads.Count)
-            {
-                return Reject(FolderResultCode.ValidationFailed);
-            }
-            if (!CanFoldContentBatch(initialState, publication.Scope, events))
-            {
-                return Reject(FolderResultCode.AppendConflict);
-            }
-
-            await authoritativeContent.PrepareAsync(httpContext.User, publication, cancellationToken).ConfigureAwait(false);
-            _ = await authoritativeContent.ListAsync(httpContext.User, publication.Scope, cancellationToken).ConfigureAwait(false);
-            WorkspaceFilePolicySnapshot finalPolicy = policySource.Capture();
-            if (publication.Changes.Any(change => change.ResourceMetadata?.GetValueOrDefault("policyDigest") != finalPolicy.Digest)
-                || !policySource.IsCurrent(finalPolicy))
-            {
-                return Reject(FolderResultCode.PolicyEvidenceUnavailable);
-            }
-
-            FolderState finalState = _actorFolderRepository.Load(
-                FolderStreamName.Create(publication.Scope.TenantId, publication.Scope.AggregateId));
-            if (finalState.WorkspaceLockFence != publication.LockFence
-                || finalState.WorkspaceLockHolderTaskId != publication.TaskId
-                || finalState.IsTaskClosed(publication.Scope.WorkspaceId, publication.TaskId))
-            {
-                return Reject(FolderResultCode.LockNotOwned);
-            }
-
-            if (finalState.WorkspaceLockExpiresAt is null
-                || finalState.WorkspaceLockExpiresAt <= clock.GetUtcNow())
-            {
-                return Reject(FolderResultCode.LockExpired);
-            }
-
-            FolderProcessResultPayload responsePayload = new(
-                Status: "accepted",
-                IdempotentReplay: false,
-                CorrelationId: FolderCanonicalSegmentIdentifier.IsValid(envelope.CorrelationId) ? envelope.CorrelationId : null,
-                TaskId: FolderCanonicalSegmentIdentifier.IsValid(taskId) ? taskId : null,
-                IdempotencyKey: callerKey);
-
-            // EventStore appends the complete actor decision transactionally. No preparation is visible beforehand.
-            return new PayloadDomainResult(JsonSerializer.Serialize(responsePayload, PayloadJsonOptions), events);
-        }
-        catch (ContentConflictException)
-        {
-            return Reject(FolderResultCode.AppendConflict);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return Reject(FolderResultCode.FolderAclDenied);
-        }
-        catch (WorkspaceContentPolicyException exception)
-        {
-            return Reject(exception.ResultCode);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (Exception)
-        {
-            return Reject(FolderResultCode.PolicyEvidenceUnavailable);
-        }
-        finally
-        {
-            contentBatch.End();
-        }
+        return await ExecuteContentBatchAsync(
+            envelope,
+            httpContext,
+            payloads,
+            taskId,
+            callerKey,
+            includeAcceptedPayload: true,
+            ProcessSingleFileMutationAsync,
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static bool MatchesContentEvidence(ContentReceipt receipt, TranslatedFileMutationItem item, string taskId)
@@ -369,28 +295,91 @@ public sealed partial class FolderDomainProcessor
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or OverflowException)
         { return Rejection(envelope, FolderResultCode.ValidationFailed, null); }
+        return await ExecuteContentBatchAsync(
+            envelope,
+            httpContextAccessor.HttpContext,
+            payloads,
+            ReadRequiredTaskId(envelope),
+            callerIdempotencyKey: null,
+            includeAcceptedPayload: false,
+            ProcessSingleFileMutationAsync,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Executes an ordered batch of file mutation items within a single <see cref="WorkspaceContentBatch"/>,
+    /// handling verified item-level idempotent replays, enforcing 1:1 staged-change and event parity for fresh
+    /// items, and failing closed on any non-replay rejection or unexpected no-op without publishing content.
+    /// </summary>
+    /// <param name="envelope">The outer batch command envelope.</param>
+    /// <param name="httpContext">The active HTTP context for authorization, policy, and clock services.</param>
+    /// <param name="payloads">The ordered item operation identifiers and translated payloads.</param>
+    /// <param name="taskId">The validated task identifier for the batch.</param>
+    /// <param name="callerIdempotencyKey">The validated caller idempotency key for decorated batches, or <see langword="null"/> for legacy batches.</param>
+    /// <param name="includeAcceptedPayload">Whether accepted fresh/mixed decisions wrap events in a <see cref="PayloadDomainResult"/>.</param>
+    /// <param name="processItem">The per-item mutation executor.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The transactional <see cref="DomainResult"/> for the batch.</returns>
+    internal async Task<DomainResult> ExecuteContentBatchAsync(
+        CommandEnvelope envelope,
+        HttpContext httpContext,
+        IReadOnlyList<(string OperationId, byte[] Payload)> payloads,
+        string taskId,
+        string? callerIdempotencyKey,
+        bool includeAcceptedPayload,
+        Func<CommandEnvelope, CancellationToken, string?, Task<DomainResult>> processItem,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(payloads);
+        ArgumentNullException.ThrowIfNull(processItem);
+
+        DomainResult Reject(FolderResultCode code) => Rejection(envelope, code, null, callerIdempotencyKey);
+
+        if (payloads.Count == 0
+            || _actorFolderRepository is not ActorFoldedFolderRepository
+            || contentBatch is null
+            || authoritativeContent is null)
+        {
+            return Reject(FolderResultCode.ValidationFailed);
+        }
+
+        string? effectiveIdempotencyKey = callerIdempotencyKey ?? ResultIdempotencyKey(envelope, envelope.MessageId);
         contentBatch.Begin();
         try
         {
-            var events = new List<IEventPayload>();
+            List<IEventPayload> events = [];
             int replayedItems = 0;
-            foreach (var item in payloads)
+            foreach ((string operationId, byte[] payload) in payloads)
             {
-                var single = envelope with { MessageId = WorkspaceContentBinding.BatchItemKey(envelope.MessageId, item.OperationId), Payload = item.Payload };
-                DomainResult result = await ProcessSingleFileMutationAsync(single, cancellationToken).ConfigureAwait(false);
+                CommandEnvelope single = envelope with
+                {
+                    MessageId = WorkspaceContentBinding.BatchItemKey(envelope.MessageId, operationId),
+                    Payload = payload,
+                };
+                int stagedBefore = contentBatch.Changes?.Count ?? 0;
+                DomainResult result = await processItem(single, cancellationToken, callerIdempotencyKey).ConfigureAwait(false);
+                int stagedAfter = contentBatch.Changes?.Count ?? 0;
                 if (result.IsNoOp && IsIdempotentReplay(result.ResultPayload))
                 {
+                    if (stagedAfter != stagedBefore)
+                    {
+                        return Reject(FolderResultCode.ValidationFailed);
+                    }
+
                     replayedItems++;
                     continue;
                 }
 
                 if (!result.IsSuccess)
                 {
-                    var code = result.Events.FirstOrDefault() is FolderCommandRejected failure
-                        && Enum.TryParse<FolderResultCode>(failure.Code, out var failureCode)
-                        && Enum.IsDefined(failureCode)
-                        ? failureCode : FolderResultCode.AppendConflict;
-                    return Rejection(envelope, code, null);
+                    return Reject(ExtractBatchFailureCode(result));
+                }
+
+                if (result.Events.Count != 1 || stagedAfter != stagedBefore + 1)
+                {
+                    return Reject(FolderResultCode.ValidationFailed);
                 }
 
                 events.AddRange(result.Events);
@@ -400,16 +389,15 @@ public sealed partial class FolderDomainProcessor
             {
                 if (replayedItems != payloads.Count || contentBatch.Request is not null || contentBatch.Changes is not { Count: 0 })
                 {
-                    return Rejection(envelope, FolderResultCode.ValidationFailed, null);
+                    return Reject(FolderResultCode.ValidationFailed);
                 }
 
-                string taskId = ReadRequiredTaskId(envelope);
                 FolderProcessResultPayload replayPayload = new(
                     Status: "accepted",
                     IdempotentReplay: true,
                     CorrelationId: FolderCanonicalSegmentIdentifier.IsValid(envelope.CorrelationId) ? envelope.CorrelationId : null,
                     TaskId: FolderCanonicalSegmentIdentifier.IsValid(taskId) ? taskId : null,
-                    IdempotencyKey: ResultIdempotencyKey(envelope, envelope.MessageId));
+                    IdempotencyKey: effectiveIdempotencyKey);
                 return new PayloadDomainResult(JsonSerializer.Serialize(replayPayload, PayloadJsonOptions), []);
             }
 
@@ -417,33 +405,96 @@ public sealed partial class FolderDomainProcessor
             ContentPublicationRequest publication = contentBatch.Complete();
             if (publication.Changes.Count != freshItems || events.Count != freshItems)
             {
-                return Rejection(envelope, FolderResultCode.ValidationFailed, null);
+                return Reject(FolderResultCode.ValidationFailed);
             }
 
-            var stream = FolderStreamName.Create(publication.Scope.TenantId, publication.Scope.AggregateId);
+            FolderStreamName stream = FolderStreamName.Create(publication.Scope.TenantId, publication.Scope.AggregateId);
             if (!CanFoldContentBatch(_actorFolderRepository.Load(stream), publication.Scope, events))
-                return Rejection(envelope, FolderResultCode.AppendConflict, null);
-            await authoritativeContent.PrepareAsync(httpContextAccessor.HttpContext.User, publication, cancellationToken).ConfigureAwait(false);
-            _ = await authoritativeContent.ListAsync(httpContextAccessor.HttpContext.User, publication.Scope, cancellationToken).ConfigureAwait(false);
-            var policySource = httpContextAccessor.HttpContext.RequestServices.GetRequiredService<IWorkspaceFilePolicySource>();
-            var finalPolicy = policySource.Capture();
+            {
+                return Reject(FolderResultCode.AppendConflict);
+            }
+
+            await authoritativeContent.PrepareAsync(httpContext.User, publication, cancellationToken).ConfigureAwait(false);
+            _ = await authoritativeContent.ListAsync(httpContext.User, publication.Scope, cancellationToken).ConfigureAwait(false);
+            IWorkspaceFilePolicySource policySource = httpContext.RequestServices.GetRequiredService<IWorkspaceFilePolicySource>();
+            WorkspaceFilePolicySnapshot finalPolicy = policySource.Capture();
             if (publication.Changes.Any(change => change.ResourceMetadata?.GetValueOrDefault("policyDigest") != finalPolicy.Digest)
-                || !policySource.IsCurrent(finalPolicy)) return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
-            var finalState = _actorFolderRepository.Load(FolderStreamName.Create(publication.Scope.TenantId, publication.Scope.AggregateId));
-            if (finalState.WorkspaceLockFence != publication.LockFence || finalState.WorkspaceLockHolderTaskId != publication.TaskId
+                || !policySource.IsCurrent(finalPolicy))
+            {
+                return Reject(FolderResultCode.PolicyEvidenceUnavailable);
+            }
+
+            FolderState finalState = _actorFolderRepository.Load(stream);
+            if (finalState.WorkspaceLockFence != publication.LockFence
+                || finalState.WorkspaceLockHolderTaskId != publication.TaskId
                 || finalState.IsTaskClosed(publication.Scope.WorkspaceId, publication.TaskId))
-                return Rejection(envelope, FolderResultCode.LockNotOwned, null);
-            if (finalState.WorkspaceLockExpiresAt is null || finalState.WorkspaceLockExpiresAt <= httpContextAccessor.HttpContext.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow())
-                return Rejection(envelope, FolderResultCode.LockExpired, null);
+            {
+                return Reject(FolderResultCode.LockNotOwned);
+            }
+
+            TimeProvider clock = httpContext.RequestServices.GetRequiredService<TimeProvider>();
+            if (finalState.WorkspaceLockExpiresAt is null || finalState.WorkspaceLockExpiresAt <= clock.GetUtcNow())
+            {
+                return Reject(FolderResultCode.LockExpired);
+            }
+
             // EventStore appends the complete actor decision transactionally. No preparation is visible beforehand.
-            return new DomainResult(events);
+            if (!includeAcceptedPayload)
+            {
+                return new DomainResult(events);
+            }
+
+            FolderProcessResultPayload responsePayload = new(
+                Status: "accepted",
+                IdempotentReplay: false,
+                CorrelationId: FolderCanonicalSegmentIdentifier.IsValid(envelope.CorrelationId) ? envelope.CorrelationId : null,
+                TaskId: FolderCanonicalSegmentIdentifier.IsValid(taskId) ? taskId : null,
+                IdempotencyKey: effectiveIdempotencyKey);
+            return new PayloadDomainResult(JsonSerializer.Serialize(responsePayload, PayloadJsonOptions), events);
         }
-        catch (ContentConflictException) { return Rejection(envelope, FolderResultCode.AppendConflict, null); }
-        catch (UnauthorizedAccessException) { return Rejection(envelope, FolderResultCode.FolderAclDenied, null); }
-        catch (WorkspaceContentPolicyException exception) { return Rejection(envelope, exception.ResultCode, null); }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (Exception) { return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null); }
-        finally { contentBatch.End(); }
+        catch (ContentConflictException)
+        {
+            return Reject(FolderResultCode.AppendConflict);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Reject(FolderResultCode.FolderAclDenied);
+        }
+        catch (WorkspaceContentPolicyException exception)
+        {
+            return Reject(exception.ResultCode);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return Reject(FolderResultCode.PolicyEvidenceUnavailable);
+        }
+        finally
+        {
+            contentBatch.End();
+        }
+    }
+
+    /// <summary>
+    /// Extracts a validated, non-accepted <see cref="FolderResultCode"/> from a non-success batch item
+    /// <see cref="DomainResult"/>, failing closed to <see cref="FolderResultCode.AppendConflict"/> when the
+    /// item is a non-replay no-op or carries an undefined, numeric, or accepted code.
+    /// </summary>
+    /// <param name="result">The non-success item result returned for a batch member.</param>
+    /// <returns>The validated failure code, or <see cref="FolderResultCode.AppendConflict"/>.</returns>
+    internal static FolderResultCode ExtractBatchFailureCode(DomainResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.Events.FirstOrDefault() is FolderCommandRejected failure
+            && Enum.TryParse<FolderResultCode>(failure.Code, out FolderResultCode failureCode)
+            && Enum.IsDefined(failureCode)
+            && string.Equals(failureCode.ToString(), failure.Code, StringComparison.Ordinal)
+            && !FolderResult.IsAcceptedCode(failureCode)
+            ? failureCode
+            : FolderResultCode.AppendConflict;
     }
 
     private static bool CanFoldContentBatch(FolderState state, ContentScope scope, IReadOnlyList<IEventPayload> events)

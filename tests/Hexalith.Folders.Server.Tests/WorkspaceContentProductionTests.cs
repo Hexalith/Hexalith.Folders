@@ -916,6 +916,727 @@ public sealed class WorkspaceContentProductionTests
         onlyFile.Receipt.Id.ShouldBe(originalReceipt.Id);
     }
 
+    /// <summary>Verifies that a decorated changes[] batch whose already-appended items all replay without content-store ingress evidence returns a clean empty-event replay without publishing content.</summary>
+    /// <param name="itemCount">The number of replayed items in the decorated batch (1 for add; 3 for add, change, and remove).</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task AllReplayedDecoratedContentBatchReturnsCleanEmptyEventReplay(int itemCount)
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        string batchMessageId = $"dec-batch-replay-{itemCount}";
+        string callerKey = $"caller-dec-replay-{itemCount}";
+        var changes = new List<object>(itemCount);
+
+        byte[] addBytes = Encoding.UTF8.GetBytes("decorated-replayed-add-content");
+        string addHash = HashReference(addBytes);
+        PathMetadata addPath = WorkspaceContentProductionFixture.Path("docs/dec-replay-add.txt");
+        SeedUnboundMutationEvent(
+            fixture,
+            batchMessageId,
+            "op-dec-replay-add",
+            "add",
+            "PutFileInline",
+            addPath,
+            addHash,
+            addBytes.Length,
+            "text/plain",
+            "inline_decoded",
+            addBytes.Length,
+            expectedFileVersion: 0,
+            expectedLockFence: 1,
+            ownerFileId: null,
+            includeIdentityTarget: false);
+        changes.Add(CreateDecoratedInlineChange("op-dec-replay-add", "add", "docs/dec-replay-add.txt", addBytes, expectedFileVersion: 0));
+
+        if (itemCount == 3)
+        {
+            // Seed an active file without ContentBinding (version 0 in ContentPublications) and an already-appended change without content-store evidence.
+            PathMetadata changePath = WorkspaceContentProductionFixture.Path("docs/dec-replay-change.txt");
+            byte[] initialChangeBytes = Encoding.UTF8.GetBytes("initial-unbound-file");
+            SeedUnboundMutationEvent(
+                fixture,
+                "seed-unbound-change-base",
+                "op-seed-change-base",
+                "add",
+                "PutFileInline",
+                changePath,
+                HashReference(initialChangeBytes),
+                initialChangeBytes.Length,
+                "text/plain",
+                "inline_decoded",
+                initialChangeBytes.Length,
+                expectedFileVersion: 0,
+                expectedLockFence: 1,
+                ownerFileId: "file_dec_replay_change",
+                includeIdentityTarget: true);
+
+            byte[] changedBytes = Encoding.UTF8.GetBytes("decorated-replayed-change-content");
+            string changedHash = HashReference(changedBytes);
+            SeedUnboundMutationEvent(
+                fixture,
+                batchMessageId,
+                "op-dec-replay-change",
+                "change",
+                "PutFileInline",
+                changePath,
+                changedHash,
+                changedBytes.Length,
+                "text/plain",
+                "inline_decoded",
+                changedBytes.Length,
+                expectedFileVersion: 0,
+                expectedLockFence: 1,
+                ownerFileId: "file_dec_replay_change",
+                includeIdentityTarget: true);
+            changes.Add(CreateDecoratedInlineChange(
+                "op-dec-replay-change",
+                "change",
+                "docs/dec-replay-change.txt",
+                changedBytes,
+                expectedFileVersion: 0,
+                ownerFileId: "file_dec_replay_change"));
+
+            // Seed an active file without ContentBinding (version 0) and an already-appended remove fingerprint without content-store ingress evidence.
+            PathMetadata removePath = WorkspaceContentProductionFixture.Path("docs/dec-replay-remove.txt");
+            byte[] initialRemoveBytes = Encoding.UTF8.GetBytes("initial-unbound-remove-file");
+            SeedUnboundMutationEvent(
+                fixture,
+                "seed-unbound-remove-base",
+                "op-seed-remove-base",
+                "add",
+                "PutFileInline",
+                removePath,
+                HashReference(initialRemoveBytes),
+                initialRemoveBytes.Length,
+                "text/plain",
+                "inline_decoded",
+                initialRemoveBytes.Length,
+                expectedFileVersion: 0,
+                expectedLockFence: 1,
+                ownerFileId: "file_dec_replay_remove",
+                includeIdentityTarget: true);
+
+            string removeKey = WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-dec-replay-remove");
+            string removeFingerprint = ComputeMutationFingerprint(
+                removeKey,
+                "op-dec-replay-remove",
+                "remove",
+                "metadataOnlyRemoval",
+                removePath,
+                contentHashReference: null,
+                byteLength: null,
+                mediaType: null,
+                transportEvidenceKind: null,
+                observedByteLength: null,
+                expectedFileVersion: 0,
+                expectedLockFence: 1,
+                ownerFileId: "file_dec_replay_remove");
+            fixture.Gateway.Events.Add(new FolderWorkspaceLifecycleEventRecorded(
+                "tenant-a",
+                "tenant-a",
+                "folder-a",
+                "workspace-a",
+                FolderWorkspaceLifecycleEvent.FileMutated,
+                null,
+                "user-a",
+                "correlation-a",
+                "task-a",
+                removeKey,
+                removeFingerprint,
+                fixture.Clock.Now));
+            changes.Add(CreateDecoratedRemoveChange(
+                "op-dec-replay-remove",
+                "docs/dec-replay-remove.txt",
+                expectedFileVersion: 0,
+                ownerFileId: "file_dec_replay_remove"));
+        }
+
+        string persistedBefore = SnapshotPersistedContent(fixture);
+        int writesBefore = fixture.Dapr.TrySaveByteOperations.Count;
+
+        CommandEnvelope decoratedBatch = CreateDecoratedBatchCommand(batchMessageId, callerKey, changes);
+        var replayResult = await ExecuteProcessCommandAsync(fixture, decoratedBatch, token).ConfigureAwait(true);
+        replayResult.IsRejection.ShouldBeFalse();
+        replayResult.IsNoOp.ShouldBeTrue();
+        replayResult.Events.ShouldBeEmpty();
+        using (JsonDocument replayDoc = JsonDocument.Parse(replayResult.ResultPayload.ShouldNotBeNull()))
+        {
+            replayDoc.RootElement.GetProperty("status").GetString().ShouldBe("accepted");
+            replayDoc.RootElement.GetProperty("idempotentReplay").GetBoolean().ShouldBeTrue();
+            replayDoc.RootElement.GetProperty("correlationId").GetString().ShouldBe("correlation-a");
+            replayDoc.RootElement.GetProperty("taskId").GetString().ShouldBe("task-a");
+            replayDoc.RootElement.GetProperty("idempotencyKey").GetString().ShouldBe(callerKey);
+        }
+
+        fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+        SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+
+        using var verifyScope = fixture.Scope();
+        var authoritativeStore = verifyScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+        (await authoritativeStore.ListAsync(fixture.Principal, fixture.ContentScope, token).ConfigureAwait(true)).ShouldBeEmpty();
+    }
+
+    /// <summary>Verifies that a mixed decorated changes[] batch covering add, change, and remove replays applied items and publishes only fresh items in either order.</summary>
+    /// <param name="freshFirst">Whether the fresh items appear before the replayed item in the decorated batch.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MixedDecoratedContentBatchReplaysAppliedItemAndPublishesOnlyFreshItems(bool freshFirst)
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        string batchMessageId = freshFirst ? "dec-batch-mixed-fresh-first" : "dec-batch-mixed-replay-first";
+        string callerKey = freshFirst ? "caller-dec-mixed-fresh-first" : "caller-dec-mixed-replay-first";
+
+        // Seed the historic unbound mutation before subsequent content-bound files so later active file identities remain valid.
+        byte[] replayedBytes = Encoding.UTF8.GetBytes("decorated-mixed-replayed-add");
+        SeedUnboundMutationEvent(
+            fixture,
+            batchMessageId,
+            "op-dec-replayed",
+            "add",
+            "PutFileInline",
+            WorkspaceContentProductionFixture.Path("docs/dec-mixed-replayed.txt"),
+            HashReference(replayedBytes),
+            replayedBytes.Length,
+            "text/plain",
+            "inline_decoded",
+            replayedBytes.Length,
+            expectedFileVersion: 0,
+            expectedLockFence: 1,
+            ownerFileId: null,
+            includeIdentityTarget: false);
+
+        WorkspaceFileMutationAccepted changeTarget = await fixture.PublishAsync("docs/dec-mixed-change.txt", "before-change").ConfigureAwait(true);
+        WorkspaceFileMutationAccepted removeTarget = await fixture.PublishAsync("docs/dec-mixed-remove.txt", "before-remove").ConfigureAwait(true);
+
+        byte[] freshAddBytes = Encoding.UTF8.GetBytes("decorated-mixed-fresh-add");
+        byte[] freshChangeBytes = Encoding.UTF8.GetBytes("decorated-mixed-fresh-change");
+
+        object replayedItem = CreateDecoratedInlineChange("op-dec-replayed", "add", "docs/dec-mixed-replayed.txt", replayedBytes, expectedFileVersion: 0);
+        object freshAddItem = CreateDecoratedInlineChange("op-dec-fresh-add", "add", "docs/dec-mixed-fresh-add.txt", freshAddBytes, expectedFileVersion: 0);
+        object freshChangeItem = CreateDecoratedInlineChange(
+            "op-dec-fresh-change",
+            "change",
+            "docs/dec-mixed-change.txt",
+            freshChangeBytes,
+            expectedFileVersion: 1,
+            ownerFileId: changeTarget.OwnerFileId);
+        object freshRemoveItem = CreateDecoratedRemoveChange(
+            "op-dec-fresh-remove",
+            "docs/dec-mixed-remove.txt",
+            expectedFileVersion: 1,
+            ownerFileId: removeTarget.OwnerFileId);
+
+        object[] orderedChanges = freshFirst
+            ? [freshAddItem, freshChangeItem, freshRemoveItem, replayedItem]
+            : [replayedItem, freshAddItem, freshChangeItem, freshRemoveItem];
+
+        CommandEnvelope mixedBatch = CreateDecoratedBatchCommand(batchMessageId, callerKey, orderedChanges);
+        var mixedResult = await ExecuteProcessCommandAsync(fixture, mixedBatch, token).ConfigureAwait(true);
+        mixedResult.IsRejection.ShouldBeFalse();
+        mixedResult.IsSuccess.ShouldBeTrue();
+        using (JsonDocument responseDoc = JsonDocument.Parse(mixedResult.ResultPayload.ShouldNotBeNull()))
+        {
+            responseDoc.RootElement.GetProperty("status").GetString().ShouldBe("accepted");
+            responseDoc.RootElement.GetProperty("idempotentReplay").GetBoolean().ShouldBeFalse();
+            responseDoc.RootElement.GetProperty("correlationId").GetString().ShouldBe("correlation-a");
+            responseDoc.RootElement.GetProperty("taskId").GetString().ShouldBe("task-a");
+            responseDoc.RootElement.GetProperty("idempotencyKey").GetString().ShouldBe(callerKey);
+        }
+
+        WorkspaceFileMutationAccepted[] acceptedEvents = mixedResult.Events.Cast<WorkspaceFileMutationAccepted>().ToArray();
+        acceptedEvents.Length.ShouldBe(3);
+        acceptedEvents.ShouldNotContain(e => e.OperationId == "op-dec-replayed");
+        acceptedEvents.ShouldContain(e => e.OperationId == "op-dec-fresh-add" && e.FileOperationKind == "add");
+        acceptedEvents.ShouldContain(e => e.OperationId == "op-dec-fresh-change" && e.FileOperationKind == "change");
+        acceptedEvents.ShouldContain(e => e.OperationId == "op-dec-fresh-remove" && e.FileOperationKind == "remove");
+        foreach (WorkspaceFileMutationAccepted accepted in acceptedEvents)
+        {
+            accepted.ContentBinding.ShouldNotBeNull();
+            accepted.ContentBinding!.CommandId.ShouldBe(batchMessageId);
+            accepted.ContentBinding!.AcceptedSdkKey.ShouldBe(callerKey);
+            fixture.Gateway.Events.Add(accepted);
+        }
+
+        using var verifyScope = fixture.Scope();
+        var authoritativeStore = verifyScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+        (await authoritativeStore.RecoverAsync(fixture.Principal, fixture.ContentScope, batchMessageId, token).ConfigureAwait(true))
+            .ShouldBe(ContentPublicationOutcome.Accepted);
+        var visibleFiles = await authoritativeStore.ListAsync(fixture.Principal, fixture.ContentScope, token).ConfigureAwait(true);
+        visibleFiles.Count.ShouldBe(2);
+        WorkspaceFileMutationAccepted freshAddAccepted = acceptedEvents.Single(e => e.OperationId == "op-dec-fresh-add");
+        WorkspaceFileMutationAccepted freshChangeAccepted = acceptedEvents.Single(e => e.OperationId == "op-dec-fresh-change");
+        visibleFiles.ShouldContain(file => file.Change.FileId == freshAddAccepted.OwnerFileId && file.Receipt.Id == freshAddAccepted.ContentBinding!.ReceiptId);
+        visibleFiles.ShouldContain(file => file.Change.FileId == changeTarget.OwnerFileId && file.Receipt.Id == freshChangeAccepted.ContentBinding!.ReceiptId);
+    }
+
+    /// <summary>Verifies that a conflicting decorated item after a verified replayed item fails closed without calling contentBatch.Complete or publishing content.</summary>
+    /// <param name="includeFreshBetween">Whether a fresh sibling item appears between the replayed item and the conflicting item.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DecoratedContentBatchRejectsConflictAfterReplayedItemWithoutPublishingContent(bool includeFreshBetween)
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        string batchMessageId = includeFreshBetween ? "dec-batch-replay-fresh-conflict" : "dec-batch-replay-conflict";
+        string callerKey = includeFreshBetween ? "caller-dec-replay-fresh-conflict" : "caller-dec-replay-conflict";
+
+        byte[] replayedBytes = Encoding.UTF8.GetBytes("decorated-replayed-first-item");
+        SeedUnboundMutationEvent(
+            fixture,
+            batchMessageId,
+            "op-dec-replayed",
+            "add",
+            "PutFileInline",
+            WorkspaceContentProductionFixture.Path("docs/dec-first-replayed.txt"),
+            HashReference(replayedBytes),
+            replayedBytes.Length,
+            "text/plain",
+            "inline_decoded",
+            replayedBytes.Length,
+            expectedFileVersion: 0,
+            expectedLockFence: 1,
+            ownerFileId: null,
+            includeIdentityTarget: false);
+
+        byte[] originalConflictBytes = Encoding.UTF8.GetBytes("original-unbound-conflict-item");
+        SeedUnboundMutationEvent(
+            fixture,
+            batchMessageId,
+            "op-dec-conflict",
+            "add",
+            "PutFileInline",
+            WorkspaceContentProductionFixture.Path("docs/dec-conflict.txt"),
+            HashReference(originalConflictBytes),
+            originalConflictBytes.Length,
+            "text/plain",
+            "inline_decoded",
+            originalConflictBytes.Length,
+            expectedFileVersion: 0,
+            expectedLockFence: 1,
+            ownerFileId: null,
+            includeIdentityTarget: false);
+
+        byte[] conflictingBytes = Encoding.UTF8.GetBytes("different-conflicting-bytes");
+        var changes = new List<object>
+        {
+            CreateDecoratedInlineChange("op-dec-replayed", "add", "docs/dec-first-replayed.txt", replayedBytes, expectedFileVersion: 0),
+        };
+        if (includeFreshBetween)
+        {
+            byte[] freshSiblingBytes = Encoding.UTF8.GetBytes("fresh-sibling-must-not-publish");
+            changes.Add(CreateDecoratedInlineChange("op-dec-sibling", "add", "docs/dec-sibling.txt", freshSiblingBytes, expectedFileVersion: 0));
+        }
+
+        changes.Add(CreateDecoratedInlineChange("op-dec-conflict", "add", "docs/dec-conflict.txt", conflictingBytes, expectedFileVersion: 0));
+
+        string persistedBefore = SnapshotPersistedContent(fixture);
+        int writesBefore = fixture.Dapr.TrySaveByteOperations.Count;
+
+        CommandEnvelope conflictingBatch = CreateDecoratedBatchCommand(batchMessageId, callerKey, changes);
+        var conflictResult = await ExecuteProcessCommandAsync(fixture, conflictingBatch, token).ConfigureAwait(true);
+        conflictResult.IsRejection.ShouldBeTrue();
+        conflictResult.IsNoOp.ShouldBeFalse();
+        FolderCommandRejected rejected = conflictResult.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>();
+        rejected.Code.ShouldBe(nameof(FolderResultCode.IdempotencyConflict));
+        rejected.IdempotencyKey.ShouldBe(callerKey);
+
+        if (!includeFreshBetween)
+        {
+            fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+            SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+        }
+
+        using var verifyScope = fixture.Scope();
+        var authoritativeStore = verifyScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+        (await authoritativeStore.ListAsync(fixture.Principal, fixture.ContentScope, token).ConfigureAwait(true)).ShouldBeEmpty();
+    }
+
+    /// <summary>Verifies that non-replay no-ops, undefined failure codes, and staged-change parity mismatches after a replayed item fail closed without publishing content.</summary>
+    /// <param name="scenario">The defensive fail-closed scenario to exercise.</param>
+    /// <param name="expectedCode">The expected rejection result code.</param>
+    [Theory]
+    [InlineData("non-replay-noop", FolderResultCode.AppendConflict)]
+    [InlineData("non-replay-false-payload", FolderResultCode.AppendConflict)]
+    [InlineData("undefined-numeric-code", FolderResultCode.AppendConflict)]
+    [InlineData("defined-numeric-code", FolderResultCode.AppendConflict)]
+    [InlineData("accepted-code-rejection", FolderResultCode.AppendConflict)]
+    [InlineData("fresh-missing-staged-change", FolderResultCode.ValidationFailed)]
+    [InlineData("replay-with-unexpected-staged-change", FolderResultCode.ValidationFailed)]
+    public async Task ExecuteContentBatchFailsClosedOnNonReplayNoOpInvalidCodeAndStagedParityMismatch(
+        string scenario,
+        FolderResultCode expectedCode)
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        const string batchMessageId = "dec-batch-defensive";
+        const string callerKey = "caller-dec-defensive";
+        CommandEnvelope envelope = CreateDecoratedBatchCommand(batchMessageId, callerKey, []);
+
+        using var scope = fixture.Scope();
+        var services = scope.ServiceProvider;
+        var actor = services.GetRequiredService<IFolderRepository>().ShouldBeOfType<ActorFoldedFolderRepository>();
+        actor.Begin(
+            "tenant-a",
+            "folder-a",
+            new DomainServiceCurrentState(JsonSerializer.SerializeToElement(fixture.State), [], fixture.Gateway.Events.Count, fixture.Gateway.Events.Count));
+        var processor = services.GetServices<Hexalith.EventStore.Client.Handlers.IDomainProcessor>()
+            .OfType<FolderDomainProcessor>()
+            .Single();
+        var contentBatch = services.GetRequiredService<WorkspaceContentBatch>();
+        var httpContext = services.GetRequiredService<IHttpContextAccessor>().HttpContext!;
+
+        int itemCalls = 0;
+        string persistedBefore = SnapshotPersistedContent(fixture);
+        int writesBefore = fixture.Dapr.TrySaveByteOperations.Count;
+
+        var replayPayloadResult = new TestPayloadDomainResult(
+            "{\"status\":\"accepted\",\"idempotentReplay\":true,\"correlationId\":\"correlation-a\",\"taskId\":\"task-a\",\"idempotencyKey\":\"caller-dec-defensive\"}",
+            []);
+        var nonReplayFalsePayloadResult = new TestPayloadDomainResult(
+            "{\"status\":\"accepted\",\"idempotentReplay\":false,\"correlationId\":\"correlation-a\",\"taskId\":\"task-a\",\"idempotencyKey\":\"caller-dec-defensive\"}",
+            []);
+
+        var dummyEvent = new WorkspaceFileMutationAccepted(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "workspace-a",
+            FolderWorkspaceLifecycleEvent.FileMutated,
+            "op-second",
+            "add",
+            "PutFileInline",
+            "content_allowed",
+            WorkspacePathPolicyValidator.ComputePathMetadataDigest(WorkspaceContentProductionFixture.Path("docs/parity.txt")),
+            HashReference(Encoding.UTF8.GetBytes("parity")),
+            6,
+            "text/plain",
+            "inline_decoded",
+            6,
+            "user-a",
+            "correlation-a",
+            "task-a",
+            WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-second"),
+            "fp-parity",
+            fixture.Clock.Now);
+
+        var result = await processor.ExecuteContentBatchAsync(
+            envelope,
+            httpContext,
+            [("op-first", []), ("op-second", [])],
+            "task-a",
+            callerKey,
+            includeAcceptedPayload: true,
+            (_, _, _) =>
+            {
+                itemCalls++;
+                if (itemCalls == 1)
+                {
+                    if (scenario == "replay-with-unexpected-staged-change")
+                    {
+                        contentBatch.Add(new ContentPublicationRequest(
+                            fixture.ContentScope,
+                            batchMessageId,
+                            "task-a",
+                            1,
+                            fixture.Gateway.Events.Count,
+                            [new("file_unexpected", "file_unexpected", 1, null, new Dictionary<string, string>(), null)]));
+                    }
+
+                    return Task.FromResult<Hexalith.EventStore.Contracts.Results.DomainResult>(replayPayloadResult);
+                }
+
+                Hexalith.EventStore.Contracts.Results.DomainResult second = scenario switch
+                {
+                    "non-replay-noop" => Hexalith.EventStore.Contracts.Results.DomainResult.NoOp(),
+                    "non-replay-false-payload" => nonReplayFalsePayloadResult,
+                    "undefined-numeric-code" => Hexalith.EventStore.Contracts.Results.DomainResult.Rejection(
+                        [CreateRawFolderCommandRejected("999", callerKey)]),
+                    "defined-numeric-code" => Hexalith.EventStore.Contracts.Results.DomainResult.Rejection(
+                        [CreateRawFolderCommandRejected(((int)FolderResultCode.IdempotencyConflict).ToString(System.Globalization.CultureInfo.InvariantCulture), callerKey)]),
+                    "accepted-code-rejection" => Hexalith.EventStore.Contracts.Results.DomainResult.Rejection(
+                        [FolderCommandRejected.Create(nameof(FolderResultCode.Accepted), FoldersServerModule.MutateFilesCommandType, null, null, null, null, "correlation-a", "task-a", callerKey)]),
+                    "fresh-missing-staged-change" => new Hexalith.EventStore.Contracts.Results.DomainResult([dummyEvent]),
+                    _ => throw new InvalidOperationException(scenario),
+                };
+                return Task.FromResult(second);
+            },
+            token).ConfigureAwait(true);
+
+        result.IsRejection.ShouldBeTrue();
+        FolderCommandRejected rejected = result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>();
+        rejected.Code.ShouldBe(expectedCode.ToString());
+        rejected.IdempotencyKey.ShouldBe(callerKey);
+        itemCalls.ShouldBe(scenario == "replay-with-unexpected-staged-change" ? 1 : 2);
+        contentBatch.Changes.ShouldBeNull();
+        contentBatch.Request.ShouldBeNull();
+        fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+        SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+    }
+
+    /// <summary>Verifies that ExtractBatchFailureCode preserves valid rejection codes and fails closed to AppendConflict for undefined, numeric, accepted, or non-replay no-op results.</summary>
+    /// <param name="rawCode">The raw rejection code string on the rejection event, or null for a bare NoOp.</param>
+    /// <param name="expected">The expected extracted failure code.</param>
+    [Theory]
+    [InlineData(nameof(FolderResultCode.IdempotencyConflict), FolderResultCode.IdempotencyConflict)]
+    [InlineData(nameof(FolderResultCode.PathPolicyDenied), FolderResultCode.PathPolicyDenied)]
+    [InlineData(nameof(FolderResultCode.LockExpired), FolderResultCode.LockExpired)]
+    [InlineData("999", FolderResultCode.AppendConflict)]
+    [InlineData("-1", FolderResultCode.AppendConflict)]
+    [InlineData("0", FolderResultCode.AppendConflict)]
+    [InlineData("13", FolderResultCode.AppendConflict)]
+    [InlineData("NotARealCode", FolderResultCode.AppendConflict)]
+    [InlineData(nameof(FolderResultCode.Accepted), FolderResultCode.AppendConflict)]
+    [InlineData(nameof(FolderResultCode.IdempotentReplay), FolderResultCode.AppendConflict)]
+    [InlineData(nameof(FolderResultCode.AlreadyApplied), FolderResultCode.AppendConflict)]
+    [InlineData(null, FolderResultCode.AppendConflict)]
+    public void ExtractBatchFailureCodeFailsClosedOnInvalidCodes(string? rawCode, FolderResultCode expected)
+    {
+        Hexalith.EventStore.Contracts.Results.DomainResult result = rawCode is null
+            ? Hexalith.EventStore.Contracts.Results.DomainResult.NoOp()
+            : Hexalith.EventStore.Contracts.Results.DomainResult.Rejection(
+                [CreateRawFolderCommandRejected(rawCode, "caller-key")]);
+
+        FolderDomainProcessor.ExtractBatchFailureCode(result).ShouldBe(expected);
+    }
+
+    private static FolderCommandRejected CreateRawFolderCommandRejected(string rawCode, string idempotencyKey)
+        => (FolderCommandRejected)typeof(FolderCommandRejected)
+            .GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Single(ctor => ctor.GetParameters().Length == 9)
+            .Invoke(
+            [
+                rawCode,
+                FoldersServerModule.MutateFilesCommandType,
+                null,
+                null,
+                null,
+                null,
+                "correlation-a",
+                "task-a",
+                idempotencyKey,
+            ]);
+
+    private static object CreateDecoratedPathMetadata(string path)
+        => new
+        {
+            normalizedPath = path,
+            displayName = path.Split('/')[^1],
+            pathPolicyClass = "content_allowed",
+            unicodeNormalization = "NFC",
+        };
+
+    private static string HashReference(byte[] bytes)
+        => "hashref_" + Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static string ComputeMutationFingerprint(
+        string idempotencyKey,
+        string operationId,
+        string fileOperationKind,
+        string transportOperation,
+        PathMetadata pathMetadata,
+        string? contentHashReference,
+        long? byteLength,
+        string? mediaType,
+        string? transportEvidenceKind,
+        long? observedByteLength,
+        long expectedFileVersion,
+        long expectedLockFence,
+        string? ownerFileId)
+    {
+        MutateWorkspaceFile command = new(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "v1",
+            "workspace-a",
+            operationId,
+            fileOperationKind,
+            transportOperation,
+            pathMetadata,
+            contentHashReference,
+            byteLength,
+            mediaType,
+            transportEvidenceKind,
+            observedByteLength,
+            "user-a",
+            "correlation-a",
+            "task-a",
+            idempotencyKey,
+            PayloadTenantId: null)
+        {
+            ExpectedFileVersion = expectedFileVersion,
+            ExpectedLockFence = expectedLockFence,
+            OwnerFileId = ownerFileId,
+        };
+        FolderCommandValidationResult validation = FolderCommandValidator.Validate(command);
+        validation.IsAccepted.ShouldBeTrue();
+        validation.IdempotencyFingerprint.ShouldNotBeNullOrWhiteSpace();
+        return validation.IdempotencyFingerprint!;
+    }
+
+    private static void SeedUnboundMutationEvent(
+        WorkspaceContentProductionFixture fixture,
+        string batchMessageId,
+        string operationId,
+        string fileOperationKind,
+        string transportOperation,
+        PathMetadata pathMetadata,
+        string? contentHashReference,
+        long? byteLength,
+        string? mediaType,
+        string? transportEvidenceKind,
+        long? observedByteLength,
+        long expectedFileVersion,
+        long expectedLockFence,
+        string? ownerFileId,
+        bool includeIdentityTarget)
+    {
+        string itemKey = WorkspaceContentBinding.BatchItemKey(batchMessageId, operationId);
+        string fingerprint = ComputeMutationFingerprint(
+            itemKey,
+            operationId,
+            fileOperationKind,
+            transportOperation,
+            pathMetadata,
+            contentHashReference,
+            byteLength,
+            mediaType,
+            transportEvidenceKind,
+            observedByteLength,
+            expectedFileVersion,
+            expectedLockFence,
+            ownerFileId);
+        fixture.Gateway.Events.Add(new WorkspaceFileMutationAccepted(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "workspace-a",
+            FolderWorkspaceLifecycleEvent.FileMutated,
+            operationId,
+            fileOperationKind,
+            transportOperation,
+            pathMetadata.PathPolicyClass,
+            WorkspacePathPolicyValidator.ComputePathMetadataDigest(pathMetadata),
+            contentHashReference,
+            byteLength,
+            mediaType,
+            transportEvidenceKind,
+            observedByteLength,
+            "user-a",
+            "correlation-a",
+            "task-a",
+            itemKey,
+            fingerprint,
+            fixture.Clock.Now)
+        {
+            ContentBinding = null,
+            OwnerFileId = includeIdentityTarget ? ownerFileId : null,
+            MutationTargetDigest = includeIdentityTarget
+                ? WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", pathMetadata)
+                : null,
+        });
+    }
+
+    private static object CreateDecoratedInlineChange(
+        string operationId,
+        string fileOperationKind,
+        string path,
+        byte[] bytes,
+        long expectedFileVersion,
+        string? ownerFileId = null)
+    {
+        Dictionary<string, object?> item = new()
+        {
+            ["operationId"] = operationId,
+            ["fileOperationKind"] = fileOperationKind,
+            ["transportOperation"] = "PutFileInline",
+            ["pathMetadata"] = CreateDecoratedPathMetadata(path),
+            ["contentHashReference"] = HashReference(bytes),
+            ["byteLength"] = bytes.Length,
+            ["expectedLockFence"] = 1,
+            ["expectedFileVersion"] = expectedFileVersion,
+            ["inlineContent"] = new
+            {
+                mediaType = "text/plain",
+                contentBytes = Convert.ToBase64String(bytes),
+            },
+        };
+        if (ownerFileId is not null)
+        {
+            item["ownerFileId"] = ownerFileId;
+        }
+
+        return item;
+    }
+
+    private static object CreateDecoratedRemoveChange(
+        string operationId,
+        string path,
+        long expectedFileVersion,
+        string? ownerFileId = null)
+    {
+        Dictionary<string, object?> item = new()
+        {
+            ["operationId"] = operationId,
+            ["fileOperationKind"] = "remove",
+            ["transportOperation"] = "metadataOnlyRemoval",
+            ["pathMetadata"] = CreateDecoratedPathMetadata(path),
+            ["byteLength"] = null,
+            ["expectedLockFence"] = 1,
+            ["expectedFileVersion"] = expectedFileVersion,
+        };
+        if (ownerFileId is not null)
+        {
+            item["ownerFileId"] = ownerFileId;
+        }
+
+        return item;
+    }
+
+    private static CommandEnvelope CreateDecoratedBatchCommand(
+        string messageId,
+        string idempotencyKey,
+        IReadOnlyList<object> changes)
+        => new(
+            messageId,
+            "tenant-a",
+            "folders",
+            "folder-a",
+            FoldersServerModule.MutateFilesCommandType,
+            JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                folderId = "folder-a",
+                workspaceId = "workspace-a",
+                idempotencyKey,
+                taskId = "task-a",
+                changes,
+            }),
+            "correlation-a",
+            null,
+            "user-a",
+            new Dictionary<string, string> { ["taskId"] = "task-a" });
+
+    private sealed record TestPayloadDomainResult(
+        string Payload,
+        IReadOnlyList<Hexalith.EventStore.Contracts.Events.IEventPayload> ProducedEvents)
+        : Hexalith.EventStore.Contracts.Results.DomainResult(ProducedEvents)
+    {
+        public override string? ResultPayload => Payload;
+    }
+
     private static object CreateBatchItem(string operationId, string path, byte[] bytes, ContentReceipt receipt)
         => new
         {
