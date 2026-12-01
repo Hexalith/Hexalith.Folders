@@ -1,3 +1,4 @@
+using System.Globalization;
 using Shouldly;
 using Xunit;
 using YamlDotNet.RepresentationModel;
@@ -51,6 +52,49 @@ public sealed class ContractSpineCiGateTests
         script.ShouldContain("$LASTEXITCODE");
         script.ShouldNotContain("--filter", Case.Sensitive);
         script.ShouldNotContain("--recursive", Case.Insensitive);
+    }
+
+    [Fact]
+    public void WorkflowDeclaresManualDispatchConcurrencyAndTimeoutBounds()
+    {
+        YamlMappingNode workflow = LoadYamlMapping(WorkflowPath);
+
+        YamlMappingNode triggers = RequiredMapping(workflow, "on");
+        triggers.Children.ContainsKey(new YamlScalarNode("workflow_dispatch"))
+            .ShouldBeTrue("on.workflow_dispatch must be declared.");
+
+        YamlMappingNode concurrency = RequiredMapping(workflow, "concurrency");
+        RequiredScalar(concurrency, "group").ShouldBe("contract-spine-${{ github.ref }}");
+        bool.TryParse(RequiredScalar(concurrency, "cancel-in-progress"), out bool cancelInProgress)
+            .ShouldBeTrue("concurrency.cancel-in-progress must be a boolean.");
+        cancelInProgress.ShouldBeTrue("concurrency.cancel-in-progress must be true.");
+
+        YamlMappingNode job = RequiredMapping(RequiredMapping(workflow, "jobs"), "contract-generated-artifact-gates");
+        int jobTimeoutMinutes = RequiredPositiveInteger(job, "timeout-minutes", "jobs.contract-generated-artifact-gates.timeout-minutes");
+        jobTimeoutMinutes.ShouldBeGreaterThan(0);
+
+        YamlMappingNode[] steps = RequiredSequence(job, "steps")
+            .Children
+            .Select(node => node.ShouldBeOfType<YamlMappingNode>())
+            .ToArray();
+
+        YamlMappingNode contractSpineStep = steps.Single(step => string.Equals(RequiredScalar(step, "name"), "Run contract spine gates", StringComparison.Ordinal));
+        RequiredPositiveInteger(contractSpineStep, "timeout-minutes", "Run contract spine gates")
+            .ShouldBeGreaterThan(0);
+
+        YamlMappingNode[] gateSteps = steps
+            .Where(IsGateStep)
+            .ToArray();
+
+        gateSteps.ShouldNotBeEmpty();
+        gateSteps.ShouldContain(contractSpineStep);
+
+        foreach (YamlMappingNode gateStep in gateSteps)
+        {
+            string stepName = RequiredScalar(gateStep, "name");
+            RequiredPositiveInteger(gateStep, "timeout-minutes", $"{stepName}.timeout-minutes")
+                .ShouldBeGreaterThan(0);
+        }
     }
 
     [Fact]
@@ -358,6 +402,34 @@ public sealed class ContractSpineCiGateTests
         string? value = node.ShouldBeOfType<YamlScalarNode>().Value;
         value.ShouldNotBeNullOrWhiteSpace(name);
         return value!;
+    }
+
+    private static int RequiredPositiveInteger(YamlMappingNode mapping, string key, string context)
+    {
+        string raw = RequiredScalar(mapping, key);
+        int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+            .ShouldBeTrue($"{context} must be an integer, but was '{raw}'.");
+        parsed.ShouldBeGreaterThan(0, $"{context} must be a positive integer.");
+        return parsed;
+    }
+
+    private static bool IsGateStep(YamlMappingNode step)
+    {
+        string name = RequiredScalar(step, "name");
+        if (name.StartsWith("Run ", StringComparison.Ordinal) && name.EndsWith(" gates", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (step.Children.TryGetValue(new YamlScalarNode("run"), out YamlNode? runNode)
+            && runNode is YamlScalarNode runScalar
+            && !string.IsNullOrWhiteSpace(runScalar.Value))
+        {
+            return runScalar.Value.Contains("./tests/tools/run-", StringComparison.Ordinal)
+                && runScalar.Value.Contains(".ps1", StringComparison.Ordinal);
+        }
+
+        return false;
     }
 
     private static string FindRepositoryRoot()

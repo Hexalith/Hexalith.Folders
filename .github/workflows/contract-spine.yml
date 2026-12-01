@@ -8,6 +8,11 @@ on:
       - next
       - alpha
       - beta
+  workflow_dispatch:
+
+concurrency:
+  group: contract-spine-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -16,6 +21,7 @@ jobs:
   contract-generated-artifact-gates:
     name: contract and generated artifact gates
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -42,6 +48,7 @@ jobs:
 
       - name: Run contract spine gates
         shell: pwsh
+        timeout-minutes: 15
         run: ./tests/tools/run-contract-spine-gates.ps1 -NoRestore
 
       - name: Run McpCli contract gates

@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: dd639eaa2566d13fa8477658d9f959bcc07442ee130c5d64e5e5305efd1066d8
+candidate_set_sha256: 61c6b802cdcd20a0739885622cfcb30136b863777ac1cd9f2e400110ce7d0327
 artifact_count: 1755
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -26,8 +26,8 @@ artifacts:
     sha256: bbea6f91c8fbda534df98887ab0270c34e3c31c2a01e20683e554127a81b17be
   - path: ".github/workflows/contract-spine.yml"
     kind: file
-    bytes: 3929
-    sha256: c4f71fe85794431a618b82d6665c171693200bfb44099ea118e822969f74a4f0
+    bytes: 4085
+    sha256: d35556fe96d377715abf2381f46829ccb41eb1d9be301f2a2151d22618490375
   - path: "docs/contract/authorization-matrix.md"
     kind: file
     bytes: 49645
@@ -5046,8 +5046,8 @@ artifacts:
     sha256: 67de7cdb5fe81f72cc0685e9720734230fab66f35510e4ee86224a2cd427e8e4
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/ContractSpineCiGateTests.cs"
     kind: file
-    bytes: 18077
-    sha256: a723408a751ba7cdaad1b74181ec2a15cca99054f06b5b43b397f41783d01078
+    bytes: 21323
+    sha256: 2e801b6f1b6ef5a452517126fced3d3f18af078b94fa00124644a61e00a82912
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/ContractSpineFoundationTests.cs"
     kind: file
     bytes: 25236
