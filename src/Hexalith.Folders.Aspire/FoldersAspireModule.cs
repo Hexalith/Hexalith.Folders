@@ -55,6 +55,23 @@ public static class FoldersAspireModule
     public const string EventStorePublisherFolderTopicOverrideKey = "EventStore__Publisher__TopicOverrides__folders";
 
     /// <summary>
+    /// The EventStore bound-owner-query allowlist configuration key (double-underscore env form of
+    /// <c>Authentication:BoundOwnerQuery:AllowedQueries:projects</c>) that authorizes the <c>projects</c>
+    /// workload to submit Story 6.1 delegated Folder owner-read queries through EventStore's
+    /// <c>/api/v1/queries/owner-authority/workload</c> endpoint.
+    /// </summary>
+    public const string EventStoreBoundOwnerQueryProjectsAllowlistKey =
+        "Authentication__BoundOwnerQuery__AllowedQueries__projects";
+
+    /// <summary>
+    /// The Story 6.1 delegated Folder owner-read query discriminator allowed for the <c>projects</c> workload
+    /// via <see cref="EventStoreBoundOwnerQueryProjectsAllowlistKey"/>. Must stay in lockstep with
+    /// <c>Hexalith.Folders.Contracts.FolderOwnerReadQuery.QueryType</c> (pinned by AppHost composition tests).
+    /// </summary>
+    public const string ProjectsBoundOwnerReadAllowedQueries =
+        "Hexalith.Folders.Queries.AuthorizeFolderRead.v1";
+
+    /// <summary>
     /// Configures source-&gt;index routing on the standalone Memories search-index server so the Folders
     /// producer's CloudEvents (source <see cref="MemoriesSourceId"/>, emitted by the Epic 10 worker) are routed
     /// into the curated <see cref="MemoriesIndexTenant"/> partition, and that index tenant is auto-provisioned at
@@ -112,6 +129,29 @@ public static class FoldersAspireModule
         ArgumentNullException.ThrowIfNull(eventStore);
 
         return eventStore.WithEnvironment(EventStorePublisherFolderTopicOverrideKey, FolderDomainEventsTopic);
+    }
+
+    /// <summary>
+    /// Configures the EventStore gateway's bound-owner-query allowlist so the <c>projects</c> workload can
+    /// invoke the Story 6.1 signed Folder owner-read query (<see cref="ProjectsBoundOwnerReadAllowedQueries"/>)
+    /// through <c>/api/v1/queries/owner-authority/workload</c>.
+    /// </summary>
+    /// <remarks>
+    /// Sets <see cref="EventStoreBoundOwnerQueryProjectsAllowlistKey"/>
+    /// (<c>Authentication:BoundOwnerQuery:AllowedQueries:projects = Hexalith.Folders.Queries.AuthorizeFolderRead.v1</c>)
+    /// on the EventStore resource. Additive file-identity query discriminators remain separately enrolled and are
+    /// intentionally excluded from this Story 6.1 allowlist.
+    /// </remarks>
+    /// <param name="eventStore">The EventStore gateway project resource builder.</param>
+    /// <returns>The same resource builder for chaining.</returns>
+    public static IResourceBuilder<ProjectResource> WithFoldersBoundOwnerQueryAllowlist(
+        this IResourceBuilder<ProjectResource> eventStore)
+    {
+        ArgumentNullException.ThrowIfNull(eventStore);
+
+        return eventStore.WithEnvironment(
+            EventStoreBoundOwnerQueryProjectsAllowlistKey,
+            ProjectsBoundOwnerReadAllowedQueries);
     }
 
     /// <summary>

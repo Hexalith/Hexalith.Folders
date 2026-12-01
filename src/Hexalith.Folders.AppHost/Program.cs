@@ -86,6 +86,10 @@ _ = eventStore.WithEnvironment("Authentication__HumanAuthorityReceipt__SigningKe
 // EventStore deployment must carry the same override (deploy/dapr/production/sidecar-config-bindings.yaml).
 _ = eventStore.WithFoldersDomainEventTopicOverride();
 
+// Story 6.1: allow the `projects` workload to submit signed delegated Folder owner-read queries
+// (FolderOwnerReadQuery.QueryType) through EventStore's `/api/v1/queries/owner-authority/workload` route.
+_ = eventStore.WithFoldersBoundOwnerQueryAllowlist();
+
 // Tenants domain service on the shared EventStore platform (appId "tenants"); its sidecar shares the
 // EventStore state store + pub/sub via the platform helper.
 IResourceBuilder<ProjectResource> tenants = builder.AddHexalithTenantsServer(

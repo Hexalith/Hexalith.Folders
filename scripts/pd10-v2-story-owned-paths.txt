@@ -1356,6 +1356,7 @@ tests/Hexalith.Folders.Server.Tests/FolderGatewayTransportCaptureHandler.cs
 tests/Hexalith.Folders.Server.Tests/FolderHttpHeaderReaderTests.cs
 tests/Hexalith.Folders.Server.Tests/FolderLifecycleStatusEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/FolderOwnerReadHeads.cs
+tests/Hexalith.Folders.Server.Tests/FolderOwnerReadProductionRouteTests.cs
 tests/Hexalith.Folders.Server.Tests/FolderOwnerReadQueryHandlerTests.cs
 tests/Hexalith.Folders.Server.Tests/FolderOwnerReadStore.cs
 tests/Hexalith.Folders.Server.Tests/FolderProblemDetailsFactoryTests.cs

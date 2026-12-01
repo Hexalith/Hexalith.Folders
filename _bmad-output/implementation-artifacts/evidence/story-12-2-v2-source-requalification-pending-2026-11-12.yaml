@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: b0a54ad667079de845c6d534e4d3605adae24610b7b5b7cde635c96e4df27e7c
-artifact_count: 1755
+candidate_set_sha256: 881f97d05e432aa1ff1598527a9285f06075a8ce8b6dcdce1c356dfa291c9228
+artifact_count: 1756
 artifacts:
   - path: ".github/workflows/ci.yml"
     kind: file
@@ -118,8 +118,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 126411
-    sha256: ceebd821581f1f5133f8621bf55b42d17c6e8f81cc7f1723f52b45579e1b3c03
+    bytes: 126486
+    sha256: a194878258ffe1549f60b4a91bbbd20b7fea93d9d0be8a18bff1f52a9b945bb1
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -5452,6 +5452,10 @@ artifacts:
     kind: file
     bytes: 579
     sha256: a804f179d3191b692c3cb99737fa62263151b41f9335ac43e2328cede8c5ef47
+  - path: "tests/Hexalith.Folders.Server.Tests/FolderOwnerReadProductionRouteTests.cs"
+    kind: file
+    bytes: 24942
+    sha256: ffb9605b80c5b316d88a7a2fcabc300f50fa8e693ad324e107912bbe6e4eab30
   - path: "tests/Hexalith.Folders.Server.Tests/FolderOwnerReadQueryHandlerTests.cs"
     kind: file
     bytes: 12797
