@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 70ac6b6a2f5aefd0c3497d8f97c62da1742a346473557c72d70fd01cf25a5952
+candidate_set_sha256: 1149e64e2ce63f69bba0fd3504b257a8feb8d31a369fa757103c5547131c45f1
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -78,12 +78,12 @@ artifacts:
     sha256: 25c4b7e00a9a15fec94afed32678dc8192605a8956804c4073b74f628650d33f
   - path: "docs/sdk/cli-reference.md"
     kind: file
-    bytes: 12320
-    sha256: ccf8994c07f1c0febd3529a4b83f820ca42fca7ddb43d2695842070a435353aa
+    bytes: 12318
+    sha256: b142bb286fb0b93d6b20a4bc9fddc7fcc4f41d4221a0122b07734e0ce3075236
   - path: "docs/sdk/mcp-reference.md"
     kind: file
     bytes: 11010
-    sha256: b11791ed1cbeb74551a6ea6e55aaf7a57e3c8fff39ccc514c48f991855765317
+    sha256: db994d38dfccb84da4cbb3975900df24db400449e107d539fa14c6310a90cef6
   - path: "docs/sdk/quickstart.md"
     kind: file
     bytes: 9800
@@ -4942,8 +4942,8 @@ artifacts:
     sha256: 64181a0dedd6d6bed8decc3038ed66d83351921ac931fc5fb180e9cac9c2ad8c
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs"
     kind: file
-    bytes: 50719
-    sha256: 0d2256b119e31eaf2ceaf3e08c415d94db8f4e3f6066c8192bb6d0e7e98cb8b2
+    bytes: 94761
+    sha256: 43ff019bfe2bd9b9694d25e838f44cb490cad94b727614fa643fff79311b77c3
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ContainerImageConformanceTests.cs"
     kind: file
     bytes: 18305

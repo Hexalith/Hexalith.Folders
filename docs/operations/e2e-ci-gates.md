@@ -1,7 +1,7 @@
 # End-to-End (UI E2E) CI Gates
 
 Story 8.5 (AC5, Option A) closes the genuine environmental gap left after Story 8.4: the `accessibility-gates`
-job provisions Playwright Chromium only for the 23-test `Accessibility` subset, leaving the 40 non-accessibility
+job provisions Playwright Chromium only for the 23-test `Accessibility` subset, leaving the 41 non-accessibility
 UI E2E tests (Responsive, Smoke, StateLabels) un-run in any CI lane — so a literal full-solution
 `dotnet test Hexalith.Folders.slnx` would still environment-fail on UI.E2E. The stable required status-check name
 is `e2e-gates`; branch protection is configured outside this repository, but this job name is intentionally

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 using Shouldly;
 
@@ -38,6 +39,13 @@ public sealed partial class ConsumerDocsConformanceTests
     private const string WorkflowPath = ".github/workflows/contract-spine.yml";
     private const string BaselineGatePath = "tests/tools/run-baseline-ci-gates.ps1";
     private const string ReportPath = "_bmad-output/gates/consumer-docs/latest.json";
+
+    private const string RootPackagesPropsPath = "Directory.Packages.props";
+    private const string BuildsPackagesPropsPath = "references/Hexalith.Builds/Props/Directory.Packages.props";
+    private const string E2eCiGatesDocPath = "docs/operations/e2e-ci-gates.md";
+    private const string TestsReadmePath = "tests/README.md";
+    private const string UiE2eReadmePath = "tests/Hexalith.Folders.UI.E2E.Tests/README.md";
+    private const string UiE2eTestsDirectoryPath = "tests/Hexalith.Folders.UI.E2E.Tests";
 
     private const string GoldenLifecycleExampleId = "consumer-golden-lifecycle-ordering";
 
@@ -399,6 +407,7 @@ public sealed partial class ConsumerDocsConformanceTests
         CliCommandRow().Matches(doc).Count.ShouldBe(42, "CLI reference must enumerate every documented leaf command.");
 
         AssertIncreasing(doc, ["`HEXALITH_TOKEN`", "`~/.hexalith/credentials.json`", "`--token` / `-t`"]);
+        string systemCommandLineVersion = ResolveCentralPackageVersion("System.CommandLine");
         foreach (string required in new[]
         {
             "`--base-address`",
@@ -416,11 +425,66 @@ public sealed partial class ConsumerDocsConformanceTests
             "`@path`",
             "stdin",
             "`commit create`",
-            "System.CommandLine 2.0.11 token table",
+            $"(System.CommandLine {systemCommandLineVersion})",
+            $"System.CommandLine {systemCommandLineVersion} token table",
         })
         {
             doc.ShouldContain(required, Case.Sensitive);
         }
+    }
+
+    /// <summary>
+    /// Verifies that every pinned package version documented in the CLI and MCP consumer references matches
+    /// the authoritative version resolved from central package management (<c>Directory.Packages.props</c>
+    /// and <c>references/Hexalith.Builds/Props/Directory.Packages.props</c>).
+    /// </summary>
+    [Fact]
+    public void ConsumerDocsPackageVersionsMatchCentralPackageManagement()
+    {
+        string mcpVersion = ResolveCentralPackageVersion("ModelContextProtocol");
+        string systemCommandLineVersion = ResolveCentralPackageVersion("System.CommandLine");
+
+        AssertPackageVersionsInDoc(
+            ReadText(McpReferencePath),
+            "ModelContextProtocol",
+            ModelContextProtocolVersionPattern(),
+            mcpVersion,
+            expectedMinimumOccurrences: 1,
+            McpReferencePath,
+            [$"(ModelContextProtocol {mcpVersion})"]);
+
+        AssertPackageVersionsInDoc(
+            ReadText(CliReferencePath),
+            "System.CommandLine",
+            SystemCommandLineVersionPattern(),
+            systemCommandLineVersion,
+            expectedMinimumOccurrences: 2,
+            CliReferencePath,
+            [
+                $"(System.CommandLine {systemCommandLineVersion})",
+                $"System.CommandLine {systemCommandLineVersion} token table",
+            ]);
+    }
+
+    /// <summary>
+    /// Derives the UI E2E test-case counts directly from <c>tests/Hexalith.Folders.UI.E2E.Tests</c> source files
+    /// and asserts lockstep agreement across <c>docs/operations/e2e-ci-gates.md</c>, <c>tests/README.md</c>,
+    /// and <c>tests/Hexalith.Folders.UI.E2E.Tests/README.md</c>.
+    /// </summary>
+    [Fact]
+    public void UiE2eTestCountsStayInLockstepAcrossDocsAndSource()
+    {
+        Dictionary<string, int> counts = DeriveUiE2eTestCounts();
+        AssertSetEquals(
+            counts.Keys,
+            ["Accessibility", "Responsive", "Smoke", "StateLabels"],
+            "UI E2E test namespaces must match the four documented areas.");
+
+        AssertE2eCountsInDocs(
+            ReadText(E2eCiGatesDocPath),
+            ReadText(TestsReadmePath),
+            ReadText(UiE2eReadmePath),
+            counts);
     }
 
     [Fact]
@@ -710,6 +774,117 @@ public sealed partial class ConsumerDocsConformanceTests
             Should.Throw<ShouldAssertException>(() => AssertManifestEntryValid(entry))
                 .Message.ShouldContain("Pattern examples must be synthetic-data-only.");
         }
+    }
+
+    /// <summary>
+    /// Negative controls exercising the central package version resolver, package-version doc guard,
+    /// E2E source test-case parser, and E2E doc count lockstep guard so regressions fail closed.
+    /// </summary>
+    [Fact]
+    public void NegativeControlsRejectDriftedPackagePinsAndE2eCounts()
+    {
+        const string buildsProps = """
+            <Project>
+              <PropertyGroup>
+                <DemoVersion Condition="'$(DemoVersion)' == ''">1.0.0</DemoVersion>
+                <OverriddenProp>2.0.0</OverriddenProp>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageVersion Include="Demo.Pkg" Version="$(DemoVersion)" />
+                <PackageVersion Include="Overridden.Pkg" Version="$(OverriddenProp)" />
+                <PackageVersion Include="Direct.Pkg" Version="3.1.4" />
+                <PackageVersion Include="Broken.Pkg" Version="$(MissingProp)" />
+              </ItemGroup>
+            </Project>
+            """;
+
+        const string rootProps = """
+            <Project>
+              <PropertyGroup>
+                <Hexalith1BuildPackageProps>$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props</Hexalith1BuildPackageProps>
+              </PropertyGroup>
+              <Import Project="$(Hexalith1BuildPackageProps)" />
+              <PropertyGroup>
+                <OverriddenProp>2.5.0</OverriddenProp>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageVersion Update="Direct.Pkg" Version="4.0.0" />
+              </ItemGroup>
+            </Project>
+            """;
+
+        ResolveCentralPackageVersionFromXml(rootProps, buildsProps, "Demo.Pkg").ShouldBe("1.0.0");
+        ResolveCentralPackageVersionFromXml(rootProps, buildsProps, "Overridden.Pkg").ShouldBe("2.5.0");
+        ResolveCentralPackageVersionFromXml(rootProps, buildsProps, "Direct.Pkg").ShouldBe("4.0.0");
+        Should.Throw<ShouldAssertException>(() => ResolveCentralPackageVersionFromXml(rootProps, buildsProps, "Absent.Pkg"));
+        Should.Throw<ShouldAssertException>(() => ResolveCentralPackageVersionFromXml(rootProps, buildsProps, "Broken.Pkg"));
+
+        // Stale package versions must fail even when only one of multiple occurrences drifts.
+        Should.Throw<ShouldAssertException>(() => AssertPackageVersionsInDoc(
+            "MCP server (ModelContextProtocol 2.2.0)",
+            "ModelContextProtocol",
+            ModelContextProtocolVersionPattern(),
+            "2.4.0",
+            expectedMinimumOccurrences: 1,
+            McpReferencePath,
+            ["(ModelContextProtocol 2.4.0)"]));
+
+        Should.Throw<ShouldAssertException>(() => AssertPackageVersionsInDoc(
+            "Sourced from CLI (System.CommandLine 2.0.11). Quirk in System.CommandLine 3.0.0 token table.",
+            "System.CommandLine",
+            SystemCommandLineVersionPattern(),
+            "3.0.0",
+            expectedMinimumOccurrences: 2,
+            CliReferencePath,
+            ["(System.CommandLine 3.0.0)", "System.CommandLine 3.0.0 token table"]));
+
+        Should.Throw<ShouldAssertException>(() => AssertPackageVersionsInDoc(
+            "Sourced from CLI (System.CommandLine 3.0.0). Quirk in System.CommandLine 2.0.11 token table.",
+            "System.CommandLine",
+            SystemCommandLineVersionPattern(),
+            "3.0.0",
+            expectedMinimumOccurrences: 2,
+            CliReferencePath,
+            ["(System.CommandLine 3.0.0)", "System.CommandLine 3.0.0 token table"]));
+
+        // E2E source parser ignores commented attributes and fails closed on unresolved Theory data.
+        const string commentedSource = """
+            namespace Hexalith.Folders.UI.E2E.Tests.Smoke;
+            public sealed class DemoTests
+            {
+                // [Fact]
+                /* [Theory] [InlineData("ignored")] */
+                [Fact]
+                public void RealTest() { }
+            }
+            """;
+        CountTestsInSource(commentedSource, "DemoTests.cs").ShouldBe(("Smoke", 1));
+
+        const string unresolvedTheory = """
+            namespace Hexalith.Folders.UI.E2E.Tests.Smoke;
+            public sealed class BrokenTheoryTests
+            {
+                [Theory]
+                [ClassData(typeof(ExternalData))]
+                public void UnsupportedTheory(string x) { }
+            }
+            """;
+        Should.Throw<ShouldAssertException>(() => CountTestsInSource(unresolvedTheory, "BrokenTheoryTests.cs"));
+
+        // E2E doc lockstep guard rejects the exact 40-vs-41 non-accessibility drift and count mismatches.
+        Dictionary<string, int> counts = DeriveUiE2eTestCounts();
+        string e2eDoc = ReadText(E2eCiGatesDocPath);
+        string testsReadme = ReadText(TestsReadmePath);
+        string uiE2eReadme = ReadText(UiE2eReadmePath);
+
+        string driftedNonAccessibility = e2eDoc.Replace("41 non-accessibility", "40 non-accessibility", StringComparison.Ordinal);
+        Should.Throw<ShouldAssertException>(() => AssertE2eCountsInDocs(driftedNonAccessibility, testsReadme, uiE2eReadme, counts));
+
+        string driftedTestsReadme = testsReadme.Replace("It runs 64 tests", "It runs 63 tests", StringComparison.Ordinal);
+        Should.Throw<ShouldAssertException>(() => AssertE2eCountsInDocs(e2eDoc, driftedTestsReadme, uiE2eReadme, counts));
+
+        string driftedUiE2eReadme = uiE2eReadme.Replace("**Smoke** (9 tests)", "**Smoke** (8 tests)", StringComparison.Ordinal);
+        Should.Throw<ShouldAssertException>(() => AssertE2eCountsInDocs(e2eDoc, testsReadme, driftedUiE2eReadme, counts));
     }
 
     private static void AssertDocExists(string relativePath)
@@ -1124,6 +1299,862 @@ public sealed partial class ConsumerDocsConformanceTests
 
     private static string Excerpt(string value) => value.Length <= 80 ? value : value[..80];
 
+    private static string ResolveCentralPackageVersion(string packageId)
+        => ResolveCentralPackageVersionFromXml(ReadText(RootPackagesPropsPath), ReadText(BuildsPackagesPropsPath), packageId);
+
+    private static string ResolveCentralPackageVersionFromXml(string rootPropsXml, string buildsPropsXml, string packageId)
+    {
+        XElement root = XDocument.Parse(rootPropsXml).Root.ShouldNotBeNull("Root Directory.Packages.props must have a root element.");
+        XElement builds = XDocument.Parse(buildsPropsXml).Root.ShouldNotBeNull("Builds Directory.Packages.props must have a root element.");
+
+        Dictionary<string, string> properties = CollectCentralProperties(root, builds);
+        Dictionary<string, string> rawVersions = CollectCentralPackageVersions(root, builds);
+
+        rawVersions.TryGetValue(packageId, out string? rawVersion)
+            .ShouldBeTrue($"Central package management must declare a version for '{packageId}'.");
+
+        string resolved = ExpandMsBuildProperties(rawVersion!, properties).Trim();
+        resolved.ShouldNotBeNullOrWhiteSpace($"Resolved package version for '{packageId}' must not be empty.");
+        MsBuildPropertyReferencePattern().IsMatch(resolved)
+            .ShouldBeFalse($"Resolved package version '{resolved}' for '{packageId}' contains an unresolved MSBuild property reference.");
+        return resolved;
+    }
+
+    private static Dictionary<string, string> CollectCentralProperties(XElement root, XElement builds)
+    {
+        Dictionary<string, string> properties = new(StringComparer.OrdinalIgnoreCase);
+        bool buildsImported = false;
+
+        foreach (XElement child in root.Elements())
+        {
+            if (child.Name.LocalName == "PropertyGroup")
+            {
+                ApplyPropertyGroup(child, properties);
+            }
+            else if (!buildsImported && IsBuildsPackagesImport(child))
+            {
+                buildsImported = true;
+                foreach (XElement buildsGroup in builds.Elements().Where(static element => element.Name.LocalName == "PropertyGroup"))
+                {
+                    ApplyPropertyGroup(buildsGroup, properties);
+                }
+            }
+        }
+
+        buildsImported.ShouldBeTrue("Root Directory.Packages.props must import the Hexalith.Builds Directory.Packages.props catalog.");
+        return properties;
+    }
+
+    private static void ApplyPropertyGroup(XElement group, Dictionary<string, string> properties)
+    {
+        if (!string.IsNullOrWhiteSpace((string?)group.Attribute("Condition")))
+        {
+            return;
+        }
+
+        foreach (XElement property in group.Elements())
+        {
+            string name = property.Name.LocalName;
+            string value = property.Value.Trim();
+            string? condition = (string?)property.Attribute("Condition");
+
+            if (string.IsNullOrWhiteSpace(condition))
+            {
+                properties[name] = value;
+                continue;
+            }
+
+            Match defaultCondition = DefaultMsBuildPropertyConditionPattern().Match(condition.Trim());
+            if (defaultCondition.Success
+                && string.Equals(defaultCondition.Groups["prop"].Value, name, StringComparison.OrdinalIgnoreCase))
+            {
+                properties.TryAdd(name, value);
+            }
+        }
+    }
+
+    private static Dictionary<string, string> CollectCentralPackageVersions(XElement root, XElement builds)
+    {
+        Dictionary<string, string> rawVersions = new(StringComparer.OrdinalIgnoreCase);
+        bool buildsImported = false;
+
+        foreach (XElement child in root.Elements())
+        {
+            if (!buildsImported && IsBuildsPackagesImport(child))
+            {
+                buildsImported = true;
+                foreach (XElement buildsGroup in builds.Elements().Where(static element => element.Name.LocalName == "ItemGroup"))
+                {
+                    ApplyPackageVersionGroup(buildsGroup, rawVersions);
+                }
+            }
+            else if (child.Name.LocalName == "ItemGroup")
+            {
+                ApplyPackageVersionGroup(child, rawVersions);
+            }
+        }
+
+        buildsImported.ShouldBeTrue("Root Directory.Packages.props must import the Hexalith.Builds Directory.Packages.props catalog.");
+        return rawVersions;
+    }
+
+    private static void ApplyPackageVersionGroup(XElement group, Dictionary<string, string> rawVersions)
+    {
+        if (!string.IsNullOrWhiteSpace((string?)group.Attribute("Condition")))
+        {
+            return;
+        }
+
+        foreach (XElement item in group.Elements().Where(static element => element.Name.LocalName == "PackageVersion"))
+        {
+            if (!string.IsNullOrWhiteSpace((string?)item.Attribute("Condition")))
+            {
+                continue;
+            }
+
+            string? version = (string?)item.Attribute("Version");
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                continue;
+            }
+
+            string? include = (string?)item.Attribute("Include");
+            if (!string.IsNullOrWhiteSpace(include))
+            {
+                rawVersions[include.Trim()] = version.Trim();
+            }
+
+            string? update = (string?)item.Attribute("Update");
+            if (!string.IsNullOrWhiteSpace(update))
+            {
+                rawVersions[update.Trim()] = version.Trim();
+            }
+        }
+    }
+
+    private static bool IsBuildsPackagesImport(XElement element)
+    {
+        if (element.Name.LocalName != "Import")
+        {
+            return false;
+        }
+
+        string? project = (string?)element.Attribute("Project");
+        return !string.IsNullOrWhiteSpace(project)
+            && (project.Contains("Hexalith1BuildPackageProps", StringComparison.OrdinalIgnoreCase)
+                || project.Contains("Directory.Packages.props", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string ExpandMsBuildProperties(string rawValue, IReadOnlyDictionary<string, string> properties)
+    {
+        string current = rawValue;
+        for (int iteration = 0; iteration < 16; iteration++)
+        {
+            string next = MsBuildPropertyReferencePattern().Replace(current, match =>
+            {
+                string propName = match.Groups["prop"].Value;
+                return properties.TryGetValue(propName, out string? replacement) ? replacement : match.Value;
+            });
+
+            if (string.Equals(next, current, StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            current = next;
+        }
+
+        return current;
+    }
+
+    private static void AssertPackageVersionsInDoc(
+        string doc,
+        string packageName,
+        Regex versionPattern,
+        string expectedVersion,
+        int expectedMinimumOccurrences,
+        string docPath,
+        IReadOnlyList<string> requiredSnippets)
+    {
+        MatchCollection matches = versionPattern.Matches(doc);
+        matches.Count.ShouldBeGreaterThanOrEqualTo(
+            expectedMinimumOccurrences,
+            $"{docPath} must mention {packageName} version at least {expectedMinimumOccurrences} time(s).");
+
+        foreach (Match match in matches)
+        {
+            match.Groups["version"].Value.ShouldBe(
+                expectedVersion,
+                $"{docPath} contains stale {packageName} version '{match.Value}'; expected '{expectedVersion}'.");
+        }
+
+        foreach (string snippet in requiredSnippets)
+        {
+            doc.ShouldContain(snippet, Case.Sensitive, $"{docPath} must contain '{snippet}'.");
+        }
+    }
+
+    private static Dictionary<string, int> DeriveUiE2eTestCounts()
+    {
+        string rootDir = RepositoryPath(UiE2eTestsDirectoryPath);
+        Directory.Exists(rootDir).ShouldBeTrue($"Missing UI E2E test directory '{UiE2eTestsDirectoryPath}'.");
+
+        Dictionary<string, int> counts = new(StringComparer.Ordinal);
+        foreach (string filePath in Directory.EnumerateFiles(rootDir, "*.cs", SearchOption.AllDirectories)
+            .OrderBy(static path => path, StringComparer.Ordinal))
+        {
+            string relative = Path.GetRelativePath(rootDir, filePath).Replace('\\', '/');
+            string[] segments = relative.Split('/');
+            if (segments.Any(static segment => segment is "bin" or "obj"))
+            {
+                continue;
+            }
+
+            (string? area, int count) = CountTestsInSource(File.ReadAllText(filePath, Encoding.UTF8), relative);
+            if (count == 0)
+            {
+                continue;
+            }
+
+            string key = area.ShouldNotBeNull($"UI E2E test file '{relative}' must declare a Hexalith.Folders.UI.E2E.Tests.<Area> namespace.");
+            counts[key] = counts.TryGetValue(key, out int existing) ? existing + count : count;
+        }
+
+        counts.Count.ShouldBeGreaterThan(0, "UI E2E test discovery must find at least one test namespace.");
+        return counts;
+    }
+
+    private static (string? Area, int Count) CountTestsInSource(string source, string sourceName)
+    {
+        string stripped = StripCSharpComments(source);
+        List<List<string>> attributeGroups = ExtractDeclarationAttributeGroups(stripped);
+
+        int testCount = 0;
+        foreach (List<string> group in attributeGroups)
+        {
+            testCount += CountAttributeGroupTests(group, stripped, sourceName);
+        }
+
+        if (testCount == 0)
+        {
+            return (null, 0);
+        }
+
+        Match nsMatch = UiE2eNamespacePattern().Match(stripped);
+        nsMatch.Success.ShouldBeTrue($"UI E2E test file '{sourceName}' must declare namespace Hexalith.Folders.UI.E2E.Tests.<Area>.");
+        return (nsMatch.Groups["area"].Value, testCount);
+    }
+
+    private static int CountAttributeGroupTests(IReadOnlyList<string> group, string strippedSource, string sourceName)
+    {
+        bool hasFact = group.Any(static attr => FactAttributePattern().IsMatch(attr));
+        bool hasTheory = group.Any(static attr => TheoryAttributePattern().IsMatch(attr));
+
+        if (!hasFact && !hasTheory)
+        {
+            return 0;
+        }
+
+        if (hasFact)
+        {
+            return 1;
+        }
+
+        int theoryCases = 0;
+        foreach (string attr in group)
+        {
+            ClassDataAttributePattern().IsMatch(attr)
+                .ShouldBeFalse($"Unsupported [ClassData] theory source in '{sourceName}'.");
+
+            if (InlineDataAttributePattern().IsMatch(attr))
+            {
+                theoryCases++;
+                continue;
+            }
+
+            Match memberData = MemberDataAttributePattern().Match(attr);
+            if (memberData.Success)
+            {
+                attr.Contains("MemberType", StringComparison.Ordinal)
+                    .ShouldBeFalse($"External MemberType on [MemberData] in '{sourceName}' is not supported by the source counter.");
+                string memberName = memberData.Groups["name"].Value;
+                theoryCases += CountTheoryMemberDataRows(strippedSource, memberName, sourceName);
+            }
+        }
+
+        theoryCases.ShouldBeGreaterThan(0, $"[Theory] in '{sourceName}' must resolve at least one data row.");
+        return theoryCases;
+    }
+
+    private static int CountTheoryMemberDataRows(string strippedSource, string memberName, string sourceName)
+    {
+        Match? declaration = TheoryDataDeclarationPattern().Matches(strippedSource)
+            .Cast<Match>()
+            .FirstOrDefault(match => string.Equals(match.Groups["name"].Value, memberName, StringComparison.Ordinal));
+
+        declaration.ShouldNotBeNull($"Could not locate static TheoryData member '{memberName}' in '{sourceName}'.");
+
+        int bodyIndex = declaration.Index + declaration.Length;
+        while (bodyIndex < strippedSource.Length && char.IsWhiteSpace(strippedSource[bodyIndex]))
+        {
+            bodyIndex++;
+        }
+
+        int rows = declaration.Groups["arrow"].Success
+            ? CountExpressionBodiedTheoryData(strippedSource, bodyIndex, memberName, sourceName)
+            : CountBlockBodiedTheoryData(strippedSource, bodyIndex, memberName, sourceName);
+
+        rows.ShouldBeGreaterThan(0, $"TheoryData member '{memberName}' in '{sourceName}' must produce at least one row.");
+        return rows;
+    }
+
+    private static int CountExpressionBodiedTheoryData(string source, int startIndex, string memberName, string sourceName)
+    {
+        startIndex.ShouldBeLessThan(source.Length, $"Incomplete TheoryData expression '{memberName}' in '{sourceName}'.");
+
+        if (source[startIndex] == '[')
+        {
+            int closeBracket = FindMatchingDelimiter(source, startIndex, '[', ']');
+            return CountTopLevelCommaSeparatedItems(source[(startIndex + 1)..closeBracket]);
+        }
+
+        int openBrace = source.IndexOf('{', startIndex);
+        openBrace.ShouldBeGreaterThanOrEqualTo(0, $"Unsupported expression-bodied TheoryData '{memberName}' in '{sourceName}'.");
+        int closeBrace = FindMatchingDelimiter(source, openBrace, '{', '}');
+        return CountTopLevelCommaSeparatedItems(source[(openBrace + 1)..closeBrace]);
+    }
+
+    private static int CountBlockBodiedTheoryData(string source, int openBraceIndex, string memberName, string sourceName)
+    {
+        (openBraceIndex < source.Length && source[openBraceIndex] == '{')
+            .ShouldBeTrue($"Expected block body for TheoryData '{memberName}' in '{sourceName}'.");
+
+        int closeBrace = FindMatchingDelimiter(source, openBraceIndex, '{', '}');
+        string body = source[(openBraceIndex + 1)..closeBrace];
+
+        Dictionary<string, int> localCounts = ParseLocalCollectionCounts(body);
+        Match dataLocal = TheoryDataLocalPattern().Match(body);
+        dataLocal.Success.ShouldBeTrue($"Expected a local TheoryData variable in '{memberName}' ({sourceName}).");
+        string dataVarName = dataLocal.Groups["name"].Value;
+
+        return SumAddCallsWithForeachMultipliers(body, dataVarName, localCounts, memberName, sourceName);
+    }
+
+    private static Dictionary<string, int> ParseLocalCollectionCounts(string body)
+    {
+        Dictionary<string, int> counts = new(StringComparer.Ordinal);
+        foreach (Match match in LocalCollectionAssignmentPattern().Matches(body))
+        {
+            int openIndex = match.Index + match.Length - 1;
+            char openChar = body[openIndex];
+            char closeChar = openChar == '[' ? ']' : '}';
+            int closeIndex = FindMatchingDelimiter(body, openIndex, openChar, closeChar);
+            counts[match.Groups["name"].Value] = CountTopLevelCommaSeparatedItems(body[(openIndex + 1)..closeIndex]);
+        }
+
+        return counts;
+    }
+
+    private static int SumAddCallsWithForeachMultipliers(
+        string body,
+        string dataVarName,
+        IReadOnlyDictionary<string, int> localCounts,
+        string memberName,
+        string sourceName)
+    {
+        Stack<int> scopeMultipliers = new();
+        int? pendingLoopMultiplier = null;
+        int totalRows = 0;
+
+        for (int i = 0; i < body.Length; i++)
+        {
+            if (TrySkipStringOrCharLiteral(body, i, out int nextIndex))
+            {
+                i = nextIndex - 1;
+                continue;
+            }
+
+            if (body[i] == '{')
+            {
+                scopeMultipliers.Push(pendingLoopMultiplier ?? 1);
+                pendingLoopMultiplier = null;
+                continue;
+            }
+
+            if (body[i] == '}')
+            {
+                if (scopeMultipliers.Count > 0)
+                {
+                    scopeMultipliers.Pop();
+                }
+
+                continue;
+            }
+
+            if (StartsWithIdentifier(body, i, "foreach"))
+            {
+                int openParen = body.IndexOf('(', i + "foreach".Length);
+                openParen.ShouldBeGreaterThanOrEqualTo(0, $"Malformed foreach in '{memberName}' ({sourceName}).");
+                int closeParen = FindMatchingDelimiter(body, openParen, '(', ')');
+                string header = body[(openParen + 1)..closeParen];
+                Match collectionMatch = ForeachInCollectionPattern().Match(header);
+                collectionMatch.Success.ShouldBeTrue($"Unsupported foreach header '{header}' in '{memberName}' ({sourceName}).");
+
+                string collectionName = collectionMatch.Groups["collection"].Value;
+                localCounts.TryGetValue(collectionName, out int collectionCount)
+                    .ShouldBeTrue($"Could not resolve foreach collection '{collectionName}' in '{memberName}' ({sourceName}).");
+                collectionCount.ShouldBeGreaterThan(0, $"Collection '{collectionName}' in '{memberName}' ({sourceName}) must be non-empty.");
+
+                pendingLoopMultiplier = collectionCount;
+                i = closeParen;
+                continue;
+            }
+
+            if (StartsWithIdentifier(body, i, dataVarName))
+            {
+                Match addMatch = DotAddCallPattern().Match(body, i + dataVarName.Length);
+                if (addMatch.Success && addMatch.Index == i + dataVarName.Length)
+                {
+                    int multiplier = pendingLoopMultiplier ?? 1;
+                    foreach (int scopeMultiplier in scopeMultipliers)
+                    {
+                        multiplier *= scopeMultiplier;
+                    }
+
+                    totalRows += multiplier;
+                    pendingLoopMultiplier = null;
+                    i = addMatch.Index + addMatch.Length - 1;
+                }
+            }
+        }
+
+        return totalRows;
+    }
+
+    private static List<List<string>> ExtractDeclarationAttributeGroups(string strippedSource)
+    {
+        List<List<string>> groups = [];
+        char lastNonWhitespace = '\0';
+
+        for (int i = 0; i < strippedSource.Length; i++)
+        {
+            if (TrySkipStringOrCharLiteral(strippedSource, i, out int nextIndex))
+            {
+                lastNonWhitespace = '"';
+                i = nextIndex - 1;
+                continue;
+            }
+
+            char ch = strippedSource[i];
+            if (char.IsWhiteSpace(ch))
+            {
+                continue;
+            }
+
+            if (ch == '[' && lastNonWhitespace is '\0' or '{' or '}' or ';')
+            {
+                List<string> group = [];
+                int cursor = i;
+                while (cursor < strippedSource.Length && strippedSource[cursor] == '[')
+                {
+                    int close = FindMatchingDelimiter(strippedSource, cursor, '[', ']');
+                    group.Add(strippedSource[cursor..(close + 1)]);
+                    cursor = close + 1;
+                    while (cursor < strippedSource.Length && char.IsWhiteSpace(strippedSource[cursor]))
+                    {
+                        cursor++;
+                    }
+                }
+
+                groups.Add(group);
+                lastNonWhitespace = ']';
+                i = cursor - 1;
+                continue;
+            }
+
+            lastNonWhitespace = ch;
+        }
+
+        return groups;
+    }
+
+    private static string StripCSharpComments(string source)
+    {
+        StringBuilder builder = new(source.Length);
+        for (int i = 0; i < source.Length; i++)
+        {
+            if (TrySkipStringOrCharLiteral(source, i, out int nextIndex))
+            {
+                builder.Append(source, i, nextIndex - i);
+                i = nextIndex - 1;
+                continue;
+            }
+
+            if (source[i] == '/' && i + 1 < source.Length && source[i + 1] == '/')
+            {
+                i += 2;
+                while (i < source.Length && source[i] != '\n')
+                {
+                    i++;
+                }
+
+                if (i < source.Length)
+                {
+                    builder.Append('\n');
+                }
+
+                continue;
+            }
+
+            if (source[i] == '/' && i + 1 < source.Length && source[i + 1] == '*')
+            {
+                i += 2;
+                while (i + 1 < source.Length && !(source[i] == '*' && source[i + 1] == '/'))
+                {
+                    i++;
+                }
+
+                i++;
+                builder.Append(' ');
+                continue;
+            }
+
+            builder.Append(source[i]);
+        }
+
+        return builder.ToString();
+    }
+
+    private static bool TrySkipStringOrCharLiteral(string text, int index, out int nextIndex)
+    {
+        if (text[index] == '"')
+        {
+            nextIndex = SkipQuotedOrRawString(text, index);
+            return true;
+        }
+
+        if (text[index] == '@' && index + 1 < text.Length && text[index + 1] == '"')
+        {
+            nextIndex = SkipVerbatimString(text, index + 2);
+            return true;
+        }
+
+        if (text[index] == '@' && index + 2 < text.Length && text[index + 1] == '$' && text[index + 2] == '"')
+        {
+            nextIndex = SkipVerbatimString(text, index + 3);
+            return true;
+        }
+
+        if (text[index] == '\'')
+        {
+            int i = index + 1;
+            while (i < text.Length)
+            {
+                if (text[i] == '\\')
+                {
+                    i += 2;
+                    continue;
+                }
+
+                if (text[i] == '\'')
+                {
+                    nextIndex = i + 1;
+                    return true;
+                }
+
+                i++;
+            }
+
+            nextIndex = text.Length;
+            return true;
+        }
+
+        nextIndex = index;
+        return false;
+    }
+
+    private static int SkipQuotedOrRawString(string text, int quoteStart)
+    {
+        int quoteCount = 0;
+        while (quoteStart + quoteCount < text.Length && text[quoteStart + quoteCount] == '"')
+        {
+            quoteCount++;
+        }
+
+        if (quoteCount >= 3)
+        {
+            int i = quoteStart + quoteCount;
+            while (i < text.Length)
+            {
+                if (text[i] == '"')
+                {
+                    int run = 0;
+                    while (i + run < text.Length && text[i + run] == '"')
+                    {
+                        run++;
+                    }
+
+                    if (run >= quoteCount)
+                    {
+                        return i + quoteCount;
+                    }
+
+                    i += run;
+                    continue;
+                }
+
+                i++;
+            }
+
+            return text.Length;
+        }
+
+        int cursor = quoteStart + 1;
+        while (cursor < text.Length)
+        {
+            if (text[cursor] == '\\')
+            {
+                cursor += 2;
+                continue;
+            }
+
+            if (text[cursor] == '"')
+            {
+                return cursor + 1;
+            }
+
+            cursor++;
+        }
+
+        return text.Length;
+    }
+
+    private static int SkipVerbatimString(string text, int contentStart)
+    {
+        int i = contentStart;
+        while (i < text.Length)
+        {
+            if (text[i] == '"')
+            {
+                if (i + 1 < text.Length && text[i + 1] == '"')
+                {
+                    i += 2;
+                    continue;
+                }
+
+                return i + 1;
+            }
+
+            i++;
+        }
+
+        return text.Length;
+    }
+
+    private static int FindMatchingDelimiter(string text, int openIndex, char openChar, char closeChar)
+    {
+        int depth = 0;
+        for (int i = openIndex; i < text.Length; i++)
+        {
+            if (TrySkipStringOrCharLiteral(text, i, out int nextIndex))
+            {
+                i = nextIndex - 1;
+                continue;
+            }
+
+            if (text[i] == openChar)
+            {
+                depth++;
+            }
+            else if (text[i] == closeChar)
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i;
+                }
+            }
+        }
+
+        throw new ShouldAssertException($"Unbalanced '{openChar}' delimiter starting at index {openIndex}.");
+    }
+
+    private static int CountTopLevelCommaSeparatedItems(string inner)
+    {
+        int depth = 0;
+        int items = 0;
+        bool hasContent = false;
+
+        for (int i = 0; i < inner.Length; i++)
+        {
+            if (TrySkipStringOrCharLiteral(inner, i, out int nextIndex))
+            {
+                hasContent = true;
+                i = nextIndex - 1;
+                continue;
+            }
+
+            char ch = inner[i];
+            if (ch is '(' or '[' or '{')
+            {
+                depth++;
+                hasContent = true;
+            }
+            else if (ch is ')' or ']' or '}')
+            {
+                depth--;
+            }
+            else if (ch == ',' && depth == 0)
+            {
+                if (hasContent)
+                {
+                    items++;
+                    hasContent = false;
+                }
+            }
+            else if (!char.IsWhiteSpace(ch))
+            {
+                hasContent = true;
+            }
+        }
+
+        if (hasContent)
+        {
+            items++;
+        }
+
+        return items;
+    }
+
+    private static bool StartsWithIdentifier(string text, int index, string word)
+    {
+        if (index + word.Length > text.Length
+            || !text.AsSpan(index, word.Length).Equals(word.AsSpan(), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        bool leftBoundary = index == 0 || !IsIdentifierChar(text[index - 1]);
+        bool rightBoundary = index + word.Length == text.Length || !IsIdentifierChar(text[index + word.Length]);
+        return leftBoundary && rightBoundary;
+    }
+
+    private static bool IsIdentifierChar(char ch) => char.IsLetterOrDigit(ch) || ch == '_';
+
+    private static void AssertE2eCountsInDocs(
+        string e2eCiGatesDoc,
+        string testsReadmeDoc,
+        string uiE2eReadmeDoc,
+        IReadOnlyDictionary<string, int> counts)
+    {
+        int total = counts.Values.Sum();
+        int accessibility = counts["Accessibility"];
+        int responsive = counts["Responsive"];
+        int smoke = counts["Smoke"];
+        int stateLabels = counts["StateLabels"];
+        int nonAccessibility = total - accessibility;
+
+        AssertE2eCiGatesDocCounts(e2eCiGatesDoc, counts, total, accessibility, nonAccessibility);
+        AssertTestsReadmeE2eCounts(testsReadmeDoc, total, accessibility, responsive, smoke, stateLabels);
+        AssertUiE2eReadmeCounts(uiE2eReadmeDoc, counts, total, accessibility, responsive, smoke, stateLabels);
+    }
+
+    private static void AssertE2eCiGatesDocCounts(
+        string doc,
+        IReadOnlyDictionary<string, int> counts,
+        int total,
+        int accessibility,
+        int nonAccessibility)
+    {
+        AssertAllCapturedIntsEqual(doc, NonAccessibilityCountPattern(), nonAccessibility, expectedMinimumOccurrences: 1, E2eCiGatesDocPath, "non-accessibility E2E test count");
+        AssertAllCapturedIntsEqual(doc, AccessibilitySubsetBacktickCountPattern(), accessibility, expectedMinimumOccurrences: 1, E2eCiGatesDocPath, "Accessibility subset count");
+        AssertAllCapturedIntsEqual(doc, AllTestsCountPattern(), total, expectedMinimumOccurrences: 1, E2eCiGatesDocPath, "total E2E test count");
+        AssertMarkdownAreaBreakdown(doc, counts, E2eCiGatesDocPath);
+    }
+
+    private static void AssertTestsReadmeE2eCounts(
+        string doc,
+        int total,
+        int accessibility,
+        int responsive,
+        int smoke,
+        int stateLabels)
+    {
+        doc.ShouldContain($"live {total}-test Playwright lane", Case.Sensitive, TestsReadmePath);
+        doc.ShouldContain($"live, blocking {total}-test read-only", Case.Sensitive, TestsReadmePath);
+        doc.ShouldContain(
+            $"It runs {total} tests (Accessibility {accessibility}, Responsive {responsive}, Smoke {smoke}, StateLabels {stateLabels})",
+            Case.Sensitive,
+            TestsReadmePath);
+        AssertAllCapturedIntsEqual(doc, AccessibilitySubsetPlainCountPattern(), accessibility, expectedMinimumOccurrences: 1, TestsReadmePath, "Accessibility subset count");
+    }
+
+    private static void AssertUiE2eReadmeCounts(
+        string doc,
+        IReadOnlyDictionary<string, int> counts,
+        int total,
+        int accessibility,
+        int responsive,
+        int smoke,
+        int stateLabels)
+    {
+        doc.ShouldContain($"live {total}-test blocking lane", Case.Sensitive, UiE2eReadmePath);
+        doc.ShouldContain(
+            $"{total} Playwright tests across Accessibility ({accessibility}), Responsive ({responsive}), Smoke ({smoke}), and StateLabels ({stateLabels}).",
+            Case.Sensitive,
+            UiE2eReadmePath);
+        AssertAllCapturedIntsEqual(doc, AllTestsCountPattern(), total, expectedMinimumOccurrences: 2, UiE2eReadmePath, "total E2E test count");
+        AssertAllCapturedIntsEqual(doc, AccessibilitySubsetPlainCountPattern(), accessibility, expectedMinimumOccurrences: 2, UiE2eReadmePath, "Accessibility subset count");
+        AssertMarkdownAreaBreakdown(doc, counts, UiE2eReadmePath);
+
+        doc.ShouldContain($"Accessibility/                       # {accessibility}-test", Case.Sensitive, UiE2eReadmePath);
+        doc.ShouldContain($"Responsive/                          # {responsive} viewport / layout cases", Case.Sensitive, UiE2eReadmePath);
+        doc.ShouldContain($"StateLabels/                         # {stateLabels} disposition-label gallery tests", Case.Sensitive, UiE2eReadmePath);
+
+        Match smokeTreeMatch = SmokeTreeCommentPattern().Match(doc);
+        smokeTreeMatch.Success.ShouldBeTrue($"{UiE2eReadmePath} project layout must document the Smoke/ breakdown.");
+        int smokeBreakdownSum = int.Parse(smokeTreeMatch.Groups["route"].Value, CultureInfo.InvariantCulture)
+            + int.Parse(smokeTreeMatch.Groups["circuit"].Value, CultureInfo.InvariantCulture);
+        smokeBreakdownSum.ShouldBe(smoke, $"{UiE2eReadmePath} Smoke/ layout breakdown must sum to {smoke}.");
+    }
+
+    private static void AssertMarkdownAreaBreakdown(string doc, IReadOnlyDictionary<string, int> expectedCounts, string docPath)
+    {
+        Dictionary<string, int> documented = new(StringComparer.Ordinal);
+        foreach (Match match in MarkdownAreaCountPattern().Matches(doc))
+        {
+            string area = match.Groups["area"].Value;
+            int count = int.Parse(match.Groups["count"].Value, CultureInfo.InvariantCulture);
+            documented[area] = count;
+        }
+
+        AssertSetEquals(documented.Keys, expectedCounts.Keys, $"{docPath} must document every UI E2E namespace.");
+        foreach ((string area, int expectedCount) in expectedCounts)
+        {
+            documented[area].ShouldBe(expectedCount, $"{docPath} count for UI E2E area '{area}' drifted.");
+        }
+    }
+
+    private static void AssertAllCapturedIntsEqual(
+        string doc,
+        Regex pattern,
+        int expectedValue,
+        int expectedMinimumOccurrences,
+        string docPath,
+        string label)
+    {
+        MatchCollection matches = pattern.Matches(doc);
+        matches.Count.ShouldBeGreaterThanOrEqualTo(
+            expectedMinimumOccurrences,
+            $"{docPath} must mention {label} at least {expectedMinimumOccurrences} time(s).");
+
+        foreach (Match match in matches)
+        {
+            int actual = int.Parse(match.Groups["count"].Value, CultureInfo.InvariantCulture);
+            actual.ShouldBe(expectedValue, $"{docPath} {label} drifted in '{match.Value}'; expected {expectedValue}.");
+        }
+    }
+
     [GeneratedRegex(@"\|\s*`([A-Za-z]+)`\s*\|\s*(?:GET|POST|PUT|PATCH|DELETE)\s*\|\s*`(?:/api/v2[^`]*)`\s*\|")]
     private static partial Regex DocOperationRow();
 
@@ -1188,4 +2219,67 @@ public sealed partial class ConsumerDocsConformanceTests
 
     [GeneratedRegex(@"https?://([^/\s)""'\]]+)", RegexOptions.CultureInvariant)]
     private static partial Regex HttpUrlPattern();
+
+    [GeneratedRegex(@"\$\((?<prop>[A-Za-z_][A-Za-z0-9_]*)\)", RegexOptions.CultureInvariant)]
+    private static partial Regex MsBuildPropertyReferencePattern();
+
+    [GeneratedRegex(@"^'\$\((?<prop>[A-Za-z_][A-Za-z0-9_]*)\)'\s*==\s*''$", RegexOptions.CultureInvariant)]
+    private static partial Regex DefaultMsBuildPropertyConditionPattern();
+
+    [GeneratedRegex(@"\bModelContextProtocol\s+(?<version>[0-9]+(?:\.[0-9]+)+(?:-[0-9A-Za-z.-]+)?)", RegexOptions.CultureInvariant)]
+    private static partial Regex ModelContextProtocolVersionPattern();
+
+    [GeneratedRegex(@"\bSystem\.CommandLine\s+(?<version>[0-9]+(?:\.[0-9]+)+(?:-[0-9A-Za-z.-]+)?)", RegexOptions.CultureInvariant)]
+    private static partial Regex SystemCommandLineVersionPattern();
+
+    [GeneratedRegex(@"\bnamespace\s+Hexalith\.Folders\.UI\.E2E\.Tests\.(?<area>[A-Za-z_][A-Za-z0-9_]*)\s*[;{]", RegexOptions.CultureInvariant)]
+    private static partial Regex UiE2eNamespacePattern();
+
+    [GeneratedRegex(@"^\[\s*(?:Xunit\.)?Fact(?:Attribute)?(?:\s*\(|\s*\]|\s*,)", RegexOptions.CultureInvariant)]
+    private static partial Regex FactAttributePattern();
+
+    [GeneratedRegex(@"^\[\s*(?:Xunit\.)?Theory(?:Attribute)?(?:\s*\(|\s*\]|\s*,)", RegexOptions.CultureInvariant)]
+    private static partial Regex TheoryAttributePattern();
+
+    [GeneratedRegex(@"^\[\s*(?:Xunit\.)?InlineData(?:Attribute)?\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex InlineDataAttributePattern();
+
+    [GeneratedRegex(@"^\[\s*(?:Xunit\.)?MemberData(?:Attribute)?\s*\(\s*(?:nameof\s*\(\s*(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\)|""(?<name>[A-Za-z_][A-Za-z0-9_]*)"")", RegexOptions.CultureInvariant)]
+    private static partial Regex MemberDataAttributePattern();
+
+    [GeneratedRegex(@"^\[\s*(?:Xunit\.)?ClassData(?:Attribute)?\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex ClassDataAttributePattern();
+
+    [GeneratedRegex(@"\bstatic\s+TheoryData\s*<[^>]+>\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*(?:\(\s*\))?\s*(?<arrow>=>)?", RegexOptions.CultureInvariant)]
+    private static partial Regex TheoryDataDeclarationPattern();
+
+    [GeneratedRegex(@"\bTheoryData\s*<[^>]+>\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*=", RegexOptions.CultureInvariant)]
+    private static partial Regex TheoryDataLocalPattern();
+
+    [GeneratedRegex(@"\b(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:\[|new\b[^{;]*\{)", RegexOptions.CultureInvariant)]
+    private static partial Regex LocalCollectionAssignmentPattern();
+
+    [GeneratedRegex(@"\bin\s+(?<collection>[A-Za-z_][A-Za-z0-9_]*)\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex ForeachInCollectionPattern();
+
+    [GeneratedRegex(@"\G\s*\.\s*Add\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex DotAddCallPattern();
+
+    [GeneratedRegex(@"\b(?<count>\d+)\s+non-accessibility\b", RegexOptions.CultureInvariant)]
+    private static partial Regex NonAccessibilityCountPattern();
+
+    [GeneratedRegex(@"\b(?<count>\d+)-test\s+`Accessibility`\s+subset\b", RegexOptions.CultureInvariant)]
+    private static partial Regex AccessibilitySubsetBacktickCountPattern();
+
+    [GeneratedRegex(@"\bthe\s+(?<count>\d+)-test\s+Accessibility\s+subset\b", RegexOptions.CultureInvariant)]
+    private static partial Regex AccessibilitySubsetPlainCountPattern();
+
+    [GeneratedRegex(@"\ball\s+(?<count>\d+)\s+tests\b", RegexOptions.CultureInvariant)]
+    private static partial Regex AllTestsCountPattern();
+
+    [GeneratedRegex(@"\*\*(?<area>[A-Za-z]+)\*\*\s+\((?<count>\d+)\s+(?:tests|cases)\)", RegexOptions.CultureInvariant)]
+    private static partial Regex MarkdownAreaCountPattern();
+
+    [GeneratedRegex(@"Smoke/\s+#\s+(?<route>\d+)\s+route-root smoke tests and\s+(?<circuit>\d+)\s+circuit interaction test", RegexOptions.CultureInvariant)]
+    private static partial Regex SmokeTreeCommentPattern();
 }
