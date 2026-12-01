@@ -1280,7 +1280,8 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
             return RepositoryFailure(request, category, evidenceFailure);
         }
 
-        if (!IsAdmissionWellFormed(request.IdempotencyAdmission))
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)
+            || !IsAdmissionWellFormed(request.IdempotencyAdmission))
         {
             return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "forgejo_mutation_intent_malformed");
         }
@@ -1336,7 +1337,8 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
             return RepositoryBindingFailure(request, category, evidenceFailure);
         }
 
-        if (!IsAdmissionWellFormed(request.IdempotencyAdmission))
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)
+            || !IsAdmissionWellFormed(request.IdempotencyAdmission))
         {
             return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "forgejo_mutation_intent_malformed");
         }

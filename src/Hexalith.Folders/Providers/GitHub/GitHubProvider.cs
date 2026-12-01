@@ -819,7 +819,9 @@ public sealed partial class GitHubProvider : IGitProvider
         {
             return RepositoryFailure(request, ProviderFailureCategory.ReconciliationRequired, "target_evidence_stale");
         }
-        if (!IsAdmissionWellFormed(request.IdempotencyAdmission))
+
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)
+            || !IsAdmissionWellFormed(request.IdempotencyAdmission))
         {
             return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_mutation_intent_malformed");
         }
@@ -865,7 +867,9 @@ public sealed partial class GitHubProvider : IGitProvider
         {
             return RepositoryBindingFailure(request, ProviderFailureCategory.ReconciliationRequired, "target_evidence_stale");
         }
-        if (!IsAdmissionWellFormed(request.IdempotencyAdmission))
+
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)
+            || !IsAdmissionWellFormed(request.IdempotencyAdmission))
         {
             return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_mutation_intent_malformed");
         }

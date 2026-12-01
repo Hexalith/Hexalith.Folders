@@ -1416,6 +1416,184 @@ public sealed partial class GitHubProviderTests
     }
 
     [Fact]
+    public async Task CreationAndBindingAcceptOpaqueIdempotencyKeysAndRejectUnsafeKeys()
+    {
+        string[] validKeys = [new string('k', 256), new string('k', 512)];
+        foreach (string validKey in validKeys)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+
+            ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                CreationRequest() with { IdempotencyKey = validKey },
+                TestContext.Current.CancellationToken);
+            ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                BindingRequest() with { IdempotencyKey = validKey },
+                TestContext.Current.CancellationToken);
+
+            creationResult.IsSuccess.ShouldBeTrue(creationResult.ReasonCode);
+            bindingResult.IsSuccess.ShouldBeTrue(bindingResult.ReasonCode);
+            targetResolver.CreationCalls.ShouldBe(1);
+            targetResolver.BindingCalls.ShouldBe(1);
+            credentialResolver.Calls.ShouldBe(2);
+            apiClientFactory.Calls.ShouldBe(2);
+            apiClient.RepositoryCreationCalls.ShouldBe(1);
+            apiClient.RepositoryBindingCalls.ShouldBe(1);
+        }
+
+        string?[] unsafeKeys =
+        [
+            null,
+            string.Empty,
+            "   ",
+            "secret-key-sentinel\rkey",
+            "secret-key-sentinel\nkey",
+            "secret-key-sentinel\0key",
+            "secret-key-sentinel\tkey",
+            "https://unsafe.example/secret-key-sentinel",
+            new string('k', 513),
+            "secret-key-sentinel-e\u0301",
+        ];
+
+        foreach (string? unsafeKey in unsafeKeys)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+
+            ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                CreationRequest() with { IdempotencyKey = unsafeKey! },
+                TestContext.Current.CancellationToken);
+            ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                BindingRequest() with { IdempotencyKey = unsafeKey! },
+                TestContext.Current.CancellationToken);
+
+            creationResult.IsSuccess.ShouldBeFalse();
+            creationResult.EquivalentExisting.ShouldBeFalse();
+            creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            creationResult.ReasonCode.ShouldBe("github_mutation_intent_malformed");
+            creationResult.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            creationResult.SafeTargetFingerprint.ShouldBeNull();
+
+            bindingResult.IsSuccess.ShouldBeFalse();
+            bindingResult.EquivalentExisting.ShouldBeFalse();
+            bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            bindingResult.ReasonCode.ShouldBe("github_mutation_intent_malformed");
+            bindingResult.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            bindingResult.SafeTargetFingerprint.ShouldBeNull();
+
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.RepositoryCreationCalls.ShouldBe(0);
+            apiClient.RepositoryBindingCalls.ShouldBe(0);
+
+            string creationJson = JsonSerializer.Serialize(creationResult);
+            string bindingJson = JsonSerializer.Serialize(bindingResult);
+            creationJson.ShouldNotContain("secret-key-sentinel", Case.Insensitive);
+            creationJson.ShouldNotContain("://", Case.Sensitive);
+            creationJson.ShouldNotContain("token-sentinel", Case.Insensitive);
+            bindingJson.ShouldNotContain("secret-key-sentinel", Case.Insensitive);
+            bindingJson.ShouldNotContain("://", Case.Sensitive);
+            bindingJson.ShouldNotContain("token-sentinel", Case.Insensitive);
+            if (!string.IsNullOrWhiteSpace(unsafeKey))
+            {
+                creationJson.ShouldNotContain(unsafeKey, Case.Sensitive);
+                bindingJson.ShouldNotContain(unsafeKey, Case.Sensitive);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task CreationAndBindingReplayRejectUnsafeIdempotencyKeysEvenWithValidPriorEvidence()
+    {
+        ProviderIdempotencyAdmission[] validReplayAdmissions =
+        [
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "intent-repository-creation-a",
+                PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+                PriorOperationReference: PriorOperationReference,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "101"),
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                "intent-repository-creation-a",
+                PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+                PriorReconciliationReference: "reconciliation-prior-a",
+                PriorOperationReference: PriorOperationReference,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+        ];
+
+        string?[] unsafeKeys =
+        [
+            null,
+            string.Empty,
+            "   ",
+            "secret-key-sentinel\r\nkey",
+            "https://unsafe.example/secret-key-sentinel",
+            new string('k', 513),
+        ];
+
+        foreach (ProviderIdempotencyAdmission admission in validReplayAdmissions)
+        {
+            foreach (string? unsafeKey in unsafeKeys)
+            {
+                RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+                RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+                RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+                RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+                GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+
+                ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                    CreationRequest() with { IdempotencyKey = unsafeKey!, IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+                ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                    BindingRequest() with { IdempotencyKey = unsafeKey!, IdempotencyAdmission = admission },
+                    TestContext.Current.CancellationToken);
+
+                creationResult.IsSuccess.ShouldBeFalse();
+                creationResult.EquivalentExisting.ShouldBeFalse();
+                creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                creationResult.ReasonCode.ShouldBe("github_mutation_intent_malformed");
+                creationResult.PriorOperationReference.ShouldBeNull();
+                creationResult.PriorSafeOutcomeFingerprint.ShouldBeNull();
+                creationResult.PriorReconciliationReference.ShouldBeNull();
+
+                bindingResult.IsSuccess.ShouldBeFalse();
+                bindingResult.EquivalentExisting.ShouldBeFalse();
+                bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+                bindingResult.ReasonCode.ShouldBe("github_mutation_intent_malformed");
+                bindingResult.PriorOperationReference.ShouldBeNull();
+                bindingResult.PriorSafeOutcomeFingerprint.ShouldBeNull();
+                bindingResult.PriorReconciliationReference.ShouldBeNull();
+
+                targetResolver.CreationCalls.ShouldBe(0);
+                targetResolver.BindingCalls.ShouldBe(0);
+                credentialResolver.Calls.ShouldBe(0);
+                apiClientFactory.Calls.ShouldBe(0);
+                apiClient.RepositoryCreationCalls.ShouldBe(0);
+                apiClient.RepositoryBindingCalls.ShouldBe(0);
+
+                string creationJson = JsonSerializer.Serialize(creationResult);
+                string bindingJson = JsonSerializer.Serialize(bindingResult);
+                creationJson.ShouldNotContain("secret-key-sentinel", Case.Insensitive);
+                creationJson.ShouldNotContain("://", Case.Sensitive);
+                creationJson.ShouldNotContain("token-sentinel", Case.Insensitive);
+                bindingJson.ShouldNotContain("secret-key-sentinel", Case.Insensitive);
+                bindingJson.ShouldNotContain("://", Case.Sensitive);
+                bindingJson.ShouldNotContain("token-sentinel", Case.Insensitive);
+            }
+        }
+    }
+
+    [Fact]
     public async Task DeniesReservedTenantBeforeAnyTargetCredentialOrProviderAccess()
     {
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
