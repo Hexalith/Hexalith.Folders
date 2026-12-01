@@ -530,7 +530,8 @@ archived: 2026-09-18
 origin: migrated from legacy ledger ("Deferred from: code review of 1-14-wire-contract-spine-drift-and-generated-client-ci-gates (2026-05-17)"), 2026-08-24
 location: .github/workflows/contract-spine.yml
 reason: Workflow lacks `concurrency:`, `timeout-minutes:`, and `workflow_dispatch:` [`.github/workflows/contract-spine.yml`]. Hygiene items not required by AC8; revisit when a shared workflow pattern emerges with Stories 1.15/1.16.
-status: open
+status: done 2026-12-01
+resolution: Added `workflow_dispatch:`, PR-scoped `concurrency` (`group: contract-spine-${{ github.ref }}`, `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`), job-level `timeout-minutes: 60`, and step-level `timeout-minutes: 15` on `Run contract spine gates` in `.github/workflows/contract-spine.yml`, pinned in `ContractSpineCiGateTests`. Implementation: 89372fa6a7aa50e357f48192d13f0af8a8489c24; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
 
 ### DW-77: `fetch-depth: 1` (shallow checkout) [`.github/workflows/contract-spine.yml:23`]. No current gate uses git history; future drift gates that diff tags must override.
 
@@ -1527,7 +1528,8 @@ status: open
 origin: migrated from legacy ledger ("Deferred from: code review of 1-15-wire-safety-invariant-ci-gates round 3 (2026-05-18)"), 2026-08-24
 location: tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.cs
 reason: File-locking races on Windows runners under parallel xUnit [`tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.cs` `ScanText` via `File.ReadAllText`] — rare on current runner topology.
-status: open
+status: done 2026-12-01
+resolution: Updated `SafetyInvariantGateTests.ReadRequiredFile` to open files with `FileShare.ReadWrite | FileShare.Delete` and bounded chunked streaming capped at `MaxInputBytes`, routed `SafetyInvariantGateTests.RunnerTests` through `ReadRequiredFile` and `ParseSafetyJson`, and added concurrent-handle and UTF-8 BOM size-boundary tests. Implementation: 8d565f6664d369d6238ba2c9e67793473b493d09; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
 
 ### DW-237: Case-collision normalization across OS in `EnumerateSourceFiles`
 
@@ -2922,6 +2924,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `spec-12-1-current-pin-durable-repository-acceptance.md`
   summary: Configure and test the separately merged Story 6.1 signed owner-read route through the production Folders host.
   evidence: Review BH2/BH6/VG1 found no AppHost `BoundOwnerQuery:AllowedQueries` configuration and no signed production `/query` test. Direct handler and EventStore binding tests pass, but the external owner-read feature remains unproven end to end; Story 12.1 durability acceptance does not use this route.
+  status: done 2026-12-01
+  resolution: Added `FoldersAspireModule.WithFoldersBoundOwnerQueryAllowlist` wiring `Authentication__BoundOwnerQuery__AllowedQueries__projects` in AppHost (verified under Run and Publish in `FoldersBoundOwnerQueryCompositionTests`), added signed production `/query` HTTP tests exercising real `FolderOwnerReadQueryHandler` in `FolderOwnerReadProductionRouteTests`, and fixed pass-2 staleness handling to return `Unavailable`. Implementation: b76e1924ac1299fc0a33e240977e4625d57c474b; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
 
 - source_spec: `spec-12-1-current-pin-durable-repository-acceptance.md`
   summary: Validate malformed delegated owner query shape before deriving a stale or unavailable outcome.
@@ -3071,6 +3075,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
   summary: Unverified (medium if real). Readiness mapping turns a provider rate limit into `ProviderUnavailable` for branch-ref-policy configuration and repository-backed creation, but into `ProviderRateLimited` for repository binding, commit and workspace preparation.
   evidence: Identical at baseline 591194c7. `BranchRefPolicyConfigurationService.cs:182` and `RepositoryBackedFolderCreationService.cs:189` fold `ProviderFailureCategory.ProviderRateLimited` into the unavailable arm. `RepositoryBindingService.cs:474/490`, `WorkspaceCommitService.cs:206` and `WorkspacePreparationService.cs:248` map it to `FolderResultCode.ProviderRateLimited`. To settle it, check whether the parity oracle or the canonical error catalog expects `provider_rate_limited` (retry-after guidance) on the first two operations.
+  status: done 2026-12-01
+  resolution: Mapped `ProviderFailureCategory.ProviderRateLimited` to `FolderResultCode.ProviderRateLimited` in `BranchRefPolicyConfigurationService` and `RepositoryBackedFolderCreationService`, aligning all five readiness-gated services and OpenAPI v2 `429` (`provider_rate_limited`) semantics, with full readiness failure matrix tests. Implementation: 22866cecd561cfb8fe6fb98d61ea30986c2346a8; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
   summary: The PD10 v2 hash manifest has 11 more stale digests after 11.5, and the three extracted helper files are outside its hash-bound coverage.
@@ -3087,6 +3093,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
   summary: Unverified (medium if real). Both providers now share identical guards, but they apply different guards to the same contract fields, so equal inputs can pass one provider and fail the other.
   evidence: Pre-existing and preserved byte-for-byte by 11.5, as its spec requires. GitHub checks operation `IdempotencyKey` with `ProviderAdapterGuards.IsSafeOpaqueValue` (≤512 chars, broad charset; `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.Operations.cs:975,1026`), while Forgejo uses `IsSafeOperationReference` (≤128 chars, `[A-Za-z0-9-_.:]`; `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.Operations.cs:764,828`). Within Forgejo, the repository admission checks `PriorOperationReference`/`PriorReconciliationReference` with `IsSafeOpaqueValue` (`src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:914,929`), while its operations partial and both GitHub partials use `IsSafeOperationReference`. No production code builds `ProviderFileMutationRequest`/`ProviderCommitRequest` today (only `src/Hexalith.Folders.Testing`), so this is unreachable until the data plane is wired (Epic 12). To settle it, check whether the key handed to providers is the domain `IdempotencyKey` (`FolderCommandValidator.IsSafeEvidenceIdentifier`, up to 256 chars). If so, keys of 129–256 chars pass GitHub and fail Forgejo with `forgejo_change_set_malformed` (and `forgejo_commit_intent_malformed` on commit). Owner: provider correctness, not a helper-consolidation story.
+  status: done 2026-12-01
+  resolution: Aligned `ForgejoProvider.Operations` to validate operation `IdempotencyKey` via `ProviderAdapterGuards.IsSafeOpaqueValue` (matching `GitHubProvider` and admitting 129–256 char domain keys) and aligned `ForgejoProvider` repository replay `PriorOperationReference`/`PriorReconciliationReference` to `ProviderAdapterGuards.IsSafeOperationReference` (matching `GitHubProvider` and operation-level guards), with cross-provider boundary tests. Implementation: 20089b613d62a0b2416f4e065b7ab3d0ea5dd6f0; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
 
 ## Deferred from: code review of spec-11-5-consolidate-domain-and-provider-helper-duplication.md (2026-10-23, chunk 3 tests)
 
@@ -3200,6 +3208,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: A redelivered `MutateFiles` batch whose items all replay is rejected as AppendConflict, unlike single-item replay (unverified medium).
   evidence: `FolderDomainProcessor.ContentBatch.cs:69-74,111-112` at `d6fda13a`. Replayed items return no adapter changes, so `WorkspaceContentBatch.Complete()` throws `ContentConflictException`. This matters only if EventStore re-dispatches an already-appended command id to the processor. Confirm against the Story 12.6 admission and redelivery semantics.
+  status: done 2026-12-01
+  resolution: Updated `FolderDomainProcessor.ProcessContentBatchAsync` to recognize verified `IsNoOp` idempotent item replays, return a clean empty-event `PayloadDomainResult` when all batch items replay without invoking `contentBatch.Complete()`, enforce 1:1 fresh-item parity on mixed batches, and guard `Enum.IsDefined` on rejection parsing, with regression tests covering all-replay, mixed (both orders), `change`/`remove`, and conflict paths. Implementation: a47038bf5b727420788896b18bd46d2fe0e31cb6; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: An erasure grant on an uncreated folder aggregate could append a `WorkspaceContentErasureAuthorized` event with a null organization id, which would break `OperationalStatusFold` (unverified medium).
   evidence: `FolderDomainProcessor.cs:1317-1339` at `d6fda13a` has no `IsCreated` guard and passes `state.OrganizationId!`. At head 0 with no task and no reference, every other guard passes. Check whether layered authorization admits `manage_folder_access` for a nonexistent folder on a gateway-direct submit.
@@ -3244,6 +3254,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
   summary: The "Run contract spine gates" step in `.github/workflows/contract-spine.yml:43` has no `timeout-minutes`, and the job has no job-level timeout, so a hung gate script runs to the 360-minute default.
   evidence: The step dates from `1efdb19c` (2026-05-17) and predates Story 5.12; every later gate step sets `timeout-minutes: 15`. The workflow is PD10 SHA-bound, so add the one-line timeout with the 12.2/1.17 reseal.
+  status: done 2026-12-01
+  resolution: Resolved alongside DW-76 in 89372fa6a7aa50e357f48192d13f0af8a8489c24 (added job-level `timeout-minutes: 60` and step-level `timeout-minutes: 15` on `Run contract spine gates`, pinned in `ContractSpineCiGateTests`).
 
 - source_spec: `spec-five-deferred-governance-prerequisites.md`
   summary: Align the consumer docs gate's pattern manifest boolean check with YAML 1.2.
@@ -3467,8 +3479,26 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01.md`
   summary: Emit OTel trace tags on `FolderCreateTenantGate.Map` for `TenantAccessOutcome.Allowed` invariant violations and unknown enum outcomes (and unknown `FolderAppendOutcome` values).
   evidence: `FolderCreateTenantGate.Map` (`src/Hexalith.Folders/Aggregates/Folder/FolderCreateTenantGate.cs:142-156`) has the same fail-closed `Allowed` and `_` arms as `FolderAccessTenantGate` and `FolderArchiveTenantGate` but remains untagged; pre-existing outside DW-275's archive-gate scope.
+  status: done 2026-12-01
+  resolution: Emitted OTel `Activity.Current?.SetTag` tags (`AllowedInvariantViolationTag`, `UnknownOutcomeTag`, `UnknownAppendOutcomeTag`, and `UnknownAclOutcomeTag`) in `FolderCreateTenantGate`, with isolated `ActivityListener` unit tests in `FolderCreationTenantEvidenceGateTests`. Implementation: e6927fef764988d4272b39650c795d61947b5353; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01.md`
   summary: Refresh `_bmad-output/gates/baseline-ci/latest.json` from a clean full baseline-CI run and wire `run-baseline-ci-gates.ps1 -VerifyReportFreshness` into release-sealing / `Hexalith.CiCd`-owned CI workflows.
   evidence: `_bmad-output/gates/baseline-ci/latest.json` remains an unbound legacy `passed` report (now automatically invalidated as `stale` / `missing-source-state` by `-VerifyReportFreshness`), and `.github/workflows/ci.yml` is owned by `Hexalith.CiCd` and does not yet invoke `-VerifyReportFreshness`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-2.md`
+  summary: Wire `Authentication__BoundOwnerQuery__AllowedQueries__projects` and the companion `Authentication:BoundStreamRead:PublicKeys:projects` secret binding into production EventStore deployment manifests (`deploy/dapr/production/sidecar-config-bindings.yaml`, `docs/operations/container-images-and-dapr-app-ids.md`, and `ContainerImageConformanceTests`) when Projects bound-owner queries are activated in production.
+  evidence: L2922 wired the AppHost allowlist (`FoldersAspireModule.WithFoldersBoundOwnerQueryAllowlist`), while production EventStore deployment manifests still lack both the allowlist env var and the required `projects` public-key secret binding (`QueriesController.SubmitBoundOwnerAuthorityAsync:137-147`).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-2.md`
+  summary: Handle unexpected item-level `IsNoOp` replays across subsequent items in `FolderDomainProcessor.ProcessDecoratedContentBatchAsync` if content-store ingress evidence is absent for an already-appended folder stream mutation.
+  evidence: Pre-existing outside L3200's `ProcessContentBatchAsync` fix: `FolderDomainProcessor.ContentBatch.cs:245-248` returns immediately on the first non-`IsSuccess` item without checking subsequent batch items if `ValidateIngress` ever passes for an already-appended item.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-2.md`
+  summary: Validate `request.IdempotencyKey` with `ProviderAdapterGuards.IsSafeOpaqueValue` in both `GitHubProvider` and `ForgejoProvider` repository creation and binding `ValidateBoundary` methods.
+  evidence: Pre-existing in both `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:790-879` and `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:1240-1350`, outside L3087's GitHub-vs-Forgejo guard asymmetry scope.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-2.md`
+  summary: Emit OTel trace tags for unknown `FolderAppendOutcome` in `FolderArchiveTenantGate` (`line 148`) and for `TenantAccessOutcome.Allowed` invariant violations and unknown outcomes in `OrganizationProviderBindingTenantGate` (`lines 97,107`).
+  evidence: Pre-existing untagged fallback arms in sibling tenant gates outside L3467's `FolderCreateTenantGate` scope.
 
