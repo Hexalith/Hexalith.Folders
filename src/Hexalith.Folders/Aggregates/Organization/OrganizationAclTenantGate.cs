@@ -52,18 +52,6 @@ public sealed class OrganizationAclTenantGate(IOrganizationAclRepository reposit
             return OrganizationAclResult.Rejected(authoritativeCommand, validation.Code, validation.FailingOperation);
         }
 
-        // Fast-path optimistic idempotency check. Atomicity is enforced by AppendIfFingerprintAbsent below.
-        if (repository.TryGetIdempotencyFingerprint(
-            authoritativeCommand.ManagedTenantId,
-            authoritativeCommand.OrganizationId,
-            authoritativeCommand.IdempotencyKey,
-            out string? priorFingerprint))
-        {
-            return string.Equals(priorFingerprint, validation.IdempotencyFingerprint, StringComparison.Ordinal)
-                ? OrganizationAclResult.Rejected(authoritativeCommand, OrganizationAclResultCode.AlreadyApplied)
-                : OrganizationAclResult.Rejected(authoritativeCommand, OrganizationAclResultCode.IdempotencyConflict);
-        }
-
         OrganizationStreamName streamName = repository.CreateStreamName(authoritativeCommand.ManagedTenantId, authoritativeCommand.OrganizationId);
         OrganizationState state = repository.Load(streamName);
         OrganizationAclResult result = OrganizationAggregate.Handle(state, authoritativeCommand);

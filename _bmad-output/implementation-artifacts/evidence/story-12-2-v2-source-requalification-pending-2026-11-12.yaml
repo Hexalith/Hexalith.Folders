@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 9afc988e0f869f4e5fc196860634cc728260feb2c7a3b20beb1314ad2f0686de
+candidate_set_sha256: 62bf43729205a699f12b12468c5300e22fb8aba3c315e9fba699ab6d67be8649
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -2502,8 +2502,8 @@ artifacts:
     sha256: 09fb3f3ff89d0705598447e219d6d19e3fafa807a38f7e1adbed5e02e358fdb6
   - path: "src/Hexalith.Folders/Aggregates/Organization/OrganizationAclTenantGate.cs"
     kind: file
-    bytes: 5086
-    sha256: 71e8dbdb80b4f7341642df4d57ac086f3e3c859dfb5a3c07e72225b7272328af
+    bytes: 4368
+    sha256: d166dea63f11d2b2d13dc5a8e2da75b304382c3992b78ffbd927aef06a9ea3c8
   - path: "src/Hexalith.Folders/Aggregates/Organization/OrganizationAggregate.cs"
     kind: file
     bytes: 6797
@@ -6234,8 +6234,8 @@ artifacts:
     sha256: 59abaac363aff6003391bd7ec30bac696c69034d6ab9c4c4ba800edaa9d3a654
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclTenantEvidenceGateTests.cs"
     kind: file
-    bytes: 6826
-    sha256: add4f5fd26eb4639296220ee6e005e6c1a5d8dc9680237e4b237fc866c3e4d83
+    bytes: 10740
+    sha256: 04b50b2399ba80aef2776d8251d11d00e49a64eb5507167a29cdd638bbb16862
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationProviderBindingAggregateTests.cs"
     kind: file
     bytes: 7366
@@ -6258,8 +6258,8 @@ artifacts:
     sha256: 86928a04a143a1f95b4b2dc08ace5cc7b611a3ff44e6be2903a4b55bba7fefdd
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/RecordingOrganizationAclRepository.cs"
     kind: file
-    bytes: 3116
-    sha256: d3d5e1f3f100470c73240710f177ff2598599ce3614e6b315651f3347716f598
+    bytes: 3343
+    sha256: 4bbb78a6d446a5fca11fcfa2def678eece0fdf5ad8e7492ee443a2901be04bd2
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/RecordingOrganizationProviderBindingRepository.cs"
     kind: file
     bytes: 3036

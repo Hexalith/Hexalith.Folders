@@ -31,6 +31,7 @@ public sealed class OrganizationAclTenantEvidenceGateTests
             Evidence(outcome));
 
         result.Code.ShouldBe(expectedCode);
+        repository.IdempotencyLookups.ShouldBe(0);
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
@@ -76,6 +77,9 @@ public sealed class OrganizationAclTenantEvidenceGateTests
 
         result.Code.ShouldBe(OrganizationAclResultCode.Accepted);
         repository.LastStreamName.ShouldBe("tenant-a:organizations:organization-a");
+        repository.IdempotencyLookups.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(1);
+        repository.EventsAppended.ShouldBe(2);
     }
 
     [Fact]
@@ -89,6 +93,7 @@ public sealed class OrganizationAclTenantEvidenceGateTests
             Evidence(TenantAccessOutcome.Allowed, tenantId: "tenant-a"));
 
         result.Code.ShouldBe(OrganizationAclResultCode.TenantMismatch);
+        repository.IdempotencyLookups.ShouldBe(0);
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
@@ -107,13 +112,14 @@ public sealed class OrganizationAclTenantEvidenceGateTests
             Evidence(TenantAccessOutcome.Allowed));
 
         result.Code.ShouldBe(OrganizationAclResultCode.ReplayConflict);
+        repository.IdempotencyLookups.ShouldBe(0);
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
     [Fact]
-    public void IdempotencyConflictShouldRejectBeforeStreamConstruction()
+    public void IdempotencyConflictShouldRejectAtAppendWithoutPreAppendLookup()
     {
         RecordingOrganizationAclRepository repository = new();
         OrganizationAclTenantGate gate = new(repository);
@@ -126,8 +132,85 @@ public sealed class OrganizationAclTenantEvidenceGateTests
             Evidence(TenantAccessOutcome.Allowed));
 
         result.Code.ShouldBe(OrganizationAclResultCode.IdempotencyConflict);
-        repository.StreamNamesConstructed.ShouldBe(0);
-        repository.StreamsLoaded.ShouldBe(0);
+        result.Events.ShouldBeEmpty();
+        repository.IdempotencyLookups.ShouldBe(0);
+        repository.StreamNamesConstructed.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(1);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public void IdempotencyReplayShouldRejectAtAppendWithoutPreAppendLookup()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        GrantOrganizationAclPrincipal original = AclCommandFactory.Grant(idempotencyKey: "idem-a", principalId: "principal-a");
+        string fingerprint = OrganizationAclCommandValidator.Validate(original).IdempotencyFingerprint;
+        repository.RecordIdempotency("tenant-a", "organization-a", "idem-a", fingerprint);
+
+        OrganizationAclResult result = gate.Handle(
+            original,
+            Evidence(TenantAccessOutcome.Allowed));
+
+        result.Code.ShouldBe(OrganizationAclResultCode.AlreadyApplied);
+        result.Events.ShouldBeEmpty();
+        repository.IdempotencyLookups.ShouldBe(0);
+        repository.StreamNamesConstructed.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(1);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ReplayAndConflictAfterAcceptedGrantShouldNotCallPreAppendLookupOrAppendEvents()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        GrantOrganizationAclPrincipal original = AclCommandFactory.Grant(idempotencyKey: "idem-a", principalId: "principal-a");
+
+        OrganizationAclResult accepted = gate.Handle(original, Evidence(TenantAccessOutcome.Allowed));
+        accepted.Code.ShouldBe(OrganizationAclResultCode.Accepted);
+        int eventsAfterAccepted = repository.EventsAppended;
+        eventsAfterAccepted.ShouldBeGreaterThan(0);
+
+        OrganizationAclResult replay = gate.Handle(original, Evidence(TenantAccessOutcome.Allowed));
+        OrganizationAclResult conflict = gate.Handle(
+            AclCommandFactory.Grant(idempotencyKey: "idem-a", principalId: "principal-b"),
+            Evidence(TenantAccessOutcome.Allowed));
+
+        replay.Code.ShouldBe(OrganizationAclResultCode.AlreadyApplied);
+        replay.Events.ShouldBeEmpty();
+        conflict.Code.ShouldBe(OrganizationAclResultCode.IdempotencyConflict);
+        conflict.Events.ShouldBeEmpty();
+        repository.IdempotencyLookups.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(1);
+        repository.EventsAppended.ShouldBe(eventsAfterAccepted);
+    }
+
+    [Theory]
+    [InlineData(OrganizationAclAppendOutcome.FingerprintMatched, OrganizationAclResultCode.AlreadyApplied)]
+    [InlineData(OrganizationAclAppendOutcome.FingerprintConflict, OrganizationAclResultCode.IdempotencyConflict)]
+    public void AppendRaceOutcomesShouldReturnStableIdempotencyResults(
+        OrganizationAclAppendOutcome appendOutcome,
+        OrganizationAclResultCode expectedCode)
+    {
+        RecordingOrganizationAclRepository repository = new()
+        {
+            ForcedAppendOutcome = appendOutcome,
+        };
+        OrganizationAclTenantGate gate = new(repository);
+
+        OrganizationAclResult result = gate.Handle(
+            AclCommandFactory.Grant(),
+            Evidence(TenantAccessOutcome.Allowed));
+
+        result.Code.ShouldBe(expectedCode);
+        result.Events.ShouldBeEmpty();
+        repository.IdempotencyLookups.ShouldBe(0);
+        repository.StreamNamesConstructed.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(1);
         repository.EventsAppended.ShouldBe(0);
     }
 

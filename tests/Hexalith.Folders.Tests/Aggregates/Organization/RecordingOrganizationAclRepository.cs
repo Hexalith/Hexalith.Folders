@@ -23,6 +23,8 @@ internal sealed class RecordingOrganizationAclRepository : IOrganizationAclRepos
 
     public string? LastStreamName { get; private set; }
 
+    public OrganizationAclAppendOutcome? ForcedAppendOutcome { get; set; }
+
     public OrganizationState Load(OrganizationStreamName streamName)
     {
         StreamsLoaded++;
@@ -45,6 +47,12 @@ internal sealed class RecordingOrganizationAclRepository : IOrganizationAclRepos
         IReadOnlyList<IOrganizationAclEvent> events)
     {
         AppendsAttempted++;
+        if (ForcedAppendOutcome is { } forced)
+        {
+            LastStreamName = streamName.Value;
+            return forced;
+        }
+
         string ledgerKey = LedgerKey(streamName, idempotencyKey);
         if (_idempotencyFingerprints.TryGetValue(ledgerKey, out string? priorFingerprint))
         {
@@ -67,14 +75,15 @@ internal sealed class RecordingOrganizationAclRepository : IOrganizationAclRepos
         out string? fingerprint)
     {
         IdempotencyLookups++;
-        return _idempotencyFingerprints.TryGetValue(LedgerKey(managedTenantId, organizationId, idempotencyKey), out fingerprint);
+        OrganizationStreamName streamName = OrganizationStreamName.Create(managedTenantId, organizationId);
+        return _idempotencyFingerprints.TryGetValue(LedgerKey(streamName, idempotencyKey), out fingerprint);
     }
 
     public void RecordIdempotency(string managedTenantId, string organizationId, string idempotencyKey, string fingerprint)
-        => _idempotencyFingerprints[LedgerKey(managedTenantId, organizationId, idempotencyKey)] = fingerprint;
-
-    private static string LedgerKey(string managedTenantId, string organizationId, string idempotencyKey)
-        => $"{managedTenantId}|{organizationId}|{idempotencyKey}";
+    {
+        OrganizationStreamName streamName = OrganizationStreamName.Create(managedTenantId, organizationId);
+        _idempotencyFingerprints[LedgerKey(streamName, idempotencyKey)] = fingerprint;
+    }
 
     private static string LedgerKey(OrganizationStreamName streamName, string idempotencyKey)
         => $"{streamName.Value}|{idempotencyKey}";
