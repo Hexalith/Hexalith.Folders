@@ -27,8 +27,7 @@ using Xunit;
 /// </para>
 /// </summary>
 [Collection(PlaywrightCollection.Name)]
-public sealed class ConsoleKeyboardFocusGateTests
-    : IClassFixture<AccessibilityConsoleHostFixture>, IClassFixture<InteractiveConsoleHostFixture>
+public sealed class ConsoleKeyboardFocusGateTests : IClassFixture<AccessibilityConsoleHostFixture>
 {
     // Generous upper bound on Tab presses: the shell chrome exposes only a handful of focusable controls before
     // the console content, so this comfortably traverses into and through the page content on every journey entry.
@@ -51,16 +50,13 @@ public sealed class ConsoleKeyboardFocusGateTests
 
     private readonly PlaywrightFixture _playwright;
     private readonly AccessibilityConsoleHostFixture _host;
-    private readonly InteractiveConsoleHostFixture _interactiveHost;
 
     public ConsoleKeyboardFocusGateTests(
         PlaywrightFixture playwright,
-        AccessibilityConsoleHostFixture host,
-        InteractiveConsoleHostFixture interactiveHost)
+        AccessibilityConsoleHostFixture host)
     {
         _playwright = playwright;
         _host = host;
-        _interactiveHost = interactiveHost;
     }
 
     [Theory]
@@ -82,15 +78,15 @@ public sealed class ConsoleKeyboardFocusGateTests
         string populatedTestId)
     {
         bool isFolderDiscovery = routeKey == "folders";
-        Uri baseAddress = isFolderDiscovery ? _interactiveHost.BaseAddress : _host.BaseAddress;
-        IBrowserContext context = await _playwright.CreateAuthenticatedContextAsync(baseAddress);
+        IBrowserContext context = await _playwright.CreateAuthenticatedContextAsync(_host.BaseAddress);
         await using var cleanup = context.ConfigureAwait(false);
         IPage page = await context.NewPageAsync();
 
-        string target = new Uri(baseAddress, ResolveRoute(routeKey)).ToString();
-        IResponse? response = isFolderDiscovery
-            ? await BlazorCircuit.GotoAndWaitForFirstRenderAsync(page, target, TestContext.Current.CancellationToken)
-            : await page.GotoAsync(target);
+        string target = new Uri(_host.BaseAddress, ResolveRoute(routeKey)).ToString();
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            target,
+            TestContext.Current.CancellationToken);
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
 

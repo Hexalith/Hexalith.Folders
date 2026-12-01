@@ -942,19 +942,22 @@ public sealed partial class ConsumerDocsConformanceTests
             """;
         Should.Throw<ShouldAssertException>(() => CountTestsInSource(unresolvedTheory, "BrokenTheoryTests.cs"));
 
-        // E2E doc lockstep guard rejects the exact 40-vs-41 non-accessibility drift, count mismatches, and disagreeing duplicate areas.
+        // E2E doc lockstep guard rejects off-by-one non-accessibility drift, count mismatches, and disagreeing duplicate areas.
         Dictionary<string, int> counts = DeriveUiE2eTestCounts();
+        int total = counts.Values.Sum();
+        int nonAccessibility = total - counts["Accessibility"];
+        int smoke = counts["Smoke"];
         string e2eDoc = ReadText(E2eCiGatesDocPath);
         string testsReadme = ReadText(TestsReadmePath);
         string uiE2eReadme = ReadText(UiE2eReadmePath);
 
-        string driftedNonAccessibility = e2eDoc.Replace("41 non-accessibility", "40 non-accessibility", StringComparison.Ordinal);
+        string driftedNonAccessibility = e2eDoc.Replace($"{nonAccessibility} non-accessibility", $"{nonAccessibility - 1} non-accessibility", StringComparison.Ordinal);
         Should.Throw<ShouldAssertException>(() => AssertE2eCountsInDocs(driftedNonAccessibility, testsReadme, uiE2eReadme, counts));
 
-        string driftedTestsReadme = testsReadme.Replace("It runs 64 tests", "It runs 63 tests", StringComparison.Ordinal);
+        string driftedTestsReadme = testsReadme.Replace($"It runs {total} tests", $"It runs {total - 1} tests", StringComparison.Ordinal);
         Should.Throw<ShouldAssertException>(() => AssertE2eCountsInDocs(e2eDoc, driftedTestsReadme, uiE2eReadme, counts));
 
-        string driftedUiE2eReadme = uiE2eReadme.Replace("**Smoke** (9 tests)", "**Smoke** (8 tests)", StringComparison.Ordinal);
+        string driftedUiE2eReadme = uiE2eReadme.Replace($"**Smoke** ({smoke} tests)", $"**Smoke** ({smoke - 1} tests)", StringComparison.Ordinal);
         Should.Throw<ShouldAssertException>(() => AssertE2eCountsInDocs(e2eDoc, testsReadme, driftedUiE2eReadme, counts));
 
         // Duplicate area occurrence where the first is stale and the second matches must still fail (never silently overwritten).
@@ -2602,6 +2605,7 @@ public sealed partial class ConsumerDocsConformanceTests
         Match smokeTreeMatch = SmokeTreeCommentPattern().Match(doc);
         smokeTreeMatch.Success.ShouldBeTrue($"{UiE2eReadmePath} project layout must document the Smoke/ breakdown.");
         int smokeBreakdownSum = int.Parse(smokeTreeMatch.Groups["route"].Value, CultureInfo.InvariantCulture)
+            + int.Parse(smokeTreeMatch.Groups["assets"].Value, CultureInfo.InvariantCulture)
             + int.Parse(smokeTreeMatch.Groups["circuit"].Value, CultureInfo.InvariantCulture);
         smokeBreakdownSum.ShouldBe(smoke, $"{UiE2eReadmePath} Smoke/ layout breakdown must sum to {smoke}.");
     }
@@ -2783,6 +2787,6 @@ public sealed partial class ConsumerDocsConformanceTests
     [GeneratedRegex(@"\*\*(?<area>[A-Za-z]+)\*\*\s+\((?<count>\d+)\s+(?:tests|cases)\)", RegexOptions.CultureInvariant)]
     private static partial Regex MarkdownAreaCountPattern();
 
-    [GeneratedRegex(@"Smoke/\s+#\s+(?<route>\d+)\s+route-root smoke tests and\s+(?<circuit>\d+)\s+circuit interaction test", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"Smoke/\s+#\s+(?<route>\d+)\s+route-root smoke tests,\s+(?<assets>\d+)\s+static-asset/circuit tests,\s+and\s+(?<circuit>\d+)\s+circuit interaction test", RegexOptions.CultureInvariant)]
     private static partial Regex SmokeTreeCommentPattern();
 }

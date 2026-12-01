@@ -19,7 +19,7 @@ public static class BlazorCircuit
     /// <summary>
     /// Navigates to <paramref name="url"/> and returns once the browser has acknowledged the circuit's first render.
     /// </summary>
-    /// <param name="page">The page to navigate. It must be served by an <see cref="InteractiveConsoleHostFixture"/>.</param>
+    /// <param name="page">The page to navigate. It must be served by a console host fixture with static web assets enabled.</param>
     /// <param name="url">The absolute URL to open.</param>
     /// <param name="cancellationToken">The test cancellation token.</param>
     /// <returns>The navigation response.</returns>

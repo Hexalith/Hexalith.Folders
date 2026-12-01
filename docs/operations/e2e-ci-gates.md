@@ -1,7 +1,7 @@
 # End-to-End (UI E2E) CI Gates
 
 Story 8.5 (AC5, Option A) closes the genuine environmental gap left after Story 8.4: the `accessibility-gates`
-job provisions Playwright Chromium only for the 23-test `Accessibility` subset, leaving the 41 non-accessibility
+job provisions Playwright Chromium only for the 23-test `Accessibility` subset, leaving the 43 non-accessibility
 UI E2E tests (Responsive, Smoke, StateLabels) un-run in any CI lane — so a literal full-solution
 `dotnet test Hexalith.Folders.slnx` would still environment-fail on UI.E2E. The stable required status-check name
 is `e2e-gates`; branch protection is configured outside this repository, but this job name is intentionally
@@ -21,20 +21,24 @@ jobs that provision a browser.
 
 ## What the gate verifies
 
-The gate runs the **full** `Hexalith.Folders.UI.E2E.Tests` lane — all 64 tests across the four namespaces — so
+The gate runs the **full** `Hexalith.Folders.UI.E2E.Tests` lane — all 66 tests across the four namespaces — so
 the full UI E2E surface is proven green in CI rather than assumed:
 
 1. **Accessibility** (23 tests) — the axe-core / WCAG 2.2 AA scan, keyboard / visible-focus, and zoom / reflow
    assertions (also covered by the focused `accessibility-gates` job; re-run here so the full lane is a single
    honest green).
 2. **Responsive** (28 cases) — viewport / responsive-layout smoke over the read-only console routes.
-3. **Smoke** (9 tests) — route smoke tests asserting the console, folder, provider, audit, and incident routes
-   load and render their page roots against the hermetic backend-less host, plus one test that opens a folder
-   through a live Blazor Server circuit.
+3. **Smoke** (11 tests) — 8 route smoke tests asserting the console, folder, provider, audit, and incident routes
+   load and render their page roots against the hermetic backend-less host, 2 static-web-assets/circuit regression
+   tests proving every host fixture serves non-empty stylesheets and `_framework/blazor.web.js` and initializes
+   `window.Blazor`, plus 1 test that opens a folder through a live Blazor Server circuit.
 4. **StateLabels** (4 tests) — operator disposition-label gallery rendering.
 
-Each test drives a real Playwright Chromium browser against an in-process console host bound to localhost; there
-is no external network, provider, secret, or Dapr dependency.
+Each test drives a real Playwright Chromium browser against an in-process console host bound to localhost with
+`UseStaticWebAssets()` enabled in the `Test` environment, so every test renders real Fluent UI V5 and FrontComposer
+Shell stylesheets, loads `_framework/blazor.web.js`, and runs against a live Blazor Server circuit (with SignalR
+falling back to long polling when headless Chromium blocks loopback WebSockets with
+`ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`); there is no external network, provider, secret, or Dapr dependency.
 
 ## Honest-green baseline scope
 

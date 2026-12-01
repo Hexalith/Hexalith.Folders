@@ -11,8 +11,8 @@ using Xunit;
 
 /// <summary>
 /// Drives a server-handled interaction on the folder discovery page after the Blazor Server circuit has connected.
-/// The other smoke tests check prerendered markup; this one proves the circuit receives the input and the click and
-/// performs the server-side navigation to the folder detail route.
+/// Proves the live circuit receives the input and the click and performs the server-side navigation to the folder
+/// detail route.
 /// </summary>
 [Collection(PlaywrightCollection.Name)]
 public sealed class FolderNavigationInteractionTests : IClassFixture<InteractiveConsoleHostFixture>, IAsyncLifetime

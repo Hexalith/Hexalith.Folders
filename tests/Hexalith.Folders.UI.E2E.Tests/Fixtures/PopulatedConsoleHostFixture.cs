@@ -60,6 +60,7 @@ public abstract class PopulatedConsoleHostFixture : IAsyncLifetime
         WebApplicationBuilder builder = WebApplication.CreateBuilder(options);
 
         builder.Host.UseDefaultServiceProvider(o => o.ValidateScopes = true);
+        builder.Host.ConfigureHostOptions(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
 
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -68,6 +69,10 @@ public abstract class PopulatedConsoleHostFixture : IAsyncLifetime
 
         // Bind Kestrel to a random localhost port so Playwright can hit the running host.
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+
+        // The Test environment does not load the static web assets manifest automatically; without this call
+        // the host answers stylesheets and _framework/blazor.web.js with an empty 200 and no circuit starts.
+        builder.WebHost.UseStaticWebAssets();
 
         CompositionRoot.ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
 

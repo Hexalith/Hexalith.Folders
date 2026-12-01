@@ -113,7 +113,10 @@ public sealed class ConsoleZoomReflowGateTests : IClassFixture<DenseIdentifierCo
 
         await page.SetViewportSizeAsync(BaseWidth, BaseHeight);
         Uri target = new(_host.BaseAddress, ResolveRoute(routeKey));
-        IResponse? response = await page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
 

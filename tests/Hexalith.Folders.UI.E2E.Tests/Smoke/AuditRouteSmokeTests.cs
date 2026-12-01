@@ -56,7 +56,10 @@ public sealed class AuditRouteSmokeTests : IClassFixture<AspireConsoleHostFixtur
         _page.ShouldNotBeNull();
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.AuditTrail("smoke-folder"));
-        IResponse? response = await _page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            _page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
@@ -73,7 +76,10 @@ public sealed class AuditRouteSmokeTests : IClassFixture<AspireConsoleHostFixtur
         _page.ShouldNotBeNull();
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.OperationTimeline("smoke-folder"));
-        IResponse? response = await _page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            _page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);

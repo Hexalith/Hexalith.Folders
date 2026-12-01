@@ -95,7 +95,10 @@ public sealed class ConsoleAxeWcagGateTests : IClassFixture<AccessibilityConsole
         IPage page = Page;
 
         Uri target = new(_host.BaseAddress, ResolveRoute(routeKey));
-        IResponse? response = await page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
@@ -103,6 +106,14 @@ public sealed class ConsoleAxeWcagGateTests : IClassFixture<AccessibilityConsole
         // Wait for the populated surface so axe scans the rendered evidence DOM, not a pre-data skeleton.
         ILocator populated = page.Locator($"[data-testid=\"{PopulatedTestId(routeKey)}\"]");
         await populated.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+
+        bool styledAndInteractive = await page.EvaluateAsync<bool>("""
+            () => typeof window.Blazor !== 'undefined'
+                && [...document.styleSheets].some(sheet =>
+                    sheet.href && new URL(sheet.href).pathname === '/Hexalith.Folders.UI.styles.css' && sheet.cssRules.length > 0)
+            """);
+        styledAndInteractive.ShouldBeTrue(
+            $"route '{routeKey}' must load stylesheets and initialize window.Blazor before the axe WCAG scan.");
 
         // Scope the scan to the console page-content root — the surface Story 8.4 owns and the bUnit
         // AccessibilityContractSweepTests render in isolation. The shared FrontComposer shell chrome

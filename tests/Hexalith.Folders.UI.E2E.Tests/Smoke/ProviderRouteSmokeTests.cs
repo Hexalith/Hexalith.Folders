@@ -55,7 +55,10 @@ public sealed class ProviderRouteSmokeTests : IClassFixture<AspireConsoleHostFix
         _page.ShouldNotBeNull();
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.Provider("smoke-folder"));
-        IResponse? response = await _page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            _page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
@@ -77,7 +80,10 @@ public sealed class ProviderRouteSmokeTests : IClassFixture<AspireConsoleHostFix
         // but it must not crash composing/parsing the query parameters: the page root and single heading
         // still render (AC #5 honest-Unknown path is reachable, AC #12 no-crash on load).
         Uri target = new(_host.BaseAddress, ConsoleRoutes.Provider("smoke-folder") + "?WorkspaceId=smoke-ws&OperationId=smoke-op");
-        IResponse? response = await _page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            _page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
@@ -94,7 +100,10 @@ public sealed class ProviderRouteSmokeTests : IClassFixture<AspireConsoleHostFix
         _page.ShouldNotBeNull();
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.ProviderSupport);
-        IResponse? response = await _page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            _page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);

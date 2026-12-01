@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 09227f6ad00886cd4396f0ab57e8a95912aff3b7f1868317ec312c9bcc1a1c01
+candidate_set_sha256: 83fff35821bc1bb83fb9ac692c99c842535f59bcde3ba02fa11d5aab769ad8fe
 artifact_count: 1773
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -4966,8 +4966,8 @@ artifacts:
     sha256: 64181a0dedd6d6bed8decc3038ed66d83351921ac931fc5fb180e9cac9c2ad8c
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs"
     kind: file
-    bytes: 114677
-    sha256: bb524c4971c810e433678721be466a38644a369a0acc500bdc86eea48bcf9039
+    bytes: 115026
+    sha256: 104ecf13464d1879226cbfd5858b94933cfcc610776dbbe4799609caa64ef44c
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ContainerImageConformanceTests.cs"
     kind: file
     bytes: 18305

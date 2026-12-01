@@ -49,7 +49,10 @@ public sealed class StateLabelGalleryE2ETests : IClassFixture<AspireConsoleHostF
         IPage page = Page;
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.StateLabelGallery);
-        IResponse? response = await page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
@@ -73,7 +76,10 @@ public sealed class StateLabelGalleryE2ETests : IClassFixture<AspireConsoleHostF
         IPage page = Page;
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.StateLabelGallery);
-        IResponse? response = await page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
@@ -103,7 +109,10 @@ public sealed class StateLabelGalleryE2ETests : IClassFixture<AspireConsoleHostF
         IPage page = Page;
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.StateLabelGallery);
-        IResponse? response = await page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
@@ -128,7 +137,10 @@ public sealed class StateLabelGalleryE2ETests : IClassFixture<AspireConsoleHostF
         IPage page = Page;
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.Home);
-        IResponse? response = await page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);

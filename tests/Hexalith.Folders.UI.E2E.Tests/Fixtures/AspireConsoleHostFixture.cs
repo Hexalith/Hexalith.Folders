@@ -35,12 +35,6 @@ public class AspireConsoleHostFixture : IAsyncLifetime
     public Uri BaseAddress => _baseAddress
         ?? throw new InvalidOperationException("AspireConsoleHostFixture has not completed InitializeAsync.");
 
-    /// <summary>
-    /// Gets a value indicating whether the host serves the static web assets, including <c>_framework/blazor.web.js</c>,
-    /// so pages start a Blazor Server circuit. The smoke host keeps the prerender-only default.
-    /// </summary>
-    protected virtual bool ServeStaticWebAssets => false;
-
     public async ValueTask InitializeAsync()
     {
         WebApplicationOptions options = new()
@@ -52,6 +46,7 @@ public class AspireConsoleHostFixture : IAsyncLifetime
         WebApplicationBuilder builder = WebApplication.CreateBuilder(options);
 
         builder.Host.UseDefaultServiceProvider(o => o.ValidateScopes = true);
+        builder.Host.ConfigureHostOptions(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
 
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -71,12 +66,9 @@ public class AspireConsoleHostFixture : IAsyncLifetime
         // Bind Kestrel to a random localhost port so Playwright can hit the running host.
         builder.WebHost.UseUrls("http://127.0.0.1:0");
 
-        if (ServeStaticWebAssets)
-        {
-            // The Test environment does not load the static web assets manifest, so without this call the host
-            // answers every stylesheet and _framework/blazor.web.js with an empty 200 and no circuit starts.
-            builder.WebHost.UseStaticWebAssets();
-        }
+        // The Test environment does not load the static web assets manifest automatically; without this call
+        // the host answers stylesheets and _framework/blazor.web.js with an empty 200 and no circuit starts.
+        builder.WebHost.UseStaticWebAssets();
 
         CompositionRoot.ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
 

@@ -35,12 +35,17 @@ appearance, reflow/zoom, and not-color-alone are partly or not axe-automatable),
 4. The already-green bUnit `AccessibilityContractSweepTests` not-color-alone / structural sweeps (run in the
    `baseline-build-and-unit-gates` lane) surfaced as gate evidence.
 
-The scans run against a **populated** console host: the UI E2E host registers a synthetic, metadata-only stub
-`IClient` so the three critical journeys render their full read-only evidence surfaces (the dead-loopback
-hermetic host degrades to the read-model-unavailable state, which axe cannot meaningfully scan). The three
-journeys are find-and-inspect-trust-state (J1), prove-tenant-isolation (J2), and diagnose-failure-from-evidence
-(J3). Each axe scan is scoped to the console page-content root; the shared FrontComposer shell chrome is out of
-this story's scope.
+The scans run against **styled, interactive populated** console hosts (`PopulatedConsoleHostFixture` —
+`AccessibilityConsoleHostFixture` and `DenseIdentifierConsoleHostFixture`): each fixture explicitly calls
+`UseStaticWebAssets()` in the `Test` environment so real Fluent UI V5 and FrontComposer Shell stylesheets plus
+`_framework/blazor.web.js` are served with non-empty HTTP 200 responses, and each test waits for the Blazor Server
+circuit's first interactive render (`BlazorCircuit.GotoAndWaitForFirstRenderAsync`, using SignalR's long-polling
+fallback when headless Chromium refuses the loopback WebSocket with `ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`).
+The host registers a synthetic, metadata-only stub `IClient` so the three critical journeys render their full
+read-only evidence surfaces (the dead-loopback hermetic host degrades to the read-model-unavailable state, which
+axe cannot meaningfully scan). The three journeys are find-and-inspect-trust-state (J1), prove-tenant-isolation
+(J2), and diagnose-failure-from-evidence (J3). Each axe scan is scoped to the console page-content root; the
+shared FrontComposer shell chrome is out of this story's scope.
 
 ## Gate script
 

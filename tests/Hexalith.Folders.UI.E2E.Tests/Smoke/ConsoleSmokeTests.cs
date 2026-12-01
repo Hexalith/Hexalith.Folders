@@ -48,7 +48,10 @@ public sealed class ConsoleSmokeTests : IClassFixture<AspireConsoleHostFixture>,
         _page.ShouldNotBeNull();
 
         Uri target = new(_host.BaseAddress, ConsoleRoutes.Home);
-        IResponse? response = await _page.GotoAsync(target.ToString());
+        IResponse? response = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            _page,
+            target.ToString(),
+            TestContext.Current.CancellationToken);
 
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
