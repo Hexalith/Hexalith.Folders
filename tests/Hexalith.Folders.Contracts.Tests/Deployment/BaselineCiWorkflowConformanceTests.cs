@@ -409,11 +409,34 @@ public sealed partial class BaselineCiWorkflowConformanceTests
         script.ShouldContain("source-digest-mismatch", Case.Sensitive);
         script.ShouldContain("dirty-report-working-tree", Case.Sensitive);
         script.ShouldContain("dirty-working-tree", Case.Sensitive);
+        script.ShouldContain("symlink-in-source-state", Case.Sensitive);
+        script.ShouldContain("InvalidateStaleReport-requires-VerifyReportFreshness", Case.Sensitive);
+        script.ShouldContain("**/__pycache__/**", Case.Sensitive);
+        script.ShouldContain("**/.pytest_cache/**", Case.Sensitive);
+        script.ShouldContain("**/*.pyc", Case.Sensitive);
+        foreach (string input in new[]
+        {
+            ".github/",
+            "docs/",
+            "deploy/",
+            "scripts/",
+            "Hexalith.Folders.slnx",
+            ".gitmodules",
+            "references/Hexalith.Builds/Props/Directory.Packages.props",
+        })
+        {
+            script.ShouldContain(input, Case.Sensitive);
+            documentation.ShouldContain(input, Case.Sensitive);
+        }
 
         documentation.ShouldContain("source_state", Case.Sensitive);
         documentation.ShouldContain("-VerifyReportFreshness", Case.Sensitive);
         documentation.ShouldContain("-InvalidateStaleReport", Case.Sensitive);
         documentation.ShouldContain("stale", Case.Sensitive);
+        documentation.ShouldContain("symlink-in-source-state", Case.Sensitive);
+        documentation.ShouldContain("**/__pycache__/**", Case.Sensitive);
+        documentation.ShouldContain("**/.pytest_cache/**", Case.Sensitive);
+        documentation.ShouldContain("**/*.pyc", Case.Sensitive);
     }
 
     /// <summary>
@@ -446,7 +469,7 @@ public sealed partial class BaselineCiWorkflowConformanceTests
                 RequiredString(root, "report_path").ShouldBe("_bmad-output/gates/baseline-ci/latest.json");
                 JsonElement sourceState = root.GetProperty("source_state");
                 AssertValidSourceStateJson(sourceState);
-                sourceState.GetProperty("input_count").GetInt32().ShouldBe(10);
+                sourceState.GetProperty("input_count").GetInt32().ShouldBe(17);
                 sourceState.GetProperty("working_tree_clean").GetBoolean().ShouldBeTrue();
                 AssertMetadataOnlyJson(root);
             }
@@ -462,11 +485,14 @@ public sealed partial class BaselineCiWorkflowConformanceTests
             freshStdOut.ShouldContain("reason=fresh", Case.Sensitive);
             AssertMetadataOnlyDiagnostics(freshStdOut + freshStdErr, fixtureRoot);
 
-            // Modifying excluded build outputs, IDE caches, and gate artifacts must not falsely invalidate freshness.
+            // Modifying excluded build outputs, IDE caches, Python caches, and gate artifacts must not falsely invalidate freshness.
             WriteFixtureFile(fixtureRoot, "src/bin/Debug/net11.0/Sample.dll", "binary-output");
             WriteFixtureFile(fixtureRoot, "tests/obj/Release/Temp.cache", "obj-cache");
             WriteFixtureFile(fixtureRoot, "tests/TestResults/sample.trx", "<TestRun />");
             WriteFixtureFile(fixtureRoot, "src/Sample.csproj.lscache", "cache-data");
+            WriteFixtureFile(fixtureRoot, "scripts/__pycache__/helper.cpython-312.pyc", "bytecode");
+            WriteFixtureFile(fixtureRoot, "scripts/helper.pyc", "bytecode");
+            WriteFixtureFile(fixtureRoot, "scripts/.pytest_cache/CACHEDIR.TAG", "pytest-cache");
             WriteFixtureFile(fixtureRoot, "_bmad-output/gates/baseline-ci/extra.trx", "<TestRun />");
             await File.AppendAllTextAsync(reportPath, "\n", Encoding.UTF8, TestContext.Current.CancellationToken).ConfigureAwait(true);
 
@@ -562,17 +588,58 @@ public sealed partial class BaselineCiWorkflowConformanceTests
                 RequiredString(root, "status").ShouldBe("stale");
                 JsonElement invalidation = root.GetProperty("invalidation");
                 RequiredString(invalidation, "reason").ShouldBe("source-digest-mismatch");
-                invalidation.GetProperty("expected_input_count").GetInt32().ShouldBe(10);
-                invalidation.GetProperty("actual_input_count").GetInt32().ShouldBe(11);
+                invalidation.GetProperty("expected_input_count").GetInt32().ShouldBe(17);
+                invalidation.GetProperty("actual_input_count").GetInt32().ShouldBe(18);
                 AssertMetadataOnlyJson(root);
             }
 
-            // 4. Regenerating at the new commit and removing a checked config file invalidates freshness again.
+            // 4. Regenerating at the new commit and mutating newly covered docs/ and scripts/ inputs invalidates freshness.
             (int rerunExitCode, string rerunStdOut, string rerunStdErr) = await RunStubbedBaselineGateAsync(
                 fixtureRoot,
                 mutateDuringPackageTest: false,
                 TestContext.Current.CancellationToken).ConfigureAwait(true);
             rerunExitCode.ShouldBe(0, $"Stubbed baseline gate rerun failed: {rerunStdOut}{rerunStdErr}");
+
+            WriteFixtureFile(fixtureRoot, "docs/README.md", "# Updated Docs\n");
+            CommitAllFixtureChanges(fixtureRoot, "docs: update checked docs input");
+
+            (int docsEditExitCode, string docsEditStdOut, string docsEditStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            docsEditExitCode.ShouldBe(2);
+            docsEditStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            docsEditStdOut.ShouldContain("reason=source-digest-mismatch", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(docsEditStdOut + docsEditStdErr, fixtureRoot);
+
+            (int rerun2ExitCode, string rerun2StdOut, string rerun2StdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            rerun2ExitCode.ShouldBe(0, $"Stubbed baseline gate rerun 2 failed: {rerun2StdOut}{rerun2StdErr}");
+
+            WriteFixtureFile(fixtureRoot, "scripts/helper.py", "print('v2')\n");
+            CommitAllFixtureChanges(fixtureRoot, "chore: update checked script input");
+
+            (int scriptsEditExitCode, string scriptsEditStdOut, string scriptsEditStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            scriptsEditExitCode.ShouldBe(2);
+            scriptsEditStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            scriptsEditStdOut.ShouldContain("reason=source-digest-mismatch", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(scriptsEditStdOut + scriptsEditStdErr, fixtureRoot);
+
+            // 5. Regenerating and removing a checked config file invalidates freshness again.
+            (int rerun3ExitCode, string rerun3StdOut, string rerun3StdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            rerun3ExitCode.ShouldBe(0, $"Stubbed baseline gate rerun 3 failed: {rerun3StdOut}{rerun3StdErr}");
 
             File.Delete(Path.Combine(fixtureRoot, ".editorconfig"));
             CommitAllFixtureChanges(fixtureRoot, "chore: remove checked config");
@@ -681,6 +748,23 @@ public sealed partial class BaselineCiWorkflowConformanceTests
                     "dirty-report-working-tree"
                 ),
                 (
+                    "overflow-input-count.json",
+                    JsonSerializer.Serialize(new
+                    {
+                        gate = "baseline-ci",
+                        status = "passed",
+                        source_state = new
+                        {
+                            algorithm = "sha256",
+                            digest = validDigest,
+                            input_count = 3_000_000_000L,
+                            commit_sha = validCommitSha,
+                            working_tree_clean = true,
+                        },
+                    }),
+                    "invalid-source-state-input-count"
+                ),
+                (
                     "corrupt-json.json",
                     "{not valid json",
                     "report-invalid-json"
@@ -744,6 +828,159 @@ public sealed partial class BaselineCiWorkflowConformanceTests
             RequiredString(root, "status").ShouldBe("stale");
             RequiredString(root.GetProperty("invalidation"), "reason").ShouldBe("source-mutated-during-run");
             AssertMetadataOnlyJson(root);
+        }
+        finally
+        {
+            TryDeleteDirectory(fixtureRoot);
+        }
+    }
+
+    /// <summary>
+    /// Verifies that an uncommitted deletion of a tracked root file (<c>.editorconfig</c>) is detected by
+    /// <c>Get-BaselineCiGitMetadata</c> so neither a newly generated report nor a freshness check can falsely
+    /// report a clean working tree.
+    /// </summary>
+    [Fact]
+    public async Task BaselineGateShouldDetectUncommittedDeletionOfTrackedRootFile()
+    {
+        string fixtureRoot = CreateTempBaselineFixtureRepository();
+        try
+        {
+            (int cleanRunExitCode, string cleanRunStdOut, string cleanRunStdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            cleanRunExitCode.ShouldBe(0, $"Initial clean run failed: {cleanRunStdOut}{cleanRunStdErr}");
+
+            // Delete tracked .editorconfig WITHOUT committing.
+            File.Delete(Path.Combine(fixtureRoot, ".editorconfig"));
+
+            // Prior clean report must fail closed.
+            (int staleExitCode, string staleStdOut, string staleStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            staleExitCode.ShouldBe(2);
+            staleStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(staleStdOut + staleStdErr, fixtureRoot);
+
+            // Even re-running the gate while .editorconfig has an uncommitted deletion must record working_tree_clean=false
+            // and fail freshness verification closed.
+            (int dirtyRunExitCode, string dirtyRunStdOut, string dirtyRunStdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            dirtyRunExitCode.ShouldBe(0, $"Stubbed run with uncommitted root deletion failed: {dirtyRunStdOut}{dirtyRunStdErr}");
+
+            string reportPath = Path.Combine(fixtureRoot, "_bmad-output", "gates", "baseline-ci", "latest.json");
+            using (JsonDocument doc = JsonDocument.Parse(await File.ReadAllTextAsync(reportPath, Encoding.UTF8, TestContext.Current.CancellationToken).ConfigureAwait(true)))
+            {
+                JsonElement sourceState = doc.RootElement.GetProperty("source_state");
+                sourceState.GetProperty("working_tree_clean").GetBoolean().ShouldBeFalse();
+                sourceState.GetProperty("input_count").GetInt32().ShouldBe(16);
+            }
+
+            (int verifyDirtyExitCode, string verifyDirtyStdOut, string verifyDirtyStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            verifyDirtyExitCode.ShouldBe(2);
+            verifyDirtyStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            verifyDirtyStdOut.ShouldContain("reason=dirty-report-working-tree", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(verifyDirtyStdOut + verifyDirtyStdErr, fixtureRoot);
+        }
+        finally
+        {
+            TryDeleteDirectory(fixtureRoot);
+        }
+    }
+
+    /// <summary>
+    /// Verifies that passing <c>-InvalidateStaleReport</c> without <c>-VerifyReportFreshness</c> fails closed
+    /// with a metadata-only argument error instead of silently executing the full gate.
+    /// </summary>
+    [Fact]
+    public async Task BaselineGateShouldRejectInvalidateStaleReportWithoutVerifyReportFreshness()
+    {
+        string fixtureRoot = CreateTempBaselineFixtureRepository();
+        try
+        {
+            ProcessStartInfo startInfo = new("pwsh")
+            {
+                WorkingDirectory = Path.GetTempPath(),
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            startInfo.ArgumentList.Add("-NoLogo");
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-NonInteractive");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(RepositoryPath(GateScriptPath));
+            startInfo.ArgumentList.Add("-InvalidateStaleReport");
+            startInfo.ArgumentList.Add("-RepositoryRootOverride");
+            startInfo.ArgumentList.Add(fixtureRoot);
+            startInfo.Environment.Remove("GIT_DIR");
+            startInfo.Environment.Remove("GIT_WORK_TREE");
+            startInfo.Environment.Remove("GIT_INDEX_FILE");
+
+            (int exitCode, string stdOut, string stdErr) = await RunProcessAsync(
+                startInfo,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            exitCode.ShouldBe(2, $"Expected invalid-arguments exit code: {stdOut}{stdErr}");
+            stdOut.ShouldContain("reason=invalid-arguments", Case.Sensitive);
+            stdOut.ShouldContain("InvalidateStaleReport-requires-VerifyReportFreshness", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(stdOut + stdErr, fixtureRoot);
+            File.Exists(Path.Combine(fixtureRoot, "_bmad-output", "gates", "baseline-ci", "latest.json")).ShouldBeFalse();
+        }
+        finally
+        {
+            TryDeleteDirectory(fixtureRoot);
+        }
+    }
+
+    /// <summary>
+    /// Verifies that symlinks/reparse points inside checked inputs fail closed in both freshness verification
+    /// and full gate execution instead of being silently skipped.
+    /// </summary>
+    [Fact]
+    public async Task BaselineGateShouldFailClosedWhenSymlinkExistsInCheckedInputs()
+    {
+        string fixtureRoot = CreateTempBaselineFixtureRepository();
+        try
+        {
+            (int runExitCode, string runStdOut, string runStdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            runExitCode.ShouldBe(0, $"Initial clean run failed: {runStdOut}{runStdErr}");
+
+            string symlinkPath = Path.Combine(fixtureRoot, "docs", "linked-readme.md");
+            string targetPath = Path.Combine(fixtureRoot, "docs", "README.md");
+            File.CreateSymbolicLink(symlinkPath, targetPath);
+
+            (int verifyExitCode, string verifyStdOut, string verifyStdErr) = await RunFreshnessCheckAsync(
+                fixtureRoot,
+                invalidateStaleReport: false,
+                reportPathOverride: null,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            verifyExitCode.ShouldBe(2, $"Symlink in checked inputs must fail freshness closed: {verifyStdOut}{verifyStdErr}");
+            verifyStdOut.ShouldContain("effective_status=stale", Case.Sensitive);
+            verifyStdOut.ShouldContain("reason=symlink-in-source-state", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(verifyStdOut + verifyStdErr, fixtureRoot);
+
+            (int fullRunExitCode, string fullRunStdOut, string fullRunStdErr) = await RunStubbedBaselineGateAsync(
+                fixtureRoot,
+                mutateDuringPackageTest: false,
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            fullRunExitCode.ShouldBe(2, $"Symlink in checked inputs must fail full run closed: {fullRunStdOut}{fullRunStdErr}");
+            fullRunStdOut.ShouldContain("reason=symlink-in-source-state", Case.Sensitive);
+            AssertMetadataOnlyDiagnostics(fullRunStdOut + fullRunStdErr, fixtureRoot);
         }
         finally
         {
@@ -963,13 +1200,20 @@ public sealed partial class BaselineCiWorkflowConformanceTests
         WriteFixtureFile(fixtureRoot, "src/Sample.cs", "public sealed class Sample { public int Version => 1; }\n");
         WriteFixtureFile(fixtureRoot, "tests/SampleTests.cs", "public sealed class SampleTests { }\n");
         WriteFixtureFile(fixtureRoot, "samples/Example.cs", "public sealed class Example { }\n");
+        WriteFixtureFile(fixtureRoot, ".github/workflows/ci.yml", "name: CI\n");
+        WriteFixtureFile(fixtureRoot, "docs/README.md", "# Docs\n");
+        WriteFixtureFile(fixtureRoot, "deploy/manifest.yaml", "kind: Service\n");
+        WriteFixtureFile(fixtureRoot, "scripts/helper.py", "print('v1')\n");
         WriteFixtureFile(fixtureRoot, "Hexalith.Folders.CI.slnx", "<Solution />\n");
+        WriteFixtureFile(fixtureRoot, "Hexalith.Folders.slnx", "<Solution />\n");
         WriteFixtureFile(fixtureRoot, "Directory.Build.props", "<Project />\n");
         WriteFixtureFile(fixtureRoot, "Directory.Build.targets", "<Project />\n");
         WriteFixtureFile(fixtureRoot, "Directory.Packages.props", "<Project />\n");
         WriteFixtureFile(fixtureRoot, "global.json", "{\"sdk\":{\"version\":\"11.0.100\"}}\n");
         WriteFixtureFile(fixtureRoot, "nuget.config", "<configuration />\n");
         WriteFixtureFile(fixtureRoot, ".editorconfig", "root = true\n");
+        WriteFixtureFile(fixtureRoot, ".gitmodules", "[submodule \"Hexalith.Builds\"]\n\tpath = references/Hexalith.Builds\n");
+        WriteFixtureFile(fixtureRoot, "references/Hexalith.Builds/Props/Directory.Packages.props", "<Project />\n");
 
         RunGit(fixtureRoot, "init", "--initial-branch=main");
         CommitAllFixtureChanges(fixtureRoot, "chore: initial baseline fixture");

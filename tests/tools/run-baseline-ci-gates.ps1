@@ -12,6 +12,11 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+if ($InvalidateStaleReport -and -not $VerifyReportFreshness) {
+    Write-Host 'BASELINE-CI error reason=invalid-arguments detail=InvalidateStaleReport-requires-VerifyReportFreshness'
+    exit 2
+}
+
 if (-not $VerifyReportFreshness -and -not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     Write-Error 'BASELINE-CI-PREREQUISITE-DRIFT: dotnet SDK not found on PATH. Install .NET SDK per global.json before running the baseline CI gate.'
     exit 1
@@ -51,43 +56,56 @@ $pushed = $false
 $results = @()
 $script:sourceState = $null
 
-$sourceStateDirectories = @('src', 'tests', 'samples')
+$sourceStateDirectories = @('src', 'tests', 'samples', '.github', 'docs', 'deploy', 'scripts')
 $sourceStateRootFiles = @(
     'Hexalith.Folders.CI.slnx',
+    'Hexalith.Folders.slnx',
     'Directory.Build.props',
     'Directory.Build.targets',
     'Directory.Packages.props',
     'global.json',
     'nuget.config',
-    '.editorconfig'
+    '.editorconfig',
+    '.gitmodules',
+    'references/Hexalith.Builds/Props/Directory.Packages.props'
 )
 $sourceStateExcludedDirectoryNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-foreach ($excludedDir in @('bin', 'obj', 'TestResults', '.git', '.vs', 'node_modules')) {
+foreach ($excludedDir in @('bin', 'obj', 'TestResults', '.git', '.vs', 'node_modules', '__pycache__', '.pytest_cache')) {
     [void]$sourceStateExcludedDirectoryNames.Add($excludedDir)
 }
 $sourceStateExcludedExtensions = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-foreach ($excludedExt in @('.lscache', '.trx')) {
+foreach ($excludedExt in @('.lscache', '.trx', '.pyc')) {
     [void]$sourceStateExcludedExtensions.Add($excludedExt)
 }
 $sourceStateInputDescriptors = @(
     'src/',
     'tests/',
     'samples/',
+    '.github/',
+    'docs/',
+    'deploy/',
+    'scripts/',
     'Hexalith.Folders.CI.slnx',
+    'Hexalith.Folders.slnx',
     'Directory.Build.props',
     'Directory.Build.targets',
     'Directory.Packages.props',
     'global.json',
     'nuget.config',
-    '.editorconfig'
+    '.editorconfig',
+    '.gitmodules',
+    'references/Hexalith.Builds/Props/Directory.Packages.props'
 )
 $sourceStateExcludedDescriptors = @(
     '_bmad-output/gates/**',
     '**/bin/**',
     '**/obj/**',
     '**/TestResults/**',
+    '**/__pycache__/**',
+    '**/.pytest_cache/**',
     '**/*.lscache',
-    '**/*.trx'
+    '**/*.trx',
+    '**/*.pyc'
 )
 
 $unitTestProjects = @(
@@ -190,7 +208,7 @@ function Test-IsExcludedBaselineInputPath {
         return $true
     }
 
-    if ($normalized.StartsWith('_bmad-output/', [System.StringComparison]::OrdinalIgnoreCase)) {
+    if ($normalized.StartsWith('_bmad-output/gates/', [System.StringComparison]::OrdinalIgnoreCase)) {
         return $true
     }
 
@@ -263,21 +281,13 @@ function Get-BaselineCiGitMetadata {
         'unborn'
     }
 
-    $existingPathspecs = [System.Collections.Generic.List[string]]::new()
-    foreach ($dirName in $sourceStateDirectories) {
-        if (Test-Path -LiteralPath (Join-Path $resolvedRoot $dirName) -PathType Container) {
-            $existingPathspecs.Add($dirName)
-        }
-    }
-    foreach ($rootFile in $sourceStateRootFiles) {
-        if (Test-Path -LiteralPath (Join-Path $resolvedRoot $rootFile) -PathType Leaf) {
-            $existingPathspecs.Add($rootFile)
-        }
-    }
+    # Pass every checked directory and root file pathspec directly so uncommitted deletions of
+    # tracked root files or directories are detected by git status rather than dropped by Test-Path.
+    $checkedPathspecs = @($sourceStateDirectories) + @($sourceStateRootFiles)
 
     $workingTreeClean = $true
-    if ($existingPathspecs.Count -gt 0) {
-        $statusLines = @(& git -C $resolvedRoot -c core.quotepath=false status --porcelain=v1 -uall -- @existingPathspecs 2>$null)
+    if ($checkedPathspecs.Count -gt 0) {
+        $statusLines = @(& git -C $resolvedRoot -c core.quotepath=false status --porcelain=v1 -uall -- @checkedPathspecs 2>$null)
         if ($LASTEXITCODE -ne 0) {
             $workingTreeClean = $false
         }
@@ -317,6 +327,19 @@ function Get-BaselineCiGitMetadata {
     }
 }
 
+function Test-IsReparsePointPath {
+    param(
+        [Parameter(Mandatory = $true)][string]$FullPath
+    )
+
+    $item = Get-Item -LiteralPath $FullPath -Force -ErrorAction SilentlyContinue
+    if ($null -eq $item) {
+        return $false
+    }
+
+    return (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) -or (-not [string]::IsNullOrEmpty($item.LinkTarget))
+}
+
 function Get-BaselineCiSourceState {
     param(
         [Parameter(Mandatory = $true)][string]$RootPath
@@ -324,9 +347,15 @@ function Get-BaselineCiSourceState {
 
     $resolvedRoot = [System.IO.Path]::GetFullPath($RootPath)
     $relativeFiles = [System.Collections.Generic.List[string]]::new()
+    $symlinkDetected = $false
 
     foreach ($dirName in $sourceStateDirectories) {
         $dirPath = Join-Path $resolvedRoot $dirName
+        if (Test-IsReparsePointPath -FullPath $dirPath) {
+            $symlinkDetected = $true
+            continue
+        }
+
         if (-not (Test-Path -LiteralPath $dirPath -PathType Container)) {
             continue
         }
@@ -343,6 +372,7 @@ function Get-BaselineCiSourceState {
 
                 $dirAttributes = [System.IO.File]::GetAttributes($subDir)
                 if (($dirAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    $symlinkDetected = $true
                     continue
                 }
 
@@ -350,27 +380,36 @@ function Get-BaselineCiSourceState {
             }
 
             foreach ($filePath in [System.IO.Directory]::EnumerateFiles($currentDir)) {
-                $fileAttributes = [System.IO.File]::GetAttributes($filePath)
-                if (($fileAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                $relative = [System.IO.Path]::GetRelativePath($resolvedRoot, $filePath).Replace('\', '/')
+                if (Test-IsExcludedBaselineInputPath -RelativePath $relative) {
                     continue
                 }
 
-                $relative = [System.IO.Path]::GetRelativePath($resolvedRoot, $filePath).Replace('\', '/')
-                if (-not (Test-IsExcludedBaselineInputPath -RelativePath $relative)) {
-                    $relativeFiles.Add($relative)
+                $fileAttributes = [System.IO.File]::GetAttributes($filePath)
+                if (($fileAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    $symlinkDetected = $true
+                    continue
                 }
+
+                $relativeFiles.Add($relative)
             }
         }
     }
 
     foreach ($rootFile in $sourceStateRootFiles) {
         $fullRootFile = Join-Path $resolvedRoot $rootFile
+        if (Test-IsReparsePointPath -FullPath $fullRootFile) {
+            $symlinkDetected = $true
+            continue
+        }
+
         if (-not (Test-Path -LiteralPath $fullRootFile -PathType Leaf)) {
             continue
         }
 
         $fileAttributes = [System.IO.File]::GetAttributes($fullRootFile)
         if (($fileAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $symlinkDetected = $true
             continue
         }
 
@@ -399,6 +438,7 @@ function Get-BaselineCiSourceState {
         working_tree_clean = $gitMetadata.working_tree_clean
         inputs = $sourceStateInputDescriptors
         excluded_paths = $sourceStateExcludedDescriptors
+        symlink_detected = $symlinkDetected
     }
 }
 
@@ -515,13 +555,19 @@ function Test-BaselineCiReportFreshness {
     }
 
     $rawInputCount = $recordedSourceState.input_count
-    if (-not ($rawInputCount -is [int] -or $rawInputCount -is [long]) -or [long]$rawInputCount -lt 1) {
+    if (-not ($rawInputCount -is [int] -or $rawInputCount -is [long]) -or [long]$rawInputCount -lt 1 -or [long]$rawInputCount -gt [int]::MaxValue) {
         $result['effective_status'] = 'stale'
         $result['reason'] = 'invalid-source-state-input-count'
         return $result
     }
     $expectedInputCount = [int]$rawInputCount
     $result['expected_input_count'] = $expectedInputCount
+
+    if ($CurrentSourceState.Contains('symlink_detected') -and [bool]$CurrentSourceState['symlink_detected']) {
+        $result['effective_status'] = 'stale'
+        $result['reason'] = 'symlink-in-source-state'
+        return $result
+    }
 
     if ($actualInputCount -lt 1) {
         $result['effective_status'] = 'stale'
@@ -609,6 +655,18 @@ function Write-BaselineCiReport {
         [System.Collections.IDictionary]$SourceState = $script:sourceState,
         [System.Collections.IDictionary]$Invalidation = $null
     )
+
+    if ($null -ne $SourceState) {
+        $SourceState = [ordered]@{
+            algorithm = $SourceState['algorithm']
+            digest = $SourceState['digest']
+            input_count = $SourceState['input_count']
+            commit_sha = $SourceState['commit_sha']
+            working_tree_clean = $SourceState['working_tree_clean']
+            inputs = $SourceState['inputs']
+            excluded_paths = $SourceState['excluded_paths']
+        }
+    }
 
     $payload = [ordered]@{
         gate = 'baseline-ci'
@@ -769,6 +827,10 @@ try {
     }
 
     $script:sourceState = Get-BaselineCiSourceState -RootPath $repositoryRoot
+    if ([bool]$script:sourceState['symlink_detected']) {
+        Write-Host 'BASELINE-CI error reason=symlink-in-source-state'
+        exit 2
+    }
     New-Item -ItemType Directory -Force -Path $reportDirectory | Out-Null
     Write-BaselineCiReport -Status 'discovered' -Results $results
 
@@ -842,6 +904,18 @@ try {
     Invoke-BaselineCommand -Category 'package-mode-test' -ProjectPath $packageModeProject -Arguments @('test', $packageModeProject, '-c', 'Release', '-p:UseNuGetDeps=true', '--no-restore', '--no-build')
 
     $finalSourceState = Get-BaselineCiSourceState -RootPath $repositoryRoot
+    if ([bool]$finalSourceState['symlink_detected']) {
+        $invalidation = [ordered]@{
+            reason = 'symlink-in-source-state'
+            expected_digest_prefix = (Get-DigestPrefix -Digest ([string]$script:sourceState['digest']))
+            actual_digest_prefix = (Get-DigestPrefix -Digest ([string]$finalSourceState['digest']))
+            expected_input_count = [int]$script:sourceState['input_count']
+            actual_input_count = [int]$finalSourceState['input_count']
+        }
+        Write-BaselineCiReport -Status 'stale' -Results $results -SourceState $script:sourceState -Invalidation $invalidation
+        Write-Host "BASELINE-CI freshness report_path=$reportPathMetadata recorded_status=in-progress effective_status=stale reason=symlink-in-source-state expected_digest=$($invalidation['expected_digest_prefix']) actual_digest=$($invalidation['actual_digest_prefix']) expected_inputs=$($invalidation['expected_input_count']) actual_inputs=$($invalidation['actual_input_count'])"
+        exit 2
+    }
     if (($finalSourceState['digest'] -cne $script:sourceState['digest']) -or ($finalSourceState['input_count'] -ne $script:sourceState['input_count'])) {
         $invalidation = [ordered]@{
             reason = 'source-mutated-during-run'

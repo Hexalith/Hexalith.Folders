@@ -738,6 +738,46 @@ public sealed class ForgejoHttpApiClientTests
     }
 
     [Theory]
+    [InlineData("version", false, "OperationTimedOut", true)]
+    [InlineData("ref", false, "OperationTimedOut", true)]
+    [InlineData("version", true, "ObservationCancelled", false)]
+    [InlineData("ref", true, "ObservationCancelled", false)]
+    public async Task OperationStatusDistinguishesTransportTimeoutFromCallerCancellationAsync(
+        string failureStage,
+        bool callerCancelled,
+        string expectedCondition,
+        bool expectedRetryable)
+    {
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        Func<HttpResponseMessage> failureFactory = () =>
+        {
+            if (callerCancelled)
+            {
+                callerCancellation.Cancel();
+                throw new OperationCanceledException("caller cancelled status observation", callerCancellation.Token);
+            }
+
+            throw new TaskCanceledException("simulated HttpClient timeout during status observation");
+        };
+        RecordingHttpMessageHandler handler = failureStage == "version"
+            ? new RecordingHttpMessageHandler(failureFactory)
+            : new RecordingHttpMessageHandler(
+                JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""),
+                failureFactory);
+        await using ForgejoHttpApiClient client = CreateClient(handler);
+
+        ForgejoOperationStatusResult result = await client.GetOperationStatusAsync(
+            OperationStatusRequest(),
+            callerCancellation.Token).ConfigureAwait(true);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.FailureCondition.ShouldBe(Enum.Parse<ForgejoApiFailureCondition>(expectedCondition));
+        (ProviderFailureCategory category, _) = ForgejoFailureMapper.ToProviderOperationFailure(result.FailureCondition);
+        category.IsRetryableByDefault().ShouldBe(expectedRetryable);
+    }
+
+    [Theory]
     [InlineData("stage")]
     [InlineData("commit")]
     [InlineData("status")]

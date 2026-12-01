@@ -1110,6 +1110,87 @@ public sealed class ForgejoProviderOperationTests
         result.ReasonCode.ShouldBe(expectedReason);
     }
 
+    [Theory]
+    [InlineData(false, ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_timed_out", true)]
+    [InlineData(true, ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch", false)]
+    public async Task StageFileChangesDistinguishesNonCallerTimeoutFromCallerCancellationAsync(
+        bool callerCancelled,
+        ProviderFailureCategory expectedCategory,
+        string expectedReason,
+        bool expectedRetryable)
+    {
+        OperationSourceResolver source = new();
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        RecordingForgejoOperationClient client = new()
+        {
+            StageExceptionFactory = _ =>
+            {
+                if (callerCancelled)
+                {
+                    callerCancellation.Cancel();
+                    return new OperationCanceledException("caller cancelled stage", callerCancellation.Token);
+                }
+
+                return new TaskCanceledException("simulated stage transport timeout");
+            },
+        };
+        RecordingProviderOperationOutcomeStore store = RecordingProviderOperationOutcomeStore.Acquired();
+
+        ProviderFileMutationResult result = await Provider(source, client, store).StageFileChangesAsync(
+            FileMutationRequest(source.FileMutationSource),
+            callerCancellation.Token).ConfigureAwait(true);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.FailureCategory.ShouldBe(expectedCategory);
+        result.ReasonCode.ShouldBe(expectedReason);
+        result.Retryable.ShouldBe(expectedRetryable);
+        client.StageCalls.ShouldBe(1);
+        client.DisposeCalls.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(false, ProviderFailureCategory.ProviderTransientFailure, "forgejo_operation_timed_out", true)]
+    [InlineData(true, ProviderFailureCategory.ProviderFailureKnown, "forgejo_observation_cancelled", false)]
+    public async Task GetOperationStatusDistinguishesNonCallerTimeoutFromCallerCancellationAsync(
+        bool callerCancelled,
+        ProviderFailureCategory expectedCategory,
+        string expectedReason,
+        bool expectedRetryable)
+    {
+        OperationSourceResolver source = new();
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        RecordingForgejoOperationClient client = new()
+        {
+            StatusExceptionFactory = _ =>
+            {
+                if (callerCancelled)
+                {
+                    callerCancellation.Cancel();
+                    return new OperationCanceledException("caller cancelled status", callerCancellation.Token);
+                }
+
+                return new TaskCanceledException("simulated status transport timeout");
+            },
+        };
+
+        ProviderOperationStatusResult result = await Provider(
+            source,
+            client,
+            RecordingProviderOperationOutcomeStore.Acquired()).GetOperationStatusAsync(
+                StatusRequest(source.StatusSource),
+                callerCancellation.Token).ConfigureAwait(true);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.Status.ShouldBe(ProviderOperationStatusKind.Unavailable);
+        result.FailureCategory.ShouldBe(expectedCategory);
+        result.ReasonCode.ShouldBe(expectedReason);
+        result.Retryable.ShouldBe(expectedRetryable);
+        client.StatusCalls.ShouldBe(1);
+        client.DisposeCalls.ShouldBe(1);
+    }
+
     [Fact]
     public async Task ConfirmedStatusRequiresTheExactNonNullIntendedCommit()
     {
@@ -1724,6 +1805,8 @@ public sealed class ForgejoProviderOperationTests
         public ForgejoFileMutationResult StageResult { get; init; } =
             ForgejoFileMutationResult.Success("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
 
+        public Func<CancellationToken, Exception>? StageExceptionFactory { get; init; }
+
         public ForgejoCommitResult CommitResult { get; init; } = ForgejoCommitResult.Success(OperationSourceResolver.CommitSha);
 
         public Exception? CommitException { get; init; }
@@ -1732,6 +1815,8 @@ public sealed class ForgejoProviderOperationTests
             ProviderOperationStatusKind.Confirmed,
             OperationSourceResolver.CommitSha,
             OperationSourceResolver.Target().FullRef);
+
+        public Func<CancellationToken, Exception>? StatusExceptionFactory { get; init; }
 
         public int StageCalls { get; private set; }
 
@@ -1744,6 +1829,11 @@ public sealed class ForgejoProviderOperationTests
         public Task<ForgejoFileMutationResult> StageFileChangesAsync(ForgejoFileMutationRequest request, CancellationToken cancellationToken = default)
         {
             StageCalls++;
+            if (StageExceptionFactory is not null)
+            {
+                throw StageExceptionFactory(cancellationToken);
+            }
+
             return StageAsync(request, cancellationToken);
         }
 
@@ -1784,6 +1874,11 @@ public sealed class ForgejoProviderOperationTests
         public Task<ForgejoOperationStatusResult> GetOperationStatusAsync(ForgejoOperationStatusRequest request, CancellationToken cancellationToken = default)
         {
             StatusCalls++;
+            if (StatusExceptionFactory is not null)
+            {
+                throw StatusExceptionFactory(cancellationToken);
+            }
+
             return Task.FromResult(StatusResult);
         }
 

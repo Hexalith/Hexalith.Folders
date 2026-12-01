@@ -186,9 +186,13 @@ public sealed partial class ForgejoProvider
                     token => ValidateReservationAsync(operationReference, generation, request.IdempotencyAdmission.IntentFingerprint, token)),
                 cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             result = ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+        }
+        catch (OperationCanceledException)
+        {
+            result = ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.OperationTimedOut);
         }
         catch (Exception)
         {
@@ -508,6 +512,14 @@ public sealed partial class ForgejoProvider
                     NormalizeCommitMessage(source.CommitMessage!),
                     version!),
                 cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            result = ForgejoOperationStatusResult.Failure(ForgejoApiFailureCondition.ObservationCancelled);
+        }
+        catch (OperationCanceledException)
+        {
+            result = ForgejoOperationStatusResult.Failure(ForgejoApiFailureCondition.OperationTimedOut);
         }
         catch (Exception)
         {

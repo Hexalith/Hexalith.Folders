@@ -3,17 +3,26 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using Hexalith.EventStore.Client.Handlers;
+using Hexalith.EventStore.Contracts.Commands;
+using Hexalith.EventStore.Contracts.Projections;
+using Hexalith.EventStore.Contracts.Results;
+using Hexalith.EventStore.DomainService;
+using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Projections.OperationalStatus;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -472,30 +481,23 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
                 using HttpResponseMessage response = await client
                     .SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
 
-                // Note: lock_expired from ContentProblem omits leaseStatus while AddFile catalog requires leaseStatus;
-                // either passing through or failing closed to 503 AuthorityUnavailable must stay inside the closed vocabulary.
-                if (testCase.Mode == "lock_expired" && response.StatusCode == HttpStatusCode.ServiceUnavailable)
-                {
-                    await AssertStrictV2HttpProblemAsync(
-                        response,
-                        HttpStatusCode.ServiceUnavailable,
-                        "AddFile",
-                        vocabulary,
-                        expectedCategory: "read_model_unavailable",
-                        expectedCode: "projection_unavailable",
-                        expectedClientAction: "retry").ConfigureAwait(true);
-                }
-                else
-                {
-                    await AssertStrictV2HttpProblemAsync(
-                        response,
-                        testCase.Status,
-                        "AddFile",
-                        vocabulary,
-                        expectedCategory: testCase.Category,
-                        expectedCode: testCase.Code,
-                        expectedClientAction: testCase.Action).ConfigureAwait(true);
-                }
+                IReadOnlyDictionary<string, string>? expectedDetails = testCase.Mode == "lock_expired"
+                    ? new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        ["leaseStatus"] = "expired",
+                        ["visibility"] = "metadata_only",
+                    }
+                    : null;
+
+                await AssertStrictV2HttpProblemAsync(
+                    response,
+                    testCase.Status,
+                    "AddFile",
+                    vocabulary,
+                    expectedCategory: testCase.Category,
+                    expectedCode: testCase.Code,
+                    expectedClientAction: testCase.Action,
+                    expectedDetails: expectedDetails).ConfigureAwait(true);
             }
 
             // BindRepository reconciliation_required (details.finalState) and unknown_provider_outcome (details.finalState).
@@ -1157,10 +1159,12 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
     }
 
     /// <summary>
-    /// Verifies every <c>Results.Problem(</c> call site and every direct
-    /// <c>application/problem+json</c> response-writer assignment across
-    /// <c>src/Hexalith.Folders.Server/</c> is accounted for in the conformance inventory so a newly
-    /// added ad-hoc Problem Details writer cannot silently bypass closed-vocabulary verification.
+    /// Verifies every <c>Results.Problem(</c> call site, every <c>application/problem+json</c>
+    /// reference/writer, and any alternate ASP.NET Core Problem Details writer
+    /// (<c>TypedResults.Problem(</c>, <c>new ProblemDetails</c>, <c>IProblemDetailsService</c>)
+    /// across <c>src/Hexalith.Folders.Server/</c> is accounted for in the conformance inventory
+    /// so a newly added ad-hoc Problem Details writer cannot silently bypass closed-vocabulary
+    /// verification.
     /// </summary>
     [Fact]
     public void EveryServerResultsProblemAndDirectProblemWriterCallSiteIsAccountedFor()
@@ -1187,14 +1191,25 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
             ["Pd10V2CandidateCompatibilitySeam.cs"] = 3,
         };
 
+        // Expected inventory of all "application/problem+json" media-type occurrences across server sources:
+        // - Pd10V2CandidateCompatibilitySeam.cs (4): 3 direct writers + 1 IsProblemDetailsResponse media-type check
+        Dictionary<string, int> expectedProblemMediaTypeReferences = new(StringComparer.Ordinal)
+        {
+            ["Pd10V2CandidateCompatibilitySeam.cs"] = 4,
+        };
+
         Dictionary<string, int> actualResultsProblemCounts = new(StringComparer.Ordinal);
         Dictionary<string, int> actualDirectProblemWriters = new(StringComparer.Ordinal);
+        Dictionary<string, int> actualProblemMediaTypeReferences = new(StringComparer.Ordinal);
+        Dictionary<string, int> actualTypedResultsProblemCounts = new(StringComparer.Ordinal);
+        Dictionary<string, int> actualNewProblemDetailsCounts = new(StringComparer.Ordinal);
+        Dictionary<string, int> actualProblemDetailsServiceCounts = new(StringComparer.Ordinal);
 
         foreach (string filePath in Directory.EnumerateFiles(ServerSourceRoot, "*.cs", SearchOption.AllDirectories))
         {
             string relativePath = Path.GetRelativePath(ServerSourceRoot, filePath).Replace('\\', '/');
-            if (relativePath.StartsWith("bin/", StringComparison.Ordinal)
-                || relativePath.StartsWith("obj/", StringComparison.Ordinal))
+            string[] segments = relativePath.Split('/');
+            if (segments.Any(static segment => segment is "bin" or "obj"))
             {
                 continue;
             }
@@ -1211,6 +1226,32 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
             {
                 actualDirectProblemWriters[relativePath] = directWriterMatches;
             }
+
+            int mediaTypeMatches = Regex.Matches(source, @"application/problem\+json", RegexOptions.IgnoreCase).Count;
+            if (mediaTypeMatches > 0)
+            {
+                actualProblemMediaTypeReferences[relativePath] = mediaTypeMatches;
+            }
+
+            int typedResultsMatches = Regex.Matches(source, @"\bTypedResults\.Problem\s*\(").Count;
+            if (typedResultsMatches > 0)
+            {
+                actualTypedResultsProblemCounts[relativePath] = typedResultsMatches;
+            }
+
+            int newProblemDetailsMatches = Regex.Matches(
+                source,
+                @"\bnew\s+(?:[A-Za-z_][A-Za-z0-9_.]*\.)?(?:(?:Http)?Validation)?ProblemDetails\b").Count;
+            if (newProblemDetailsMatches > 0)
+            {
+                actualNewProblemDetailsCounts[relativePath] = newProblemDetailsMatches;
+            }
+
+            int problemDetailsServiceMatches = Regex.Matches(source, @"\bIProblemDetailsService\b").Count;
+            if (problemDetailsServiceMatches > 0)
+            {
+                actualProblemDetailsServiceCounts[relativePath] = problemDetailsServiceMatches;
+            }
         }
 
         actualResultsProblemCounts.OrderBy(static pair => pair.Key, StringComparer.Ordinal).ToArray()
@@ -1218,6 +1259,374 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
 
         actualDirectProblemWriters.OrderBy(static pair => pair.Key, StringComparer.Ordinal).ToArray()
             .ShouldBe(expectedDirectProblemWriters.OrderBy(static pair => pair.Key, StringComparer.Ordinal).ToArray());
+
+        actualProblemMediaTypeReferences.OrderBy(static pair => pair.Key, StringComparer.Ordinal).ToArray()
+            .ShouldBe(expectedProblemMediaTypeReferences.OrderBy(static pair => pair.Key, StringComparer.Ordinal).ToArray());
+
+        actualTypedResultsProblemCounts.ShouldBeEmpty("Unexpected TypedResults.Problem(...) writer found outside inventory.");
+        actualNewProblemDetailsCounts.ShouldBeEmpty("Unexpected direct ProblemDetails instantiation found outside inventory.");
+        actualProblemDetailsServiceCounts.ShouldBeEmpty("Unexpected IProblemDetailsService usage found outside inventory.");
+    }
+
+    /// <summary>
+    /// Executes and verifies the exact emitted Problem Details payloads for the 3 <c>Results.Problem</c>
+    /// call sites in <see cref="FoldersDomainServiceEndpoints"/> (<c>/project</c> 503/422 internal callbacks
+    /// and v1/v2 <c>GetFolderLifecycleStatus</c> freshness 400) and all 5 <c>Results.Problem</c> call sites
+    /// in <see cref="FoldersDomainServiceRequestHandler"/> (internal EventStore <c>/process</c> callback).
+    /// </summary>
+    [Fact]
+    public async Task InternalProcessAndProjectAndV1LifecycleProblemSitesEmitDocumentedShapesAsync()
+    {
+        var vocabulary = LoadClosedVocabulary();
+
+        // Part A: Execute all 5 Results.Problem sites in FoldersDomainServiceRequestHandler (internal /process callback).
+        ServiceProvider services = new ServiceCollection()
+            .AddLogging()
+            .BuildServiceProvider();
+        try
+        {
+            InMemoryFolderTenantAccessProjectionStore tenantStore = new();
+            await tenantStore.SaveAsync(new FolderTenantAccessProjection
+            {
+                TenantId = "tenant-a",
+                Enabled = true,
+                Principals = new Dictionary<string, FolderTenantPrincipalEvidence>(StringComparer.Ordinal)
+                {
+                    ["user-a"] = new("user-a", "Administrator"),
+                },
+                Watermark = 1,
+                ProjectionWatermark = "tenant-a:1",
+                LastEventTimestamp = ReferenceTimestamp,
+            }, TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            SystemUtcClock clock = new();
+            LayeredFolderAuthorizationService authorizer = new(
+                new TenantAccessAuthorizer(tenantStore, clock, new TenantAccessOptions()),
+                new AllowingTestFolderPermissionEvidenceProvider(),
+                new HistoricalMutationAllowingValidator(),
+                new HistoricalMutationAllowingDaprPolicy(),
+                clock);
+
+            HistoricalMutationStaticIdentity identity = new();
+
+            CommandEnvelope validCommand = new(
+                MessageId: "msg_0000000000000001",
+                TenantId: "tenant-a",
+                Domain: FoldersServerModule.DomainName,
+                AggregateId: "folder_0000000001",
+                CommandType: FoldersServerModule.ArchiveFolderCommandType,
+                Payload: [],
+                CorrelationId: "corr_proc_0000000001",
+                CausationId: null,
+                UserId: "user-a",
+                Extensions: new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["taskId"] = "task_000000000000001",
+                });
+
+            // 1. Site 1 (401): HumanAuthorityReceiptVerifier rejects unauthenticated /process caller.
+            FoldersDomainServiceRequestHandler receiptHandler = new(
+                [],
+                authorizer,
+                identity,
+                identity,
+                new FolderCommandActionTokenMapper(),
+                new ScopedLayeredFolderAuthorizationResultAccessor(),
+                humanReceiptVerifier: new HumanAuthorityReceiptVerifier(
+                    new HttpContextAccessor(),
+                    new ConfigurationBuilder().Build(),
+                    TimeProvider.System));
+            IResult receiptDenied = await receiptHandler.ProcessAsync(
+                new DomainServiceRequest(validCommand, CurrentState: null),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            using (JsonDocument doc = await ExecuteProblemResultAsync(receiptDenied, services).ConfigureAwait(true))
+            {
+                JsonElement root = doc.RootElement;
+                root.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status401Unauthorized);
+                root.GetProperty("category").GetString().ShouldBe("authentication_failure");
+                root.GetProperty("code").GetString().ShouldBe("authentication_failure");
+                root.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+                root.GetProperty("clientAction").GetString().ShouldBe("authenticate");
+                root.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+            }
+
+            // 2. Site 2 (400): Malformed process envelope (missing taskId extension).
+            FoldersDomainServiceRequestHandler noProcessorHandler = new(
+                [],
+                authorizer,
+                identity,
+                identity,
+                new FolderCommandActionTokenMapper(),
+                new ScopedLayeredFolderAuthorizationResultAccessor());
+            CommandEnvelope invalidEnvelopeCommand = validCommand with { Extensions = null };
+            IResult malformedEnvelope = await noProcessorHandler.ProcessAsync(
+                new DomainServiceRequest(invalidEnvelopeCommand, CurrentState: null),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            using (JsonDocument doc = await ExecuteProblemResultAsync(malformedEnvelope, services).ConfigureAwait(true))
+            {
+                JsonElement root = doc.RootElement;
+                root.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status400BadRequest);
+                root.GetProperty("category").GetString().ShouldBe("validation_error");
+                root.GetProperty("code").GetString().ShouldBe("validation_error");
+                root.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+                root.GetProperty("clientAction").GetString().ShouldBe("correct_request");
+                root.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+            }
+
+            // 3. Site 3 (501): No domain processor registered.
+            IResult noProcessorResult = await noProcessorHandler.ProcessAsync(
+                new DomainServiceRequest(validCommand, CurrentState: null),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            using (JsonDocument doc = await ExecuteProblemResultAsync(noProcessorResult, services).ConfigureAwait(true))
+            {
+                JsonElement root = doc.RootElement;
+                root.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status501NotImplemented);
+                root.GetProperty("title").GetString().ShouldBe("No Folders domain processor is registered.");
+            }
+
+            // 4. Site 4 (500): Multiple domain processors registered.
+            FoldersDomainServiceRequestHandler multiProcessorHandler = new(
+                [new NoOpTestDomainProcessor(), new NoOpTestDomainProcessor()],
+                authorizer,
+                identity,
+                identity,
+                new FolderCommandActionTokenMapper(),
+                new ScopedLayeredFolderAuthorizationResultAccessor());
+            IResult multiProcessorResult = await multiProcessorHandler.ProcessAsync(
+                new DomainServiceRequest(validCommand, CurrentState: null),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            using (JsonDocument doc = await ExecuteProblemResultAsync(multiProcessorResult, services).ConfigureAwait(true))
+            {
+                JsonElement root = doc.RootElement;
+                root.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status500InternalServerError);
+                root.GetProperty("title").GetString().ShouldBe("Multiple Folders domain processors are registered; the dispatcher requires exactly one.");
+            }
+
+            // 5. Site 5 (SafeAclBootstrapDenial: 403 permission_denied and 503 authorization_unavailable).
+            CommandEnvelope bootstrapMismatchCommand = validCommand with
+            {
+                TenantId = "other-tenant",
+                AggregateId = "other-tenant",
+                CommandType = FoldersServerModule.InitializeOrganizationAclBaselineCommandType,
+            };
+            IResult bootstrapDenied = await noProcessorHandler.ProcessAsync(
+                new DomainServiceRequest(bootstrapMismatchCommand, CurrentState: null),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            using (JsonDocument doc = await ExecuteProblemResultAsync(bootstrapDenied, services).ConfigureAwait(true))
+            {
+                JsonElement root = doc.RootElement;
+                root.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status403Forbidden);
+                root.GetProperty("category").GetString().ShouldBe("authorization_denied");
+                root.GetProperty("code").GetString().ShouldBe("permission_denied");
+                root.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+                root.GetProperty("clientAction").GetString().ShouldBe("request_access");
+                root.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+            }
+
+            IResult malformedCurrentStateDenied = await noProcessorHandler.ProcessAsync(
+                new DomainServiceRequest(
+                    validCommand,
+                    CurrentState: JsonSerializer.SerializeToElement(new { events = "invalid-retained-events", currentSequence = 1 })),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            using (JsonDocument doc = await ExecuteProblemResultAsync(malformedCurrentStateDenied, services).ConfigureAwait(true))
+            {
+                JsonElement root = doc.RootElement;
+                root.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status503ServiceUnavailable);
+                root.GetProperty("category").GetString().ShouldBe("authorization_unavailable");
+                root.GetProperty("code").GetString().ShouldBe("authorization_unavailable");
+                root.GetProperty("retryable").GetBoolean().ShouldBeTrue();
+                root.GetProperty("clientAction").GetString().ShouldBe("retry");
+                root.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+            }
+        }
+        finally
+        {
+            await services.DisposeAsync().ConfigureAwait(true);
+        }
+
+        // Part B: Execute all 3 Results.Problem sites in FoldersDomainServiceEndpoints.cs.
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Development",
+        });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddLogging();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddFoldersServerTestDefaults();
+        builder.AddFoldersServerHost();
+        builder.Services.PostConfigure<Microsoft.AspNetCore.Authorization.AuthorizationOptions>(static options =>
+        {
+            options.FallbackPolicy = null;
+            options.AddPolicy(
+                EventStoreHttpHostSecurityExtensions.HumanPolicy,
+                static policy => policy.RequireAssertion(static _ => true));
+        });
+        builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
+        builder.Services.AddSingleton<IFolderTenantAccessProjectionStore, InMemoryFolderTenantAccessProjectionStore>();
+        builder.Services.RemoveAll<IEffectivePermissionsReadModel>();
+        builder.Services.AddSingleton<InMemoryEffectivePermissionsReadModel>();
+        builder.Services.AddSingleton<IEffectivePermissionsReadModel>(static sp =>
+            sp.GetRequiredService<InMemoryEffectivePermissionsReadModel>());
+        builder.Services.RemoveAll<IFolderPermissionEvidenceProvider>();
+        builder.Services.AddSingleton<IFolderPermissionEvidenceProvider, AllowingTestFolderPermissionEvidenceProvider>();
+        builder.Services.RemoveAll<IDomainProjectionHandler>();
+        builder.Services.AddSingleton<IDomainProjectionHandler, ThrowingTestProjectionHandler>();
+        builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();
+        builder.Services.AddSingleton<IEventStoreAuthorizationValidator, HistoricalMutationAllowingValidator>();
+        builder.Services.RemoveAll<IDaprPolicyEvidenceProvider>();
+        builder.Services.AddSingleton<IDaprPolicyEvidenceProvider, HistoricalMutationAllowingDaprPolicy>();
+        HistoricalMutationStaticIdentity endpointIdentity = new();
+        builder.Services.RemoveAll<ITenantContextAccessor>();
+        builder.Services.AddSingleton<ITenantContextAccessor>(endpointIdentity);
+        builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(endpointIdentity);
+        builder.Services.RemoveAll<HumanAuthorityReceiptVerifier>();
+        for (int index = builder.Services.Count - 1; index >= 0; index--)
+        {
+            if (builder.Services[index].ImplementationType?.Name is "EventStoreHttpHostSecurityStartupValidator"
+                or "FoldersAuthSchemeValidator")
+            {
+                builder.Services.RemoveAt(index);
+            }
+        }
+
+        WebApplication app = builder.Build();
+        try
+        {
+            InMemoryFolderTenantAccessProjectionStore endpointTenants = (InMemoryFolderTenantAccessProjectionStore)app.Services
+                .GetRequiredService<IFolderTenantAccessProjectionStore>();
+            await endpointTenants.SaveAsync(new FolderTenantAccessProjection
+            {
+                TenantId = "tenant-a",
+                Enabled = true,
+                Principals = new Dictionary<string, FolderTenantPrincipalEvidence>(StringComparer.Ordinal)
+                {
+                    ["user-a"] = new("user-a", "Administrator"),
+                },
+                Watermark = 1,
+                ProjectionWatermark = "tenant-a:1",
+                LastEventTimestamp = ReferenceTimestamp,
+            }, TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            InMemoryEffectivePermissionsReadModel endpointPermissions = (InMemoryEffectivePermissionsReadModel)app.Services
+                .GetRequiredService<IEffectivePermissionsReadModel>();
+            endpointPermissions.Save(new EffectivePermissionsReadModelSnapshot(
+                ManagedTenantId: "tenant-a",
+                OrganizationId: "organization-a",
+                FolderId: "folder_0000000001",
+                LifecycleState: EffectivePermissionsFolderLifecycleState.Active,
+                EvidenceRows:
+                [
+                    new EffectivePermissionEvidenceRow(
+                        EffectivePermissionEvidenceSource.OrganizationBaselineGrant,
+                        EffectivePermissionPrincipal.User("user-a"),
+                        "read_metadata",
+                        Sequence: 1,
+                        EffectiveAt: ReferenceTimestamp),
+                ],
+                Freshness: new EffectivePermissionsFreshness(
+                    ReadConsistency: "read_your_writes",
+                    ObservedAt: ReferenceTimestamp,
+                    ProjectionWatermark: "permission_watermark_v1",
+                    Stale: false,
+                    ReasonCode: null),
+                RevocationFreshnessEstablished: true,
+                TaskScope: null));
+
+            app.UsePd10V2CandidateCompatibilitySeam();
+            app.UseRouting();
+            app.UseAuthorization();
+            app.MapFoldersDomainServiceEndpoints();
+            await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            HttpClient client = app.GetTestClient();
+
+            // 1. Site 1 (/project 503): projection handler throws OperationalStatusUnavailableException.
+            ProjectionRequest unavailableProjection = new(
+                TenantId: "tenant-a",
+                Domain: FoldersServerModule.DomainName,
+                AggregateId: "folder_0000000001",
+                Events: []);
+            using (HttpRequestMessage request = new(HttpMethod.Post, FoldersServerModule.ProjectRoute)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(unavailableProjection), Encoding.UTF8, "application/json"),
+            })
+            using (HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true))
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+                response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+                using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+                doc.RootElement.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status503ServiceUnavailable);
+                doc.RootElement.GetProperty("category").GetString().ShouldBe("projection_unavailable");
+            }
+
+            // 2. Site 2 (/project 422): unrecognized stored event type triggers projection_unreadable.
+            ProjectionRequest unreadableProjection = new(
+                TenantId: "tenant-a",
+                Domain: FoldersServerModule.DomainName,
+                AggregateId: "folder_0000000001",
+                Events:
+                [
+                    new ProjectionEventDto(
+                        "Unknown.Unregistered.EventType",
+                        [],
+                        "json",
+                        1,
+                        ReferenceTimestamp,
+                        "corr_proj_0000000001"),
+                ]);
+            using (HttpRequestMessage request = new(HttpMethod.Post, FoldersServerModule.ProjectRoute)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(unreadableProjection), Encoding.UTF8, "application/json"),
+            })
+            using (HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true))
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+                response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+                using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+                doc.RootElement.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status422UnprocessableEntity);
+                doc.RootElement.GetProperty("category").GetString().ShouldBe("projection_unreadable");
+                doc.RootElement.GetProperty("code").GetString().ShouldBe("projection_unreadable");
+            }
+
+            // 3. Site 3 (GetFolderLifecycleStatus 400 unsupported_read_consistency): both raw v1 and v2 seam-normalized.
+            using (HttpRequestMessage v1FreshnessRequest = new(HttpMethod.Get, "/api/v1/folders/folder_0000000001/lifecycle-status"))
+            {
+                v1FreshnessRequest.Headers.Add("X-Correlation-Id", "corr_life_0000000001");
+                v1FreshnessRequest.Headers.Add("X-Hexalith-Task-Id", "task_000000000000001");
+                v1FreshnessRequest.Headers.Add("X-Hexalith-Freshness", "read_your_writes");
+                using HttpResponseMessage response = await client.SendAsync(v1FreshnessRequest, TestContext.Current.CancellationToken).ConfigureAwait(true);
+                response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+                response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+                using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+                JsonElement root = doc.RootElement;
+                root.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status400BadRequest);
+                root.GetProperty("category").GetString().ShouldBe("validation_error");
+                root.GetProperty("code").GetString().ShouldBe("unsupported_read_consistency");
+                root.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+                root.GetProperty("clientAction").GetString().ShouldBe("no_action");
+                root.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+            }
+
+            using (HttpRequestMessage v2FreshnessRequest = new(HttpMethod.Get, "/api/v2/folders/folder_0000000001/lifecycle-status"))
+            {
+                v2FreshnessRequest.Headers.Add("X-Correlation-Id", "corr_life_0000000001");
+                v2FreshnessRequest.Headers.Add("X-Hexalith-Freshness", "read_your_writes");
+                using HttpResponseMessage response = await client.SendAsync(v2FreshnessRequest, TestContext.Current.CancellationToken).ConfigureAwait(true);
+                await AssertStrictV2HttpProblemAsync(
+                    response,
+                    HttpStatusCode.BadRequest,
+                    "GetFolderLifecycleStatus",
+                    vocabulary,
+                    expectedCategory: "validation_error",
+                    expectedCode: "unsupported_read_consistency",
+                    expectedClientAction: "revise_request").ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            await app.DisposeAsync().ConfigureAwait(true);
+        }
     }
 
     private static async Task<WebApplication> BuildPd10SeamHostAsync(
@@ -1333,7 +1742,8 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
             IReadOnlyDictionary<string, HashSet<string>> OperationProblemTuples) vocabulary,
         string expectedCategory,
         string expectedCode,
-        string expectedClientAction)
+        string expectedClientAction,
+        IReadOnlyDictionary<string, string>? expectedDetails = null)
     {
         response.StatusCode.ShouldBe(expectedStatus);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
@@ -1360,6 +1770,17 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
         root.GetProperty("category").GetString().ShouldBe(expectedCategory);
         root.GetProperty("code").GetString().ShouldBe(expectedCode);
         root.GetProperty("clientAction").GetString().ShouldBe(expectedClientAction);
+
+        if (expectedDetails is not null)
+        {
+            JsonElement details = root.GetProperty("details");
+            foreach ((string key, string expectedValue) in expectedDetails)
+            {
+                details.TryGetProperty(key, out JsonElement actualElement)
+                    .ShouldBeTrue($"{operationId ?? "direct"}: details must include '{key}'");
+                actualElement.GetString().ShouldBe(expectedValue, $"{operationId ?? "direct"}: details.{key}");
+            }
+        }
 
         if (operationId is not null)
         {
@@ -1637,5 +2058,27 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
         }
 
         throw new DirectoryNotFoundException("Could not locate Hexalith.Folders repository root.");
+    }
+
+    private sealed class AllowingTestFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider
+    {
+        public Task<FolderPermissionEvidenceResult> GetEvidenceAsync(
+            FolderPermissionEvidenceRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(FolderPermissionEvidenceResult.Allowed("folder_watermark_v1"));
+    }
+
+    private sealed class NoOpTestDomainProcessor : IDomainProcessor
+    {
+        public Task<DomainResult> ProcessAsync(CommandEnvelope command, object? currentState)
+            => Task.FromResult(DomainResult.NoOp());
+    }
+
+    private sealed class ThrowingTestProjectionHandler : IDomainProjectionHandler
+    {
+        public string Domain => FoldersServerModule.DomainName;
+
+        public ProjectionResponse Project(ProjectionRequest request)
+            => throw new OperationalStatusUnavailableException();
     }
 }

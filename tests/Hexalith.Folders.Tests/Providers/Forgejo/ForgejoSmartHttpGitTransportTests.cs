@@ -969,6 +969,143 @@ public sealed class ForgejoSmartHttpGitTransportTests
     }
 
     [Fact]
+    public async Task ConcurrentAcquireAndDisposeNeverGrantsPermitAfterDisposalAndDrainsCleanlyAsync()
+    {
+        for (int iteration = 0; iteration < 100; iteration++)
+        {
+            int drainedCount = 0;
+            ForgejoNativeOperationGate gate = new(() => Interlocked.Increment(ref drainedCount));
+            using ManualResetEventSlim start = new(initialState: false);
+            int permitGrantedAfterDispose = 0;
+            int disposeCompleted = 0;
+
+            Task[] tasks = new Task[8];
+            tasks[0] = Task.Run(() =>
+            {
+                start.Wait();
+                gate.Dispose();
+                Volatile.Write(ref disposeCompleted, 1);
+            }, TestContext.Current.CancellationToken);
+
+            for (int index = 1; index < tasks.Length; index++)
+            {
+                tasks[index] = Task.Run(async () =>
+                {
+                    start.Wait();
+                    bool disposedBeforeAttempt = Volatile.Read(ref disposeCompleted) != 0;
+                    ForgejoNativeOperationPermit? permit = null;
+                    try
+                    {
+                        permit = await gate.AcquireAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+                        if (disposedBeforeAttempt)
+                        {
+                            Interlocked.Increment(ref permitGrantedAfterDispose);
+                        }
+
+                        gate.IsUnderlyingSemaphoreDisposed.ShouldBeFalse();
+                        Volatile.Read(ref drainedCount).ShouldBe(0);
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        // Expected once Dispose() wins the atomic state transition.
+                    }
+                    finally
+                    {
+                        permit?.ReleaseByCaller();
+                    }
+                }, TestContext.Current.CancellationToken);
+            }
+
+            start.Set();
+            await Task.WhenAll(tasks).ConfigureAwait(true);
+
+            permitGrantedAfterDispose.ShouldBe(0);
+            gate.IsUnderlyingSemaphoreDisposed.ShouldBeTrue();
+            drainedCount.ShouldBe(1);
+
+            await Should.ThrowAsync<ObjectDisposedException>(
+                () => gate.AcquireAsync(TestContext.Current.CancellationToken).AsTask()).ConfigureAwait(true);
+            gate.Dispose();
+            drainedCount.ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public async Task DisposeAsyncDefersHttpClientDisposalUntilHeldNativePermitReleasesAsync()
+    {
+        ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+
+        // Idle disposal must dispose the underlying HttpClient immediately.
+        AdvertisementHandler idleHandler = new(target);
+        HttpClient idleHttpClient = new(idleHandler, disposeHandler: true);
+        idleHttpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "token");
+        ForgejoHttpApiClient idleClient = new(
+            idleHttpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute));
+        await idleClient.DisposeAsync().ConfigureAwait(true);
+        idleClient.IsNativeOperationGateDisposed.ShouldBeTrue();
+        idleHandler.IsDisposed.ShouldBeTrue();
+
+        // Active permit must defer HttpClient disposal until the worker releases the permit.
+        AdvertisementHandler activeHandler = new(target);
+        HttpClient activeHttpClient = new(activeHandler, disposeHandler: true);
+        activeHttpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "token");
+        using ManualResetEventSlim releaseWorker = new(initialState: false);
+        TaskCompletionSource workerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource workerCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ForgejoSmartHttpGitTransportTestHooks hooks = new()
+        {
+            AllowAmbientConfigurationForTests = true,
+            OperationTimeout = TimeSpan.FromMilliseconds(250),
+            BeforeRepositoryOpen = _ =>
+            {
+                workerStarted.TrySetResult();
+                releaseWorker.Wait();
+                throw new InvalidOperationException("controlled worker completion");
+            },
+            NativeOperationCompleted = () => workerCompleted.TrySetResult(),
+        };
+        ForgejoHttpApiClient activeClient = new(
+            activeHttpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            transportTestHooks: hooks);
+
+        try
+        {
+            Task<ForgejoFileMutationResult> call = activeClient.StageFileChangesAsync(
+                StageRequest(target),
+                TestContext.Current.CancellationToken);
+            await workerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+            ForgejoFileMutationResult timedOut = await call.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+            timedOut.FailureCondition.ShouldBe(ForgejoApiFailureCondition.OperationTimedOut);
+
+            await activeClient.DisposeAsync().ConfigureAwait(true);
+            await activeClient.DisposeAsync().ConfigureAwait(true);
+
+            activeClient.IsNativeOperationGateDisposed.ShouldBeFalse();
+            activeHandler.IsDisposed.ShouldBeFalse();
+            using HttpResponseMessage inFlightProbe = await activeHttpClient.GetAsync(
+                new Uri("https://forgejo.invalid/api/v1/version", UriKind.Absolute),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            inFlightProbe.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        finally
+        {
+            releaseWorker.Set();
+            await workerCompleted.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        activeClient.IsNativeOperationGateDisposed.ShouldBeTrue();
+        activeHandler.IsDisposed.ShouldBeTrue();
+        await Should.ThrowAsync<ObjectDisposedException>(
+            () => activeHttpClient.GetAsync(
+                new Uri("https://forgejo.invalid/api/v1/version", UriKind.Absolute),
+                TestContext.Current.CancellationToken)).ConfigureAwait(true);
+    }
+
+    [Fact]
     public void CallerInterruptionAndReceivePackDispatchAreMutuallyExclusive()
     {
         ForgejoCommitDispatchState interruptedFirst = new();
@@ -1273,7 +1410,17 @@ public sealed class ForgejoSmartHttpGitTransportTests
 
     private sealed class AdvertisementHandler(ProviderGitOperationResolvedTarget target) : HttpMessageHandler
     {
+        private int _disposed;
+
         public List<(HttpMethod Method, Uri Uri)> Requests { get; } = [];
+
+        public bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+
+        protected override void Dispose(bool disposing)
+        {
+            Volatile.Write(ref _disposed, 1);
+            base.Dispose(disposing);
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,

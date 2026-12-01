@@ -100,8 +100,8 @@ public sealed class FolderArchiveAuthorizationGateTests
             FolderResultCode result = FolderArchiveTenantGate.Map(TenantAccessOutcome.Allowed);
 
             result.ShouldBe(FolderResultCode.MalformedEvidence);
-            activity.GetTagItem("hexalith.folders.archive_gate.allowed_invariant_violation").ShouldBe(true);
-            activity.GetTagItem("hexalith.folders.archive_gate.unknown_outcome").ShouldBeNull();
+            activity.GetTagItem(FolderArchiveTenantGate.AllowedInvariantViolationTag).ShouldBe(true);
+            activity.GetTagItem(FolderArchiveTenantGate.UnknownOutcomeTag).ShouldBeNull();
         }
     }
 
@@ -132,8 +132,8 @@ public sealed class FolderArchiveAuthorizationGateTests
             repository.StreamsLoaded.ShouldBe(0);
             repository.AppendsAttempted.ShouldBe(0);
             repository.EventsAppended.ShouldBe(0);
-            activity.GetTagItem("hexalith.folders.archive_gate.unknown_outcome").ShouldBe("999");
-            activity.GetTagItem("hexalith.folders.archive_gate.allowed_invariant_violation").ShouldBeNull();
+            activity.GetTagItem(FolderArchiveTenantGate.UnknownOutcomeTag).ShouldBe("999");
+            activity.GetTagItem(FolderArchiveTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
         }
     }
 
@@ -166,8 +166,8 @@ public sealed class FolderArchiveAuthorizationGateTests
                 FolderArchivePolicyEvidence.Allowed("tenant-a", "tenant-a", "folder-a", "policy-v1"));
 
             result.Code.ShouldBe(expectedCode);
-            activity.GetTagItem("hexalith.folders.archive_gate.allowed_invariant_violation").ShouldBeNull();
-            activity.GetTagItem("hexalith.folders.archive_gate.unknown_outcome").ShouldBeNull();
+            activity.GetTagItem(FolderArchiveTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(FolderArchiveTenantGate.UnknownOutcomeTag).ShouldBeNull();
         }
     }
 

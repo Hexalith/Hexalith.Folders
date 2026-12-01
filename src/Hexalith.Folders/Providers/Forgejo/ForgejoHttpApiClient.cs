@@ -18,7 +18,7 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
     private readonly Action? _beforeReceivePackDispatch;
     private readonly CertificateCheckHandler? _certificateCheck;
     private readonly ForgejoSmartHttpGitTransportTestHooks? _transportTestHooks;
-    private readonly ForgejoNativeOperationGate _nativeOperationGate = new();
+    private readonly ForgejoNativeOperationGate _nativeOperationGate;
 
     public ForgejoHttpApiClient(
         HttpClient client,
@@ -32,6 +32,7 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         _certificateCheck = certificateCheck;
         _beforeReceivePackDispatch = beforeReceivePackDispatch;
         _transportTestHooks = transportTestHooks;
+        _nativeOperationGate = new ForgejoNativeOperationGate(_client.Dispose);
         AuthenticationHeaderValue? authorization = client.DefaultRequestHeaders.Authorization;
         _authorizationHeader = authorization is not null
             && string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
@@ -48,7 +49,6 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
     public ValueTask DisposeAsync()
     {
         _nativeOperationGate.Dispose();
-        _client.Dispose();
         return ValueTask.CompletedTask;
     }
 

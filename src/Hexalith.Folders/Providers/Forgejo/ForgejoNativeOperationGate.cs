@@ -2,18 +2,20 @@ namespace Hexalith.Folders.Providers.Forgejo;
 
 /// <summary>
 /// Serializes native smart-Git operations for one <see cref="ForgejoHttpApiClient"/> instance
-/// while deferring semaphore disposal until active waiters and transferred permits finish.
+/// while deferring semaphore and resource disposal until active waiters and transferred permits finish.
 /// </summary>
-internal sealed class ForgejoNativeOperationGate : IDisposable
+/// <param name="onDrained">Optional callback invoked once when the gate is disposed and all active references drain.</param>
+internal sealed class ForgejoNativeOperationGate(Action? onDrained = null) : IDisposable
 {
+    private const int DisposedFlag = unchecked((int)0x80000000);
+    private const int ReferenceCountMask = ~DisposedFlag;
     private readonly SemaphoreSlim _semaphore = new(1, 1);
-    private int _activeReferences = 1;
-    private int _disposed;
+    private int _state = 1;
 
     /// <summary>
     /// Gets whether the underlying semaphore has been disposed after all permits and waiters drained.
     /// </summary>
-    internal bool IsUnderlyingSemaphoreDisposed => Volatile.Read(ref _activeReferences) == 0;
+    internal bool IsUnderlyingSemaphoreDisposed => (Volatile.Read(ref _state) & ~DisposedFlag) == 0;
 
     /// <summary>
     /// Acquires the single native-operation permit for this gate.
@@ -57,9 +59,25 @@ internal sealed class ForgejoNativeOperationGate : IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        while (true)
         {
-            ReleaseReference();
+            int current = Volatile.Read(ref _state);
+            if ((current & DisposedFlag) != 0)
+            {
+                return;
+            }
+
+            int count = current & ReferenceCountMask;
+            int next = DisposedFlag | (count - 1);
+            if (Interlocked.CompareExchange(ref _state, next, current) == current)
+            {
+                if (count == 1)
+                {
+                    Drain();
+                }
+
+                return;
+            }
         }
     }
 
@@ -67,13 +85,20 @@ internal sealed class ForgejoNativeOperationGate : IDisposable
     {
         while (true)
         {
-            int current = Volatile.Read(ref _activeReferences);
-            if (current <= 0 || Volatile.Read(ref _disposed) != 0)
+            int current = Volatile.Read(ref _state);
+            int count = current & ReferenceCountMask;
+            if ((current & DisposedFlag) != 0 || count == 0)
             {
                 return false;
             }
 
-            if (Interlocked.CompareExchange(ref _activeReferences, current + 1, current) == current)
+            if (count == ReferenceCountMask)
+            {
+                throw new InvalidOperationException("The native operation gate reference count exceeded its maximum capacity.");
+            }
+
+            int next = current + 1;
+            if (Interlocked.CompareExchange(ref _state, next, current) == current)
             {
                 return true;
             }
@@ -82,7 +107,35 @@ internal sealed class ForgejoNativeOperationGate : IDisposable
 
     private void ReleaseReference()
     {
-        if (Interlocked.Decrement(ref _activeReferences) == 0)
+        while (true)
+        {
+            int current = Volatile.Read(ref _state);
+            int count = current & ReferenceCountMask;
+            if (count == 0)
+            {
+                return;
+            }
+
+            int next = (current & DisposedFlag) | (count - 1);
+            if (Interlocked.CompareExchange(ref _state, next, current) == current)
+            {
+                if (count == 1)
+                {
+                    Drain();
+                }
+
+                return;
+            }
+        }
+    }
+
+    private void Drain()
+    {
+        try
+        {
+            onDrained?.Invoke();
+        }
+        finally
         {
             _semaphore.Dispose();
         }

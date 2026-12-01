@@ -1024,6 +1024,12 @@ public static partial class Pd10V2CandidateCompatibilitySeam
             {
                 problem["code"] = "projection_unavailable";
             }
+            else if (category == "lock_expired"
+                && problem["details"] is JsonObject lockExpiredDetails
+                && !lockExpiredDetails.ContainsKey("leaseStatus"))
+            {
+                lockExpiredDetails["leaseStatus"] = "expired";
+            }
         }
 
         problem["clientAction"] = (category, code) switch

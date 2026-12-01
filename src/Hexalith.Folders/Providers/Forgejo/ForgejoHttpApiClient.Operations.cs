@@ -388,9 +388,13 @@ internal sealed partial class ForgejoHttpApiClient
                 observed.FullRef,
                 observed.ObjectType);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return ForgejoOperationStatusResult.Failure(ForgejoApiFailureCondition.ObservationCancelled);
+        }
+        catch (OperationCanceledException)
+        {
+            return ForgejoOperationStatusResult.Failure(ForgejoApiFailureCondition.OperationTimedOut);
         }
         catch (Exception)
         {

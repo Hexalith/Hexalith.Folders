@@ -10,6 +10,16 @@ namespace Hexalith.Folders.Testing.Tests;
 
 public sealed class ScaffoldContractTests
 {
+    private static readonly string[] GitEnvironmentOverrideVariables =
+    [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    ];
+
     private static readonly string[] ExpectedRootPolicyProjects =
     [
         "samples/Hexalith.Folders.Sample.Tests/Hexalith.Folders.Sample.Tests.csproj",
@@ -1336,6 +1346,11 @@ public sealed class ScaffoldContractTests
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+        foreach (string variable in GitEnvironmentOverrideVariables)
+        {
+            startInfo.Environment.Remove(variable);
+        }
+
         startInfo.ArgumentList.Add("ls-files");
         startInfo.ArgumentList.Add("-z");
 
@@ -1356,6 +1371,18 @@ public sealed class ScaffoldContractTests
                 // Process exited between the timeout and the kill attempt.
             }
 
+            try
+            {
+                process.WaitForExit(5_000);
+            }
+            catch (InvalidOperationException)
+            {
+                // Process already exited before the post-kill wait began.
+            }
+
+            ObserveProcessReadTask(standardOutputTask);
+            ObserveProcessReadTask(standardErrorTask);
+
             throw new InvalidOperationException("git ls-files -z timed out while enumerating tracked repository paths.");
         }
 
@@ -1368,6 +1395,28 @@ public sealed class ScaffoldContractTests
         }
 
         return standardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    private static void ObserveProcessReadTask(Task<string> readTask)
+    {
+        try
+        {
+            if (readTask.Wait(TimeSpan.FromSeconds(5)))
+            {
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // Expected when the timed-out child process is killed while reading its streams.
+            return;
+        }
+
+        _ = readTask.ContinueWith(
+            static completed => _ = completed.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     private static string[] FindForbiddenTrackedLitterPaths(IEnumerable<string> trackedPaths) =>
