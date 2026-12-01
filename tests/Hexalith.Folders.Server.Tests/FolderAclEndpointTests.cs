@@ -84,6 +84,90 @@ public sealed class FolderAclEndpointTests
     }
 
     [Fact]
+    public async Task UpdateAndListFolderAclEntryShouldRoundTrip128CharOpaqueSubjectRef()
+    {
+        string longPrincipalId = "UserOpaque128_" + new string('A', 114);
+        longPrincipalId.Length.ShouldBe(128);
+        string aclEntryId = FolderAclContract.DeriveAclEntryId("user", longPrincipalId, "administer");
+        aclEntryId.Length.ShouldBe(68);
+        aclEntryId.StartsWith("acl_", StringComparison.Ordinal).ShouldBeTrue();
+
+        FolderPermissionProjection projection = new(
+            "tenant-a",
+            "organization-a",
+            "folder-a",
+            2,
+            IsCreated: true,
+            IsArchived: false,
+            DateTimeOffset.UtcNow,
+            [
+                new FolderPermissionOverrideEntry(
+                    FolderAccessPrincipalKind.User,
+                    longPrincipalId,
+                    FolderAclContract.AdministerAction,
+                    IsGranted: true,
+                    AccessSequence: 1,
+                    DateTimeOffset.UtcNow),
+            ],
+            []);
+
+        RecordingEventStoreGatewayClient gateway = new();
+        await using WebApplication app = BuildApp(gateway, aclReadModel: new StaticFolderAclReadModel(projection));
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        using HttpClient client = app.GetTestClient();
+
+        using HttpRequestMessage grantRequest = new(HttpMethod.Put, $"/api/v1/folders/folder-a/acl/{aclEntryId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                requestSchemaVersion = "v1",
+                subjectRef = $"user:{longPrincipalId}",
+                permissionLevel = "administer",
+                effect = "grant",
+            }),
+        };
+        grantRequest.Headers.Add("Idempotency-Key", "idempotency-long-grant");
+        grantRequest.Headers.Add("X-Correlation-Id", "correlation-a");
+        grantRequest.Headers.Add("X-Hexalith-Task-Id", "task-a");
+
+        using HttpResponseMessage grantResponse = await client.SendAsync(grantRequest, TestContext.Current.CancellationToken);
+        grantResponse.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+
+        using HttpResponseMessage listResponse = await client.GetAsync("/api/v1/folders/folder-a/acl", TestContext.Current.CancellationToken);
+        string listJson = await listResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        listResponse.StatusCode.ShouldBe(HttpStatusCode.OK, listJson);
+
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(listJson);
+        System.Text.Json.JsonElement listedEntry = document.RootElement.GetProperty("items").EnumerateArray().ShouldHaveSingleItem();
+        string listedAclEntryId = listedEntry.GetProperty("aclEntryId").GetString()!;
+        listedAclEntryId.ShouldBe(aclEntryId);
+        listedEntry.GetProperty("subjectRef").GetString().ShouldBe($"user:{longPrincipalId}");
+        listedEntry.GetProperty("permissionLevel").GetString().ShouldBe("administer");
+        listedEntry.GetProperty("effect").GetString().ShouldBe("grant");
+
+        using HttpRequestMessage revokeRequest = new(HttpMethod.Put, $"/api/v1/folders/folder-a/acl/{listedAclEntryId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                requestSchemaVersion = "v1",
+                subjectRef = $"user:{longPrincipalId}",
+                permissionLevel = "administer",
+                effect = "revoke",
+            }),
+        };
+        revokeRequest.Headers.Add("Idempotency-Key", "idempotency-long-revoke");
+        revokeRequest.Headers.Add("X-Correlation-Id", "correlation-a");
+        revokeRequest.Headers.Add("X-Hexalith-Task-Id", "task-a");
+
+        using HttpResponseMessage revokeResponse = await client.SendAsync(revokeRequest, TestContext.Current.CancellationToken);
+        revokeResponse.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        gateway.Requests.Count.ShouldBe(2);
+        gateway.Requests[0].CommandType.ShouldBe(FoldersServerModule.GrantFolderAccessCommandType);
+        gateway.Requests[1].CommandType.ShouldBe(FoldersServerModule.RevokeFolderAccessCommandType);
+    }
+
+    [Fact]
     public async Task UpdateFolderAclEntryShouldRejectAclEntryIdMismatchBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();

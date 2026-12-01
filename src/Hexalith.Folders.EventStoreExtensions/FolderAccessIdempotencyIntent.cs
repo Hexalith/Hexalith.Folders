@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,6 +10,9 @@ namespace Hexalith.Folders.EventStore;
 /// <summary>Shared Contract Spine fields for Grant/Revoke folder access adapters.</summary>
 internal static class FolderAccessIdempotencyIntent
 {
+    private const int MaxAclEntryIdLength = 128;
+    private const string OverflowAclEntryIdPrefix = "acl_";
+
     public static IdempotencyCanonicalIntent Create(IdempotencyIntentCommand command, string effect)
     {
         using JsonDocument document = FoldersCanonicalIntentBuilder.ParsePayload(command);
@@ -167,9 +171,25 @@ internal static class FolderAccessIdempotencyIntent
         return true;
     }
 
-    private static string DeriveAclEntryId(string principalKindToken, string principalId, string permissionLevel)
-        => Convert.ToBase64String(Encoding.UTF8.GetBytes($"{principalKindToken}|{principalId}|{permissionLevel}"))
+    /// <summary>
+    /// Derives the deterministic, contract-valid ACL entry identifier mirroring
+    /// <c>FolderAclContract.DeriveAclEntryId</c> so EventStore idempotency intent validation
+    /// accepts the same short Base64Url IDs and bounded SHA-256 overflow IDs as the domain layer.
+    /// </summary>
+    /// <param name="principalKindToken">The principal-kind token.</param>
+    /// <param name="principalId">The principal identifier.</param>
+    /// <param name="permissionLevel">The REST permission level.</param>
+    /// <returns>A deterministic, contract-valid opaque ACL entry id of at most 128 characters.</returns>
+    internal static string DeriveAclEntryId(string principalKindToken, string principalId, string permissionLevel)
+    {
+        byte[] utf8Bytes = Encoding.UTF8.GetBytes($"{principalKindToken}|{principalId}|{permissionLevel}");
+        string encoded = Convert.ToBase64String(utf8Bytes)
             .TrimEnd('=')
             .Replace('+', '-')
             .Replace('/', '_');
+
+        return encoded.Length <= MaxAclEntryIdLength
+            ? encoded
+            : $"{OverflowAclEntryIdPrefix}{Convert.ToHexStringLower(SHA256.HashData(utf8Bytes))}";
+    }
 }

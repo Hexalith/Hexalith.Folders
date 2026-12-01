@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -30,6 +31,7 @@ using Hexalith.Folders.Contracts.Commands.Models;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.FileContext;
+using Hexalith.Folders.Queries.FolderAccess;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
@@ -481,6 +483,123 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             messageId: "01ARZ3NDEKTSV4RRFFQ69G5F16").ConfigureAwait(true);
         c01.Events.ShouldHaveSingleItem().EventTypeName.ShouldBe(typeof(FolderArchived).FullName);
         harness.FoldFolder(OpaqueFolderId, folderEvents).LifecycleState.ShouldBe(FolderLifecycleState.Archived);
+    }
+
+    [Fact]
+    public async Task FolderAccessGrantListRevokeRoundTripSupports128CharOpaqueSubjectRef()
+    {
+        ProcessHarness harness = await ProcessHarness.CreateAsync().ConfigureAwait(true);
+        await using var harnessScope = harness.ConfigureAwait(true);
+
+        string longSubjectRef = "UserOpaque128_" + new string('A', 114);
+        longSubjectRef.Length.ShouldBe(128);
+        string derivedAclEntryId = FolderAclContract.DeriveAclEntryId("user", longSubjectRef, "write");
+        derivedAclEntryId.Length.ShouldBe(68);
+        derivedAclEntryId.StartsWith("acl_", StringComparison.Ordinal).ShouldBeTrue();
+        Pd10OpaqueIdentifier.IsValid(derivedAclEntryId).ShouldBeTrue();
+        FolderCanonicalSegmentIdentifier.IsValid(derivedAclEntryId).ShouldBeTrue();
+
+        ContractsGrantFolderAccess grantContract = new(
+            longSubjectRef,
+            FolderPermissionLevel.Write,
+            OpaqueFolderId,
+            derivedAclEntryId,
+            OpaqueIdempotencyKey);
+        ContractsRevokeFolderAccess revokeContract = new(
+            longSubjectRef,
+            FolderPermissionLevel.Write,
+            OpaqueFolderId,
+            derivedAclEntryId,
+            "01ARZ3NDEKTSV4RRFFQ69G5FCY");
+        Validator.TryValidateObject(grantContract, new ValidationContext(grantContract), [], validateAllProperties: true).ShouldBeTrue();
+        Validator.TryValidateObject(revokeContract, new ValidationContext(revokeContract), [], validateAllProperties: true).ShouldBeTrue();
+
+        // Direct GatewayCommandPayloadTranslator check for Grant, Revoke, and rejection of >128-char legacy Base64Url.
+        CommandEnvelope grantEnvelope = ProcessHarness.CreateEnvelope(
+            OpaqueFolderId,
+            FoldersServerModule.GrantFolderAccessCommandType,
+            SerializeDecorated(grantContract),
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5G01");
+        GatewayCommandPayloadTranslator.TryTranslateFolderAccess(grantEnvelope, out FolderDomainProcessor.FolderAccessMutationPayload? translatedGrant, out FolderResultCode grantCode)
+            .ShouldBeTrue();
+        grantCode.ShouldBe(FolderResultCode.Accepted);
+        FolderDomainProcessor.FolderAccessOperationPayload translatedGrantOp = translatedGrant.ShouldNotBeNull().Operations.ShouldHaveSingleItem();
+        translatedGrantOp.PrincipalKind.ShouldBe("user");
+        translatedGrantOp.PrincipalId.ShouldBe(longSubjectRef);
+        translatedGrantOp.Action.ShouldBe(FolderAclContract.WriteAction);
+
+        string rawLegacyBase64Url = Convert.ToBase64String(Encoding.UTF8.GetBytes($"user|{longSubjectRef}|write"))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+        rawLegacyBase64Url.Length.ShouldBeGreaterThan(128);
+        CommandEnvelope overflowLegacyEnvelope = ProcessHarness.CreateEnvelope(
+            OpaqueFolderId,
+            FoldersServerModule.GrantFolderAccessCommandType,
+            Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+            {
+                subjectRef = longSubjectRef,
+                permissionLevel = "write",
+                folderId = OpaqueFolderId,
+                aclEntryId = rawLegacyBase64Url,
+                idempotencyKey = OpaqueIdempotencyKey,
+            })),
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5G02");
+        GatewayCommandPayloadTranslator.TryTranslateFolderAccess(overflowLegacyEnvelope, out _, out FolderResultCode legacyFailure)
+            .ShouldBeFalse();
+        legacyFailure.ShouldBe(FolderResultCode.ValidationFailed);
+
+        // 1. Create folder through FolderDomainProcessor.
+        List<EventEnvelope> folderEvents = [];
+        (_, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.CreateFolderCommandType,
+            SerializeDecorated(new ContractsCreateFolder(
+                new FolderMetadata("Long Subject ACL Folder", SensitiveMetadataTier.TenantSensitive),
+                "01ARZ3NDEKTSV4RRFFQ69G5FC0",
+                OpaqueFolderId)),
+            folderEvents,
+            ["create_folder"],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5G03").ConfigureAwait(true);
+
+        // 2. Grant access to the 128-char opaque subjectRef through FolderDomainProcessor.
+        (DomainServiceWireResult grantResult, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.GrantFolderAccessCommandType,
+            SerializeDecorated(grantContract),
+            folderEvents,
+            ["manage_folder_access"],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5G04").ConfigureAwait(true);
+        grantResult.Events.ShouldHaveSingleItem().EventTypeName.ShouldBe(typeof(FolderAccessGranted).FullName);
+
+        // 3. List ACL entries through ListFolderAclEntriesQueryHandler and capture returned AclEntryId.
+        ListFolderAclEntriesQueryResult afterGrant = await harness.ListFolderAclAsync(OpaqueFolderId, folderEvents).ConfigureAwait(true);
+        afterGrant.Code.ShouldBe(ListFolderAclEntriesQueryResultCode.Allowed);
+        FolderAclEntryView grantedEntry = afterGrant.Entries.ShouldHaveSingleItem();
+        grantedEntry.AclEntryId.ShouldBe(derivedAclEntryId);
+        grantedEntry.SubjectRef.ShouldBe($"user:{longSubjectRef}");
+        grantedEntry.PermissionLevel.ShouldBe("write");
+        grantedEntry.Effect.ShouldBe("grant");
+
+        // 4. Revoke access using the exact AclEntryId returned by ListFolderAclEntriesQueryHandler.
+        ContractsRevokeFolderAccess revokeFromListed = revokeContract with { AclEntryId = grantedEntry.AclEntryId };
+        (DomainServiceWireResult revokeResult, folderEvents) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.RevokeFolderAccessCommandType,
+            SerializeDecorated(revokeFromListed),
+            folderEvents,
+            ["manage_folder_access"],
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5G05").ConfigureAwait(true);
+        revokeResult.Events.ShouldHaveSingleItem().EventTypeName.ShouldBe(typeof(FolderAccessRevoked).FullName);
+
+        // 5. Re-list ACL entries and verify the entry is now revoked under the exact same bounded AclEntryId.
+        ListFolderAclEntriesQueryResult afterRevoke = await harness.ListFolderAclAsync(OpaqueFolderId, folderEvents).ConfigureAwait(true);
+        afterRevoke.Code.ShouldBe(ListFolderAclEntriesQueryResultCode.Allowed);
+        FolderAclEntryView revokedEntry = afterRevoke.Entries.ShouldHaveSingleItem();
+        revokedEntry.AclEntryId.ShouldBe(derivedAclEntryId);
+        revokedEntry.SubjectRef.ShouldBe($"user:{longSubjectRef}");
+        revokedEntry.PermissionLevel.ShouldBe("write");
+        revokedEntry.Effect.ShouldBe("revoke");
     }
 
     [Fact]
@@ -1696,6 +1815,68 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
         public FolderState FoldFolder(string folderId, List<EventEnvelope> events)
             => _replay.FoldFolder(StateEnvelope(events), TenantId, folderId);
 
+        public Task<ListFolderAclEntriesQueryResult> ListFolderAclAsync(string folderId, List<EventEnvelope> events)
+        {
+            FolderState state = FoldFolder(folderId, events);
+            DateTimeOffset now = Clock.GetUtcNow();
+            FolderPermissionProjection projection = new(
+                TenantId,
+                state.OrganizationId ?? TenantId,
+                folderId,
+                events.Count,
+                state.IsCreated,
+                state.LifecycleState == FolderLifecycleState.Archived,
+                now,
+                [.. state.AccessOverrides.Values.Select(static entry => new FolderPermissionOverrideEntry(
+                    entry.Key.PrincipalKind,
+                    entry.Key.PrincipalId,
+                    entry.Key.Action,
+                    entry.IsGranted,
+                    entry.AccessSequence,
+                    entry.OccurredAt))],
+                []);
+
+            InMemoryFolderTenantAccessProjectionStore tenantStore = new();
+            tenantStore.SaveAsync(new FolderTenantAccessProjection
+            {
+                TenantId = TenantId,
+                Enabled = true,
+                Principals = new Dictionary<string, FolderTenantPrincipalEvidence>(StringComparer.Ordinal)
+                {
+                    [OpaqueUserId] = new(OpaqueUserId, "TenantOwner"),
+                },
+                Watermark = 1,
+                LastEventTimestamp = now,
+                ProjectionWatermark = $"{TenantId}:1",
+            }).GetAwaiter().GetResult();
+
+            TenantAccessAuthorizer tenantAuthorizer = new(tenantStore, new FixedUtcClock(now), new TenantAccessOptions());
+            LayeredFolderAuthorizationService authService = new(
+                tenantAuthorizer,
+                PermissionProvider,
+                new AllowingEventStoreAuthorizationValidator(),
+                new HistoricalMutationAllowingDaprPolicy(),
+                new FixedUtcClock(now));
+
+            ListFolderAclEntriesQueryHandler handler = new(
+                authService,
+                new InMemoryFolderRepository(),
+                new FixedUtcClock(now),
+                folderAclReadModel: new SingleProjectionFolderAclReadModel(projection));
+
+            return handler.HandleAsync(
+                new ListFolderAclEntriesQuery(
+                    TenantId,
+                    OpaqueUserId,
+                    EventStoreClaimTransformEvidence.Allowed(TenantId, OpaqueUserId, [ListFolderAclEntriesQueryHandler.ActionToken]),
+                    folderId,
+                    OpaqueCorrelationId,
+                    OpaqueTaskId,
+                    ClientControlledTenantValues: null,
+                    ClientControlledPrincipalValues: null),
+                TestContext.Current.CancellationToken);
+        }
+
         public OrganizationState FoldOrganization(string aggregateId, List<EventEnvelope> events)
             => _replay.FoldOrganization(StateEnvelope(events), TenantId, aggregateId);
 
@@ -1705,6 +1886,16 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             await _app.DisposeAsync().ConfigureAwait(true);
             _dapr.Dispose();
         }
+    }
+
+    private sealed class SingleProjectionFolderAclReadModel(FolderPermissionProjection projection) : IFolderAclReadModel
+    {
+        public Task<FolderPermissionProjection?> GetCurrentAsync(
+            string tenantId,
+            string folderId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<FolderPermissionProjection?>(
+                tenantId == projection.TenantId && folderId == projection.FolderId ? projection : null);
     }
 
     private sealed record RejectedWirePayload(

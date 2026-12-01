@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -631,6 +632,102 @@ public sealed class McpCliCommandAdmissionTests
     }
 
     [Fact]
+    public void FolderAccessIdempotencyIntentMatchesDomainAclContractAndAdmits128CharOpaqueSubjects()
+    {
+        string[] kinds = ["user", "group", "role", "delegated_service_agent"];
+        string[] levels = ["read", "write", "administer"];
+        int[] subjectLengths = [16, 61, 62, 80, 81, 86, 87, 100, 128];
+
+        foreach (string kind in kinds)
+        {
+            foreach (string level in levels)
+            {
+                foreach (int length in subjectLengths)
+                {
+                    string subject = "Subj_" + new string('X', length - 5);
+                    string domainDerived = Hexalith.Folders.Aggregates.Folder.FolderAclContract.DeriveAclEntryId(kind, subject, level);
+                    string intentDerived = FolderAccessIdempotencyIntent.DeriveAclEntryId(kind, subject, level);
+                    intentDerived.ShouldBe(domainDerived);
+                    intentDerived.Length.ShouldBeInRange(16, Hexalith.Folders.Aggregates.Folder.FolderAclContract.MaxAclEntryIdLength);
+                }
+            }
+        }
+
+        GrantFolderAccessIdempotencyIntentAdapter grantAdapter = new();
+        RevokeFolderAccessIdempotencyIntentAdapter revokeAdapter = new();
+
+        string longSubject = "UserOpaque128_" + new string('A', 114);
+        longSubject.Length.ShouldBe(128);
+        string aclEntryId = Hexalith.Folders.Aggregates.Folder.FolderAclContract.DeriveAclEntryId("user", longSubject, "administer");
+        aclEntryId.Length.ShouldBe(68);
+        aclEntryId.StartsWith("acl_", StringComparison.Ordinal).ShouldBeTrue();
+
+        GrantFolderAccess grantCommand = new(
+            longSubject,
+            FolderPermissionLevel.Administer,
+            OpaqueFolderId,
+            aclEntryId,
+            OpaqueIdempotencyKey);
+        RevokeFolderAccess revokeCommand = new(
+            longSubject,
+            FolderPermissionLevel.Administer,
+            OpaqueFolderId,
+            aclEntryId,
+            OpaqueIdempotencyKey);
+        Validator.TryValidateObject(grantCommand, new ValidationContext(grantCommand), [], validateAllProperties: true).ShouldBeTrue();
+        Validator.TryValidateObject(revokeCommand, new ValidationContext(revokeCommand), [], validateAllProperties: true).ShouldBeTrue();
+
+        byte[] bareGrant = SerializeDecorated(grantCommand);
+        byte[] prefixedGrant = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        {
+            subjectRef = $"user:{longSubject}",
+            permissionLevel = "administer",
+            folderId = OpaqueFolderId,
+            aclEntryId,
+            idempotencyKey = OpaqueIdempotencyKey,
+        }));
+        byte[] v1Grant = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        {
+            requestSchemaVersion = "v1",
+            operations = new[]
+            {
+                new { principalKind = "user", principalId = longSubject, action = "manage_folder_access" },
+            },
+        }));
+
+        IdempotencyCanonicalIntent bareIntent = grantAdapter.CreateIntent(IntentCommand(FoldersServerModule.GrantFolderAccessCommandType, OpaqueFolderId, bareGrant));
+        IdempotencyCanonicalIntent prefixedIntent = grantAdapter.CreateIntent(IntentCommand(FoldersServerModule.GrantFolderAccessCommandType, OpaqueFolderId, prefixedGrant));
+        IdempotencyCanonicalIntent v1Intent = grantAdapter.CreateIntent(IntentCommand(FoldersServerModule.GrantFolderAccessCommandType, OpaqueFolderId, v1Grant));
+
+        bareIntent.SemanticPayload.ShouldBe(v1Intent.SemanticPayload);
+        prefixedIntent.SemanticPayload.ShouldBe(v1Intent.SemanticPayload);
+        bareIntent.SemanticOptions!["semantic_payload_sha256"].ShouldBe(v1Intent.SemanticOptions!["semantic_payload_sha256"]);
+        prefixedIntent.SemanticOptions!["semantic_payload_sha256"].ShouldBe(v1Intent.SemanticOptions["semantic_payload_sha256"]);
+
+        IdempotencyCanonicalIntent revokeIntent = revokeAdapter.CreateIntent(IntentCommand(
+            FoldersServerModule.RevokeFolderAccessCommandType,
+            OpaqueFolderId,
+            SerializeDecorated(revokeCommand)));
+        revokeIntent.SemanticPayload.ShouldNotBe(bareIntent.SemanticPayload);
+
+        // Overflowed legacy Base64Url (>128 chars) is rejected as mismatched aclEntryId.
+        string rawLegacyBase64Url = Convert.ToBase64String(Encoding.UTF8.GetBytes($"user|{longSubject}|administer"))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+        rawLegacyBase64Url.Length.ShouldBeGreaterThan(128);
+        byte[] legacyOverflowPayload = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        {
+            subjectRef = longSubject,
+            permissionLevel = "administer",
+            folderId = OpaqueFolderId,
+            aclEntryId = rawLegacyBase64Url,
+            idempotencyKey = OpaqueIdempotencyKey,
+        }));
+        _ = Should.Throw<JsonException>(() => grantAdapter.CreateIntent(IntentCommand(FoldersServerModule.GrantFolderAccessCommandType, OpaqueFolderId, legacyOverflowPayload)));
+    }
+
+    [Fact]
     public void MutateFilesDecoratedChangesBatchSeparatesDistinctBatchesMatchesV1ItemsAndExcludesRawBytes()
     {
         MutateFilesIdempotencyIntentAdapter adapter = new();
@@ -1010,10 +1107,7 @@ public sealed class McpCliCommandAdmissionTests
             new Dictionary<string, string> { ["taskId"] = OpaqueTaskId });
 
     private static string DeriveAclEntryId(string kindToken, string principalId, string permissionLevel)
-        => Convert.ToBase64String(Encoding.UTF8.GetBytes($"{kindToken}|{principalId}|{permissionLevel}"))
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
+        => Hexalith.Folders.Aggregates.Folder.FolderAclContract.DeriveAclEntryId(kindToken, principalId, permissionLevel);
 
     private static IdempotencyKeyProtector CreateProtector()
         => new(new StaticIdempotencyDigestKeyProvider(

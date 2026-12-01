@@ -1507,6 +1507,7 @@ tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessIdempotencyTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessMetadataLeakageTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessProjectionReplayTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessTenantEvidenceGateTests.cs
+tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAclContractTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveAuthorizationGateTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveCommandValidationTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderArchiveIdempotencyTests.cs

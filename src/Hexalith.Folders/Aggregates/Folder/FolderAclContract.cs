@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Hexalith.Folders.Aggregates.Folder;
@@ -23,6 +24,11 @@ public static class FolderAclContract
 
     /// <summary>Domain action backing the <c>administer</c> permission level.</summary>
     public const string AdministerAction = "manage_folder_access";
+
+    /// <summary>Maximum allowed length of a contract-valid ACL entry identifier.</summary>
+    public const int MaxAclEntryIdLength = 128;
+
+    private const string OverflowAclEntryIdPrefix = "acl_";
 
     /// <summary>Maps a REST permission level to its backing domain action, or null when unrecognized.</summary>
     /// <param name="permissionLevel">The REST permission level (read/write/administer).</param>
@@ -120,18 +126,32 @@ public static class FolderAclContract
 
     /// <summary>
     /// Derives the deterministic, opaque, URL-safe ACL entry id for a (principal, permission level) pair
-    /// within a folder. Reversible enough for round-tripping in <c>ListFolderAclEntries</c> and verifiable
-    /// against the path id in <c>UpdateFolderAclEntry</c>.
+    /// within a folder, verifiable against the path/payload id in <c>UpdateFolderAclEntry</c>,
+    /// <c>GrantFolderAccess</c>, and <c>RevokeFolderAccess</c> and round-tripped by <c>ListFolderAclEntries</c>.
     /// </summary>
+    /// <remarks>
+    /// Preserves the legacy UTF-8 base64url encoding of <c>{kind}|{principalId}|{permissionLevel}</c> whenever
+    /// it fits within <see cref="MaxAclEntryIdLength"/> (128 characters, i.e. up to 96 UTF-8 bytes). When the
+    /// base64url encoding would exceed 128 characters (for example with 80-128 character opaque subject
+    /// references), returns <c>acl_{sha256_lower_hex}</c> (68 characters). The <c>acl_</c> prefix is provably
+    /// disjoint from every valid UTF-8 base64url output because <c>acl_</c> decodes to the invalid UTF-8 byte
+    /// sequence <c>0x69 0xC9 0x7F</c> (and byte <c>0x69</c> = <c>'i'</c> matches no principal-kind token).
+    /// </remarks>
     /// <param name="principalKindToken">The principal-kind token.</param>
     /// <param name="principalId">The principal id.</param>
     /// <param name="permissionLevel">The REST permission level.</param>
-    /// <returns>The base64url-encoded ACL entry id.</returns>
+    /// <returns>A deterministic, contract-valid opaque ACL entry id of at most 128 characters.</returns>
     public static string DeriveAclEntryId(string principalKindToken, string principalId, string permissionLevel)
-        => Base64UrlEncode($"{principalKindToken}|{principalId}|{permissionLevel}");
+    {
+        byte[] utf8Bytes = Encoding.UTF8.GetBytes($"{principalKindToken}|{principalId}|{permissionLevel}");
+        string encoded = Base64UrlEncode(utf8Bytes);
+        return encoded.Length <= MaxAclEntryIdLength
+            ? encoded
+            : $"{OverflowAclEntryIdPrefix}{Convert.ToHexStringLower(SHA256.HashData(utf8Bytes))}";
+    }
 
-    private static string Base64UrlEncode(string value)
-        => Convert.ToBase64String(Encoding.UTF8.GetBytes(value))
+    private static string Base64UrlEncode(byte[] utf8Bytes)
+        => Convert.ToBase64String(utf8Bytes)
             .TrimEnd('=')
             .Replace('+', '-')
             .Replace('/', '_');
