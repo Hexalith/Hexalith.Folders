@@ -2473,6 +2473,8 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
   summary: Tombstoned and removed file-version keys remain in the folder index, so ListFolderAsync keeps doing N+1 loads over a monotonically growing key set.
   evidence: Pre-existing AddToFolderIndexAsync-only index; remove/archive never prune keys. Not introduced by Server read registration.
+  status: done 2026-12-01
+  resolution: Separated active `EntryKeys`, non-evicting `PendingRemovalEntryKeys` (for retryable hard-delete failures), and a deduplicated, recency-ordered `TombstonedEntryKeys` window (`MaxRetainedTombstoneKeys = 64`) in `EventStoreSemanticIndexingBridgeStore`, pruning removed/archived/legacy tombstoned keys out of `EntryKeys` while preserving bounded `Tombstoned` visibility for `FolderIndexingStatusQueryHandler` and authoritative point-gets for `ContextSearchQueryHandler`. Implementation: 9c737e4200e1a3d74874c9347e595fff9304d9e0; review follow-up: ebf61e7448285ba2ec508d83ea866207cdc4996f.
 
 ### DW-353: SemanticIndexingBridgeProjection.Project throws InvalidOperationException embedding the raw read-model key.
 
@@ -2813,6 +2815,8 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Tenant-access events delivered out of order can permanently omit an earlier grant or revoke.
   evidence: The pre-existing `FolderTenantAccessHandler` discards a previously unseen event whose sequence is at or below its watermark; Story 12.1 changes the projection store, not this ordering rule.
+  status: done 2026-12-01
+  resolution: Added per-entity sequence tracking (`LifecycleSequenceNumber`, `PrincipalSequenceNumbers`, `ConfigurationKeySequenceNumbers`) and O(1) sequence-conflict indexing on `FolderTenantAccessProjection`, replacing the coarse `SequenceNumber <= Watermark` drop in `FolderTenantAccessHandler` with deterministic per-entity last-write-wins evaluation that preserves legacy principal-removal and disabled-lifecycle floors across migration. Implementation: c344777f26741f9f842e36e33dbc6aa62706d61c; review follow-up: ebf61e7448285ba2ec508d83ea866207cdc4996f.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Measure whether the persisted tenant-access projection's unbounded processed-message map can exceed deployed state-store limits.
@@ -3222,6 +3226,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: Authoritative context reads replay the full folder stream three times per query with no snapshot, and each fold rebuilds the `ContentPublications` FrozenDictionary per event (O(n²)), all within the 2 s deadline.
   evidence: `AuthoritativeWorkspaceFileContextSource.cs:41,91/100,138` and `FolderStateApply.cs:421-423` at `d6fda13a`. Large folders will degrade to `Timeout`. Deferred because the remedy needs snapshot-aware reads or head-only rechecks through the platform head/stream-metadata seam, which the Story 12.1 review (2026-10-14) decided to request from EventStore under Model B. The per-event rebuild pattern (`RecordIdempotency`) predates this story.
+  status: done 2026-12-01
+  resolution: Completed alongside commit `c3b10792` (single stream read + head-only `MatchesHeadAsync` rechecks) by introducing `FolderStateBatchAccumulator` and shared `FolderFileIdentityState.ApplyInto` across `FolderStateApply.ApplyBatch` (including accumulator-backed `FolderStateTransitionView` observation for `WorkspaceContentStateReader` / `WorkspaceContentErasure`), eliminating O(n²) per-event `ContentPublications` and `FileIdentities` `FrozenDictionary` rebuilds and linear max-version scans. Implementation: 4820bd6a3c87624745fd9207687b604e2e8443f0; review follow-up: ebf61e7448285ba2ec508d83ea866207cdc4996f.
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: Adding `FolderState` members (content publications, grants, references, lock fence) changes the operational checkpoint integrity digest, so checkpoints written before a deploy fail as "Malformed operational checkpoint; complete source rebuild required".
   evidence: `OperationalStatusIntegrity.cs:10-24` hashes the full serialized `FolderState`, and `OperationalStatusProjectionWriter.cs:123-124` throws. The design predates this story; any `FolderState` addition does this. Deferred to checkpoint schema versioning in Story 12.2 durable projections. No production checkpoints exist yet.
@@ -3370,6 +3376,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-5-13-admit-and-authorize-gateway-dispatched-folders-commands.md`
   summary: Reconcile FolderCommandValidator.MaxDisplayNameLength (128) with v2 Contracts FolderMetadata.DisplayName (160) and forward ParentFolderId, MetadataClass, and CommitWorkspace.AuditMetadataKeys into domain requests.
   evidence: Pre-existing FolderCommandValidator.cs:16 enforces 128 chars for CreateFolder/CreateRepositoryBackedFolder while v2 Contracts allows 160 chars, and pre-existing FolderDomainProcessor calls omit ParentFolderId, MetadataClass, and AuditMetadataKeys when constructing domain service requests.
+  status: done 2026-12-01
+  resolution: Reconciled `FolderCommandValidator.MaxDisplayNameLength` to 160 across `CreateFolder` and `CreateRepositoryBackedFolder`, forwarded optional `ParentFolderId`, `MetadataClass`, and `CommitWorkspace.AuditMetadataKeys` from `FolderDomainProcessor` through domain requests, commands, validators, events, execution requests (normalizing empty `AuditMetadataKeys` to `null`), and `FolderState` (`WhenWritingNull` preserving legacy fingerprints and operational integrity digests when omitted). Implementation: 2215a5d83c14733708bdbf2631258ba0e2f3c2ae; review follow-up: ebf61e7448285ba2ec508d83ea866207cdc4996f.
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-5-13-admit-and-authorize-gateway-dispatched-folders-commands.md`
   summary: Address FolderAclContract.DeriveAclEntryId Base64Url length overflow (>128 chars) for valid 80-128 char opaque subjectRef values on GrantFolderAccess/RevokeFolderAccess.
   evidence: Pre-existing FolderAclContract.DeriveAclEntryId encodes {kind}|{principalId}|{permissionLevel} with Base64Url, exceeding the 128-char AclEntryId contract bound when principalId is 80-128 chars.
@@ -3517,12 +3525,38 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-3.md`
   summary: Emit OTel trace tags on `FolderAccessTenantGate` unknown `FolderAppendOutcome` (`line 110`) and unknown `FolderAccessAclOutcome` (`line 195`) fallback arms.
   evidence: Pre-existing untagged fallback arms in untouched `src/Hexalith.Folders/Aggregates/Folder/FolderAccessTenantGate.cs:101-111,186-196`, outside L3501's `FolderArchiveTenantGate` and `OrganizationProviderBindingTenantGate` scope.
+  status: done 2026-12-01
+  resolution: Declared internal OTel tag constants (`AllowedInvariantViolationTag`, `UnknownOutcomeTag`, `UnknownAppendOutcomeTag`, `UnknownAclOutcomeTag`) on `FolderAccessTenantGate`, emitted `Activity.Current?.SetTag` on the unknown `FolderAppendOutcome` and unknown `FolderAccessAclOutcome` fallback arms, and added isolated `ActivityListener` unit tests. Implementation: c2b466bfff1a52d28ba33a8ec5072c09899e3865.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-3.md`
   summary: Preserve distinct `FolderResultCode.ReplayConflict`, `DisabledTenant`, and `UnknownTenant` mappings in `FolderDomainProcessor.MapOrganizationAclResultCode` (`lines 380-397`) instead of collapsing them to `IdempotencyConflict`/`TenantAccessDenied`.
   evidence: Pre-existing in `src/Hexalith.Folders.Server/FolderDomainProcessor.cs:380-397` prior to DW-259; verify caller/REST error mapping expectations before changing result-code granularity.
+  status: done 2026-12-01
+  resolution: Preserved distinct `ReplayConflict`, `DisabledTenant`, `UnknownTenant`, `InvalidTenant`, and `ReservedTenant` mappings in `FolderDomainProcessor.MapOrganizationAclResultCode`, added an OTel `hexalith.folders.organization_acl.unknown_result_code` tag on the fallback arm, and added unit and `/process` integration tests covering wire rejection codes, canonical error mappings, and OTel tags. Implementation: 3f4c78c16b0f01872666ecefe6786e5676a6fab2; review follow-up: ebf61e7448285ba2ec508d83ea866207cdc4996f.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-3.md`
   summary: Validate `request.CorrelationId`, `request.RepositoryBindingId`, `request.ProviderBindingRef`, and `request.CredentialReferenceId` with `ProviderAdapterGuards.IsSafeOpaqueValue` in both `GitHubProvider` and `ForgejoProvider` repository create/bind `ValidateBoundary`, and guard null `AuthorizationEvidence`/`TargetEvidence` in `GitHubProvider.ValidateBoundary`.
   evidence: Pre-existing in `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:789-883` and `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:1240-1352` outside L3497's `IdempotencyKey` validation scope; `GitHubProvider.ValidateBoundary` currently dereferences `request.AuthorizationEvidence` and `request.TargetEvidence` without null checks, unlike `ForgejoProvider.ValidateBoundary`.
+  status: done 2026-12-01
+  resolution: Added `ProviderAdapterGuards.IsSafeOpaqueValue` checks for `CorrelationId`, `RepositoryBindingId`, `ProviderBindingRef`, and `CredentialReferenceId` across all four GitHub and Forgejo repository create/bind `ValidateBoundary` methods, guarded null `AuthorizationEvidence`/`TargetEvidence`/`TargetEvidence.Metadata` in `GitHubProvider.ValidateBoundary`, sanitized unsafe echoed identifiers in `ProviderRepositoryCreationResult.Failure` and `ProviderRepositoryBindingResult.Failure`, and added cross-provider parity and non-leakage tests. Implementation: f034089e7c0b3bfce9c2d4d7e830c53f0e6f6df7.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
+  summary: Surface bounded tombstone-window eviction truncation from `ISemanticIndexingBridgeStore.ListFolderAsync` to `FolderIndexingStatusQueryHandler` and prevent phantom tombstone writes on duplicate remove redeliveries beyond the 64-entry retained window.
+  evidence: `EventStoreSemanticIndexingBridgeStore.ListFolderAsync` returns `IReadOnlyList<SemanticIndexingBridgeEntry>` without an eviction flag, so `FolderIndexingStatusQueryHandler` computes `truncated = entries.Count > MaxItems` without knowing if older tombstones were evicted past `MaxRetainedTombstoneKeys` (64), and a redelivered remove for a tombstone evicted past 64 falls through to `ApplyFileEventAsync`; fixing requires a public read-model interface extension and bounded duplicate-remove tracking design.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
+  summary: Project `ParentFolderId` and `MetadataClass` from `FolderCreated` and `RepositoryBindingRequested` onto `FolderListItem` in `FolderListProjection`.
+  evidence: `src/Hexalith.Folders/Projections/FolderList/FolderListProjection.cs:52-78` currently ignores the new optional `ParentFolderId` and `MetadataClass` properties added to `FolderCreated` and `RepositoryBindingRequested` under L3370; exposing them adds new public read-model DTO properties outside L3370's domain-request forwarding scope.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
+  summary: Preserve distinct `ReplayConflict`, `InvalidTenant`, `ReservedTenant`, `UnknownTenant`, `DisabledTenant`, `TenantMismatch`, and `TenantAccessDenied` mappings in `FolderDomainProcessor.MapOrganizationResultCode` (`lines 697-721`).
+  evidence: Pre-existing in untouched `src/Hexalith.Folders.Server/FolderDomainProcessor.cs:697-721` outside L3521's `MapOrganizationAclResultCode` scope; verify caller/REST error mapping expectations before changing organization provider-binding rejection granularity.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
+  summary: Validate opaque boundary fields and guard null `AuthorizationEvidence`/`TargetEvidence` in `GitHubProvider` and `ForgejoProvider` `ValidateBoundary(ProviderCapabilityDiscoveryRequest)` and sanitize `correlationId` in `ProviderCapabilityDiscoveryResult.Failure`.
+  evidence: Pre-existing in `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:517-545`, `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:1201-1238`, and `src/Hexalith.Folders/Providers/Abstractions/ProviderCapabilityDiscoveryResult.cs:30-49`, outside L3525's repository create/bind scope.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
+  summary: Validate `AuthorizationEvidence.Fingerprint` and `AuthorizationEvidence.CapturedAt` in `GitHubProvider` repository create/bind `ValidateBoundary` and validate non-empty `RepositoryProfileRef` with `ProviderAdapterGuards.IsSafeOpaqueValue` in both `GitHubProvider` and `ForgejoProvider` repository creation `ValidateBoundary`.
+  evidence: Pre-existing cross-provider asymmetries in `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:817-833,876-892` and `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:1275-1285,1336-1346,1362-1371`, outside L3525's four-identifier and null-evidence scope.
 
