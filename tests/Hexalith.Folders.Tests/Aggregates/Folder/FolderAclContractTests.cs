@@ -173,6 +173,35 @@ public sealed partial class FolderAclContractTests
         }
     }
 
+    /// <summary>
+    /// Verifies that <see cref="FolderAclContract.DeriveAclEntryId"/> rejects null, empty, whitespace,
+    /// and delimiter-injecting <c>'|'</c> inputs in every parameter instead of silently encoding or colliding.
+    /// </summary>
+    /// <param name="principalKindToken">The candidate principal-kind token.</param>
+    /// <param name="principalId">The candidate principal identifier.</param>
+    /// <param name="permissionLevel">The candidate permission level.</param>
+    [Theory]
+    [InlineData(null, "user-a", "read")]
+    [InlineData("", "user-a", "read")]
+    [InlineData("   ", "user-a", "read")]
+    [InlineData("user", null, "read")]
+    [InlineData("user", "", "read")]
+    [InlineData("user", "   ", "read")]
+    [InlineData("user", "user-a", null)]
+    [InlineData("user", "user-a", "")]
+    [InlineData("user", "user-a", "   ")]
+    [InlineData("user|extra", "user-a", "read")]
+    [InlineData("user", "user-a|read", "write")]
+    [InlineData("user", "user-a", "read|write")]
+    public void DeriveAclEntryIdRejectsNullWhitespaceAndDelimiterInjection(
+        string? principalKindToken,
+        string? principalId,
+        string? permissionLevel)
+    {
+        _ = Should.Throw<ArgumentException>(() =>
+            FolderAclContract.DeriveAclEntryId(principalKindToken!, principalId!, permissionLevel!));
+    }
+
     private static string BuildOpaqueSubject(int length)
         => "Subj_" + new string('A', length - 5);
 

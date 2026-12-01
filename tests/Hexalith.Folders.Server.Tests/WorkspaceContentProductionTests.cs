@@ -1373,7 +1373,7 @@ public sealed class WorkspaceContentProductionTests
                 };
                 return Task.FromResult(second);
             },
-            token).ConfigureAwait(true);
+            cancellationToken: token).ConfigureAwait(true);
 
         result.IsRejection.ShouldBeTrue();
         FolderCommandRejected rejected = result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>();
@@ -1384,6 +1384,336 @@ public sealed class WorkspaceContentProductionTests
         contentBatch.Request.ShouldBeNull();
         fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
         SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+    }
+
+    /// <summary>Verifies that a real committed decorated changes[] batch (with real ContentBinding in FolderState.ContentPublications) replays cleanly under the same MessageId while rejecting reuse under a different MessageId with AppendConflict.</summary>
+    [Fact]
+    public async Task CommittedDecoratedContentBatchWithRealContentBindingReplaysCleanlyAndRejectsDifferentCommandReuse()
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        const string batchMessageId = "dec-batch-committed-real-binding";
+        const string callerKey = "caller-dec-committed-real-binding";
+        byte[] firstBytes = Encoding.UTF8.GetBytes("real-binding-first-item");
+        byte[] secondBytes = Encoding.UTF8.GetBytes("real-binding-second-item");
+        object[] changes =
+        [
+            CreateDecoratedInlineChange("op-real-first", "add", "docs/real-first.txt", firstBytes, expectedFileVersion: 0),
+            CreateDecoratedInlineChange("op-real-second", "add", "docs/real-second.txt", secondBytes, expectedFileVersion: 0),
+        ];
+
+        CommandEnvelope decoratedBatch = CreateDecoratedBatchCommand(batchMessageId, callerKey, changes);
+        var firstResult = await ExecuteProcessCommandAsync(fixture, decoratedBatch, token).ConfigureAwait(true);
+        firstResult.IsRejection.ShouldBeFalse();
+        firstResult.IsSuccess.ShouldBeTrue();
+        WorkspaceFileMutationAccepted[] acceptedEvents = firstResult.Events.Cast<WorkspaceFileMutationAccepted>().ToArray();
+        acceptedEvents.Length.ShouldBe(2);
+        foreach (WorkspaceFileMutationAccepted accepted in acceptedEvents)
+        {
+            accepted.ContentBinding.ShouldNotBeNull();
+            accepted.ContentBinding!.CommandId.ShouldBe(batchMessageId);
+            fixture.Gateway.Events.Add(accepted);
+        }
+
+        fixture.State.ContentPublications.Count.ShouldBe(2);
+        using (var recoverScope = fixture.Scope())
+        {
+            var store = recoverScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+            (await store.RecoverAsync(fixture.Principal, fixture.ContentScope, batchMessageId, token).ConfigureAwait(true))
+                .ShouldBe(ContentPublicationOutcome.Accepted);
+        }
+
+        string persistedBefore = SnapshotPersistedContent(fixture);
+        int writesBefore = fixture.Dapr.TrySaveByteOperations.Count;
+
+        // Same-MessageId replay against real ContentBinding returns clean empty-event replay.
+        var replayResult = await ExecuteProcessCommandAsync(fixture, decoratedBatch, token).ConfigureAwait(true);
+        replayResult.IsRejection.ShouldBeFalse();
+        replayResult.IsNoOp.ShouldBeTrue();
+        replayResult.Events.ShouldBeEmpty();
+        using (JsonDocument replayDoc = JsonDocument.Parse(replayResult.ResultPayload.ShouldNotBeNull()))
+        {
+            replayDoc.RootElement.GetProperty("status").GetString().ShouldBe("accepted");
+            replayDoc.RootElement.GetProperty("idempotentReplay").GetBoolean().ShouldBeTrue();
+            replayDoc.RootElement.GetProperty("idempotencyKey").GetString().ShouldBe(callerKey);
+        }
+
+        fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+        SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+
+        // Different MessageId reusing the published operation must still reject with AppendConflict.
+        CommandEnvelope differentCommandBatch = CreateDecoratedBatchCommand("dec-batch-different-command", "caller-dec-different", changes);
+        var conflictResult = await ExecuteProcessCommandAsync(fixture, differentCommandBatch, token).ConfigureAwait(true);
+        conflictResult.IsRejection.ShouldBeTrue();
+        conflictResult.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>()
+            .Code.ShouldBe(nameof(FolderResultCode.AppendConflict));
+        fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+        SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+    }
+
+    /// <summary>Verifies that replaying a decorated PutFileStream batch with StagingReference does not call VerifyUploadAsync.</summary>
+    [Fact]
+    public async Task ReplayedDecoratedStreamedContentBatchSkipsVerifyUploadAsync()
+    {
+        int verifyCalls = 0;
+        int uploadCalls = 0;
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(
+            actorAuthority: true,
+            wrapContentStore: inner => new CountingAuthoritativeContentStore(
+                inner,
+                onVerify: () => verifyCalls++,
+                onUpload: () => uploadCalls++)).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        byte[] streamBytes = new byte[262_145];
+        Array.Fill(streamBytes, (byte)'R');
+        ContentReceipt stagedReceipt = await fixture.StageAsync(streamBytes).ConfigureAwait(true);
+        string streamHash = HashReference(streamBytes);
+
+        const string batchMessageId = "dec-batch-stream-replay";
+        const string callerKey = "caller-dec-stream-replay";
+        object[] changes =
+        [
+            new Dictionary<string, object?>
+            {
+                ["operationId"] = "op-stream-replay",
+                ["fileOperationKind"] = "add",
+                ["transportOperation"] = "PutFileStream",
+                ["pathMetadata"] = CreateDecoratedPathMetadata("docs/stream-replay.bin"),
+                ["contentHashReference"] = streamHash,
+                ["byteLength"] = streamBytes.Length,
+                ["expectedLockFence"] = 1,
+                ["expectedFileVersion"] = 0,
+                ["streamDescriptor"] = new
+                {
+                    mediaType = "text/plain",
+                    declaredLength = streamBytes.Length,
+                    observedLength = streamBytes.Length,
+                    stagingReference = stagedReceipt.Id,
+                    observedContentHashReference = streamHash,
+                    uploadMode = "request_body_stream",
+                },
+            },
+        ];
+
+        CommandEnvelope decoratedBatch = CreateDecoratedBatchCommand(batchMessageId, callerKey, changes);
+        var firstResult = await ExecuteProcessCommandAsync(fixture, decoratedBatch, token).ConfigureAwait(true);
+        firstResult.IsRejection.ShouldBeFalse();
+        firstResult.IsSuccess.ShouldBeTrue();
+        WorkspaceFileMutationAccepted accepted = firstResult.Events.ShouldHaveSingleItem().ShouldBeOfType<WorkspaceFileMutationAccepted>();
+        accepted.ContentBinding.ShouldNotBeNull();
+        fixture.Gateway.Events.Add(accepted);
+        verifyCalls.ShouldBeGreaterThanOrEqualTo(1);
+        uploadCalls.ShouldBe(0);
+
+        using (var recoverScope = fixture.Scope())
+        {
+            var store = recoverScope.ServiceProvider.GetRequiredService<IAuthoritativeContentStore>();
+            (await store.RecoverAsync(fixture.Principal, fixture.ContentScope, batchMessageId, token).ConfigureAwait(true))
+                .ShouldBe(ContentPublicationOutcome.Accepted);
+        }
+
+        verifyCalls = 0;
+        uploadCalls = 0;
+        string persistedBefore = SnapshotPersistedContent(fixture);
+        int writesBefore = fixture.Dapr.TrySaveByteOperations.Count;
+
+        var replayResult = await ExecuteProcessCommandAsync(fixture, decoratedBatch, token).ConfigureAwait(true);
+        replayResult.IsRejection.ShouldBeFalse();
+        replayResult.IsNoOp.ShouldBeTrue();
+        replayResult.Events.ShouldBeEmpty();
+        using (JsonDocument replayDoc = JsonDocument.Parse(replayResult.ResultPayload.ShouldNotBeNull()))
+        {
+            replayDoc.RootElement.GetProperty("status").GetString().ShouldBe("accepted");
+            replayDoc.RootElement.GetProperty("idempotentReplay").GetBoolean().ShouldBeTrue();
+            replayDoc.RootElement.GetProperty("idempotencyKey").GetString().ShouldBe(callerKey);
+        }
+
+        verifyCalls.ShouldBe(0);
+        uploadCalls.ShouldBe(0);
+        fixture.Dapr.TrySaveByteOperations.Count.ShouldBe(writesBefore);
+        SnapshotPersistedContent(fixture).ShouldBe(persistedBefore);
+    }
+
+    /// <summary>Verifies that ExecuteContentBatchAsync rejects with PolicyEvidenceUnavailable when the workspace file policy version or digest rotates after initialPolicy was captured.</summary>
+    [Fact]
+    public async Task ExecuteContentBatchRejectsWhenPolicyRotatesAfterInitialCapture()
+    {
+        var fixture = await WorkspaceContentProductionFixture.CreateAsync(actorAuthority: true).ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        const string batchMessageId = "dec-batch-policy-rotation";
+        const string callerKey = "caller-dec-policy-rotation";
+        byte[] bytes = Encoding.UTF8.GetBytes("policy-rotation-bytes");
+        ContentReceipt receipt = await fixture.StageAsync(bytes).ConfigureAwait(true);
+
+        using var scope = fixture.Scope();
+        var services = scope.ServiceProvider;
+        var policySource = services.GetRequiredService<IWorkspaceFilePolicySource>();
+        WorkspaceFilePolicySnapshot initialPolicy = policySource.Capture();
+
+        // Rotate the active workspace file policy before ExecuteContentBatchAsync commits.
+        fixture.App.Configuration["Folders:WorkspaceFilePolicy:Excludes:0"] = "rotated-unrelated/**";
+        WorkspaceFilePolicySnapshot rotatedPolicy = policySource.Capture();
+        rotatedPolicy.Digest.ShouldNotBe(initialPolicy.Digest);
+
+        var actor = services.GetRequiredService<IFolderRepository>().ShouldBeOfType<ActorFoldedFolderRepository>();
+        actor.Begin(
+            "tenant-a",
+            "folder-a",
+            new DomainServiceCurrentState(JsonSerializer.SerializeToElement(fixture.State), [], fixture.Gateway.Events.Count, fixture.Gateway.Events.Count));
+        var httpContext = services.GetRequiredService<IHttpContextAccessor>().HttpContext!;
+        httpContext.Items["Folders:WorkspaceContentCommand"] = batchMessageId;
+        var processor = services.GetServices<Hexalith.EventStore.Client.Handlers.IDomainProcessor>()
+            .OfType<FolderDomainProcessor>()
+            .Single();
+        var contentBatch = services.GetRequiredService<WorkspaceContentBatch>();
+
+        PathMetadata path = WorkspaceContentProductionFixture.Path("docs/rotated.txt");
+        string pathDigest = WorkspacePathPolicyValidator.ComputePathMetadataDigest(path);
+        var acceptedEvent = new WorkspaceFileMutationAccepted(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "workspace-a",
+            FolderWorkspaceLifecycleEvent.FileMutated,
+            "op-rotated",
+            "add",
+            "PutFileInline",
+            "content_allowed",
+            pathDigest,
+            "hashref_" + receipt.Sha256,
+            bytes.Length,
+            "text/plain",
+            "inline_decoded",
+            bytes.Length,
+            "user-a",
+            "correlation-a",
+            "task-a",
+            WorkspaceContentBinding.BatchItemKey(batchMessageId, "op-rotated"),
+            "fp-rotated",
+            fixture.Clock.Now)
+        {
+            OwnerFileId = "file_rotated",
+            MutationTargetDigest = WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", path),
+            ContentBinding = new WorkspaceContentBinding(
+                "tenant-a",
+                "folder-a",
+                "workspace-a",
+                "task-a",
+                batchMessageId,
+                "op-rotated",
+                "file_rotated",
+                1,
+                fixture.Gateway.Events.Count,
+                1,
+                receipt.Id,
+                "hashref_" + receipt.Sha256,
+                bytes.Length,
+                "text/plain",
+                rotatedPolicy.Version,
+                rotatedPolicy.Digest,
+                "add",
+                pathDigest,
+                ContentReadable: true),
+        };
+
+        CommandEnvelope envelope = CreateDecoratedBatchCommand(batchMessageId, callerKey, []);
+        var result = await processor.ExecuteContentBatchAsync(
+            envelope,
+            httpContext,
+            [("op-rotated", [])],
+            "task-a",
+            callerKey,
+            includeAcceptedPayload: true,
+            (_, _, _) =>
+            {
+                // Even if the item staged metadata with rotatedPolicy.Digest (matching finalPolicy.Digest),
+                // comparing finalPolicy against initialPolicy must fail closed with PolicyEvidenceUnavailable.
+                contentBatch.Add(new ContentPublicationRequest(
+                    fixture.ContentScope,
+                    batchMessageId,
+                    "task-a",
+                    1,
+                    fixture.Gateway.Events.Count,
+                    [
+                        new(
+                            "file_rotated",
+                            "file_rotated",
+                            1,
+                            receipt.Id,
+                            new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["path"] = path.NormalizedPath,
+                                ["displayName"] = path.DisplayName,
+                                ["pathPolicyClass"] = path.PathPolicyClass,
+                                ["pathDigest"] = pathDigest,
+                                ["policyVersion"] = rotatedPolicy.Version,
+                                ["policyDigest"] = rotatedPolicy.Digest,
+                                ["contentReadable"] = "true",
+                            },
+                            receipt),
+                    ]));
+                return Task.FromResult(new Hexalith.EventStore.Contracts.Results.DomainResult([acceptedEvent]));
+            },
+            initialPolicy,
+            token).ConfigureAwait(true);
+
+        result.IsRejection.ShouldBeTrue();
+        FolderCommandRejected rejected = result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>();
+        rejected.Code.ShouldBe(nameof(FolderResultCode.PolicyEvidenceUnavailable));
+        rejected.IdempotencyKey.ShouldBe(callerKey);
+        var store = services.GetRequiredService<IAuthoritativeContentStore>();
+        (await store.ListAsync(fixture.Principal, fixture.ContentScope, token).ConfigureAwait(true)).ShouldBeEmpty();
+    }
+
+    private sealed class CountingAuthoritativeContentStore(
+        IAuthoritativeContentStore inner,
+        Action? onVerify = null,
+        Action? onUpload = null) : IAuthoritativeContentStore
+    {
+        public Task<ContentReceipt> UploadAsync(ClaimsPrincipal principal, ContentUploadRequest request, Stream bytes, CancellationToken cancellationToken = default)
+        {
+            onUpload?.Invoke();
+            return inner.UploadAsync(principal, request, bytes, cancellationToken);
+        }
+
+        public Task<ContentReceipt> VerifyUploadAsync(ClaimsPrincipal principal, ContentUploadVerification request, CancellationToken cancellationToken = default)
+        {
+            onVerify?.Invoke();
+            return inner.VerifyUploadAsync(principal, request, cancellationToken);
+        }
+
+        public Task<ContentReadResult> InspectUploadAsync(ClaimsPrincipal principal, ContentUploadVerification request, CancellationToken cancellationToken = default)
+            => inner.InspectUploadAsync(principal, request, cancellationToken);
+
+        public Task PrepareAsync(ClaimsPrincipal principal, ContentPublicationRequest request, CancellationToken cancellationToken = default)
+            => inner.PrepareAsync(principal, request, cancellationToken);
+
+        public Task<ContentPublicationOutcome> RecoverAsync(ClaimsPrincipal principal, ContentScope scope, string commandId, CancellationToken cancellationToken = default)
+            => inner.RecoverAsync(principal, scope, commandId, cancellationToken);
+
+        public Task<ContentReadResult> ReadAsync(ClaimsPrincipal principal, ContentReadRequest request, CancellationToken cancellationToken = default)
+            => inner.ReadAsync(principal, request, cancellationToken);
+
+        public Task<IReadOnlyList<ContentBinding>> ListAsync(ClaimsPrincipal principal, ContentScope scope, CancellationToken cancellationToken = default)
+            => inner.ListAsync(principal, scope, cancellationToken);
+
+        public Task<IReadOnlyList<ContentUploadStatus>> ListUploadsAsync(ClaimsPrincipal principal, ContentScope scope, CancellationToken cancellationToken = default)
+            => inner.ListUploadsAsync(principal, scope, cancellationToken);
+
+        public Task SetHoldAsync(ClaimsPrincipal principal, ContentScope scope, string receiptId, bool legalHold, CancellationToken cancellationToken = default)
+            => inner.SetHoldAsync(principal, scope, receiptId, legalHold, cancellationToken);
+
+        public Task AbandonUploadAsync(ClaimsPrincipal principal, ContentScope scope, string receiptId, CancellationToken cancellationToken = default)
+            => inner.AbandonUploadAsync(principal, scope, receiptId, cancellationToken);
+
+        public Task<bool> ApplyDispositionAsync(ClaimsPrincipal principal, ContentScope scope, string receiptId, CancellationToken cancellationToken = default)
+            => inner.ApplyDispositionAsync(principal, scope, receiptId, cancellationToken);
     }
 
     /// <summary>Verifies that ExtractBatchFailureCode preserves valid rejection codes and fails closed to AppendConflict for undefined, numeric, accepted, or non-replay no-op results.</summary>

@@ -303,6 +303,246 @@ public sealed partial class ClientGenerationTests
         });
     }
 
+    [Fact]
+    public void GeneratorPostProcessorExcludesAllOfEnumNumericProperties()
+    {
+        WithInputValidationDirectory(temp =>
+        {
+            YamlMappingNode contract = LoadInputValidationContract();
+            YamlMappingNode schemas = RequiredMapping(RequiredMapping(contract, "components"), "schemas");
+            schemas.Add("SyntheticNumericEnum", new YamlMappingNode
+            {
+                { "type", "integer" },
+                { "enum", new YamlSequenceNode("1", "2") },
+            });
+            YamlMappingNode properties = RequiredMapping(RequiredMapping(schemas, "ContextIndexSearchRequest"), "properties");
+            properties.Add("directEnumAllOf", new YamlMappingNode
+            {
+                { "allOf", new YamlSequenceNode(
+                    new YamlMappingNode { { "type", "integer" } },
+                    new YamlMappingNode { { "enum", new YamlSequenceNode("1", "2") } }) },
+            });
+            properties.Add("refEnumAllOf", new YamlMappingNode
+            {
+                { "allOf", new YamlSequenceNode(
+                    new YamlMappingNode { { "$ref", "#/components/schemas/SyntheticNumericEnum" } }) },
+            });
+
+            string extraProperties = """
+
+        [Newtonsoft.Json.JsonProperty("directEnumAllOf", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public int DirectEnumAllOf { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("refEnumAllOf", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public int RefEnumAllOf { get; set; }
+""";
+            (ProcessResult result, string clientPath, _) = RunPostProcessorWithMutatedClient(
+                temp,
+                contract,
+                source => InsertIntoClass(source, "ContextIndexSearchRequest", extraProperties));
+
+            result.ExitCode.ShouldBe(0, RedactDiagnosticOutput(result.Output, temp));
+            string processed = File.ReadAllText(clientPath);
+            processed.ShouldContain("public int DirectEnumAllOf { get; set; }");
+            processed.ShouldContain("public int RefEnumAllOf { get; set; }");
+        });
+    }
+
+    [Fact]
+    public void GeneratorPostProcessorMakesOneOfAndAnyOfNullableNumericAndAllOfRefSiblingPropertiesNullable()
+    {
+        WithInputValidationDirectory(temp =>
+        {
+            YamlMappingNode contract = LoadInputValidationContract();
+            YamlMappingNode schemas = RequiredMapping(RequiredMapping(contract, "components"), "schemas");
+            schemas.Add("SyntheticNumericValue", new YamlMappingNode { { "type", "integer" } });
+            schemas.Add("SyntheticBaseMarker", new YamlMappingNode { { "type", "object" } });
+            YamlMappingNode searchSchema = RequiredMapping(schemas, "ContextIndexSearchRequest");
+            YamlMappingNode properties = RequiredMapping(searchSchema, "properties");
+            properties.Add("anyOfNullableInt", new YamlMappingNode
+            {
+                { "anyOf", new YamlSequenceNode(
+                    new YamlMappingNode { { "type", "integer" } },
+                    new YamlMappingNode { { "type", "null" } }) },
+            });
+            properties.Add("oneOfRefNullableLong", new YamlMappingNode
+            {
+                { "oneOf", new YamlSequenceNode(
+                    new YamlMappingNode { { "$ref", "#/components/schemas/SyntheticNumericValue" } },
+                    new YamlMappingNode { { "type", "null" } }) },
+            });
+            searchSchema.Add("allOf", new YamlSequenceNode(new YamlMappingNode
+            {
+                { "$ref", "#/components/schemas/SyntheticBaseMarker" },
+                { "properties", new YamlMappingNode
+                    {
+                        { "allOfRefSiblingCount", new YamlMappingNode { { "type", "integer" } } },
+                    }
+                },
+            }));
+
+            string extraProperties = """
+
+        [Newtonsoft.Json.JsonProperty("anyOfNullableInt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public int AnyOfNullableInt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("oneOfRefNullableLong", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long OneOfRefNullableLong { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("allOfRefSiblingCount", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public int AllOfRefSiblingCount { get; set; }
+""";
+            (ProcessResult result, string clientPath, _) = RunPostProcessorWithMutatedClient(
+                temp,
+                contract,
+                source => InsertIntoClass(source, "ContextIndexSearchRequest", extraProperties));
+
+            result.ExitCode.ShouldBe(0, RedactDiagnosticOutput(result.Output, temp));
+            string processed = File.ReadAllText(clientPath);
+            processed.ShouldContain("public int? AnyOfNullableInt { get; set; }");
+            processed.ShouldContain("public long? OneOfRefNullableLong { get; set; }");
+            processed.ShouldContain("public int? AllOfRefSiblingCount { get; set; }");
+        });
+    }
+
+    [Fact]
+    public void GeneratorPostProcessorHandlesBareJsonPropertyAndDefaultInitializersIdempotently()
+    {
+        WithInputValidationDirectory(temp =>
+        {
+            YamlMappingNode contract = LoadInputValidationContract();
+            YamlMappingNode schemas = RequiredMapping(RequiredMapping(contract, "components"), "schemas");
+            YamlMappingNode properties = RequiredMapping(RequiredMapping(schemas, "ContextIndexSearchRequest"), "properties");
+            properties.Add("bareOptionalCount", new YamlMappingNode { { "type", "integer" } });
+            properties.Add("defaultedOptionalCount", new YamlMappingNode { { "type", "integer" } });
+
+            string extraProperties = """
+
+        [Newtonsoft.Json.JsonProperty("bareOptionalCount")]
+        public int BareOptionalCount { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("defaultedOptionalCount", Required = Newtonsoft.Json.Required.Always)]
+        public int DefaultedOptionalCount { get; set; } = 10;
+""";
+            (ProcessResult first, string clientPath, string outputPath) = RunPostProcessorWithMutatedClient(
+                temp,
+                contract,
+                source => InsertIntoClass(source, "ContextIndexSearchRequest", extraProperties));
+
+            first.ExitCode.ShouldBe(0, RedactDiagnosticOutput(first.Output, temp));
+            string afterFirst = File.ReadAllText(clientPath);
+            afterFirst.ShouldContain("[Newtonsoft.Json.JsonProperty(\"bareOptionalCount\", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]\n        public int? BareOptionalCount { get; set; }");
+            afterFirst.ShouldContain("[Newtonsoft.Json.JsonProperty(\"defaultedOptionalCount\", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]\n        public int? DefaultedOptionalCount { get; set; } = 10;");
+
+            string configuration = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "nswag.json");
+            string contractPath = Path.Combine(temp, "contract.yaml");
+            ProcessResult second = RunProcess("dotnet",
+                $"\"{InputValidationGenerator.Value}\" --repository-root \"{RepositoryRoot}\" --contract \"{contractPath}\" --configuration \"{configuration}\" --output \"{outputPath}\" --client \"{clientPath}\"",
+                temp, 120_000);
+            second.ExitCode.ShouldBe(0, RedactDiagnosticOutput(second.Output, temp));
+            File.ReadAllText(clientPath).ShouldBe(afterFirst);
+        });
+    }
+
+    [Fact]
+    public void GeneratorPostProcessorPreservesRequireJsonPropertiesOverOptionalNumericNullability()
+    {
+        WithInputValidationDirectory(temp =>
+        {
+            YamlMappingNode contract = LoadInputValidationContract();
+            YamlMappingNode schemas = RequiredMapping(RequiredMapping(contract, "components"), "schemas");
+            YamlMappingNode fileMutation = RequiredMapping(schemas, "FileMutationRequest");
+            YamlSequenceNode required = (YamlSequenceNode)fileMutation.Children[new YamlScalarNode("required")];
+            YamlNode expectedVersionNode = required.Children.Single(
+                static node => node is YamlScalarNode scalar && string.Equals(scalar.Value, "expectedFileVersion", StringComparison.Ordinal));
+            required.Children.Remove(expectedVersionNode);
+
+            (ProcessResult result, string clientPath, _) = RunPostProcessorWithMutatedClient(
+                temp,
+                contract,
+                source => source);
+
+            result.ExitCode.ShouldBe(0, RedactDiagnosticOutput(result.Output, temp));
+            string processed = File.ReadAllText(clientPath);
+            processed.ShouldContain("[Newtonsoft.Json.JsonProperty(\"expectedFileVersion\", Required = Newtonsoft.Json.Required.Always)]");
+        });
+    }
+
+    [Theory]
+    [InlineData("#/components/schemas/CreateFolderRequest", "Request body '$ref' must start with '#/components/requestBodies/'")]
+    [InlineData("#/components/requestBodies/MissingBody", "could not be resolved in components.requestBodies")]
+    public void GeneratorPostProcessorRejectsInvalidOrMissingRequestBodyReferences(string reference, string expectedDiagnostic)
+    {
+        WithInputValidationDirectory(temp =>
+        {
+            YamlMappingNode contract = LoadInputValidationContract();
+            YamlMappingNode components = RequiredMapping(contract, "components");
+            if (!components.Children.ContainsKey(new YamlScalarNode("requestBodies")))
+            {
+                components.Add("requestBodies", new YamlMappingNode());
+            }
+
+            RequiredMapping(contract, "paths").Add("/bad-request-body-ref", new YamlMappingNode
+            {
+                { "post", new YamlMappingNode
+                    {
+                        { "operationId", "BadRequestBodyRef" },
+                        { "requestBody", new YamlMappingNode
+                            {
+                                { "$ref", reference },
+                                { "content", new YamlMappingNode
+                                    {
+                                        { "application/json", new YamlMappingNode
+                                            {
+                                                { "schema", new YamlMappingNode { { "$ref", "#/components/schemas/CreateFolderRequest" } } },
+                                            }
+                                        },
+                                    }
+                                },
+                            }
+                        },
+                        { "responses", new YamlMappingNode { { "200", new YamlMappingNode { { "description", "ok" } } } } },
+                    }
+                },
+            });
+
+            ProcessResult result = RunInputValidationGenerator(temp, RepositoryRoot, SaveInputValidationContract(temp, contract));
+            result.ExitCode.ShouldNotBe(0);
+            RedactDiagnosticOutput(result.Output, temp).ShouldContain(expectedDiagnostic);
+            AssertInputValidationOutputsUntouched(temp);
+        });
+    }
+
+    private static (ProcessResult Result, string ClientPath, string OutputPath) RunPostProcessorWithMutatedClient(
+        string temp,
+        YamlMappingNode contract,
+        Func<string, string> mutateClient)
+    {
+        string client = Path.Combine(temp, "client.cs");
+        string output = Path.Combine(temp, "helpers.cs");
+        string rawClient = File.ReadAllText(Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "Generated", "HexalithFoldersClient.g.cs"))
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("\r", "\n", StringComparison.Ordinal);
+        File.WriteAllText(client, mutateClient(rawClient));
+        File.WriteAllText(output, "existing-helper-output");
+        string contractPath = SaveInputValidationContract(temp, contract);
+        string configuration = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "nswag.json");
+        ProcessResult result = RunProcess("dotnet",
+            $"\"{InputValidationGenerator.Value}\" --repository-root \"{RepositoryRoot}\" --contract \"{contractPath}\" --configuration \"{configuration}\" --output \"{output}\" --client \"{client}\"",
+            temp, 120_000);
+        return (result, client, output);
+    }
+
+    private static string InsertIntoClass(string source, string typeName, string snippet)
+    {
+        string declaration = $"    public partial class {typeName}";
+        int start = source.IndexOf(declaration, StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0);
+        int end = source.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+        end.ShouldBeGreaterThan(start);
+        return source.Insert(end, snippet.Replace("\r\n", "\n", StringComparison.Ordinal));
+    }
+
     private static YamlMappingNode QueryParameter(string name) => new()
     {
         { "name", name },

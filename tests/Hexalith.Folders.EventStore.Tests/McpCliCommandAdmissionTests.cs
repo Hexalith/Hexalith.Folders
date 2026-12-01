@@ -727,6 +727,28 @@ public sealed class McpCliCommandAdmissionTests
         _ = Should.Throw<JsonException>(() => grantAdapter.CreateIntent(IntentCommand(FoldersServerModule.GrantFolderAccessCommandType, OpaqueFolderId, legacyOverflowPayload)));
     }
 
+    [Theory]
+    [InlineData(null, "user-a", "read")]
+    [InlineData("", "user-a", "read")]
+    [InlineData("   ", "user-a", "read")]
+    [InlineData("user", null, "read")]
+    [InlineData("user", "", "read")]
+    [InlineData("user", "   ", "read")]
+    [InlineData("user", "user-a", null)]
+    [InlineData("user", "user-a", "")]
+    [InlineData("user", "user-a", "   ")]
+    [InlineData("user|extra", "user-a", "read")]
+    [InlineData("user", "user-a|read", "write")]
+    [InlineData("user", "user-a", "read|write")]
+    public void FolderAccessIdempotencyIntentDeriveAclEntryIdRejectsNullWhitespaceAndDelimiterInjection(
+        string? principalKindToken,
+        string? principalId,
+        string? permissionLevel)
+    {
+        _ = Should.Throw<ArgumentException>(() =>
+            FolderAccessIdempotencyIntent.DeriveAclEntryId(principalKindToken!, principalId!, permissionLevel!));
+    }
+
     [Fact]
     public void MutateFilesDecoratedChangesBatchSeparatesDistinctBatchesMatchesV1ItemsAndExcludesRawBytes()
     {

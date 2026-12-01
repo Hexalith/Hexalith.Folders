@@ -407,6 +407,60 @@ public sealed class FolderRepositoryBindingGateTests
         replayed.SafeTargetFingerprint.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("op-credential-123")]
+    [InlineData("op-CREDENTIAL-123")]
+    [InlineData("op-bearer-123")]
+    [InlineData("op-Bearer-123")]
+    [InlineData("op-apikey-123")]
+    [InlineData("op-ApiKey-123")]
+    public void RepositoryBindingReplayedShouldRejectCredentialBearerAndApiKeyMarkersInPriorEvidence(string sensitiveValue)
+    {
+        RepositoryBindingReplayed.SanitizePriorOperationReference(sensitiveValue).ShouldBeNull();
+        RepositoryBindingReplayed.SanitizeSafeTargetFingerprint(sensitiveValue).ShouldBeNull();
+
+        RepositoryBindingReplayed sanitized = RepositoryBindingReplayed.Create(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "binding-a",
+            "provider-binding-a",
+            priorSafeOutcomeFingerprint: null,
+            priorOperationReference: sensitiveValue,
+            safeTargetFingerprint: sensitiveValue,
+            "correlation-a",
+            "task-a",
+            "idempotency-a",
+            "fingerprint-a",
+            Now);
+        sanitized.PriorOperationReference.ShouldBeNull();
+        sanitized.SafeTargetFingerprint.ShouldBeNull();
+        RepositoryBindingReplayed.HasValidPriorEvidence(sanitized).ShouldBeTrue();
+
+        RepositoryBindingReplayed rawWithOperationRef = new(
+            "tenant-a",
+            "tenant-a",
+            "folder-a",
+            "binding-a",
+            "provider-binding-a",
+            PriorSafeOutcomeFingerprint: null,
+            PriorOperationReference: sensitiveValue,
+            SafeTargetFingerprint: null,
+            "correlation-a",
+            "task-a",
+            "idempotency-a",
+            "fingerprint-a",
+            Now);
+        RepositoryBindingReplayed.HasValidPriorEvidence(rawWithOperationRef).ShouldBeFalse();
+
+        RepositoryBindingReplayed rawWithTargetFingerprint = rawWithOperationRef with
+        {
+            PriorOperationReference = null,
+            SafeTargetFingerprint = sensitiveValue,
+        };
+        RepositoryBindingReplayed.HasValidPriorEvidence(rawWithTargetFingerprint).ShouldBeFalse();
+    }
+
     [Fact]
     public async Task ForgejoBindingWithoutVersionMetadataForwardsUnknownEvidenceInsteadOfGuessingSupportedVersion()
     {

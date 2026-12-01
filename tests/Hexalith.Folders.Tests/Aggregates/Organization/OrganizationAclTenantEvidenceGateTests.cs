@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
@@ -486,6 +488,315 @@ public sealed class OrganizationAclTenantEvidenceGateTests
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
         repository.AppendsAttempted.ShouldBe(0);
+    }
+
+    [Fact]
+    public void MapAllowedOutcomeShouldStampInvariantViolationTagAndFailClosed()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            OrganizationAclResultCode result = OrganizationAclTenantGate.Map(TenantAccessOutcome.Allowed);
+
+            result.ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+            activity.GetTagItem(OrganizationAclTenantGate.AllowedInvariantViolationTag).ShouldBe(true);
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task UnknownTenantAccessOutcomeShouldStampUnknownOutcomeTagAndFailClosedBeforeSideEffects()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingOrganizationAclRepository repository = new();
+            OrganizationAclTenantGate gate = new(repository);
+            const TenantAccessOutcome unknownOutcome = (TenantAccessOutcome)999;
+
+            OrganizationAclResult syncResult = gate.Handle(
+                AclCommandFactory.Grant(),
+                Evidence(unknownOutcome));
+
+            syncResult.Code.ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+            syncResult.Events.ShouldBeEmpty();
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownOutcomeTag).ShouldBe("999");
+            activity.GetTagItem(OrganizationAclTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+
+            OrganizationAclResult asyncResult = await gate.HandleAsync(
+                AclCommandFactory.Grant(),
+                Evidence(unknownOutcome),
+                cancellationToken: TestContext.Current.CancellationToken);
+
+            asyncResult.Code.ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+            asyncResult.Events.ShouldBeEmpty();
+            repository.StreamNamesConstructed.ShouldBe(0);
+            repository.StreamsLoaded.ShouldBe(0);
+            repository.IdempotencyLookups.ShouldBe(0);
+            repository.AppendsAttempted.ShouldBe(0);
+            repository.EventsAppended.ShouldBe(0);
+        }
+    }
+
+    [Theory]
+    [InlineData(TenantAccessOutcome.Denied, OrganizationAclResultCode.TenantAccessDenied)]
+    [InlineData(TenantAccessOutcome.StaleProjection, OrganizationAclResultCode.StaleProjection)]
+    [InlineData(TenantAccessOutcome.UnavailableProjection, OrganizationAclResultCode.UnavailableProjection)]
+    [InlineData(TenantAccessOutcome.UnknownTenant, OrganizationAclResultCode.UnknownTenant)]
+    [InlineData(TenantAccessOutcome.DisabledTenant, OrganizationAclResultCode.DisabledTenant)]
+    [InlineData(TenantAccessOutcome.MalformedEvidence, OrganizationAclResultCode.MalformedEvidence)]
+    [InlineData(TenantAccessOutcome.TenantMismatch, OrganizationAclResultCode.TenantMismatch)]
+    [InlineData(TenantAccessOutcome.MissingAuthoritativeTenant, OrganizationAclResultCode.MissingAuthoritativeTenant)]
+    [InlineData(TenantAccessOutcome.ReplayConflict, OrganizationAclResultCode.ReplayConflict)]
+    public void KnownDeniedTenantAccessOutcomesShouldNotStampInvariantOrUnknownTags(
+        TenantAccessOutcome outcome,
+        OrganizationAclResultCode expectedCode)
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingOrganizationAclRepository repository = new();
+            OrganizationAclTenantGate gate = new(repository);
+
+            OrganizationAclResult result = gate.Handle(
+                AclCommandFactory.Grant(),
+                Evidence(outcome));
+
+            result.Code.ShouldBe(expectedCode);
+            activity.GetTagItem(OrganizationAclTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task UnknownAppendOutcomeShouldStampUnknownAppendOutcomeTagAndThrow()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            const OrganizationAclAppendOutcome unknownAppendOutcome = (OrganizationAclAppendOutcome)999;
+            RecordingOrganizationAclRepository repository = new()
+            {
+                ForcedAppendOutcome = unknownAppendOutcome,
+            };
+            OrganizationAclTenantGate gate = new(repository);
+
+            InvalidOperationException syncEx = Should.Throw<InvalidOperationException>(() => gate.Handle(
+                AclCommandFactory.Grant(),
+                Evidence(TenantAccessOutcome.Allowed)));
+            syncEx.Message.ShouldContain("999");
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownAppendOutcomeTag).ShouldBe("999");
+            activity.GetTagItem(OrganizationAclTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownOutcomeTag).ShouldBeNull();
+
+            InvalidOperationException asyncEx = await Should.ThrowAsync<InvalidOperationException>(() => gate.HandleAsync(
+                AclCommandFactory.Grant(),
+                Evidence(TenantAccessOutcome.Allowed),
+                cancellationToken: TestContext.Current.CancellationToken));
+            asyncEx.Message.ShouldContain("999");
+            repository.EventsAppended.ShouldBe(0);
+        }
+    }
+
+    [Theory]
+    [InlineData(OrganizationAclAppendOutcome.Appended, OrganizationAclResultCode.Accepted)]
+    [InlineData(OrganizationAclAppendOutcome.FingerprintMatched, OrganizationAclResultCode.AlreadyApplied)]
+    [InlineData(OrganizationAclAppendOutcome.FingerprintConflict, OrganizationAclResultCode.IdempotencyConflict)]
+    public void KnownAppendOutcomesShouldNotStampUnknownAppendOutcomeTag(
+        OrganizationAclAppendOutcome appendOutcome,
+        OrganizationAclResultCode expectedCode)
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            RecordingOrganizationAclRepository repository = new()
+            {
+                ForcedAppendOutcome = appendOutcome,
+            };
+            OrganizationAclTenantGate gate = new(repository);
+
+            OrganizationAclResult result = gate.Handle(
+                AclCommandFactory.Grant(),
+                Evidence(TenantAccessOutcome.Allowed));
+
+            result.Code.ShouldBe(expectedCode);
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownAppendOutcomeTag).ShouldBeNull();
+            activity.GetTagItem(OrganizationAclTenantGate.AllowedInvariantViolationTag).ShouldBeNull();
+            activity.GetTagItem(OrganizationAclTenantGate.UnknownOutcomeTag).ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public void TaggedArmsShouldNotThrowWhenCurrentActivityIsNull()
+    {
+        Activity? previous = Activity.Current;
+        try
+        {
+            Activity.Current = null;
+
+            OrganizationAclTenantGate.Map(TenantAccessOutcome.Allowed)
+                .ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+            OrganizationAclTenantGate.Map((TenantAccessOutcome)999)
+                .ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+
+            RecordingOrganizationAclRepository deniedRepository = new();
+            OrganizationAclTenantGate deniedGate = new(deniedRepository);
+            OrganizationAclResult deniedResult = deniedGate.Handle(
+                AclCommandFactory.Grant(),
+                Evidence((TenantAccessOutcome)999));
+
+            deniedResult.Code.ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+            deniedResult.Events.ShouldBeEmpty();
+            deniedRepository.StreamNamesConstructed.ShouldBe(0);
+            deniedRepository.EventsAppended.ShouldBe(0);
+
+            RecordingOrganizationAclRepository appendRepository = new()
+            {
+                ForcedAppendOutcome = (OrganizationAclAppendOutcome)999,
+            };
+            OrganizationAclTenantGate appendGate = new(appendRepository);
+
+            InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => appendGate.Handle(
+                AclCommandFactory.Grant(),
+                Evidence(TenantAccessOutcome.Allowed)));
+
+            exception.Message.ShouldContain("999");
+            appendRepository.EventsAppended.ShouldBe(0);
+        }
+        finally
+        {
+            Activity.Current = previous;
+        }
+    }
+
+    [Fact]
+    public async Task CompetingManagedTenantIdShouldRejectWithTenantMismatchBeforeTouchingRepositoryOrHooks()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        bool beforeHandleCalled = false;
+        bool beforeAppendCalled = false;
+
+        GrantOrganizationAclPrincipal competing = AclCommandFactory.Grant(managedTenantId: "tenant-victim");
+
+        OrganizationAclResult syncResult = gate.Handle(
+            competing,
+            Evidence(TenantAccessOutcome.Allowed, tenantId: "tenant-a"));
+        syncResult.Code.ShouldBe(OrganizationAclResultCode.TenantMismatch);
+        syncResult.Events.ShouldBeEmpty();
+
+        OrganizationAclResult asyncResult = await gate.HandleAsync(
+            competing,
+            Evidence(TenantAccessOutcome.Allowed, tenantId: "tenant-a"),
+            beforeHandle: (_, _) =>
+            {
+                beforeHandleCalled = true;
+                return null;
+            },
+            beforeAppendAsync: (_, _, _) =>
+            {
+                beforeAppendCalled = true;
+                return ValueTask.FromResult<OrganizationAclResult?>(null);
+            },
+            TestContext.Current.CancellationToken);
+
+        asyncResult.Code.ShouldBe(OrganizationAclResultCode.TenantMismatch);
+        asyncResult.Events.ShouldBeEmpty();
+        beforeHandleCalled.ShouldBeFalse();
+        beforeAppendCalled.ShouldBeFalse();
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+
+        // Blank/whitespace ManagedTenantId is still bound to the authoritative tenant.
+        OrganizationAclResult reboundResult = gate.Handle(
+            AclCommandFactory.Grant(managedTenantId: "   "),
+            Evidence(TenantAccessOutcome.Allowed, tenantId: "tenant-a"));
+        reboundResult.Code.ShouldBe(OrganizationAclResultCode.Accepted);
+        repository.LastStreamName.ShouldBe("tenant-a:organizations:organization-a");
+    }
+
+    [Fact]
+    public async Task HandleAsyncBeforeHandleReturningAcceptedShouldThrowWithoutInvokingAggregateOrAppending()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+        bool beforeAppendCalled = false;
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            gate.HandleAsync(
+                AclCommandFactory.Grant(),
+                Evidence(TenantAccessOutcome.Allowed),
+                beforeHandle: (_, authoritativeCommand) => OrganizationAclResult.Accepted(authoritativeCommand, []),
+                beforeAppendAsync: (_, _, _) =>
+                {
+                    beforeAppendCalled = true;
+                    return ValueTask.FromResult<OrganizationAclResult?>(null);
+                },
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        beforeAppendCalled.ShouldBeFalse();
+        repository.StreamNamesConstructed.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task HandleAsyncBeforeAppendReturningAcceptedShouldThrowWithoutAppending()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        OrganizationAclTenantGate gate = new(repository);
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            gate.HandleAsync(
+                AclCommandFactory.Grant(),
+                Evidence(TenantAccessOutcome.Allowed),
+                beforeAppendAsync: (authoritativeCommand, _, _) =>
+                    ValueTask.FromResult<OrganizationAclResult?>(OrganizationAclResult.Accepted(authoritativeCommand, [])),
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        repository.StreamNamesConstructed.ShouldBe(1);
+        repository.StreamsLoaded.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    private static (ActivitySource Source, ActivityListener Listener, Activity Activity) StartIsolatedActivity()
+    {
+        string sourceName = $"Hexalith.Folders.Tests.OrganizationAclGate.{Guid.NewGuid():N}";
+        ActivitySource source = new(sourceName);
+        ActivityListener listener = new()
+        {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, sourceName, StringComparison.Ordinal),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+        try
+        {
+            Activity activity = source.StartActivity("organization-acl-gate-test").ShouldNotBeNull();
+            return (source, listener, activity);
+        }
+        catch
+        {
+            listener.Dispose();
+            source.Dispose();
+            throw;
+        }
     }
 
     private static TenantAccessAuthorizationResult Evidence(TenantAccessOutcome outcome, string? tenantId = "tenant-a")

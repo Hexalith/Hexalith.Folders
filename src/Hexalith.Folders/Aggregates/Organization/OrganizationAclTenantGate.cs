@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 using Hexalith.Folders.Authorization;
@@ -11,6 +12,24 @@ namespace Hexalith.Folders.Aggregates.Organization;
 /// <param name="repository">The organization ACL repository.</param>
 public sealed class OrganizationAclTenantGate(IOrganizationAclRepository repository)
 {
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an invariant-violating <see cref="TenantAccessOutcome.Allowed"/>
+    /// outcome reaches the organization ACL gate denial mapper.
+    /// </summary>
+    internal const string AllowedInvariantViolationTag = "hexalith.folders.organization_acl_gate.allowed_invariant_violation";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="TenantAccessOutcome"/>
+    /// enum value reaches the organization ACL gate denial mapper.
+    /// </summary>
+    internal const string UnknownOutcomeTag = "hexalith.folders.organization_acl_gate.unknown_outcome";
+
+    /// <summary>
+    /// OpenTelemetry span tag emitted when an unrecognized <see cref="OrganizationAclAppendOutcome"/>
+    /// enum value reaches the organization ACL gate append-outcome mapper.
+    /// </summary>
+    internal const string UnknownAppendOutcomeTag = "hexalith.folders.organization_acl_gate.unknown_append_outcome";
+
     private readonly IOrganizationAclRepository _repository =
         repository ?? throw new ArgumentNullException(nameof(repository));
 
@@ -98,6 +117,12 @@ public sealed class OrganizationAclTenantGate(IOrganizationAclRepository reposit
             OrganizationAclResult? stateRejection = beforeHandle(state, authoritativeCommand);
             if (stateRejection is not null)
             {
+                if (stateRejection.Code == OrganizationAclResultCode.Accepted)
+                {
+                    throw new InvalidOperationException(
+                        "The beforeHandle hook must return null to continue or a non-Accepted OrganizationAclResult to reject.");
+                }
+
                 return stateRejection;
             }
         }
@@ -115,6 +140,12 @@ public sealed class OrganizationAclTenantGate(IOrganizationAclRepository reposit
                 .ConfigureAwait(false);
             if (preAppendRejection is not null)
             {
+                if (preAppendRejection.Code == OrganizationAclResultCode.Accepted)
+                {
+                    throw new InvalidOperationException(
+                        "The beforeAppendAsync hook must return null to continue or a non-Accepted OrganizationAclResult to reject.");
+                }
+
                 return preAppendRejection;
             }
         }
@@ -163,8 +194,10 @@ public sealed class OrganizationAclTenantGate(IOrganizationAclRepository reposit
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(command.PayloadTenantId)
-            && !string.Equals(command.PayloadTenantId, tenantAccess.TenantId, StringComparison.Ordinal))
+        if ((!string.IsNullOrWhiteSpace(command.ManagedTenantId)
+                && !string.Equals(command.ManagedTenantId, tenantAccess.TenantId, StringComparison.Ordinal))
+            || (!string.IsNullOrWhiteSpace(command.PayloadTenantId)
+                && !string.Equals(command.PayloadTenantId, tenantAccess.TenantId, StringComparison.Ordinal)))
         {
             rejection = OrganizationAclResult.Rejected(
                 OrganizationAclResultCode.TenantMismatch,
@@ -201,13 +234,29 @@ public sealed class OrganizationAclTenantGate(IOrganizationAclRepository reposit
                 OrganizationAclResult.Rejected(authoritativeCommand, OrganizationAclResultCode.AlreadyApplied),
             OrganizationAclAppendOutcome.FingerprintConflict =>
                 OrganizationAclResult.Rejected(authoritativeCommand, OrganizationAclResultCode.IdempotencyConflict),
-            _ => throw new InvalidOperationException($"Unhandled OrganizationAclAppendOutcome: {outcome}."),
+            // Stamp the trace span with the unknown enum value (enum names/numeric values
+            // only, no PII) before failing loud so a future OrganizationAclAppendOutcome
+            // addition leaves a discoverable telemetry signal alongside the exception.
+            _ => ThrowUnknownAppendOutcome(outcome),
         };
 
-    private static OrganizationAclResultCode Map(TenantAccessOutcome outcome)
-        => outcome switch
+    /// <summary>
+    /// Maps a denied <see cref="TenantAccessOutcome"/> to its fail-closed <see cref="OrganizationAclResultCode"/>,
+    /// stamping an OpenTelemetry trace tag when an invariant-violating <see cref="TenantAccessOutcome.Allowed"/>
+    /// or unrecognized enum value is encountered.
+    /// </summary>
+    /// <param name="outcome">The tenant access outcome to map.</param>
+    /// <returns>The corresponding fail-closed <see cref="OrganizationAclResultCode"/>.</returns>
+    internal static OrganizationAclResultCode Map(TenantAccessOutcome outcome)
+    {
+        if (outcome == TenantAccessOutcome.Allowed)
         {
-            TenantAccessOutcome.Allowed => OrganizationAclResultCode.MalformedEvidence,
+            Activity.Current?.SetTag(AllowedInvariantViolationTag, true);
+            return OrganizationAclResultCode.MalformedEvidence;
+        }
+
+        return outcome switch
+        {
             TenantAccessOutcome.Denied => OrganizationAclResultCode.TenantAccessDenied,
             TenantAccessOutcome.StaleProjection => OrganizationAclResultCode.StaleProjection,
             TenantAccessOutcome.UnavailableProjection => OrganizationAclResultCode.UnavailableProjection,
@@ -217,6 +266,19 @@ public sealed class OrganizationAclTenantGate(IOrganizationAclRepository reposit
             TenantAccessOutcome.TenantMismatch => OrganizationAclResultCode.TenantMismatch,
             TenantAccessOutcome.MissingAuthoritativeTenant => OrganizationAclResultCode.MissingAuthoritativeTenant,
             TenantAccessOutcome.ReplayConflict => OrganizationAclResultCode.ReplayConflict,
-            _ => OrganizationAclResultCode.MalformedEvidence,
+            _ => MapUnknownOutcome(outcome),
         };
+    }
+
+    private static OrganizationAclResult ThrowUnknownAppendOutcome(OrganizationAclAppendOutcome outcome)
+    {
+        Activity.Current?.SetTag(UnknownAppendOutcomeTag, outcome.ToString());
+        throw new InvalidOperationException($"Unhandled OrganizationAclAppendOutcome: {outcome}.");
+    }
+
+    private static OrganizationAclResultCode MapUnknownOutcome(TenantAccessOutcome outcome)
+    {
+        Activity.Current?.SetTag(UnknownOutcomeTag, outcome.ToString());
+        return OrganizationAclResultCode.MalformedEvidence;
+    }
 }

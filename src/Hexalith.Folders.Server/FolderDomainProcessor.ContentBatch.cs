@@ -132,19 +132,26 @@ public sealed partial class FolderDomainProcessor
                 WorkspaceContentBinding? existing = WorkspaceContentAuthority.ValidateIngress(initialState, scope, taskId, item.OperationId,
                     item.FileOperationKind, path, item.ContentHashReference, item.ByteLength, item.MediaType,
                     item.ExpectedLockFence, item.ExpectedFileVersion, item.OwnerFileId, clock.GetUtcNow());
-                if (existing is not null)
+                string itemKey = WorkspaceContentBinding.BatchItemKey(envelope.MessageId, item.OperationId);
+                if (existing is not null
+                    && !(initialState.ContentPublications.TryGetValue(itemKey, out WorkspaceContentBinding? keyBinding)
+                        && keyBinding == existing
+                        && (string.Equals(existing.CommandId, envelope.MessageId, StringComparison.Ordinal)
+                            || string.Equals(existing.CommandId, itemKey, StringComparison.Ordinal))))
                 {
-                    // Gateway replay returns before dispatch. A new batch cannot reuse a published operation.
+                    // A different command cannot reuse a published operation. Same-command replay
+                    // proceeds to ExecuteContentBatchAsync for item-level fingerprint verification.
                     return Reject(FolderResultCode.AppendConflict);
                 }
-
             }
 
             ContentReceipt?[] stagedReceipts = new ContentReceipt?[changes.Count];
             for (int index = 0; index < changes.Count; index++)
             {
                 TranslatedFileMutationItem item = changes[index];
-                if (item.StagingReference is { } stagingReference)
+                string itemKey = WorkspaceContentBinding.BatchItemKey(envelope.MessageId, item.OperationId);
+                if (item.StagingReference is { } stagingReference
+                    && !initialState.IdempotencyFingerprints.ContainsKey(itemKey))
                 {
                     ContentReceipt receipt = await authoritativeContent.VerifyUploadAsync(
                         httpContext.User, new ContentUploadVerification(scope, taskId, stagingReference),
@@ -240,6 +247,7 @@ public sealed partial class FolderDomainProcessor
             callerKey,
             includeAcceptedPayload: true,
             ProcessSingleFileMutationAsync,
+            initialPolicy,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -303,7 +311,8 @@ public sealed partial class FolderDomainProcessor
             callerIdempotencyKey: null,
             includeAcceptedPayload: false,
             ProcessSingleFileMutationAsync,
-            cancellationToken).ConfigureAwait(false);
+            initialPolicy: null,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -318,6 +327,7 @@ public sealed partial class FolderDomainProcessor
     /// <param name="callerIdempotencyKey">The validated caller idempotency key for decorated batches, or <see langword="null"/> for legacy batches.</param>
     /// <param name="includeAcceptedPayload">Whether accepted fresh/mixed decisions wrap events in a <see cref="PayloadDomainResult"/>.</param>
     /// <param name="processItem">The per-item mutation executor.</param>
+    /// <param name="initialPolicy">Optional initial workspace file policy snapshot pinned at ingress; when supplied, policy version or digest rotation before commit rejects the batch.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The transactional <see cref="DomainResult"/> for the batch.</returns>
     internal async Task<DomainResult> ExecuteContentBatchAsync(
@@ -328,7 +338,8 @@ public sealed partial class FolderDomainProcessor
         string? callerIdempotencyKey,
         bool includeAcceptedPayload,
         Func<CommandEnvelope, CancellationToken, string?, Task<DomainResult>> processItem,
-        CancellationToken cancellationToken)
+        WorkspaceFilePolicySnapshot? initialPolicy = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(envelope);
         ArgumentNullException.ThrowIfNull(httpContext);
@@ -419,6 +430,9 @@ public sealed partial class FolderDomainProcessor
             IWorkspaceFilePolicySource policySource = httpContext.RequestServices.GetRequiredService<IWorkspaceFilePolicySource>();
             WorkspaceFilePolicySnapshot finalPolicy = policySource.Capture();
             if (publication.Changes.Any(change => change.ResourceMetadata?.GetValueOrDefault("policyDigest") != finalPolicy.Digest)
+                || (initialPolicy is not null
+                    && (!string.Equals(finalPolicy.Version, initialPolicy.Version, StringComparison.Ordinal)
+                        || !string.Equals(finalPolicy.Digest, initialPolicy.Digest, StringComparison.Ordinal)))
                 || !policySource.IsCurrent(finalPolicy))
             {
                 return Reject(FolderResultCode.PolicyEvidenceUnavailable);

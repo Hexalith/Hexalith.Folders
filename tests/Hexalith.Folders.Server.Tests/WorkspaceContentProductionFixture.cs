@@ -44,7 +44,10 @@ internal sealed class WorkspaceContentProductionFixture : IAsyncDisposable
     internal WebApplication App { get; private set; } = null!;
     private DaprAuthoritativeContentStore _seed = null!;
     private string _task = "task-a";
-    internal static async Task<WorkspaceContentProductionFixture> CreateAsync(bool expireAfterPreparation = false, bool actorAuthority = false)
+    internal static async Task<WorkspaceContentProductionFixture> CreateAsync(
+        bool expireAfterPreparation = false,
+        bool actorAuthority = false,
+        Func<IAuthoritativeContentStore, IAuthoritativeContentStore>? wrapContentStore = null)
     {
         var fixture = new WorkspaceContentProductionFixture();
         fixture.App = FileContextEndpointTests.BuildProductionApp(builder =>
@@ -66,6 +69,12 @@ internal sealed class WorkspaceContentProductionFixture : IAsyncDisposable
                 builder.Services.RemoveAll<IAuthoritativeContentStore>();
                 builder.Services.AddScoped<IAuthoritativeContentStore>(services => new WorkspaceContentExpiringStore(
                     new DaprAuthoritativeContentStore(fixture.Dapr, services.GetRequiredService<IContentAuthority>(), Options.Create(new AuthoritativeContentOptions()), fixture.Clock), fixture.Clock));
+            }
+            else if (wrapContentStore is not null)
+            {
+                builder.Services.RemoveAll<IAuthoritativeContentStore>();
+                builder.Services.AddScoped<IAuthoritativeContentStore>(services => wrapContentStore(
+                    new DaprAuthoritativeContentStore(fixture.Dapr, services.GetRequiredService<IContentAuthority>(), Options.Create(new AuthoritativeContentOptions()), fixture.Clock)));
             }
         });
         fixture.App.Use(async (http, next) => { http.User = fixture.Principal; await next(http).ConfigureAwait(true); });

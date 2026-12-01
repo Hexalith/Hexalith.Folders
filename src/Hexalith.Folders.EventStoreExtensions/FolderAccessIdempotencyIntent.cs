@@ -182,6 +182,24 @@ internal static class FolderAccessIdempotencyIntent
     /// <returns>A deterministic, contract-valid opaque ACL entry id of at most 128 characters.</returns>
     internal static string DeriveAclEntryId(string principalKindToken, string principalId, string permissionLevel)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(principalKindToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(principalId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(permissionLevel);
+        if (principalKindToken.Contains('|', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Principal kind token must not contain '|'.", nameof(principalKindToken));
+        }
+
+        if (principalId.Contains('|', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Principal identifier must not contain '|'.", nameof(principalId));
+        }
+
+        if (permissionLevel.Contains('|', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Permission level must not contain '|'.", nameof(permissionLevel));
+        }
+
         byte[] utf8Bytes = Encoding.UTF8.GetBytes($"{principalKindToken}|{principalId}|{permissionLevel}");
         string encoded = Convert.ToBase64String(utf8Bytes)
             .TrimEnd('=')

@@ -97,6 +97,7 @@ internal static class GeneratedClientPostProcessor
         }
 
         source = RelaxGeneratedRequiredFields(source);
+        source = MakeOptionalNumericRequestPropertiesNullable(source, contractPath);
         source = RequireJsonProperties(source, "FileMutationRequest", ["expectedFileVersion", "expectedLockFence"]);
         string metadataBlock = ClassBlock(source, "FileMetadataItem");
         source = ReplaceExactly(source, metadataBlock, metadataBlock.Replace(
@@ -111,7 +112,6 @@ internal static class GeneratedClientPostProcessor
         source = RequireClosedProblemFields(source);
         source = RequireClosedSuccessFields(source, contractPath);
         source = RestoreOperationUnavailableEnumUnions(source, contractPath);
-        source = MakeOptionalNumericRequestPropertiesNullable(source, contractPath);
 
         return source;
     }
@@ -415,8 +415,7 @@ internal static class GeneratedClientPostProcessor
                     }
 
                     required.UnionWith(ReadStringSequence(branch, "required"));
-                    if (!branch.Children.ContainsKey(new YamlScalarNode("$ref"))
-                        && branch.Children.TryGetValue(new YamlScalarNode("properties"), out YamlNode? branchPropertiesNode))
+                    if (branch.Children.TryGetValue(new YamlScalarNode("properties"), out YamlNode? branchPropertiesNode))
                     {
                         foreach ((YamlNode propertyNameNode, YamlNode propertySchemaNode) in branchPropertiesNode.ShouldBeMapping($"{typeName}.allOf.properties").Children)
                         {
@@ -469,8 +468,22 @@ internal static class GeneratedClientPostProcessor
                 {
                     string reference = requestBodyReference.ShouldBeScalar("requestBody $ref").Value ?? string.Empty;
                     const string prefix = "#/components/requestBodies/";
-                    requestBody = RequiredMapping(components, "requestBodies").Children[
-                        new YamlScalarNode(reference[prefix.Length..])].ShouldBeMapping("referenced requestBody");
+                    if (!reference.StartsWith(prefix, StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException(
+                            $"Request body '$ref' must start with '{prefix}', found '{reference}'.");
+                    }
+
+                    string targetName = reference[prefix.Length..];
+                    if (string.IsNullOrWhiteSpace(targetName)
+                        || !RequiredMapping(components, "requestBodies").Children.TryGetValue(
+                            new YamlScalarNode(targetName), out YamlNode? targetBodyNode))
+                    {
+                        throw new InvalidOperationException(
+                            $"Referenced requestBody '{reference}' could not be resolved in components.requestBodies.");
+                    }
+
+                    requestBody = targetBodyNode.ShouldBeMapping("referenced requestBody");
                 }
 
                 CollectSchemaReferences(requestBody, schemas, names);
@@ -478,6 +491,120 @@ internal static class GeneratedClientPostProcessor
         }
 
         return names;
+    }
+
+    private static bool ContainsEnum(
+        YamlMappingNode schema,
+        YamlMappingNode schemas,
+        HashSet<YamlMappingNode> visiting)
+    {
+        if (!visiting.Add(schema))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (schema.Children.ContainsKey(new YamlScalarNode("enum")))
+            {
+                return true;
+            }
+
+            if (TryResolveLocalSchemaRef(schema, schemas, out YamlMappingNode? targetMapping)
+                && ContainsEnum(targetMapping!, schemas, visiting))
+            {
+                return true;
+            }
+
+            foreach (string keyword in new[] { "allOf", "oneOf", "anyOf" })
+            {
+                if (schema.Children.TryGetValue(new YamlScalarNode(keyword), out YamlNode? sequenceNode)
+                    && sequenceNode is YamlSequenceNode sequence
+                    && sequence.Children.OfType<YamlMappingNode>().Any(branch => ContainsEnum(branch, schemas, visiting)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            visiting.Remove(schema);
+        }
+    }
+
+    private static bool IsNullSchema(
+        YamlMappingNode schema,
+        YamlMappingNode schemas,
+        HashSet<YamlMappingNode> visiting)
+    {
+        if (!visiting.Add(schema))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (schema.Children.ContainsKey(new YamlScalarNode("enum")))
+            {
+                return false;
+            }
+
+            if (TryResolveLocalSchemaRef(schema, schemas, out YamlMappingNode? targetMapping))
+            {
+                return IsNullSchema(targetMapping!, schemas, visiting);
+            }
+
+            if (schema.Children.TryGetValue(new YamlScalarNode("type"), out YamlNode? typeNode))
+            {
+                if (typeNode is YamlScalarNode scalar)
+                {
+                    return string.Equals(scalar.Value, "null", StringComparison.Ordinal);
+                }
+
+                if (typeNode is YamlSequenceNode sequence)
+                {
+                    return sequence.Children.Count > 0
+                        && sequence.Children.All(static item => item is YamlScalarNode s && string.Equals(s.Value, "null", StringComparison.Ordinal));
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            visiting.Remove(schema);
+        }
+    }
+
+    private static bool TryResolveLocalSchemaRef(
+        YamlMappingNode schema,
+        YamlMappingNode schemas,
+        out YamlMappingNode? targetMapping)
+    {
+        targetMapping = null;
+        if (!schema.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? referenceNode))
+        {
+            return false;
+        }
+
+        string reference = referenceNode.ShouldBeScalar("$ref").Value ?? string.Empty;
+        const string prefix = "#/components/schemas/";
+        if (!reference.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string targetName = reference[prefix.Length..];
+        if (schemas.Children.TryGetValue(new YamlScalarNode(targetName), out YamlNode? targetNode)
+            && targetNode is YamlMappingNode mapping)
+        {
+            targetMapping = mapping;
+            return true;
+        }
+
+        return false;
     }
 
     private static bool IsNonEnumNumericSchema(
@@ -492,24 +619,15 @@ internal static class GeneratedClientPostProcessor
 
         try
         {
-            if (propertySchema.Children.ContainsKey(new YamlScalarNode("enum")))
+            if (ContainsEnum(propertySchema, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance)))
             {
                 return false;
             }
 
-            if (propertySchema.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? referenceNode))
+            if (TryResolveLocalSchemaRef(propertySchema, schemas, out YamlMappingNode? targetMapping)
+                && IsNonEnumNumericSchema(targetMapping!, schemas, visiting))
             {
-                string reference = referenceNode.ShouldBeScalar("$ref").Value ?? string.Empty;
-                const string prefix = "#/components/schemas/";
-                if (reference.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    string targetName = reference[prefix.Length..];
-                    if (schemas.Children.TryGetValue(new YamlScalarNode(targetName), out YamlNode? targetNode)
-                        && targetNode is YamlMappingNode targetMapping)
-                    {
-                        return IsNonEnumNumericSchema(targetMapping, schemas, visiting);
-                    }
-                }
+                return true;
             }
 
             if (propertySchema.Children.TryGetValue(new YamlScalarNode("type"), out YamlNode? typeNode))
@@ -521,16 +639,60 @@ internal static class GeneratedClientPostProcessor
 
                 if (typeNode is YamlSequenceNode sequence)
                 {
-                    return sequence.Children.Any(static item => item is YamlScalarNode s && s.Value is "integer" or "number");
+                    return sequence.Children.Any(static item => item is YamlScalarNode s && s.Value is "integer" or "number")
+                        && sequence.Children.All(static item => item is YamlScalarNode s && s.Value is "integer" or "number" or "null");
                 }
             }
 
             if (propertySchema.Children.TryGetValue(new YamlScalarNode("allOf"), out YamlNode? allOfNode)
                 && allOfNode is YamlSequenceNode allOfSequence)
             {
-                return allOfSequence.Children
-                    .OfType<YamlMappingNode>()
-                    .Any(branch => IsNonEnumNumericSchema(branch, schemas, visiting));
+                YamlMappingNode[] branches = allOfSequence.Children.OfType<YamlMappingNode>().ToArray();
+                if (branches.Any(branch => ContainsEnum(branch, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance))))
+                {
+                    return false;
+                }
+
+                return branches.Any(branch => IsNonEnumNumericSchema(branch, schemas, visiting));
+            }
+
+            foreach (string unionKeyword in new[] { "oneOf", "anyOf" })
+            {
+                if (propertySchema.Children.TryGetValue(new YamlScalarNode(unionKeyword), out YamlNode? unionNode)
+                    && unionNode is YamlSequenceNode unionSequence)
+                {
+                    YamlMappingNode[] branches = unionSequence.Children.OfType<YamlMappingNode>().ToArray();
+                    if (branches.Length == 0 || branches.Length != unionSequence.Children.Count)
+                    {
+                        continue;
+                    }
+
+                    bool hasNumeric = false;
+                    bool allNullOrNumeric = true;
+                    foreach (YamlMappingNode branch in branches)
+                    {
+                        if (ContainsEnum(branch, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance)))
+                        {
+                            allNullOrNumeric = false;
+                            break;
+                        }
+
+                        if (IsNonEnumNumericSchema(branch, schemas, visiting))
+                        {
+                            hasNumeric = true;
+                        }
+                        else if (!IsNullSchema(branch, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance)))
+                        {
+                            allNullOrNumeric = false;
+                            break;
+                        }
+                    }
+
+                    if (allNullOrNumeric && hasNumeric)
+                    {
+                        return true;
+                    }
+                }
             }
 
             return false;
@@ -553,7 +715,7 @@ internal static class GeneratedClientPostProcessor
 
         string block = source[start..end];
         Regex propertyPattern = new(
-            $@"(\[Newtonsoft\.Json\.JsonProperty\(""{Regex.Escape(wireName)}"",\s*)(?<args>[^\]]*)(\)\]\n(?:\s*\[[^\n]+\]\n)*\s*public\s+)(?<type>int|long|double|float|decimal|short|byte|sbyte|uint|ulong|ushort)(?<nullable>\??)(\s+[A-Za-z0-9_]+\s*\{{\s*get;\s*set;\s*\}})",
+            $@"(\[Newtonsoft\.Json\.JsonProperty\(""{Regex.Escape(wireName)}"")(?:,\s*(?<args>[^\]]*))?(\)\]\n(?:\s*\[[^\n]+\]\n)*\s*public\s+)(?<type>int|long|double|float|decimal|short|byte|sbyte|uint|ulong|ushort)(?<nullable>\??)(\s+[A-Za-z0-9_]+\s*\{{\s*get;\s*set;\s*\}}(?:\s*=\s*[^;\n]+;)?)",
             RegexOptions.CultureInvariant);
         MatchCollection matches = propertyPattern.Matches(block);
         if (matches.Count != 1)
@@ -563,7 +725,7 @@ internal static class GeneratedClientPostProcessor
         }
 
         Match match = matches[0];
-        string args = match.Groups["args"].Value;
+        string args = match.Groups["args"].Value.Trim();
         if (args.Contains("Required = Newtonsoft.Json.Required.Always", StringComparison.Ordinal))
         {
             args = args.Replace(
@@ -574,10 +736,13 @@ internal static class GeneratedClientPostProcessor
 
         if (!args.Contains("NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore", StringComparison.Ordinal))
         {
-            args += ", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore";
+            args = string.IsNullOrEmpty(args)
+                ? "NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore"
+                : args + ", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore";
         }
 
-        string replacement = $"{match.Groups[1].Value}{args}{match.Groups[2].Value}{match.Groups["type"].Value}?{match.Groups[3].Value}";
+        string formattedArgs = ", " + args;
+        string replacement = $"{match.Groups[1].Value}{formattedArgs}{match.Groups[2].Value}{match.Groups["type"].Value}?{match.Groups[3].Value}";
         string updatedBlock = block[..match.Index] + replacement + block[(match.Index + match.Length)..];
         return source[..start] + updatedBlock + source[end..];
     }

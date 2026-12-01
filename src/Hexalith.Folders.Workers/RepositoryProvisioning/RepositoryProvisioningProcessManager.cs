@@ -203,7 +203,10 @@ public sealed class RepositoryProvisioningProcessManager
             requested.CorrelationId,
             requested.TaskId,
             idempotencyKey,
-            OutcomeFingerprint("repository_binding_replayed", requested, ProviderFailureCategory.None.ToCategoryCode()),
+            // Share the logical bound outcome fingerprint with RepositoryBoundEvent so concurrent
+            // at-least-once delivery (Worker A commits RepositoryBound while racing Worker B observes
+            // EquivalentExisting = true) resolves as FingerprintMatched / AlreadyProcessed instead of AppendConflict.
+            OutcomeFingerprint("repository_bound", requested, ProviderFailureCategory.None.ToCategoryCode()),
             _timeProvider.GetUtcNow());
     }
 

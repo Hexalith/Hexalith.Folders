@@ -206,6 +206,44 @@ public sealed class RepositoryProvisioningProcessManagerTests
     }
 
     [Fact]
+    public async Task ConcurrentRepositoryBoundAndEquivalentExistingReplayShouldReturnAlreadyProcessedWithoutAppendConflict()
+    {
+        RecordingFolderRepository repository = RepositoryWithRequestedBinding();
+        TaskCompletionSource workerBEnteredProvider = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource releaseWorkerB = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        RecordingGitProvider workerAProvider = RecordingGitProvider.Success();
+        DelayedEquivalentExistingGitProvider workerBProvider = new(workerBEnteredProvider, releaseWorkerB);
+
+        RepositoryProvisioningProcessManager workerA = CreateManager(repository, workerAProvider);
+        RepositoryProvisioningProcessManager workerB = new(repository, new RecordingProviderResolver(workerBProvider), new FixedTimeProvider(Now));
+
+        Task<RepositoryProvisioningResult> workerBTask = workerB.HandleAsync(
+            Requested(),
+            Context(),
+            TestContext.Current.CancellationToken);
+
+        await workerBEnteredProvider.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        RepositoryProvisioningResult workerAResult = await workerA.HandleAsync(
+            Requested(),
+            Context(),
+            TestContext.Current.CancellationToken);
+        workerAResult.Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
+        workerAResult.AppendOutcome.ShouldBe(FolderAppendOutcome.Appended);
+        repository.EventsAppended.ShouldBe(1);
+        repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBound>();
+
+        releaseWorkerB.SetResult();
+        RepositoryProvisioningResult workerBResult = await workerBTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        workerBResult.Code.ShouldBe(RepositoryProvisioningResultCode.AlreadyProcessed);
+        workerBResult.AppendOutcome.ShouldBe(FolderAppendOutcome.FingerprintMatched);
+        repository.EventsAppended.ShouldBe(1);
+        repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBound>();
+    }
+
+    [Fact]
     public async Task AmbiguousOutcomeReplayAfterRestartShouldNotCallProviderAgain()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
@@ -597,6 +635,48 @@ public sealed class RepositoryProvisioningProcessManagerTests
 
         public void Seed(FolderStreamName streamName, IReadOnlyList<IFolderEvent> events)
             => _states[streamName.Value] = FolderState.Empty.Apply(events, streamName);
+    }
+
+    private sealed class DelayedEquivalentExistingGitProvider(
+        TaskCompletionSource enteredProvider,
+        TaskCompletionSource releaseProvider) : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(ProviderCapabilityDiscoveryResult.Failure(
+                ProviderFailureCategory.UnsupportedProviderCapability,
+                "not_used",
+                request.CorrelationId));
+
+        public async Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            enteredProvider.TrySetResult();
+            await releaseProvider.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return ProviderRepositoryCreationResult.Success(
+                request,
+                equivalentExisting: true,
+                safeTargetFingerprint: "safe-target-a",
+                canonicalRepositoryId: "101",
+                priorSafeOutcomeFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                priorOperationReference: "01JBQ8Z4R7WYVX2K5N9M3T6P0A");
+        }
+
+        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(ProviderRepositoryBindingResult.Success(request, equivalentExisting: true, "safe-target-a"));
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => ProviderCapabilityProfileFactory.Compare(current, candidate);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

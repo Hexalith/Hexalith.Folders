@@ -68,7 +68,6 @@ public sealed record RepositoryBindingReplayed(
                 : ProviderAdapterGuards.IsSafeOperationReference(value)
                     && !FolderAuditSanitizer.ContainsProviderCredential(value)
                     && !ContainsSensitiveMarker(value)
-                    && !value.Contains("credential", StringComparison.OrdinalIgnoreCase)
                     && !value.Contains("repository", StringComparison.OrdinalIgnoreCase)
                     && !value.Contains("repo_", StringComparison.OrdinalIgnoreCase)
                     && !value.Contains("repo-", StringComparison.OrdinalIgnoreCase)
@@ -140,5 +139,8 @@ public sealed record RepositoryBindingReplayed(
     private static bool ContainsSensitiveMarker(string value)
         => value.Contains("secret", StringComparison.OrdinalIgnoreCase)
             || value.Contains("token", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("password", StringComparison.OrdinalIgnoreCase);
+            || value.Contains("password", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("credential", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("bearer", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("apikey", StringComparison.OrdinalIgnoreCase);
 }

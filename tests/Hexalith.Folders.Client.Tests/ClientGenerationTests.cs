@@ -694,33 +694,60 @@ Lock_not_owned=52
             .ShouldNotBeNull()
             .PropertyType.ShouldBe(typeof(int));
 
-        // Spine-wide check: every non-required numeric property on any request schema DTO is nullable.
+        // Spine-wide check: every non-required non-enum numeric property on any reachable request schema DTO
+        // (including nested referenced schemas, allOf branches, $ref-typed numeric properties, type arrays, and oneOf/anyOf nullable numerics) is nullable.
         YamlMappingNode root = LoadInputValidationContract();
-        YamlMappingNode schemas = RequiredMapping(RequiredMapping(root, "components"), "schemas");
+        YamlMappingNode components = RequiredMapping(root, "components");
+        YamlMappingNode schemas = RequiredMapping(components, "schemas");
         Assembly clientAssembly = typeof(ContextIndexSearchRequest).Assembly;
-        foreach (string schemaName in LoadOperations().Select(static op => op.RequestSchema).OfType<string>().Distinct(StringComparer.Ordinal))
+        HashSet<string> requestSchemaNames = CollectRequestSchemaNamesForTest(root, components, schemas);
+        requestSchemaNames.ShouldContain(nameof(ContextIndexSearchRequest));
+        requestSchemaNames.ShouldContain(nameof(FileMutationRequest));
+        foreach (string schemaName in requestSchemaNames.Order(StringComparer.Ordinal))
         {
             Type? dtoType = clientAssembly.GetType("Hexalith.Folders.Client.Generated." + schemaName);
-            if (dtoType is null)
+            if (dtoType is null || !schemas.Children.TryGetValue(new YamlScalarNode(schemaName), out YamlNode? schemaNode))
             {
                 continue;
             }
 
-            YamlMappingNode schema = RequiredMapping(schemas, schemaName);
+            YamlMappingNode schema = schemaNode.ShouldBeMapping($"schema {schemaName}");
             HashSet<string> required = ReadStringSequence(schema, "required").ToHashSet(StringComparer.Ordinal);
-            if (!schema.Children.TryGetValue(new YamlScalarNode("properties"), out YamlNode? propertiesNode))
+            Dictionary<string, YamlMappingNode> ownProperties = new(StringComparer.Ordinal);
+            if (schema.Children.TryGetValue(new YamlScalarNode("properties"), out YamlNode? propertiesNode))
             {
-                continue;
+                foreach ((YamlNode propKey, YamlNode propValue) in propertiesNode.ShouldBeMapping($"{schemaName}.properties").Children)
+                {
+                    string wireName = propKey.ShouldBeScalar($"{schemaName} property").Value ?? string.Empty;
+                    ownProperties[wireName] = propValue.ShouldBeMapping($"{schemaName}.{wireName}");
+                }
             }
 
-            foreach ((YamlNode propKey, YamlNode propValue) in propertiesNode.ShouldBeMapping($"{schemaName}.properties").Children)
+            if (schema.Children.TryGetValue(new YamlScalarNode("allOf"), out YamlNode? allOfNode))
             {
-                string wireName = propKey.ShouldBeScalar($"{schemaName} property").Value ?? string.Empty;
-                YamlMappingNode propSchema = propValue.ShouldBeMapping($"{schemaName}.{wireName}");
+                foreach (YamlNode branchNode in allOfNode.ShouldBeSequence($"{schemaName}.allOf"))
+                {
+                    if (branchNode is not YamlMappingNode branch)
+                    {
+                        continue;
+                    }
+
+                    required.UnionWith(ReadStringSequence(branch, "required"));
+                    if (branch.Children.TryGetValue(new YamlScalarNode("properties"), out YamlNode? branchPropertiesNode))
+                    {
+                        foreach ((YamlNode propKey, YamlNode propValue) in branchPropertiesNode.ShouldBeMapping($"{schemaName}.allOf.properties").Children)
+                        {
+                            string wireName = propKey.ShouldBeScalar($"{schemaName} property").Value ?? string.Empty;
+                            ownProperties[wireName] = propValue.ShouldBeMapping($"{schemaName}.{wireName}");
+                        }
+                    }
+                }
+            }
+
+            foreach ((string wireName, YamlMappingNode propSchema) in ownProperties.OrderBy(static entry => entry.Key, StringComparer.Ordinal))
+            {
                 if (required.Contains(wireName)
-                    || !propSchema.Children.TryGetValue(new YamlScalarNode("type"), out YamlNode? typeNode)
-                    || typeNode is not YamlScalarNode typeScalar
-                    || typeScalar.Value is not ("integer" or "number"))
+                    || !IsNonEnumNumericSchemaForTest(propSchema, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance)))
                 {
                     continue;
                 }
@@ -2348,6 +2375,288 @@ Lock_not_owned=52
     // ToCamelCase and NormalizeName now live in YamlContractLoader (Hexalith.Folders.Client.Generation.Shared)
     // so the generator and tests share one canonical implementation. Round 4 review (P8).
     private static string ToCamelCase(string snakeOrKebab) => YamlContractLoader.ToParameterName(snakeOrKebab);
+
+    private static HashSet<string> CollectRequestSchemaNamesForTest(
+        YamlMappingNode root,
+        YamlMappingNode components,
+        YamlMappingNode schemas)
+    {
+        HashSet<string> names = new(StringComparer.Ordinal);
+        foreach (YamlNode pathItemNode in RequiredMapping(root, "paths").Children.Values)
+        {
+            foreach ((YamlNode methodNode, YamlNode operationNode) in pathItemNode.ShouldBeMapping("path item").Children)
+            {
+                string method = methodNode.ShouldBeScalar("method").Value ?? string.Empty;
+                if (method is not ("get" or "post" or "put" or "patch" or "delete")
+                    || operationNode is not YamlMappingNode operation
+                    || !operation.Children.TryGetValue(new YamlScalarNode("requestBody"), out YamlNode? requestBodyNode))
+                {
+                    continue;
+                }
+
+                YamlMappingNode requestBody = requestBodyNode.ShouldBeMapping("requestBody");
+                if (requestBody.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? requestBodyReference))
+                {
+                    string reference = requestBodyReference.ShouldBeScalar("requestBody $ref").Value ?? string.Empty;
+                    const string prefix = "#/components/requestBodies/";
+                    reference.ShouldStartWith(prefix);
+                    requestBody = RequiredMapping(components, "requestBodies")
+                        .Children[new YamlScalarNode(reference[prefix.Length..])]
+                        .ShouldBeMapping("referenced requestBody");
+                }
+
+                CollectSchemaReferencesForTest(requestBody, schemas, names);
+            }
+        }
+
+        return names;
+    }
+
+    private static void CollectSchemaReferencesForTest(
+        YamlNode node,
+        YamlMappingNode schemas,
+        HashSet<string> names)
+    {
+        if (node is YamlMappingNode mapping)
+        {
+            if (mapping.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? referenceNode))
+            {
+                string reference = referenceNode.ShouldBeScalar("schema $ref").Value ?? string.Empty;
+                const string prefix = "#/components/schemas/";
+                if (reference.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    string name = reference[prefix.Length..];
+                    if (names.Add(name)
+                        && schemas.Children.TryGetValue(new YamlScalarNode(name), out YamlNode? schema))
+                    {
+                        CollectSchemaReferencesForTest(schema, schemas, names);
+                    }
+                }
+            }
+
+            foreach (YamlNode child in mapping.Children.Values)
+            {
+                CollectSchemaReferencesForTest(child, schemas, names);
+            }
+        }
+        else if (node is YamlSequenceNode sequence)
+        {
+            foreach (YamlNode child in sequence.Children)
+            {
+                CollectSchemaReferencesForTest(child, schemas, names);
+            }
+        }
+    }
+
+    private static bool ContainsEnumForTest(
+        YamlMappingNode schema,
+        YamlMappingNode schemas,
+        HashSet<YamlMappingNode> visiting)
+    {
+        if (!visiting.Add(schema))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (schema.Children.ContainsKey(new YamlScalarNode("enum")))
+            {
+                return true;
+            }
+
+            if (TryResolveLocalSchemaRefForTest(schema, schemas, out YamlMappingNode? target)
+                && ContainsEnumForTest(target!, schemas, visiting))
+            {
+                return true;
+            }
+
+            foreach (string keyword in new[] { "allOf", "oneOf", "anyOf" })
+            {
+                if (schema.Children.TryGetValue(new YamlScalarNode(keyword), out YamlNode? sequenceNode)
+                    && sequenceNode is YamlSequenceNode sequence
+                    && sequence.Children.OfType<YamlMappingNode>().Any(branch => ContainsEnumForTest(branch, schemas, visiting)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            visiting.Remove(schema);
+        }
+    }
+
+    private static bool IsNullSchemaForTest(
+        YamlMappingNode schema,
+        YamlMappingNode schemas,
+        HashSet<YamlMappingNode> visiting)
+    {
+        if (!visiting.Add(schema))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (schema.Children.ContainsKey(new YamlScalarNode("enum")))
+            {
+                return false;
+            }
+
+            if (TryResolveLocalSchemaRefForTest(schema, schemas, out YamlMappingNode? target))
+            {
+                return IsNullSchemaForTest(target!, schemas, visiting);
+            }
+
+            if (schema.Children.TryGetValue(new YamlScalarNode("type"), out YamlNode? typeNode))
+            {
+                if (typeNode is YamlScalarNode scalar)
+                {
+                    return string.Equals(scalar.Value, "null", StringComparison.Ordinal);
+                }
+
+                if (typeNode is YamlSequenceNode sequence)
+                {
+                    return sequence.Children.Count > 0
+                        && sequence.Children.All(static item => item is YamlScalarNode s && string.Equals(s.Value, "null", StringComparison.Ordinal));
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            visiting.Remove(schema);
+        }
+    }
+
+    private static bool TryResolveLocalSchemaRefForTest(
+        YamlMappingNode schema,
+        YamlMappingNode schemas,
+        out YamlMappingNode? targetMapping)
+    {
+        targetMapping = null;
+        if (!schema.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? referenceNode))
+        {
+            return false;
+        }
+
+        string reference = referenceNode.ShouldBeScalar("$ref").Value ?? string.Empty;
+        const string prefix = "#/components/schemas/";
+        if (!reference.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string targetName = reference[prefix.Length..];
+        if (schemas.Children.TryGetValue(new YamlScalarNode(targetName), out YamlNode? targetNode)
+            && targetNode is YamlMappingNode mapping)
+        {
+            targetMapping = mapping;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsNonEnumNumericSchemaForTest(
+        YamlMappingNode propertySchema,
+        YamlMappingNode schemas,
+        HashSet<YamlMappingNode> visiting)
+    {
+        if (!visiting.Add(propertySchema))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (ContainsEnumForTest(propertySchema, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance)))
+            {
+                return false;
+            }
+
+            if (TryResolveLocalSchemaRefForTest(propertySchema, schemas, out YamlMappingNode? target)
+                && IsNonEnumNumericSchemaForTest(target!, schemas, visiting))
+            {
+                return true;
+            }
+
+            if (propertySchema.Children.TryGetValue(new YamlScalarNode("type"), out YamlNode? typeNode))
+            {
+                if (typeNode is YamlScalarNode scalar)
+                {
+                    return scalar.Value is "integer" or "number";
+                }
+
+                if (typeNode is YamlSequenceNode sequence)
+                {
+                    return sequence.Children.Any(static item => item is YamlScalarNode s && s.Value is "integer" or "number")
+                        && sequence.Children.All(static item => item is YamlScalarNode s && s.Value is "integer" or "number" or "null");
+                }
+            }
+
+            if (propertySchema.Children.TryGetValue(new YamlScalarNode("allOf"), out YamlNode? allOfNode)
+                && allOfNode is YamlSequenceNode allOfSequence)
+            {
+                YamlMappingNode[] branches = allOfSequence.Children.OfType<YamlMappingNode>().ToArray();
+                if (branches.Any(branch => ContainsEnumForTest(branch, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance))))
+                {
+                    return false;
+                }
+
+                return branches.Any(branch => IsNonEnumNumericSchemaForTest(branch, schemas, visiting));
+            }
+
+            foreach (string unionKeyword in new[] { "oneOf", "anyOf" })
+            {
+                if (propertySchema.Children.TryGetValue(new YamlScalarNode(unionKeyword), out YamlNode? unionNode)
+                    && unionNode is YamlSequenceNode unionSequence)
+                {
+                    YamlMappingNode[] branches = unionSequence.Children.OfType<YamlMappingNode>().ToArray();
+                    if (branches.Length == 0 || branches.Length != unionSequence.Children.Count)
+                    {
+                        continue;
+                    }
+
+                    bool hasNumeric = false;
+                    bool allNullOrNumeric = true;
+                    foreach (YamlMappingNode branch in branches)
+                    {
+                        if (ContainsEnumForTest(branch, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance)))
+                        {
+                            allNullOrNumeric = false;
+                            break;
+                        }
+
+                        if (IsNonEnumNumericSchemaForTest(branch, schemas, visiting))
+                        {
+                            hasNumeric = true;
+                        }
+                        else if (!IsNullSchemaForTest(branch, schemas, new HashSet<YamlMappingNode>(ReferenceEqualityComparer.Instance)))
+                        {
+                            allNullOrNumeric = false;
+                            break;
+                        }
+                    }
+
+                    if (allNullOrNumeric && hasNumeric)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            visiting.Remove(propertySchema);
+        }
+    }
 
     private sealed record OpenApiOperation(string OperationId, string? RequestSchema, IReadOnlyList<string> IdempotencyFields, IReadOnlyList<OpenApiParameter> Parameters);
 
