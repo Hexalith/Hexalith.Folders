@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -750,6 +751,62 @@ public sealed class ScaffoldContractTests
         }
     }
 
+    /// <summary>
+    /// Ensures that the tracked Git inventory does not re-accrete forbidden local cache, temporary, or BMAD backup litter.
+    /// </summary>
+    [Fact]
+    public void TrackedRepositoryInventoryContainsNoForbiddenLitter()
+    {
+        string root = RepositoryRoot();
+        string[] trackedPaths = ReadTrackedRepositoryPaths(root);
+        trackedPaths.ShouldNotBeEmpty("git ls-files -z returned an empty tracked inventory.");
+
+        string[] violations = FindForbiddenTrackedLitterPaths(trackedPaths);
+
+        violations.ShouldBeEmpty(
+            $"Tracked repository inventory contains forbidden litter paths: {string.Join(", ", violations)}");
+    }
+
+    /// <summary>
+    /// Verifies that forbidden tracked litter detection flags synthetic litter across all guarded patterns while allowing normal files.
+    /// </summary>
+    [Fact]
+    public void ForbiddenTrackedLitterDetectionFlagsSyntheticLitterAndAllowsNormalFiles()
+    {
+        string[] syntheticInventory =
+        [
+            "src/foo.lscache",
+            "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj.LSCACHE",
+            "_tmp-scratch.txt",
+            "_tmp_review_1_11_followup.diff",
+            "sub/_tmp_out/a.log",
+            "docs/_TMP_notes/draft.md",
+            "_bmad/config.bak",
+            "_bmad/nested/file.bak",
+            "_bmad/deep/sub/config.BAK",
+            "src/Hexalith.Folders/Foo.cs",
+            "src/Hexalith.Folders/Foo_tmp.cs",
+            "_bmad/core/config.yaml",
+            "_bmad-output/notes.bak",
+            "docs/tmp/design.md",
+        ];
+
+        string[] flagged = FindForbiddenTrackedLitterPaths(syntheticInventory);
+
+        flagged.ShouldBe(
+        [
+            "_bmad/config.bak",
+            "_bmad/deep/sub/config.BAK",
+            "_bmad/nested/file.bak",
+            "_tmp-scratch.txt",
+            "_tmp_review_1_11_followup.diff",
+            "docs/_TMP_notes/draft.md",
+            "src/foo.lscache",
+            "sub/_tmp_out/a.log",
+            "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj.LSCACHE",
+        ]);
+    }
+
     private static string CanonicalInitCommand() => CanonicalInitCommand(RequiredCanonicalSubmodules);
 
     private static string CanonicalInitCommand(IEnumerable<string> submodules) =>
@@ -1266,6 +1323,92 @@ public sealed class ScaffoldContractTests
             && context.Contains("explicit", StringComparison.OrdinalIgnoreCase);
 
         return directWarning || explicitNestedOptIn || context.Contains("user-requested", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string[] ReadTrackedRepositoryPaths(string root)
+    {
+        ProcessStartInfo startInfo = new("git")
+        {
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        startInfo.ArgumentList.Add("ls-files");
+        startInfo.ArgumentList.Add("-z");
+
+        using Process process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Failed to start git to enumerate tracked repository paths.");
+
+        Task<string> standardOutputTask = process.StandardOutput.ReadToEndAsync();
+        Task<string> standardErrorTask = process.StandardError.ReadToEndAsync();
+
+        if (!process.WaitForExit(30_000))
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException)
+            {
+                // Process exited between the timeout and the kill attempt.
+            }
+
+            throw new InvalidOperationException("git ls-files -z timed out while enumerating tracked repository paths.");
+        }
+
+        string standardOutput = standardOutputTask.GetAwaiter().GetResult();
+        string standardError = standardErrorTask.GetAwaiter().GetResult();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException(
+                $"git ls-files -z failed with exit code {process.ExitCode}: {standardError.Trim()}");
+        }
+
+        return standardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    private static string[] FindForbiddenTrackedLitterPaths(IEnumerable<string> trackedPaths) =>
+        trackedPaths
+            .Where(IsForbiddenTrackedLitterPath)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    private static bool IsForbiddenTrackedLitterPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        string normalized = Normalize(path);
+        while (normalized.StartsWith("./", StringComparison.Ordinal))
+        {
+            normalized = normalized[2..];
+        }
+
+        if (normalized.EndsWith(".lscache", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (normalized.StartsWith("_bmad/", StringComparison.OrdinalIgnoreCase)
+            && normalized.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        foreach (string segment in normalized.Split('/'))
+        {
+            if (segment.StartsWith("_tmp", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string Normalize(string path) => path.Replace('\\', '/');
