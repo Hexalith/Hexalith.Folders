@@ -692,7 +692,7 @@ public sealed partial class FolderDomainProcessor(
         {
             OrganizationProviderBindingResultCode.Accepted
                 or OrganizationProviderBindingResultCode.AlreadyApplied => OrganizationAcceptedResult(envelope, result),
-            _ => Rejection(envelope, MapOrganizationResultCode(result.Code), null),
+            _ => RejectOrganizationProviderBinding(envelope, result.Code),
         };
 
     private static DomainResult OrganizationAcceptedResult(CommandEnvelope envelope, OrganizationProviderBindingResult result)
@@ -708,35 +708,67 @@ public sealed partial class FolderDomainProcessor(
             [.. result.Events.Cast<IEventPayload>()]);
     }
 
-    // Maps organization provider-binding result codes onto folder result codes so the shared rejection
-    // event + gateway HTTP mapping (idempotency_conflict -> 409, validation -> 400, denial -> 403,
-    // projection -> 503) apply uniformly. The organization aggregate performs no provider call, so the
-    // spine's 503 provider_unavailable is not produced here.
-    private static FolderResultCode MapOrganizationResultCode(OrganizationProviderBindingResultCode code)
+    /// <summary>
+    /// OpenTelemetry span tag recorded when <see cref="MapOrganizationResultCode"/> encounters an
+    /// unrecognized <see cref="OrganizationProviderBindingResultCode"/> value.
+    /// </summary>
+    internal const string OrganizationProviderBindingUnknownResultCodeTag = "hexalith.folders.organization_provider_binding.unknown_result_code";
+
+    /// <summary>
+    /// Creates a domain rejection result for an organization provider-binding failure code, preserving the mapped
+    /// <see cref="FolderResultCode"/> on <see cref="FolderCommandRejected"/> and the active trace span.
+    /// </summary>
+    /// <param name="envelope">The command envelope being rejected.</param>
+    /// <param name="code">The organization provider-binding result code.</param>
+    /// <returns>A rejection <see cref="DomainResult"/> carrying the mapped <see cref="FolderCommandRejected"/> event.</returns>
+    internal static DomainResult RejectOrganizationProviderBinding(
+        CommandEnvelope envelope,
+        OrganizationProviderBindingResultCode code)
+        => Rejection(envelope, MapOrganizationResultCode(code), null);
+
+    /// <summary>
+    /// Maps an <see cref="OrganizationProviderBindingResultCode"/> failure to its <see cref="FolderResultCode"/>
+    /// counterpart without collapsing <see cref="OrganizationProviderBindingResultCode.ReplayConflict"/>,
+    /// <see cref="OrganizationProviderBindingResultCode.InvalidTenant"/>,
+    /// <see cref="OrganizationProviderBindingResultCode.ReservedTenant"/>,
+    /// <see cref="OrganizationProviderBindingResultCode.UnknownTenant"/>,
+    /// <see cref="OrganizationProviderBindingResultCode.DisabledTenant"/>,
+    /// <see cref="OrganizationProviderBindingResultCode.TenantMismatch"/>, or
+    /// <see cref="OrganizationProviderBindingResultCode.TenantAccessDenied"/>.
+    /// </summary>
+    /// <param name="code">The organization provider-binding result code to map.</param>
+    /// <returns>The corresponding <see cref="FolderResultCode"/>.</returns>
+    internal static FolderResultCode MapOrganizationResultCode(OrganizationProviderBindingResultCode code)
         => code switch
         {
             OrganizationProviderBindingResultCode.IdempotencyConflict
-                or OrganizationProviderBindingResultCode.DuplicateConflict
-                or OrganizationProviderBindingResultCode.ReplayConflict => FolderResultCode.IdempotencyConflict,
+                or OrganizationProviderBindingResultCode.DuplicateConflict => FolderResultCode.IdempotencyConflict,
+            OrganizationProviderBindingResultCode.ReplayConflict => FolderResultCode.ReplayConflict,
             OrganizationProviderBindingResultCode.UnsupportedProviderKind
                 or OrganizationProviderBindingResultCode.InvalidProviderBindingReference
                 or OrganizationProviderBindingResultCode.InvalidCredentialReference
                 or OrganizationProviderBindingResultCode.InvalidPolicy
                 or OrganizationProviderBindingResultCode.InvalidOrganization
-                or OrganizationProviderBindingResultCode.InvalidTenant
-                or OrganizationProviderBindingResultCode.ReservedTenant
                 or OrganizationProviderBindingResultCode.ForbiddenCredentialMaterial => FolderResultCode.ValidationFailed,
+            OrganizationProviderBindingResultCode.InvalidTenant => FolderResultCode.InvalidTenant,
+            OrganizationProviderBindingResultCode.ReservedTenant => FolderResultCode.ReservedTenant,
             OrganizationProviderBindingResultCode.StaleProjection => FolderResultCode.StaleProjection,
             OrganizationProviderBindingResultCode.UnavailableProjection => FolderResultCode.UnavailableProjection,
             OrganizationProviderBindingResultCode.MissingAuthoritativeTenant => FolderResultCode.MissingAuthoritativeTenant,
             OrganizationProviderBindingResultCode.MalformedEvidence => FolderResultCode.MalformedEvidence,
-            OrganizationProviderBindingResultCode.MissingPermission
-                or OrganizationProviderBindingResultCode.TenantAccessDenied
-                or OrganizationProviderBindingResultCode.TenantMismatch
-                or OrganizationProviderBindingResultCode.UnknownTenant
-                or OrganizationProviderBindingResultCode.DisabledTenant => FolderResultCode.FolderAclDenied,
-            _ => FolderResultCode.TenantAccessDenied,
+            OrganizationProviderBindingResultCode.MissingPermission => FolderResultCode.FolderAclDenied,
+            OrganizationProviderBindingResultCode.TenantAccessDenied => FolderResultCode.TenantAccessDenied,
+            OrganizationProviderBindingResultCode.TenantMismatch => FolderResultCode.TenantMismatch,
+            OrganizationProviderBindingResultCode.UnknownTenant => FolderResultCode.UnknownTenant,
+            OrganizationProviderBindingResultCode.DisabledTenant => FolderResultCode.DisabledTenant,
+            _ => MapUnknownOrganizationResultCode(code),
         };
+
+    private static FolderResultCode MapUnknownOrganizationResultCode(OrganizationProviderBindingResultCode code)
+    {
+        _ = Activity.Current?.SetTag(OrganizationProviderBindingUnknownResultCodeTag, code.ToString());
+        return FolderResultCode.TenantAccessDenied;
+    }
 
     private static bool TryParsePrincipalKind(string? value, out FolderAccessPrincipalKind principalKind)
     {

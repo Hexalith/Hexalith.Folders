@@ -1,15 +1,27 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 
 using Hexalith.EventStore.Client.Handlers;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Events;
 using Hexalith.EventStore.Contracts.Results;
+using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Observability;
+using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Queries.FolderAccess;
+using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Testing;
 
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Shouldly;
 
@@ -343,5 +355,449 @@ public sealed class FolderDomainProcessorRejectionTests
             accessor.EndScope();
             PreauthorizedRequestContext.End();
         }
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="FolderDomainProcessor.MapOrganizationResultCode"/> preserves distinct
+    /// <see cref="FolderResultCode.ReplayConflict"/>, <see cref="FolderResultCode.InvalidTenant"/>,
+    /// <see cref="FolderResultCode.ReservedTenant"/>, <see cref="FolderResultCode.UnknownTenant"/>,
+    /// <see cref="FolderResultCode.DisabledTenant"/>, <see cref="FolderResultCode.TenantMismatch"/>, and
+    /// <see cref="FolderResultCode.TenantAccessDenied"/> codes and aligns with
+    /// <see cref="FolderCanonicalErrorMapper.ForDomain"/>.
+    /// </summary>
+    /// <param name="sourceCode">The organization provider-binding result code.</param>
+    /// <param name="expectedFolderCode">The expected mapped <see cref="FolderResultCode"/>.</param>
+    /// <param name="expectedStatusCode">The expected Domain HTTP status code.</param>
+    /// <param name="expectedCategory">The expected canonical error category.</param>
+    /// <param name="expectedRetryable">Whether the canonical error is retryable.</param>
+    /// <param name="expectedClientAction">The expected canonical client action.</param>
+    [Theory]
+    [InlineData(OrganizationProviderBindingResultCode.ReplayConflict, FolderResultCode.ReplayConflict, StatusCodes.Status409Conflict, "repository_conflict", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.IdempotencyConflict, FolderResultCode.IdempotencyConflict, StatusCodes.Status409Conflict, "idempotency_conflict", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.DuplicateConflict, FolderResultCode.IdempotencyConflict, StatusCodes.Status409Conflict, "idempotency_conflict", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.InvalidTenant, FolderResultCode.InvalidTenant, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.ReservedTenant, FolderResultCode.ReservedTenant, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.UnknownTenant, FolderResultCode.UnknownTenant, StatusCodes.Status403Forbidden, "tenant_access_denied", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.DisabledTenant, FolderResultCode.DisabledTenant, StatusCodes.Status403Forbidden, "tenant_access_denied", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.TenantMismatch, FolderResultCode.TenantMismatch, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.TenantAccessDenied, FolderResultCode.TenantAccessDenied, StatusCodes.Status403Forbidden, "tenant_access_denied", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.MissingPermission, FolderResultCode.FolderAclDenied, StatusCodes.Status403Forbidden, "folder_acl_denied", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.StaleProjection, FolderResultCode.StaleProjection, StatusCodes.Status503ServiceUnavailable, "projection_stale", true, "retry")]
+    [InlineData(OrganizationProviderBindingResultCode.UnavailableProjection, FolderResultCode.UnavailableProjection, StatusCodes.Status503ServiceUnavailable, "projection_unavailable", true, "retry")]
+    [InlineData(OrganizationProviderBindingResultCode.MissingAuthoritativeTenant, FolderResultCode.MissingAuthoritativeTenant, StatusCodes.Status401Unauthorized, "authentication_failure", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.MalformedEvidence, FolderResultCode.MalformedEvidence, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.UnsupportedProviderKind, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.InvalidProviderBindingReference, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.InvalidCredentialReference, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.InvalidPolicy, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.InvalidOrganization, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    [InlineData(OrganizationProviderBindingResultCode.ForbiddenCredentialMaterial, FolderResultCode.ValidationFailed, StatusCodes.Status400BadRequest, "validation_error", false, "no_action")]
+    public void MapOrganizationResultCodeShouldPreserveDistinctResultCodes(
+        OrganizationProviderBindingResultCode sourceCode,
+        FolderResultCode expectedFolderCode,
+        int expectedStatusCode,
+        string expectedCategory,
+        bool expectedRetryable,
+        string expectedClientAction)
+    {
+        FolderResultCode mapped = FolderDomainProcessor.MapOrganizationResultCode(sourceCode);
+        mapped.ShouldBe(expectedFolderCode);
+
+        (int statusCode, string category, bool retryable, string clientAction) =
+            FolderCanonicalErrorMapper.ForDomain(mapped);
+        statusCode.ShouldBe(expectedStatusCode);
+        category.ShouldBe(expectedCategory);
+        retryable.ShouldBe(expectedRetryable);
+        clientAction.ShouldBe(expectedClientAction);
+    }
+
+    /// <summary>
+    /// Verifies that an unrecognized <see cref="OrganizationProviderBindingResultCode"/> fails closed to
+    /// <see cref="FolderResultCode.TenantAccessDenied"/> and stamps
+    /// <see cref="FolderDomainProcessor.OrganizationProviderBindingUnknownResultCodeTag"/> on the active
+    /// <see cref="Activity"/>, whereas explicit codes do not stamp the unknown-code tag.
+    /// </summary>
+    [Fact]
+    public void MapOrganizationResultCodeShouldTagUnknownResultCodeOnCurrentActivity()
+    {
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.ReplayConflict)
+                .ShouldBe(FolderResultCode.ReplayConflict);
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.InvalidTenant)
+                .ShouldBe(FolderResultCode.InvalidTenant);
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.ReservedTenant)
+                .ShouldBe(FolderResultCode.ReservedTenant);
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.UnknownTenant)
+                .ShouldBe(FolderResultCode.UnknownTenant);
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.DisabledTenant)
+                .ShouldBe(FolderResultCode.DisabledTenant);
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.TenantMismatch)
+                .ShouldBe(FolderResultCode.TenantMismatch);
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.TenantAccessDenied)
+                .ShouldBe(FolderResultCode.TenantAccessDenied);
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.MissingPermission)
+                .ShouldBe(FolderResultCode.FolderAclDenied);
+            FolderDomainProcessor.MapOrganizationResultCode(OrganizationProviderBindingResultCode.InvalidOrganization)
+                .ShouldBe(FolderResultCode.ValidationFailed);
+            activity.GetTagItem(FolderDomainProcessor.OrganizationProviderBindingUnknownResultCodeTag).ShouldBeNull();
+
+            OrganizationProviderBindingResultCode unknownCode = (OrganizationProviderBindingResultCode)9999;
+            FolderDomainProcessor.MapOrganizationResultCode(unknownCode)
+                .ShouldBe(FolderResultCode.TenantAccessDenied);
+            activity.GetTagItem(FolderDomainProcessor.OrganizationProviderBindingUnknownResultCodeTag).ShouldBe("9999");
+        }
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="FolderDomainProcessor.RejectOrganizationProviderBinding"/> emits a
+    /// <see cref="FolderCommandRejected"/> event and OpenTelemetry <c>hexalith.folders.rejection.result_code</c>
+    /// tag carrying the distinct <see cref="FolderResultCode"/> string for each organization provider-binding
+    /// rejection code.
+    /// </summary>
+    /// <param name="sourceCode">The organization provider-binding rejection code.</param>
+    /// <param name="expectedFolderCode">The expected distinct <see cref="FolderResultCode"/>.</param>
+    /// <param name="expectedStatusCode">The expected HTTP status code from <see cref="FolderCanonicalErrorMapper.ForDomain"/>.</param>
+    /// <param name="expectedCategory">The expected canonical category from <see cref="FolderCanonicalErrorMapper.ForDomain"/>.</param>
+    [Theory]
+    [InlineData(OrganizationProviderBindingResultCode.ReplayConflict, FolderResultCode.ReplayConflict, StatusCodes.Status409Conflict, "repository_conflict")]
+    [InlineData(OrganizationProviderBindingResultCode.IdempotencyConflict, FolderResultCode.IdempotencyConflict, StatusCodes.Status409Conflict, "idempotency_conflict")]
+    [InlineData(OrganizationProviderBindingResultCode.InvalidTenant, FolderResultCode.InvalidTenant, StatusCodes.Status400BadRequest, "validation_error")]
+    [InlineData(OrganizationProviderBindingResultCode.ReservedTenant, FolderResultCode.ReservedTenant, StatusCodes.Status400BadRequest, "validation_error")]
+    [InlineData(OrganizationProviderBindingResultCode.UnknownTenant, FolderResultCode.UnknownTenant, StatusCodes.Status403Forbidden, "tenant_access_denied")]
+    [InlineData(OrganizationProviderBindingResultCode.DisabledTenant, FolderResultCode.DisabledTenant, StatusCodes.Status403Forbidden, "tenant_access_denied")]
+    [InlineData(OrganizationProviderBindingResultCode.TenantMismatch, FolderResultCode.TenantMismatch, StatusCodes.Status400BadRequest, "validation_error")]
+    [InlineData(OrganizationProviderBindingResultCode.TenantAccessDenied, FolderResultCode.TenantAccessDenied, StatusCodes.Status403Forbidden, "tenant_access_denied")]
+    [InlineData(OrganizationProviderBindingResultCode.MissingPermission, FolderResultCode.FolderAclDenied, StatusCodes.Status403Forbidden, "folder_acl_denied")]
+    public void RejectOrganizationProviderBindingShouldEmitDistinctFolderCommandRejectedCodeAndOtelTag(
+        OrganizationProviderBindingResultCode sourceCode,
+        FolderResultCode expectedFolderCode,
+        int expectedStatusCode,
+        string expectedCategory)
+    {
+        CommandEnvelope envelope = CreateConfigureProviderBindingEnvelope(
+            messageId: "message-provider-binding-rejection",
+            providerFamilyRef: "github",
+            nonSecretCredentialReference: "credential-ref-a");
+
+        (ActivitySource source, ActivityListener listener, Activity activity) = StartIsolatedActivity();
+        using (source)
+        using (listener)
+        using (activity)
+        {
+            DomainResult result = FolderDomainProcessor.RejectOrganizationProviderBinding(envelope, sourceCode);
+
+            result.IsRejection.ShouldBeTrue();
+            FolderCommandRejected rejection = result.Events.ShouldHaveSingleItem().ShouldBeOfType<FolderCommandRejected>();
+            rejection.Code.ShouldBe(expectedFolderCode.ToString());
+            rejection.CommandType.ShouldBe(envelope.CommandType);
+            rejection.CorrelationId.ShouldBe(envelope.CorrelationId);
+            rejection.TaskId.ShouldBe("task-a");
+            rejection.IdempotencyKey.ShouldBe(envelope.MessageId);
+            activity.GetTagItem("hexalith.folders.rejection.result_code").ShouldBe(expectedFolderCode.ToString());
+            activity.GetTagItem(FolderDomainProcessor.OrganizationProviderBindingUnknownResultCodeTag).ShouldBeNull();
+        }
+
+        (int statusCode, string category, bool retryable, string clientAction) =
+            FolderCanonicalErrorMapper.ForDomain(expectedFolderCode);
+        statusCode.ShouldBe(expectedStatusCode);
+        category.ShouldBe(expectedCategory);
+        retryable.ShouldBeFalse();
+        clientAction.ShouldBe("no_action");
+    }
+
+    /// <summary>
+    /// Verifies on the real <c>/process</c> HTTP pipeline that <c>ConfigureProviderBinding</c> rejections
+    /// preserve distinct <see cref="FolderResultCode.TenantAccessDenied"/> vs <see cref="FolderResultCode.FolderAclDenied"/>,
+    /// <see cref="FolderResultCode.IdempotencyConflict"/> (distinct from <see cref="FolderResultCode.ReplayConflict"/>),
+    /// and <see cref="FolderResultCode.ValidationFailed"/> wire codes and OpenTelemetry tags without persisting events.
+    /// </summary>
+    [Fact]
+    public async Task ProcessRouteConfigureProviderBindingRejectionsShouldEmitDistinctWireCodeAndOtelTag()
+    {
+        string sourceName = $"Hexalith.Folders.Server.Tests.ProviderBindingProcess.{Guid.NewGuid():N}";
+        using ActivitySource source = new(sourceName);
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, sourceName, StringComparison.Ordinal),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        // 1. Tenant access denial inside ConfigureProviderBindingService emits TenantAccessDenied (not FolderAclDenied).
+        List<object?> tenantDenialTags = [];
+        InMemoryOrganizationProviderBindingRepository tenantDenialRepository = new();
+        await using (WebApplication app = CreateConfigureProviderBindingProcessApp(
+            new ChangingTenantAccessProjectionStore("disabled", failureRead: 2),
+            tenantDenialRepository,
+            evidence: null,
+            configurePipeline: webApp => webApp.Use(async (_, next) =>
+            {
+                using Activity? requestActivity = source.StartActivity("provider-binding-tenant-denied");
+                await next().ConfigureAwait(false);
+                tenantDenialTags.Add(requestActivity?.GetTagItem("hexalith.folders.rejection.result_code"));
+            })))
+        {
+            await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            try
+            {
+                using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+                CommandEnvelope envelope = CreateConfigureProviderBindingEnvelope(
+                    messageId: "message-tenant-denied",
+                    providerFamilyRef: "github",
+                    nonSecretCredentialReference: "credential-ref-a");
+                using HttpResponseMessage response = await client.PostAsJsonAsync(
+                    FoldersServerModule.ProcessRoute,
+                    new DomainServiceRequest(envelope, CurrentState: null),
+                    TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+                response.StatusCode.ShouldBe(HttpStatusCode.OK);
+                DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
+                    TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
+                wire.IsRejection.ShouldBeTrue();
+                string? code = JsonSerializer.Deserialize<JsonElement>(wire.Events.ShouldHaveSingleItem().Payload)
+                    .GetProperty("Code").GetString();
+                code.ShouldBe(nameof(FolderResultCode.TenantAccessDenied));
+                code.ShouldNotBe(nameof(FolderResultCode.FolderAclDenied));
+                tenantDenialRepository.EventsAppended.ShouldBe(0);
+                tenantDenialTags.ShouldBe([nameof(FolderResultCode.TenantAccessDenied)]);
+            }
+            finally
+            {
+                await app.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            }
+        }
+
+        // 2. Folder ACL missing permission inside ConfigureProviderBindingService still emits FolderAclDenied.
+        List<object?> aclDenialTags = [];
+        InMemoryOrganizationProviderBindingRepository aclDenialRepository = new();
+        await using (WebApplication app = CreateConfigureProviderBindingProcessApp(
+            new ChangingTenantAccessProjectionStore("valid", failureRead: 99),
+            aclDenialRepository,
+            evidence: new ChangingOrganizationAclPermissionEvidenceProvider(),
+            configurePipeline: webApp => webApp.Use(async (_, next) =>
+            {
+                using Activity? requestActivity = source.StartActivity("provider-binding-acl-denied");
+                await next().ConfigureAwait(false);
+                aclDenialTags.Add(requestActivity?.GetTagItem("hexalith.folders.rejection.result_code"));
+            })))
+        {
+            await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            try
+            {
+                using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+                CommandEnvelope envelope = CreateConfigureProviderBindingEnvelope(
+                    messageId: "message-acl-denied",
+                    providerFamilyRef: "github",
+                    nonSecretCredentialReference: "credential-ref-a");
+                using HttpResponseMessage response = await client.PostAsJsonAsync(
+                    FoldersServerModule.ProcessRoute,
+                    new DomainServiceRequest(envelope, CurrentState: null),
+                    TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+                response.StatusCode.ShouldBe(HttpStatusCode.OK);
+                DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
+                    TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
+                wire.IsRejection.ShouldBeTrue();
+                string? code = JsonSerializer.Deserialize<JsonElement>(wire.Events.ShouldHaveSingleItem().Payload)
+                    .GetProperty("Code").GetString();
+                code.ShouldBe(nameof(FolderResultCode.FolderAclDenied));
+                code.ShouldNotBe(nameof(FolderResultCode.TenantAccessDenied));
+                aclDenialRepository.EventsAppended.ShouldBe(0);
+                aclDenialTags.ShouldBe([nameof(FolderResultCode.FolderAclDenied)]);
+            }
+            finally
+            {
+                await app.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            }
+        }
+
+        // 3. Idempotency conflict remains IdempotencyConflict (distinct from ReplayConflict) and unsupported provider emits ValidationFailed.
+        List<object?> conflictAndValidationTags = [];
+        InMemoryOrganizationProviderBindingRepository repository = new();
+        await using (WebApplication app = CreateConfigureProviderBindingProcessApp(
+            new ChangingTenantAccessProjectionStore("valid", failureRead: 99),
+            repository,
+            evidence: null,
+            configurePipeline: webApp => webApp.Use(async (_, next) =>
+            {
+                using Activity? requestActivity = source.StartActivity("provider-binding-conflict-validation");
+                await next().ConfigureAwait(false);
+                conflictAndValidationTags.Add(requestActivity?.GetTagItem("hexalith.folders.rejection.result_code"));
+            })))
+        {
+            await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            try
+            {
+                using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+
+                CommandEnvelope initial = CreateConfigureProviderBindingEnvelope(
+                    messageId: "message-binding-seed",
+                    providerFamilyRef: "github",
+                    nonSecretCredentialReference: "credential-ref-a");
+                using (HttpResponseMessage response = await client.PostAsJsonAsync(
+                    FoldersServerModule.ProcessRoute,
+                    new DomainServiceRequest(initial, CurrentState: null),
+                    TestContext.Current.CancellationToken).ConfigureAwait(true))
+                {
+                    response.StatusCode.ShouldBe(HttpStatusCode.OK);
+                    DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
+                        TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
+                    wire.IsRejection.ShouldBeFalse();
+                    wire.Events.ShouldHaveSingleItem().EventTypeName.ShouldBe(typeof(ProviderBindingConfigured).FullName);
+                    repository.EventsAppended.ShouldBe(1);
+                }
+
+                CommandEnvelope conflict = CreateConfigureProviderBindingEnvelope(
+                    messageId: "message-binding-seed",
+                    providerFamilyRef: "github",
+                    nonSecretCredentialReference: "credential-ref-b");
+                using (HttpResponseMessage response = await client.PostAsJsonAsync(
+                    FoldersServerModule.ProcessRoute,
+                    new DomainServiceRequest(conflict, CurrentState: null),
+                    TestContext.Current.CancellationToken).ConfigureAwait(true))
+                {
+                    response.StatusCode.ShouldBe(HttpStatusCode.OK);
+                    DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
+                        TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
+                    wire.IsRejection.ShouldBeTrue();
+                    string? code = JsonSerializer.Deserialize<JsonElement>(wire.Events.ShouldHaveSingleItem().Payload)
+                        .GetProperty("Code").GetString();
+                    code.ShouldBe(nameof(FolderResultCode.IdempotencyConflict));
+                    code.ShouldNotBe(nameof(FolderResultCode.ReplayConflict));
+                    repository.EventsAppended.ShouldBe(1);
+                }
+
+                CommandEnvelope unsupportedProvider = CreateConfigureProviderBindingEnvelope(
+                    messageId: "message-binding-unsupported",
+                    providerFamilyRef: "unsupported-provider",
+                    nonSecretCredentialReference: "credential-ref-a");
+                using (HttpResponseMessage response = await client.PostAsJsonAsync(
+                    FoldersServerModule.ProcessRoute,
+                    new DomainServiceRequest(unsupportedProvider, CurrentState: null),
+                    TestContext.Current.CancellationToken).ConfigureAwait(true))
+                {
+                    response.StatusCode.ShouldBe(HttpStatusCode.OK);
+                    DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
+                        TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotBeNull();
+                    wire.IsRejection.ShouldBeTrue();
+                    JsonSerializer.Deserialize<JsonElement>(wire.Events.ShouldHaveSingleItem().Payload)
+                        .GetProperty("Code").GetString().ShouldBe(nameof(FolderResultCode.ValidationFailed));
+                    repository.EventsAppended.ShouldBe(1);
+                }
+
+                conflictAndValidationTags.ShouldBe(
+                [
+                    null,
+                    nameof(FolderResultCode.IdempotencyConflict),
+                    nameof(FolderResultCode.ValidationFailed),
+                ]);
+            }
+            finally
+            {
+                await app.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            }
+        }
+    }
+
+    private static CommandEnvelope CreateConfigureProviderBindingEnvelope(
+        string messageId,
+        string providerFamilyRef,
+        string nonSecretCredentialReference)
+        => new(
+            messageId,
+            "tenant-a",
+            FoldersServerModule.DomainName,
+            ProviderBindingActorId.Create("binding-a"),
+            FoldersServerModule.ConfigureProviderBindingCommandType,
+            JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                requestSchemaVersion = "v1",
+                providerBindingRef = "binding-a",
+                providerFamilyRef,
+                nonSecretCredentialReference,
+            }),
+            "correlation-a",
+            null,
+            "user-a",
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["taskId"] = "task-a" });
+
+    private static (ActivitySource Source, ActivityListener Listener, Activity Activity) StartIsolatedActivity()
+    {
+        string sourceName = $"Hexalith.Folders.Server.Tests.ProviderBindingRejection.{Guid.NewGuid():N}";
+        ActivitySource source = new(sourceName);
+        ActivityListener listener = new()
+        {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, sourceName, StringComparison.Ordinal),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+        try
+        {
+            Activity activity = source.StartActivity("provider-binding-rejection-test").ShouldNotBeNull();
+            return (source, listener, activity);
+        }
+        catch
+        {
+            listener.Dispose();
+            source.Dispose();
+            throw;
+        }
+    }
+
+    private static WebApplication CreateConfigureProviderBindingProcessApp(
+        IFolderTenantAccessProjectionStore tenants,
+        IOrganizationProviderBindingRepository repository,
+        IFolderPermissionEvidenceProvider? evidence,
+        Action<WebApplication>? configurePipeline)
+    {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Microsoft.Extensions.Hosting.Environments.Development,
+        });
+        builder.Configuration["urls"] = "http://127.0.0.1:0";
+        builder.Services.AddFoldersServerTestDefaults();
+        builder.Services.AddFoldersServer();
+        builder.Services.AddInMemoryFolderRepository();
+        builder.Services.RemoveAll<ITenantContextAccessor>();
+        builder.Services.AddSingleton<ITenantContextAccessor, ProductionProcessTenantContextAccessor>();
+        builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor, ProductionProcessClaimTransformEvidenceAccessor>();
+        builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
+        builder.Services.AddSingleton(tenants);
+        builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();
+        builder.Services.AddSingleton<IEventStoreAuthorizationValidator, AllowingEventStoreAuthorizationValidator>();
+        if (evidence is null)
+        {
+            InMemoryEffectivePermissionsReadModel permissions = new();
+            permissions.Save(new EffectivePermissionsReadModelSnapshot(
+                "tenant-a",
+                "tenant-a",
+                "organization_baseline",
+                EffectivePermissionsFolderLifecycleState.Active,
+                [new(EffectivePermissionEvidenceSource.OrganizationBaselineGrant,
+                    EffectivePermissionPrincipal.User("user-a"), ConfigureProviderBindingService.ActionToken, 1, DateTimeOffset.UtcNow)],
+                new("read_your_writes", DateTimeOffset.UtcNow, "2", false, null),
+                true,
+                null));
+            builder.Services.RemoveAll<IEffectivePermissionsReadModel>();
+            builder.Services.AddSingleton<IEffectivePermissionsReadModel>(permissions);
+        }
+        else
+        {
+            builder.Services.RemoveAll<IFolderPermissionEvidenceProvider>();
+            builder.Services.AddSingleton(evidence);
+        }
+
+        builder.Services.RemoveAll<IOrganizationProviderBindingRepository>();
+        builder.Services.AddSingleton(repository);
+
+        WebApplication app = builder.Build();
+        configurePipeline?.Invoke(app);
+        app.MapFoldersServerEndpoints();
+        return app;
     }
 }

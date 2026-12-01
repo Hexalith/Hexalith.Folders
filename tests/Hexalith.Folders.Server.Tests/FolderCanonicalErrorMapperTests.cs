@@ -11,6 +11,9 @@ public sealed class FolderCanonicalErrorMapperTests
 {
     [Theory]
     [InlineData(FolderResultCode.ValidationFailed, "validation_error", StatusCodes.Status400BadRequest, false, "no_action")]
+    [InlineData(FolderResultCode.InvalidTenant, "validation_error", StatusCodes.Status400BadRequest, false, "no_action")]
+    [InlineData(FolderResultCode.ReservedTenant, "validation_error", StatusCodes.Status400BadRequest, false, "no_action")]
+    [InlineData(FolderResultCode.TenantMismatch, "validation_error", StatusCodes.Status400BadRequest, false, "no_action")]
     [InlineData(FolderResultCode.TenantAccessDenied, "tenant_access_denied", StatusCodes.Status403Forbidden, false, "no_action")]
     [InlineData(FolderResultCode.DisabledTenant, "tenant_access_denied", StatusCodes.Status403Forbidden, false, "no_action")]
     [InlineData(FolderResultCode.UnknownTenant, "tenant_access_denied", StatusCodes.Status403Forbidden, false, "no_action")]
