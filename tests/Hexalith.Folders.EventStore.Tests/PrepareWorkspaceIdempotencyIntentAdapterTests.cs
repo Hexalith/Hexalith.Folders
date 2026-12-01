@@ -30,18 +30,61 @@ public sealed class PrepareWorkspaceIdempotencyIntentAdapterTests
         first.SemanticOptions!["semantic_payload_sha256"].ShouldBe(second.SemanticOptions!["semantic_payload_sha256"]);
     }
 
-    /// <summary>Caller-selected invalid credential scopes must be rejected with JsonException.</summary>
-    /// <param name="scope">The raw JSON value for <c>credentialScopeClass</c>.</param>
+    /// <summary>Changing any semantic PrepareWorkspace field must alter the canonical intent digest.</summary>
+    /// <param name="fieldName">The semantic property to vary.</param>
+    /// <param name="alternateValue">The alternate value for the property.</param>
     [Theory]
-    [InlineData("\"another_scope\"")]
-    [InlineData("null")]
-    [InlineData("42")]
-    public void CallerSelectedCredentialScopeShouldBeRejected(string scope)
+    [InlineData("branchRefPolicyRef", "branch-policy-b")]
+    [InlineData("repositoryBindingId", "binding-b")]
+    [InlineData("taskId", "task-b")]
+    [InlineData("workspaceId", "workspace-b")]
+    [InlineData("workspacePolicyRef", "workspace-policy-b")]
+    public void ChangingSemanticFieldShouldChangeCanonicalIntent(string fieldName, string alternateValue)
     {
         PrepareWorkspaceIdempotencyIntentAdapter adapter = new();
-        string payload = $$"""{"requestSchemaVersion":"v1","taskId":"task-a","workspaceId":"workspace-a","credentialScopeClass":{{scope}}}""";
+        Dictionary<string, string> baseline = new(StringComparer.Ordinal)
+        {
+            ["requestSchemaVersion"] = "v1",
+            ["branchRefPolicyRef"] = "branch-policy-a",
+            ["repositoryBindingId"] = "binding-a",
+            ["taskId"] = "task-a",
+            ["workspaceId"] = "workspace-a",
+            ["workspacePolicyRef"] = "workspace-policy-a",
+        };
+        Dictionary<string, string> mutated = new(baseline, StringComparer.Ordinal)
+        {
+            [fieldName] = alternateValue,
+        };
 
-        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(payload)));
+        IdempotencyCanonicalIntent first = adapter.CreateIntent(Command(JsonSerializer.Serialize(baseline)));
+        IdempotencyCanonicalIntent second = adapter.CreateIntent(Command(JsonSerializer.Serialize(mutated)));
+
+        first.SemanticOptions!["semantic_payload_sha256"].ShouldNotBe(second.SemanticOptions!["semantic_payload_sha256"]);
+    }
+
+    /// <summary>Caller-supplied credential scopes must be rejected with JsonException on legacy and decorated payloads.</summary>
+    /// <param name="propertyName">The JSON property name carrying the scope.</param>
+    /// <param name="scope">The raw JSON value for the scope property.</param>
+    [Theory]
+    [InlineData("credentialScopeClass", "\"provider_binding\"")]
+    [InlineData("credentialScopeClass", "\"another_scope\"")]
+    [InlineData("credentialScopeClass", "\"\"")]
+    [InlineData("credentialScopeClass", "\" provider_binding \"")]
+    [InlineData("credentialScopeClass", "null")]
+    [InlineData("credentialScopeClass", "42")]
+    [InlineData("credentialScopeClass", "true")]
+    [InlineData("credentialScopeClass", "{}")]
+    [InlineData("credentialScopeClass", "[]")]
+    [InlineData("CredentialScopeClass", "\"provider_binding\"")]
+    [InlineData("CredentialScopeClass", "\"another_scope\"")]
+    public void CallerSelectedCredentialScopeShouldBeRejected(string propertyName, string scope)
+    {
+        PrepareWorkspaceIdempotencyIntentAdapter adapter = new();
+        string legacyPayload = $$$"""{"requestSchemaVersion":"v1","taskId":"task-a","workspaceId":"workspace-a","{{{propertyName}}}":{{{scope}}}}""";
+        string decoratedPayload = $$$"""{"folderId":"folder-a","idempotencyKey":"key-a","taskId":"task-a","workspaceId":"workspace-a","{{{propertyName}}}":{{{scope}}}}""";
+
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(legacyPayload)));
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(decoratedPayload)));
     }
 
     /// <summary>Credential scope must come from the fixed server policy and ignore extension overrides.</summary>
@@ -54,22 +97,16 @@ public sealed class PrepareWorkspaceIdempotencyIntentAdapterTests
         {
             Extensions = new Dictionary<string, string> { ["credentialScopeClass"] = "another_scope" },
         };
-        IdempotencyIntentCommand explicitCommand = Command(
-            """{"requestSchemaVersion":"v1","branchRefPolicyRef":"branch-policy-a","repositoryBindingId":"binding-a","taskId":"task-a","workspaceId":"workspace-a","workspacePolicyRef":"workspace-policy-a","credentialScopeClass":"provider_binding"}""");
         IdempotencyIntentCommand decoratedCommand = Command(
             """{"folderId":"folder-a","idempotencyKey":"key-a","branchRefPolicyRef":"branch-policy-a","repositoryBindingId":"binding-a","taskId":"task-a","workspaceId":"workspace-a","workspacePolicyRef":"workspace-policy-a"}""");
 
         IdempotencyCanonicalIntent implicitScope = adapter.CreateIntent(implicitCommand);
-        IdempotencyCanonicalIntent explicitScope = adapter.CreateIntent(explicitCommand);
         IdempotencyCanonicalIntent decoratedScope = adapter.CreateIntent(decoratedCommand);
 
         implicitScope.CredentialScope.ShouldBe("provider_binding");
-        explicitScope.CredentialScope.ShouldBe("provider_binding");
         decoratedScope.CredentialScope.ShouldBe("provider_binding");
-        implicitScope.SemanticPayload.ShouldBe(explicitScope.SemanticPayload);
-        implicitScope.SemanticOptions!["semantic_payload_sha256"].ShouldBe(explicitScope.SemanticOptions!["semantic_payload_sha256"]);
         decoratedScope.SemanticPayload.ShouldBe(implicitScope.SemanticPayload);
-        decoratedScope.SemanticOptions!["semantic_payload_sha256"].ShouldBe(implicitScope.SemanticOptions["semantic_payload_sha256"]);
+        decoratedScope.SemanticOptions!["semantic_payload_sha256"].ShouldBe(implicitScope.SemanticOptions!["semantic_payload_sha256"]);
     }
 
     private static IdempotencyIntentCommand Command(string payload)

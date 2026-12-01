@@ -245,17 +245,52 @@ internal static class FoldersCanonicalIntentBuilder
     }
 
     /// <summary>Validates the fixed server credential scope without accepting a caller-selected scope.</summary>
-    public static string ReadCredentialScope(JsonElement root)
+    /// <param name="root">The parsed command payload root object.</param>
+    /// <param name="allowExplicitFixedValue">
+    /// Whether an exact-case <c>credentialScopeClass</c> property carrying the fixed server policy value
+    /// (<c>"provider_binding"</c>) is permitted in the payload. Commands whose downstream payload contract does not
+    /// declare <c>credentialScopeClass</c> must pass <see langword="false"/> so rejected payloads cannot consume an
+    /// idempotency key or collide with valid commands.
+    /// </param>
+    /// <returns>The fixed server credential scope (<c>"provider_binding"</c>).</returns>
+    public static string ReadCredentialScope(JsonElement root, bool allowExplicitFixedValue = true)
     {
         const string scope = "provider_binding";
-        if (root.TryGetProperty("credentialScopeClass", out JsonElement supplied)
-            && (supplied.ValueKind != JsonValueKind.String
-                || !string.Equals(supplied.GetString(), scope, StringComparison.Ordinal)))
+        foreach (JsonProperty property in root.EnumerateObject())
         {
-            throw new JsonException("Canonical intent does not accept a caller-selected credential scope.");
+            if (!string.Equals(property.Name, "credentialScopeClass", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!allowExplicitFixedValue
+                || !string.Equals(property.Name, "credentialScopeClass", StringComparison.Ordinal)
+                || property.Value.ValueKind != JsonValueKind.String
+                || !string.Equals(property.Value.GetString(), scope, StringComparison.Ordinal))
+            {
+                throw new JsonException("Canonical intent does not accept a caller-selected credential scope.");
+            }
         }
 
         return scope;
+    }
+
+    /// <summary>Rejects any case-insensitive <c>credentialScopeClass</c> property on a nested payload object.</summary>
+    /// <param name="element">The nested JSON object to inspect.</param>
+    public static void RejectCredentialScopeProperty(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, "credentialScopeClass", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new JsonException("Canonical intent does not accept a caller-selected credential scope.");
+            }
+        }
     }
 
     public static string? ReadCanonicalObject(JsonElement root, params string[] path)

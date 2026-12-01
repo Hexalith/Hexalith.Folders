@@ -34,11 +34,19 @@ internal sealed class MutateFilesIdempotencyIntentAdapter : IDeclaredIdempotency
         using JsonDocument document = FoldersCanonicalIntentBuilder.ParsePayload(command);
         JsonElement root = document.RootElement;
         string? taskScope = FoldersCanonicalIntentBuilder.ReadTaskScope(command, root);
-        string credentialScope = FoldersCanonicalIntentBuilder.ReadCredentialScope(root);
+        string credentialScope = FoldersCanonicalIntentBuilder.ReadCredentialScope(root, allowExplicitFixedValue: false);
 
         if (root.TryGetProperty("changes", out JsonElement changes))
         {
             return CreateDecoratedBatchIntent(command, root, changes, taskScope!, credentialScope);
+        }
+
+        if (root.TryGetProperty("items", out JsonElement items) && items.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in items.EnumerateArray())
+            {
+                FoldersCanonicalIntentBuilder.RejectCredentialScopeProperty(item);
+            }
         }
 
         return FoldersCanonicalIntentBuilder.Create(
@@ -148,6 +156,7 @@ internal sealed class MutateFilesIdempotencyIntentAdapter : IDeclaredIdempotency
 
     private static JsonObject BuildSemanticChangeObject(JsonElement item)
     {
+        FoldersCanonicalIntentBuilder.RejectCredentialScopeProperty(item);
         JsonObject semantic = [];
 
         CopyIfPresent(item, semantic, "operationId");

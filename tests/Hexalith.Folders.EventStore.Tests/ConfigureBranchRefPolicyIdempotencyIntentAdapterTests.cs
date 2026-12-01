@@ -29,20 +29,49 @@ public sealed class ConfigureBranchRefPolicyIdempotencyIntentAdapterTests
         first.SemanticOptions!["semantic_payload_sha256"].ShouldBe(second.SemanticOptions!["semantic_payload_sha256"]);
     }
 
-    /// <summary>Caller-selected invalid credential scopes must be rejected with JsonException on both flat and nested shapes.</summary>
-    /// <param name="scope">The raw JSON value for <c>credentialScopeClass</c>.</param>
+    /// <summary>Changing any semantic branch-policy field must alter the canonical intent digest.</summary>
+    /// <param name="mutatedPayload">A payload differing in one semantic field from the baseline.</param>
     [Theory]
-    [InlineData("\"another_scope\"")]
-    [InlineData("null")]
-    [InlineData("42")]
-    public void CallerSelectedCredentialScopeShouldBeRejected(string scope)
+    [InlineData("""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-b","policyRef":"policy-a","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main","branch_ref_dev"],"protectedRefPatterns":["branch_ref_prod"]}""")]
+    [InlineData("""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","policyRef":"policy-b","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main","branch_ref_dev"],"protectedRefPatterns":["branch_ref_prod"]}""")]
+    [InlineData("""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","policyRef":"policy-a","defaultRef":"branch_ref_dev","allowedRefPatterns":["branch_ref_main","branch_ref_dev"],"protectedRefPatterns":["branch_ref_prod"]}""")]
+    [InlineData("""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","policyRef":"policy-a","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main"],"protectedRefPatterns":["branch_ref_prod"]}""")]
+    [InlineData("""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","policyRef":"policy-a","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main","branch_ref_dev"],"protectedRefPatterns":["branch_ref_release"]}""")]
+    public void ChangingSemanticFieldShouldChangeCanonicalIntent(string mutatedPayload)
     {
         ConfigureBranchRefPolicyIdempotencyIntentAdapter adapter = new();
-        string flatPayload = $$"""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","policyRef":"policy-a","credentialScopeClass":{{scope}}}""";
-        string nestedPayload = $$"""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","branchRefPolicy":{"policyRef":"policy-a","defaultRef":"branch_ref_main"},"credentialScopeClass":{{scope}}}""";
+        IdempotencyCanonicalIntent baseline = adapter.CreateIntent(Command(
+            """{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","policyRef":"policy-a","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main","branch_ref_dev"],"protectedRefPatterns":["branch_ref_prod"]}"""));
+        IdempotencyCanonicalIntent mutated = adapter.CreateIntent(Command(mutatedPayload));
+
+        baseline.SemanticOptions!["semantic_payload_sha256"].ShouldNotBe(mutated.SemanticOptions!["semantic_payload_sha256"]);
+    }
+
+    /// <summary>Caller-supplied credential scopes must be rejected on flat, nested, and decorated payloads.</summary>
+    /// <param name="propertyName">The JSON property name carrying the scope.</param>
+    /// <param name="scope">The raw JSON value for the scope property.</param>
+    [Theory]
+    [InlineData("credentialScopeClass", "\"provider_binding\"")]
+    [InlineData("credentialScopeClass", "\"another_scope\"")]
+    [InlineData("credentialScopeClass", "\"\"")]
+    [InlineData("credentialScopeClass", "\" provider_binding \"")]
+    [InlineData("credentialScopeClass", "null")]
+    [InlineData("credentialScopeClass", "42")]
+    [InlineData("credentialScopeClass", "true")]
+    [InlineData("credentialScopeClass", "{}")]
+    [InlineData("credentialScopeClass", "[]")]
+    [InlineData("CredentialScopeClass", "\"provider_binding\"")]
+    [InlineData("CredentialScopeClass", "\"another_scope\"")]
+    public void CallerSelectedCredentialScopeShouldBeRejected(string propertyName, string scope)
+    {
+        ConfigureBranchRefPolicyIdempotencyIntentAdapter adapter = new();
+        string flatPayload = $$$"""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","policyRef":"policy-a","{{{propertyName}}}":{{{scope}}}}""";
+        string nestedPayload = $$$"""{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","branchRefPolicy":{"policyRef":"policy-a","defaultRef":"branch_ref_main"},"{{{propertyName}}}":{{{scope}}}}""";
+        string decoratedPayload = $$$"""{"folderId":"folder-a","idempotencyKey":"key-a","repositoryBindingId":"binding-a","policyRef":"policy-a","{{{propertyName}}}":{{{scope}}}}""";
 
         _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(flatPayload)));
         _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(nestedPayload)));
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(decoratedPayload)));
     }
 
     /// <summary>Credential scope must come from the fixed server policy and ignore extension overrides.</summary>
@@ -57,31 +86,20 @@ public sealed class ConfigureBranchRefPolicyIdempotencyIntentAdapterTests
         {
             Extensions = extensionOverride,
         });
-        IdempotencyCanonicalIntent flatExplicit = adapter.CreateIntent(Command(
-            """{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","policyRef":"policy-a","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main"],"protectedRefPatterns":["branch_ref_prod"],"credentialScopeClass":"provider_binding"}"""));
         IdempotencyCanonicalIntent decoratedFlat = adapter.CreateIntent(Command(
             """{"folderId":"folder-a","idempotencyKey":"key-a","repositoryBindingId":"binding-a","policyRef":"policy-a","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main"],"protectedRefPatterns":["branch_ref_prod"]}"""));
-
         IdempotencyCanonicalIntent nestedImplicit = adapter.CreateIntent(Command(
             """{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","branchRefPolicy":{"policyRef":"policy-a","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main"],"protectedRefPatterns":["branch_ref_prod"]}}""") with
         {
             Extensions = extensionOverride,
         });
-        IdempotencyCanonicalIntent nestedExplicit = adapter.CreateIntent(Command(
-            """{"requestSchemaVersion":"v1","repositoryBindingId":"binding-a","branchRefPolicy":{"policyRef":"policy-a","defaultRef":"branch_ref_main","allowedRefPatterns":["branch_ref_main"],"protectedRefPatterns":["branch_ref_prod"]},"credentialScopeClass":"provider_binding"}"""));
 
         flatImplicit.CredentialScope.ShouldBe("provider_binding");
-        flatExplicit.CredentialScope.ShouldBe("provider_binding");
         decoratedFlat.CredentialScope.ShouldBe("provider_binding");
-        flatImplicit.SemanticPayload.ShouldBe(flatExplicit.SemanticPayload);
-        flatImplicit.SemanticOptions!["semantic_payload_sha256"].ShouldBe(flatExplicit.SemanticOptions!["semantic_payload_sha256"]);
-        decoratedFlat.SemanticPayload.ShouldBe(flatImplicit.SemanticPayload);
-        decoratedFlat.SemanticOptions!["semantic_payload_sha256"].ShouldBe(flatImplicit.SemanticOptions["semantic_payload_sha256"]);
-
         nestedImplicit.CredentialScope.ShouldBe("provider_binding");
-        nestedExplicit.CredentialScope.ShouldBe("provider_binding");
-        nestedImplicit.SemanticPayload.ShouldBe(nestedExplicit.SemanticPayload);
-        nestedImplicit.SemanticOptions!["semantic_payload_sha256"].ShouldBe(nestedExplicit.SemanticOptions!["semantic_payload_sha256"]);
+        decoratedFlat.SemanticPayload.ShouldBe(flatImplicit.SemanticPayload);
+        decoratedFlat.SemanticOptions!["semantic_payload_sha256"].ShouldBe(flatImplicit.SemanticOptions!["semantic_payload_sha256"]);
+        nestedImplicit.SemanticPayload.ShouldBe(flatImplicit.SemanticPayload);
     }
 
     private static IdempotencyIntentCommand Command(string payload)

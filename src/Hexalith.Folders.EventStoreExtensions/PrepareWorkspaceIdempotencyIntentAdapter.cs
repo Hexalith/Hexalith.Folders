@@ -48,7 +48,7 @@ internal sealed class PrepareWorkspaceIdempotencyIntentAdapter : IDeclaredIdempo
                 ["workspace_policy_ref"] = FoldersCanonicalIntentBuilder.ReadString(root, "workspacePolicyRef"),
             },
             delegatedTaskScope: taskScope,
-            credentialScope: FoldersCanonicalIntentBuilder.ReadCredentialScope(root),
+            credentialScope: FoldersCanonicalIntentBuilder.ReadCredentialScope(root, allowExplicitFixedValue: false),
             canonicalGuardRoot: normalized?.RootElement);
     }
 }

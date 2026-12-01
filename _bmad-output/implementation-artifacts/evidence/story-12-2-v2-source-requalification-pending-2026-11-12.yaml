@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 2cdce4cfa954134b9b2da33391b312ef1730ec0ca6d5c7a9d6e9b24ba5228cc5
+candidate_set_sha256: 0ecbbef0d0eb377bad09a3cd6838e050f2e1aaec274d0faf5a4aa59c01f5f8d4
 artifact_count: 1754
 artifacts:
   - path: ".github/workflows/ci.yml"
@@ -906,12 +906,12 @@ artifacts:
     sha256: 51cda56c3f6d9ee853a9fe8d9d28310729c44f3c08d7eabc45bea9324f042c37
   - path: "src/Hexalith.Folders.EventStoreExtensions/CommitWorkspaceIdempotencyIntentAdapter.cs"
     kind: file
-    bytes: 2674
-    sha256: 7cbe832a3481a6a5d9969619649f11c26c98a18369bf4685f491b65dbdbd59f9
+    bytes: 2706
+    sha256: e2eb8297d4647df5ce2b4e18a1cc4cb2830817bf49b598eaf4af3d76f24555dc
   - path: "src/Hexalith.Folders.EventStoreExtensions/ConfigureBranchRefPolicyIdempotencyIntentAdapter.cs"
     kind: file
-    bytes: 3458
-    sha256: dab53bfcd912cfc9e825f1911c9a1b62e8a574d46fb7f6f747600c6b093e6748
+    bytes: 3490
+    sha256: 89a4712c0d1388ddc926ff6b999e552fb6a33de0ddf2e443fd19668501450d66
   - path: "src/Hexalith.Folders.EventStoreExtensions/ConfigureProviderBindingIdempotencyIntentAdapter.cs"
     kind: file
     bytes: 2783
@@ -934,8 +934,8 @@ artifacts:
     sha256: d9e01e600857cd5be6c6ad5a901c76f02df2ebd0a3bae17c7935634d7622c67d
   - path: "src/Hexalith.Folders.EventStoreExtensions/FoldersCanonicalIntentBuilder.cs"
     kind: file
-    bytes: 19550
-    sha256: 3d6839908e99a6962929da18c5d0972006f0f6b129050d179b665fc04ca59144
+    bytes: 21257
+    sha256: 1bcae89fc52ff1b01d07d0ee79f430946590d3b333f541a4512ec88e91f5b876
   - path: "src/Hexalith.Folders.EventStoreExtensions/FoldersCatalogAdapterSource.cs"
     kind: file
     bytes: 595
@@ -966,16 +966,16 @@ artifacts:
     sha256: 1a5e5c44e7fc34379884f998c38c36c0b0bac77777bc1d3669f5881029b2daab
   - path: "src/Hexalith.Folders.EventStoreExtensions/MutateFilesIdempotencyIntentAdapter.cs"
     kind: file
-    bytes: 8359
-    sha256: 91cd7c71375fff783353200e7a43b53afd4297a01c601f718b553d0aa2a1cc7b
+    bytes: 8770
+    sha256: 838d8978ddfb27c97b906e22fdad3368a650e4b0e96c868f4953b6b9daf3ec14
   - path: "src/Hexalith.Folders.EventStoreExtensions/OrganizationAclIdempotencyIntentAdapter.cs"
     kind: file
     bytes: 6640
     sha256: ce318e8e79021d1a404c2d248a9f21920d9ddcb204d21d9684c73eeaf1699448
   - path: "src/Hexalith.Folders.EventStoreExtensions/PrepareWorkspaceIdempotencyIntentAdapter.cs"
     kind: file
-    bytes: 2488
-    sha256: 3c7888c36e0c8987da20cdfab1f1ccd07affbbdf9ef7be9fa101f609107f7df5
+    bytes: 2520
+    sha256: 4d72dd59702e6941db72a0c76289b1c7b7cad2f26799170e11317c3a9fce3d03
   - path: "src/Hexalith.Folders.EventStoreExtensions/ProvisionFolderIdempotencyIntentAdapter.cs"
     kind: file
     bytes: 2062
@@ -6234,8 +6234,8 @@ artifacts:
     sha256: 59abaac363aff6003391bd7ec30bac696c69034d6ab9c4c4ba800edaa9d3a654
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationAclTenantEvidenceGateTests.cs"
     kind: file
-    bytes: 10740
-    sha256: 04b50b2399ba80aef2776d8251d11d00e49a64eb5507167a29cdd638bbb16862
+    bytes: 10934
+    sha256: 104bbb836a8ad2b5c3d11c6d0eebdb291ca285ba87f30a2fc03dd217583187a6
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationProviderBindingAggregateTests.cs"
     kind: file
     bytes: 7366

@@ -46,6 +46,7 @@ public sealed class MutateFilesIdempotencyIntentAdapterTests
         Encoding.UTF8.GetString(first.SemanticPayload).ShouldBe(Encoding.UTF8.GetString(second.SemanticPayload));
         first.CanonicalTarget.ShouldBe("tenant-a/folders/folder-a");
         first.PolicyVersion.ShouldBe(FoldersCanonicalIntentBuilder.PolicyVersion);
+        first.CredentialScope.ShouldBe("provider_binding");
         first.SemanticOptions!["semantic_payload_sha256"].ShouldBe(second.SemanticOptions!["semantic_payload_sha256"]);
     }
 
@@ -135,22 +136,42 @@ public sealed class MutateFilesIdempotencyIntentAdapterTests
         first.SemanticOptions!["semantic_payload_sha256"].ShouldBe(retried.SemanticOptions!["semantic_payload_sha256"]);
     }
 
+    /// <summary>Caller-supplied credential scopes must be rejected across legacy, batch, and decorated payload shapes.</summary>
+    /// <param name="propertyName">The JSON property name carrying the scope.</param>
+    /// <param name="scope">The raw JSON value for the scope property.</param>
     [Theory]
-    [InlineData("\"another_scope\"")]
-    [InlineData("null")]
-    [InlineData("42")]
-    public void CallerSelectedCredentialScopeShouldBeRejectedAcrossAllPayloadShapes(string scope)
+    [InlineData("credentialScopeClass", "\"provider_binding\"")]
+    [InlineData("credentialScopeClass", "\"another_scope\"")]
+    [InlineData("credentialScopeClass", "\"\"")]
+    [InlineData("credentialScopeClass", "\" provider_binding \"")]
+    [InlineData("credentialScopeClass", "null")]
+    [InlineData("credentialScopeClass", "42")]
+    [InlineData("credentialScopeClass", "true")]
+    [InlineData("credentialScopeClass", "{}")]
+    [InlineData("credentialScopeClass", "[]")]
+    [InlineData("CredentialScopeClass", "\"provider_binding\"")]
+    [InlineData("CredentialScopeClass", "\"another_scope\"")]
+    public void CallerSelectedCredentialScopeShouldBeRejectedAcrossAllPayloadShapes(string propertyName, string scope)
     {
         MutateFilesIdempotencyIntentAdapter adapter = new();
-        string legacySingle = $$"""{"requestSchemaVersion":"v1","taskId":"task-a","workspaceId":"workspace-a","fileOperationKind":"add","operationId":"operation-a","credentialScopeClass":{{scope}}}""";
-        string decoratedSingle = $$$"""{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","credentialScopeClass":{{{scope}}},"changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/readme.md","displayName":"readme.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12}]}""";
-        string decoratedMulti = $$$"""{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","credentialScopeClass":{{{scope}}},"changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/a.md","displayName":"a.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12},{"operationId":"operation-b","fileOperationKind":"remove","pathMetadata":{"normalizedPath":"docs/b.md","displayName":"b.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"}}]}""";
+        string legacySingle = $$$"""{"requestSchemaVersion":"v1","taskId":"task-a","workspaceId":"workspace-a","fileOperationKind":"add","operationId":"operation-a","{{{propertyName}}}":{{{scope}}}}""";
+        string legacyBatchRoot = $$$"""{"taskId":"task-a","workspaceId":"workspace-a","{{{propertyName}}}":{{{scope}}},"items":[{"operationId":"operation-a","contentHashReference":"hash-a"}]}""";
+        string legacyBatchItem = $$$"""{"taskId":"task-a","workspaceId":"workspace-a","items":[{"operationId":"operation-a","contentHashReference":"hash-a","{{{propertyName}}}":{{{scope}}}}]}""";
+        string decoratedSingle = $$$"""{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","{{{propertyName}}}":{{{scope}}},"changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/readme.md","displayName":"readme.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12}]}""";
+        string decoratedSingleItem = $$$"""{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","changes":[{"operationId":"operation-a","fileOperationKind":"add","{{{propertyName}}}":{{{scope}}},"pathMetadata":{"normalizedPath":"docs/readme.md","displayName":"readme.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12}]}""";
+        string decoratedMulti = $$$"""{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","{{{propertyName}}}":{{{scope}}},"changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/a.md","displayName":"a.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12},{"operationId":"operation-b","fileOperationKind":"remove","pathMetadata":{"normalizedPath":"docs/b.md","displayName":"b.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"}}]}""";
+        string decoratedMultiItem = $$$"""{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/a.md","displayName":"a.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12},{"operationId":"operation-b","fileOperationKind":"remove","{{{propertyName}}}":{{{scope}}},"pathMetadata":{"normalizedPath":"docs/b.md","displayName":"b.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"}}]}""";
 
         _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(legacySingle)));
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(legacyBatchRoot)));
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(legacyBatchItem)));
         _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(decoratedSingle)));
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(decoratedSingleItem)));
         _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(decoratedMulti)));
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(decoratedMultiItem)));
     }
 
+    /// <summary>Credential scope must come from the fixed server policy across legacy, batch, and decorated shapes.</summary>
     [Fact]
     public void CredentialScopeShouldComeFromTheFixedServerPolicyAcrossAllPayloadShapes()
     {
@@ -162,41 +183,28 @@ public sealed class MutateFilesIdempotencyIntentAdapterTests
         {
             Extensions = extensionOverride,
         });
-        IdempotencyCanonicalIntent legacyExplicit = adapter.CreateIntent(Command(
-            """{"requestSchemaVersion":"v1","taskId":"task-a","workspaceId":"workspace-a","fileOperationKind":"add","operationId":"operation-a","contentHashReference":"sha256:a","byteLength":12,"mediaType":"text/plain","pathMetadata":{"normalizedPath":"docs/readme.md","displayName":"readme.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"credentialScopeClass":"provider_binding"}"""));
-
+        IdempotencyCanonicalIntent legacyBatch = adapter.CreateIntent(Command(
+            """{"taskId":"task-a","workspaceId":"workspace-a","items":[{"operationId":"operation-a","contentHashReference":"hash-a","expectedFileVersion":0}]}""") with
+        {
+            Extensions = extensionOverride,
+        });
         IdempotencyCanonicalIntent singleChangeImplicit = adapter.CreateIntent(Command(
             """{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/readme.md","displayName":"readme.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12,"inlineContent":{"mediaType":"text/plain","contentBytes":"aGVsbG8="}}]}""") with
         {
             Extensions = extensionOverride,
         });
-        IdempotencyCanonicalIntent singleChangeExplicit = adapter.CreateIntent(Command(
-            """{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","credentialScopeClass":"provider_binding","changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/readme.md","displayName":"readme.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12,"inlineContent":{"mediaType":"text/plain","contentBytes":"aGVsbG8="}}]}"""));
-
         IdempotencyCanonicalIntent multiChangeImplicit = adapter.CreateIntent(Command(
             """{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/a.md","displayName":"a.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12},{"operationId":"operation-b","fileOperationKind":"remove","pathMetadata":{"normalizedPath":"docs/b.md","displayName":"b.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"}}]}""") with
         {
             Extensions = extensionOverride,
         });
-        IdempotencyCanonicalIntent multiChangeExplicit = adapter.CreateIntent(Command(
-            """{"folderId":"folder-a","workspaceId":"workspace-a","taskId":"task-a","credentialScopeClass":"provider_binding","changes":[{"operationId":"operation-a","fileOperationKind":"add","pathMetadata":{"normalizedPath":"docs/a.md","displayName":"a.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"},"contentHashReference":"sha256:a","byteLength":12},{"operationId":"operation-b","fileOperationKind":"remove","pathMetadata":{"normalizedPath":"docs/b.md","displayName":"b.md","pathPolicyClass":"content_allowed","unicodeNormalization":"NFC"}}]}"""));
 
         legacyImplicit.CredentialScope.ShouldBe("provider_binding");
-        legacyExplicit.CredentialScope.ShouldBe("provider_binding");
-        legacyImplicit.SemanticPayload.ShouldBe(legacyExplicit.SemanticPayload);
-        legacyImplicit.SemanticOptions!["semantic_payload_sha256"].ShouldBe(legacyExplicit.SemanticOptions!["semantic_payload_sha256"]);
-
+        legacyBatch.CredentialScope.ShouldBe("provider_binding");
         singleChangeImplicit.CredentialScope.ShouldBe("provider_binding");
-        singleChangeExplicit.CredentialScope.ShouldBe("provider_binding");
-        singleChangeImplicit.SemanticPayload.ShouldBe(singleChangeExplicit.SemanticPayload);
-        singleChangeImplicit.SemanticOptions!["semantic_payload_sha256"].ShouldBe(singleChangeExplicit.SemanticOptions!["semantic_payload_sha256"]);
         singleChangeImplicit.SemanticPayload.ShouldBe(legacyImplicit.SemanticPayload);
-        singleChangeImplicit.SemanticOptions["semantic_payload_sha256"].ShouldBe(legacyImplicit.SemanticOptions["semantic_payload_sha256"]);
-
+        singleChangeImplicit.SemanticOptions!["semantic_payload_sha256"].ShouldBe(legacyImplicit.SemanticOptions!["semantic_payload_sha256"]);
         multiChangeImplicit.CredentialScope.ShouldBe("provider_binding");
-        multiChangeExplicit.CredentialScope.ShouldBe("provider_binding");
-        multiChangeImplicit.SemanticPayload.ShouldBe(multiChangeExplicit.SemanticPayload);
-        multiChangeImplicit.SemanticOptions!["semantic_payload_sha256"].ShouldBe(multiChangeExplicit.SemanticOptions!["semantic_payload_sha256"]);
     }
 
     private static IdempotencyIntentCommand Command(string payload)

@@ -69,6 +69,20 @@ public sealed class CreateRepositoryBackedFolderIdempotencyIntentAdapterTests
         _ = Should.Throw<JsonException>(() => binding.CreateIntent(Command(payload) with { CommandType = binding.CommandType }));
     }
 
+    /// <summary>Alternate casing for <c>credentialScopeClass</c> must also be rejected.</summary>
+    [Theory]
+    [InlineData("\"provider_binding\"")]
+    [InlineData("\"another_scope\"")]
+    public void AlternateCasingCredentialScopeShouldBeRejected(string scope)
+    {
+        CreateRepositoryBackedFolderIdempotencyIntentAdapter adapter = new();
+        BindRepositoryIdempotencyIntentAdapter binding = new();
+        string payload = $$"""{"CredentialScopeClass":{{scope}}}""";
+
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(payload)));
+        _ = Should.Throw<JsonException>(() => binding.CreateIntent(Command(payload) with { CommandType = binding.CommandType }));
+    }
+
     [Fact]
     public void CredentialScopeShouldComeFromTheFixedServerPolicy()
     {

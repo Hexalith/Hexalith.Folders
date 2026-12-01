@@ -34,6 +34,7 @@ public sealed class OrganizationAclTenantEvidenceGateTests
         repository.IdempotencyLookups.ShouldBe(0);
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
         repository.DiagnosticsQueried.ShouldBe(0);
         repository.AuditResourcesQueried.ShouldBe(0);
@@ -63,6 +64,7 @@ public sealed class OrganizationAclTenantEvidenceGateTests
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
         repository.AppendsAttempted.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
     }
 
     [Fact]
@@ -96,6 +98,7 @@ public sealed class OrganizationAclTenantEvidenceGateTests
         repository.IdempotencyLookups.ShouldBe(0);
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
@@ -115,6 +118,7 @@ public sealed class OrganizationAclTenantEvidenceGateTests
         repository.IdempotencyLookups.ShouldBe(0);
         repository.StreamNamesConstructed.ShouldBe(0);
         repository.StreamsLoaded.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 

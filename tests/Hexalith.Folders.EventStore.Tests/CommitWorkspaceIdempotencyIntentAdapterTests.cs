@@ -38,18 +38,32 @@ public sealed class CommitWorkspaceIdempotencyIntentAdapterTests
         Encoding.UTF8.GetString(first.SemanticPayload).ShouldNotBe(Encoding.UTF8.GetString(second.SemanticPayload));
     }
 
+    /// <summary>Caller-supplied credential scopes must be rejected on both legacy and decorated payloads.</summary>
+    /// <param name="propertyName">The JSON property name carrying the scope.</param>
+    /// <param name="scope">The raw JSON value for the scope property.</param>
     [Theory]
-    [InlineData("\"another_scope\"")]
-    [InlineData("null")]
-    [InlineData("42")]
-    public void CallerSelectedCredentialScopeShouldBeRejected(string scope)
+    [InlineData("credentialScopeClass", "\"provider_binding\"")]
+    [InlineData("credentialScopeClass", "\"another_scope\"")]
+    [InlineData("credentialScopeClass", "\"\"")]
+    [InlineData("credentialScopeClass", "\" provider_binding \"")]
+    [InlineData("credentialScopeClass", "null")]
+    [InlineData("credentialScopeClass", "42")]
+    [InlineData("credentialScopeClass", "true")]
+    [InlineData("credentialScopeClass", "{}")]
+    [InlineData("credentialScopeClass", "[]")]
+    [InlineData("CredentialScopeClass", "\"provider_binding\"")]
+    [InlineData("CredentialScopeClass", "\"another_scope\"")]
+    public void CallerSelectedCredentialScopeShouldBeRejected(string propertyName, string scope)
     {
         CommitWorkspaceIdempotencyIntentAdapter adapter = new();
-        string payload = $$"""{"requestSchemaVersion":"v1","taskId":"task-a","workspaceId":"workspace-a","credentialScopeClass":{{scope}}}""";
+        string legacyPayload = $$$"""{"requestSchemaVersion":"v1","taskId":"task-a","workspaceId":"workspace-a","{{{propertyName}}}":{{{scope}}}}""";
+        string decoratedPayload = $$$"""{"folderId":"folder-a","idempotencyKey":"key-a","taskId":"task-a","workspaceId":"workspace-a","{{{propertyName}}}":{{{scope}}}}""";
 
-        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(payload)));
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(legacyPayload)));
+        _ = Should.Throw<JsonException>(() => adapter.CreateIntent(Command(decoratedPayload)));
     }
 
+    /// <summary>Credential scope must come from the fixed server policy and ignore extension overrides.</summary>
     [Fact]
     public void CredentialScopeShouldComeFromTheFixedServerPolicy()
     {
@@ -59,22 +73,16 @@ public sealed class CommitWorkspaceIdempotencyIntentAdapterTests
         {
             Extensions = new Dictionary<string, string> { ["credentialScopeClass"] = "another_scope" },
         };
-        IdempotencyIntentCommand explicitCommand = Command(
-            """{"requestSchemaVersion":"v1","authorMetadataReference":"authorref_service","branchRefTarget":"branchref_primary","changedPathMetadataDigest":"digest_a","commitMessageClassification":"generated_summary","operationId":"operation-a","taskId":"task-a","workspaceId":"workspace-a","credentialScopeClass":"provider_binding"}""");
         IdempotencyIntentCommand decoratedCommand = Command(
             """{"folderId":"folder-a","idempotencyKey":"key-a","authorMetadataReference":"authorref_service","branchRefTarget":"branchref_primary","changedPathMetadataDigest":"digest_a","commitMessageClassification":"generated_summary","operationId":"operation-a","taskId":"task-a","workspaceId":"workspace-a"}""");
 
         IdempotencyCanonicalIntent implicitScope = adapter.CreateIntent(implicitCommand);
-        IdempotencyCanonicalIntent explicitScope = adapter.CreateIntent(explicitCommand);
         IdempotencyCanonicalIntent decoratedScope = adapter.CreateIntent(decoratedCommand);
 
         implicitScope.CredentialScope.ShouldBe("provider_binding");
-        explicitScope.CredentialScope.ShouldBe("provider_binding");
         decoratedScope.CredentialScope.ShouldBe("provider_binding");
-        implicitScope.SemanticPayload.ShouldBe(explicitScope.SemanticPayload);
-        implicitScope.SemanticOptions!["semantic_payload_sha256"].ShouldBe(explicitScope.SemanticOptions!["semantic_payload_sha256"]);
         decoratedScope.SemanticPayload.ShouldBe(implicitScope.SemanticPayload);
-        decoratedScope.SemanticOptions!["semantic_payload_sha256"].ShouldBe(implicitScope.SemanticOptions["semantic_payload_sha256"]);
+        decoratedScope.SemanticOptions!["semantic_payload_sha256"].ShouldBe(implicitScope.SemanticOptions!["semantic_payload_sha256"]);
     }
 
     private static IdempotencyIntentCommand Command(string payload)

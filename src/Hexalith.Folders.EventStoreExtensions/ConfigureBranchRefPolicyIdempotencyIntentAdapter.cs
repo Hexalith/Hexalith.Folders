@@ -60,7 +60,7 @@ internal sealed class ConfigureBranchRefPolicyIdempotencyIntentAdapter : IDeclar
                 ["folder_id"] = command.AggregateId,
                 ["repository_binding_id"] = FoldersCanonicalIntentBuilder.ReadString(root, "repositoryBindingId"),
             },
-            credentialScope: FoldersCanonicalIntentBuilder.ReadCredentialScope(root),
+            credentialScope: FoldersCanonicalIntentBuilder.ReadCredentialScope(root, allowExplicitFixedValue: false),
             canonicalGuardRoot: normalized?.RootElement);
     }
 }
