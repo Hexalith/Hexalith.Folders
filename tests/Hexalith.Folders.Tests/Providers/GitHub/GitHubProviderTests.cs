@@ -55,7 +55,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("ghp_123456789012345678901234567890123456");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
-        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver);
+        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -88,7 +88,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("ghp_123456789012345678901234567890123456");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
-        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver);
+        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver, TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(),
@@ -122,7 +122,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             RecordingGitHubCredentialResolver.Success("token"),
             new RecordingGitHubApiClientFactory(apiClient),
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -141,7 +142,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             RecordingGitHubCredentialResolver.Success("token"),
             new RecordingGitHubApiClientFactory(apiClient),
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(),
@@ -184,7 +186,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             RecordingGitHubCredentialResolver.Success("token"),
             new RecordingGitHubApiClientFactory(apiClient),
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -227,7 +230,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             RecordingGitHubCredentialResolver.Success("token"),
             new RecordingGitHubApiClientFactory(apiClient),
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(),
@@ -248,7 +252,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             credentialResolver,
             new RecordingGitHubApiClientFactory(apiClient),
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -270,7 +275,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             RecordingGitHubCredentialResolver.Success("token"),
             new RecordingGitHubApiClientFactory(apiClient),
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(),
@@ -292,7 +298,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             credentialResolver,
             apiClientFactory,
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
             Request(
@@ -320,7 +327,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             credentialResolver,
             apiClientFactory,
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
             Request(credentialModes: []),
@@ -488,7 +496,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             credentialResolver,
             apiClientFactory,
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -515,7 +524,8 @@ public sealed partial class GitHubProviderTests
         GitHubProvider provider = new(
             credentialResolver,
             apiClientFactory,
-            RecordingProviderRepositoryTargetResolver.Success());
+            RecordingProviderRepositoryTargetResolver.Success(),
+            TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(),
@@ -540,7 +550,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -561,14 +571,14 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest() with
             {
                 AuthorizationEvidence = new ProviderAuthorizationEvidenceSnapshot(
                     "stale-authorization-evidence",
-                    DateTimeOffset.Parse("2026-07-19T00:00:00+00:00"),
+                    DateTimeOffset.Parse("2026-05-24T07:00:00+00:00"),
                     "stale"),
             },
             TestContext.Current.CancellationToken);
@@ -1083,7 +1093,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(disposition),
@@ -1111,7 +1121,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(disposition),
@@ -1142,7 +1152,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         // Every other Success-replay field is otherwise well-formed (including the numeric
         // PriorCanonicalRepositoryId a Success disposition requires), so the uppercased fingerprint
@@ -1174,7 +1184,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(ProviderIdempotencyDisposition.EquivalentReplay, PriorOutcomeFingerprint),
@@ -1206,7 +1216,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(ProviderIdempotencyDisposition.EquivalentReplay, PriorOutcomeFingerprint),
@@ -1238,7 +1248,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(ProviderIdempotencyDisposition.EquivalentReplay, "   "),
@@ -1258,7 +1268,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(ProviderIdempotencyDisposition.EquivalentReplay, "   "),
@@ -1278,14 +1288,14 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(ProviderIdempotencyDisposition.Expired) with
             {
                 AuthorizationEvidence = new ProviderAuthorizationEvidenceSnapshot(
                     "stale-authorization-evidence",
-                    DateTimeOffset.Parse("2026-07-19T00:00:00+00:00"),
+                    DateTimeOffset.Parse("2026-05-24T07:00:00+00:00"),
                     "stale"),
             },
             TestContext.Current.CancellationToken);
@@ -1303,14 +1313,14 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(ProviderIdempotencyDisposition.Expired) with
             {
                 AuthorizationEvidence = new ProviderAuthorizationEvidenceSnapshot(
                     "stale-authorization-evidence",
-                    DateTimeOffset.Parse("2026-07-19T00:00:00+00:00"),
+                    DateTimeOffset.Parse("2026-05-24T07:00:00+00:00"),
                     "stale"),
             },
             TestContext.Current.CancellationToken);
@@ -1328,7 +1338,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
-        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver);
+        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(ProviderIdempotencyDisposition.Execute),
@@ -1347,7 +1357,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
-        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver);
+        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver, TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(ProviderIdempotencyDisposition.Execute),
@@ -1407,7 +1417,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(
@@ -1435,7 +1445,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(
@@ -1460,7 +1470,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest(
@@ -1484,7 +1494,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest() with
@@ -1534,7 +1544,7 @@ public sealed partial class GitHubProviderTests
             RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
             ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
                 CreationRequest() with { IdempotencyAdmission = admission },
@@ -1603,7 +1613,7 @@ public sealed partial class GitHubProviderTests
                 RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
                 RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
                 RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-                GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+                GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
                 ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
                     CreationRequest() with { IdempotencyAdmission = admission },
@@ -1636,7 +1646,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
             ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
                 CreationRequest() with { IdempotencyKey = validKey },
@@ -1675,7 +1685,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
             ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
                 CreationRequest() with { IdempotencyKey = unsafeKey! },
@@ -1760,7 +1770,7 @@ public sealed partial class GitHubProviderTests
                 RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
                 RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
                 RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-                GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+                GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
                 ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
                     CreationRequest() with { IdempotencyKey = unsafeKey!, IdempotencyAdmission = admission },
@@ -1813,7 +1823,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
             ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
                 CreationRequest() with
@@ -1882,7 +1892,7 @@ public sealed partial class GitHubProviderTests
                 RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
                 RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
                 RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-                GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+                GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
                 ProviderRepositoryCreationRequest creationRequest = (field switch
                 {
@@ -1958,7 +1968,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
             const string hostile = "https://unsafe.example/secret-boundary-sentinel";
             ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
@@ -2017,7 +2027,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
             ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
                 creationMutations[index](CreationRequest()),
@@ -2061,7 +2071,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest() with { ManagedTenantId = "system" },
@@ -2080,7 +2090,7 @@ public sealed partial class GitHubProviderTests
         ThrowingProviderRepositoryTargetResolver targetResolver = new();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -2099,7 +2109,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.SuccessWithoutTarget();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -2120,7 +2130,7 @@ public sealed partial class GitHubProviderTests
             "owner_acme_repo_secret_not_found");
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(),
@@ -2138,7 +2148,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest() with { IdempotencyAdmission = null! },
@@ -2158,7 +2168,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryBindingResult result = await provider.ValidateRepositoryBindingAsync(
             BindingRequest() with { IdempotencyAdmission = null! },
@@ -2178,7 +2188,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest((ProviderIdempotencyDisposition)42),
@@ -2199,7 +2209,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClientFactory apiClientFactory = new(RecordingGitHubApiClient.Success());
-        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest() with
@@ -2223,7 +2233,7 @@ public sealed partial class GitHubProviderTests
         RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
-        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver);
+        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient), targetResolver, TestTimeProvider());
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
             CreationRequest(ProviderIdempotencyDisposition.Fresh, PriorOutcomeFingerprint),
@@ -2236,6 +2246,344 @@ public sealed partial class GitHubProviderTests
         targetResolver.CreationCalls.ShouldBe(0);
         apiClient.RepositoryCreationCalls.ShouldBe(0);
     }
+
+    [Fact]
+    public async Task CreationAndBindingValidateAuthorizationEvidenceFingerprintAndCapturedAtBeforeReplayOrProviderAccess()
+    {
+        DateTimeOffset now = DateTimeOffset.Parse("2026-05-24T07:01:00+00:00");
+        string validMaxFingerprint = new('f', 512);
+
+        ProviderAuthorizationEvidenceSnapshot[] validEvidence =
+        [
+            new(validMaxFingerprint, now, "fresh"),
+            new("authz-boundary-5min", now - TimeSpan.FromMinutes(5), "fresh"),
+        ];
+
+        foreach (ProviderAuthorizationEvidenceSnapshot evidence in validEvidence)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(now));
+
+            ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                CreationRequest() with { AuthorizationEvidence = evidence },
+                TestContext.Current.CancellationToken);
+            ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                BindingRequest() with { AuthorizationEvidence = evidence },
+                TestContext.Current.CancellationToken);
+
+            creationResult.IsSuccess.ShouldBeTrue(creationResult.ReasonCode);
+            bindingResult.IsSuccess.ShouldBeTrue(bindingResult.ReasonCode);
+            targetResolver.CreationCalls.ShouldBe(1);
+            targetResolver.BindingCalls.ShouldBe(1);
+            credentialResolver.Calls.ShouldBe(2);
+            apiClientFactory.Calls.ShouldBe(2);
+            apiClient.RepositoryCreationCalls.ShouldBe(1);
+            apiClient.RepositoryBindingCalls.ShouldBe(1);
+        }
+
+        ProviderIdempotencyAdmission replayAdmission = new(
+            ProviderIdempotencyDisposition.EquivalentReplay,
+            "intent-repository-creation-a",
+            PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+            PriorOperationReference: PriorOperationReference,
+            PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+            PriorCanonicalRepositoryId: "101");
+
+        string?[] unsafeFingerprints =
+        [
+            null,
+            string.Empty,
+            "   ",
+            "secret-authz-sentinel\r\nval",
+            "secret-authz-sentinel\0val",
+            "secret-authz-sentinel\tval",
+            "https://unsafe.example/secret-authz-sentinel",
+            new string('f', 513),
+            "secret-authz-sentinel-e\u0301",
+        ];
+
+        foreach (string? unsafeFingerprint in unsafeFingerprints)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(now));
+
+            ProviderAuthorizationEvidenceSnapshot malformedEvidence = new(
+                unsafeFingerprint!,
+                now,
+                "fresh");
+
+            ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                CreationRequest() with
+                {
+                    AuthorizationEvidence = malformedEvidence,
+                    IdempotencyAdmission = replayAdmission,
+                },
+                TestContext.Current.CancellationToken);
+            ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                BindingRequest() with
+                {
+                    AuthorizationEvidence = malformedEvidence,
+                    IdempotencyAdmission = replayAdmission,
+                },
+                TestContext.Current.CancellationToken);
+
+            creationResult.IsSuccess.ShouldBeFalse();
+            creationResult.EquivalentExisting.ShouldBeFalse();
+            creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            creationResult.ReasonCode.ShouldBe("authorization_evidence_malformed");
+            creationResult.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            creationResult.SafeTargetFingerprint.ShouldBeNull();
+            creationResult.PriorOperationReference.ShouldBeNull();
+            creationResult.PriorSafeOutcomeFingerprint.ShouldBeNull();
+
+            bindingResult.IsSuccess.ShouldBeFalse();
+            bindingResult.EquivalentExisting.ShouldBeFalse();
+            bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            bindingResult.ReasonCode.ShouldBe("authorization_evidence_malformed");
+            bindingResult.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            bindingResult.SafeTargetFingerprint.ShouldBeNull();
+            bindingResult.PriorOperationReference.ShouldBeNull();
+            bindingResult.PriorSafeOutcomeFingerprint.ShouldBeNull();
+
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.RepositoryCreationCalls.ShouldBe(0);
+            apiClient.RepositoryBindingCalls.ShouldBe(0);
+
+            string creationJson = JsonSerializer.Serialize(creationResult);
+            string bindingJson = JsonSerializer.Serialize(bindingResult);
+            creationJson.ShouldNotContain("secret-authz-sentinel", Case.Insensitive);
+            creationJson.ShouldNotContain("://", Case.Sensitive);
+            creationJson.ShouldNotContain("token-sentinel", Case.Insensitive);
+            bindingJson.ShouldNotContain("secret-authz-sentinel", Case.Insensitive);
+            bindingJson.ShouldNotContain("://", Case.Sensitive);
+            bindingJson.ShouldNotContain("token-sentinel", Case.Insensitive);
+            if (!string.IsNullOrWhiteSpace(unsafeFingerprint))
+            {
+                creationJson.ShouldNotContain(unsafeFingerprint, Case.Sensitive);
+                bindingJson.ShouldNotContain(unsafeFingerprint, Case.Sensitive);
+            }
+        }
+
+        DateTimeOffset[] malformedTimestamps =
+        [
+            default,
+            now.AddTicks(1),
+            now.AddMinutes(1),
+        ];
+
+        foreach (DateTimeOffset malformedTimestamp in malformedTimestamps)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(now));
+
+            ProviderAuthorizationEvidenceSnapshot malformedEvidence = new(
+                "authz-snapshot-default",
+                malformedTimestamp,
+                "fresh");
+
+            ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                CreationRequest() with
+                {
+                    AuthorizationEvidence = malformedEvidence,
+                    IdempotencyAdmission = replayAdmission,
+                },
+                TestContext.Current.CancellationToken);
+            ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                BindingRequest() with
+                {
+                    AuthorizationEvidence = malformedEvidence,
+                    IdempotencyAdmission = replayAdmission,
+                },
+                TestContext.Current.CancellationToken);
+
+            creationResult.IsSuccess.ShouldBeFalse();
+            creationResult.EquivalentExisting.ShouldBeFalse();
+            creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            creationResult.ReasonCode.ShouldBe("authorization_evidence_malformed");
+            creationResult.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            creationResult.SafeTargetFingerprint.ShouldBeNull();
+            creationResult.PriorOperationReference.ShouldBeNull();
+
+            bindingResult.IsSuccess.ShouldBeFalse();
+            bindingResult.EquivalentExisting.ShouldBeFalse();
+            bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            bindingResult.ReasonCode.ShouldBe("authorization_evidence_malformed");
+            bindingResult.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            bindingResult.SafeTargetFingerprint.ShouldBeNull();
+            bindingResult.PriorOperationReference.ShouldBeNull();
+
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.RepositoryCreationCalls.ShouldBe(0);
+            apiClient.RepositoryBindingCalls.ShouldBe(0);
+        }
+
+        DateTimeOffset[] staleTimestamps =
+        [
+            now - TimeSpan.FromMinutes(5) - TimeSpan.FromTicks(1),
+            now - TimeSpan.FromMinutes(6),
+        ];
+
+        foreach (DateTimeOffset staleTimestamp in staleTimestamps)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(now));
+
+            ProviderAuthorizationEvidenceSnapshot staleEvidence = new(
+                "authz-snapshot-default",
+                staleTimestamp,
+                "fresh");
+
+            ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
+                CreationRequest() with
+                {
+                    AuthorizationEvidence = staleEvidence,
+                    IdempotencyAdmission = replayAdmission,
+                },
+                TestContext.Current.CancellationToken);
+            ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+                BindingRequest() with
+                {
+                    AuthorizationEvidence = staleEvidence,
+                    IdempotencyAdmission = replayAdmission,
+                },
+                TestContext.Current.CancellationToken);
+
+            creationResult.IsSuccess.ShouldBeFalse();
+            creationResult.EquivalentExisting.ShouldBeFalse();
+            creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.ReconciliationRequired);
+            creationResult.ReasonCode.ShouldBe("authorization_evidence_stale");
+            creationResult.SafeRemediationCode.ShouldBe("reconciliation_required_remediation");
+            creationResult.SafeTargetFingerprint.ShouldBeNull();
+            creationResult.PriorOperationReference.ShouldBeNull();
+
+            bindingResult.IsSuccess.ShouldBeFalse();
+            bindingResult.EquivalentExisting.ShouldBeFalse();
+            bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.ReconciliationRequired);
+            bindingResult.ReasonCode.ShouldBe("authorization_evidence_stale");
+            bindingResult.SafeRemediationCode.ShouldBe("reconciliation_required_remediation");
+            bindingResult.SafeTargetFingerprint.ShouldBeNull();
+            bindingResult.PriorOperationReference.ShouldBeNull();
+
+            targetResolver.CreationCalls.ShouldBe(0);
+            targetResolver.BindingCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.RepositoryCreationCalls.ShouldBe(0);
+            apiClient.RepositoryBindingCalls.ShouldBe(0);
+        }
+    }
+
+    [Fact]
+    public async Task CreationAllowsEmptyOrSafeRepositoryProfileRefAndRejectsUnsafeValuesBeforeReplayOrProviderAccess()
+    {
+        string[] validProfiles =
+        [
+            string.Empty,
+            "repository-profile-a",
+            new string('p', 512),
+        ];
+
+        foreach (string validProfile in validProfiles)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+            ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
+                CreationRequest() with { RepositoryProfileRef = validProfile },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeTrue(result.ReasonCode);
+            targetResolver.CreationCalls.ShouldBe(1);
+            targetResolver.LastCreationRequest.ShouldNotBeNull().RepositoryProfileRef.ShouldBe(validProfile);
+            credentialResolver.Calls.ShouldBe(1);
+            apiClientFactory.Calls.ShouldBe(1);
+            apiClient.RepositoryCreationCalls.ShouldBe(1);
+        }
+
+        ProviderIdempotencyAdmission replayAdmission = new(
+            ProviderIdempotencyDisposition.EquivalentReplay,
+            "intent-repository-creation-a",
+            PriorSafeOutcomeFingerprint: PriorOutcomeFingerprint,
+            PriorOperationReference: PriorOperationReference,
+            PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+            PriorCanonicalRepositoryId: "101");
+
+        string[] unsafeProfiles =
+        [
+            "   ",
+            "secret-profile-sentinel\r\nval",
+            "secret-profile-sentinel\0val",
+            "secret-profile-sentinel\tval",
+            "https://unsafe.example/secret-profile-sentinel",
+            new string('p', 513),
+            "secret-profile-sentinel-e\u0301",
+        ];
+
+        foreach (string unsafeProfile in unsafeProfiles)
+        {
+            RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+            RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
+            RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+            RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+            GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, TestTimeProvider());
+
+            ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
+                CreationRequest() with
+                {
+                    RepositoryProfileRef = unsafeProfile,
+                    IdempotencyAdmission = replayAdmission,
+                },
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.EquivalentExisting.ShouldBeFalse();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+            result.ReasonCode.ShouldBe("github_operation_evidence_malformed");
+            result.SafeRemediationCode.ShouldBe("provider_validation_failed_remediation");
+            result.SafeTargetFingerprint.ShouldBeNull();
+            result.PriorOperationReference.ShouldBeNull();
+            result.PriorSafeOutcomeFingerprint.ShouldBeNull();
+
+            targetResolver.CreationCalls.ShouldBe(0);
+            credentialResolver.Calls.ShouldBe(0);
+            apiClientFactory.Calls.ShouldBe(0);
+            apiClient.RepositoryCreationCalls.ShouldBe(0);
+
+            string serialized = JsonSerializer.Serialize(result);
+            serialized.ShouldNotContain("secret-profile-sentinel", Case.Insensitive);
+            serialized.ShouldNotContain("://", Case.Sensitive);
+            serialized.ShouldNotContain("token-sentinel", Case.Insensitive);
+            if (!string.IsNullOrWhiteSpace(unsafeProfile))
+            {
+                serialized.ShouldNotContain(unsafeProfile, Case.Sensitive);
+            }
+        }
+    }
+
+    private static TimeProvider TestTimeProvider()
+        => new FixedTimeProvider(DateTimeOffset.Parse("2026-05-24T07:01:00+00:00"));
+
     private static ProviderRepositoryCreationRequest CreationRequest(
         ProviderIdempotencyDisposition disposition = ProviderIdempotencyDisposition.Fresh,
         string? priorSafeOutcomeFingerprint = null,

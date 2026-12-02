@@ -5,6 +5,7 @@ namespace Hexalith.Folders.Providers.GitHub;
 
 public sealed partial class GitHubProvider : IGitProvider
 {
+    private static readonly TimeSpan MaximumAuthorizationAge = TimeSpan.FromMinutes(5);
     private readonly IGitHubCredentialResolver _credentialResolver;
     private readonly IGitHubApiClientFactory _apiClientFactory;
     private readonly IProviderRepositoryTargetResolver _targetResolver;
@@ -47,6 +48,28 @@ public sealed partial class GitHubProvider : IGitProvider
             new UnconfiguredProviderOperationSourceResolver(),
             new UnconfiguredProviderOperationOutcomeStore(),
             TimeProvider.System)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GitHubProvider"/> class with a target resolver and time provider.
+    /// </summary>
+    /// <param name="credentialResolver">The GitHub credential resolver.</param>
+    /// <param name="apiClientFactory">The GitHub API client factory.</param>
+    /// <param name="targetResolver">The repository target resolver.</param>
+    /// <param name="timeProvider">The clock used to evaluate authorization freshness.</param>
+    internal GitHubProvider(
+        IGitHubCredentialResolver credentialResolver,
+        IGitHubApiClientFactory apiClientFactory,
+        IProviderRepositoryTargetResolver targetResolver,
+        TimeProvider timeProvider)
+        : this(
+            credentialResolver,
+            apiClientFactory,
+            targetResolver,
+            new UnconfiguredProviderOperationSourceResolver(),
+            new UnconfiguredProviderOperationOutcomeStore(),
+            timeProvider)
     {
     }
 
@@ -585,6 +608,7 @@ public sealed partial class GitHubProvider : IGitProvider
     /// </summary>
     private static readonly HashSet<string> AllowedRepositoryReasonCodes = new(StringComparer.Ordinal)
     {
+        "authorization_evidence_malformed",
         "authorization_evidence_stale",
         "github_administration_permission_insufficient",
         "github_branch_or_ref_missing",
@@ -809,7 +833,7 @@ public sealed partial class GitHubProvider : IGitProvider
                 priorOperationReference: admission.PriorOperationReference),
         };
 
-    private static ProviderRepositoryCreationResult? ValidateBoundary(ProviderRepositoryCreationRequest request)
+    private ProviderRepositoryCreationResult? ValidateBoundary(ProviderRepositoryCreationRequest request)
     {
         try
         {
@@ -832,6 +856,8 @@ public sealed partial class GitHubProvider : IGitProvider
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CredentialReferenceId)
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryBindingId)
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId)
+            || (!string.IsNullOrEmpty(request.RepositoryProfileRef)
+                && !ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryProfileRef))
             || IsReservedTenant(request.ManagedTenantId))
         {
             return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
@@ -844,7 +870,16 @@ public sealed partial class GitHubProvider : IGitProvider
             return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
         }
 
-        if (!string.Equals(request.AuthorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase))
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.AuthorizationEvidence.Fingerprint)
+            || request.AuthorizationEvidence.CapturedAt == default
+            || request.AuthorizationEvidence.CapturedAt > now)
+        {
+            return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed");
+        }
+
+        if (!string.Equals(request.AuthorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase)
+            || now - request.AuthorizationEvidence.CapturedAt > MaximumAuthorizationAge)
         {
             return RepositoryFailure(request, ProviderFailureCategory.ReconciliationRequired, "authorization_evidence_stale");
         }
@@ -868,7 +903,7 @@ public sealed partial class GitHubProvider : IGitProvider
         return null;
     }
 
-    private static ProviderRepositoryBindingResult? ValidateBoundary(ProviderRepositoryBindingRequest request)
+    private ProviderRepositoryBindingResult? ValidateBoundary(ProviderRepositoryBindingRequest request)
     {
         try
         {
@@ -903,7 +938,16 @@ public sealed partial class GitHubProvider : IGitProvider
             return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
         }
 
-        if (!string.Equals(request.AuthorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase))
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.AuthorizationEvidence.Fingerprint)
+            || request.AuthorizationEvidence.CapturedAt == default
+            || request.AuthorizationEvidence.CapturedAt > now)
+        {
+            return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed");
+        }
+
+        if (!string.Equals(request.AuthorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase)
+            || now - request.AuthorizationEvidence.CapturedAt > MaximumAuthorizationAge)
         {
             return RepositoryBindingFailure(request, ProviderFailureCategory.ReconciliationRequired, "authorization_evidence_stale");
         }

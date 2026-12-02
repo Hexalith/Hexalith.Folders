@@ -535,7 +535,7 @@ public sealed class FolderRepositoryBindingGateTests
         CountingNoCallTargetResolver targetResolver = new();
         CountingNoCallGitHubCredentialResolver credentialResolver = new();
         CountingNoCallGitHubApiClientFactory apiClientFactory = new();
-        GitHubProvider gitHubProvider = new(credentialResolver, apiClientFactory, targetResolver);
+        GitHubProvider gitHubProvider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(Now));
         RecordingProviderCapabilityResolver resolver = new(gitHubProvider);
         RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
 

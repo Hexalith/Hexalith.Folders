@@ -1271,6 +1271,8 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CredentialReferenceId)
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryBindingId)
             || !ProviderAdapterGuards.IsSafeOpaqueValue(request.CorrelationId)
+            || (!string.IsNullOrEmpty(request.RepositoryProfileRef)
+                && !ProviderAdapterGuards.IsSafeOpaqueValue(request.RepositoryProfileRef))
             || IsReservedTenant(request.ManagedTenantId))
         {
             return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "forgejo_operation_evidence_malformed");
