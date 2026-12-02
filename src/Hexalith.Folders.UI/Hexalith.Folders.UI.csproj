@@ -7,6 +7,7 @@
          are intentionally distinct so the read-only console can be deployed and scaled separately
          from the domain-service host. Dapr app IDs remain stable policy identities. -->
     <EnableContainer>true</EnableContainer>
+    <HexalithPublishContainer>true</HexalithPublishContainer>
     <ContainerRepository>hexalith-folders-ui</ContainerRepository>
     <HexalithContainerServiceName>ui</HexalithContainerServiceName>
   </PropertyGroup>

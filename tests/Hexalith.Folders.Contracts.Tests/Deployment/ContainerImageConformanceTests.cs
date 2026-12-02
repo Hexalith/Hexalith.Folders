@@ -50,6 +50,7 @@ public sealed partial class ContainerImageConformanceTests
 
             GetProperty(project, "IsPublishable").ShouldBe("true");
             GetProperty(project, "EnableContainer").ShouldBe("true");
+            GetProperty(project, "HexalithPublishContainer").ShouldBe("true");
             GetProperty(project, "ContainerRepository").ShouldBe(contract.Repository);
             GetProperty(project, "HexalithContainerServiceName").ShouldBe(contract.ServiceName);
             ReadText(contract.ProjectPath).ShouldNotContain("Microsoft.NET.Build.Containers", Case.Insensitive);
@@ -82,6 +83,7 @@ public sealed partial class ContainerImageConformanceTests
         XDocument host = XDocument.Load(RepositoryPath("src/Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj"));
         GetProperty(host, "IsPublishable").ShouldBe("false");
         host.Descendants("EnableContainer").ShouldBeEmpty();
+        host.Descendants("HexalithPublishContainer").ShouldBeEmpty();
     }
 
     [Fact]

@@ -4,6 +4,7 @@
     <IsPackable>false</IsPackable>
     <IsPublishable>true</IsPublishable>
     <EnableContainer>true</EnableContainer>
+    <HexalithPublishContainer>true</HexalithPublishContainer>
     <ContainerRepository>hexalith-folders-workers</ContainerRepository>
     <HexalithContainerServiceName>workers</HexalithContainerServiceName>
   </PropertyGroup>

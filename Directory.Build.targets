@@ -51,6 +51,7 @@
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-alpine</ContainerBaseImage>
     <ContainerBaseImage Condition="'$(TargetFramework)' == 'net11.0'">mcr.microsoft.com/dotnet/aspnet:11.0-alpine</ContainerBaseImage>
     <ContainerFamily>alpine</ContainerFamily>
+    <ContainerRuntimeIdentifiers Condition="'$(ContainerRuntimeIdentifiers)' == ''">linux-musl-x64;linux-musl-arm64</ContainerRuntimeIdentifiers>
     <ContainerImageTag Condition="'$(ContainerImageTags)' == '' and '$(ContainerImageTag)' == ''">local</ContainerImageTag>
     <ContainerUser>app</ContainerUser>
     <HexalithContainerProjectName Condition="'$(HexalithContainerProjectName)' == ''">Hexalith.Folders</HexalithContainerProjectName>
