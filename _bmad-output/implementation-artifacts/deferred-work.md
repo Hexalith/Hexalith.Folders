@@ -1698,7 +1698,8 @@ archived: 2026-09-18
 origin: migrated from legacy ledger ("Deferred from: code review of 2-2-implement-organization-aggregate-acl-baseline (2026-05-18)"), 2026-08-24
 location: src/Hexalith.Folders/Aggregates/Organization/OrganizationAclAction.cs:20-23
 reason: `OrganizationAclAction.IsSupported` lets ZWSP-suffixed actions past `IsNullOrWhiteSpace` and `value.Trim()` equality, then rejects at the `HashSet` lookup [`src/Hexalith.Folders/Aggregates/Organization/OrganizationAclAction.cs:20-23`] — fails closed (returns `UnsupportedAction`), so no correctness gap, but a regex guard would surface the malformed input as a more specific signal. Cosmetic.
-status: open
+status: done 2026-12-02
+resolution: Added compiled canonical lower-snake-case regex `OrganizationAclAction.HasValidSyntax` and single-pass `Rune.TryGetRuneAt` `ContainsDisallowedControlOrFormatCharacters` guard (rejecting control characters, Unicode format/ZWSP/BOM characters, unpaired UTF-16 surrogates, line/paragraph separators, and non-ASCII space separators), wired `OrganizationAclCommandValidator` to return `OrganizationAclResultCode.MalformedEvidence` for control/invisible/surrogate action pollution while preserving `UnsupportedAction` for well-formed unknown tokens, and added unit tests. Implementation: f4200612fea96d2338e1b94b3ed57902eeba5460; review follow-up: b8c7ada9181f46a406b95f2ad76092130a667dae.
 
 ### DW-264: `EventStoreClaimTransformEvidence.Allowed` exposes its internal `HashSet<string>` via `IReadOnlySet<string>`
 
@@ -1723,7 +1724,8 @@ archived: 2026-11-30
 origin: migrated from legacy ledger ("Deferred from: code review of story-2.6 (2026-05-19)"), 2026-08-24
 location: n/a
 reason: Bounded-diagnostic-read tests don't assert max count/size or non-touch of provider/repository/file/workspace — current seams don't expose those paths, so the invariant is satisfied by construction; revisit when diagnostic surface grows.
-status: open
+status: done 2026-12-02
+resolution: Tightened handler-level upper bounds in `FolderScopedDiagnosticsQueryHandler`, `TenantScopedDiagnosticsQueryHandler` (`OpsConsoleDiagnosticBounds`: 32 field classifications, 16 KiB payload ceiling), and `ProviderSupportEvidenceQueryHandler` (limit clamp 50/100, misaligned `NextCursor` clearing on truncation, zero-buffer `BoundedByteCountingStream` 64 KiB full-payload check, and source-generated `[LoggerMessage]` warnings), and added `BoundedDiagnosticReadBoundaryTests` + `LayeredFolderAuthorizationServiceTests` + handler bounds tests proving count/size ceilings and zero touches across all 10 provider, repository, file, and workspace DI seams on allowed and denied paths. Implementation: 186fb9af7829d2b296e939a657a96878bcbfa951; review follow-up: b8c7ada9181f46a406b95f2ad76092130a667dae.
 
 ### DW-268: Preflight result `fail` in `_bmad-output/process-notes/predev-preflight-2026-05-19T120131Z.json` (36 dirty paths)
 
@@ -1913,7 +1915,8 @@ location: src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisio
 source_spec: _bmad-output/implementation-artifacts/spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md
 reason: `RepositoryProvisioningContext.IdempotencyAdmission` is optional and defaults to `Fresh`, so a future construction site that forgets to populate it degrades the new gate to "execute as new work" with no test failing. Separately, `ContextMatchesRequested` validates tenant, organization, and binding ref but never checks that `context.IdempotencyAdmission.IntentFingerprint` equals `requested.IdempotencyFingerprint`, so once Story 12.6 supplies real admissions a mismatched one would be honoured. Both become live hazards only when 12.6 wires the durable producer; the optional default is deliberate for now because the folder ledger still owns dedup.
 amended (2026-08-25, code review of story 3.10): the worker is only half the gap. `RepositoryBindingService` (`src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs:190-195`) hard-codes `ProviderIdempotencyDisposition.Fresh` with **no injection seam at all** — not an optional context field that could be populated, but a literal. It is the only production caller that reaches the binding gate today. Consequence: `idempotency_key_expired`, the behaviour that HALTed Story 3.10 twice, is unreachable on every production path, so AC7 is proven by boundary unit tests only. Story 12.6 must add the seam here as well as populate the worker's context.
-status: open
+status: done 2026-12-02
+resolution: Closed the remaining command-side gap alongside the hardened `RepositoryProvisioningProcessManager` by adding `ProviderIdempotencyAdmission? IdempotencyAdmission = null` on `BindRepositoryRequest`, enforcing fail-closed `ValidateIdempotencyAdmission` (including upfront `EquivalentReplay` prior-outcome validation, `IntentFingerprint` match, `Expired -> IdempotencyKeyExpired`, `Conflict -> IdempotencyConflict`) in `RepositoryBindingService.BindAsync` before repository/readiness/provider access, introducing async `IRepositoryBindingIdempotencyAdmissionResolver` in `FolderDomainProcessor` (mapping resolver faults to `IdempotencyUnavailable`), and adding unit/worker/`/process` tests. Implementation: da0192e3f68e34ee6e80b0344c64a327e3295e58; review follow-up: b8c7ada9181f46a406b95f2ad76092130a667dae.
 
 ### DW-296: Idempotency conflict and expiry from the provider map to a repository conflict at the API boundary.
 
@@ -3250,6 +3253,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
   summary: The new Story 5.13/5.14 handoff obligations recorded by 5.12 are not in those stories' acceptance criteria.
   evidence: `_bmad-output/planning-artifacts/epics.md:2258` (Story 5.13) does not name the translation of all 13 Command payloads (`docs/contract/mcpcli-folders-operation-declarations.md` command-payload-translation table), wire-type `effect` derivation (E2), discriminator supply or `auditMetadataKeys` uniqueness. `epics.md:2285` (Story 5.14) does not name the Q13/Q35 reserved-actor derivation or the ReadFileRange `endOffset` window. Neither story cites the decision record. Deferred because the fix edits other planning specs; carry these items into the 5.13/5.14 specs when they are created (both are backlog).
+  status: done 2026-12-02
+  resolution: Updated Stories 5.13 and 5.14 in `_bmad-output/planning-artifacts/epics.md` to cite `docs/contract/mcpcli-folders-operation-declarations.md` and record Given/When/Then acceptance criteria for all 13 command payload translations, schema discriminators, `auditMetadataKeys` uniqueness, `C08`/`C13` wire-type `effect` derivation, `C10` decoded inline byte limit (`<= 262144`), explicit JSON `null` rejection on non-`byteLength` optional properties, `Q13`/`Q35` reserved-actor derivation, and `Q32` `ReadFileRange` `endOffset` window validation without touching NFR1–NFR73. Implementation: 68cb1aca4acfe0e360eade7a88f46c9be3b28bbe; review follow-up: b8c7ada9181f46a406b95f2ad76092130a667dae.
 
 ## Deferred from: code review of spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md (2026-11-11, follow-up build review of b80c5c00)
 
@@ -3316,6 +3321,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-11-25.md`
   summary: The UI E2E host fixtures serve every stylesheet and `_framework/blazor.web.js` as an empty 200, so all E2E tests except `FolderNavigationInteractionTests` run unstyled and without a Blazor circuit.
   evidence: `AspireConsoleHostFixture` and `PopulatedConsoleHostFixture` boot in the `Test` environment, which does not load the static web assets manifest. The host logs `200 0` for each `_content` and `_framework` asset, and `window.Blazor` stays undefined. The axe contrast, responsive, zoom and keyboard-focus checks therefore measure unstyled prerendered markup. `InteractiveConsoleHostFixture` calls `UseStaticWebAssets` for one test. Turning it on for every fixture changes what the 63 other tests measure, so they need re-validation against styled, interactive pages. The same correction is owed to the documents that present this coverage: `docs/operations/accessibility-ci-gates.md`, `docs/operations/e2e-ci-gates.md`, the E2E README, and the NFR65, NFR68 and NFR69 rows of `docs/exit-criteria/nfr-traceability.md`, which are hash-pinned for the PD6 relock. In that host, Chromium also refuses the loopback circuit WebSocket (`ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`), and SignalR falls back to long polling.
+  status: done 2026-12-02
+  resolution: Enabled `UseStaticWebAssets()` across `AspireConsoleHostFixture` and `PopulatedConsoleHostFixture`, awaited `BlazorCircuit.GotoAndWaitForFirstRenderAsync` across the accessibility, responsive, smoke, and state-label suites to eliminate hydration races, bounded test-host shutdown timeout, added `ConsoleStaticWebAssetsRegressionTests` proving non-empty stylesheets, `_framework/blazor.web.js`, and `window.Blazor` across all four concrete host fixtures (67/67 UI E2E tests passing), and updated `docs/operations/accessibility-ci-gates.md`, `docs/operations/e2e-ci-gates.md`, `tests/Hexalith.Folders.UI.E2E.Tests/README.md`, `tests/README.md`, `_bmad-output/project-context.md`, and NFR65/NFR68/NFR69 notes in `docs/exit-criteria/nfr-traceability.md` (preserving PRD hashes). Implementation: 48655cb997dc86ff59915a46e971f1dd566e18af; review follow-ups: b8c7ada9181f46a406b95f2ad76092130a667dae, 678af4b69e9b0bcd0d2b2f3082defff3a812b119.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-11-25.md`
   summary: The console's `App.razor` links `_content/Hexalith.FrontComposer.Shell/Hexalith.FrontComposer.Shell.styles.css`, which does not exist, so FrontComposer Shell scoped styles may never load.
@@ -3543,20 +3550,54 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
   summary: Surface bounded tombstone-window eviction truncation from `ISemanticIndexingBridgeStore.ListFolderAsync` to `FolderIndexingStatusQueryHandler` and prevent phantom tombstone writes on duplicate remove redeliveries beyond the 64-entry retained window.
   evidence: `EventStoreSemanticIndexingBridgeStore.ListFolderAsync` returns `IReadOnlyList<SemanticIndexingBridgeEntry>` without an eviction flag, so `FolderIndexingStatusQueryHandler` computes `truncated = entries.Count > MaxItems` without knowing if older tombstones were evicted past `MaxRetainedTombstoneKeys` (64), and a redelivered remove for a tombstone evicted past 64 falls through to `ApplyFileEventAsync`; fixing requires a public read-model interface extension and bounded duplicate-remove tracking design.
+  status: done 2026-12-02
+  resolution: Added `SemanticIndexingBridgeFolderListing` and backwards-compatible `ISemanticIndexingBridgeReadModel.ListFolderWithMetadataAsync`, persisted `HasEvictedTombstones`, `MaxEvictedTombstoneSequence`, and bounded `TombstonedEntrySequences` (<= 64) on `SemanticIndexingBridgeFolderIndex`, updated `FolderIndexingStatusQueryHandler` to surface eviction truncation via `IsTruncated`, and guarded `ApplyRemoveFileEventAsync` against phantom tombstone writes across evicted, overflowing legacy, and direct-hit remove redeliveries with return-value parity. Implementation: 06318a78567478258ac42537f9af1984330be200; review follow-up: b8c7ada9181f46a406b95f2ad76092130a667dae.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
   summary: Project `ParentFolderId` and `MetadataClass` from `FolderCreated` and `RepositoryBindingRequested` onto `FolderListItem` in `FolderListProjection`.
   evidence: `src/Hexalith.Folders/Projections/FolderList/FolderListProjection.cs:52-78` currently ignores the new optional `ParentFolderId` and `MetadataClass` properties added to `FolderCreated` and `RepositoryBindingRequested` under L3370; exposing them adds new public read-model DTO properties outside L3370's domain-request forwarding scope.
+  status: done 2026-12-02
+  resolution: Added optional `ParentFolderId` and `MetadataClass` `init` properties (`[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`) to `FolderListItem` and projected them in `FolderListProjection` for `FolderCreated` and `RepositoryBindingRequested` (normalizing whitespace-only values so prior valid classifications are preserved), with deterministic replay and JSON compatibility tests. Implementation: f24d10b1170e5b2bd1fc04e1c5ccb312c20b7506; review follow-up: b8c7ada9181f46a406b95f2ad76092130a667dae.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
   summary: Preserve distinct `ReplayConflict`, `InvalidTenant`, `ReservedTenant`, `UnknownTenant`, `DisabledTenant`, `TenantMismatch`, and `TenantAccessDenied` mappings in `FolderDomainProcessor.MapOrganizationResultCode` (`lines 697-721`).
   evidence: Pre-existing in untouched `src/Hexalith.Folders.Server/FolderDomainProcessor.cs:697-721` outside L3521's `MapOrganizationAclResultCode` scope; verify caller/REST error mapping expectations before changing organization provider-binding rejection granularity.
+  status: done 2026-12-02
+  resolution: Updated `FolderDomainProcessor.MapOrganizationResultCode` to preserve distinct `ReplayConflict`, `InvalidTenant`, `ReservedTenant`, `UnknownTenant`, `DisabledTenant`, `TenantMismatch`, and `TenantAccessDenied` mappings, emitted OTel tag `hexalith.folders.organization_provider_binding.unknown_result_code` on unknown fallback codes, and added unit, canonical-error-mapper, OTel, and `/process` integration tests. Implementation: 53fbe61295e3a2ce868c49bfc4856d6bd33a9b1d.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
   summary: Validate opaque boundary fields and guard null `AuthorizationEvidence`/`TargetEvidence` in `GitHubProvider` and `ForgejoProvider` `ValidateBoundary(ProviderCapabilityDiscoveryRequest)` and sanitize `correlationId` in `ProviderCapabilityDiscoveryResult.Failure`.
   evidence: Pre-existing in `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:517-545`, `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:1201-1238`, and `src/Hexalith.Folders/Providers/Abstractions/ProviderCapabilityDiscoveryResult.cs:30-49`, outside L3525's repository create/bind scope.
+  status: done 2026-12-02
+  resolution: Added `ProviderAdapterGuards.IsSafeOpaqueValue` and `IsReservedTenant` validation for `ManagedTenantId`, `OrganizationId`, `ProviderBindingRef`, `CredentialReferenceId`, `ProfileSchemaVersion`, and `CorrelationId` in both `GitHubProvider` and `ForgejoProvider` `ValidateBoundary(ProviderCapabilityDiscoveryRequest)`, guarded null `AuthorizationEvidence`/`TargetEvidence`/`TargetEvidence.Metadata` and `AuthorizationEvidence.Fingerprint` in `GitHubProvider`, sanitized `correlationId` in `ProviderCapabilityDiscoveryResult.Failure` (preserving `"correlation_unavailable"` fallback), and added cross-provider parity and non-leakage tests. Implementation: ae71fc29e95d2d73b02cf71f1ab381c62081fbf8.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-seven-deferred-work-items-2026-12-01-4.md`
   summary: Validate `AuthorizationEvidence.Fingerprint` and `AuthorizationEvidence.CapturedAt` in `GitHubProvider` repository create/bind `ValidateBoundary` and validate non-empty `RepositoryProfileRef` with `ProviderAdapterGuards.IsSafeOpaqueValue` in both `GitHubProvider` and `ForgejoProvider` repository creation `ValidateBoundary`.
   evidence: Pre-existing cross-provider asymmetries in `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:817-833,876-892` and `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:1275-1285,1336-1346,1362-1371`, outside L3525's four-identifier and null-evidence scope.
+  status: done 2026-12-02
+  resolution: Converted `GitHubProvider` repository create/bind `ValidateBoundary` overloads to instance methods using `_timeProvider` (`MaximumAuthorizationAge = 5m`) to validate `AuthorizationEvidence.Fingerprint` and `AuthorizationEvidence.CapturedAt` (`default`, future, and stale), added non-empty `RepositoryProfileRef` `IsSafeOpaqueValue` validation to both `GitHubProvider` and `ForgejoProvider` repository creation `ValidateBoundary`, aligned `GitHubProviderTests`/`FolderRepositoryBindingGateTests` clocks to `FixedTimeProvider`, and added cross-provider parity tests. Implementation: 03ed6c63bacb7612f9380c9094e85b697e8fe4ff.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
+  summary: Validate `AuthorizationEvidence.CapturedAt` in `GitHubProvider.ValidateBoundary(ProviderCapabilityDiscoveryRequest)` and `TargetEvidence.ObservedAt > now` across all three `GitHubProvider.ValidateBoundary` overloads for full Forgejo parity.
+  evidence: Pre-existing cross-provider asymmetry in `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:540-591,873-890,941-958` compared to `ForgejoProvider.ValidateOperationEvidence` (`ForgejoProvider.cs:1375-1411`); requires aligning historical discovery test fixture clocks and confirming `target_evidence_malformed` reason-code coverage across GitHub discovery/create/bind callers.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
+  summary: Implement and register a production EventStore-backed `IRepositoryBindingIdempotencyAdmissionResolver` once EventStore `/process` supplies durable admission evidence (Story 12.6).
+  evidence: `src/Hexalith.Folders.Server/IRepositoryBindingIdempotencyAdmissionResolver.cs` now defines the async seam and `FolderDomainProcessor.ProcessBindRepositoryAsync` fails closed with `IdempotencyUnavailable` on resolver faults, but no production implementation is registered in DI until Story 12.6 exposes durable EventStore admission context to `/process`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
+  summary: Add a matching Unicode control, format, surrogate, and non-ASCII separator character guard to `FolderAccessAction` and `FolderCommandValidator`.
+  evidence: Pre-existing in untouched `src/Hexalith.Folders/Aggregates/Folder/FolderAccessAction.cs:29-32` and `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs:925-928` outside DW-263's `OrganizationAclAction` scope.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
+  summary: Evaluate preserving distinct `DuplicateConflict` (`DuplicateEntry`) and `UnsupportedProviderKind` (`UnsupportedProviderCapability`) mappings in `FolderDomainProcessor.MapOrganizationResultCode`.
+  evidence: Pre-existing mappings in `src/Hexalith.Folders.Server/FolderDomainProcessor.cs:744-752` outside L3551's seven-code scope; verify REST/SDK and OpenAPI error expectations before changing `409 idempotency_conflict` / `400 validation_error` wire behavior for those two codes.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
+  summary: Re-resolve missing legacy tombstone sequences against the fresh index state on optimistic-concurrency retries in `EventStoreSemanticIndexingBridgeStore.UpdateFolderIndexTombstonesAsync`.
+  evidence: `EventStoreSemanticIndexingBridgeStore.cs:719-744` resolves missing legacy sequences once from `knownIndex` before calling synchronous `ReadModelWritePolicy.UpdateAsync`; resolving newly introduced legacy keys on CAS retry requires either an async `ReadModelWritePolicy` update overload in EventStore or a dedicated pre-load retry wrapper.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
+  summary: Surface `FolderListItem.ParentFolderId` and `FolderListItem.MetadataClass` through public folder list query handlers and read contracts when exposed by a governed schema update.
+  evidence: `FolderListItem` (`src/Hexalith.Folders/Projections/FolderList/FolderListItem.cs:33-40`) now projects both fields under L3547, while no runtime folder list query handler currently maps `FolderListItem` to public response DTOs.
 
