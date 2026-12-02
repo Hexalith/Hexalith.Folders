@@ -102,6 +102,32 @@ public sealed class FolderListMetadataProjectionTests
         reversed.MetadataClass.ShouldBe(forward.MetadataClass);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RepositoryBindingRequestedShouldPreservePriorMetadataClassWhenBlankOrWhitespace(string blankMetadataClass)
+    {
+        FolderProjectionEnvelope[] envelopes =
+        [
+            new("tenant-a", 1, Created(parentFolderId: "parent-folder-a", metadataClass: "tenant_sensitive")),
+            new("tenant-a", 2, Requested(metadataClass: blankMetadataClass)),
+        ];
+
+        FolderListItem forward = FolderListProjection.Empty.Apply(envelopes).Get("tenant-a", "folder-a").ShouldNotBeNull();
+        FolderListItem reversed = FolderListProjection.Empty.Apply(envelopes.Reverse()).Get("tenant-a", "folder-a").ShouldNotBeNull();
+
+        forward.ParentFolderId.ShouldBe("parent-folder-a");
+        forward.MetadataClass.ShouldBe("tenant_sensitive");
+        reversed.ParentFolderId.ShouldBe(forward.ParentFolderId);
+        reversed.MetadataClass.ShouldBe(forward.MetadataClass);
+
+        FolderListItem createdWithWhitespace = FolderListProjection.Empty
+            .Apply([new FolderProjectionEnvelope("tenant-a", 1, Created(parentFolderId: "parent-folder-a", metadataClass: blankMetadataClass))])
+            .Get("tenant-a", "folder-a")
+            .ShouldNotBeNull();
+        createdWithWhitespace.MetadataClass.ShouldBeNull();
+    }
+
     [Fact]
     public void SubsequentLifecycleAndBindingEventsShouldPreserveParentFolderIdAndMetadataClassDeterministically()
     {

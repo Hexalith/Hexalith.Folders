@@ -2274,6 +2274,8 @@ So that McpCli callers cannot reach data or effects that REST would deny.
 **When** admission prepares the command for `/process`
 **Then** every Command payload is translated to its target existing domain payload per the `command-payload-translation` table in `docs/contract/mcpcli-folders-operation-declarations.md` rather than forwarded unchanged under the decorated v2 shape, keeping caller idempotency and task context distinct from generated message identity and separating routing/key members
 **And** admission supplies each domain payload's required `requestSchemaVersion` schema discriminator at the domain-accepted value, including root and nested `BranchRefPolicyPayload` discriminators on `C02` and `C07` (E1), derives the reserved `ProviderBindingActorId` on `C05` while rejecting an actor equal to the tenant or any tenant/namespace alias before state access (E5), preserves `payload.FolderId == envelope.AggregateId` on `C06` (E4), resolves required root `RepositoryBindingId` and `CredentialScopeClass` on `C07`, and translates `C10` batch file mutations into `FileMutationPayload` evidence without forwarding the batch unchanged
+**And** on `C10` `MutateFiles`, admission enforces conditional inline file transport and add/change/remove combinations, duplicate path/operation detection, and the cross-field decoded byte limit (`<= 262144` bytes inline inclusive; `262145..1048576` deferred pending McpCli 5.2 staging; `> 1048576` rejected as invalid) per `docs/contract/mcpcli-folders-operation-declarations.md`
+**And** admission rejects explicit JSON `null` on optional nullable CLR properties other than `FileMutationRequest.byteLength`, while preserving omission semantics when optional properties are absent, per `docs/contract/mcpcli-folders-operation-declarations.md`
 **And** on `C03` `CommitWorkspace`, admission enforces `CommitWorkspaceRequest.auditMetadataKeys` uniqueness (`uniqueItems: true`) and rejects duplicate audit metadata keys before execution.
 
 **Given** `C08` `GrantFolderAccess` or `C13` `RevokeFolderAccess` reaching the Gateway, including direct Gateway callers
@@ -2317,6 +2319,10 @@ So that McpCli reads return the same authorized, bounded data as REST.
 **Given** a `Q32` `ReadFileRange` query per `docs/contract/mcpcli-folders-operation-declarations.md` (`read-file-range-window`)
 **When** the Gateway query handler validates the requested byte window
 **Then** it enforces `endOffset >= startOffset` and `endOffset - startOffset <= 262144`, rejecting reversed or oversized windows with the Contract Spine's `400`/`422` outcomes before observation.
+
+**Given** any decorated Query request containing optional nullable CLR properties
+**When** the Gateway query handler validates the raw JSON payload per `docs/contract/mcpcli-folders-operation-declarations.md`
+**Then** it rejects explicit JSON `null` on optional nullable CLR properties wherever the Contract Spine forbids `null`, while preserving omission semantics when optional properties are omitted.
 
 **Given** any result or error leaving the domain service
 **When** it is serialized

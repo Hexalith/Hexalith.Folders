@@ -305,6 +305,60 @@ public sealed class ProviderSupportEvidenceQueryHandlerTests
         JsonSerializer.SerializeToUtf8Bytes(result).Length.ShouldBeLessThanOrEqualTo(2048);
     }
 
+    [Fact]
+    public async Task HandleAsync_ShouldClearMisalignedNextCursorWhenOverproducedItemsAreTruncated()
+    {
+        ProviderSupportEvidenceItem[] manyItems = Enumerable.Range(0, 12)
+            .Select(i => new ProviderSupportEvidenceItem($"profile_{i:D16}", "repository_creation", "supported"))
+            .ToArray();
+        OverproducingProviderSupportEvidenceReadModel readModel = new(manyItems, nextCursor: "cursor_12");
+        ProviderSupportEvidenceQueryHandler handler = Handler(readModel);
+
+        ProviderSupportEvidenceQueryResult result = await handler.HandleAsync(
+            Query(limit: 5),
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(ProviderSupportEvidenceQueryResultCode.Allowed);
+        result.Items.Count.ShouldBe(5);
+        result.Page.Cursor.ShouldBeNull();
+        result.Page.IsTruncated.ShouldBeTrue();
+        result.Page.TruncatedReason.ShouldBe("result_count_limit");
+    }
+
+    [Theory]
+    [InlineData("oversized_cursor")]
+    [InlineData("oversized_freshness")]
+    public async Task HandleAsync_ShouldFailClosedWhenFullEnvelopeMetadataPushesPayloadOverByteCeiling(string caseName)
+    {
+        ProviderSupportEvidenceItem[] smallItems =
+        [
+            new("profile_0000000000000001", "repository_creation", "supported"),
+        ];
+        string? nextCursor = caseName == "oversized_cursor"
+            ? new string('c', ProviderSupportEvidenceQueryHandler.MaxSerializedPayloadBytes)
+            : "cursor_1";
+        ProviderReadinessFreshness? freshness = caseName == "oversized_freshness"
+            ? new ProviderReadinessFreshness(
+                "eventually_consistent",
+                Now,
+                new string('w', ProviderSupportEvidenceQueryHandler.MaxSerializedPayloadBytes),
+                Stale: false)
+            : null;
+        OverproducingProviderSupportEvidenceReadModel readModel = new(smallItems, nextCursor, freshness);
+        ProviderSupportEvidenceQueryHandler handler = Handler(readModel);
+
+        ProviderSupportEvidenceQueryResult result = await handler.HandleAsync(
+            Query(limit: 10),
+            TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable);
+        result.ReasonCode.ShouldBe("response_limit_exceeded");
+        result.Items.ShouldBeEmpty();
+        result.Page.Cursor.ShouldBeNull();
+        result.Freshness.Stale.ShouldBeTrue();
+        JsonSerializer.SerializeToUtf8Bytes(result).Length.ShouldBeLessThanOrEqualTo(2048);
+    }
+
     private static ProviderSupportEvidenceQueryHandler Handler(
         IProviderSupportEvidenceReadModel readModel,
         IFolderTenantAccessProjectionStore? tenantStore = null)

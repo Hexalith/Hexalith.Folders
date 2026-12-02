@@ -4,6 +4,7 @@ using System.Text;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Queries.ProviderReadiness;
 
 namespace Hexalith.Folders.Aggregates.Folder;
@@ -584,8 +585,7 @@ public sealed class RepositoryBindingService(
         {
             ProviderIdempotencyDisposition.Execute => null,
             ProviderIdempotencyDisposition.EquivalentReplay =>
-                admission.PriorOutcomeDisposition is not null
-                && Enum.IsDefined(admission.PriorOutcomeDisposition.Value)
+                IsReplayEvidenceWellFormed(admission)
                     ? null
                     : FolderResultCode.MalformedEvidence,
             ProviderIdempotencyDisposition.Expired => FolderResultCode.IdempotencyKeyExpired,
@@ -593,6 +593,51 @@ public sealed class RepositoryBindingService(
             _ => FolderResultCode.MalformedEvidence,
         };
     }
+
+    private static bool IsReplayEvidenceWellFormed(ProviderIdempotencyAdmission admission)
+    {
+        if (admission.PriorOutcomeDisposition is null
+            || !Enum.IsDefined(admission.PriorOutcomeDisposition.Value)
+            || !ProviderAdapterGuards.IsSafeOperationReference(admission.PriorOperationReference))
+        {
+            return false;
+        }
+
+        return admission.PriorOutcomeDisposition.Value switch
+        {
+            ProviderPriorOutcomeDisposition.Success => ProviderAdapterGuards.IsSafeFingerprint(admission.PriorSafeOutcomeFingerprint)
+                && IsSafeCanonicalRepositoryId(admission.PriorCanonicalRepositoryId)
+                && admission.PriorReconciliationReference is null
+                && admission.PriorFailureCategory == ProviderFailureCategory.None
+                && admission.PriorReasonCode is null
+                && admission.PriorRemediationCode is null
+                && !admission.PriorRetryable
+                && admission.PriorRetryAfter is null,
+            ProviderPriorOutcomeDisposition.Unknown => ProviderAdapterGuards.IsSafeOperationReference(admission.PriorReconciliationReference)
+                && admission.PriorCanonicalRepositoryId is null
+                && (admission.PriorSafeOutcomeFingerprint is null || ProviderAdapterGuards.IsSafeFingerprint(admission.PriorSafeOutcomeFingerprint))
+                && admission.PriorFailureCategory == ProviderFailureCategory.None
+                && (admission.PriorReasonCode is null || ProviderAdapterGuards.IsSafeOpaqueValue(admission.PriorReasonCode))
+                && admission.PriorRemediationCode is null
+                && !admission.PriorRetryable
+                && admission.PriorRetryAfter is null,
+            ProviderPriorOutcomeDisposition.KnownFailure => admission.PriorFailureCategory != ProviderFailureCategory.None
+                && Enum.IsDefined(admission.PriorFailureCategory)
+                && ProviderAdapterGuards.IsSafeFingerprint(admission.PriorSafeOutcomeFingerprint)
+                && admission.PriorCanonicalRepositoryId is null
+                && admission.PriorReconciliationReference is null
+                && ProviderAdapterGuards.IsSafeOpaqueValue(admission.PriorReasonCode)
+                && (admission.PriorRemediationCode is null || ProviderAdapterGuards.IsSafeOpaqueValue(admission.PriorRemediationCode))
+                && (admission.PriorRetryAfter is null
+                    || (admission.PriorRetryAfter.Value >= TimeSpan.Zero
+                        && admission.PriorRetryAfter.Value <= TimeSpan.FromHours(24))),
+            _ => false,
+        };
+    }
+
+    private static bool IsSafeCanonicalRepositoryId(string? canonicalRepositoryId)
+        => canonicalRepositoryId is { Length: > 0 and <= 64 }
+            && canonicalRepositoryId.All(char.IsAsciiDigit);
 
     private static bool HasNoPriorOutcomeFields(ProviderIdempotencyAdmission admission)
         => admission.PriorSafeOutcomeFingerprint is null

@@ -12,30 +12,35 @@ using Shouldly;
 using Xunit;
 
 /// <summary>
-/// Regression suite proving that every UI E2E host fixture (<see cref="AspireConsoleHostFixture"/> and the
-/// <see cref="PopulatedConsoleHostFixture"/> implementations) loads the static web assets manifest in the
-/// <c>Test</c> environment, serves non-empty CSS stylesheets and <c>_framework/blazor.web.js</c> (HTTP 200 with
-/// non-zero byte length), and initializes <c>window.Blazor</c> on the rendered console pages.
+/// Regression suite proving that every UI E2E host fixture (<see cref="AspireConsoleHostFixture"/>,
+/// <see cref="InteractiveConsoleHostFixture"/>, and the <see cref="PopulatedConsoleHostFixture"/>
+/// implementations) loads the static web assets manifest in the <c>Test</c> environment, serves non-empty
+/// CSS stylesheets and <c>_framework/blazor.web.js</c> (HTTP 200 with non-zero byte length), and initializes
+/// <c>window.Blazor</c> on the rendered console pages.
 /// </summary>
 [Collection(PlaywrightCollection.Name)]
 public sealed class ConsoleStaticWebAssetsRegressionTests
     : IClassFixture<AspireConsoleHostFixture>,
+      IClassFixture<InteractiveConsoleHostFixture>,
       IClassFixture<AccessibilityConsoleHostFixture>,
       IClassFixture<DenseIdentifierConsoleHostFixture>
 {
     private readonly PlaywrightFixture _playwright;
     private readonly AspireConsoleHostFixture _smokeHost;
+    private readonly InteractiveConsoleHostFixture _interactiveHost;
     private readonly AccessibilityConsoleHostFixture _accessibilityHost;
     private readonly DenseIdentifierConsoleHostFixture _denseHost;
 
     public ConsoleStaticWebAssetsRegressionTests(
         PlaywrightFixture playwright,
         AspireConsoleHostFixture smokeHost,
+        InteractiveConsoleHostFixture interactiveHost,
         AccessibilityConsoleHostFixture accessibilityHost,
         DenseIdentifierConsoleHostFixture denseHost)
     {
         _playwright = playwright;
         _smokeHost = smokeHost;
+        _interactiveHost = interactiveHost;
         _accessibilityHost = accessibilityHost;
         _denseHost = denseHost;
     }
@@ -48,6 +53,16 @@ public sealed class ConsoleStaticWebAssetsRegressionTests
             ConsoleRoutes.Folders,
             "console-page-folders-root",
             nameof(AspireConsoleHostFixture));
+    }
+
+    [Fact]
+    public async Task InteractiveConsoleHostFixture_ServesNonEmptyStylesheetsAndBlazorScript_AndInitializesBlazorCircuit()
+    {
+        await AssertHostServesStylesAndBlazorAsync(
+            _interactiveHost.BaseAddress,
+            ConsoleRoutes.Folders,
+            "console-page-folders-root",
+            nameof(InteractiveConsoleHostFixture));
     }
 
     [Fact]
@@ -93,9 +108,8 @@ public sealed class ConsoleStaticWebAssetsRegressionTests
         string visibleTestId,
         string fixtureName)
     {
-
-        ConcurrentBag<Task<(string Path, int Status, int ByteLength)>> assetReads = [];
-        page.Response += (_, response) =>
+        ConcurrentBag<Task<(string Path, int Status, int ByteLength)?>> assetReads = [];
+        void OnResponse(object? sender, IResponse response)
         {
             Uri requestUri = new(response.Url);
             string path = requestUri.AbsolutePath;
@@ -104,22 +118,36 @@ public sealed class ConsoleStaticWebAssetsRegressionTests
             {
                 assetReads.Add(ReadAssetAsync(path, response));
             }
-        };
+        }
 
-        Uri target = new(baseAddress, route);
-        IResponse? documentResponse = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
-            page,
-            target.ToString(),
-            TestContext.Current.CancellationToken).ConfigureAwait(false);
+        (string Path, int Status, int ByteLength)[] assets = [];
+        page.Response += OnResponse;
+        try
+        {
+            Uri target = new(baseAddress, route);
+            IResponse? documentResponse = await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+                page,
+                target.ToString(),
+                TestContext.Current.CancellationToken).ConfigureAwait(false);
 
-        documentResponse.ShouldNotBeNull($"{fixtureName} must return a document response for '{route}'.");
-        documentResponse.Status.ShouldBeInRange(200, 399);
+            documentResponse.ShouldNotBeNull($"{fixtureName} must return a document response for '{route}'.");
+            documentResponse.Status.ShouldBeInRange(200, 399);
 
-        await page.Locator($"[data-testid=\"{visibleTestId}\"]")
-            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible })
-            .ConfigureAwait(false);
+            await page.Locator($"[data-testid=\"{visibleTestId}\"]")
+                .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible })
+                .ConfigureAwait(false);
 
-        (string Path, int Status, int ByteLength)[] assets = await Task.WhenAll(assetReads).ConfigureAwait(false);
+            await page.WaitForLoadStateAsync(LoadState.Load).ConfigureAwait(false);
+        }
+        finally
+        {
+            page.Response -= OnResponse;
+            (string Path, int Status, int ByteLength)?[] completed = await Task.WhenAll(assetReads).ConfigureAwait(false);
+            assets = completed
+                .Where(static item => item.HasValue)
+                .Select(static item => item!.Value)
+                .ToArray();
+        }
 
         assets.ShouldNotBeEmpty($"{fixtureName} must serve CSS and JS static web assets on '{route}'.");
 
@@ -171,9 +199,16 @@ public sealed class ConsoleStaticWebAssetsRegressionTests
             $"{fixtureName} must apply non-empty FrontComposer Shell and Fluent UI V5 stylesheets on '{route}'.");
     }
 
-    private static async Task<(string Path, int Status, int ByteLength)> ReadAssetAsync(string path, IResponse response)
+    private static async Task<(string Path, int Status, int ByteLength)?> ReadAssetAsync(string path, IResponse response)
     {
-        byte[] body = await response.BodyAsync().ConfigureAwait(false);
-        return (path, response.Status, body.Length);
+        try
+        {
+            byte[] body = await response.BodyAsync().ConfigureAwait(false);
+            return (path, response.Status, body.Length);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or PlaywrightException)
+        {
+            return null;
+        }
     }
 }

@@ -354,6 +354,7 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         List<SemanticIndexingBridgeEntry> duplicateTombstoneMatches = [];
         List<SemanticIndexingBridgeEntry> newerTombstoneMatches = [];
 
+        bool suppressPhantomWrite = false;
         if (index.Value is not null)
         {
             foreach (string key in index.Value.GetActiveKeys())
@@ -439,6 +440,44 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 }
             }
 
+            // If this is a legacy index whose TombstonedEntryKeys exceed MaxRetainedTombstoneKeys (with omitted
+            // HasEvictedTombstones/MaxEvictedTombstoneSequence), also inspect the older overflowing tombstone
+            // keys so replaying an evicted remove reuses or suppresses the evicted tombstone instead of writing
+            // a phantom row and churning TombstonedEntryKeys.
+            long? maxOverflowingSequence = null;
+            if (updated.Count == 0
+                && duplicateTombstoneMatches.Count == 0
+                && newerTombstoneMatches.Count == 0
+                && index.Value.HasOverflowingTombstoneKeys(MaxRetainedTombstoneKeys))
+            {
+                foreach (string key in index.Value.GetOverflowingTombstoneKeys(MaxRetainedTombstoneKeys))
+                {
+                    ReadModelEntry<SemanticIndexingBridgeEntry> current = await _store
+                        .GetAsync<SemanticIndexingBridgeEntry>(StateStoreName, key, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (current.Value is null
+                        || !MatchesFolderIndexEntry(current.Value.Identity, key, removeIdentity.ManagedTenantId, removeIdentity.FolderId))
+                    {
+                        continue;
+                    }
+
+                    maxOverflowingSequence = maxOverflowingSequence is long existingOverflowMax
+                        ? Math.Max(existingOverflowMax, current.Value.Freshness.Watermark)
+                        : current.Value.Freshness.Watermark;
+
+                    if (IsSamePath(current.Value.Identity, removeIdentity))
+                    {
+                        ClassifyTombstonedRemoveMatch(
+                            current.Value,
+                            envelope,
+                            accepted,
+                            key,
+                            duplicateTombstoneMatches,
+                            newerTombstoneMatches);
+                    }
+                }
+            }
+
             if (updated.Count == 0)
             {
                 if (duplicateTombstoneMatches.Count > 0)
@@ -449,11 +488,14 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 {
                     updated.AddRange(newerTombstoneMatches);
                 }
+                else if (maxOverflowingSequence is long maxOverflow && envelope.Sequence <= maxOverflow)
+                {
+                    suppressPhantomWrite = true;
+                }
             }
         }
 
-        bool suppressPhantomWrite = false;
-        if (updated.Count == 0)
+        if (updated.Count == 0 && !suppressPhantomWrite)
         {
             // Check whether a persisted tombstone already exists at removeIdentity.ReadModelKey (for example,
             // a never-indexed remove evicted past MaxRetainedTombstoneKeys).
@@ -471,8 +513,14 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                     removeIdentity.ReadModelKey,
                     duplicateTombstoneMatches,
                     newerTombstoneMatches);
-                if (duplicateTombstoneMatches.Count > 0 || newerTombstoneMatches.Count > 0)
+                if (duplicateTombstoneMatches.Count > 0)
                 {
+                    updated.AddRange(duplicateTombstoneMatches);
+                    suppressPhantomWrite = true;
+                }
+                else if (newerTombstoneMatches.Count > 0)
+                {
+                    updated.AddRange(newerTombstoneMatches);
                     suppressPhantomWrite = true;
                 }
             }
@@ -887,10 +935,13 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
         }
 
         public bool HasOverflowingTombstoneKeys(int maxRetained)
+            => GetOverflowingTombstoneKeys(maxRetained).Count > 0;
+
+        public IReadOnlyList<string> GetOverflowingTombstoneKeys(int maxRetained)
         {
             if (TombstonedEntryKeys.Count == 0)
             {
-                return false;
+                return [];
             }
 
             HashSet<string> alwaysEnumerated = new(StringComparer.Ordinal);
@@ -913,15 +964,21 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             List<string> distinct = DeduplicateLatestOccurrenceOrder(TombstonedEntryKeys);
             int retainedCount = Math.Max(0, maxRetained);
             int overflowCount = Math.Max(0, distinct.Count - retainedCount);
+            if (overflowCount == 0)
+            {
+                return [];
+            }
+
+            List<string> overflowing = new(overflowCount);
             for (int i = 0; i < overflowCount; i++)
             {
                 if (!alwaysEnumerated.Contains(distinct[i]))
                 {
-                    return true;
+                    overflowing.Add(distinct[i]);
                 }
             }
 
-            return false;
+            return overflowing;
         }
 
         public IReadOnlyList<string> GetPendingAndRetainedTombstoneKeys(int maxRetainedTombstoneKeys)

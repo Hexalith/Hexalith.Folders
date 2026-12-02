@@ -77,7 +77,7 @@ public sealed record FolderListProjection
                         envelope.Sequence)
                     {
                         ParentFolderId = created.ParentFolderId,
-                        MetadataClass = created.MetadataClass,
+                        MetadataClass = string.IsNullOrWhiteSpace(created.MetadataClass) ? null : created.MetadataClass,
                     };
                     break;
 
@@ -110,7 +110,9 @@ public sealed record FolderListProjection
                     FolderListItem currentForBinding = RequireCurrent(folders, key, envelope);
                     folders[key] = currentForBinding with
                     {
-                        MetadataClass = requested.MetadataClass ?? currentForBinding.MetadataClass,
+                        MetadataClass = !string.IsNullOrWhiteSpace(requested.MetadataClass)
+                            ? requested.MetadataClass
+                            : currentForBinding.MetadataClass,
                         RepositoryBindingState = FolderRepositoryBindingState.BindingRequested,
                         RepositoryBindingId = requested.RepositoryBindingId,
                         ProviderBindingRef = requested.ProviderBindingRef,

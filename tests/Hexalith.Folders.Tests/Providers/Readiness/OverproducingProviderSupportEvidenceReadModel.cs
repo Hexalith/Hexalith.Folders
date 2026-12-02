@@ -8,7 +8,8 @@ namespace Hexalith.Folders.Tests.Providers.Readiness;
 /// </summary>
 internal sealed class OverproducingProviderSupportEvidenceReadModel(
     IReadOnlyList<ProviderSupportEvidenceItem> items,
-    string? nextCursor = null) : IProviderSupportEvidenceReadModel
+    string? nextCursor = null,
+    ProviderReadinessFreshness? freshness = null) : IProviderSupportEvidenceReadModel
 {
     /// <summary>Gets the most recent limit passed by the query handler.</summary>
     internal int? ObservedLimit { get; private set; }
@@ -21,6 +22,6 @@ internal sealed class OverproducingProviderSupportEvidenceReadModel(
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
         ObservedLimit = request.Limit;
-        return Task.FromResult(ProviderSupportEvidenceReadModelResult.Available(items, request.EmptyFreshness(), nextCursor));
+        return Task.FromResult(ProviderSupportEvidenceReadModelResult.Available(items, freshness ?? request.EmptyFreshness(), nextCursor));
     }
 }

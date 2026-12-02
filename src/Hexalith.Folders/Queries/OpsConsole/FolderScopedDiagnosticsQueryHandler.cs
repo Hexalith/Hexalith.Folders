@@ -114,7 +114,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogReadModelFailure(ex, ex.GetType().FullName);
+            LogReadModelFailure(_logger, ex, ex.GetType().FullName);
             return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -127,7 +127,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
 
         if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, view.FieldClassifications))
         {
-            LogBoundsExceeded(typeof(ProviderStatusDiagnosticsView).Name);
+            LogBoundsExceeded(_logger, typeof(ProviderStatusDiagnosticsView).Name);
             return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -170,7 +170,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogReadModelFailure(ex, ex.GetType().FullName);
+            LogReadModelFailure(_logger, ex, ex.GetType().FullName);
             return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -181,7 +181,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
 
         if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, fieldClassifications(view)))
         {
-            LogBoundsExceeded(typeof(TView).Name);
+            LogBoundsExceeded(_logger, typeof(TView).Name);
             return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -204,16 +204,15 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
                 request.ClientControlledPrincipalValues),
             cancellationToken);
 
-    private void LogReadModelFailure(Exception ex, string? exceptionType)
-        => _logger.LogWarning(
-            ex,
-            "Ops-console diagnostics read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}",
-            exceptionType);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Ops-console diagnostics read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}")]
+    private static partial void LogReadModelFailure(ILogger logger, Exception exception, string? exceptionType);
 
-    private void LogBoundsExceeded(string viewType)
-        => _logger.LogWarning(
-            "Ops-console diagnostics view {ViewType} exceeded metadata-only count or size bounds; returning ReadModelUnavailable.",
-            viewType);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Ops-console diagnostics view {ViewType} exceeded metadata-only count or size bounds; returning ReadModelUnavailable.")]
+    private static partial void LogBoundsExceeded(ILogger logger, string viewType);
 
     private static bool MatchesWorkspace(
         string viewTenantId,

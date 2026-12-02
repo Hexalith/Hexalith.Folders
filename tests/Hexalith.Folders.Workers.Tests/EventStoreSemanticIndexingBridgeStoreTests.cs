@@ -1078,11 +1078,14 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
         readModelStore.Keys.ToArray().ShouldBe(keysBefore);
         ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys").ShouldBe(tombstonesBefore);
 
-        // Redeliver Case B (evicted never-indexed remove): must not overwrite the row or re-insert into TombstonedEntryKeys.
+        // Redeliver Case B (evicted never-indexed remove): returns the matched tombstone entry without
+        // overwriting the row or re-inserting into TombstonedEntryKeys (return-value parity with retained window).
         IReadOnlyList<SemanticIndexingBridgeEntry> redeliveredNeverIndexed = await bridgeStore
             .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", evictedNeverIndexedRemoveSeq, removeNeverIndexed)], cancellationToken)
             .ConfigureAwait(true);
-        redeliveredNeverIndexed.ShouldBeEmpty();
+        SemanticIndexingBridgeEntry matchedNeverIndexed = redeliveredNeverIndexed.ShouldHaveSingleItem();
+        matchedNeverIndexed.Identity.ReadModelKey.ShouldBe(removeNeverIndexedId.ReadModelKey);
+        matchedNeverIndexed.Status.ShouldBe(SemanticIndexingBridgeStatus.Tombstoned);
         readModelStore.Keys.ToArray().ShouldBe(keysBefore);
         ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys").ShouldBe(tombstonesBefore);
         ReadModelEntry<SemanticIndexingBridgeEntry> neverIndexedAfter = await readModelStore
@@ -1239,6 +1242,31 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
             .ConfigureAwait(true);
         overflowing.HasEvictedTombstones.ShouldBeTrue();
         overflowing.Entries.Count.ShouldBe(EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys);
+
+        // Replaying an evicted remove against overflowingLegacyJson (omitted hasEvictedTombstones/maxEvictedTombstoneSequence)
+        // must match the overflowing tombstone instead of writing a phantom row or churning TombstonedEntryKeys.
+        string[] keysBeforeOverflowReplay = readModelStore.Keys.ToArray();
+        string[] tombstonesBeforeOverflowReplay = ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys");
+        WorkspaceFileMutationAccepted duplicateFirstLegacyRemove = firstLegacyRemove with { IdempotencyFingerprint = "fp-le-000" };
+        SemanticIndexingBridgeEntry overflowMatched = (await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 10, duplicateFirstLegacyRemove)], cancellationToken)
+            .ConfigureAwait(true)).ShouldHaveSingleItem();
+        overflowMatched.Identity.ReadModelKey.ShouldBe(legacyKeys[0]);
+        overflowMatched.Status.ShouldBe(SemanticIndexingBridgeStatus.Tombstoned);
+        readModelStore.Keys.ToArray().ShouldBe(keysBeforeOverflowReplay);
+        readModelStore.Keys.ShouldNotContain($"{StoreName}:{SemanticIndexingFileVersionIdentity.From(duplicateFirstLegacyRemove).ReadModelKey}");
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys")
+            .ShouldBe(tombstonesBeforeOverflowReplay);
+
+        // An earlier-sequence remove for an already-evicted path below the overflowing watermark also suppresses phantom writes.
+        WorkspaceFileMutationAccepted olderEvictedRemove = MutationForPath("legacy-evicted-earlier", "op-le-earlier", contentHashReference: null, fileOperationKind: "remove");
+        IReadOnlyList<SemanticIndexingBridgeEntry> olderSuppressed = await bridgeStore
+            .ApplyFolderEventsAsync([new FolderProjectionEnvelope("tenant-a", 9, olderEvictedRemove)], cancellationToken)
+            .ConfigureAwait(true);
+        olderSuppressed.ShouldBeEmpty();
+        readModelStore.Keys.ToArray().ShouldBe(keysBeforeOverflowReplay);
+        ReadStringArray(readModelStore.ReadRawJson(StoreName, FolderIndexKey), "tombstonedEntryKeys")
+            .ShouldBe(tombstonesBeforeOverflowReplay);
     }
 
     private static string[] ReadStringArray(JsonElement root, string propertyName)

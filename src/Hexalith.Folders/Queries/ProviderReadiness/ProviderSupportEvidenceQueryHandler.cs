@@ -92,10 +92,7 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(
-                ex,
-                "Provider support evidence read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}",
-                ex.GetType().FullName);
+            LogReadModelFailure(_logger, ex, ex.GetType().FullName);
             return SafeResult(
                 ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable,
                 "read_model_unavailable",
@@ -111,34 +108,48 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
             IReadOnlyList<ProviderSupportEvidenceItem> boundedItems = countTruncated
                 ? rawItems.Take(effectiveLimit).ToArray()
                 : rawItems;
-
-            if (JsonSerializer.SerializeToUtf8Bytes(boundedItems, SizingJsonOptions).Length > MaxSerializedPayloadBytes)
-            {
-                _logger.LogWarning(
-                    "Provider support evidence read-model payload exceeded {MaxBytes} bytes; returning ReadModelUnavailable.",
-                    MaxSerializedPayloadBytes);
-                return SafeResult(
-                    ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable,
-                    "response_limit_exceeded",
-                    readModelResult.Freshness,
-                    emptyPage,
-                    correlationId);
-            }
-
-            bool isTruncated = readModelResult.NextCursor is not null || countTruncated;
+            string? nextCursor = countTruncated ? null : readModelResult.NextCursor;
+            bool isTruncated = nextCursor is not null || countTruncated;
             ProviderSupportEvidencePage page = new(
-                readModelResult.NextCursor,
+                nextCursor,
                 effectiveLimit,
                 isTruncated,
                 isTruncated ? "result_count_limit" : null);
-
-            return new(
+            ProviderSupportEvidenceQueryResult candidateResult = new(
                 ProviderSupportEvidenceQueryResultCode.Allowed,
                 boundedItems,
                 page,
                 readModelResult.Freshness,
                 correlationId,
                 "success");
+
+            using BoundedByteCountingStream countingStream = new(MaxSerializedPayloadBytes);
+            try
+            {
+                JsonSerializer.Serialize(countingStream, candidateResult, SizingJsonOptions);
+            }
+            catch (InvalidOperationException) when (countingStream.LimitExceeded)
+            {
+                LogPayloadLimitExceeded(_logger, MaxSerializedPayloadBytes);
+                return SafeResult(
+                    ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable,
+                    "response_limit_exceeded",
+                    deniedFreshness,
+                    emptyPage,
+                    correlationId);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                LogReadModelFailure(_logger, ex, ex.GetType().FullName);
+                return SafeResult(
+                    ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable,
+                    "read_model_unavailable",
+                    deniedFreshness,
+                    emptyPage,
+                    correlationId);
+            }
+
+            return candidateResult;
         }
 
         return readModelResult.Status switch
@@ -224,4 +235,14 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
 
     [GeneratedRegex("\\A[A-Za-z0-9][A-Za-z0-9_-]{0,255}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex CanonicalIdentifierPattern();
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Provider support evidence read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}")]
+    private static partial void LogReadModelFailure(ILogger logger, Exception exception, string? exceptionType);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Provider support evidence read-model payload exceeded {MaxBytes} bytes; returning ReadModelUnavailable.")]
+    private static partial void LogPayloadLimitExceeded(ILogger logger, int maxBytes);
 }

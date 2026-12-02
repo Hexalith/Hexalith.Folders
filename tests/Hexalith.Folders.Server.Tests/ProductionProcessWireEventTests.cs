@@ -864,6 +864,7 @@ public sealed class ProductionProcessWireEventTests
     [InlineData("conflict", nameof(FolderResultCode.IdempotencyConflict))]
     [InlineData("mismatched_fingerprint", nameof(FolderResultCode.MalformedEvidence))]
     [InlineData("null_admission", nameof(FolderResultCode.MalformedEvidence))]
+    [InlineData("resolver_throws", nameof(FolderResultCode.IdempotencyUnavailable))]
     public async Task ProcessBindRepositoryEnforcesExplicitIdempotencyAdmissionAndRejectsBeforeProvider(
         string scenario,
         string expectedRejectionCode)
@@ -899,12 +900,17 @@ public sealed class ProductionProcessWireEventTests
             RevocationFreshnessEstablished: true, TaskScope: null));
 
         RecordingProviderCapabilityResolver providerResolver = new(FakeGitProvider.GitHubLike());
-        DelegateBindRepositoryAdmissionResolver admissionResolver = new((_, fingerprint) => scenario switch
+        DelegateBindRepositoryAdmissionResolver admissionResolver = new((_, _, fingerprint, _) => scenario switch
         {
-            "expired" => new ProviderIdempotencyAdmission(ProviderIdempotencyDisposition.Expired, fingerprint),
-            "conflict" => new ProviderIdempotencyAdmission(ProviderIdempotencyDisposition.Conflict, fingerprint),
-            "mismatched_fingerprint" => new ProviderIdempotencyAdmission(ProviderIdempotencyDisposition.Execute, "mismatched-fingerprint"),
-            _ => null,
+            "expired" => ValueTask.FromResult<ProviderIdempotencyAdmission?>(
+                new ProviderIdempotencyAdmission(ProviderIdempotencyDisposition.Expired, fingerprint)),
+            "conflict" => ValueTask.FromResult<ProviderIdempotencyAdmission?>(
+                new ProviderIdempotencyAdmission(ProviderIdempotencyDisposition.Conflict, fingerprint)),
+            "mismatched_fingerprint" => ValueTask.FromResult<ProviderIdempotencyAdmission?>(
+                new ProviderIdempotencyAdmission(ProviderIdempotencyDisposition.Execute, "mismatched-fingerprint")),
+            "resolver_throws" => ValueTask.FromException<ProviderIdempotencyAdmission?>(
+                new InvalidOperationException("durable admission store unavailable")),
+            _ => ValueTask.FromResult<ProviderIdempotencyAdmission?>(null),
         });
 
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
@@ -1123,7 +1129,7 @@ public sealed class ProductionProcessWireEventTests
             RevocationFreshnessEstablished: true, TaskScope: null));
 
         ProviderIdempotencyAdmission? resolvedAdmission = null;
-        DelegateBindRepositoryAdmissionResolver admissionResolver = new((_, fingerprint) =>
+        DelegateBindRepositoryAdmissionResolver admissionResolver = new((_, _, fingerprint, _) =>
         {
             resolvedAdmission = new ProviderIdempotencyAdmission(
                 ProviderIdempotencyDisposition.EquivalentReplay,
@@ -1132,7 +1138,7 @@ public sealed class ProductionProcessWireEventTests
                 PriorOperationReference: priorOperationRef,
                 PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
                 PriorCanonicalRepositoryId: "101");
-            return resolvedAdmission;
+            return ValueTask.FromResult<ProviderIdempotencyAdmission?>(resolvedAdmission);
         });
         RecordingProviderCapabilityResolver providerResolver = new(new OutcomeModeBindingGitProvider(equivalentExisting: true));
 
@@ -1207,14 +1213,19 @@ public sealed class ProductionProcessWireEventTests
     }
 
     private sealed class DelegateBindRepositoryAdmissionResolver(
-        Func<BindRepository, string, ProviderIdempotencyAdmission?> resolve) : IRepositoryBindingIdempotencyAdmissionResolver
+        Func<CommandEnvelope, BindRepository, string, CancellationToken, ValueTask<ProviderIdempotencyAdmission?>> resolveAsync)
+        : IRepositoryBindingIdempotencyAdmissionResolver
     {
         public int Calls { get; private set; }
 
-        public ProviderIdempotencyAdmission? Resolve(BindRepository command, string canonicalIntentFingerprint)
+        public ValueTask<ProviderIdempotencyAdmission?> ResolveAsync(
+            CommandEnvelope command,
+            BindRepository domainCommand,
+            string intentFingerprint,
+            CancellationToken cancellationToken = default)
         {
             Calls++;
-            return resolve(command, canonicalIntentFingerprint);
+            return resolveAsync(command, domainCommand, intentFingerprint, cancellationToken);
         }
     }
 

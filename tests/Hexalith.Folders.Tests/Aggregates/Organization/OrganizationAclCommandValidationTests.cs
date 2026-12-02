@@ -63,6 +63,9 @@ public sealed class OrganizationAclCommandValidationTests
     [InlineData("create_folder\r\n")]
     [InlineData("create_folder\t")]
     [InlineData("create_folder\u007F")]
+    [InlineData("create_folder\u2028")]
+    [InlineData("create_folder\u2029")]
+    [InlineData("create_folder\u00A0")]
     public void GrantShouldRejectActionsWithControlOrInvisibleFormatCharactersAsMalformedEvidence(string action)
     {
         GrantOrganizationAclPrincipal command = AclCommandFactory.Grant(action: action);
@@ -77,6 +80,39 @@ public sealed class OrganizationAclCommandValidationTests
         result.Action.ShouldBeNull();
         result.FailingOperation.ShouldBeNull();
         result.FailingOperationIndex.ShouldBe(0);
+    }
+
+    /// <summary>
+    /// Verifies actions carrying unpaired UTF-16 surrogates surface as
+    /// <see cref="OrganizationAclResultCode.MalformedEvidence"/> and are redacted from the rejection payload.
+    /// </summary>
+    [Fact]
+    public void GrantShouldRejectActionsWithUnpairedSurrogatesAsMalformedEvidence()
+    {
+        string[] actions =
+        [
+            "\uD800",
+            "\uDC00",
+            "create_folder\uD800",
+            "create_folder\uDC00",
+        ];
+
+        foreach (string action in actions)
+        {
+            action.Any(char.IsSurrogate).ShouldBeTrue();
+            GrantOrganizationAclPrincipal command = AclCommandFactory.Grant(action: action);
+
+            OrganizationAclCommandValidationResult validation = OrganizationAclCommandValidator.Validate(command);
+            OrganizationAclResult result = OrganizationAggregate.Handle(OrganizationState.Empty, command);
+
+            validation.Code.ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+            validation.IsAccepted.ShouldBeFalse();
+            result.Code.ShouldBe(OrganizationAclResultCode.MalformedEvidence);
+            result.Events.ShouldBeEmpty();
+            result.Action.ShouldBeNull();
+            result.FailingOperation.ShouldBeNull();
+            result.FailingOperationIndex.ShouldBe(0);
+        }
     }
 
     [Theory]

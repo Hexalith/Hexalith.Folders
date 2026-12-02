@@ -63,7 +63,7 @@ public sealed partial class TenantScopedDiagnosticsQueryHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogReadModelFailure(ex, ex.GetType().FullName);
+            LogReadModelFailure(_logger, ex, ex.GetType().FullName);
             return new OpsConsoleDiagnosticReadResult<ReadinessDiagnosticsView>(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -74,7 +74,7 @@ public sealed partial class TenantScopedDiagnosticsQueryHandler(
 
         if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, view.FieldClassifications))
         {
-            LogBoundsExceeded(typeof(ReadinessDiagnosticsView).Name);
+            LogBoundsExceeded(_logger, typeof(ReadinessDiagnosticsView).Name);
             return new OpsConsoleDiagnosticReadResult<ReadinessDiagnosticsView>(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -118,7 +118,7 @@ public sealed partial class TenantScopedDiagnosticsQueryHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogReadModelFailure(ex, ex.GetType().FullName);
+            LogReadModelFailure(_logger, ex, ex.GetType().FullName);
             return new OpsConsoleDiagnosticReadResult<ProjectionFreshnessDiagnosticsView>(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -129,7 +129,7 @@ public sealed partial class TenantScopedDiagnosticsQueryHandler(
 
         if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, view.FieldClassifications))
         {
-            LogBoundsExceeded(typeof(ProjectionFreshnessDiagnosticsView).Name);
+            LogBoundsExceeded(_logger, typeof(ProjectionFreshnessDiagnosticsView).Name);
             return new OpsConsoleDiagnosticReadResult<ProjectionFreshnessDiagnosticsView>(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -183,16 +183,15 @@ public sealed partial class TenantScopedDiagnosticsQueryHandler(
         return (DiagnosticAuthorization.Allow(managedTenantId), safeCorrelationId);
     }
 
-    private void LogReadModelFailure(Exception ex, string? exceptionType)
-        => _logger.LogWarning(
-            ex,
-            "Ops-console diagnostics read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}",
-            exceptionType);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Ops-console diagnostics read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}")]
+    private static partial void LogReadModelFailure(ILogger logger, Exception exception, string? exceptionType);
 
-    private void LogBoundsExceeded(string viewType)
-        => _logger.LogWarning(
-            "Ops-console diagnostics view {ViewType} exceeded metadata-only count or size bounds; returning ReadModelUnavailable.",
-            viewType);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Ops-console diagnostics view {ViewType} exceeded metadata-only count or size bounds; returning ReadModelUnavailable.")]
+    private static partial void LogBoundsExceeded(ILogger logger, string viewType);
 
     private static bool IsClaimTransformEvidenceValid(
         EventStoreClaimTransformEvidence evidence,

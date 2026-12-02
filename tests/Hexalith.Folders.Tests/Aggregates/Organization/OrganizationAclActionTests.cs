@@ -68,11 +68,39 @@ public sealed class OrganizationAclActionTests
     [InlineData("create_folder\t")]
     [InlineData("create_folder\u007F")]
     [InlineData("create_folder\U000E0001")]
+    [InlineData("create_folder\u2028")]
+    [InlineData("create_folder\u2029")]
+    [InlineData("create_folder\u00A0")]
+    [InlineData("create_folder\u202F")]
+    [InlineData("create_folder\u3000")]
     public void ActionsWithControlOrInvisibleFormatCharactersShouldBeRejectedByGuards(string action)
     {
         OrganizationAclAction.ContainsDisallowedControlOrFormatCharacters(action).ShouldBeTrue();
         OrganizationAclAction.HasValidSyntax(action).ShouldBeFalse();
         OrganizationAclAction.IsSupported(action).ShouldBeFalse();
+    }
+
+    /// <summary>Verifies unpaired UTF-16 high and low surrogates are rejected as disallowed characters.</summary>
+    [Fact]
+    public void ActionsWithUnpairedSurrogatesShouldBeRejectedByGuards()
+    {
+        // Construct unpaired surrogates in IL (UTF-16) rather than [InlineData] attribute metadata (UTF-8).
+        string[] actions =
+        [
+            "\uD800",
+            "\uDC00",
+            "create_folder\uD800",
+            "create_folder\uDC00",
+            "\uDC00\uD800",
+        ];
+
+        foreach (string action in actions)
+        {
+            action.Any(char.IsSurrogate).ShouldBeTrue();
+            OrganizationAclAction.ContainsDisallowedControlOrFormatCharacters(action).ShouldBeTrue();
+            OrganizationAclAction.HasValidSyntax(action).ShouldBeFalse();
+            OrganizationAclAction.IsSupported(action).ShouldBeFalse();
+        }
     }
 
     /// <summary>Verifies printable non-canonical, empty, whitespace, and null inputs fail syntax without triggering control/format flags.</summary>

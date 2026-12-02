@@ -199,7 +199,7 @@ public sealed partial class FolderDomainProcessor(
 
         if (string.Equals(command.CommandType, FoldersServerModule.BindRepositoryCommandType, StringComparison.Ordinal))
         {
-            return await ProcessBindRepositoryAsync(command).ConfigureAwait(false);
+            return await ProcessBindRepositoryAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.ConfigureBranchRefPolicyCommandType, StringComparison.Ordinal))
@@ -998,7 +998,9 @@ public sealed partial class FolderDomainProcessor(
         return ToDomainResult(envelope, result);
     }
 
-    private async Task<DomainResult> ProcessBindRepositoryAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessBindRepositoryAsync(
+        CommandEnvelope envelope,
+        CancellationToken cancellationToken)
     {
         BindRepositoryPayload? payload;
         if (GatewayCommandPayloadTranslator.IsDecoratedV2Payload(envelope.Payload))
@@ -1049,10 +1051,10 @@ public sealed partial class FolderDomainProcessor(
         string branchRefPolicyRef = payload.BranchRefPolicy.PolicyRef ?? string.Empty;
         const string credentialScopeClass = "provider_binding";
 
-        FolderResult result;
+        ProviderIdempotencyAdmission? idempotencyAdmission;
         try
         {
-            ProviderIdempotencyAdmission? idempotencyAdmission = ResolveBindRepositoryIdempotencyAdmission(
+            idempotencyAdmission = await ResolveBindRepositoryIdempotencyAdmissionAsync(
                 allowed,
                 envelope,
                 requestSchemaVersion,
@@ -1060,8 +1062,17 @@ public sealed partial class FolderDomainProcessor(
                 externalRepositoryRef,
                 branchRefPolicyRef,
                 credentialScopeClass,
-                taskId);
+                taskId,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Rejection(envelope, FolderResultCode.IdempotencyUnavailable, null);
+        }
 
+        FolderResult result;
+        try
+        {
             BindRepositoryRequest request = new(
                 allowed.AuthoritativeTenantId,
                 allowed.ActorSafeIdentifier,
@@ -1089,7 +1100,7 @@ public sealed partial class FolderDomainProcessor(
                 ClientControlledPrincipalValues: principalValues,
                 IdempotencyAdmission: idempotencyAdmission);
 
-            result = await _repositoryBindingService.BindAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _repositoryBindingService.BindAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1099,7 +1110,7 @@ public sealed partial class FolderDomainProcessor(
         return ToDomainResult(envelope, result);
     }
 
-    private ProviderIdempotencyAdmission? ResolveBindRepositoryIdempotencyAdmission(
+    private ValueTask<ProviderIdempotencyAdmission?> ResolveBindRepositoryIdempotencyAdmissionAsync(
         LayeredFolderAuthorizationAllowedContext allowed,
         CommandEnvelope envelope,
         string requestSchemaVersion,
@@ -1107,11 +1118,12 @@ public sealed partial class FolderDomainProcessor(
         string externalRepositoryRef,
         string branchRefPolicyRef,
         string credentialScopeClass,
-        string taskId)
+        string taskId,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(allowed.OrganizationId))
         {
-            return null;
+            return ValueTask.FromResult<ProviderIdempotencyAdmission?>(null);
         }
 
         string repositoryBindingId = FolderCommandValidator.DeriveRepositoryBindingId(
@@ -1140,14 +1152,18 @@ public sealed partial class FolderDomainProcessor(
         FolderCommandValidationResult validation = FolderCommandValidator.Validate(candidate);
         if (!validation.IsAccepted || string.IsNullOrWhiteSpace(validation.IdempotencyFingerprint))
         {
-            return null;
+            return ValueTask.FromResult<ProviderIdempotencyAdmission?>(null);
         }
 
         return repositoryBindingAdmissionResolver is not null
-            ? repositoryBindingAdmissionResolver.Resolve(candidate, validation.IdempotencyFingerprint)
-            : new ProviderIdempotencyAdmission(
+            ? repositoryBindingAdmissionResolver.ResolveAsync(
+                envelope,
+                candidate,
+                validation.IdempotencyFingerprint,
+                cancellationToken)
+            : ValueTask.FromResult<ProviderIdempotencyAdmission?>(new ProviderIdempotencyAdmission(
                 ProviderIdempotencyDisposition.Execute,
-                validation.IdempotencyFingerprint);
+                validation.IdempotencyFingerprint));
     }
 
     private async Task<DomainResult> ProcessConfigureBranchRefPolicyAsync(CommandEnvelope envelope)

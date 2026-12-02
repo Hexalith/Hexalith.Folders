@@ -1157,6 +1157,7 @@ src/Hexalith.Folders/Queries/OpsConsole/RedactionMetadataView.cs
 src/Hexalith.Folders/Queries/OpsConsole/RetryEligibilityView.cs
 src/Hexalith.Folders/Queries/OpsConsole/SyncStatusDiagnosticsView.cs
 src/Hexalith.Folders/Queries/OpsConsole/TenantScopedDiagnosticsQueryHandler.cs
+src/Hexalith.Folders/Queries/ProviderReadiness/BoundedByteCountingStream.cs
 src/Hexalith.Folders/Queries/ProviderReadiness/ConfiguredProviderReadinessBindingReader.cs
 src/Hexalith.Folders/Queries/ProviderReadiness/EventStoreProviderReadinessBindingReadModel.cs
 src/Hexalith.Folders/Queries/ProviderReadiness/GetProviderBindingQuery.cs

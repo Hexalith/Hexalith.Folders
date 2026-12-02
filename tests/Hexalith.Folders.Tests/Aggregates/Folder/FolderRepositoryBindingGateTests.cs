@@ -459,6 +459,145 @@ public sealed class FolderRepositoryBindingGateTests
     }
 
     [Fact]
+    public async Task MalformedEquivalentReplayAdmissionShouldFailClosedBeforeRepositoryReadinessBindingOrProviderObservation()
+    {
+        const string validOutcomeFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string validOperationRef = "01JBQ8Z4R7WYVX2K5N9M3T6P0A";
+        const string validReconciliationRef = "01JBQ8Z4R7WYVX2K5N9M3T6P0B";
+        string fingerprint = BindingFingerprint();
+
+        ProviderIdempotencyAdmission[] malformedReplayAdmissions =
+        [
+            // Missing PriorOperationReference
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorOperationReference: null,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "101"),
+            // Invalid PriorOperationReference
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorOperationReference: "https://provider.invalid/secret",
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "101"),
+            // Success missing PriorSafeOutcomeFingerprint
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: null,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "101"),
+            // Success missing or non-numeric PriorCanonicalRepositoryId
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "owner/repo"),
+            // Success carrying stray failure/reconciliation fields
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorReconciliationReference: validReconciliationRef,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorCanonicalRepositoryId: "101"),
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Success,
+                PriorFailureCategory: ProviderFailureCategory.ProviderConflict,
+                PriorCanonicalRepositoryId: "101"),
+            // Unknown missing PriorReconciliationReference
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorReconciliationReference: null,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown),
+            // Unknown carrying PriorCanonicalRepositoryId
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorReconciliationReference: validReconciliationRef,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.Unknown,
+                PriorCanonicalRepositoryId: "101"),
+            // KnownFailure with PriorFailureCategory == None
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
+                PriorFailureCategory: ProviderFailureCategory.None,
+                PriorReasonCode: "github_repository_conflict"),
+            // KnownFailure missing PriorReasonCode
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
+                PriorFailureCategory: ProviderFailureCategory.ProviderConflict,
+                PriorReasonCode: null),
+            // KnownFailure carrying PriorReconciliationReference
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorReconciliationReference: validReconciliationRef,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
+                PriorFailureCategory: ProviderFailureCategory.ProviderConflict,
+                PriorReasonCode: "github_repository_conflict"),
+            // KnownFailure with out-of-range PriorRetryAfter
+            new(
+                ProviderIdempotencyDisposition.EquivalentReplay,
+                fingerprint,
+                PriorSafeOutcomeFingerprint: validOutcomeFingerprint,
+                PriorOperationReference: validOperationRef,
+                PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
+                PriorFailureCategory: ProviderFailureCategory.ProviderRateLimited,
+                PriorReasonCode: "provider_rate_limited",
+                PriorRetryable: true,
+                PriorRetryAfter: TimeSpan.FromSeconds(-1)),
+        ];
+
+        foreach (ProviderIdempotencyAdmission admission in malformedReplayAdmissions)
+        {
+            RecordingFolderRepository repository = SeededRepository();
+            RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
+            RecordingProviderBindingReader bindingReader = new(Binding());
+            RecordingProviderCapabilityResolver resolver = new(FakeGitProvider.GitHubLike());
+            RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
+
+            FolderResult result = await service.BindAsync(
+                Request() with { IdempotencyAdmission = admission },
+                TestContext.Current.CancellationToken);
+
+            result.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+            result.Events.ShouldBeEmpty();
+            repository.StreamNamesConstructed.ShouldBe(0);
+            repository.StreamsLoaded.ShouldBe(0);
+            repository.AppendsAttempted.ShouldBe(0);
+            readiness.Calls.ShouldBe(0);
+            bindingReader.Calls.ShouldBe(0);
+            resolver.Calls.ShouldBe(0);
+            resolver.ProviderCalls.ShouldBe(0);
+        }
+    }
+
+    [Fact]
     public async Task ExpiredIdempotencyAdmissionShouldRejectWithIdempotencyKeyExpiredBeforeRepositoryReadinessBindingOrProviderObservation()
     {
         RecordingFolderRepository repository = SeededRepository();

@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Providers.Abstractions;
 
@@ -12,10 +13,16 @@ public interface IRepositoryBindingIdempotencyAdmissionResolver
     /// <summary>
     /// Resolves the explicit idempotency admission for the validated <see cref="BindRepository"/> intent.
     /// </summary>
-    /// <param name="command">The validated repository binding command.</param>
-    /// <param name="canonicalIntentFingerprint">The canonical SHA-256 intent fingerprint derived for <paramref name="command"/>.</param>
+    /// <param name="command">The incoming EventStore command envelope.</param>
+    /// <param name="domainCommand">The validated repository binding command.</param>
+    /// <param name="intentFingerprint">The canonical SHA-256 intent fingerprint derived for <paramref name="domainCommand"/>.</param>
+    /// <param name="cancellationToken">A token that cancels the asynchronous admission lookup.</param>
     /// <returns>
     /// The durable <see cref="ProviderIdempotencyAdmission"/> to enforce, or <see langword="null"/> to fail closed.
     /// </returns>
-    ProviderIdempotencyAdmission? Resolve(BindRepository command, string canonicalIntentFingerprint);
+    ValueTask<ProviderIdempotencyAdmission?> ResolveAsync(
+        CommandEnvelope command,
+        BindRepository domainCommand,
+        string intentFingerprint,
+        CancellationToken cancellationToken = default);
 }

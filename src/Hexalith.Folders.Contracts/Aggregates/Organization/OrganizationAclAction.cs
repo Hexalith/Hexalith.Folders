@@ -55,13 +55,15 @@ public static partial class OrganizationAclAction
             && CanonicalActionPattern().IsMatch(value);
 
     /// <summary>
-    /// Determines whether <paramref name="value"/> contains any Unicode control character or invisible format
-    /// character (such as ZWSP <c>U+200B</c>, ZWNJ <c>U+200C</c>, ZWJ <c>U+200D</c>, or BOM <c>U+FEFF</c>).
+    /// Determines whether <paramref name="value"/> contains any Unicode control character, invisible format
+    /// character (such as ZWSP <c>U+200B</c>, ZWNJ <c>U+200C</c>, ZWJ <c>U+200D</c>, or BOM <c>U+FEFF</c>),
+    /// unpaired UTF-16 surrogate, Unicode line or paragraph separator (<c>U+2028</c>, <c>U+2029</c>), or
+    /// non-ASCII space separator (such as NBSP <c>U+00A0</c>).
     /// </summary>
     /// <param name="value">The candidate action token.</param>
     /// <returns>
-    /// <see langword="true"/> if <paramref name="value"/> is non-empty and contains a control or invisible format
-    /// character; otherwise, <see langword="false"/>.
+    /// <see langword="true"/> if <paramref name="value"/> is non-empty and contains a disallowed control,
+    /// invisible format, unpaired surrogate, or non-ASCII separator character; otherwise, <see langword="false"/>.
     /// </returns>
     public static bool ContainsDisallowedControlOrFormatCharacters(string? value)
     {
@@ -70,14 +72,23 @@ public static partial class OrganizationAclAction
             return false;
         }
 
-        foreach (Rune rune in value.EnumerateRunes())
+        for (int index = 0; index < value.Length;)
         {
+            if (!Rune.TryGetRuneAt(value, index, out Rune rune))
+            {
+                return true;
+            }
+
+            UnicodeCategory category = Rune.GetUnicodeCategory(rune);
             if (Rune.IsControl(rune)
-                || Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format
+                || category is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+                || (category == UnicodeCategory.SpaceSeparator && rune.Value != 0x20)
                 || rune.Value is 0x200B or 0x200C or 0x200D or 0xFEFF)
             {
                 return true;
             }
+
+            index += rune.Utf16SequenceLength;
         }
 
         return false;
