@@ -59,10 +59,16 @@ public sealed class PackedContractsClosureTests
             ZipArchiveEntry nuspec = package.Entries.Single(entry => entry.FullName.EndsWith(".nuspec", StringComparison.Ordinal));
             using Stream stream = nuspec.Open();
             XDocument manifest = XDocument.Load(stream);
-            manifest.Descendants().Where(node => node.Name.LocalName == "dependency")
+            XElement[] dependencies = manifest.Descendants().Where(node => node.Name.LocalName == "dependency").ToArray();
+            dependencies
                 .Select(node => (string)node.Attribute("id")!)
                 .Order(StringComparer.Ordinal)
                 .ShouldBe(["Hexalith.EventStore.Contracts", "Hexalith.McpCli.Abstractions"]);
+            XDocument catalog = XDocument.Load(Path.Combine(McpCliContractTestSupport.RepositoryRoot,
+                "references/Hexalith.Builds/Props/Directory.Packages.props"));
+            string centralMcpCliVersion = catalog.Descendants("HexalithMcpCliVersion").Single().Value;
+            dependencies.Single(node => (string?)node.Attribute("id") == "Hexalith.McpCli.Abstractions")
+                .Attribute("version")!.Value.ShouldBe(centralMcpCliVersion);
             manifest.Descendants().Where(node => node.Name.LocalName is "frameworkReference" or "frameworkAssembly")
                 .Select(node => (string?)node.Attribute("name") ?? (string?)node.Attribute("assemblyName"))
                 .ShouldAllBe(name => name == "Microsoft.NETCore.App");
@@ -73,6 +79,8 @@ public sealed class PackedContractsClosureTests
                 .Select(item => item.Key).ShouldBe(["Microsoft.NETCore.App"]);
             assets["libraries"]!.AsObject().Select(item => item.Key.Split('/')[0]).Order(StringComparer.Ordinal)
                 .ShouldBe(["ByteAether.Ulid", "Hexalith.Commons.UniqueIds", "Hexalith.EventStore.Contracts", "Hexalith.McpCli.Abstractions"]);
+            assets["libraries"]!.AsObject().Select(item => item.Key)
+                .ShouldContain("Hexalith.McpCli.Abstractions/" + centralMcpCliVersion);
             ZipArchiveEntry assembly = package.GetEntry("lib/net11.0/Hexalith.Folders.Contracts.dll")!;
             assembly.ShouldNotBeNull();
             using Stream assemblyStream = assembly.Open();
