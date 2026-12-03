@@ -303,22 +303,17 @@ restored closure, assembly references and framework references. Per-operation
 wire/routing tests and opaque/legacy identifier round trips are Folders-owned;
 McpCli enrollment owns catalog execution and live vectors.
 
-The PD10 story-owned path list includes the new declarations and tests. The
-conformance manifest is intentionally unregenerated under D4. Resealing by
-Stories 12.2/1.17 must include the changed SHA-bound rows
-`.github/workflows/contract-spine.yml`, `tests/tools/run-contract-spine-gates.ps1`
-and `tests/Hexalith.Folders.Contracts.Tests/OpenApi/ContractSpineCiGateTests.cs`,
-as well as changed Contracts/test rows and the new paths. PD10 remains red:
-the five failing test names match the pre-existing baseline, but their byte-bound
-mismatch evidence changes as these rows change. The McpCli selector runs as an
-independent CI step so those PD10 failures cannot mask its pass/fail result.
+The PD10 story-owned path list includes these declarations and tests. The
+current pending source manifest binds their updated bytes, without granting
+governance approval or enabling production routing.
 
 ## Story 5.13 Gateway command enrollment handoff
 
 The Folders owner approved the following direction on 2026-11-28. Gateway
 command enrollment depends on current Folders authorization at admission. C04
-cutover also depends on retained-key evidence, and inline C10 enrollment depends
-on a verified receipt path.
+cutover also depends on retained-key evidence. C10 is excluded from agent
+enrollment under AD-23. The receipt-path gap below remains a separate issue
+for the retained surface.
 
 ### C04 retained idempotency keys
 
@@ -358,8 +353,8 @@ staging and the content store's cleanup lifecycle for unused receipts. The Gatew
 command must carry receipt references and verification metadata before EventStore
 archives it. The current stream descriptor's 262,145-byte minimum leaves inline
 sizes without a compatible receipt carrier. Folders, EventStore, and McpCli must
-agree on that carrier before enabling inline C10. Verify that an archived command
-contains receipt metadata only and can recover through the same authorized content
+agree on that carrier before enabling this intake on the retained surface.
+Verify that an archived command contains receipt metadata only and can recover through the same authorized content
 path without duplicate effects.
 
 ## Story 5.14 Gateway runtime enrollment

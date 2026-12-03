@@ -14,7 +14,7 @@ a local candidate and blocker handoff, not a release or enrollment receipt.
 | Folders remote `main` and both published package source SHAs | [`20bb1e3b31283c36ab4f18c342075fec2df5b231`](https://github.com/Hexalith/Hexalith.Folders/commit/20bb1e3b31283c36ab4f18c342075fec2df5b231) |
 | Latest published Folders Contracts and helper | `Hexalith.Folders.Contracts 2.5.0` and `Hexalith.Folders.Aspire 2.5.0`, confirmed on NuGet.org and [Folders v2.5.0](https://github.com/Hexalith/Hexalith.Folders/releases/tag/v2.5.0) |
 | Published package SHA-256 | Contracts `569cdaeea80b9f48418d00498152e319e9d715462d2cbea026fb06aeade46dad`, Aspire `2c4dcff773d38f6bca9c6ca036885d84a35a2a1965468b67355264f47451b338` |
-| Folders patch and test baseline | Local Folders HEAD `0824f2069995982361531b745f170ddc1da07031` plus the uncommitted patch. The two Contracts declaration edits have patch SHA-256 `d3c03afaa629befa0047cb7ec667dbef234955b884e737c308fb8f2aa5e042c0`. The probe packs them as `Hexalith.Folders.Contracts 2.5.1-ad23.1` in a disposable local feed. This is not a proposed stable version or a published SHA. No helper successor exists in this handoff. |
+| Folders patch and test baseline | The source patch was tested on local parent `0824f2069995982361531b745f170ddc1da07031`. The tested source and test changes now appear in local commit `945f241e4dfa58637bcaf4350f133228d30ba7a4`. The two Contracts declaration edits have patch SHA-256 `d3c03afaa629befa0047cb7ec667dbef234955b884e737c308fb8f2aa5e042c0`. The probe packs them as `Hexalith.Folders.Contracts 2.5.1-ad23.1` in a disposable local feed. That is not a proposed stable version or a published SHA. No helper successor exists in this handoff. |
 | McpCli runtime and policy checked | [Remote `main` `2ac2ed19d71df24696f7e2a5522e33db70fff852`](https://github.com/Hexalith/Hexalith.McpCli/commit/2ac2ed19d71df24696f7e2a5522e33db70fff852), with its Builds pin `46ccf74424acb17366f556aec3222ad2b6c8d99f`. The published McpCli tool is `5.0.3` from `4dea2534d4b5e20765acb16753f884e43bb6160d`, not the test host. |
 | Approved Folders inventory | [1.1.0 at McpCli `c6a40c10fd6db19cfce4cb0592f3b82bbb853729`](https://github.com/Hexalith/Hexalith.McpCli/blob/c6a40c10fd6db19cfce4cb0592f3b82bbb853729/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md), SHA-256 `54a6f61d4f0d83876d8113c7c9d8775dc73190ecdbd8a3beb34cda10946d6407` |
 | Matching approval | [Story 5.8 A2 owning-maintainer receipt](https://github.com/Hexalith/Hexalith.McpCli/blob/c6a40c10fd6db19cfce4cb0592f3b82bbb853729/_bmad-output/implementation-artifacts/evidence/story-5-8/approval.json), Jérôme Piquot (`jpiquot`), 2026-11-13. SHA-256 `5abdbfeeedcabde4e34606702358f0e821413c71230056fa4bc7ca54a043c88e`. This approves the inventory and dispositions, not a 2.5.x enrollment, new vectors, or live scenarios. |
@@ -153,12 +153,15 @@ Gateway and Folders receiver with `aspire wait`, record the composition with
 a Folders source project, a hand-wired mock for live sign-off, or a Gateway
 port-forward to a shared production environment.
 
-## Live scenario proposed for owner approval
+## Approved live scenario selection
 
-Approve **C06 CreateFolder → C08 GrantFolderAccess → Q29 ListFolderAclEntries**
-as the first live slice. C08 is a second keyed Command and Q29 reads its
-durable projection. The slice needs no repository, provider credentials or
-provider double. Proposed payloads for one pristine isolated run:
+On 2026-12-03 the user replied “I approve” to the proposed
+**C06 CreateFolder → C08 GrantFolderAccess → Q29 ListFolderAclEntries** live
+scenario with synthetic fixtures and persisted-state checks. C08 is the second
+keyed Command and Q29 reads its durable projection. The slice needs no
+repository, provider credentials or provider double. This approval selects the
+scenario only. It does not approve an exact package, vector, or plan hash, or
+authorize release or enrollment. Sample payloads for one pristine isolated run:
 
 ```json
 {
@@ -204,8 +207,9 @@ message/correlation ID as the caller key.
   effect supplied by a caller must be rejected before submission. Run both
   K12 non-discovery and non-submission checks against the actual selected
   Gateway, and confirm the denied steps have no durable effects.
-- Retain the C08/Q29 approval separately from A2. Bind inventory, approved
-  vectors and plans by hash and cover each **Operation Shape** computed by
+- Retain this scenario selection separately from A2. Obtain approval of the
+  exact vectors and live plan once their inputs are known. Bind inventory,
+  approved vectors and plans by hash and cover each **Operation Shape** computed by
   McpCli, not an arbitrary number of vectors per operation. V04 does not
   introduce a content upload path; V07 is caller-key only; V09 uses a new
   manual profile and generic result documents without copying legacy
@@ -239,7 +243,7 @@ run-with-temp bash docs/evidence/mcpcli-folders-handoff/probe-published-helper.s
 
 Require a connected AD-23 pass, selected-environment admission and query
 evidence for the approved operations, reviewed exact dependency graphs, a
-published source-free helper, and owner-approved vectors and live plans before
+published source-free helper, and hash-bound vector and live-plan approval before
 reopening Story 6.1. Bind the eventual new Contracts and helper package versions,
 SHA, catalog, and selected-environment evidence to the exact approved inputs.
 No changes to McpCli policy or code, no push, no publication, no release

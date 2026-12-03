@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: c851e53a9a9c425b2144c63dbe3e570921b32bbc7d946dda22c5edbd89b689fd
+candidate_set_sha256: 4bd17df3c6a6a85bc62ff5a2b14e638b424fd90bbdcf17da64ef0a91f869edb9
 artifact_count: 1761
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -38,8 +38,8 @@ artifacts:
     sha256: c2c8c95a7a32f95b81627ba70cbd6564a10f3fc371abfbbe18d5a8e6468987d2
   - path: "docs/contract/mcpcli-folders-operation-declarations.md"
     kind: file
-    bytes: 34944
-    sha256: 0c8a8e2d242da0e4a8967647691f5ad04a73adae6335882c09d107d70f572081
+    bytes: 34550
+    sha256: a7908a2711aaab227ed485821080beb4bb4ed5a7663c51131cb5957435a78c13
   - path: "docs/contract/parity-oracle-generator.md"
     kind: file
     bytes: 4253
