@@ -3594,6 +3594,9 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Validate `AuthorizationEvidence.CapturedAt` in `GitHubProvider.ValidateBoundary(ProviderCapabilityDiscoveryRequest)` and `TargetEvidence.ObservedAt > now` across all three `GitHubProvider.ValidateBoundary` overloads for full Forgejo parity.
   evidence: Pre-existing cross-provider asymmetry in `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:540-591,873-890,941-958` compared to `ForgejoProvider.ValidateOperationEvidence` (`ForgejoProvider.cs:1375-1411`); requires aligning historical discovery test fixture clocks and confirming `target_evidence_malformed` reason-code coverage across GitHub discovery/create/bind callers.
+  status: done 2026-12-03
+  resolution: GitHub discovery, creation, and binding share a clock-based evidence check that rejects unset or future authorization timestamps, authorization older than five minutes, and future target observations before access. It preserves inclusive boundaries and Forgejo's stable failure codes.
+  verification_note: Five timestamp regression cases failed as expected before the fix. All 458 focused GitHub, capability boundary, and repository binding cases and 21 PD10 manifest conformance cases passed in the Debug/source builds.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Implement and register a production EventStore-backed `IRepositoryBindingIdempotencyAdmissionResolver` once EventStore `/process` supplies durable admission evidence (Story 12.6).

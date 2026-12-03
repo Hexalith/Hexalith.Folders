@@ -10,13 +10,15 @@ namespace Hexalith.Folders.Tests.Providers.GitHub;
 
 public sealed partial class GitHubProviderTests
 {
+    private static readonly DateTimeOffset DiscoveryNow = new(2026, 5, 24, 6, 1, 0, TimeSpan.Zero);
+
     [Fact]
     public async Task DiscoversGitHubCapabilityProfileThroughInternalApiSeam()
     {
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("ghp_123456789012345678901234567890123456");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(credentialResolver, apiClientFactory);
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
             Request(),
@@ -296,11 +298,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(
-            credentialResolver,
-            apiClientFactory,
-            RecordingProviderRepositoryTargetResolver.Success(),
-            TestTimeProvider());
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
             Request(
@@ -325,11 +323,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(
-            credentialResolver,
-            apiClientFactory,
-            RecordingProviderRepositoryTargetResolver.Success(),
-            TestTimeProvider());
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
             Request(credentialModes: []),
@@ -349,7 +343,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(credentialResolver, apiClientFactory);
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
             Request(credentialModes: [ProviderCredentialMode.ServiceAccountReference]),
@@ -369,7 +363,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(credentialResolver, apiClientFactory);
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
         ProviderCapabilityDiscoveryRequest request = Request() with
         {
             TargetEvidence = ProviderCapabilityTestData.TargetEvidence() with
@@ -406,7 +400,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(credentialResolver, apiClientFactory);
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
             Request() with
@@ -429,7 +423,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("ghp_123456789012345678901234567890123456");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(credentialResolver, apiClientFactory);
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
         ProviderCapabilityDiscoveryRequest request = Request(
             credentialModes: [ProviderCredentialMode.UserDelegatedReference],
@@ -471,7 +465,7 @@ public sealed partial class GitHubProviderTests
             TimeSpan.FromSeconds(30));
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(credentialResolver, apiClientFactory);
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
             Request(),
@@ -603,7 +597,7 @@ public sealed partial class GitHubProviderTests
                 SupportsCommit: false,
                 SupportsStatus: false,
                 SupportsMetadata: false));
-        GitHubProvider provider = new(
+        GitHubProvider provider = CreateDiscoveryProvider(
             RecordingGitHubCredentialResolver.Success("token"),
             new RecordingGitHubApiClientFactory(apiClient));
 
@@ -627,7 +621,7 @@ public sealed partial class GitHubProviderTests
     [Fact]
     public async Task SafeTargetFingerprintIsIsolatedByBindingAuthorizationCredentialModeAndOperationScope()
     {
-        GitHubProvider provider = new(
+        GitHubProvider provider = CreateDiscoveryProvider(
             RecordingGitHubCredentialResolver.Success("token"),
             new RecordingGitHubApiClientFactory(RecordingGitHubApiClient.Success()));
 
@@ -639,10 +633,7 @@ public sealed partial class GitHubProviderTests
             provider,
             baseline with
             {
-                AuthorizationEvidence = new ProviderAuthorizationEvidenceSnapshot(
-                    "authz-snapshot-b",
-                    DateTimeOffset.Parse("2026-05-24T07:00:00+00:00"),
-                    "fresh"),
+                AuthorizationEvidence = baseline.AuthorizationEvidence with { Fingerprint = "authz-snapshot-b" },
             });
         string credentialModeFingerprint = await DiscoverSafeTargetFingerprintAsync(
             provider,
@@ -686,7 +677,7 @@ public sealed partial class GitHubProviderTests
     {
         GitHubApiFailureCondition condition = Enum.Parse<GitHubApiFailureCondition>(conditionName);
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Failure(condition);
-        GitHubProvider provider = new(
+        GitHubProvider provider = CreateDiscoveryProvider(
             RecordingGitHubCredentialResolver.Success("token"),
             new RecordingGitHubApiClientFactory(apiClient));
 
@@ -707,15 +698,13 @@ public sealed partial class GitHubProviderTests
     {
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
-        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient));
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, new RecordingGitHubApiClientFactory(apiClient));
+        ProviderCapabilityDiscoveryRequest request = Request();
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
-            Request() with
+            request with
             {
-                AuthorizationEvidence = new ProviderAuthorizationEvidenceSnapshot(
-                    "stale-authz",
-                    DateTimeOffset.Parse("2026-05-24T00:00:00+00:00"),
-                    "stale"),
+                AuthorizationEvidence = request.AuthorizationEvidence with { FreshnessClass = "stale" },
             },
             TestContext.Current.CancellationToken);
 
@@ -726,6 +715,134 @@ public sealed partial class GitHubProviderTests
         apiClient.ReadinessCalls.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(null, ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed")]
+    [InlineData(1L, ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed")]
+    [InlineData((-5 * TimeSpan.TicksPerMinute) - 1, ProviderFailureCategory.ReconciliationRequired, "authorization_evidence_stale")]
+    public async Task DiscoveryRejectsInvalidAuthorizationTimestampsBeforeProviderAccess(
+        long? capturedOffsetTicks,
+        ProviderFailureCategory expectedCategory,
+        string expectedReason)
+    {
+        RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
+        RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+        RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
+        ProviderCapabilityDiscoveryRequest request = Request();
+
+        ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
+            request with
+            {
+                AuthorizationEvidence = request.AuthorizationEvidence with
+                {
+                    CapturedAt = capturedOffsetTicks is { } ticks ? DiscoveryNow.AddTicks(ticks) : default,
+                },
+            },
+            TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.FailureCategory.ShouldBe(expectedCategory);
+        result.ReasonCode.ShouldBe(expectedReason);
+        credentialResolver.Calls.ShouldBe(0);
+        apiClientFactory.Calls.ShouldBe(0);
+        apiClient.ReadinessCalls.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiscoveryCreationAndBindingRejectFutureTargetEvidenceBeforeProviderAccess(bool isStale)
+    {
+        RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
+        RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+        RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+        RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+        TimeProvider clock = TestTimeProvider();
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, clock);
+        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset observedAt = now.AddTicks(1);
+        ProviderCapabilityDiscoveryRequest discovery = Request();
+        ProviderRepositoryCreationRequest creation = CreationRequest();
+        ProviderRepositoryBindingRequest binding = BindingRequest();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        ProviderCapabilityDiscoveryResult discoveryResult = await provider.DiscoverCapabilitiesAsync(discovery with
+        {
+            AuthorizationEvidence = discovery.AuthorizationEvidence with { CapturedAt = now },
+            TargetEvidence = discovery.TargetEvidence with { ObservedAt = observedAt, IsStale = isStale },
+        }, cancellationToken);
+        ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(creation with
+        {
+            TargetEvidence = creation.TargetEvidence with { ObservedAt = observedAt, IsStale = isStale },
+        }, cancellationToken);
+        ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(binding with
+        {
+            TargetEvidence = binding.TargetEvidence with { ObservedAt = observedAt, IsStale = isStale },
+        }, cancellationToken);
+
+        discoveryResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+        discoveryResult.ReasonCode.ShouldBe("target_evidence_malformed");
+        creationResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+        creationResult.ReasonCode.ShouldBe("target_evidence_malformed");
+        bindingResult.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+        bindingResult.ReasonCode.ShouldBe("target_evidence_malformed");
+        targetResolver.CreationCalls.ShouldBe(0);
+        targetResolver.BindingCalls.ShouldBe(0);
+        credentialResolver.Calls.ShouldBe(0);
+        apiClientFactory.Calls.ShouldBe(0);
+        apiClient.ReadinessCalls.ShouldBe(0);
+        apiClient.RepositoryCreationCalls.ShouldBe(0);
+        apiClient.RepositoryBindingCalls.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(5, true)]
+    [InlineData(0, false)]
+    public async Task DiscoveryCreationAndBindingAcceptBoundaryValidEvidence(int authorizationAgeMinutes, bool hasObservation)
+    {
+        RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.SuccessPerCall("token");
+        RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
+        RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
+        RecordingProviderRepositoryTargetResolver targetResolver = RecordingProviderRepositoryTargetResolver.Success();
+        TimeProvider clock = TestTimeProvider();
+        GitHubProvider provider = new(credentialResolver, apiClientFactory, targetResolver, clock);
+        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset capturedAt = now.AddMinutes(-authorizationAgeMinutes);
+        DateTimeOffset? observedAt = hasObservation ? now : null;
+        ProviderCapabilityDiscoveryRequest discovery = Request();
+        ProviderRepositoryCreationRequest creation = CreationRequest();
+        ProviderRepositoryBindingRequest binding = BindingRequest();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        ProviderCapabilityDiscoveryResult discoveryResult = await provider.DiscoverCapabilitiesAsync(discovery with
+        {
+            AuthorizationEvidence = discovery.AuthorizationEvidence with { CapturedAt = capturedAt },
+            TargetEvidence = discovery.TargetEvidence with { ObservedAt = observedAt },
+        }, cancellationToken);
+        ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(creation with
+        {
+            AuthorizationEvidence = creation.AuthorizationEvidence with { CapturedAt = capturedAt },
+            TargetEvidence = creation.TargetEvidence with { ObservedAt = observedAt },
+        }, cancellationToken);
+        ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(binding with
+        {
+            AuthorizationEvidence = binding.AuthorizationEvidence with { CapturedAt = capturedAt },
+            TargetEvidence = binding.TargetEvidence with { ObservedAt = observedAt },
+        }, cancellationToken);
+
+        discoveryResult.IsSuccess.ShouldBeTrue(discoveryResult.ReasonCode);
+        creationResult.IsSuccess.ShouldBeTrue(creationResult.ReasonCode);
+        bindingResult.IsSuccess.ShouldBeTrue(bindingResult.ReasonCode);
+        targetResolver.CreationCalls.ShouldBe(1);
+        targetResolver.BindingCalls.ShouldBe(1);
+        credentialResolver.Calls.ShouldBe(3);
+        apiClientFactory.Calls.ShouldBe(3);
+        apiClient.ReadinessCalls.ShouldBe(1);
+        apiClient.RepositoryCreationCalls.ShouldBe(1);
+        apiClient.RepositoryBindingCalls.ShouldBe(1);
+    }
+
     [Fact]
     public async Task DiscoveryAcceptsValidBoundaryOpaqueFieldsAndRejectsUnsafeValuesWithoutLeakage()
     {
@@ -734,7 +851,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+            GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
             ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
                 Request() with
@@ -785,7 +902,7 @@ public sealed partial class GitHubProviderTests
                 RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
                 RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
                 RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-                GitHubProvider provider = new(credentialResolver, apiClientFactory);
+                GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
                 ProviderCapabilityDiscoveryRequest request = field switch
                 {
@@ -828,7 +945,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+            GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
             ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
                 Request() with { ManagedTenantId = reservedTenant },
@@ -849,7 +966,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+            GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
             ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
                 Request() with
@@ -881,7 +998,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+            GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
             const string hostile = "https://unsafe.example/secret-boundary-sentinel";
             ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
@@ -918,7 +1035,7 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token-sentinel");
             RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
             RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-            GitHubProvider provider = new(credentialResolver, apiClientFactory);
+            GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
             ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
                 mutate(Request()),
@@ -943,7 +1060,7 @@ public sealed partial class GitHubProviderTests
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
         RecordingGitHubApiClientFactory apiClientFactory = new(apiClient);
-        GitHubProvider provider = new(credentialResolver, apiClientFactory);
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, apiClientFactory);
 
         string[] sentinels =
         [
@@ -1001,7 +1118,7 @@ public sealed partial class GitHubProviderTests
     {
         RecordingGitHubCredentialResolver credentialResolver = RecordingGitHubCredentialResolver.Success("token");
         RecordingGitHubApiClient apiClient = RecordingGitHubApiClient.Success();
-        GitHubProvider provider = new(credentialResolver, new RecordingGitHubApiClientFactory(apiClient));
+        GitHubProvider provider = CreateDiscoveryProvider(credentialResolver, new RecordingGitHubApiClientFactory(apiClient));
 
         ProviderCapabilityDiscoveryRequest request = Request() with
         {
@@ -1056,6 +1173,11 @@ public sealed partial class GitHubProviderTests
 
         return result.Profile.ShouldNotBeNull().TargetEvidence.Metadata["safe_target_fingerprint"];
     }
+
+    private static GitHubProvider CreateDiscoveryProvider(
+        IGitHubCredentialResolver credentialResolver,
+        IGitHubApiClientFactory apiClientFactory)
+        => new(credentialResolver, apiClientFactory, new UnconfiguredProviderRepositoryTargetResolver(), new FixedTimeProvider(DiscoveryNow));
 
     private static ProviderTargetEvidence TargetEvidenceWithoutDeclaredFingerprint(string operationScope)
         => ProviderCapabilityTestData.TargetEvidence() with

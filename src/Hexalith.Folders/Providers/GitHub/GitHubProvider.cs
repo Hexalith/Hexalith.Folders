@@ -537,7 +537,7 @@ public sealed partial class GitHubProvider : IGitProvider
             : GitHubFailureMapper.ToProviderFailure(result, request);
     }
 
-    private static ProviderCapabilityDiscoveryResult? ValidateBoundary(ProviderCapabilityDiscoveryRequest request)
+    private ProviderCapabilityDiscoveryResult? ValidateBoundary(ProviderCapabilityDiscoveryRequest request)
     {
         try
         {
@@ -572,22 +572,9 @@ public sealed partial class GitHubProvider : IGitProvider
             return Failure(ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed", request);
         }
 
-        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.AuthorizationEvidence.Fingerprint))
-        {
-            return Failure(ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed", request);
-        }
-
-        if (!string.Equals(request.AuthorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase))
-        {
-            return Failure(ProviderFailureCategory.ReconciliationRequired, "authorization_evidence_stale", request);
-        }
-
-        if (request.TargetEvidence.IsStale)
-        {
-            return Failure(ProviderFailureCategory.ReconciliationRequired, "target_evidence_stale", request);
-        }
-
-        return null;
+        return ValidateOperationEvidence(request.AuthorizationEvidence, request.TargetEvidence) is { } failure
+            ? Failure(failure.Category, failure.ReasonCode, request)
+            : null;
     }
 
     /// <summary>
@@ -626,6 +613,7 @@ public sealed partial class GitHubProvider : IGitProvider
         "provider_repository_binding_target_unconfigured",
         "provider_repository_creation_target_unconfigured",
         "resolved_provider_target_malformed",
+        "target_evidence_malformed",
         "target_evidence_stale",
         "unsafe_github_target_metadata",
         "unsupported_github_credential_mode",
@@ -870,23 +858,9 @@ public sealed partial class GitHubProvider : IGitProvider
             return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
         }
 
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.AuthorizationEvidence.Fingerprint)
-            || request.AuthorizationEvidence.CapturedAt == default
-            || request.AuthorizationEvidence.CapturedAt > now)
+        if (ValidateOperationEvidence(request.AuthorizationEvidence, request.TargetEvidence) is { } evidenceFailure)
         {
-            return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed");
-        }
-
-        if (!string.Equals(request.AuthorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase)
-            || now - request.AuthorizationEvidence.CapturedAt > MaximumAuthorizationAge)
-        {
-            return RepositoryFailure(request, ProviderFailureCategory.ReconciliationRequired, "authorization_evidence_stale");
-        }
-
-        if (request.TargetEvidence.IsStale)
-        {
-            return RepositoryFailure(request, ProviderFailureCategory.ReconciliationRequired, "target_evidence_stale");
+            return RepositoryFailure(request, evidenceFailure.Category, evidenceFailure.ReasonCode);
         }
 
         if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)
@@ -938,23 +912,9 @@ public sealed partial class GitHubProvider : IGitProvider
             return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_operation_evidence_malformed");
         }
 
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.AuthorizationEvidence.Fingerprint)
-            || request.AuthorizationEvidence.CapturedAt == default
-            || request.AuthorizationEvidence.CapturedAt > now)
+        if (ValidateOperationEvidence(request.AuthorizationEvidence, request.TargetEvidence) is { } evidenceFailure)
         {
-            return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed");
-        }
-
-        if (!string.Equals(request.AuthorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase)
-            || now - request.AuthorizationEvidence.CapturedAt > MaximumAuthorizationAge)
-        {
-            return RepositoryBindingFailure(request, ProviderFailureCategory.ReconciliationRequired, "authorization_evidence_stale");
-        }
-
-        if (request.TargetEvidence.IsStale)
-        {
-            return RepositoryBindingFailure(request, ProviderFailureCategory.ReconciliationRequired, "target_evidence_stale");
+            return RepositoryBindingFailure(request, evidenceFailure.Category, evidenceFailure.ReasonCode);
         }
 
         if (!ProviderAdapterGuards.IsSafeOpaqueValue(request.IdempotencyKey)
@@ -966,6 +926,37 @@ public sealed partial class GitHubProvider : IGitProvider
         if (!IsReplayEvidenceWellFormed(request.IdempotencyAdmission))
         {
             return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, "github_replay_evidence_malformed");
+        }
+
+        return null;
+    }
+
+    private (ProviderFailureCategory Category, string ReasonCode)? ValidateOperationEvidence(
+        ProviderAuthorizationEvidenceSnapshot authorizationEvidence,
+        ProviderTargetEvidence targetEvidence)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        if (!ProviderAdapterGuards.IsSafeOpaqueValue(authorizationEvidence.Fingerprint)
+            || authorizationEvidence.CapturedAt == default
+            || authorizationEvidence.CapturedAt > now)
+        {
+            return (ProviderFailureCategory.ProviderValidationFailed, "authorization_evidence_malformed");
+        }
+
+        if (!string.Equals(authorizationEvidence.FreshnessClass, "fresh", StringComparison.OrdinalIgnoreCase)
+            || now - authorizationEvidence.CapturedAt > MaximumAuthorizationAge)
+        {
+            return (ProviderFailureCategory.ReconciliationRequired, "authorization_evidence_stale");
+        }
+
+        if (targetEvidence.ObservedAt is { } observedAt && observedAt > now)
+        {
+            return (ProviderFailureCategory.ProviderValidationFailed, "target_evidence_malformed");
+        }
+
+        if (targetEvidence.IsStale)
+        {
+            return (ProviderFailureCategory.ReconciliationRequired, "target_evidence_stale");
         }
 
         return null;

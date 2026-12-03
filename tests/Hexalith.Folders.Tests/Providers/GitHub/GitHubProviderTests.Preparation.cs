@@ -23,7 +23,9 @@ public sealed partial class GitHubProviderTests
     {
         RecordingGitHubApiClient api = RecordingGitHubApiClient.Success(new GitHubPermissionEvidence(
             true, bindingPermission, true, true, true, true, metadata));
-        GitHubProvider provider = new(RecordingGitHubCredentialResolver.SuccessPerCall("test-token"), new RecordingGitHubApiClientFactory(api));
+        GitHubProvider provider = CreateDiscoveryProvider(
+            RecordingGitHubCredentialResolver.SuccessPerCall("test-token"),
+            new RecordingGitHubApiClientFactory(api));
         var discovered = await provider.DiscoverCapabilitiesAsync(Request(), TestContext.Current.CancellationToken);
         discovered.IsSuccess.ShouldBeTrue();
         var preparation = discovered.Profile!.Operations.Single(static operation => operation.OperationId == ProviderOperationCatalog.WorkspacePreparation);
@@ -32,7 +34,7 @@ public sealed partial class GitHubProviderTests
         preparation.FailureCategory.ShouldBe(expected ? (ProviderFailureCategory?)null : ProviderFailureCategory.ProviderPermissionInsufficient);
         preparation.Constraints["preparation_scope"].ShouldBe("authorized_bound_repository_metadata");
 
-        OperationalStatusClock clock = new();
+        OperationalStatusClock clock = new() { UtcNow = DiscoveryNow };
         InMemoryFolderTenantAccessProjectionStore tenants = new();
         await tenants.SaveAsync(new FolderTenantAccessProjection
         {
