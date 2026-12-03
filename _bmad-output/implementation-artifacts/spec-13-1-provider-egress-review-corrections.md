@@ -2,7 +2,7 @@
 title: '13.1 — Apply provider egress review corrections'
 type: 'bugfix'
 created: '2026-12-03'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 story_key: '13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips'
@@ -67,6 +67,9 @@ Paths under `Providers/` are relative to `src/Hexalith.Folders/`. Use the origin
 - The original spec records the 30-item completion and verification. Matrix coverage ran in the default Core and Server suites: malformed or inactive approvals, HTTP admission and no replay, native limits and typed refusal, GitHub post-write accounting, and binding DNS failure/cancellation without append.
 - Full source-mode suites passed: Core 3,180, Server 1,936, Contracts 720. Two Core and eleven Server explicit tests did not run by default. Local Alpine transport smoke passed on Forgejo 16.0.3 and 15.0.7 with explicit tests enabled in a disposable runner copy. Generated contracts and pending conformance reproduced byte-for-byte.
 - Microsoft.Testing.Platform rejects passing `-m:1` through `dotnet test` (`--m`, exit 5). Used serialized test-project builds, then separate `dotnet test --project … --no-build` runs. The pre-edit AppHost startup attempt timed out (exit 124). Exact-target inspection reported no AppHost running. No deployment claim.
+
+- Three review layers completed. Fixes isolate Forgejo from the full ambient HTTP pipeline, enforce null-port startup validation, and preserve caller cancellation at the binding and native receive-pack boundaries. The remaining GitHub combined raw ref-redirect coverage was deferred as pre-existing.
+- Final verification on `f92a87441332338cb9d840029e90084279adf380`: Core 3,193 passed (2 explicit skipped), Server 1,936 (11 explicit skipped), and Contracts 720. A disposable package-mode Alpine smoke passed on 16.0.3 and 15.0.7 using cached image digests verified against the earlier pull after Docker's registry credential helper failed. OpenAPI, runtime catalog, parity, and pending conformance reproduce. No deployed qualification.
 
 ## Spec Change Log
 
