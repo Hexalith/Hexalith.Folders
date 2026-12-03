@@ -391,20 +391,12 @@ public static partial class ProviderReadinessEndpoints
         if (Pd10V2CandidateCompatibilitySeam.IsHistoricalDispatch(httpContext)
             && result.ReasonCode == ProviderDestinationProhibitedException.ReasonCode)
         {
-            return Results.Problem(
-                type: "https://hexalith.dev/errors/folders/endpoint_destination_prohibited",
-                title: "Provider destination prohibited.",
-                statusCode: StatusCodes.Status422UnprocessableEntity,
-                extensions: new Dictionary<string, object?>
-                {
-                    ["category"] = ProviderDestinationProhibitedException.ReasonCode,
-                    ["code"] = ProviderDestinationProhibitedException.ReasonCode,
-                    ["message"] = "The provider destination is prohibited by policy.",
-                    ["correlationId"] = FolderCanonicalPathIdentifier.SanitizeCorrelationId(result.CorrelationId),
-                    ["retryable"] = false,
-                    ["clientAction"] = "contact_operator",
-                    ["details"] = new Dictionary<string, string> { ["visibility"] = "metadata_only" },
-                });
+            return FolderProblemDetailsFactory.ForProviderReadiness(
+                StatusCodes.Status422UnprocessableEntity,
+                ProviderDestinationProhibitedException.ReasonCode,
+                ProviderDestinationProhibitedException.ReasonCode,
+                retryable: false,
+                result.CorrelationId);
         }
 
         if (string.Equals(result.CategoryCode, "provider_rate_limited", StringComparison.Ordinal))

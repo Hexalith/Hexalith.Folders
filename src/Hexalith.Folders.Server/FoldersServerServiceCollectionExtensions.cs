@@ -11,6 +11,7 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.OperationalStatus;
 using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Queries.ContextSearch;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Queries.Gateway;
@@ -103,7 +104,12 @@ public static class FoldersServerServiceCollectionExtensions
         services.TryAddScoped<FolderAccessTenantGate>();
         services.TryAddScoped<FolderCreationService>();
         services.TryAddScoped<FolderAccessMutationService>();
-        services.TryAddScoped<ConfigureProviderBindingService>();
+        services.TryAddScoped(static provider => new ConfigureProviderBindingService(
+            provider.GetRequiredService<LayeredFolderAuthorizationService>(),
+            provider.GetRequiredService<IOrganizationProviderBindingRepository>(),
+            provider.GetService<TimeProvider>(),
+            provider.GetService<IOptions<FoldersProviderBindingOptions>>(),
+            provider.GetRequiredService<ProviderDestinationPolicy>()));
 
         // In-memory organization provider-binding write store default, consistent with the other
         // in-memory provider/read-model defaults registered for the server composition. Production

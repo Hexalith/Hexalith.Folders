@@ -55,8 +55,11 @@ public sealed class FoldersDevelopmentCatalogCompositionTests
             var folderCommands = folderOperations.Where(operation => operation.Kind == "command").ToArray();
             folderCommands.Length.ShouldBe(19);
             folderCommands.Single(operation => operation.RouteId == "folders-provision-folder").Ingress.ShouldBe("internal");
-            folderCommands.Where(operation => operation.RouteId != "folders-provision-folder")
-                .ShouldAllBe(operation => operation.Ingress == "public" && operation.Eligibility == "agent-eligible");
+            var publicFolderCommands = folderCommands.Where(operation => operation.RouteId != "folders-provision-folder").ToArray();
+            publicFolderCommands.ShouldAllBe(operation => operation.Ingress == "public");
+            publicFolderCommands.Where(operation => operation.Eligibility == "UI-only").Select(operation => operation.RouteId).Order(StringComparer.Ordinal)
+                .ShouldBe(["folders-archive-folder", "folders-mutate-files"]);
+            publicFolderCommands.Count(operation => operation.Eligibility == "agent-eligible").ShouldBe(16);
             var nonCommandFolderOperations = folderOperations.Where(operation => operation.Kind != "command").ToArray();
             nonCommandFolderOperations.Length.ShouldBe(22);
             nonCommandFolderOperations.Count(operation => operation.Ingress == "internal").ShouldBe(5);

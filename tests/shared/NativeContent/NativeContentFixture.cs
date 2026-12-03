@@ -41,6 +41,7 @@ internal sealed class NativeContentFixture : IAsyncDisposable
     internal List<string> Requests { get; } = [];
     internal string? ContentFailure { get; set; }
     internal ClaimsPrincipal Principal { get; } = new(new ClaimsIdentity([new Claim("sub", "user-a"), new Claim("eventstore:tenant", "tenant-a"), new Claim("eventstore:permission", "mutate_files"),
+        new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui"),
         new Claim("eventstore:permission", "lock_workspace"), new Claim("eventstore:permission", "read_metadata"), new Claim("eventstore:permission", "read_workspace_lock")], "native-test"));
     /// <summary>Creates an isolated native handler fixture with an explicitly supplied human principal.</summary>
     /// <param name="folder">The fixture folder.</param>

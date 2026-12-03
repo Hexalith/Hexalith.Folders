@@ -10,8 +10,10 @@ reconciliation owns `execution_authorization_status`; this story does not
 change `planning-story-manifest.yaml`.
 
 Story 12.3 subsequently declared the durable workspace file error outcomes.
+Story 13.1 adds a REST-only provider readiness denial to the disabled v2 candidate.
+It changes no McpCli declaration, handoff approval, or exposure decision.
 The declaration drift gate checks the current candidate `contract_spine_sha256`
-`62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759`.
+`30be9a66ac92593d1c9e529c467c4f4bc546f6a971de844e2ba79771807eff0c`.
 The owner decision above identifies the original handoff bytes.
 
 The assembly declares module `folders`, String identifiers, Explicit wire types,

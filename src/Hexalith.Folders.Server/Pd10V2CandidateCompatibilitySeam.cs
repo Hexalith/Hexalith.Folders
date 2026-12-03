@@ -1044,7 +1044,8 @@ public static partial class Pd10V2CandidateCompatibilitySeam
                 or ("query_timeout", _) => "revise_request",
             ("idempotency_key_expired", _) => "refresh_state_then_submit_with_new_key",
             ("authorization_revocation_detected", _) or ("dirty_workspace", _)
-                or ("commit_failed", _) or ("provider_readiness_failed", _) => "contact_operator",
+                or ("commit_failed", _) or ("provider_readiness_failed", _)
+                or ("endpoint_destination_prohibited", _) => "contact_operator",
             ("unknown_provider_outcome", _) or ("reconciliation_required", _) => "wait_for_reconciliation",
             ("provider_failure_known", _) => "do_not_retry",
             ("idempotency_admission_unavailable", _) => "retry",

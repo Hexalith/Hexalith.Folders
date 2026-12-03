@@ -18,6 +18,7 @@ using Hexalith.EventStore.Contracts.Projections;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.EventStore.DomainService.Content;
+using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
@@ -4132,7 +4133,8 @@ public sealed class GoldenLifecycleParityTests
             WebApplication app = builder.Build();
             app.Use(async (http, next) =>
             {
-                http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "integration"));
+                http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a"),
+                    new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")], "integration"));
                 // Supply the current actor snapshot normally provided by EventStore's /process invocation.
                 if (http.Request.Path == FoldersServerModule.ProcessRoute)
                 {

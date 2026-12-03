@@ -17,9 +17,9 @@ and [`docs/sdk/authentication.md`](../sdk/authentication.md). For provider failu
 [`audit-and-redaction.md`](audit-and-redaction.md) and
 [`incident-alerting-and-recovery.md`](incident-alerting-and-recovery.md).
 
-## Generated canonical category vocabulary (47)
+## Generated canonical category vocabulary (48)
 
-The wire vocabulary is the generated `CanonicalErrorCategory` enum — **exactly 47 members**, emitted on the
+The wire vocabulary is the generated `CanonicalErrorCategory` enum — **exactly 48 members**, emitted on the
 RFC 9457 `category` extension. This is the authoritative SDK-facing set; the catalog never invents categories
 the generated enum does not declare.
 
@@ -74,13 +74,15 @@ the generated enum does not declare.
 | `redacted` |
 | `internal_error` |
 | `concurrency_conflict` |
+| `endpoint_destination_prohibited` |
 
 ## Parity oracle outcome mappings (44)
 
 The parity oracle `tests/fixtures/parity-contract.yaml` is the source of truth for cross-surface outcome
-mappings. Its `outcome_mapping` rows currently carry **44 distinct canonical categories**. The **three**
-generated categories intentionally outside the oracle path are `success` (the non-error outcome),
-`client_configuration_error`, and `credential_missing` (pre-SDK behavior with no HTTP call).
+mappings. Its `outcome_mapping` rows currently carry **44 distinct canonical categories**. The four
+categories outside that cross-surface set are `success` (the non-error outcome),
+`client_configuration_error` and `credential_missing` (pre-SDK behavior), and
+`endpoint_destination_prohibited` (a readiness-only runtime problem in the disabled v2 REST candidate).
 
 <!-- oracle-carried-categories -->
 
@@ -140,6 +142,8 @@ Errors are returned as RFC 9457 Problem Details. Beyond the standard `type`, `ti
 the single safe-denial envelope to `404`; idempotency/repository/lock/reconciliation/concurrency conflicts and expired keys to `409`; `lock_expired` to `410`;
 `provider_rate_limited` to `429`; `validation_error` to `400`; readiness/capability/transition/path/file
 classes to `422`; unavailable/projection/internal classes to `503`; and all remaining denials to `403`.
+The authorized v2 readiness route returns `endpoint_destination_prohibited` as a metadata-only 422
+with `retryable: false` and `contact_operator`. Historical v1 and McpCli do not add this outcome.
 
 ## Retryability and client-action guidance
 

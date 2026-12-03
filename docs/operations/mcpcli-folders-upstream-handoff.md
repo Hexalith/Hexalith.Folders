@@ -1,22 +1,23 @@
-# Folders producer handoff for McpCli Story 6.1
+# Folders enrollment handoff for McpCli Story 6.1
 
-**Hold Story 6.1 and `EXT-MCPCLI-FOLDERS-ENROLLMENT`.** The producer patch
-removes both K12 McpCli declarations and both heads refuse the commands before
-sending anything. Connected discovery still displays the legacy Gateway rows,
-the current dependency policy does not admit the package graph, and the
-published Aspire helper cannot compose a source-free Folders service. This is
-a local candidate and blocker handoff, not a release or enrollment receipt.
+**No-go for `EXT-MCPCLI-FOLDERS-ENROLLMENT`.** The 2026-12-03 recheck
+reproduced NU1109 with the current McpCli pins, K12 visibility in connected
+loopback discovery, and failure to build a source-free composition with the
+published helper. No Gateway build or release is selected and qualified. Keep
+Folders 5.13, enrollment-level 5.14, and McpCli 6.1 open. This is an enrollment
+blocker handoff, not acceptance, a release receipt, or retirement approval.
+See the [recheck evidence](../evidence/mcpcli-folders-handoff/recheck-2026-12-03.json).
 
 ## Exact inputs
 
 | Input | Verified identity |
 | --- | --- |
-| Folders remote `main` and both published package source SHAs | [`20bb1e3b31283c36ab4f18c342075fec2df5b231`](https://github.com/Hexalith/Hexalith.Folders/commit/20bb1e3b31283c36ab4f18c342075fec2df5b231) |
+| Source SHA in both published package nuspecs, matching the v2.5.0 tag | [`20bb1e3b31283c36ab4f18c342075fec2df5b231`](https://github.com/Hexalith/Hexalith.Folders/commit/20bb1e3b31283c36ab4f18c342075fec2df5b231) |
 | Latest published Folders Contracts and helper | `Hexalith.Folders.Contracts 2.5.0` and `Hexalith.Folders.Aspire 2.5.0`, confirmed on NuGet.org and [Folders v2.5.0](https://github.com/Hexalith/Hexalith.Folders/releases/tag/v2.5.0) |
 | Published package SHA-256 | Contracts `569cdaeea80b9f48418d00498152e319e9d715462d2cbea026fb06aeade46dad`, Aspire `2c4dcff773d38f6bca9c6ca036885d84a35a2a1965468b67355264f47451b338` |
-| Folders patch and test baseline | The source patch was tested on local parent `0824f2069995982361531b745f170ddc1da07031`. The tested source and test changes now appear in local commit `945f241e4dfa58637bcaf4350f133228d30ba7a4`. The two Contracts declaration edits have patch SHA-256 `d3c03afaa629befa0047cb7ec667dbef234955b884e737c308fb8f2aa5e042c0`. The probe packs them as `Hexalith.Folders.Contracts 2.5.1-ad23.1` in a disposable local feed. That is not a proposed stable version or a published SHA. No helper successor exists in this handoff. |
-| McpCli runtime and policy checked | [Remote `main` `2ac2ed19d71df24696f7e2a5522e33db70fff852`](https://github.com/Hexalith/Hexalith.McpCli/commit/2ac2ed19d71df24696f7e2a5522e33db70fff852), with its Builds pin `46ccf74424acb17366f556aec3222ad2b6c8d99f`. The published McpCli tool is `5.0.3` from `4dea2534d4b5e20765acb16753f884e43bb6160d`, not the test host. |
-| Approved Folders inventory | [1.1.0 at McpCli `c6a40c10fd6db19cfce4cb0592f3b82bbb853729`](https://github.com/Hexalith/Hexalith.McpCli/blob/c6a40c10fd6db19cfce4cb0592f3b82bbb853729/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md), SHA-256 `54a6f61d4f0d83876d8113c7c9d8775dc73190ecdbd8a3beb34cda10946d6407` |
+| Folders candidate probe source | `945f241e4dfa58637bcaf4350f133228d30ba7a4`, archived without working-tree edits. The probe packs that source as `Hexalith.Folders.Contracts 2.5.1-ad23.1` in a disposable local feed. This is not a proposed stable version or a published package. No helper successor is qualified in this handoff. |
+| McpCli runtime and policy checked | [Remote `main` `6ba00dde1c3ab42d79708a49a2136d0a416866b6`](https://github.com/Hexalith/Hexalith.McpCli/commit/6ba00dde1c3ab42d79708a49a2136d0a416866b6), with its Builds pin `46ccf74424acb17366f556aec3222ad2b6c8d99f`. The published McpCli tool is `5.0.3` from `4dea2534d4b5e20765acb16753f884e43bb6160d`, not the test host. |
+| Approved Folders inventory | [1.1.0 at McpCli `c6a40c10fd6db19cfce4cb0592f3b82bbb853729`](https://github.com/Hexalith/Hexalith.McpCli/blob/c6a40c10fd6db19cfce4cb0592f3b82bbb853729/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md), SHA-256 `54a6f61d4f0d83876d8113c7c9d8775dc73190ecdbd8a3beb34cda10946d6407`. The inventory's historical Folders source pin is `7eab70e9332c0573b50dce5b219e425b6a2d363c`, not the 2.5.0 source. |
 | Matching approval | [Story 5.8 A2 owning-maintainer receipt](https://github.com/Hexalith/Hexalith.McpCli/blob/c6a40c10fd6db19cfce4cb0592f3b82bbb853729/_bmad-output/implementation-artifacts/evidence/story-5-8/approval.json), Jérôme Piquot (`jpiquot`), 2026-11-13. SHA-256 `5abdbfeeedcabde4e34606702358f0e821413c71230056fa4bc7ca54a043c88e`. This approves the inventory and dispositions, not a 2.5.x enrollment, new vectors, or live scenarios. |
 
 ## AD-23 release blocker
@@ -35,9 +36,11 @@ identifier round-trip coverage.
 
 Connected discovery is the remaining AD-23 blocker. Folders still exports the
 legacy command routes as public, and the [EventStore metadata endpoint](https://github.com/Hexalith/Hexalith.EventStore/blob/b100b81c756c257dd3b58fe21a465890323d1680/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs)
-exports every public route. [McpCli reconciliation](https://github.com/Hexalith/Hexalith.McpCli/blob/2ac2ed19d71df24696f7e2a5522e33db70fff852/src/Hexalith.McpCli.Core/Catalog/CatalogService.cs)
+exports every public route. [McpCli reconciliation](https://github.com/Hexalith/Hexalith.McpCli/blob/6ba00dde1c3ab42d79708a49a2136d0a416866b6/src/Hexalith.McpCli.Core/Catalog/CatalogService.cs)
 intentionally shows Gateway-served entries without local Contracts as
-non-executable. Labeling them `UI-only` by itself would not hide public rows.
+non-executable. The current-pin restore failed before the replay, which ran
+only in an aligned disposable fixture. Labeling them `UI-only` by itself would
+not hide public rows.
 Changing the ingress to `internal` would change legacy human admission. Ask
 Folders and EventStore/Gateway owners to approve a producer-side catalog or
 topology that omits those rows from agent discovery while preserving approved
@@ -65,22 +68,27 @@ Canonical names and exact CLR names are in the hash-bound inventory and the
 replay, conflict, expiry, task binding and caller-key separation. Signed
 `/process` cases exercise authorization and effects at the receiver. Neither is
 the deployed Gateway, actor, and admission-store test. C05
-`ConfigureProviderBinding` has two independent blockers. Its positive fixture
-injects the reserved aggregate rather than using the public
-`providerBindingRef` sent by McpCli. The 16-character minimum on
-`providerFamilyRef` also excludes the domain's provider-kind values used by the
-fixture. Ask Folders and EventStore owners for a contract-valid provider-family
-representation and generic upstream routing preserving the public opaque ID.
+`ConfigureProviderBinding` has two independent blockers. The
+[positive receiver fixture](../../tests/Hexalith.Folders.Server.Tests/McpCliProcessAdmissionAndAuthorizationTests.cs)
+injects the reserved aggregate instead of sending the public
+`providerBindingRef` through the Gateway. It supplies `forgejo` as
+`providerFamilyRef`, but all currently accepted provider-kind names fall
+below the [decorated contract](../../src/Hexalith.Folders.Contracts/Commands/ConfigureProviderBinding.cs)'s
+16-character minimum. Ask Folders and EventStore owners for a contract-valid
+provider-family representation and generic upstream routing preserving the
+public opaque ID.
 C04 `ConfigureBranchRefPolicy` additionally needs owner qualification of
-retained idempotency records. Keep C13's existing promotion hold. Before
-closing the story, prove authorization **before** replay lookup and reconcile
+retained idempotency records. Keep the C13 promotion hold cited by the
+[approved migration plan](https://github.com/Hexalith/Hexalith.AI.Tools/blob/2e591bddc6c951ee8a2018c2bac05755f2f5af00/hexalith-mcpcli-migration-instructions.md#independent-delivery-and-removal-gates).
+Before closing the story, prove authorization **before** replay lookup and reconcile
 the caller key at Gateway intake in the chosen deployment. C10 receipt-first
 archive handling remains a separate retained-surface issue, not permission to
 enroll C10.
 
 **Story 5.14's narrowed receiver slice is done, but the enrollment dependency
-stays open.** The signed `/query` suite exercises all 17 registered handlers
-using Dapr-backed read-model code over a recording state fixture. The positive
+stays open.** The [signed `/query` suite](../../tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryHandlersTests.cs)
+exercises all 17 registered handlers using Dapr-backed read-model code over a
+recording state fixture. The positive
 Q13 and Q35 cases inject `ProviderBindingActorId.Create(providerBindingRef)`.
 Raw reference and tenant aliases are rejected before protected reads. The
 generic McpCli operation derives the aggregate from the public payload and
@@ -92,9 +100,35 @@ inventory owners to rule on that exact operation and publish a new immutable
 approval. Do not remove it from this inventory or count the narrower story as
 full coverage. The sprint tracker keeps both 5.13 and 5.14 in progress.
 
+The following rows are flagged individually. Each remains `include / replace`
+until qualified on the selected Gateway or superseded by a new owner-approved
+disposition. None is automatically deferred or dropped.
+
+| Inventory row | Evidence still needed |
+| --- | --- |
+| C04 `ConfigureBranchRefPolicy` | Owner qualification of retained idempotency records, including trusted equivalent replay, changed-intent conflict, and expiry. |
+| C05 `ConfigureProviderBinding` | Admit the exact public payload through both heads, with contract-valid provider-family representation and trusted reserved-actor derivation before admission. Preserve the public ref and deny aliases without protected reads or writes. |
+| C13 `RevokeFolderAccess` | Ask the Folders owner to resolve the promotion hold. Separately prove that an authorized revoke persists the intended ACL effect and that denied or revoked callers disclose no protected state and append nothing. |
+| Q13 `GetProviderBinding` | Gateway derives the reserved actor from the public ref and signs the actual route. Verify no protected read for tenant or actor aliases. |
+| Q35 `ValidateProviderReadiness` | Same public-to-reserved routing proof through the Gateway, including authorized readiness and denial without a protected read. |
+| Q07 `GetFolderFileMetadata` | Signed live file-context handler for metadata. |
+| Q27 `GlobFolderFiles` | Signed live file-context handler for glob results. |
+| Q30 `ListFolderFiles` | Signed live file-context handler for the file listing. |
+| Q32 `ReadFileRange` | Signed file-context handler and bounded-window checks. Resolve content versus metadata read-back with the owner. |
+| Q33 `SearchFolderFiles` | Signed live file-context search handler. Q34 indexed search does not cover this row. |
+| Q01 `GetAuditRecord` | Durable authorized audit-record handler. |
+| Q11 `GetOperationTimelineEntry` | Durable authorized point timeline handler. |
+| Q16 `GetProviderSupportEvidence` | Durable authorized support-evidence handler with a defined tenant-wide routing scope. |
+| Q26 `GetWorkspaceTransitionEvidence` | Durable workspace-transition read model and authorized handler. |
+| Q28 `ListAuditTrail` | Durable authorized audit-list handler. |
+| Q31 `ListOperationTimeline` | Durable authorized timeline-list handler. |
+
 ## Exact Contracts dependency gate
 
-The restored, unpruned `net11.0` graph from published Contracts **2.5.0** is:
+The [exact restore lock](../evidence/mcpcli-folders-handoff/Contracts-2.5.0.lock.json)
+for the unpruned `net11.0` graph from published Contracts **2.5.0** has SHA-256
+`2275affa65a5f232daca8d4c31aa90d0e08792c05c1d71f7ee8098c0747d1abf`.
+This is the standalone package graph.
 
 ```text
 Hexalith.Folders.Contracts 2.5.0
@@ -105,7 +139,7 @@ Hexalith.Folders.Contracts 2.5.0
 └── Hexalith.McpCli.Abstractions 5.0.3
 ```
 
-[Current McpCli policy](https://github.com/Hexalith/Hexalith.McpCli/blob/2ac2ed19d71df24696f7e2a5522e33db70fff852/tools/dependency-policy.json)
+[Current McpCli policy](https://github.com/Hexalith/Hexalith.McpCli/blob/6ba00dde1c3ab42d79708a49a2136d0a416866b6/tools/dependency-policy.json)
 pins EventStore Contracts and Client to **5.7.1**, decoration to **3.0.0**, and
 does not list Folders under enrolled modules. Commons UniqueIds **3.0.4** and
 ByteAether.Ulid **1.4.2** match. Restoring the exact pinned McpCli tool project
@@ -116,7 +150,13 @@ decoration assembly made the functional probe possible. Its combined closure
 moved both EventStore packages to 5.8.0 and added Folders as the only new package
 ID. The combined fixture uses McpCli's same-named local Abstractions project.
 The Folders package's **published** decoration dependency is still 5.0.3.
-This is evidence of a mismatch, not a proposed pin override or an AD-15 pass.
+No combined enrollment graph exists under the current pins. The
+[separate dependency review input](../evidence/mcpcli-folders-handoff/dependency-review-2026-12-03.md)
+isolates the override that clears NU1109 and records the exact production and
+AppHost lock digests. An EventStore-only override was sufficient for a
+diagnostic restore, Release build, and offline Catalog. It did not qualify the
+published decoration requirement, source-free launch, or the selected Gateway.
+No pin or allowlist was changed.
 
 Aspire 2.5.0 is server-free. A standalone restore selected 73 packages with no
 Folders server, worker, UI, domain package or EventStore implementation. Its
@@ -152,6 +192,10 @@ Gateway and Folders receiver with `aspire wait`, record the composition with
 `aspire describe`, and stop that exact AppHost normally on exit. Do not substitute
 a Folders source project, a hand-wired mock for live sign-off, or a Gateway
 port-forward to a shared production environment.
+
+Bind the Gateway release or image digest, exported Catalog digest and
+query authority enrollment to that lane. No shared or live Gateway was used
+for either current probe.
 
 ## Approved live scenario selection
 
@@ -207,18 +251,28 @@ message/correlation ID as the caller key.
   effect supplied by a caller must be rejected before submission. Run both
   K12 non-discovery and non-submission checks against the actual selected
   Gateway, and confirm the denied steps have no durable effects.
-- Retain this scenario selection separately from A2. Obtain approval of the
-  exact vectors and live plan once their inputs are known. Bind inventory,
-  approved vectors and plans by hash and cover each **Operation Shape** computed by
-  McpCli, not an arbitrary number of vectors per operation. V04 does not
-  introduce a content upload path; V07 is caller-key only; V09 uses a new
+- Run a separate, owner-approved plan-backed live Query vector as well as the
+  keyed Command vector. Q29 as the Command plan's postcondition does not
+  satisfy the live Query-vector requirement by itself.
+- Retain this scenario selection separately from A2. For the selected release,
+  approve the exact inventory SHA-256, each vector SHA-256 and each live-plan
+  SHA-256 against the published producer release and selected Gateway
+  before acceptance of the final McpCli paired release. Inventory 1.1.0 is
+  approved at its existing scope, but its release binding and the vector
+  and plan hashes are pending. Use at least
+  one representative vector per computed **Operation Shape**, with both-head
+  loopback request/result parity for every approved vector. Duplicate operation
+  vectors, stale vectors and uncovered shapes fail the McpCli gate. Per-operation
+  handler, routing and exact wire-type checks stay in Folders. V04 does not
+  introduce a content upload path. V07 is caller-key only. V09 uses a new
   manual profile and generic result documents without copying legacy
   credentials, caller claims, or profiles.
 
 ## Verification and release decision
 
-Local .NET 11 Release package-mode builds passed with zero warnings and errors.
-Completed runs had zero failures and skips:
+Earlier local .NET 11 Release package-mode builds passed with zero warnings
+and errors. These completed component runs had zero failures and skips, but
+were not rerun as part of the current-pin and launch probes.
 
 | Lane | Passed |
 | --- | ---: |
@@ -229,22 +283,28 @@ Completed runs had zero failures and skips:
 | Server signed `/query` and persisted read-model fixtures | 39 |
 | Server human catalog and callback boundaries | 9 + 26 |
 
-Reproduce the two-head probe and the isolated published-helper build from the
-Folders root with SDK 11.0.100 and Python dependencies from McpCli's
-`tools/conformance-vectors/v1/requirements.txt`. The first probe exits 3 while
-connected discovery exposes K12 names, and the helper build exits 1 with CS1503.
+Run the [recheck recipe](../evidence/mcpcli-folders-handoff/reproduce-recheck.sh)
+from the Folders root with SDK 11.0.100 and the Python dependencies in McpCli's
+`tools/conformance-vectors/v1/requirements.txt`. It archives the recorded
+Folders, McpCli and Builds sources, reruns the current-pin restore before
+diagnostic alignment, reproduces the connected and source-free failures, and
+regenerates the standalone Contracts lock. The expected gate exits are
+1 (NU1109), 3 (connected K12 visibility), and 1 (CS1503), respectively.
+The SHA-256 of the unpublished package in the recheck record identifies that
+individual probe build, not a byte-stable release artifact.
 
 ```bash
-run-with-temp bash docs/evidence/mcpcli-folders-handoff/probe-exclusions.sh \
-  ../mcpcli .artifacts/mcpcli-folders-handoff
-run-with-temp bash docs/evidence/mcpcli-folders-handoff/probe-published-helper.sh \
-  .artifacts/mcpcli-folders-handoff
+run-with-temp bash docs/evidence/mcpcli-folders-handoff/reproduce-recheck.sh \
+  ../mcpcli .artifacts/folders-enrollment-reproduction
 ```
 
-Require a connected AD-23 pass, selected-environment admission and query
-evidence for the approved operations, reviewed exact dependency graphs, a
-published source-free helper, and hash-bound vector and live-plan approval before
-reopening Story 6.1. Bind the eventual new Contracts and helper package versions,
-SHA, catalog, and selected-environment evidence to the exact approved inputs.
+Resume Story 6.1 when a published producer Contracts/helper pair has connected
+AD-23 and source-free startup proof, Folders 5.13 and enrollment-level 5.14
+have selected-Gateway evidence, and any needed dependency change has a
+separate review. During McpCli enrollment, validate and approve the exact
+inventory, vectors and plans against those producer and Gateway inputs. Once
+the McpCli pair is published, bind the released versions and source SHAs, the
+Catalog digest, the approved hashes, and the live evidence in a final receipt
+for Folders owner acceptance of the external node.
 No changes to McpCli policy or code, no push, no publication, no release
 dispatch, no enrollment and no legacy cutover were performed.

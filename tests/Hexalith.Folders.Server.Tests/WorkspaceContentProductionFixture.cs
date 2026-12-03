@@ -11,6 +11,7 @@ using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.EventStore.Client.Tests.Projections;
+using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Client.Generated;
@@ -40,7 +41,8 @@ internal sealed class WorkspaceContentProductionFixture : IAsyncDisposable
     internal readonly WorkspaceContentProductionPermissionProvider Permissions = new();
     /// <summary>Records the validator contexts used by real content reauthorization.</summary>
     internal readonly WorkspaceContentProductionValidator Validator = new();
-    internal readonly ClaimsPrincipal Principal = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "production-test"));
+    internal readonly ClaimsPrincipal Principal = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a"),
+        new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")], "production-test"));
     internal ContentScope ContentScope { get; } = new("tenant-a", "folders", "folder-a", "workspace-a");
     internal WebApplication App { get; private set; } = null!;
     private DaprAuthoritativeContentStore _seed = null!;

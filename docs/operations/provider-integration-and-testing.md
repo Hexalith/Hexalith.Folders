@@ -193,9 +193,9 @@ expected old SHA. Success requires one final REST observation of the exact full 
 The adapter never invokes Forgejo's combined `/contents` write.
 
 The native profile accepts only regular `100644` entries at touched paths, exact Forgejo versions `15.0.7`
-and `16.0.3`, SHA-1 object identities, classic smart HTTPS, and receive-pack `report-status`. It uses in-memory
-bearer custom headers and a private bare repository with no checkout, hooks, ambient Git configuration,
-submodules, LFS, SSH, dumb HTTP, force, or redirects. Advertisements, transfer, temporary disk, and wall time
+and `16.0.3`, SHA-1 object identities, classic smart HTTPS, and receive-pack `report-status`. The managed
+Git transport supplies the bearer header in memory. The private bare repository has no checkout, hooks,
+ambient Git configuration, submodules, LFS, SSH, dumb HTTP, or force pushes. Advertisements, transfer, temporary disk, and wall time
 are bounded. Authentication, authorization, expected-old conflict, policy rejection, arbitrary rejection,
 unsupported protocol/object format, native-load failure, limits, and transport ambiguity are classified
 separately; only an expected-old mismatch becomes a provider conflict.
@@ -209,8 +209,8 @@ or exact-version drift requires reconciliation. Public results retain only metad
 codes, opaque references, and domain-separated fingerprints.
 
 Forgejo classifies drift explicitly: `ForgejoApiFailureCondition.VersionIncompatible` and
-`SchemaDriftBreaking` both map to `ReconciliationRequired`, and a cross-origin redirect maps to
-`ProviderReadinessFailed`. **An unsupported or failing provider version cannot report ready** — readiness
+`SchemaDriftBreaking` both map to `ReconciliationRequired`. A prohibited destination on the registered
+handler uses `endpoint_destination_prohibited`. **An unsupported or failing provider version cannot report ready** — readiness
 validation fails closed rather than guessing. Forgejo additionally distinguishes a missing repository and a
 missing branch/path (both `ProviderValidationFailed`) and an unsupported capability
 (`UnsupportedProviderCapability`), distinctions the GitHub mapper does not draw. The retained bulk-contents
@@ -220,9 +220,10 @@ shape documents why that operation is inadmissible; runtime file/commit code con
 
 The self-contained compatibility smoke is `pwsh ./tests/tools/run-forgejo-smart-http-alpine-smoke.ps1`.
 It requires Docker and OpenSSL, creates disposable TLS Forgejo `16.0.3` and `15.0.7` instances, builds for
-`linux-musl-x64`, and runs inside `mcr.microsoft.com/dotnet/aspnet:10.0-alpine`. The test refetches the received
+`linux-musl-x64`, and runs inside `mcr.microsoft.com/dotnet/aspnet:11.0-alpine`. The test refetches the received
 pack and proves its sole parent, exact tree and bytes, deletion, and unchanged paths; it also advances the ref
-after receive advertisement and proves the losing expected-old update has no effect. The runner removes its
+after receive advertisement and proves the losing expected-old update has no effect. It also blocks the
+actual receive-pack connection after negotiation and verifies no dispatch or ref change. The runner removes its
 containers, network, certificate, and token on completion.
 
 The live Forgejo lane is operator-triggered and must never be added to PR or scheduled CI. It requires a
@@ -412,3 +413,39 @@ Private target metadata remains in host configuration; retained binding events c
 and semantic fingerprint. Removing or changing a bound profile produces non-retryable
 `fix_provider_configuration` remediation. Restore the matching authorized profile rather than retrying
 provider effects. Storage or source-authority failures retain retryable `provider_binding_authority_unavailable`.
+
+## Provider destination qualification (Story 13.1)
+
+Both production HTTP registrations enforce the shared S-9 policy for credentials-bearing traffic. The
+GitHub registration pins the public API origin for Octokit and the raw REST path. Forgejo admits the
+owner-configured HTTPS authority only after tenant and binding authorization. Port 443 is the default.
+Configure a replacement port list under `Folders:Providers:Destination:AllowedPorts` when the deployment
+requires a different HTTPS port.
+
+The clients do not use system proxies, cookie jars, automatic redirects, or host-wide HTTP discovery
+and retry handlers. Each new socket uses one of
+the normalized addresses validated for that request, with TLS still verifying the original host. A
+prohibited answer causes the entire resolution to fail, even if another answer is public. Read redirects
+are limited to three hops and stay within the same HTTPS authority. Mutations never follow a redirect.
+
+Forgejo stage and commit use the same guarded HTTPS transport for the actual Git operation. Libgit2
+continues to negotiate and verify Git objects and refs, but it receives a process-local remote handle, not
+an HTTPS destination. The managed transport sends the advertisement and pack requests and does not
+mark receive-pack as dispatched until the approved TLS connection begins serializing its body. A blocked
+destination is a known local denial, not an ambiguous remote mutation. An already-dispatched mutation
+still requires reconciliation if its outcome cannot be verified.
+
+There is no configured private exception. A future deployment exception must name the deployment,
+exact DNS host, HTTPS port, and approved private addresses matched by its network rule. It must reference
+the network rule, Security and Architecture reviews, and sponsor approval. Metadata, link-local,
+loopback, and other special-purpose addresses are not eligible. The application cannot attest that the
+deployment has installed the named network rule. Operations must verify that rule against the exact
+deployment before admission.
+
+The isolated test lane exercises the registered Forgejo readiness transport, GitHub's existing
+Octokit repository-binding read, and GitHub's raw ref-status read with synthetic credentials, a TLS origin, and proxy and redirect observers.
+The GitHub live readiness probe remains Story 3.3 work. The separate Alpine Forgejo smoke uses only
+throwaway fixtures for fetch, stage, push, and stale-ref controls. The disabled v2 candidate can return
+the metadata-only, non-retryable `endpoint_destination_prohibited` 422 to an authorized caller.
+Historical v1 and McpCli contracts are unchanged. Neither synthetic qualification nor this candidate
+outcome closes Story 1.17's rollout gates, qualifies a deployment, activates v2, or authorizes live writes.

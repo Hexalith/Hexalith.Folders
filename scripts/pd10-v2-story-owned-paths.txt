@@ -9,6 +9,7 @@ docs/contract/pd10-v2-consumer-discovery.md
 docs/contract/sdk-generation-and-idempotency-helpers.md
 docs/operations/canonical-error-catalog.md
 docs/operations/dapr-policy-conformance.md
+docs/operations/provider-integration-and-testing.md
 docs/sdk/api-reference.md
 docs/sdk/cli-reference.md
 docs/sdk/mcp-reference.md
@@ -901,6 +902,9 @@ src/Hexalith.Folders/Providers/Forgejo/ForgejoOperationSourceBindings.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoOperationStatusRequest.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoOperationStatusResult.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoPermissionEvidence.cs
+src/Hexalith.Folders/Providers/Forgejo/ForgejoPinnedGitSession.cs
+src/Hexalith.Folders/Providers/Forgejo/ForgejoPinnedGitStream.cs
+src/Hexalith.Folders/Providers/Forgejo/ForgejoPinnedGitSubtransport.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.Operations.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoProviderConstants.cs
@@ -910,6 +914,7 @@ src/Hexalith.Folders/Providers/Forgejo/ForgejoRateLimitEvidence.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoReadinessMapper.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoReadinessRequest.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoReadinessResult.cs
+src/Hexalith.Folders/Providers/Forgejo/ForgejoReceivePackContent.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoRefObservation.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoRepositoryBindingRequest.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoRepositoryBindingResult.cs
@@ -973,8 +978,14 @@ src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClientFactory.cs
 src/Hexalith.Folders/Providers/GitHub/PooledGitHubHttpMessageHandler.cs
 src/Hexalith.Folders/Providers/GitHub/UnconfiguredGitHubCredentialResolver.cs
 src/Hexalith.Folders/Providers/Shared/CanonicalEvidenceWriter.cs
+src/Hexalith.Folders/Providers/Shared/FoldersProviderDestinationOptions.cs
 src/Hexalith.Folders/Providers/Shared/ProviderAdapterGuards.cs
+src/Hexalith.Folders/Providers/Shared/ProviderDestinationHttpHandler.cs
+src/Hexalith.Folders/Providers/Shared/ProviderDestinationMeterFactory.cs
+src/Hexalith.Folders/Providers/Shared/ProviderDestinationPolicy.cs
+src/Hexalith.Folders/Providers/Shared/ProviderDestinationProhibitedException.cs
 src/Hexalith.Folders/Providers/Shared/ProviderEvidenceHash.cs
+src/Hexalith.Folders/Providers/Shared/ProviderPrivateDestinationException.cs
 src/Hexalith.Folders/Queries/Audit/AuditFreshness.cs
 src/Hexalith.Folders/Queries/Audit/AuditMapping.cs
 src/Hexalith.Folders/Queries/Audit/AuditQueryResultCode.cs
@@ -1637,6 +1648,7 @@ tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoManifestAndDriftTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderOperationTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderReadinessValidationServiceTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderTests.cs
+tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoRegisteredDestinationFixture.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoSmartHttpGitTransportIntegrationTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoSmartHttpGitTransportTests.cs
 tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoStaticHttpMessageHandler.cs
@@ -1652,6 +1664,7 @@ tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDriftConformanceTests.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.Operations.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.Preparation.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.cs
+tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubRegisteredDestinationFixture.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/OctokitGitHubApiClientTests.Operations.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/OctokitGitHubApiClientTests.Timeout.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/OctokitGitHubApiClientTests.cs
@@ -1670,6 +1683,10 @@ tests/Hexalith.Folders.Tests/Providers/GitHub/ThrowingReadOnlyList.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/OverproducingProviderSupportEvidenceReadModel.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderReadinessValidationServiceTests.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderSupportEvidenceQueryHandlerTests.cs
+tests/Hexalith.Folders.Tests/Providers/Shared/ProviderDestinationPolicyTests.cs
+tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressAmbientHandler.cs
+tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressQualificationCollection.cs
+tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressRegistrationTests.cs
 tests/Hexalith.Folders.Tests/Queries/Audit/AuditQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/BranchRefPolicyReadModelTests.cs
 tests/Hexalith.Folders.Tests/Queries/ContextSearch/ContextSearchQueryHandlerTests.cs

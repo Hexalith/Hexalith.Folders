@@ -246,8 +246,17 @@ public static class FoldersServiceCollectionExtensions
                 "GitHub RequestTimeout must be between 1 and 120 seconds.")
             .ValidateOnStart();
         services.AddOptions<FoldersProviderDestinationOptions>()
-            .Configure<IServiceProvider>(static (options, provider) => provider.GetService<IConfiguration>()?
-                .GetSection(FoldersProviderDestinationOptions.SectionName).Bind(options));
+            .Configure<IServiceProvider>(static (options, provider) =>
+            {
+                IConfigurationSection? section = provider.GetService<IConfiguration>()?.GetSection(FoldersProviderDestinationOptions.SectionName);
+                if (section?.GetSection(nameof(FoldersProviderDestinationOptions.AllowedPorts)).Exists() == true)
+                {
+                    // An explicit deployment port list replaces the HTTPS default.
+                    options.AllowedPorts = [];
+                }
+
+                section?.Bind(options);
+            });
         services.TryAddSingleton(static sp => new ProviderDestinationPolicy(
             sp.GetRequiredService<IOptions<FoldersProviderDestinationOptions>>().Value));
         services.TryAddSingleton<IGitHubApiClientFactory, OctokitGitHubApiClientFactory>();
@@ -255,6 +264,8 @@ public static class FoldersServiceCollectionExtensions
         {
             client.Timeout = TimeSpan.FromSeconds(30);
         }).ConfigurePrimaryHttpMessageHandler(static provider => provider.GetRequiredService<ProviderDestinationPolicy>().CreateHandler())
+            // Host-wide resilience and service discovery must not replay or rewrite provider requests.
+            .ConfigureAdditionalHttpMessageHandlers(static (handlers, _) => handlers.Clear())
             .RemoveAllLoggers();
         services.TryAddSingleton<IForgejoApiClientFactory>(static sp => new ForgejoHttpApiClientFactory(
             sp.GetRequiredService<IHttpClientFactory>()));

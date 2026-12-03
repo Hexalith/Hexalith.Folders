@@ -2878,6 +2878,16 @@ namespace Hexalith.Folders.Client.Generated
                             throw new HexalithFoldersApiException<ProblemDetails>("Candidate runtime problem response derived from reachable producers.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ProblemDetails>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new HexalithFoldersApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new HexalithFoldersApiException<ProblemDetails>("Candidate runtime problem response derived from reachable producers.", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
                         if (status_ == 429)
                         {
                             var objectResponse_ = await ReadObjectResponseAsync<ProblemDetails>(response_, headers_, cancellationToken).ConfigureAwait(false);
@@ -13522,6 +13532,9 @@ namespace Hexalith.Folders.Client.Generated
         [System.Runtime.Serialization.EnumMember(Value = @"workspace_preparation_failed")]
         Workspace_preparation_failed = 46,
 
+        [System.Runtime.Serialization.EnumMember(Value = @"endpoint_destination_prohibited")]
+        Endpoint_destination_prohibited = 47,
+
     }
 
     /// <summary>
@@ -16297,6 +16310,9 @@ namespace Hexalith.Folders.Client.Generated
 
         [System.Runtime.Serialization.EnumMember(Value = @"lock_not_owned")]
         Lock_not_owned = 52,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"endpoint_destination_prohibited")]
+        Endpoint_destination_prohibited = 53,
 
     }
 

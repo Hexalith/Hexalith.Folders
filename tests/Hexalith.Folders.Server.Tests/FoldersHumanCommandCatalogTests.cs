@@ -26,7 +26,8 @@ public sealed class FoldersHumanCommandCatalogTests
     [Theory]
     [InlineData("ui")]
     [InlineData("agent")]
-    public void EveryExistingCommandRetainsItsSupportedHumanEligibility(string surface)
+    [InlineData("service")]
+    public void OnlyArchiveAndMutateFilesRequireTheUiSurface(string surface)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(surface);
         string[] publishedCommands = typeof(FoldersServerModule).GetFields(BindingFlags.Public | BindingFlags.Static)
@@ -37,14 +38,17 @@ public sealed class FoldersHumanCommandCatalogTests
         var commands = operations.Where(operation => operation.Kind == "command").ToArray();
         commands.Select(operation => operation.MessageType).Order(StringComparer.Ordinal).ShouldBe(publishedCommands);
         commands.Length.ShouldBe(19);
+        operations.Where(operation => operation.Eligibility == "UI-only").Select(operation => operation.RouteId).Order(StringComparer.Ordinal)
+            .ShouldBe(["folders-archive-folder", "folders-mutate-files"]);
         ClaimsPrincipal human = Human(surface);
         EventStoreHttpHostSecurityExtensions.IsHuman(human).ShouldBeTrue();
         foreach (var operation in commands.Where(operation => operation.MessageType != FoldersServerModule.ProvisionFolderCommandType))
         {
+            bool restricted = operation.MessageType is FoldersServerModule.ArchiveFolderCommandType or FoldersServerModule.MutateFilesCommandType;
             operation.Ingress.ShouldBe("public");
-            operation.Eligibility.ShouldBe("agent-eligible");
+            operation.Eligibility.ShouldBe(restricted ? "UI-only" : "agent-eligible");
             operation.Digest.ShouldBe(RouteCatalogCodec.ComputeOperationContractDigest(operation));
-            RouteCatalogSurfacePolicy.Allows(operation, human).ShouldBeTrue();
+            RouteCatalogSurfacePolicy.Allows(operation, human, verifiedOriginatingProof: true).ShouldBe(!restricted || surface == "ui");
             RouteCatalogSurfacePolicy.Allows(operation, new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(RouteCatalogSurfacePolicy.ClaimType, surface)]))).ShouldBeFalse();
             RouteCatalogSurfacePolicy.Allows(operation, new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "human-a")], "Bearer")))
@@ -99,14 +103,19 @@ public sealed class FoldersHumanCommandCatalogTests
                 type => type.FullName == command.Route.Execution!.HandlerType);
             string ingress = command.Route.MessageType == FoldersServerModule.ProvisionFolderCommandType
                 ? "internal" : "public";
+            string eligibility = command.Route.MessageType is FoldersServerModule.ArchiveFolderCommandType or FoldersServerModule.MutateFilesCommandType
+                ? "UI-only" : "agent-eligible";
             var runtimeOperation = RouteOperationSchema.Create(command.Route, payload, typeof(SubmitCommandResponse),
-                ingress, "agent-eligible", JsonSerializerOptions.Web);
+                ingress, eligibility, JsonSerializerOptions.Web);
 
             operations[command.Route.RouteId].Digest.ShouldBe(runtimeOperation.Digest, command.Route.RouteId);
         }
     }
 
     [Theory]
+    [InlineData(FoldersServerModule.ArchiveFolderCommandType, "/api/v1/folders/folder-a/archive")]
+    [InlineData(FoldersServerModule.MutateFilesCommandType, "/api/v1/folders/folder-a/workspaces/workspace-a/files/add")]
+    [InlineData(FoldersServerModule.MutateFilesCommandType, "/api/v1/folders/folder-a/workspaces/workspace-a/native/files/add")]
     [InlineData(FoldersServerModule.CreateFolderCommandType, "/api/v1/folders")]
     [InlineData(FoldersServerModule.CommitWorkspaceCommandType, "/api/v1/folders/folder-a/workspaces/workspace-a/commits")]
     [InlineData(FoldersServerModule.NativeTaskCommandType, "/api/v1/folders/folder-a/workspaces/workspace-a/native/task-lease")]
@@ -126,7 +135,7 @@ public sealed class FoldersHumanCommandCatalogTests
         var command = new SubmitCommandRequest("message-a", "tenant-a", "folders", "folder-a", commandType,
             JsonSerializer.SerializeToElement(new { workspaceId = "workspace-a", taskId = "task-a" }), "correlation-a",
             new Dictionary<string, string> { ["taskId"] = "task-a" }, "key-a");
-        if (commandType == FoldersServerModule.NativeTaskCommandType)
+        if (route.Contains("/native/", StringComparison.Ordinal))
             context.Items[WorkspaceNativeEndpoints.AuthorizedSubmissionItem] = command;
         if (commandType == FoldersServerModule.AuthorizeContentErasureCommandType)
             context.Items["Folders:ContentRetentionAuthorized"] = true;

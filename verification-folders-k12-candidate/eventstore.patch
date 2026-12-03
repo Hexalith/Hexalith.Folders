@@ -1,0 +1,105 @@
+diff --git a/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs b/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs
+index 185871d..6be09a4 100644
+--- a/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs
++++ b/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs
+@@ -26,7 +26,8 @@ public sealed class RoutingCatalogMetadataController(IRouteCatalogAuthority? aut
+         return Ok(new
+         {
+             envelope.SchemaVersion, envelope.Generation, lease.Snapshot.RootDigest,
+-            operations = envelope.Operations!.Where(o => o.Ingress == "public").Select(operation => new
++            operations = envelope.Operations!.Where(operation => operation.Ingress == "public"
++                && (operation.Eligibility != "UI-only" || RouteCatalogSurfacePolicy.Allows(operation, User))).Select(operation => new
+             {
+                 operation.RouteId, operation.ContractVersion, operation.Eligibility, operation.Digest,
+                 operation.RequestSchema, operation.ResultSchema,
+diff --git a/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs b/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs
+index 19a2359..76ae7fb 100644
+--- a/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs
++++ b/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs
+@@ -128,8 +128,12 @@ public class RouteCatalogV3IngressTests
+         var original = new RouteCatalogTestFixture().Envelope;
+         string removed = original.Declarations.First(d => d.Kind == "command" && d.RouteId != "counter-increment-counter").RouteId;
+         var declarations = original.Declarations.Where(d => d.RouteId != removed).ToArray();
++        var command = declarations.Single(d => d.RouteId == "counter-increment-counter");
++        var query = declarations.First(d => d.Kind == "query" && d.Domain == "counter");
+         var operations = declarations.Select(d => new RouteOperationContract(d.RouteId, d.ContractVersion,
+-            d.Kind == "projection" || d.Execution!.RequiresDelegatedContext ? "internal" : "public", "UI-only",
++            d.Kind == "projection" || d.Execution!.RequiresDelegatedContext ? "internal" : "public",
++            d.RouteId == command.RouteId || d.RouteId == query.RouteId ? "UI-only"
++                : d.Kind == "query" ? "confirmation-required" : "agent-eligible",
+             JsonSerializer.SerializeToElement(new { type = "object" }), JsonSerializer.SerializeToElement(new { type = "object" }), string.Empty,
+             d.Kind, d.Domain, d.MessageType ?? d.ProjectionType)).Select(o => o with { Digest = RouteCatalogCodec.ComputeOperationContractDigest(o) }).ToArray();
+         var policies = original.Idempotency.Where(i => i.RouteId != removed).Select(i => i with { Generation = 2 })
+@@ -193,29 +197,54 @@ public class RouteCatalogV3IngressTests
+         });
+         app.UseAuthentication(); app.UseAuthorization(); app.MapControllers(); await app.StartAsync();
+         using var client = app.GetTestClient();
+-        string Token(string surface) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
++        string Token(params string[] surfaces) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+         {
+             Issuer = "catalog-test", Audience = "catalog-test", Expires = DateTime.UtcNow.AddMinutes(5),
+             SigningCredentials = new(new SymmetricSecurityKey(signing), SecurityAlgorithms.HmacSha256),
+             Subject = new ClaimsIdentity([new("sub", "test-user"), new("eventstore:tenant", "tenant-a"),
+-                new(RouteCatalogSurfacePolicy.ClaimType, surface)]),
++                .. surfaces.Select(surface => new Claim(RouteCatalogSurfacePolicy.ClaimType, surface))]),
+         });
+         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token("agent"));
+-        var command = declarations.Single(d => d.RouteId == "counter-increment-counter");
+         using var commandResponse = await client.PostAsJsonAsync("/api/v1/commands", new SubmitCommandRequest("01JAAAAAAAAAAAAAAAAAAAAAAA", "tenant-a", command.Domain,
+             "counter-a", command.MessageType!, JsonSerializer.SerializeToElement(new { amount = 1 })));
+         commandResponse.StatusCode.ShouldBe(HttpStatusCode.Forbidden); commandEffects.Effects.ShouldBe(0); leases.ShouldBe(0);
+         tenant.ReceivedCalls().Count().ShouldBe(1); rbac.ReceivedCalls().Count().ShouldBe(1);
+-        var query = declarations.First(d => d.Kind == "query" && d.Domain == "counter");
+         using var queryResponse = await client.PostAsJsonAsync("/api/v1/queries", new SubmitQueryRequest("tenant-a", query.Domain, "counter-a", query.MessageType!));
+         queryResponse.StatusCode.ShouldBe(HttpStatusCode.Forbidden); leases.ShouldBe(0);
+         using var generatedResponse = await client.GetAsync("/catalog-v3-generated-probe");
+         generatedResponse.StatusCode.ShouldBe(HttpStatusCode.Forbidden); generated.Effects.ShouldBe(0); leases.ShouldBe(0);
+-        using var metadata = await client.GetAsync("/api/v1/routing/catalog");
+-        metadata.StatusCode.ShouldBe(HttpStatusCode.OK);
+-        string content = await metadata.Content.ReadAsStringAsync();
+-        content.ShouldNotContain("retainedIdempotency"); content.ShouldNotContain("keyMap"); content.ShouldNotContain(removed);
+-        foreach (var operation in operations.Where(o => o.Ingress == "internal")) content.ShouldNotContain(operation.RouteId);
++        var publicControls = operations.Where(o => o.Ingress == "public" && o.Eligibility != "UI-only").ToArray();
++        publicControls.ShouldContain(operation => operation.Eligibility == "agent-eligible");
++        publicControls.ShouldContain(operation => operation.Eligibility == "confirmation-required");
++        foreach (string surface in new[] { "agent", "service", "ui" })
++        {
++            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(surface));
++            using var metadata = await client.GetAsync("/api/v1/routing/catalog");
++            metadata.StatusCode.ShouldBe(HttpStatusCode.OK);
++            metadata.Headers.CacheControl!.NoStore.ShouldBeTrue();
++            string content = await metadata.Content.ReadAsStringAsync();
++            using var document = JsonDocument.Parse(content);
++            JsonElement root = document.RootElement;
++            root.GetProperty("schemaVersion").GetInt32().ShouldBe(3);
++            root.GetProperty("generation").GetInt64().ShouldBe(envelope.Generation);
++            root.GetProperty("rootDigest").GetString().ShouldBe(snapshot.RootDigest);
++            var expected = operations.Where(o => o.Ingress == "public" && (surface == "ui" || o.Eligibility != "UI-only"));
++            root.GetProperty("operations").EnumerateArray().Select(row => row.GetProperty("routeId").GetString())
++                .Order(StringComparer.Ordinal).ShouldBe(expected.Select(o => o.RouteId).Order(StringComparer.Ordinal));
++            content.ShouldNotContain("retainedIdempotency");
++            content.ShouldNotContain("keyMap");
++            content.ShouldNotContain(removed);
++            leases.ShouldBe(0);
++        }
++
++        foreach (string[] surfaces in new[] { Array.Empty<string>(), new[] { "ui", "ui" }, new[] { "ui", "agent" }, new[] { "UI" } })
++        {
++            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(surfaces));
++            using var metadata = await client.GetAsync("/api/v1/routing/catalog");
++            metadata.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
++            leases.ShouldBe(0);
++        }
++
+         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token("ui"));
+         using var allowed = await client.PostAsJsonAsync("/api/v1/commands", new SubmitCommandRequest("01JAAAAAAAAAAAAAAAAAAAAAAB", "tenant-a", command.Domain,
+             "counter-a", command.MessageType!, JsonSerializer.SerializeToElement(new { amount = 1 })));
+@@ -226,7 +255,7 @@ public class RouteCatalogV3IngressTests
+                 purpose = "Actual MVC/JWT production-pipeline component test; the terminal handler is an effect counter, not live owner acceptance",
+                 snapshot.RootDigest, generation = envelope.Generation,
+                 agentCommand = (int)commandResponse.StatusCode, agentQuery = (int)queryResponse.StatusCode,
+-                agentGenerated = (int)generatedResponse.StatusCode, authenticatedMetadata = (int)metadata.StatusCode,
++                agentGenerated = (int)generatedResponse.StatusCode, authenticatedMetadata = (int)HttpStatusCode.OK,
+                 uiCommandControl = (int)allowed.StatusCode, refusedCommandEffects = 0, refusedGeneratedEffects = generated.Effects,
+                 allowedCommandEffects = commandEffects.Effects, outstandingLeases = leases,
+                 retainedOperationAbsent = removed, retainedEntries = envelope.RetainedIdempotency!.Count,

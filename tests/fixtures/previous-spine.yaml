@@ -1,6 +1,6 @@
 version: pd10-v2-candidate-baseline
 source_marker: generated-from-pd10-v2-openapi
-contract_sha256: 62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759
+contract_sha256: 30be9a66ac92593d1c9e529c467c4f4bc546f6a971de844e2ba79771807eff0c
 historical_v1_sha256: 3c3c668071cfaad3e6318626c03051039d00771a4d1afe29ab49df28f71ae4e2
 intent: PD10 v2 baseline with route, status-code, and canonical-error fingerprints for symmetric drift detection.
 ownership:
@@ -2305,6 +2305,7 @@ operations:
       - '401'
       - '404'
       - '413'
+      - '422'
       - '429'
       - '503'
     canonical_error_categories:
@@ -2321,7 +2322,7 @@ operations:
       - 'tenant_access_denied'
       - 'unsupported_provider_capability'
       - 'validation_error'
-    status_code_fingerprint_sha256: b306607bb6f987ae71bbd9a62dd5266cf30e9abdd403797760527da434c14ec3
+    status_code_fingerprint_sha256: 34fc545dd2f984559f96820f49c9b10e218c13a6ebdbc2d6451fab514e813f19
     error_vocabulary_fingerprint_sha256: 490e09452457e1afb73829c2e25ce38bc8696dc3a18849d08544e78abe28123b
     historical_v1_status_codes:
       - '200'

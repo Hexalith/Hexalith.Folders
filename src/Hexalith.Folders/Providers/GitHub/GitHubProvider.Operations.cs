@@ -12,6 +12,7 @@ public sealed partial class GitHubProvider
     private static readonly TimeSpan ReconciliationWindow = TimeSpan.FromMinutes(15);
     private static readonly HashSet<string> AllowedOperationReasonCodes = new(StringComparer.Ordinal)
     {
+        ProviderDestinationProhibitedException.ReasonCode,
         "existing_equivalent",
         "github_authentication_required",
         "github_branch_protection_conflict",
@@ -248,10 +249,11 @@ public sealed partial class GitHubProvider
         if (!result.IsSuccess)
         {
             (ProviderFailureCategory Category, string ReasonCode) mapped = GitHubFailureMapper.ToProviderOperationFailure(result.FailureCondition);
-            if (result.FailureCondition is GitHubApiFailureCondition.CancellationBeforeDispatch or GitHubApiFailureCondition.ReservationInvalidated)
+            if (result.FailureCondition is GitHubApiFailureCondition.CancellationBeforeDispatch or GitHubApiFailureCondition.ReservationInvalidated
+                or GitHubApiFailureCondition.EndpointDestinationProhibited)
             {
                 bool finalized = await FinalizeNoDispatchAsync(operationReference, generation, mapped.Category, mapped.ReasonCode, result.RetryAfter).ConfigureAwait(false);
-                return finalized
+                return finalized || result.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited
                     ? FileMutationFailure(request, mapped.Category, mapped.ReasonCode, result.RetryAfter, operationReference)
                     : FileMutationFailure(request, ProviderFailureCategory.ProviderUnavailable, "github_outcome_recording_failed", operationReference: operationReference);
             }
@@ -464,10 +466,11 @@ public sealed partial class GitHubProvider
         if (!result.IsSuccess)
         {
             (ProviderFailureCategory Category, string ReasonCode) mapped = GitHubFailureMapper.ToProviderOperationFailure(result.FailureCondition);
-            if (result.FailureCondition is GitHubApiFailureCondition.CancellationBeforeDispatch or GitHubApiFailureCondition.ReservationInvalidated)
+            if (result.FailureCondition is GitHubApiFailureCondition.CancellationBeforeDispatch or GitHubApiFailureCondition.ReservationInvalidated
+                or GitHubApiFailureCondition.EndpointDestinationProhibited)
             {
                 bool finalized = await FinalizeNoDispatchAsync(operationReference, generation, mapped.Category, mapped.ReasonCode, result.RetryAfter).ConfigureAwait(false);
-                return finalized
+                return finalized || result.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited
                     ? CommitFailure(request, mapped.Category, mapped.ReasonCode, result.RetryAfter, operationReference)
                     : CommitFailure(request, ProviderFailureCategory.ProviderUnavailable, "github_outcome_recording_failed", operationReference: operationReference);
             }
@@ -626,6 +629,12 @@ public sealed partial class GitHubProvider
         }
 
         bool exhausted = request.CheckNumber == 5 || _timeProvider.GetUtcNow() - request.ReconciliationStartedAt >= ReconciliationWindow;
+        if (result?.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited
+            && IsStatusResultWellFormed(result, source))
+        {
+            return StatusFailure(request, ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode);
+        }
+
         if (result is null || !IsStatusResultWellFormed(result, source) || !result.IsSuccess)
         {
             TimeSpan? retryAfter = result?.RetryAfter;
@@ -1369,6 +1378,7 @@ public sealed partial class GitHubProvider
                 or GitHubApiFailureCondition.NotFoundOrHidden
                 or GitHubApiFailureCondition.BranchProtectionConflict
                 or GitHubApiFailureCondition.OutcomeRecordingFailed
+                or GitHubApiFailureCondition.EndpointDestinationProhibited
                 or GitHubApiFailureCondition.TimeoutDuringMutation
                 or GitHubApiFailureCondition.AmbiguousMutationResponse
                 or GitHubApiFailureCondition.UnexpectedTransportFailure;

@@ -93,6 +93,47 @@ internal sealed class ProviderDestinationPolicy
                     && TryCanonicalize(uri, out Uri canonical) && canonical.Query.Length == 0);
     }
 
+    /// <summary>Validates owner-selected Forgejo authorities and DNS before accepting a new binding.</summary>
+    internal async Task ValidateProfileRegistrationAsync(
+        string providerKind,
+        IReadOnlyDictionary<string, string> namingMetadata,
+        IReadOnlyDictionary<string, string> branchMetadata,
+        CancellationToken cancellationToken)
+    {
+        if (!IsProfileAllowed(providerKind, namingMetadata, branchMetadata))
+        {
+            throw new ProviderDestinationProhibitedException();
+        }
+
+        if (!string.Equals(providerKind, "forgejo", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        HashSet<string> checkedAuthorities = new(StringComparer.Ordinal);
+        foreach (IReadOnlyDictionary<string, string> metadata in new[] { namingMetadata, branchMetadata })
+        {
+            if (!metadata.TryGetValue("authorized_base_url", out string? value))
+            {
+                continue;
+            }
+
+            // Revalidate the exact same authority parsing before resolving post-authorization metadata.
+            if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out Uri? uri) || !TryCanonicalize(uri, out Uri canonical)
+                || !TryNormalizeHost(canonical.IdnHost, out string host, out IPAddress? literal))
+            {
+                throw new ProviderDestinationProhibitedException();
+            }
+
+            if (checkedAuthorities.Add(canonical.Authority))
+            {
+                _ = await ResolveVettedAddressesAsync(host, canonical.Port, literal, deadline.Token).ConfigureAwait(false);
+            }
+        }
+    }
+
     /// <summary>Checks and canonicalizes an authority before it is stored or used.</summary>
     internal bool TryCanonicalize(Uri? uri, out Uri canonical)
     {
@@ -131,7 +172,7 @@ internal sealed class ProviderDestinationPolicy
         int authorityEnd = original.IndexOfAny(['/', '?'], schemeLength);
         ReadOnlySpan<char> authority = original.AsSpan(schemeLength,
             (authorityEnd < 0 ? original.Length : authorityEnd) - schemeLength);
-        if (authority.IndexOfAny('@', '%') >= 0
+        if (authority.IsEmpty || authority.IndexOfAny('@', '%', ' ') >= 0
             || !TryNormalizeHost(uri.IdnHost, out string host, out _))
         {
             return false;
@@ -159,7 +200,9 @@ internal sealed class ProviderDestinationPolicy
             ConnectTimeout = TimeSpan.FromSeconds(10),
             // Each request, including an admitted redirect, gets freshly vetted DNS answers.
             PooledConnectionLifetime = TimeSpan.Zero,
+            // Neither the built-in HTTP span nor exported HTTP metrics may carry a private locator.
             ActivityHeadersPropagator = null,
+            MeterFactory = ProviderDestinationMeterFactory.Instance,
             ConnectCallback = ConnectPinnedAsync,
         };
         if (_testTlsOptions is not null)
@@ -180,26 +223,7 @@ internal sealed class ProviderDestinationPolicy
             throw new ProviderDestinationProhibitedException();
         }
 
-        IPAddress[] answers = literal is null
-            ? await _resolve(host, cancellationToken).ConfigureAwait(false)
-            : [literal];
-        cancellationToken.ThrowIfCancellationRequested();
-        if (answers.Length == 0)
-        {
-            throw new SocketException((int)SocketError.HostNotFound);
-        }
-
-        HashSet<IPAddress> vetted = [];
-        foreach (IPAddress answer in answers)
-        {
-            if (!TryNormalizeAddress(answer, out IPAddress address) || !IsAllowedAddress(host, uri.Port, address))
-            {
-                throw new ProviderDestinationProhibitedException();
-            }
-
-            vetted.Add(address);
-        }
-
+        HashSet<IPAddress> vetted = await ResolveVettedAddressesAsync(host, uri.Port, literal, cancellationToken).ConfigureAwait(false);
         SocketException? lastFailure = null;
         foreach (IPAddress address in vetted)
         {
@@ -215,6 +239,32 @@ internal sealed class ProviderDestinationPolicy
         }
 
         throw lastFailure ?? new SocketException((int)SocketError.HostUnreachable);
+    }
+
+    private async Task<HashSet<IPAddress>> ResolveVettedAddressesAsync(
+        string host, int port, IPAddress? literal, CancellationToken cancellationToken)
+    {
+        IPAddress[] answers = literal is null
+            ? await _resolve(host, cancellationToken).ConfigureAwait(false)
+            : [literal];
+        cancellationToken.ThrowIfCancellationRequested();
+        if (answers.Length == 0)
+        {
+            throw new SocketException((int)SocketError.HostNotFound);
+        }
+
+        HashSet<IPAddress> vetted = [];
+        foreach (IPAddress answer in answers)
+        {
+            if (!TryNormalizeAddress(answer, out IPAddress address) || !IsAllowedAddress(host, port, address))
+            {
+                throw new ProviderDestinationProhibitedException();
+            }
+
+            vetted.Add(address);
+        }
+
+        return vetted;
     }
 
     private bool IsAllowedAddress(string host, int port, IPAddress address)

@@ -47,6 +47,34 @@ public sealed class MutationEnvelopeEndpointMatrixTests
             "commit_workspace",
         };
 
+    [Theory]
+    [InlineData("agent")]
+    [InlineData("service")]
+    [InlineData("")]
+    [InlineData("ui,agent")]
+    [InlineData("ui,ui")]
+    public async Task RestrictedRoutesRefuseNonUiBeforeUploadingOrSubmitting(string surfaceClaims)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        RecordingEventStoreGatewayClient gateway = new();
+        await using WebApplication app = BuildApp(gateway, surfaces: surfaceClaims.Split(',', StringSplitOptions.RemoveEmptyEntries));
+        await app.StartAsync(token).ConfigureAwait(true);
+        using HttpClient client = app.GetTestClient();
+        var dapr = (Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient)app.Services.GetRequiredService<Dapr.Client.DaprClient>();
+
+        foreach (string route in new[] { "archive_folder", "add_workspace_file", "change_workspace_file", "remove_workspace_file", "native_add_workspace_file" })
+        {
+            using HttpRequestMessage request = CreateValidRequest(route);
+            request.Headers.Add("X-EventStore-Surface", "ui");
+            using HttpResponseMessage response = await client.SendAsync(request, token).ConfigureAwait(true);
+            response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, route);
+            gateway.Requests.ShouldBeEmpty();
+            dapr.TrySaveByteOperations.ShouldBeEmpty();
+            dapr.SaveByteStateCallCount.ShouldBe(0);
+            dapr.ExecuteStateTransactionCallCount.ShouldBe(0);
+        }
+    }
+
     [Fact]
     public void MutationFixturesShouldCoverTheGeneratedMutationInventory()
     {
@@ -355,7 +383,7 @@ public sealed class MutationEnvelopeEndpointMatrixTests
         ((Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient)app.Services.GetRequiredService<Dapr.Client.DaprClient>()).TrySaveByteOperations.ShouldBeEmpty();
     }
 
-    private static WebApplication BuildApp(RecordingEventStoreGatewayClient gateway, string protectionMode = "non_confidential")
+    private static WebApplication BuildApp(RecordingEventStoreGatewayClient gateway, string protectionMode = "non_confidential", string[]? surfaces = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -373,7 +401,7 @@ public sealed class MutationEnvelopeEndpointMatrixTests
         builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
 
         WebApplication app = builder.Build();
-        WorkspaceContentTransportTestServices.Authenticate(app);
+        WorkspaceContentTransportTestServices.Authenticate(app, surfaces);
         app.MapFoldersServerEndpoints();
         return app;
     }
@@ -501,6 +529,10 @@ public sealed class MutationEnvelopeEndpointMatrixTests
                 }),
             },
             "add_workspace_file" => new(HttpMethod.Post, "/api/v1/folders/folder-a/workspaces/workspace-a/files/add")
+            {
+                Content = JsonContent.Create(FileMutationBody("add", "PutFileInline")),
+            },
+            "native_add_workspace_file" => new(HttpMethod.Post, "/api/v1/folders/folder-a/workspaces/workspace-a/native/files/add")
             {
                 Content = JsonContent.Create(FileMutationBody("add", "PutFileInline")),
             },

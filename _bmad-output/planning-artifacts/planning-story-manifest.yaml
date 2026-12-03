@@ -1422,22 +1422,31 @@ external_nodes:
     source_work_references:
     - McpCli Story 5.2 — Decide Generic Non-Gateway Capability Contracts
     - McpCli Story 5.8 — Refresh and Re-disposition the Folders Inventory
+    - McpCli Story 5.12 — Gate Enrolled Modules by Operation Shape
     - McpCli Story 6.1 — Enroll the Folders Contracts release
     release_identifier: hexalith-mcpcli-folders-enrollment-v1
-    observed_repository_commit: 8042275f8886e728e601b9a8ff34a5bf7a333b2e
+    observed_repository_commit: 6ba00dde1c3ab42d79708a49a2136d0a416866b6
     release_version_or_commit: pending-platform-publication
     evidence_paths:
       inventory: references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md
       inventory_approval: references/Hexalith.McpCli/_bmad-output/implementation-artifacts/evidence/story-5-8/approval.json
+      producer_handoff: docs/operations/mcpcli-folders-upstream-handoff.md
+      blocker_recheck: docs/evidence/mcpcli-folders-handoff/recheck-2026-12-03.json
       source_story_authority: references/Hexalith.McpCli/_bmad-output/planning-artifacts/epics.md
       escalation_record: _bmad-output/planning-artifacts/sprint-change-proposal-2026-11-10.md
     required_evidence:
     - An owner-approved Folders inventory version naming a decorated Contracts type for every replace row.
     - A McpCli release enrolling the exact Folders Contracts package version, passing the AD-15 package/closure and
       AD-21 Catalog set/type gates.
-    - One approved execution vector per included operation with loopback request/result parity.
+    - At least one approved representative execution vector for each Operation Shape computed by McpCli from the restored Catalog,
+      with CLI and MCP loopback request/result parity for every approved vector.
+    - Folders-owned handler, routing and exact wire-type checks for every included operation, independent of shape coverage.
+    - Connected AD-23 discovery and denial and a source-free launch against the selected Gateway.
+    - Separate plan-backed live Command and Query vectors, with the approved keyed Command scenario and exact inventory,
+      vector and live-plan hashes approved against the selected release.
     acceptance_status: pending
-    acceptance_reason: McpCli records inventory Story 5.8 done and enrollment Story 6.1 in backlog. The selected release and passing operation vectors are outstanding.
+    acceptance_reason: Inventory Story 5.8 is done, but the current pins, connected discovery and source-free launch fail.
+      Folders 5.13 and enrollment-level 5.14, McpCli 6.1, the selected release and release-bound evidence remain open.
     placeholder_acceptance_forbidden: true
     decision_status: pending
     execution_authorization_status: external-owner-controlled

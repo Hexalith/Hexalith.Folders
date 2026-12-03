@@ -57,7 +57,7 @@ internal static class Pd10V2RuntimeResponseCatalog
             ["SearchFolderFiles"] = [200, 400, 401, 404, 408, 413, 422, 503],
             ["SearchFolderIndexedFiles"] = [200, 400, 401, 404, 408, 413, 422, 503],
             ["UpdateFolderAclEntry"] = [202, 400, 401, 404, 409, 413, 429, 503],
-            ["ValidateProviderReadiness"] = [200, 400, 401, 404, 413, 429, 503],
+            ["ValidateProviderReadiness"] = [200, 400, 401, 404, 413, 422, 429, 503],
         };
 
     private static readonly IReadOnlyDictionary<string, HashSet<string>> ProblemTuples =
@@ -709,6 +709,7 @@ internal static class Pd10V2RuntimeResponseCatalog
                 "401|authentication_failure|authentication_required|false|check_credentials|visibility",
                 "404|tenant_access_denied|resource_unavailable|false|no_action|visibility",
                 "413|input_limit_exceeded|c4_input_limit_exceeded|false|revise_request|visibility",
+                "422|endpoint_destination_prohibited|endpoint_destination_prohibited|false|contact_operator|visibility",
                 "429|provider_rate_limited|provider_rate_limited|true|retry|visibility",
                 "503|provider_unavailable|provider_unavailable|true|retry|visibility",
                 "503|read_model_unavailable|projection_unavailable|true|retry|visibility",

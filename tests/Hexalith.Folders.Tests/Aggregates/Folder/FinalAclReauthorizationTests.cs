@@ -1,9 +1,12 @@
+using System.Net;
+
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Providers;
 using Hexalith.Folders.Testing.Time;
@@ -144,6 +147,48 @@ public sealed class FinalAclReauthorizationTests
         result.Code.ShouldBe(OrganizationProviderBindingResultCode.InvalidPolicy);
         repository.EventsAppended.ShouldBe(0);
         repository.StreamNamesConstructed.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProviderBindingRejectsMixedDnsAfterAuthorizationAndBeforeAppend(bool authorized)
+    {
+        int resolutions = 0;
+        ProviderDestinationPolicy policy = new(new(), (_, _) =>
+        {
+            resolutions++;
+            return Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Loopback });
+        });
+        RecordingOrganizationProviderBindingRepository repository = new();
+        ConfigureProviderBindingService service = new(AuthorizationService(new FinalAclRevokingPermissions(authorized ? 2 : 0)),
+            repository, new FixedTimeProvider(Now), Options.Create(new FoldersProviderBindingOptions
+            {
+                Profiles = new Dictionary<string, ProviderBindingProfile>
+                {
+                    ["known-profile"] = new()
+                    {
+                        ManagedTenantId = "tenant-a",
+                        ProviderKind = "forgejo",
+                        NamingPolicy = new("repository-policy", new Dictionary<string, string>
+                        {
+                            ["authorized_base_url"] = "https://fixture.example.test",
+                        }),
+                    },
+                },
+            }), policy);
+        var request = new ConfigureProviderBindingServiceRequest("tenant-a", "principal-a",
+            EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a", [ConfigureProviderBindingService.ActionToken]),
+            "binding-a", "forgejo", "credential-a", "correlation-a", "task-a", "profile-key", null,
+            new Dictionary<string, string?>(), new Dictionary<string, string?>())
+        { CapabilityProfileRef = "known-profile" };
+
+        OrganizationProviderBindingResult result = await service.ConfigureAsync(request, TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(authorized ? OrganizationProviderBindingResultCode.InvalidPolicy : OrganizationProviderBindingResultCode.MissingPermission);
+        resolutions.ShouldBe(authorized ? 1 : 0);
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.EventsAppended.ShouldBe(0);
     }
 
     [Fact]

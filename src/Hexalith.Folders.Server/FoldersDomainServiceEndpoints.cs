@@ -1304,6 +1304,9 @@ public static partial class FoldersDomainServiceEndpoints
         return endpoints;
     }
 
+    private static bool IsConfidentialMutationSurface(HttpContext httpContext)
+        => RouteCatalogSurfacePolicy.Surface(httpContext.User) == "ui";
+
     private static async Task<IResult> ArchiveFolderAsync(
         string folderId,
         HttpContext httpContext,
@@ -1316,6 +1319,11 @@ public static partial class FoldersDomainServiceEndpoints
         ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(tenantContext);
         ArgumentNullException.ThrowIfNull(timeProvider);
+
+        if (!IsConfidentialMutationSurface(httpContext))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
 
         IResult? envelopeFailure = ValidateMutationEnvelope(
             httpContext,
@@ -3001,6 +3009,12 @@ public static partial class FoldersDomainServiceEndpoints
         ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(tenantContext);
         ArgumentNullException.ThrowIfNull(timeProvider);
+
+        // Content and its upload receipt can be persisted before the Gateway is called.
+        if (!IsConfidentialMutationSurface(httpContext))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
 
         IResult? envelopeFailure = ValidateMutationEnvelope(
             httpContext,

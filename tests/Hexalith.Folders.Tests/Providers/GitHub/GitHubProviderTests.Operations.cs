@@ -1463,8 +1463,34 @@ public sealed partial class GitHubProviderTests
             .ShouldBe([ProviderOperationOutcomeKind.KnownTerminalFailure, ProviderOperationOutcomeKind.Unknown]);
     }
 
+    [Fact]
+    public async Task DestinationDenialIsNonRetryableForStatusAndCommit()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        ProviderOperationStatusResult status = await OperationProvider(
+            RecordingProviderOperationSourceResolver.Success(),
+            RecordingGitHubCredentialResolver.Success("token-sentinel"),
+            RecordingGitHubApiClient.StatusFailure(GitHubApiFailureCondition.EndpointDestinationProhibited))
+            .GetOperationStatusAsync(StatusRequest(), token);
+        status.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+        status.ReasonCode.ShouldBe("endpoint_destination_prohibited");
+        status.Retryable.ShouldBeFalse();
+
+        RecordingProviderOperationOutcomeStore outcome = RecordingProviderOperationOutcomeStore.Acquired(recordResult: false);
+        ProviderCommitResult commit = await OperationProvider(
+            RecordingProviderOperationSourceResolver.Success(),
+            RecordingGitHubCredentialResolver.Success("token-sentinel"),
+            RecordingGitHubApiClient.CommitFailure(GitHubApiFailureCondition.EndpointDestinationProhibited),
+            outcome).CommitAsync(CommitRequest(), token);
+        commit.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+        commit.ReasonCode.ShouldBe("endpoint_destination_prohibited");
+        commit.Retryable.ShouldBeFalse();
+        outcome.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+    }
+
     [Theory]
     [InlineData((int)GitHubApiFailureCondition.ValidationFailure, ProviderFailureCategory.ProviderValidationFailed, "github_validation_failed", (int)ProviderOperationOutcomeKind.KnownTerminalFailure)]
+    [InlineData((int)GitHubApiFailureCondition.EndpointDestinationProhibited, ProviderFailureCategory.ProviderValidationFailed, "endpoint_destination_prohibited", (int)ProviderOperationOutcomeKind.NoDispatch)]
     [InlineData((int)GitHubApiFailureCondition.ResponseLimitExceeded, ProviderFailureCategory.ProviderFailureKnown, "github_response_limit_exceeded", (int)ProviderOperationOutcomeKind.KnownTerminalFailure)]
     [InlineData((int)GitHubApiFailureCondition.PrimaryRateLimit, ProviderFailureCategory.ProviderRateLimited, "github_primary_rate_limited", (int)ProviderOperationOutcomeKind.KnownTerminalFailure)]
     [InlineData((int)GitHubApiFailureCondition.TimeoutDuringMutation, ProviderFailureCategory.UnknownProviderOutcome, "github_mutation_outcome_unknown", (int)ProviderOperationOutcomeKind.Unknown)]

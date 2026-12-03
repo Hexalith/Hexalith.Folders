@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -380,6 +381,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
     {
         bool negotiationStale = false;
         bool negotiationRejected = false;
+        bool negotiationApproved = false;
         bool policyRejected = false;
         bool otherRejected = false;
         string? createdCommitSha = null;
@@ -467,6 +469,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
                         return false;
                     }
 
+                    negotiationApproved = true;
                     return true;
                 },
                 OnPackBuilderProgress = (_, _, _) => state.Check(0),
@@ -571,7 +574,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
 
         void MarkReceivePackDispatch()
         {
-            if (!state.Check(0) || !dispatchState.TryClaimMutationDispatch())
+            if (!negotiationApproved || !state.Check(0) || !dispatchState.TryClaimMutationDispatch())
             {
                 throw new OperationCanceledException();
             }
@@ -631,6 +634,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
             builder.Path = $"{builder.Path.TrimEnd('/')}/info/refs";
 
             using HttpRequestMessage request = new(HttpMethod.Get, builder.Uri);
+            request.Headers.Authorization = new AuthenticationHeaderValue(authorizationHeader.Scheme, authorizationHeader.Parameter);
             request.Headers.TryAddWithoutValidation("Git-Protocol", "version=0");
             using HttpResponseMessage response = await httpClient.SendAsync(
                 request,
@@ -948,7 +952,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
         return false;
     }
 
-    private void FetchExpectedHead(
+    private static void FetchExpectedHead(
         Repository repository,
         ProviderGitOperationResolvedTarget target,
         ForgejoNativeOperationState state,

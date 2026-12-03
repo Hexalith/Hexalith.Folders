@@ -1,3 +1,5 @@
+using System.Net.Sockets;
+
 using Microsoft.Extensions.Options;
 
 using Hexalith.Folders.Aggregates.Folder;
@@ -15,8 +17,7 @@ public sealed class ConfigureProviderBindingService(
     LayeredFolderAuthorizationService authorizationService,
     IOrganizationProviderBindingRepository repository,
     TimeProvider? timeProvider = null,
-    IOptions<FoldersProviderBindingOptions>? bindingOptions = null,
-    IOptions<FoldersProviderDestinationOptions>? destinationOptions = null)
+    IOptions<FoldersProviderBindingOptions>? bindingOptions = null)
 {
     /// <summary>Action token authorizing provider-binding configuration.</summary>
     public const string ActionToken = "configure_provider_binding";
@@ -26,6 +27,19 @@ public sealed class ConfigureProviderBindingService(
     private readonly IOrganizationProviderBindingRepository _repository =
         repository ?? throw new ArgumentNullException(nameof(repository));
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly ProviderDestinationPolicy _destinationPolicy = ProviderDestinationPolicy.Default;
+
+    /// <summary>Uses the shared deployable transport policy for owner-configured profile registration.</summary>
+    internal ConfigureProviderBindingService(
+        LayeredFolderAuthorizationService authorizationService,
+        IOrganizationProviderBindingRepository repository,
+        TimeProvider? timeProvider,
+        IOptions<FoldersProviderBindingOptions>? bindingOptions,
+        ProviderDestinationPolicy destinationPolicy)
+        : this(authorizationService, repository, timeProvider, bindingOptions)
+    {
+        _destinationPolicy = destinationPolicy;
+    }
 
     /// <summary>
     /// Authorizes and applies the provider-binding configuration request.
@@ -91,12 +105,25 @@ public sealed class ConfigureProviderBindingService(
                 allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId,
                 request.TaskId, request.IdempotencyKey);
 
-        if (profile is not null
-            && !(destinationOptions is null ? ProviderDestinationPolicy.Default : new ProviderDestinationPolicy(destinationOptions.Value))
-                .IsProfileAllowed(profile.ProviderKind, profile.NamingPolicy.Metadata, profile.BranchPolicy.Metadata))
+        if (profile is not null)
         {
-            return OrganizationProviderBindingResult.Rejected(OrganizationProviderBindingResultCode.InvalidPolicy,
-                allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId, request.TaskId, request.IdempotencyKey);
+            try
+            {
+                await _destinationPolicy.ValidateProfileRegistrationAsync(
+                    profile.ProviderKind, profile.NamingPolicy.Metadata, profile.BranchPolicy.Metadata,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (ProviderDestinationProhibitedException)
+            {
+                return OrganizationProviderBindingResult.Rejected(OrganizationProviderBindingResultCode.InvalidPolicy,
+                    allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId, request.TaskId, request.IdempotencyKey);
+            }
+            catch (Exception failure) when (failure is SocketException
+                || failure is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                return OrganizationProviderBindingResult.Rejected(OrganizationProviderBindingResultCode.UnavailableProjection,
+                    allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId, request.TaskId, request.IdempotencyKey);
+            }
         }
 
         ConfigureProviderBinding command = new(

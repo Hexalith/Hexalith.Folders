@@ -354,8 +354,6 @@ def transform_operation(
                 categories.append(category)
     else:
         categories = ["validation_error"] + [category for category in categories if category != "validation_error"]
-    if operation_id == "ValidateProviderReadiness":
-        categories.append("endpoint_destination_prohibited")
     operation["x-hexalith-canonical-error-categories"] = categories
     operation["x-hexalith-operation-family"] = matrix["family"]
 
@@ -1162,8 +1160,11 @@ def transform(source: dict[str, Any], matrix: dict[str, dict[str, Any]]) -> dict
         include_direct=True,
     )
     canonical_categories = components["schemas"]["CanonicalErrorCategory"]["enum"]
-    components["schemas"]["CanonicalErrorCategory"]["enum"] = sorted(
-        set(canonical_categories) | {item["category"] for item in runtime_problem_inventory}
+    runtime_categories = set(canonical_categories) | {item["category"] for item in runtime_problem_inventory}
+    # Append the new readiness-only category without changing existing CLR ordinals.
+    destination_denial = "endpoint_destination_prohibited"
+    components["schemas"]["CanonicalErrorCategory"]["enum"] = sorted(runtime_categories - {destination_denial}) + (
+        [destination_denial] if destination_denial in runtime_categories else []
     )
 
     details_schema = problem_schema["properties"]["details"]
@@ -1194,7 +1195,7 @@ def transform(source: dict[str, Any], matrix: dict[str, dict[str, Any]]) -> dict
     error_codes.update(item["code"] for item in runtime_problem_inventory)
     # Append the follow-up codes to retain the public CLR ordinal of every
     # previously generated enum member.
-    appended_content_codes = ("confidential_operation_not_durable", "lock_not_owned")
+    appended_content_codes = ("confidential_operation_not_durable", "lock_not_owned", "endpoint_destination_prohibited")
     components["schemas"]["CanonicalErrorCode"] = {
         "type": "string",
         "enum": sorted(error_codes - set(appended_content_codes)) + [code for code in appended_content_codes if code in error_codes],

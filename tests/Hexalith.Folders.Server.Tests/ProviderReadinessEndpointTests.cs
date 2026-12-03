@@ -4,6 +4,8 @@ using System.Text.Json;
 
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Observability;
+using Hexalith.Folders.Server.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
@@ -16,6 +18,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Shouldly;
 using Xunit;
@@ -46,6 +49,61 @@ public sealed class ProviderReadinessEndpointTests
 
         routes.ShouldContain("/api/v1/provider-readiness/validations");
         routes.ShouldContain("/api/v1/provider-readiness/support-evidence");
+    }
+
+    [Fact]
+    public async Task CandidateReadinessDeniesMismatchedTenantBeforeLookupAndAuditsBlockedDestinationOnce()
+    {
+        const string bindingRef = "binding_0000000001";
+        const string endpoint = "https://169.254.169.254/private-fixture/";
+        const string deniedReason = "endpoint_destination_prohibited";
+        OrganizationProviderBinding binding = Binding() with
+        {
+            ProviderBindingRef = bindingRef,
+            ProviderKind = "forgejo",
+            NamingPolicy = new("naming-policy-a", new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["authorized_base_url"] = endpoint,
+            }),
+        };
+        RecordingProviderReadinessBindingReader reader = new(binding);
+        InMemoryFolderAuditObserver audit = new();
+        await using WebApplication app = BuildApp(FakeGitProvider.GitHubLike(), bindingReader: reader, candidateAudit: audit);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await app.StartAsync(token).ConfigureAwait(true);
+        using HttpClient client = app.GetTestClient();
+        using HttpRequestMessage wrongTenant = Request("corr-mismatch", bindingRef);
+        wrongTenant.RequestUri = new Uri("/api/v2/provider-readiness/validations?tenantId=foreign-tenant", UriKind.Relative);
+        using HttpResponseMessage denied = await client.SendAsync(wrongTenant, token).ConfigureAwait(true);
+        denied.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        string deniedBody = await denied.Content.ReadAsStringAsync(token).ConfigureAwait(true);
+        deniedBody.ShouldNotContain("foreign-tenant", Case.Sensitive);
+        deniedBody.ShouldNotContain(bindingRef, Case.Sensitive);
+        reader.Calls.ShouldBe(0);
+        RecordingProviderCapabilityResolver provider = (RecordingProviderCapabilityResolver)app.Services
+            .GetRequiredService<IProviderCapabilityResolver>();
+        provider.Calls.ShouldBe(0);
+
+        using HttpRequestMessage authorized = Request("corr-policy-denial", bindingRef);
+        authorized.RequestUri = new Uri("/api/v2/provider-readiness/validations", UriKind.Relative);
+        using HttpResponseMessage prohibited = await client.SendAsync(authorized, token).ConfigureAwait(true);
+        string prohibitedBody = await prohibited.Content.ReadAsStringAsync(token).ConfigureAwait(true);
+        prohibited.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, prohibitedBody);
+        using JsonDocument document = JsonDocument.Parse(prohibitedBody);
+        document.RootElement.GetProperty("code").GetString().ShouldBe(deniedReason);
+        document.RootElement.GetProperty("category").GetString().ShouldBe(deniedReason);
+        document.RootElement.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+        document.RootElement.GetProperty("clientAction").GetString().ShouldBe("contact_operator");
+        document.RootElement.GetProperty("details").EnumerateObject().Select(static item => item.Name).ShouldBe(["visibility"]);
+        prohibitedBody.ShouldNotContain("169.254.169.254", Case.Sensitive);
+        prohibitedBody.ShouldNotContain(bindingRef, Case.Sensitive);
+        prohibitedBody.ShouldNotContain("credential-ref-a", Case.Sensitive);
+        reader.Calls.ShouldBe(1);
+        provider.Calls.ShouldBe(0);
+        FolderAuditObservation observation = audit.Observations.Single(item => item.SanitizedCategory == deniedReason);
+        observation.Result.ShouldBe(FolderAuditResult.Denied);
+        observation.RedactionState.ShouldBe(FolderAuditRedactionState.MetadataOnly);
+        observation.ProviderReference.ShouldBeNull();
     }
 
     [Fact]
@@ -506,7 +564,8 @@ public sealed class ProviderReadinessEndpointTests
         ITenantContextAccessor? tenantContext = null,
         IEventStoreClaimTransformEvidenceAccessor? claimTransform = null,
         InMemoryProviderReadinessEvidenceStore? evidenceStore = null,
-        IProviderSupportEvidenceReadModel? supportReadModel = null)
+        IProviderSupportEvidenceReadModel? supportReadModel = null,
+        InMemoryFolderAuditObserver? candidateAudit = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -531,13 +590,29 @@ public sealed class ProviderReadinessEndpointTests
         builder.Services.AddSingleton(claimTransform ?? new TestClaimTransformEvidenceAccessor(
             "tenant-a",
             "user-a",
-            [ProviderReadinessValidationService.ReadActionToken, ProviderSupportEvidenceQueryHandler.ReadActionToken],
+            [ProviderReadinessValidationService.ReadActionToken, ProviderSupportEvidenceQueryHandler.ReadActionToken, "create_folder"],
             requireIdentity: false,
             validateActionToken: false));
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
+        if (candidateAudit is not null)
+        {
+            builder.Services.AddSingleton<IFolderAuditObserver>(candidateAudit);
+            builder.Services.AddSingleton<IPd10AuthorizationAuditSink, LoggingPd10AuthorizationAuditSink>();
+            builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();
+            builder.Services.AddSingleton<IEventStoreAuthorizationValidator, HistoricalMutationAllowingValidator>();
+            builder.Services.RemoveAll<IDaprPolicyEvidenceProvider>();
+            builder.Services.AddSingleton<IDaprPolicyEvidenceProvider, HistoricalMutationAllowingDaprPolicy>();
+        }
+
         WebApplication app = builder.Build();
+        if (candidateAudit is not null)
+        {
+            app.UsePd10V2CandidateCompatibilitySeam();
+            app.UseRouting();
+        }
+
         app.MapFoldersServerEndpoints();
         return app;
     }

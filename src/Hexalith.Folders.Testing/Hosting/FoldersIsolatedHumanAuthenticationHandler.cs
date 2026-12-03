@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -19,7 +20,8 @@ internal sealed class FoldersIsolatedHumanAuthenticationHandler(
     {
         ClaimsPrincipal principal = Context.User.Identity?.IsAuthenticated == true
             ? Context.User
-            : new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "isolated-handler-fixture")], Scheme.Name));
+            : new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "isolated-handler-fixture"),
+                new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")], Scheme.Name));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
     }
 }

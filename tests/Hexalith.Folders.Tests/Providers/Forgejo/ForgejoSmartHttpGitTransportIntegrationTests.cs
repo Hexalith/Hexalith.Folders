@@ -1,5 +1,7 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,6 +9,7 @@ using System.Text.Json;
 using Hexalith.Folders;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Tests.Providers.GitHub;
 using LibGit2Sharp;
 using LibGit2Sharp.Handlers;
@@ -161,9 +164,13 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
             receivedEntries["docs/keep.txt"].Target.Id.ShouldBe(keptSource.Id);
             receivedEntries["large.bin"].Target.Id.ShouldBe(largeSource.Id);
 
+            await VerifyReceivePackDestinationDeniedAsync(baseUri, token, certificateSha256, setupClient,
+                version, repositoryName, commit.CommitSha!, TestContext.Current.CancellationToken).ConfigureAwait(true);
+
             await VerifyCanonicalProviderCompositionAsync(
                 baseUri,
                 token,
+                certificateSha256,
                 setupClient,
                 version,
                 repositoryName,
@@ -287,9 +294,60 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
         Directory.Exists(temporaryPath).ShouldBeFalse();
     }
 
+    private static async Task VerifyReceivePackDestinationDeniedAsync(
+        Uri baseUri,
+        string token,
+        string certificateSha256,
+        HttpClient setupClient,
+        string version,
+        string repositoryName,
+        string currentHead,
+        CancellationToken cancellationToken)
+    {
+        int receivePackDns = -1;
+        using HttpClient http = CreateHttpClient(baseUri, token, certificateSha256, synthetic =>
+        {
+            // Once the local commit has been recorded, let the actual receive-pack advertisement
+            // connect, then prohibit the following receive-pack upload on its own new connection.
+            return Volatile.Read(ref receivePackDns) < 0 || Interlocked.Increment(ref receivePackDns) == 1
+                ? [synthetic]
+                : [synthetic, IPAddress.Loopback];
+        });
+        int receivePackDispatches = 0;
+        ForgejoHttpApiClient client = new(http, baseUri, () => Interlocked.Increment(ref receivePackDispatches));
+        await using var disposal = client.ConfigureAwait(false);
+        ProviderGitOperationResolvedTarget target = new("smoke-admin", repositoryName, "heads/main", currentHead);
+        ProviderResolvedFileChange[] changes =
+        [
+            new(0, ProviderFileChangeKind.Add, "blocked.txt", "blocked"u8.ToArray(), ProviderFileContentType.RegularFile),
+        ];
+        ForgejoFileMutationResult stage = await client.StageFileChangesAsync(
+            new ForgejoFileMutationRequest(target, changes, version,
+                static _ => ValueTask.FromResult(ForgejoReservationValidationStatus.Valid)),
+            cancellationToken).ConfigureAwait(false);
+        stage.IsSuccess.ShouldBeTrue(stage.FailureCondition.ToString());
+
+        ForgejoCommitResult commit = await client.CommitAsync(new ForgejoCommitRequest(
+            target, changes, stage.TreeSha!, "blocked fixture", version,
+            static _ => ValueTask.FromResult(ForgejoReservationValidationStatus.Valid),
+            _ =>
+            {
+                Volatile.Write(ref receivePackDns, 0);
+                return ValueTask.FromResult(true);
+            }), cancellationToken).ConfigureAwait(false);
+
+        commit.FailureCondition.ShouldBe(ForgejoApiFailureCondition.EndpointDestinationProhibited);
+        commit.MutationDispatched.ShouldBeFalse();
+        receivePackDns.ShouldBe(2);
+        receivePackDispatches.ShouldBe(0);
+        (await ReadRemoteHeadAsync(setupClient, repositoryName, cancellationToken).ConfigureAwait(false))
+            .ShouldBe(currentHead);
+    }
+
     private static async Task VerifyCanonicalProviderCompositionAsync(
         Uri baseUri,
         string token,
+        string certificateSha256,
         HttpClient setupClient,
         string version,
         string repositoryName,
@@ -308,6 +366,7 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
         };
         RecordingProviderOperationOutcomeStore outcomeStore = RecordingProviderOperationOutcomeStore.Acquired();
         ServiceCollection services = new();
+        services.AddSingleton(CreateFixturePolicy(baseUri, certificateSha256));
         services.AddSingleton<IForgejoCredentialResolver>(new ForgejoFixedCredentialResolver(token));
         services.AddSingleton<IProviderOperationSourceResolver>(source);
         services.AddSingleton<IProviderOperationOutcomeStore>(outcomeStore);
@@ -511,21 +570,10 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
         }
     }
 
-    private static HttpClient CreateHttpClient(Uri baseUri, string token, string certificateSha256)
+    private static HttpClient CreateHttpClient(
+        Uri baseUri, string token, string certificateSha256, Func<IPAddress, IPAddress[]>? answers = null)
     {
-        HttpClientHandler handler = new()
-        {
-            AllowAutoRedirect = false,
-            ServerCertificateCustomValidationCallback = (request, certificate, _, errors) =>
-                errors == SslPolicyErrors.None
-                || request.RequestUri is not null
-                    && string.Equals(request.RequestUri.Host, baseUri.Host, StringComparison.OrdinalIgnoreCase)
-                    && certificate is not null
-                    && string.Equals(
-                        certificate.GetCertHashString(HashAlgorithmName.SHA256),
-                        certificateSha256,
-                        StringComparison.OrdinalIgnoreCase),
-        };
+        HttpMessageHandler handler = CreateFixturePolicy(baseUri, certificateSha256, answers).CreateHandler(baseUri);
         HttpClient client = new(handler)
         {
             BaseAddress = baseUri,
@@ -534,6 +582,43 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Hexalith-Folders-Smart-HTTP-Smoke/1.0");
         return client;
+    }
+
+    private static ProviderDestinationPolicy CreateFixturePolicy(
+        Uri baseUri, string certificateSha256, Func<IPAddress, IPAddress[]>? answers = null)
+    {
+        // Map one vetted synthetic answer onto this run's isolated fixture socket.
+        // No production profile is configured to admit a private address.
+        IPAddress fixtureAddress = Dns.GetHostAddresses(baseUri.IdnHost)
+            .First(static address => address.AddressFamily == AddressFamily.InterNetwork);
+        IPAddress syntheticAddress = IPAddress.Parse("8.8.8.8");
+        return new ProviderDestinationPolicy(
+            new FoldersProviderDestinationOptions { AllowedPorts = [baseUri.Port] },
+            (host, _) => Task.FromResult(host == baseUri.IdnHost ? answers?.Invoke(syntheticAddress) ?? [syntheticAddress] : []),
+            async (endpoint, cancellationToken) =>
+            {
+                endpoint.Address.ShouldBe(syntheticAddress);
+                endpoint.Port.ShouldBe(baseUri.Port);
+                Socket socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                try
+                {
+                    await socket.ConnectAsync(new IPEndPoint(fixtureAddress, endpoint.Port), cancellationToken).ConfigureAwait(false);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            },
+            new SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
+                    !errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch)
+                    && certificate is not null
+                    && string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256),
+                        certificateSha256, StringComparison.OrdinalIgnoreCase),
+            });
     }
 
     private static ProviderFileMutationRequest FileMutationRequest(

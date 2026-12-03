@@ -33,6 +33,7 @@ docs/contract/provider-compatibility-catalog.md text eol=lf
 docs/contract/oq4-provider-compatibility-evidence.yaml text eol=lf
 docs/governance/approval-policy.md text eol=lf
 tests/contracts/github/pinned-profile.json text eol=lf
+docs/evidence/mcpcli-folders-handoff/Contracts-2.5.0.lock.json text eol=lf
 
 # Unified-diff context lines intentionally contain one leading space. Disable
 # whitespace diagnostics for the preserved review and renegotiation artifacts.

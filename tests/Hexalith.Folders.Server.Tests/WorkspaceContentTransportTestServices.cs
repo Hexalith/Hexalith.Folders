@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Dapr.Client;
 using Hexalith.EventStore.Client.Tests.Projections;
 using Hexalith.EventStore.DomainService.Content;
+using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Aggregates.Folder;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,9 +13,10 @@ namespace Hexalith.Folders.Server.Tests;
 /// <summary>Isolates HTTP transport tests from domain authority, retaining actual SDK byte verification.</summary>
 internal static class WorkspaceContentTransportTestServices
 {
-    internal static void Authenticate(WebApplication app) => app.Use(async (context, next) =>
+    internal static void Authenticate(WebApplication app, string[]? surfaces = null) => app.Use(async (context, next) =>
     {
-        context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "transport-test"));
+        context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a"),
+            .. (surfaces ?? ["ui"]).Select(surface => new Claim(RouteCatalogSurfacePolicy.ClaimType, surface))], "transport-test"));
         await next(context).ConfigureAwait(false);
     });
     internal static string Hash(byte[] bytes) => "hashref_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));

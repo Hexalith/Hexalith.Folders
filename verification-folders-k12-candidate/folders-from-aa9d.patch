@@ -1,0 +1,263 @@
+diff --git a/src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs b/src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs
+index cf4032b..17279ff 100644
+--- a/src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs
++++ b/src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs
+@@ -18,6 +18,9 @@ namespace Hexalith.Folders.Server;
+ /// <summary>Declares command, query and projection receivers owned by Folders.</summary>
+ public static class FoldersRuntimeCatalogDeclarations
+ {
++    private const string ArchiveFolderRouteId = "folders-archive-folder";
++    private const string MutateFilesRouteId = "folders-mutate-files";
++
+     /// <summary>Gets the unchanged command intent declarations shared with the gateway adapters.</summary>
+     public static IReadOnlyList<CommandIntentDeclaration> Commands => FoldersCommandCatalog.Commands;
+ 
+@@ -71,7 +74,8 @@ public static class FoldersRuntimeCatalogDeclarations
+         };
+         return RouteOperationSchema.Create(route, request, response,
+             route.Kind == "command" && route.MessageType != FolderProvisioningRequest.CommandType
+-                || route.Kind == "query" && route.Execution?.QueryKind == "projection" ? "public" : "internal", "agent-eligible", JsonSerializerOptions.Web);
++                || route.Kind == "query" && route.Execution?.QueryKind == "projection" ? "public" : "internal",
++            route.RouteId is ArchiveFolderRouteId or MutateFilesRouteId ? "UI-only" : "agent-eligible", JsonSerializerOptions.Web);
+     }).ToArray();
+ 
+     private static RouteContractDeclaration PublicQuery<T>()
+diff --git a/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs b/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs
+index 21473e5..d5fa4f9 100644
+--- a/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs
++++ b/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs
+@@ -17,6 +17,9 @@ public static partial class FoldersDomainServiceEndpoints
+         if (!FolderCanonicalSegmentIdentifier.IsValid(folderId) || !FolderCanonicalSegmentIdentifier.IsValid(workspaceId)
+             || !FolderCanonicalSegmentIdentifier.IsValid(task) || tenantContext.AuthoritativeTenantId is null)
+             return PrivateContentProblem("content_evidence_invalid", null, null);
++        if (!IsUiSurface(httpContext))
++            return PrivateContentProblem("resource_unavailable", null, task);
++
+         try
+         {
+             await evidence.AuthorizeAsync(new(tenantContext.AuthoritativeTenantId, "folders", folderId, workspaceId), task!, cancellationToken).ConfigureAwait(false);
+diff --git a/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs b/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs
+index 31b0405..f2a92f9 100644
+--- a/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs
++++ b/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs
+@@ -1304,6 +1304,9 @@ public static partial class FoldersDomainServiceEndpoints
+         return endpoints;
+     }
+ 
++    private static bool IsUiSurface(HttpContext httpContext)
++        => RouteCatalogSurfacePolicy.Surface(httpContext.User) == "ui";
++
+     private static async Task<IResult> ArchiveFolderAsync(
+         string folderId,
+         HttpContext httpContext,
+@@ -1332,6 +1335,17 @@ public static partial class FoldersDomainServiceEndpoints
+         string correlationId = envelope.CorrelationId;
+         string taskId = envelope.TaskId;
+ 
++        if (!IsUiSurface(httpContext))
++        {
++            return FolderProblemDetailsFactory.ForDomain(
++                StatusCodes.Status403Forbidden,
++                category: "tenant_access_denied",
++                code: "denied_safe",
++                retryable: false,
++                correlationId: correlationId,
++                taskId: taskId);
++        }
++
+         ArchiveFolderHttpRequest? body;
+         try
+         {
+@@ -3020,6 +3034,12 @@ public static partial class FoldersDomainServiceEndpoints
+         bool native = httpContext.Items.ContainsKey("Folders:NativeRequest");
+         IResult Problem(string code) => FileProblem(code, correlationId, taskId, native);
+ 
++        // Unlike other legacy commands, file ingress can stage content before Gateway admission.
++        if (!IsUiSurface(httpContext))
++        {
++            return Problem("resource_unavailable");
++        }
++
+         FileMutationHttpRequest? body;
+         byte[]? streamedBytes;
+         try
+diff --git a/tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs b/tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs
+index d1e9d69..5b9ea08 100644
+--- a/tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs
++++ b/tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs
+@@ -733,10 +733,29 @@ public sealed class ArchiveFolderEndpointTests
+         }
+     }
+ 
++    [Theory]
++    [InlineData("agent")]
++    [InlineData("service")]
++    [InlineData(null)]
++    public async Task ArchiveRequiresExplicitUiSurfaceBeforeSubmission(string? surface)
++    {
++        var gateway = new RecordingEventStoreGatewayClient();
++        await using WebApplication app = await StartAppAsync(gateway, "tenant-a", "user-a", surface).ConfigureAwait(true);
++        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
++        using HttpRequestMessage request = CreateValidArchiveRequest();
++        request.Headers.Add("X-Hexalith-Surface", "ui");
++        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
++        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
++        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
++        body.RootElement.GetProperty("code").GetString().ShouldBe("denied_safe");
++        gateway.Requests.ShouldBeEmpty();
++    }
++
+     private static async Task<WebApplication> StartAppAsync(
+         RecordingEventStoreGatewayClient gateway,
+         string? tenantId,
+-        string? principalId)
++        string? principalId,
++        string? surface = "ui")
+     {
+         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+         {
+@@ -752,6 +771,7 @@ public sealed class ArchiveFolderEndpointTests
+         builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
+ 
+         WebApplication app = builder.Build();
++        WorkspaceContentTransportTestServices.Authenticate(app, surface);
+         app.MapFoldersServerEndpoints();
+         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+         return app;
+diff --git a/tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs b/tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs
+index 3eff0bb..a7fc999 100644
+--- a/tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs
++++ b/tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs
+@@ -26,6 +26,7 @@ public sealed class FoldersHumanCommandCatalogTests
+     [Theory]
+     [InlineData("ui")]
+     [InlineData("agent")]
++    [InlineData("service")]
+     public void EveryExistingCommandRetainsItsSupportedHumanEligibility(string surface)
+     {
+         ArgumentException.ThrowIfNullOrWhiteSpace(surface);
+@@ -42,9 +43,14 @@ public sealed class FoldersHumanCommandCatalogTests
+         foreach (var operation in commands.Where(operation => operation.MessageType != FoldersServerModule.ProvisionFolderCommandType))
+         {
+             operation.Ingress.ShouldBe("public");
+-            operation.Eligibility.ShouldBe("agent-eligible");
++            bool uiOnly = operation.MessageType is FoldersServerModule.ArchiveFolderCommandType or FoldersServerModule.MutateFilesCommandType;
++            operation.Eligibility.ShouldBe(uiOnly ? "UI-only" : "agent-eligible");
+             operation.Digest.ShouldBe(RouteCatalogCodec.ComputeOperationContractDigest(operation));
+-            RouteCatalogSurfacePolicy.Allows(operation, human).ShouldBeTrue();
++            RouteCatalogSurfacePolicy.Allows(operation, human).ShouldBe(!uiOnly || surface == "ui");
++            if (uiOnly && surface != "ui")
++            {
++                RouteCatalogSurfacePolicy.Allows(operation, human, verifiedOriginatingProof: true).ShouldBeFalse();
++            }
+             RouteCatalogSurfacePolicy.Allows(operation, new ClaimsPrincipal(new ClaimsIdentity(
+                 [new Claim(RouteCatalogSurfacePolicy.ClaimType, surface)]))).ShouldBeFalse();
+             RouteCatalogSurfacePolicy.Allows(operation, new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "human-a")], "Bearer")))
+@@ -99,8 +105,10 @@ public sealed class FoldersHumanCommandCatalogTests
+                 type => type.FullName == command.Route.Execution!.HandlerType);
+             string ingress = command.Route.MessageType == FoldersServerModule.ProvisionFolderCommandType
+                 ? "internal" : "public";
++            string eligibility = command.Route.MessageType is FoldersServerModule.ArchiveFolderCommandType or FoldersServerModule.MutateFilesCommandType
++                ? "UI-only" : "agent-eligible";
+             var runtimeOperation = RouteOperationSchema.Create(command.Route, payload, typeof(SubmitCommandResponse),
+-                ingress, "agent-eligible", JsonSerializerOptions.Web);
++                ingress, eligibility, JsonSerializerOptions.Web);
+ 
+             operations[command.Route.RouteId].Digest.ShouldBe(runtimeOperation.Digest, command.Route.RouteId);
+         }
+diff --git a/tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs b/tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs
+index 8165487..962d039 100644
+--- a/tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs
++++ b/tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs
+@@ -475,6 +475,7 @@ public sealed class TransportParityConformanceTests
+         builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
+ 
+         WebApplication app = builder.Build();
++        WorkspaceContentTransportTestServices.Authenticate(app);
+         app.MapFoldersServerEndpoints();
+         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+         return app;
+diff --git a/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs b/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
+index 8d17898..6ae8eb3 100644
+--- a/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
++++ b/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
+@@ -2,6 +2,7 @@ using System.Security.Claims;
+ using Dapr.Client;
+ using Hexalith.EventStore.Client.Tests.Projections;
+ using Hexalith.EventStore.DomainService.Content;
++using Hexalith.EventStore.ServiceDefaults.Authentication;
+ using Hexalith.Folders.Aggregates.Folder;
+ using Microsoft.AspNetCore.Builder;
+ using Microsoft.Extensions.DependencyInjection;
+@@ -12,9 +13,15 @@ namespace Hexalith.Folders.Server.Tests;
+ /// <summary>Isolates HTTP transport tests from domain authority, retaining actual SDK byte verification.</summary>
+ internal static class WorkspaceContentTransportTestServices
+ {
+-    internal static void Authenticate(WebApplication app) => app.Use(async (context, next) =>
++    internal static void Authenticate(WebApplication app, string? surface = "ui") => app.Use(async (context, next) =>
+     {
+-        context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "transport-test"));
++        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "transport-test");
++        if (surface is not null)
++        {
++            identity.AddClaim(new Claim(RouteCatalogSurfacePolicy.ClaimType, surface));
++        }
++
++        context.User = new ClaimsPrincipal(identity);
+         await next(context).ConfigureAwait(false);
+     });
+     internal static string Hash(byte[] bytes) => "hashref_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+diff --git a/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs b/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
+index 68dbb4b..7599fec 100644
+--- a/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
++++ b/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
+@@ -1190,11 +1190,39 @@ public sealed class WorkspaceLockEndpointTests
+         json.ShouldNotContain("../secret.txt", Case.Sensitive);
+     }
+ 
++    [Theory]
++    [InlineData("agent", "files/add")]
++    [InlineData("service", "files/add")]
++    [InlineData(null, "files/add")]
++    [InlineData("agent", "native/files/add")]
++    [InlineData("service", "native/files/add")]
++    [InlineData(null, "native/files/add")]
++    public async Task FileMutationRequiresUiSurfaceBeforeStagingOrSubmitting(string? surface, string route)
++    {
++        var gateway = new RecordingEventStoreGatewayClient();
++        await using WebApplication app = BuildApp(gateway, LockReadModel(), surface: surface);
++        await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
++        using HttpClient client = app.GetTestClient();
++        using HttpRequestMessage request = CreateValidFileMutationRequest(HttpMethod.Post,
++            "/api/v1/folders/folder-a/workspaces/workspace-a/" + route, "add");
++        request.Headers.Add("X-Hexalith-Surface", "ui");
++        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
++        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
++        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
++        body.RootElement.GetProperty("code").GetString().ShouldBe("resource_unavailable");
++        gateway.Requests.ShouldBeEmpty();
++        var state = (Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient)app.Services.GetRequiredService<Dapr.Client.DaprClient>();
++        state.TrySaveByteOperations.ShouldBeEmpty();
++        state.SaveByteStateCallCount.ShouldBe(0);
++        state.ExecuteStateTransactionCallCount.ShouldBe(0);
++    }
++
+     private static WebApplication BuildApp(
+         RecordingEventStoreGatewayClient gateway,
+         IWorkspaceLockStatusReadModel lockReadModel,
+         string? tenantId = "tenant-a",
+-        string? principalId = "user-a")
++        string? principalId = "user-a",
++        string? surface = "ui")
+     {
+         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+         {
+@@ -1224,7 +1252,7 @@ public sealed class WorkspaceLockEndpointTests
+         builder.Services.AddSingleton(lockReadModel);
+ 
+         WebApplication app = builder.Build();
+-        WorkspaceContentTransportTestServices.Authenticate(app);
++        WorkspaceContentTransportTestServices.Authenticate(app, surface);
+         app.MapFoldersServerEndpoints();
+         return app;
+     }

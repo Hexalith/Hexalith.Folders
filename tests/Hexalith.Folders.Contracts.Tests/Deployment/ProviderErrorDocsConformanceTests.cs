@@ -201,7 +201,7 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void CanonicalErrorDocGeneratedCategoryInventoryEqualsClient()
     {
         HashSet<string> generated = ParseGeneratedEnumValues("CanonicalErrorCategory");
-        generated.Count.ShouldBe(47, "the generated CanonicalErrorCategory must declare exactly 47 PD10-v2 members.");
+        generated.Count.ShouldBe(48, "the generated CanonicalErrorCategory must declare exactly 48 PD10-v2 members.");
 
         HashSet<string> docCategories = FirstColumnBacktickTokens(ErrorDocPath, "<!-- generated-canonical-categories -->");
         AssertSetEquals(docCategories, generated, "error doc generated categories must equal the generated enum exactly.");
@@ -216,12 +216,12 @@ public sealed partial class ProviderErrorDocsConformanceTests
         HashSet<string> docOracle = FirstColumnBacktickTokens(ErrorDocPath, "<!-- oracle-carried-categories -->");
         AssertSetEquals(docOracle, oracle, "error doc oracle categories must equal the parity oracle exactly.");
 
-        // The three generated categories deliberately outside the oracle path are exactly these.
+        // The readiness-only runtime problem does not change cross-surface operation outcomes.
         HashSet<string> generated = ParseGeneratedEnumValues("CanonicalErrorCategory");
         HashSet<string> outsideOracle = new(generated, StringComparer.Ordinal);
         outsideOracle.ExceptWith(oracle);
-        AssertSetEquals(outsideOracle, ["success", "client_configuration_error", "credential_missing"],
-            "exactly success, client_configuration_error, and credential_missing sit outside the oracle path.");
+        AssertSetEquals(outsideOracle, ["success", "client_configuration_error", "credential_missing", "endpoint_destination_prohibited"],
+            "only non-error, pre-SDK, and REST-only readiness outcomes sit outside the oracle path.");
     }
 
     [Fact]

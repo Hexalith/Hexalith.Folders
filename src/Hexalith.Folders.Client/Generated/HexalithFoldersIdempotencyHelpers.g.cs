@@ -11,10 +11,10 @@ public sealed record HexalithFoldersGeneratedArtifactsVerification(bool IsCurren
 
 public static class HexalithFoldersGeneratedArtifacts
 {
-    public const string ContractSpineSha256 = "62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759";
+    public const string ContractSpineSha256 = "30be9a66ac92593d1c9e529c467c4f4bc546f6a971de844e2ba79771807eff0c";
     public const string GenerationConfigurationSha256 = "16973966e48c29f9bb046eda08be9b06bca5bc3e32ad407bff301041f4ddb2cd";
-    public const string GeneratedHelpersSha256 = "1797ed1fa523a85c977f8c4be33290cf090025ccb3024ee803336686846ee644";
-    private const string GeneratedClientSha256 = "66dc4b21f1901f5620c0bd10801ed6c499683c9f16e5060684807d22f1cc9852";
+    public const string GeneratedHelpersSha256 = "4dc732bdd2bcfdf78824bb830cd0e3f94369ba08e878ca59a1fa24cfba51367d";
+    private const string GeneratedClientSha256 = "64ce53e6b60617a424001e1fbed04baf6c158641c102dbad1a92c83f53088d04";
 
     // HelperSchemaVersion is a deterministic SHA-256 prefix of the canonical helper-signature
     // shape (schema names, parameter names in declared order, idempotency field paths per
@@ -767,6 +767,7 @@ internal static class HexalithFoldersGeneratedOperationCatalog
         "ValidateProviderReadiness|401|authentication_failure|authentication_required|false|check_credentials|visibility",
         "ValidateProviderReadiness|404|tenant_access_denied|resource_unavailable|false|no_action|visibility",
         "ValidateProviderReadiness|413|input_limit_exceeded|c4_input_limit_exceeded|false|revise_request|visibility",
+        "ValidateProviderReadiness|422|endpoint_destination_prohibited|endpoint_destination_prohibited|false|contact_operator|visibility",
         "ValidateProviderReadiness|429|provider_rate_limited|provider_rate_limited|true|retry|visibility",
         "ValidateProviderReadiness|503|provider_unavailable|provider_unavailable|true|retry|visibility",
         "ValidateProviderReadiness|503|read_model_unavailable|evidence_unavailable|true|retry|visibility",

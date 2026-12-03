@@ -71,7 +71,8 @@ public static class FoldersRuntimeCatalogDeclarations
         };
         return RouteOperationSchema.Create(route, request, response,
             route.Kind == "command" && route.MessageType != FolderProvisioningRequest.CommandType
-                || route.Kind == "query" && route.Execution?.QueryKind == "projection" ? "public" : "internal", "agent-eligible", JsonSerializerOptions.Web);
+                || route.Kind == "query" && route.Execution?.QueryKind == "projection" ? "public" : "internal",
+            route.RouteId is "folders-archive-folder" or "folders-mutate-files" ? "UI-only" : "agent-eligible", JsonSerializerOptions.Web);
     }).ToArray();
 
     private static RouteContractDeclaration PublicQuery<T>()

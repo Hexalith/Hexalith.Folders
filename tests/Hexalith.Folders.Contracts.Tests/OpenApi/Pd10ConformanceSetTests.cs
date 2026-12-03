@@ -57,7 +57,7 @@ public sealed class Pd10ConformanceSetTests
         Scalar(current, "approval_status").ShouldBe("pending-a6b");
         Scalar(current, "production_exposure").ShouldBe("disabled");
         Sha256(Path.Combine(RepositoryRoot, "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml"))
-            .ShouldBe("62d9d96d9d4ccc4707b01feacf26e5370cfef12d0441a608b4344ea6a1d4a759");
+            .ShouldBe("30be9a66ac92593d1c9e529c467c4f4bc546f6a971de844e2ba79771807eff0c");
     }
 
     [Fact]

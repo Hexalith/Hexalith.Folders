@@ -1,0 +1,131 @@
+{
+  "observedOn": "2026-12-03",
+  "status": "blocked",
+  "selectedGateway": null,
+  "selectedEnrollmentRelease": null,
+  "publishedPackages": [
+    {
+      "id": "Hexalith.Folders.Contracts",
+      "version": "2.5.0",
+      "latestStable": "2.5.0",
+      "sha256": "569cdaeea80b9f48418d00498152e319e9d715462d2cbea026fb06aeade46dad",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/Hexalith/Hexalith.Folders",
+        "commit": "20bb1e3b31283c36ab4f18c342075fec2df5b231"
+      }
+    },
+    {
+      "id": "Hexalith.Folders.Aspire",
+      "version": "2.5.0",
+      "latestStable": "2.5.0",
+      "sha256": "2c4dcff773d38f6bca9c6ca036885d84a35a2a1965468b67355264f47451b338",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/Hexalith/Hexalith.Folders",
+        "commit": "20bb1e3b31283c36ab4f18c342075fec2df5b231"
+      }
+    }
+  ],
+  "contractsRestore": {
+    "targetFramework": "net11.0",
+    "packagePruning": false,
+    "exitCode": 0,
+    "lockFile": "Contracts-2.5.0.lock.json",
+    "lockFileSha256": "2275affa65a5f232daca8d4c31aa90d0e08792c05c1d71f7ee8098c0747d1abf"
+  },
+  "inventory": {
+    "version": "1.1.0",
+    "mcpCliRevision": "c6a40c10fd6db19cfce4cb0592f3b82bbb853729",
+    "foldersSourceRevision": "7eab70e9332c0573b50dce5b219e425b6a2d363c",
+    "sha256": "54a6f61d4f0d83876d8113c7c9d8775dc73190ecdbd8a3beb34cda10946d6407",
+    "ownerReceiptSha256": "5abdbfeeedcabde4e34606702358f0e821413c71230056fa4bc7ca54a043c88e",
+    "approvedScope": "inventory and dispositions, not release enrollment"
+  },
+  "mcpCliRestoreFirstWithCurrentPins": {
+    "sourceSha": "6ba00dde1c3ab42d79708a49a2136d0a416866b6",
+    "buildsSha": "46ccf74424acb17366f556aec3222ad2b6c8d99f",
+    "fixtureDelta": "Registered only Hexalith.Folders.Contracts [2.5.0] in archived tool project and central versions; existing pins unchanged.",
+    "command": "dotnet restore src/Hexalith.McpCli/Hexalith.McpCli.csproj --source https://api.nuget.org/v3/index.json -warnaserror",
+    "exitCode": 1,
+    "errorCode": "NU1109",
+    "diagnostic": "Hexalith.EventStore.Contracts 5.8.0 required by Hexalith.Folders.Contracts 2.5.0, centrally pinned to 5.7.1.",
+    "combinedQualifiedGraph": null
+  },
+  "connectedLoopback": {
+    "foldersCandidateSourceSha": "945f241e4dfa58637bcaf4350f133228d30ba7a4",
+    "foldersBuildsSha": "539c36c9a61521e68af466ba45ebf83cdb318d62",
+    "unpublishedCandidate": "Hexalith.Folders.Contracts 2.5.1-ad23.1",
+    "unpublishedCandidatePackageSha256": "d02e3b20c745d02431f9e5a1351a4aa31e2820ae111120e91e3171e63b506451",
+    "mcpCliSourceSha": "6ba00dde1c3ab42d79708a49a2136d0a416866b6",
+    "fixtureOverrides": {
+      "HexalithEventStoreVersion": "5.8.0",
+      "HexalithMcpCliVersion": "5.0.3"
+    },
+    "publishedPositiveControl": {
+      "discovery": 41,
+      "headsEqual": true,
+      "published": true
+    },
+    "candidateObservations": [
+      {
+        "discovery": 39,
+        "headsEqual": true,
+        "published": false
+      },
+      {
+        "operation": "folders.archive-folder",
+        "connectedDiscoveryVisible": true,
+        "connectedDiscoveryExecutable": false
+      },
+      {
+        "operation": "folders.mutate-files",
+        "connectedDiscoveryVisible": true,
+        "connectedDiscoveryExecutable": false
+      },
+      {
+        "operation": "folders.archive-folder",
+        "cliExit": 2,
+        "mcpIsError": true,
+        "offlineDescribeAndConnectedSubmit": "unknown_operation"
+      },
+      {
+        "operation": "folders.mutate-files",
+        "cliExit": 2,
+        "mcpIsError": true,
+        "offlineDescribeAndConnectedSubmit": "unknown_operation"
+      },
+      {
+        "gatewayPosts": 0,
+        "connectedDiscoveryGate": "failed"
+      }
+    ],
+    "exitCode": 3,
+    "liveGatewayTested": false
+  },
+  "sourceFreeLaunch": {
+    "probe": "probe-published-helper.sh",
+    "restoreExitCode": 0,
+    "buildExitCode": 1,
+    "command": "dotnet build --no-restore -c Release -warnaserror",
+    "errorCode": "CS1503",
+    "argumentPositions": [
+      6,
+      7,
+      8
+    ],
+    "diagnostic": "Published helper requires ProjectResource for Folders server, workers and UI; ContainerResource is not accepted.",
+    "serviceStarted": false
+  },
+  "releaseApproval": {
+    "liveScenarioSelected": [
+      "C06 CreateFolder",
+      "C08 keyed GrantFolderAccess",
+      "Q29 ListFolderAclEntries"
+    ],
+    "releaseBoundInventoryApproval": "pending",
+    "vectorHashes": null,
+    "livePlanHashes": null,
+    "retirementApproved": false
+  }
+}

@@ -12,6 +12,11 @@ public static partial class FoldersDomainServiceEndpoints
         IEventStoreGatewayClient gateway, ITenantContextAccessor tenantContext, TimeProvider timeProvider,
         WorkspaceOperationEvidence evidence, CancellationToken cancellationToken)
     {
+        if (!IsConfidentialMutationSurface(httpContext))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         folderId = WorkspaceNativeAddress.Resolve(folderId, "folder"); workspaceId = WorkspaceNativeAddress.Resolve(workspaceId, "workspace");
         string? task = FolderHttpHeaderReader.ReadHeader(httpContext, "X-Hexalith-Task-Id");
         if (!FolderCanonicalSegmentIdentifier.IsValid(folderId) || !FolderCanonicalSegmentIdentifier.IsValid(workspaceId)

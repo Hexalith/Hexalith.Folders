@@ -1,3 +1,4 @@
+using Hexalith.Folders.Providers.Shared;
 using Microsoft.AspNetCore.Http;
 
 namespace Hexalith.Folders.Server;
@@ -151,7 +152,7 @@ internal static class FolderProblemDetailsFactory
             ProviderMessageFor(category),
             FolderCanonicalPathIdentifier.SanitizeCorrelationId(correlationId),
             retryable,
-            retryable ? "retry" : "no_action",
+            retryable ? "retry" : category == ProviderDestinationProhibitedException.ReasonCode ? "contact_operator" : "no_action",
             CreateDetails(code, category, "provider_readiness"));
         if (retryAfter is not null)
         {
@@ -165,6 +166,7 @@ internal static class FolderProblemDetailsFactory
                 StatusCodes.Status400BadRequest => "Validation failure.",
                 StatusCodes.Status401Unauthorized => "Authentication required.",
                 StatusCodes.Status404NotFound => "Resource not available.",
+                StatusCodes.Status422UnprocessableEntity => "Provider destination prohibited.",
                 StatusCodes.Status429TooManyRequests => "Provider rate limited.",
                 StatusCodes.Status503ServiceUnavailable => "Provider readiness unavailable.",
                 _ => "Authorization denied.",
@@ -333,6 +335,7 @@ internal static class FolderProblemDetailsFactory
             "authentication_failure" => "Authentication is required to access this resource.",
             "validation_error" => "Request validation failed.",
             "not_found" => "The requested resource is not available to the caller.",
+            ProviderDestinationProhibitedException.ReasonCode => "The provider destination is prohibited by policy.",
             "provider_rate_limited" => "Provider readiness is rate limited. Retry later.",
             "provider_unavailable" or "provider_transient_failure" => "Provider readiness is temporarily unavailable. Retry later.",
             "projection_stale" or "projection_unavailable" => "Authorization evidence is not currently fresh enough for this operation.",

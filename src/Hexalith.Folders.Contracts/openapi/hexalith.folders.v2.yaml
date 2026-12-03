@@ -2570,7 +2570,6 @@ paths:
       - projection_stale
       - projection_unavailable
       - internal_error
-      - endpoint_destination_prohibited
       x-hexalith-audit-metadata-keys:
       - name: provider_binding_ref
         sensitivity: tenant_sensitive
@@ -23086,7 +23085,6 @@ components:
       - credential_reference_invalid
       - dirty_workspace
       - duplicate_binding
-      - endpoint_destination_prohibited
       - failed_operation
       - file_operation_failed
       - file_policy_unavailable
@@ -23124,6 +23122,7 @@ components:
       - workspace_locked
       - workspace_not_ready
       - workspace_preparation_failed
+      - endpoint_destination_prohibited
     CliExitCode:
       type: string
       enum:
@@ -33992,7 +33991,6 @@ components:
       - d9_inline_limit_exceeded
       - dirty_workspace
       - duplicate_binding
-      - endpoint_destination_prohibited
       - evidence_unavailable
       - file_content_limit_exceeded
       - file_policy_unavailable
@@ -34031,6 +34029,7 @@ components:
       - workspace_preparation_failed
       - confidential_operation_not_durable
       - lock_not_owned
+      - endpoint_destination_prohibited
 x-hexalith-pd10-candidate:
   version: 2.0.0
   lifecycle: candidate-awaiting-a6b
@@ -34156,7 +34155,6 @@ x-hexalith-closed-error-vocabulary:
   - credential_reference_invalid
   - dirty_workspace
   - duplicate_binding
-  - endpoint_destination_prohibited
   - failed_operation
   - file_operation_failed
   - file_policy_unavailable

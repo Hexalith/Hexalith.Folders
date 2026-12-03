@@ -17,6 +17,8 @@ internal sealed class ProviderDestinationHttpHandler(ProviderDestinationPolicy p
             throw new ProviderDestinationProhibitedException();
         }
 
+        request.Headers.Remove("Cookie");
+        request.Headers.Remove("Proxy-Authorization");
         request.RequestUri = original;
         // QUIC has a separate connection path that does not use SocketsHttpHandler.ConnectCallback.
         if (request.Version.Major >= 3)

@@ -100,6 +100,25 @@ public sealed class Pd10V2ContractTests
     }
 
     [Fact]
+    public void ReadinessDestinationDenialIsACandidateOnlyNonRetryableProblem()
+    {
+        const string reason = "endpoint_destination_prohibited";
+        YamlMappingNode contract = LoadMapping(V2Path);
+        YamlMappingNode operation = Mapping(Mapping(Mapping(contract, "paths"), "/api/v2/provider-readiness/validations"), "post");
+        YamlMappingNode responses = Mapping(operation, "responses");
+        responses.Children.Keys.Select(Scalar).ShouldContain("422");
+        YamlMappingNode denial = Sequence(operation, "x-hexalith-runtime-problem-inventory").Children
+            .OfType<YamlMappingNode>().Single(item => Scalar(item, "code") == reason);
+        Scalar(denial, "status").ShouldBe("422");
+        Scalar(denial, "category").ShouldBe(reason);
+        Scalar(denial, "retryable").ShouldBe("false");
+        Scalar(denial, "clientAction").ShouldBe("contact_operator");
+        Sequence(denial, "detailKeys").Children.Select(Scalar).ShouldBe(["visibility"]);
+        Sequence(Mapping(contract, "x-hexalith-closed-error-vocabulary"), "mcpFailureKinds")
+            .Children.Select(Scalar).ShouldNotContain(reason);
+    }
+
+    [Fact]
     public void ErrorAndAdapterVocabulariesAreClosedForPd10()
     {
         YamlMappingNode components = Mapping(LoadMapping(V2Path), "components");
@@ -200,6 +219,7 @@ public sealed class Pd10V2ContractTests
             "413|response_limit_exceeded|response_limit_exceeded|false|revise_request|visibility",
             "416|range_unsatisfiable|range_unsatisfiable|false|revise_request|visibility",
             "422|commit_failed|commit_failed|false|contact_operator|visibility",
+            "422|endpoint_destination_prohibited|endpoint_destination_prohibited|false|contact_operator|visibility",
             "422|input_limit_exceeded|c4_input_limit_exceeded|false|revise_request|dimension,visibility",
             "422|input_limit_exceeded|c4_range_limit_exceeded|false|revise_request|configuredLimit,unit,visibility",
             "422|input_limit_exceeded|file_content_limit_exceeded|false|revise_request|visibility",

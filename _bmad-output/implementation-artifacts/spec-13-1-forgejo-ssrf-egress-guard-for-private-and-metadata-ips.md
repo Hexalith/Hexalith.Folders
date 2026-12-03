@@ -2,7 +2,7 @@
 title: '13.1 — Enforce the shared provider destination policy'
 type: 'bugfix'
 created: '2026-12-03'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '5dfd1aa6ca01bae0529e3321a5ab0ec882451b47'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -51,11 +51,11 @@ context: ['{project-root}/_bmad-output/implementation-artifacts/epic-13-context.
 
 **Execution:**
 
-- [ ] `src/Hexalith.Folders/Providers/Shared/` — add URI, address, pinned-connect and bounded redirect policy. Apply registration validation to authorized profiles.
-- [ ] `src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs`, `src/Hexalith.Folders/Providers/GitHub/`, `src/Hexalith.Folders/Providers/Forgejo/` — cover every enabled transport and preserve typed denial through adapter mappers.
-- [ ] `src/Hexalith.Folders/Providers/Forgejo/ForgejoSmartHttpGitTransport.cs` — enforce the policy on the actual fetch/push transport without changing stage/commit semantics.
-- [ ] `scripts/generate-pd10-v2-contract.py`, `src/Hexalith.Folders.Server/` — admit S-9's exact readiness 422 through the canonical v2 generator/runtime and refresh downstream artifacts. Preserve existing non-disclosing authorization outcomes.
-- [ ] `tests/Hexalith.Folders.Tests/Providers/`, `tests/Hexalith.Folders.Server.Tests/`, `tests/Hexalith.Folders.Contracts.Tests/`, `docs/operations/provider-integration-and-testing.md` — test the matrix and production registrations, document qualification and release limits.
+- [x] `src/Hexalith.Folders/Providers/Shared/` — add URI, address, pinned-connect and bounded redirect policy. Apply registration validation to authorized profiles.
+- [x] `src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs`, `src/Hexalith.Folders/Providers/GitHub/`, `src/Hexalith.Folders/Providers/Forgejo/` — cover every enabled transport and preserve typed denial through adapter mappers.
+- [x] `src/Hexalith.Folders/Providers/Forgejo/ForgejoSmartHttpGitTransport.cs` — enforce the policy on the actual fetch/push transport without changing stage/commit semantics.
+- [x] `scripts/generate-pd10-v2-contract.py`, `src/Hexalith.Folders.Server/` — admit S-9's exact readiness 422 through the canonical v2 generator/runtime and refresh downstream artifacts. Preserve existing non-disclosing authorization outcomes.
+- [x] `tests/Hexalith.Folders.Tests/Providers/`, `tests/Hexalith.Folders.Server.Tests/`, `tests/Hexalith.Folders.Contracts.Tests/`, `docs/operations/provider-integration-and-testing.md` — test the matrix and production registrations, document qualification and release limits.
 
 **Acceptance Criteria:**
 
@@ -65,6 +65,11 @@ context: ['{project-root}/_bmad-output/implementation-artifacts/epic-13-context.
 - Given an approved local Forgejo fixture, when native stage and commit execute, then verified fetch and push preserve existing behavior and use only policy-pinned connections.
 
 ## Implementation Notes
+
+- Forgejo's opaque in-process Git subtransport uses the same pinned HTTPS client for upload-pack and receive-pack. The native operation never gets the credentialed HTTPS URL or its own network socket. The v2 readiness candidate uses a canonical 422 while historical v1 and McpCli wire contracts remain unchanged.
+- Matrix audit passed. The 44 registered-transport and destination-policy cases cover direct TLS, certificate mismatch, private-approval matching, prohibited answers, DNS failure, cancellation, redirects, and reconnect denial. Existing provider timeout tests passed in Core. Server verified authorization ordering and the single metadata-only 422 audit.
+- Source-mode builds used the checkout's EventStore 5.8.0 and serialized MSBuild. Full Core (3,099 passed), Server (1,921), and Contracts (720) passed after the final handler change. Default Core and Server excluded 2 and 11 explicit tests respectively. The opt-in local Alpine smoke ran separately on Forgejo 15.0.7 and 16.0.3 and passed stage, push, stale-ref and denied receive-pack with unchanged remote state.
+- OpenAPI, runtime response catalog, parity oracle and pending conformance receipt reproduced byte-for-byte. The preliminary AppHost launch did not reach running state due to the README/checkout version mismatch and concurrent build lock. No production deployment, v2 activation, live-provider writes, or private exception was exercised.
 
 ## Spec Change Log
 
