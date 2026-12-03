@@ -82,9 +82,10 @@ public sealed class FolderNavigationInteractionTests : IClassFixture<Interactive
         await Assertions.Expect(openFolder).ToBeEnabledAsync();
         await openFolder.ClickAsync();
 
-        await _page.WaitForURLAsync(new Uri(_host.BaseAddress, ConsoleRoutes.FolderDetail(FolderId)).ToString());
-        await _page.Locator("[data-testid=\"console-page-folder-detail-root\"]")
+        // Blazor updates the DOM and address in the existing document, without requiring another page load.
+        await _page.GetByTestId("console-page-folder-detail-root")
             .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+        await Assertions.Expect(_page).ToHaveURLAsync(new Uri(_host.BaseAddress, ConsoleRoutes.FolderDetail(FolderId)).ToString());
         (await _page.Locator("h1").CountAsync()).ShouldBe(1);
     }
 }
