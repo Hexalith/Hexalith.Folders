@@ -29,4 +29,8 @@
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders.Testing.Tests'">
     <PackageVersion Include="Markdig" Version="1.6.0" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders.LoadTests' or '$(MSBuildProjectName)' == 'Hexalith.Folders.LoadTests.Tests'">
+    <!-- Override NBomber's vulnerable transitive System.Private.Uri 4.3.0 (GHSA-5f2m-466j-3848, GHSA-xhfc-gr8f-ffwc) under linux-musl container RID restores. -->
+    <PackageVersion Include="System.Private.Uri" Version="4.3.2" />
+  </ItemGroup>
 </Project>
