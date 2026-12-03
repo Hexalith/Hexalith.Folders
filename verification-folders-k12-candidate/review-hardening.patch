@@ -1,0 +1,635 @@
+diff --git a/_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml b/_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml
+index 8789127..568f166 100644
+--- a/_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml
++++ b/_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml
+@@ -17,7 +17,7 @@ story_closure_claimed: false
+ governance_status: candidate-awaiting-a6b
+ production_routed: false
+ hash_algorithm: SHA-256
+-candidate_set_sha256: 68ae266866da1aa6372a0dc38ab7e8bce7eba901205a2370653afa23c92ac26e
++candidate_set_sha256: eb01d03f2d528765ee6b3fdf788302532c1d544e0c962345226f1291722cb4bc
+ artifact_count: 1761
+ artifacts:
+   - path: "docs/contract/authorization-matrix.md"
+@@ -4866,8 +4866,8 @@ artifacts:
+     sha256: 7e9486ef74f99ab9e555ef1e4bc7cb987453ccc06da9997d56228244ca515b5e
+   - path: "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs"
+     kind: file
+-    bytes: 118450
+-    sha256: d9e008cc1295c383af1d93b343a166d79072bf3db9416f3c78470271379713aa
++    bytes: 118528
++    sha256: 50adf7c15634b617b45fdbeace6e5c0d304152941409986c50dd887551885cb0
+   - path: "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilitySourceReadConfiguration.cs"
+     kind: file
+     bytes: 2003
+@@ -5170,8 +5170,8 @@ artifacts:
+     sha256: 6be862d0207edcfedb7270f9a058bde232e631f4dbc30b786574b46631f184df
+   - path: "tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs"
+     kind: file
+-    bytes: 81372
+-    sha256: fb20e98f0d964599e4c2b6c8a13152a47672ae61064c790cb14f2a5afbd90cb8
++    bytes: 81865
++    sha256: e282ae56965449832b6e3d1994c4662112e48c8015d85a05d5889d4d2c1c633a
+   - path: "tests/Hexalith.Folders.IntegrationTests/AspireTopologyTests.cs"
+     kind: file
+     bytes: 38839
+@@ -5198,8 +5198,8 @@ artifacts:
+     sha256: af407bd7ad6c1386a3d68068de06ba383b7ca4e853341f0fbad027b5d7fab972
+   - path: "tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs"
+     kind: file
+-    bytes: 244594
+-    sha256: e37c745d2d8d7b6b1f5ff89a6ae183512a6ed27dcb2abe0610f59e850dbe9aa7
++    bytes: 244584
++    sha256: d1518ca0a2dc0ee17c19d24211987719bfd2f6565d6e93d95014fbe4fc8f6d3b
+   - path: "tests/Hexalith.Folders.IntegrationTests/EndToEnd/RecordingPd10LoggerProvider.cs"
+     kind: file
+     bytes: 833
+@@ -5218,8 +5218,8 @@ artifacts:
+     sha256: fae5dfe83df376057946ce51538bb731f2ee3f5e7113cc33cddf98daa02fdd03
+   - path: "tests/Hexalith.Folders.IntegrationTests/MixedSurfaceHandoff/MixedSurfaceHandoffTests.cs"
+     kind: file
+-    bytes: 70764
+-    sha256: 6de353569aa33808711f1d941ecce27d8cea3a46008b6d151f8c060779647e7d
++    bytes: 71543
++    sha256: 09b929aa7cd6f768ed6b362104890574848a24e009cd58034bc28dab76231867
+   - path: "tests/Hexalith.Folders.IntegrationTests/Parity/InProcessRejectionPropagatingGatewayClientTests.cs"
+     kind: file
+     bytes: 11794
+@@ -5254,8 +5254,8 @@ artifacts:
+     sha256: a166ea004ccd7143410bc9034442f39a728619c5e2b83ad69805e80a8d4879b9
+   - path: "tests/Hexalith.Folders.IntegrationTests/WorkspaceContentProcessWiringTests.cs"
+     kind: file
+-    bytes: 19766
+-    sha256: 61414eab13de7a44a247a0c17fa4ae475009bb0b8ade67ce066574f4b9dfb240
++    bytes: 19894
++    sha256: c3865fb10608930d91daa213c91b6b9604fd8064dd02c60aa1e0f501a0f7c59e
+   - path: "tests/Hexalith.Folders.Mcp.Tests/MetadataOnlyOutputTests.cs"
+     kind: file
+     bytes: 3521
+@@ -5970,12 +5970,12 @@ artifacts:
+     sha256: 450dca1dd87792588bde51a24ec4e99ac8ee251cc778da270defecad9b832c0f
+   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs"
+     kind: file
+-    bytes: 3838
+-    sha256: 9095134125a6be29d6a65e4c54ed929c08572269553635c7e187df04014cc4f3
++    bytes: 3863
++    sha256: e5ba1a6e19a7e598f6f8769777e5547a4adea5e3f996d1ae59a33c95fec06b89
+   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs"
+     kind: file
+-    bytes: 78210
+-    sha256: 3fe13d85293a210a5345c8e956ab27f15e1f8ef2d9c36f300917b2754cec2ada
++    bytes: 79323
++    sha256: 48887a91e19d911116650dcdb79eed696933016be1da469507b2eac73ae16e72
+   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceOperationEvidenceTests.Corrections.cs"
+     kind: file
+     bytes: 19616
+@@ -6910,8 +6910,8 @@ artifacts:
+     sha256: b25f19c89ca14474e96847b8519fd5aa4927b9de15e29b75493a4e5e4583a0b3
+   - path: "tests/shared/NativeContent/NativeContentFixture.cs"
+     kind: file
+-    bytes: 17243
+-    sha256: 6ceb676d505b7e452e65afbc47c45afbbc5ac4273bfe280f3828a84567acc7b2
++    bytes: 17305
++    sha256: 57866ba30a2b07efa0bb2741d6a6793d9a07d61d0dafaa40a1ab3c75805b4683
+   - path: "tests/shared/NativeContent/NativeContentGateway.cs"
+     kind: file
+     bytes: 9713
+diff --git a/docs/operations/mcpcli-folders-upstream-handoff.md b/docs/operations/mcpcli-folders-upstream-handoff.md
+index 4e69786..0190845 100644
+--- a/docs/operations/mcpcli-folders-upstream-handoff.md
++++ b/docs/operations/mcpcli-folders-upstream-handoff.md
+@@ -256,11 +256,17 @@ MutateFiles UI-only. EventStore metadata shows those rows only for a valid
+ issuer-signed UI principal. Direct command admission retains the existing
+ EventStore policy. Folders also refuses other surfaces before it can stage
+ bytes, create content receipts or submit the command. V2 compatibility
+-dispatch reaches the same guarded v1 handlers and keeps its non-enumerating
+-error shape. There is no McpCli product filter.
+-
+-Qualify this boundary on the isolated Debug source topology with an active
+-committed v3 catalog. Exercise both heads with an issuer-signed agent bearer,
++dispatch is covered by component tests of the guarded v1 handlers and
++keeps its non-enumerating error shape. The component host records
++submissions and does not qualify the existing v2 eligibility and
++bearer-forwarding seam against a live Gateway. There is no McpCli product
++filter.
++
++For a selected environment, use the matching EventStore Gateway and an
++active, committed schema-v3 catalog with both Folders rows public/UI-only.
++Record its selected generation and root digest. Direct Gateway protection
++does not follow from the Folders HTTP guard alone. Exercise both heads with
++an issuer-signed agent bearer,
+ test independent direct and chained denial against the same granted subject,
+ and inspect persisted archive and file effects for the UI-surface bearer.
+ Do not infer UI authority for a legacy token with no surface. Follow the
+@@ -272,9 +278,12 @@ The isolated Debug candidate passed at schema v3 generation 1 with root
+ Both McpCli heads omitted C01 and C10 and rejected submission without a POST.
+ Direct and chained non-UI attempts did not alter admission, retained streams,
+ or content. An issuer-signed confidential UI credential preserved durable
+-archive and legacy/native file intake. The run-bound digests, redacted
+-results, and separate v2 component evidence are in the
+-`verification-folders-k12-candidate` handoff packet.
++archive and legacy/native file intake. This proof used an isolated issuer
++with a dedicated confidential client, not the default development issuer or
++a standalone legacy binary. It did not exercise live v2. The exact already-run
++product and fixture patch, binary hashes and redacted receipt are retained as
++a separate, frozen record in `verification-folders-k12-candidate`. The
++post-run test hardening is not a second live qualification.
+ 
+ The source boundary and component checks are not a released capability.
+ The published source-free helper, dependency alignment, supported deployment
+diff --git a/docs/operations/production-identity-and-secrets.md b/docs/operations/production-identity-and-secrets.md
+index e418f9b..004b390 100644
+--- a/docs/operations/production-identity-and-secrets.md
++++ b/docs/operations/production-identity-and-secrets.md
+@@ -39,12 +39,23 @@ before. A public OAuth client, a workload credential or a token that omits the
+ claim does not establish a UI session. Headers, payload fields, roles and
+ forwarded request metadata cannot supply or upgrade the surface.
+ 
+-The existing legacy REST clients can forward this issuer-issued bearer
+-unchanged. Check that the selected issuer and legacy client actually obtain
+-and forward the credential before qualifying that client. The file mutation
+-routes deny other surfaces before staging content. Native add still requires
+-workspace authority, and enabled v2 routes retain their protected
+-compatibility checks and versioned, non-enumerating problem responses.
++Use the matching EventStore Gateway build with the authenticated UI-only
++metadata and command-admission policy, and activate a committed schema-v3
++route catalog with both routes declared `public` and `UI-only`. Verify its
++selected generation and root digest on the target Gateway before qualifying
++direct Gateway protection. A Folders HTTP guard cannot protect a caller
++that reaches a different Gateway or an older catalog.
++
++Legacy REST intake preserves the validated bearer for Gateway submission.
++Check how each approved standalone legacy client obtains and forwards it
++before qualifying the client. The default checked-in development issuer
++does not establish this confidential UI credential, and the isolated issuer
++configuration is not a production recipe. The live evidence covers v1
++archive and file intake and native file add. Tests of enabled v2 show
++compatibility rewriting and non-enumerating refusal in a component host,
++not production admission or bearer forwarding through that seam. The v2
++historical dispatch is not a direct v1 mutation for the production bearer
++forwarder. That pre-existing forwarding gap is outside this change.
+ The Folders console remains read-only. This boundary neither adds a browser
+ action nor enrolls these commands in McpCli.
+ 
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs b/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
+index df16506..c46f625 100644
+--- a/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
++++ b/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
+@@ -1565,8 +1565,9 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
+     private async Task<string> PersistedFootprintAsync(string pattern)
+     {
+         const string script = "local ks=redis.call('KEYS',ARGV[1]); table.sort(ks); local rows={}; for i,k in ipairs(ks) do rows[i]=k .. redis.sha1hex(redis.call('DUMP',k)); end; return #ks .. ':' .. redis.sha1hex(table.concat(rows))";
+-        return (await FolderDurabilityProcess.RunAsync("docker", "exec", _redisName!, "redis-cli", "--raw", "EVAL",
+-            script, "0", pattern).ConfigureAwait(false)).Trim();
++        string output = await FolderDurabilityProcess.RunAsync("docker", "exec", _redisName!, "redis-cli", "-e", "--raw", "EVAL",
++            script, "0", pattern).ConfigureAwait(false);
++        return FolderK12QualificationEvidence.RequireFootprint(output);
+     }
+ 
+     private async Task<string> TokenAsync(string clientId, string username, string password, string? clientSecret = null)
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/FolderK12QualificationEvidence.cs b/tests/Hexalith.Folders.AppHost.Tests/FolderK12QualificationEvidence.cs
+new file mode 100644
+index 0000000..4408b77
+--- /dev/null
++++ b/tests/Hexalith.Folders.AppHost.Tests/FolderK12QualificationEvidence.cs
+@@ -0,0 +1,55 @@
++using System.Globalization;
++using System.Text.Json;
++
++namespace Hexalith.Folders.AppHost.Tests;
++
++/// <summary>Validates machine-readable results from the isolated K12 qualification tools.</summary>
++internal static class FolderK12QualificationEvidence
++{
++    /// <summary>Requires the Redis script to return its canonical count and SHA-1 fingerprint.</summary>
++    internal static string RequireFootprint(string output)
++    {
++        int separator = output.IndexOf(':');
++        if (separator <= 0 || output.Length - separator - 1 != 40
++            || separator > 1 && output[0] == '0'
++            || output.AsSpan(0, separator).IndexOfAnyExcept("0123456789") >= 0
++            || !ulong.TryParse(output.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out _)
++            || output.AsSpan(separator + 1).IndexOfAnyExcept("0123456789abcdefABCDEF") >= 0)
++        {
++            throw new InvalidOperationException("Redis did not return a valid K12 persisted footprint.");
++        }
++
++        return output;
++    }
++
++    /// <summary>Checks that the driver reported the approved operations and observed real discovery without submission.</summary>
++    internal static bool IsSuccessfulHeadReport(string output)
++    {
++        try
++        {
++            using JsonDocument parsed = JsonDocument.Parse(output, new JsonDocumentOptions { AllowDuplicateProperties = false });
++            JsonElement root = parsed.RootElement;
++            return root.ValueKind == JsonValueKind.Object
++                && root.EnumerateObject().Count() == 6
++                && HasText(root, "bothHeads", "passed")
++                && HasText(root, "control", "folders.create-folder")
++                && HasText(root, "submission", "unknown_operation")
++                && root.TryGetProperty("gatewayMetadataGets", out JsonElement gets)
++                && gets.ValueKind == JsonValueKind.Number && gets.TryGetInt32(out int readCount) && readCount >= 2
++                && root.TryGetProperty("gatewayPosts", out JsonElement posts)
++                && posts.ValueKind == JsonValueKind.Number && posts.TryGetInt32(out int postCount) && postCount == 0
++                && root.TryGetProperty("restricted", out JsonElement restricted) && restricted.ValueKind == JsonValueKind.Array
++                && restricted.GetArrayLength() == 2
++                && restricted.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String)
++                && restricted.EnumerateArray().Select(item => item.GetString()).Order(StringComparer.Ordinal)
++                    .SequenceEqual(["folders.archive-folder", "folders.mutate-files"], StringComparer.Ordinal);
++        }
++        catch (JsonException)
++        {
++            return false;
++        }
++    }
++
++    private static bool HasText(JsonElement root, string field, string value)
++        => root.TryGetProperty(field, out JsonElement property) && property.ValueKind == JsonValueKind.String && property.ValueEquals(value);
++}
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/FolderK12QualificationEvidenceTests.cs b/tests/Hexalith.Folders.AppHost.Tests/FolderK12QualificationEvidenceTests.cs
+new file mode 100644
+index 0000000..d2df66a
+--- /dev/null
++++ b/tests/Hexalith.Folders.AppHost.Tests/FolderK12QualificationEvidenceTests.cs
+@@ -0,0 +1,46 @@
++using Shouldly;
++using Xunit;
++
++namespace Hexalith.Folders.AppHost.Tests;
++
++public sealed class FolderK12QualificationEvidenceTests
++{
++    private const string PassingReport =
++        """{"bothHeads":"passed","control":"folders.create-folder","restricted":["folders.archive-folder","folders.mutate-files"],"submission":"unknown_operation","gatewayMetadataGets":8,"gatewayPosts":0}""";
++
++    [Theory]
++    [InlineData("0:0000000000000000000000000000000000000000")]
++    [InlineData("12:abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd")]
++    public void FootprintAcceptsCanonicalCountAndHash(string output)
++    {
++        ArgumentNullException.ThrowIfNull(output);
++        FolderK12QualificationEvidence.RequireFootprint(output).ShouldBe(output);
++    }
++
++    [Theory]
++    [InlineData("ERR script failure")]
++    [InlineData("1:1234")]
++    [InlineData("1:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
++    [InlineData("01:abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd")]
++    [InlineData("1:abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd\nERR")]
++    public void FootprintRejectsDiagnosticsAndMalformedData(string output)
++        => Should.Throw<InvalidOperationException>(() => FolderK12QualificationEvidence.RequireFootprint(output));
++
++    [Fact]
++    public void HeadReportRequiresExpectedObservations()
++        => FolderK12QualificationEvidence.IsSuccessfulHeadReport(PassingReport).ShouldBeTrue();
++
++    [Theory]
++    [InlineData("\"gatewayPosts\":0", "\"gatewayPosts\":1")]
++    [InlineData("\"gatewayMetadataGets\":8", "\"gatewayMetadataGets\":0")]
++    [InlineData("folders.mutate-files", "folders.archive-folder")]
++    [InlineData("folders.create-folder", "folders.other")]
++    [InlineData("unknown_operation", "gateway_error")]
++    [InlineData("\"bothHeads\":\"passed\"", "\"bothHeads\":\"failed\",\"bothHeads\":\"passed\"")]
++    [InlineData("\"gatewayPosts\":0", "\"gatewayPosts\":\"0\"")]
++    [InlineData("\"gatewayPosts\":0", "\"gatewayPosts\":0,\"extra\":true")]
++    [InlineData("{", "not-json")]
++    public void HeadReportRejectsIncompleteOrAmbiguousObservations(string expected, string replacement)
++        => FolderK12QualificationEvidence.IsSuccessfulHeadReport(PassingReport.Replace(expected, replacement, StringComparison.Ordinal))
++            .ShouldBeFalse();
++}
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/FoldersK12DurabilityAcceptanceTests.cs b/tests/Hexalith.Folders.AppHost.Tests/FoldersK12DurabilityAcceptanceTests.cs
+index 1bcd624..60ca170 100644
+--- a/tests/Hexalith.Folders.AppHost.Tests/FoldersK12DurabilityAcceptanceTests.cs
++++ b/tests/Hexalith.Folders.AppHost.Tests/FoldersK12DurabilityAcceptanceTests.cs
+@@ -191,11 +191,12 @@ public sealed class FoldersK12DurabilityAcceptanceTests(WorkspaceContentDurabili
+             throw new InvalidOperationException("Set FOLDERS_K12_MCPCLI_PROBE_PATH to the qualification driver's absolute path.");
+         }
+ 
+-        var startInfo = new ProcessStartInfo("python3") { UseShellExecute = false };
++        var startInfo = new ProcessStartInfo("python3") { UseShellExecute = false, RedirectStandardOutput = true };
+         startInfo.ArgumentList.Add(probe);
+         startInfo.Environment["FOLDERS_K12_GATEWAY"] = gateway.AbsoluteUri;
+         startInfo.Environment["FOLDERS_K12_AGENT_TOKEN"] = agent;
+         using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("McpCli qualification driver did not start.");
++        Task<string> probeOutput = process.StandardOutput.ReadToEndAsync(token);
+         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+         deadline.CancelAfter(TimeSpan.FromMinutes(2));
+         try
+@@ -209,6 +210,14 @@ public sealed class FoldersK12DurabilityAcceptanceTests(WorkspaceContentDurabili
+             throw;
+         }
+ 
+-        return process.ExitCode;
++        string report = await probeOutput.ConfigureAwait(true);
++        if (process.ExitCode == 0 && FolderK12QualificationEvidence.IsSuccessfulHeadReport(report))
++        {
++            Console.WriteLine(report.Trim());
++            return 0;
++        }
++
++        Console.WriteLine("""{"bothHeads":"failed","stage":"probe exit or structured assertions"}""");
++        return 1;
+     }
+ }
+diff --git a/tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs b/tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs
+index 3d4d9d6..53740ab 100644
+--- a/tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs
++++ b/tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs
+@@ -1,5 +1,6 @@
+ using System.Net;
+ using System.Net.Http.Json;
++using System.Security.Claims;
+ using System.Text;
+ using System.Text.Json;
+ using Hexalith.EventStore.Client.Gateway;
+@@ -8,6 +9,7 @@ using Hexalith.EventStore.Contracts.Commands;
+ using Hexalith.EventStore.Contracts.Queries;
+ using Hexalith.EventStore.Contracts.Results;
+ using Hexalith.EventStore.Contracts.Streams;
++using Hexalith.EventStore.ServiceDefaults.Authentication;
+ using Hexalith.Folders.Aggregates.Folder;
+ using Hexalith.Folders.Aggregates.Organization;
+ using Hexalith.Folders.Authorization;
+@@ -1395,6 +1397,16 @@ public sealed class ArchiveFolderProcessWiringTests
+         builder.Services.AddSingleton<TimeProvider>(timeProvider);
+ 
+         WebApplication app = builder.Build();
++        app.Use((http, next) =>
++        {
++            if (http.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase))
++            {
++                http.User = new ClaimsPrincipal(new ClaimsIdentity(
++                    [new Claim("sub", "user-a"), new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")], "archive-test"));
++            }
++
++            return next(http);
++        });
+         if (processCancellation is { CanBeCanceled: true } processToken)
+         {
+             app.Use((context, next) =>
+diff --git a/tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs b/tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs
+index c9b8389..dace6bf 100644
+--- a/tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs
++++ b/tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs
+@@ -18,6 +18,7 @@ using Hexalith.EventStore.Contracts.Projections;
+ using Hexalith.EventStore.Contracts.Queries;
+ using Hexalith.EventStore.Contracts.Streams;
+ using Hexalith.EventStore.DomainService.Content;
++using Hexalith.EventStore.ServiceDefaults.Authentication;
+ using Hexalith.Folders.Aggregates.Folder;
+ using Hexalith.Folders.Aggregates.Organization;
+ using Hexalith.Folders.Authorization;
+@@ -3749,36 +3750,33 @@ public sealed class GoldenLifecycleParityTests
+             builder.Services.AddSingleton(timeProvider);
+ 
+             WebApplication app = builder.Build();
+-            if (delegated || accessState is not null || additionalAccessState is not null)
++            app.Use(async (httpContext, next) =>
+             {
+-                app.Use(async (httpContext, next) =>
++                List<Claim> claims = delegated ? [] : [new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")];
++                if (delegated)
+                 {
+-                    List<Claim> claims = [];
+-                    if (delegated)
++                    claims.Add(new Claim("eventstore:delegator", "delegator-a"));
++                    if (additionalDelegator is not null)
+                     {
+-                        claims.Add(new Claim("eventstore:delegator", "delegator-a"));
+-                        if (additionalDelegator is not null)
+-                        {
+-                            claims.Add(new Claim("eventstore:delegator", additionalDelegator));
+-                        }
+-
+-                        claims.Add(new Claim("eventstore:delegator-permission", delegatorPermission));
++                        claims.Add(new Claim("eventstore:delegator", additionalDelegator));
+                     }
+ 
+-                    if (accessState is not null)
+-                    {
+-                        claims.Add(new Claim("eventstore:access-state", accessState));
+-                    }
++                    claims.Add(new Claim("eventstore:delegator-permission", delegatorPermission));
++                }
+ 
+-                    if (additionalAccessState is not null)
+-                    {
+-                        claims.Add(new Claim("eventstore:access-state", additionalAccessState));
+-                    }
++                if (accessState is not null)
++                {
++                    claims.Add(new Claim("eventstore:access-state", accessState));
++                }
+ 
+-                    httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "candidate-test"));
+-                    await next(httpContext).ConfigureAwait(false);
+-                });
+-            }
++                if (additionalAccessState is not null)
++                {
++                    claims.Add(new Claim("eventstore:access-state", additionalAccessState));
++                }
++
++                httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "candidate-test"));
++                await next(httpContext).ConfigureAwait(false);
++            });
+ 
+             if (headerlessTransportBody)
+             {
+@@ -4132,7 +4130,8 @@ public sealed class GoldenLifecycleParityTests
+             WebApplication app = builder.Build();
+             app.Use(async (http, next) =>
+             {
+-                http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "integration"));
++                http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a"),
++                    new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")], "integration"));
+                 // Supply the current actor snapshot normally provided by EventStore's /process invocation.
+                 if (http.Request.Path == FoldersServerModule.ProcessRoute)
+                 {
+diff --git a/tests/Hexalith.Folders.IntegrationTests/MixedSurfaceHandoff/MixedSurfaceHandoffTests.cs b/tests/Hexalith.Folders.IntegrationTests/MixedSurfaceHandoff/MixedSurfaceHandoffTests.cs
+index 5f59f5b..6986d3b 100644
+--- a/tests/Hexalith.Folders.IntegrationTests/MixedSurfaceHandoff/MixedSurfaceHandoffTests.cs
++++ b/tests/Hexalith.Folders.IntegrationTests/MixedSurfaceHandoff/MixedSurfaceHandoffTests.cs
+@@ -2,12 +2,14 @@ using System.Net;
+ using System.Net.Http.Json;
+ using System.Reflection;
+ using System.Runtime.Serialization;
++using System.Security.Claims;
+ using System.Text.Json;
+ 
+ using Hexalith.EventStore.Client.Gateway;
+ using Hexalith.EventStore.Contracts.Commands;
+ using Hexalith.EventStore.Contracts.Queries;
+ using Hexalith.EventStore.Contracts.Streams;
++using Hexalith.EventStore.ServiceDefaults.Authentication;
+ using Hexalith.Folders.Aggregates.Folder;
+ using Hexalith.Folders.Authorization;
+ using Hexalith.Folders.Cli;
+@@ -1084,6 +1086,21 @@ public sealed class MixedSurfaceHandoffTests
+             builder.Services.AddSingleton(timeProvider);
+ 
+             WebApplication app = builder.Build();
++            if (tenantId is not null && principalId is not null)
++            {
++                app.Use((http, next) =>
++                {
++                    if (http.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase)
++                        || http.Request.Path.StartsWithSegments("/api/v2", StringComparison.OrdinalIgnoreCase))
++                    {
++                        http.User = new ClaimsPrincipal(new ClaimsIdentity(
++                            [new Claim("sub", principalId), new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")], "mixed-surface-test"));
++                    }
++
++                    return next(http);
++                });
++            }
++
+             app.UseAuthentication();
+             app.UsePd10V2CandidateCompatibilitySeam();
+             app.UseRouting();
+diff --git a/tests/Hexalith.Folders.IntegrationTests/WorkspaceContentProcessWiringTests.cs b/tests/Hexalith.Folders.IntegrationTests/WorkspaceContentProcessWiringTests.cs
+index f35e7ea..79776df 100644
+--- a/tests/Hexalith.Folders.IntegrationTests/WorkspaceContentProcessWiringTests.cs
++++ b/tests/Hexalith.Folders.IntegrationTests/WorkspaceContentProcessWiringTests.cs
+@@ -11,6 +11,7 @@ using Hexalith.EventStore.Client.Gateway;
+ using Hexalith.EventStore.Client.Handlers;
+ using Hexalith.EventStore.Client.Tests.Projections;
+ using Hexalith.EventStore.DomainService.Content;
++using Hexalith.EventStore.ServiceDefaults.Authentication;
+ using Hexalith.Folders.Aggregates.Folder;
+ using Hexalith.Folders.Authorization;
+ using Hexalith.Folders.Client.Convenience;
+@@ -88,7 +89,8 @@ public sealed class WorkspaceContentProcessWiringTests
+         await using WebApplication app = builder.Build();
+         app.Use(async (http, next) =>
+         {
+-            http.User = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "integration"));
++            http.User = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a"),
++                new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")], "integration"));
+             await next(http).ConfigureAwait(false);
+         });
+         app.MapFoldersServerEndpoints();
+diff --git a/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs b/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
+index 6ae8eb3..5a31109 100644
+--- a/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
++++ b/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
+@@ -16,9 +16,9 @@ internal static class WorkspaceContentTransportTestServices
+     internal static void Authenticate(WebApplication app, string? surface = "ui") => app.Use(async (context, next) =>
+     {
+         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "transport-test");
+-        if (surface is not null)
++        foreach (string value in surface?.Split(',') ?? [])
+         {
+-            identity.AddClaim(new Claim(RouteCatalogSurfacePolicy.ClaimType, surface));
++            identity.AddClaim(new Claim(RouteCatalogSurfacePolicy.ClaimType, value));
+         }
+ 
+         context.User = new ClaimsPrincipal(identity);
+diff --git a/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs b/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
+index 5b8e8f0..f749d14 100644
+--- a/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
++++ b/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
+@@ -1197,14 +1197,25 @@ public sealed class WorkspaceLockEndpointTests
+     [InlineData("agent", "native/files/add")]
+     [InlineData("service", "native/files/add")]
+     [InlineData(null, "native/files/add")]
+-    public async Task FileMutationRequiresUiSurfaceBeforeStagingOrSubmitting(string? surface, string route)
++    [InlineData("ui,agent", "files/add")]
++    [InlineData("ui,ui", "files/add")]
++    [InlineData("ui,agent", "native/files/add")]
++    [InlineData("ui,ui", "native/files/add")]
++    [InlineData("agent", "files/change")]
++    [InlineData("service", "files/remove")]
++    [InlineData("ui,agent", "files/change")]
++    [InlineData("ui,ui", "files/remove")]
++    [InlineData("agent", "files/add", true)]
++    public async Task FileMutationRequiresUiSurfaceBeforeStagingOrSubmitting(string? surface, string route, bool multipart = false)
+     {
++        ArgumentException.ThrowIfNullOrWhiteSpace(route);
+         var gateway = new RecordingEventStoreGatewayClient();
+         await using WebApplication app = BuildApp(gateway, LockReadModel(), surface: surface);
+         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+         using HttpClient client = app.GetTestClient();
+-        using HttpRequestMessage request = CreateValidFileMutationRequest(HttpMethod.Post,
+-            "/api/v1/folders/folder-a/workspaces/workspace-a/" + route, "add");
++        string operation = route[(route.LastIndexOf('/') + 1)..];
++        using HttpRequestMessage request = CreateValidFileMutationRequest(operation == "change" ? HttpMethod.Put : HttpMethod.Post,
++            "/api/v1/folders/folder-a/workspaces/workspace-a/" + route, operation, transportOperation: multipart ? "PutFileStream" : null);
+         request.Headers.Add("X-Hexalith-Surface", "ui");
+         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
+         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+@@ -1218,11 +1229,19 @@ public sealed class WorkspaceLockEndpointTests
+     }
+ 
+     [Theory]
+-    [InlineData("ui", true)]
+-    [InlineData("agent", true)]
+-    [InlineData("ui", false)]
+-    [InlineData("agent", false)]
+-    public async Task EnabledV2CompatibilityPreservesUiOnlyIntakeAndCanonicalDenial(string surface, bool file)
++    [InlineData("ui", "add")]
++    [InlineData("agent", "add")]
++    [InlineData("ui,agent", "add")]
++    [InlineData("ui,ui", "add")]
++    [InlineData("agent", "change")]
++    [InlineData("service", "change")]
++    [InlineData("ui,agent", "change")]
++    [InlineData("agent", "remove")]
++    [InlineData("service", "remove")]
++    [InlineData("ui,ui", "remove")]
++    [InlineData("ui", "archive")]
++    [InlineData("agent", "archive")]
++    public async Task EnabledV2CompatibilityPreservesUiOnlyIntakeAndCanonicalDenial(string surface, string operation)
+     {
+         var gateway = new RecordingEventStoreGatewayClient();
+         const string folderId = "folder_k12_probe_01";
+@@ -1230,9 +1249,10 @@ public sealed class WorkspaceLockEndpointTests
+         await using WebApplication app = BuildApp(gateway, LockReadModel(), surface: surface, v2FolderId: folderId);
+         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+         using HttpClient client = app.GetTestClient();
++        bool file = operation != "archive";
+         using HttpRequestMessage request = file
+-            ? CreateValidFileMutationRequest(HttpMethod.Post, $"/api/v2/folders/{folderId}/workspaces/{workspaceId}/files/add", "add",
+-                requestSchemaVersion: "v2")
++            ? CreateValidFileMutationRequest(operation == "change" ? HttpMethod.Put : HttpMethod.Post,
++                $"/api/v2/folders/{folderId}/workspaces/{workspaceId}/files/{operation}", operation, requestSchemaVersion: "v2")
+             : new HttpRequestMessage(HttpMethod.Post, $"/api/v2/folders/{folderId}/archive")
+             {
+                 Content = JsonContent.Create(new { requestSchemaVersion = "v2", archiveReasonCode = "caller_requested" }),
+@@ -1259,6 +1279,7 @@ public sealed class WorkspaceLockEndpointTests
+             var state = (Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient)app.Services.GetRequiredService<Dapr.Client.DaprClient>();
+             state.TrySaveByteOperations.ShouldBeEmpty();
+             state.SaveByteStateCallCount.ShouldBe(0);
++            state.ExecuteStateTransactionCallCount.ShouldBe(0);
+         }
+     }
+ 
+diff --git a/tests/shared/NativeContent/NativeContentFixture.cs b/tests/shared/NativeContent/NativeContentFixture.cs
+index 20c2913..0dcc054 100644
+--- a/tests/shared/NativeContent/NativeContentFixture.cs
++++ b/tests/shared/NativeContent/NativeContentFixture.cs
+@@ -41,6 +41,7 @@ internal sealed class NativeContentFixture : IAsyncDisposable
+     internal List<string> Requests { get; } = [];
+     internal string? ContentFailure { get; set; }
+     internal ClaimsPrincipal Principal { get; } = new(new ClaimsIdentity([new Claim("sub", "user-a"), new Claim("eventstore:tenant", "tenant-a"), new Claim("eventstore:permission", "mutate_files"),
++        new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui"),
+         new Claim("eventstore:permission", "lock_workspace"), new Claim("eventstore:permission", "read_metadata"), new Claim("eventstore:permission", "read_workspace_lock")], "native-test"));
+     /// <summary>Creates an isolated native handler fixture with an explicitly supplied human principal.</summary>
+     /// <param name="folder">The fixture folder.</param>
+diff --git a/tests/tools/run_complete_project_tests.py b/tests/tools/run_complete_project_tests.py
+index d0c5ff8..d599772 100644
+--- a/tests/tools/run_complete_project_tests.py
++++ b/tests/tools/run_complete_project_tests.py
+@@ -268,7 +268,8 @@ def main(argv: list[str] | None = None) -> int:
+         )
+         # 16 explicit tests: 6 Keycloak workload-enrollment cases (5 run immediately below via verify_component.py),
+         # 1 FR58 live round-trip gate, 5 Aspire durability acceptance tests, and 4 cross-process topology tests.
+-        handle_process_result(model_result, "Hexalith.Folders.AppHost.Tests", expected_not_run=16)
++        # The source-candidate K12 durability scenario is explicit, like the other live lanes.
++        handle_process_result(model_result, "Hexalith.Folders.AppHost.Tests", expected_not_run=17)
+         ensure_keycloak_provider_jar(repository_root)
+         cohort_result = subprocess.run(
+             [

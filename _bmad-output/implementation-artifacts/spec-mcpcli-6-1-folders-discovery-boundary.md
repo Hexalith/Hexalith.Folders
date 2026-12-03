@@ -2,7 +2,7 @@
 title: 'McpCli 6.1 upstream Folders discovery boundary'
 type: 'bugfix'
 created: '2026-12-03'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'aa9d5bebbb5fff2bc25b2af1d71d43abc45123dc'
@@ -81,3 +81,5 @@ context: ['{project-root}/docs/operations/mcpcli-folders-upstream-handoff.md']
 
 - Build and run the targeted EventStore routing, Folders catalog/REST, Contracts and AppHost tests individually. Use `run-with-temp` and the existing Platform `run_owned.py` fixture launcher for the isolated process lane. Retain redacted evidence outside scratch and stop all owned resources.
 - A Debug source-candidate topology proves this boundary only. The published source-free helper, package dependency alignment and the remaining Story 6.1 gates are separate.
+- The [frozen live receipt](../../verification-folders-k12-candidate/live-boundary-result.json) passed one explicit test and records untouched denial state, authorized persisted results, matching process binaries, and cleanup. The focused EventStore, Folders Server, Contracts, manifest, and AppHost checks passed. The two timeouts in the broad Contracts run passed on serialized retry.
+- The [review delta](../../verification-folders-k12-candidate/review-hardening.md) adds fixture and evidence validation only. Its 278 targeted cases and strict AppHost denominator check passed. The frozen product and receipt digests revalidated, and both repository patches and the ordered Folders review delta applied cleanly to the exact base objects in scratch. No shared source edits or release actions were made by this run.
