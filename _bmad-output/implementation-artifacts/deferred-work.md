@@ -2652,6 +2652,8 @@ archived: 2026-11-30
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Make `/pushall` resolve the remote's advertised default branch before falling back to local branch names.
   evidence: The unrelated agent-context procedure prefers any local `main` or `master`, which can select a stale non-default branch and then merge, push, or prune against the wrong target.
+  status: done 2026-12-03
+  resolution: All three synchronized skill copies validate and use the exact symbolic branch advertised for origin HEAD before considering local defaults. Only a successful query with no symbolic HEAD permits a main or master fallback with exact, non-symbolic local and fetched origin branch refs. Disposable local Git fixtures verified the priority, fallback, and refusal paths without contacting live remotes.
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Preserve dirty detached-HEAD work safely before `/pushall` switches to the default branch.

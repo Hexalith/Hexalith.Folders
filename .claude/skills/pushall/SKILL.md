@@ -70,8 +70,50 @@ authoritative. If it is unavailable, stop `/pushall` and report the missing inst
 Apply this to one repo directory `<dir>` at a time (a submodule path, or `.` for the superproject):
 
 1. `git -C <dir> fetch --all --prune`
-2. Determine the default branch: prefer `main`, else `master`, else
-   `git -C <dir> remote show origin | sed -n 's/.*HEAD branch: //p'`.
+2. Resolve the default branch from origin before checking local branch names. Use this read-only
+   Bash selector with `<dir>` as its argument and use its single output line as
+   `<default-branch>`. If it fails, report the reason and skip the repo before staging or
+   committing anything.
+
+   ```bash
+   resolve_default_branch() {
+       local dir=$1 advertisement line ref branch
+       advertisement=$(git -C "$dir" ls-remote --symref origin HEAD) || return 1
+       while IFS= read -r line; do
+           case "$line" in
+               'ref: '*$'\tHEAD')
+                   ref=${line#'ref: '}
+                   ref=${ref%$'\tHEAD'}
+                   case "$ref" in
+                       refs/heads/*) branch=${ref#refs/heads/} ;;
+                       *) return 1 ;;
+                   esac
+                   git -C "$dir" check-ref-format "$ref" &&
+                       git -C "$dir" check-ref-format --branch "$branch" >/dev/null || return 1
+                   printf '%s\n' "$branch"
+                   return 0
+                   ;;
+           esac
+       done <<< "$advertisement"
+
+       for branch in main master; do
+           git -C "$dir" show-ref --verify --quiet "refs/heads/$branch" &&
+               git -C "$dir" show-ref --verify --quiet "refs/remotes/origin/$branch" &&
+               ! git -C "$dir" symbolic-ref --quiet "refs/heads/$branch" >/dev/null &&
+               ! git -C "$dir" symbolic-ref --quiet "refs/remotes/origin/$branch" >/dev/null ||
+               continue
+           printf '%s\n' "$branch"
+           return 0
+       done
+       return 1
+   }
+   ```
+
+   Only a symbolic advertisement for exactly `HEAD` pointing into `refs/heads/` can supply
+   the default. Do not treat the accompanying object ID or human-readable Git output as a branch.
+   If origin is reachable but provides no symbolic `HEAD`, try `main` then `master`, requiring
+   exact, non-symbolic local and fetched origin branch refs for each. Never fall back after a
+   failed origin query or an invalid symbolic advertisement.
 3. If `git -C <dir> status --porcelain` is non-empty, stage and commit everything:
    `git -C <dir> add -A && git -C <dir> commit -m "build: sync local changes via /pushall"`.
 4. `git -C <dir> checkout <default-branch>`
