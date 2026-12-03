@@ -56,6 +56,27 @@ context: ['{project-root}/docs/operations/mcpcli-folders-upstream-handoff.md']
 
 ## Review Triage Log
 
+| Finding | Verdict and route | Evidence |
+| --- | --- | --- |
+| Blind 1 — v2 production bearer relay | medium / defer | The predecessor already excludes the v2 historical-dispatch marker from direct bearer relay. The scoped v2 translation component uses a recording client. Neither the predecessor nor this run qualifies v2 production intake. |
+| Blind 2 — v2 allow audit precedes UI denial | medium / defer | The rehearsal seam records its ACL decision and can inspect request shape before rewritten v1 endpoint denial. The shipped/default v1 and native paths are covered. V2 ordering belongs to its separate protected rehearsal. |
+| Blind 3 — deployment generation prerequisite | high / patch | Existing direct eligibility is enforced only on a committed schema-v3 catalog. Record both matched patches and an active UI-only generation as a rollout condition. |
+| Blind 4 — default developer issuer | medium / patch | The live fixture issues a confidential UI token, but the normal Folders realm does not do so by default. Document the selected issuer requirement and distinguish the unqualified default realm. |
+| Blind 5 — standalone legacy binaries | low / defer | The live test uses the supported v1 HTTP routes. It deliberately does not qualify a standalone legacy wrapper or its token acquisition. Keep the claim transport-specific. |
+| Blind 6 — direct file command payload | low / defer | Live direct submit is stopped before admission with the same signed grants. The positive persisted file controls use both real HTTP transports and valid content. The direct refusal does not establish an independent valid raw-dialog submission workflow. |
+| Blind 7 — UI credential without folder grant | low / reject | The new surface check adds an authorization conjunct and does not replace folder ACL checks. The current live wrong-task and stale-fence controls also show the UI claim does not bypass downstream policy. |
+| Blind 8 — additional file shapes | medium / patch | Add, change and remove use the same guard, but changed or removed items and multipart are distinct request paths. Add scoped regression coverage where supported. |
+| Blind 9 — zero exit from arbitrary probe | medium / patch | A separately supplied no-op could pass the fixture's exit check. The retained executed run contains structured proof from a hash-bound real driver. Harden future fixture validation separately from the already-run bytes. |
+| Blind 10 — step-up control | low / reject | The implementation restricts only exact `UI-only` and the metadata suite verifies public agent-eligible and confirmation-required controls. A third unaffected classification is not required for this scoped candidate. |
+| Blind 11 — client guidance | low / patch | The human credential requirement is new at this boundary. Surface it in the producer handoff and identity guidance without changing frozen clients. |
+| Edge 1 — v2 invalid envelope before surface | medium / defer | Pre-existing isolated v2 processing can differentiate valid and invalid requests after ACL evaluation. Record it with Blind 2 outside the live supported v1 scope. |
+| Edge 2 — Redis snapshot may accept identical errors | medium / patch | Validate snapshot shapes and process error status. Original live run requires the same snapshot implementation to also detect actual authorized content changes and a non-empty admission baseline. |
+| Edge 3 — direct file positive control | low / defer | Same direct payload scope as Blind 6. The receipt-backed positive controls exercise the supported legacy/native transports. |
+| Verification 1 — ambiguous UI claims | medium / patch | Folders uses the shared closed-vocabulary reader, but the earlier intake guard needs a mixed and duplicate claim regression test before upload. |
+| Verification 2 — change/remove denial | medium / patch | Same code area as Blind 8. Test the route-specific variants and unchanged write state. |
+| Verification 3 — AppHost explicit count | high / patch | The strict runner expects 16 not-run scenarios at the replay baseline. This candidate adds one explicit scenario. Update the count without skipping any additional existing test. |
+| Verification 4 — existing human test principals | high / patch | Some archive and native-content test hosts established tenant and principal but not a UI surface. Supply the intended UI input in positive-control fixtures while retaining business-policy and malformed-input cases. |
+
 ## Verification
 
 - Build and run the targeted EventStore routing, Folders catalog/REST, Contracts and AppHost tests individually. Use `run-with-temp` and the existing Platform `run_owned.py` fixture launcher for the isolated process lane. Retain redacted evidence outside scratch and stop all owned resources.

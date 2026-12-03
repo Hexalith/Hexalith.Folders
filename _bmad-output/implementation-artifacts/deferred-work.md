@@ -3618,3 +3618,19 @@ archived: 2026-12-01
   summary: Surface `FolderListItem.ParentFolderId` and `FolderListItem.MetadataClass` through public folder list query handlers and read contracts when exposed by a governed schema update.
   evidence: `FolderListItem` (`src/Hexalith.Folders/Projections/FolderList/FolderListItem.cs:33-40`) now projects both fields under L3547, while no runtime folder list query handler currently maps `FolderListItem` to public response DTOs.
 
+- source_spec: `_bmad-output/implementation-artifacts/spec-mcpcli-6-1-folders-discovery-boundary.md`
+  summary: Qualify the isolated PD10 v2 archive and file mutation bearer relay before considering v2 exposure.
+  evidence: The existing Folders bearer relay excludes historical dispatch from its direct mutation check. The v2 rehearsal sets that marker and its component tests use a recording Gateway client. The live K12 proof exercised supported v1 and native routes.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mcpcli-6-1-folders-discovery-boundary.md`
+  summary: Evaluate the placement of confidential audience refusal in the opt-in v2 compatibility pipeline.
+  evidence: The v2 seam can validate envelope data or audit an ACL allow before dispatch reaches the guarded v1 handler. Keep this rehearsal separate from the live supported v1 intake proof.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mcpcli-6-1-folders-discovery-boundary.md`
+  summary: Qualify a named standalone legacy Folders client with the approved issuer if its binary-level behavior is required for rollout.
+  evidence: The isolated K12 run verified the legacy archive and file HTTP endpoints with signed confidential UI credentials. It did not run the proprietary binaries or configure a production issuer.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mcpcli-6-1-folders-discovery-boundary.md`
+  summary: Keep valid raw file-command receipt qualification separate from the direct non-UI refusal and supported file transport results.
+  evidence: The live direct request was denied before admission. Authorized receipt and body persistence was proved through the existing legacy and native HTTP intake, not through a free-standing raw command recipe.
+
