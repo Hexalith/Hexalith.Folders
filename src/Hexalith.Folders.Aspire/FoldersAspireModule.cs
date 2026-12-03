@@ -3,9 +3,12 @@ using Aspire.Hosting.ApplicationModel;
 
 using CommunityToolkit.Aspire.Hosting.Dapr;
 
+using System.Text.RegularExpressions;
+
 namespace Hexalith.Folders.Aspire;
 
-public static class FoldersAspireModule
+/// <summary>Composes Folders resources on a caller-owned Aspire topology.</summary>
+public static partial class FoldersAspireModule
 {
     public const string EventStoreAppId = "eventstore";
 
@@ -197,50 +200,206 @@ public static class FoldersAspireModule
         ArgumentNullException.ThrowIfNull(foldersWorkers);
         ArgumentNullException.ThrowIfNull(foldersUi);
 
-        _ = folders
-            .WithReference(eventStore)
-            .WithReference(tenants)
-            .WaitFor(eventStore)
-            .WaitFor(tenants)
-            .WithDaprSidecar(sidecar => sidecar
-                .WithOptions(new DaprSidecarOptions
-                {
-                    AppId = FoldersAppId,
-                    Config = daprConfigPath,
-                })
-                .WithReference(stateStore)
-                .WithReference(pubSub));
-
-        _ = foldersWorkers
-            .WithReference(eventStore)
-            .WithReference(tenants)
-            .WaitFor(eventStore)
-            .WaitFor(tenants)
-            .WithDaprSidecar(sidecar => sidecar
-                .WithOptions(new DaprSidecarOptions
-                {
-                    AppId = FoldersWorkersAppId,
-                    Config = daprConfigPath,
-                })
-                .WithReference(stateStore)
-                .WithReference(pubSub));
-
-        EndpointReference foldersHttp = folders.GetEndpoint("http");
-
-        _ = foldersUi
-            .WithReference(folders)
-            .WaitFor(folders)
-            .WithEnvironment("Folders__Client__BaseAddress", ReferenceExpression.Create($"{foldersHttp}"))
-            .WithExternalHttpEndpoints()
-            .WithDaprSidecar(sidecar => sidecar
-                .WithOptions(new DaprSidecarOptions
-                {
-                    AppId = FoldersUiAppId,
-                    Config = daprConfigPath,
-                })
-                .WithReference(stateStore)
-                .WithReference(pubSub));
+        var sidecar = new DaprSidecarOptions { Config = daprConfigPath };
+        WireBackend(folders, eventStore, tenants, stateStore, pubSub, sidecar with { AppId = FoldersAppId });
+        WireBackend(foldersWorkers, eventStore, tenants, stateStore, pubSub, sidecar with { AppId = FoldersWorkersAppId });
+        WireUi(foldersUi, folders, stateStore, pubSub, sidecar with { AppId = FoldersUiAppId });
 
         return new HexalithFoldersResources(stateStore, pubSub, eventStore, tenants, folders, foldersWorkers, foldersUi);
     }
+
+    /// <summary>The exact wire query the startup smoke requires the Gateway to forward with signed caller authority.</summary>
+    public const string ListFolderAclEntriesQueryType = "Hexalith.Folders.Queries.ListFolderAclEntries";
+
+    /// <summary>Composes the three immutable Folders images on an existing Gateway, Tenants and Dapr topology.</summary>
+    /// <param name="builder">The distributed application builder.</param>
+    /// <param name="stateStore">The caller-owned shared Dapr state store.</param>
+    /// <param name="pubSub">The caller-owned shared Dapr pub/sub component.</param>
+    /// <param name="eventStore">The existing EventStore Gateway with an endpoint named <c>http</c>.</param>
+    /// <param name="tenants">The existing Tenants service.</param>
+    /// <param name="options">The image pins, secret parameter references, and caller-selected sidecar settings.</param>
+    /// <returns>The caller-owned resources and the three Folders containers.</returns>
+    /// <remarks>
+    /// The caller owns component scopes, Gateway routes and authority enrollment. Server and Workers must
+    /// share a physical read-model store with <c>keyPrefix: none</c>. The SDK's app-level credentials
+    /// and tokens are distinct from the Dapr control-plane and API access configuration.
+    /// </remarks>
+    public static HexalithFoldersContainerResources AddHexalithFoldersContainers(
+        this IDistributedApplicationBuilder builder,
+        IResourceBuilder<IDaprComponentResource> stateStore,
+        IResourceBuilder<IDaprComponentResource> pubSub,
+        IResourceBuilder<IResourceWithEndpoints> eventStore,
+        IResourceBuilder<IResourceWithEndpoints> tenants,
+        HexalithFoldersContainerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(stateStore);
+        ArgumentNullException.ThrowIfNull(pubSub);
+        ArgumentNullException.ThrowIfNull(eventStore);
+        ArgumentNullException.ThrowIfNull(tenants);
+        ArgumentNullException.ThrowIfNull(options);
+        ValidateImagePin(options.ServerImage, nameof(options.ServerImage));
+        ValidateImagePin(options.WorkersImage, nameof(options.WorkersImage));
+        ValidateImagePin(options.UiImage, nameof(options.UiImage));
+        RequireSecret(options.ServerAppToken, nameof(options.ServerAppToken));
+        RequireSecret(options.WorkersAppToken, nameof(options.WorkersAppToken));
+        RequireSecret(options.HumanAuthorityReceiptSigningKey, nameof(options.HumanAuthorityReceiptSigningKey));
+        if (options.DevelopmentWorkloadSigningKey is not null)
+        {
+            RequireSecret(options.DevelopmentWorkloadSigningKey, nameof(options.DevelopmentWorkloadSigningKey));
+            ArgumentException.ThrowIfNullOrWhiteSpace(options.DevelopmentWorkloadIssuer);
+        }
+        else if (options.DevelopmentWorkloadIssuer is not null)
+        {
+            throw new ArgumentException("A Development workload issuer requires a corresponding secret signing parameter.", nameof(options));
+        }
+
+        EndpointReference gatewayHttp = eventStore.GetEndpoint("http");
+        if (!gatewayHttp.Exists || !string.Equals(gatewayHttp.Scheme, "http", StringComparison.Ordinal))
+        {
+            throw new ArgumentException("The EventStore Gateway must have an HTTP endpoint named 'http'.", nameof(eventStore));
+        }
+
+        IResourceBuilder<ContainerResource> folders = AddPinnedContainer(builder, FoldersAppId, options.ServerImage)
+            .WithEnvironment("EventStore__Gateway__BaseAddress", gatewayHttp)
+            .WithEnvironment("Authentication__HumanAuthorityReceipt__SigningKey", options.HumanAuthorityReceiptSigningKey)
+            .WithEnvironment("Authentication__QueryAuthority__GatewayWorkloadId", EventStoreAppId)
+            .WithHttpHealthCheck("/ready", statusCode: 200, endpointName: "http");
+        IResourceBuilder<ContainerResource> workers = AddPinnedContainer(builder, FoldersWorkersAppId, options.WorkersImage)
+            .WithEnvironment("EventStore__Gateway__BaseAddress", gatewayHttp);
+        IResourceBuilder<ContainerResource> ui = AddPinnedContainer(builder, FoldersUiAppId, options.UiImage);
+
+        ConfigureWorkload(folders, options);
+        ConfigureWorkload(workers, options);
+        WireBackend(folders, eventStore, tenants, stateStore, pubSub,
+            ContainerSidecar(FoldersAppId, options.ServerSidecar), options.ServerAppToken);
+        WireBackend(workers, eventStore, tenants, stateStore, pubSub,
+            ContainerSidecar(FoldersWorkersAppId, options.WorkersSidecar), options.WorkersAppToken);
+        WireUi(ui, folders, stateStore, pubSub, ContainerSidecar(FoldersUiAppId, options.UiSidecar));
+
+        return new HexalithFoldersContainerResources(stateStore, pubSub, eventStore, tenants, folders, workers, ui);
+    }
+
+    private static void ConfigureWorkload(IResourceBuilder<ContainerResource> app, HexalithFoldersContainerOptions options)
+    {
+        _ = app
+            .WithEnvironment("Authentication__WorkloadIssuer__Workload", app.Resource.Name)
+            .WithEnvironment("Authentication__Workload__Audience", app.Resource.Name)
+            .WithEnvironment("Authentication__Workload__AllowedCallers__0", EventStoreAppId);
+
+        if (options.DevelopmentWorkloadSigningKey is { } signingKey)
+        {
+            _ = app
+                .WithEnvironment("Authentication__WorkloadJwtBearer__Issuer", options.DevelopmentWorkloadIssuer)
+                .WithEnvironment("Authentication__WorkloadJwtBearer__Audience", app.Resource.Name)
+                .WithEnvironment("Authentication__WorkloadJwtBearer__SigningKey", signingKey)
+                .WithEnvironment("Authentication__WorkloadJwtBearer__AllowedAlgorithms__0", "HS256");
+        }
+    }
+
+    private static IResourceBuilder<ContainerResource> AddPinnedContainer(
+        IDistributedApplicationBuilder builder, string name, string pin)
+        => builder.AddContainer(name, pin)
+            .WithHttpEndpoint(targetPort: 8080, name: "http");
+
+    private static DaprSidecarOptions ContainerSidecar(string appId, DaprSidecarOptions? options)
+        // The Toolkit launches daprd on the AppHost side. The allocated Aspire endpoint supplies
+        // the host address and mapped port, rather than the container-only port 8080.
+        => (options ?? new DaprSidecarOptions()) with
+        {
+            AppId = appId,
+            AppEndpoint = "http",
+            AppProtocol = "http",
+            AppChannelAddress = null,
+            AppPort = null,
+        };
+
+    private static void WireBackend<T>(
+        IResourceBuilder<T> app,
+        IResourceBuilder<IResourceWithEndpoints> eventStore,
+        IResourceBuilder<IResourceWithEndpoints> tenants,
+        IResourceBuilder<IDaprComponentResource> stateStore,
+        IResourceBuilder<IDaprComponentResource> pubSub,
+        DaprSidecarOptions sidecar,
+        IResourceBuilder<ParameterResource>? appToken = null)
+        where T : IResourceWithEnvironment, IResourceWithWaitSupport
+    {
+        AddServiceReference(app, eventStore);
+        AddServiceReference(app, tenants);
+        _ = app.WaitFor(eventStore).WaitFor(tenants);
+        WireSidecar(app, stateStore, pubSub, sidecar, appToken);
+    }
+
+    private static void WireUi<T>(
+        IResourceBuilder<T> ui,
+        IResourceBuilder<IResourceWithEndpoints> folders,
+        IResourceBuilder<IDaprComponentResource> stateStore,
+        IResourceBuilder<IDaprComponentResource> pubSub,
+        DaprSidecarOptions sidecar)
+        where T : IResourceWithEnvironment, IResourceWithEndpoints, IResourceWithWaitSupport
+    {
+        EndpointReference foldersHttp = folders.GetEndpoint("http");
+        AddServiceReference(ui, folders);
+        _ = ui.WaitFor(folders)
+            .WithEnvironment("Folders__Client__BaseAddress", ReferenceExpression.Create($"{foldersHttp}"))
+            .WithExternalHttpEndpoints();
+        WireSidecar(ui, stateStore, pubSub, sidecar);
+    }
+
+    private static void AddServiceReference<T>(IResourceBuilder<T> target, IResourceBuilder<IResourceWithEndpoints> source)
+        where T : IResourceWithEnvironment
+    {
+        if (source is IResourceBuilder<IResourceWithServiceDiscovery> service)
+        {
+            _ = target.WithReference(service);
+        }
+        else
+        {
+            _ = target.WithReference(source.GetEndpoint("http"));
+        }
+    }
+
+    private static void WireSidecar<T>(
+        IResourceBuilder<T> app,
+        IResourceBuilder<IDaprComponentResource> stateStore,
+        IResourceBuilder<IDaprComponentResource> pubSub,
+        DaprSidecarOptions options,
+        IResourceBuilder<ParameterResource>? appToken = null)
+        where T : IResourceWithEnvironment
+    {
+        if (appToken is not null)
+        {
+            _ = app.WithEnvironment("APP_API_TOKEN", appToken);
+        }
+
+        _ = app.WithDaprSidecar(sidecar =>
+        {
+            _ = sidecar.WithOptions(options).WithReference(stateStore).WithReference(pubSub);
+            if (appToken is not null)
+            {
+                sidecar.Resource.Annotations.Add(new EnvironmentCallbackAnnotation(
+                    context => context.EnvironmentVariables["APP_API_TOKEN"] = appToken.Resource));
+            }
+        });
+    }
+
+    private static void ValidateImagePin(string pin, string parameterName)
+    {
+        if (pin is null || !ImagePinPattern().IsMatch(pin))
+        {
+            throw new ArgumentException("An image must be an untagged OCI reference ending in @sha256: followed by 64 lowercase hexadecimal digits.", parameterName);
+        }
+    }
+
+    private static void RequireSecret(IResourceBuilder<ParameterResource> parameter, string parameterName)
+    {
+        ArgumentNullException.ThrowIfNull(parameter, parameterName);
+        if (!parameter.Resource.Secret)
+        {
+            throw new ArgumentException("The parameter must be declared secret.", parameterName);
+        }
+    }
+
+    [GeneratedRegex(@"\A(?:(?:[a-z0-9]+(?:[.-][a-z0-9]+)*)(?::[0-9]+)?/)?(?:[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*@sha256:[a-f0-9]{64}\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
+    private static partial Regex ImagePinPattern();
 }
