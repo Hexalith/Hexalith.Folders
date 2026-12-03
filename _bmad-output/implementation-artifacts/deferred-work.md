@@ -3447,6 +3447,9 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
   summary: Define how Q02 represents retained legacy Git refs under the v2 branch-policy contract.
   evidence: The existing branch policy projection retains raw Git refs and the Gateway mapper emits them. The v2 schema describes the affected values with `branch_ref_` identifier patterns.
+  status: done 2026-12-03
+  resolution: Q02 preserves canonical branch-ref values and omits empty or absent protected patterns. It returns safe unavailable if a retained branch ref is outside the v2 vocabulary or would be removed by Gateway redaction. V1 and retained state are unchanged.
+  verification_note: Ten focused signed Server cases and 21 PD10 manifest conformance cases passed in the qualified Debug/source builds. The three raw-ref regression cases failed as expected before the fix.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
   summary: Sanitize transport failure logs in the production Memories search source.
   evidence: The pre-existing `MemoriesFolderSearchSource` submits the full remote exception object to its warning logger before the query handler receives a closed unavailable result.

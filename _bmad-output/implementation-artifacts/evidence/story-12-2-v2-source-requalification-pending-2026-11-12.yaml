@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 386f1a613856b7ab23d582640a016819fdd628a910c88274e55c3dbc9b83e56a
+candidate_set_sha256: bc9f2407c8ea7adf6384782ca51791f8479a05a86a36a09afb38d5651c0ec127
 artifact_count: 1761
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -1542,8 +1542,8 @@ artifacts:
     sha256: 20f54333b4b10e309eb6b20c8909f7713ae311c86b26518ba0a22d48a2fdc2bc
   - path: "src/Hexalith.Folders.Server/Queries/GetBranchRefPolicyGatewayQueryHandler.cs"
     kind: file
-    bytes: 2092
-    sha256: 10550bcb9c02dbd6bcb6ef94890c91f0be6c84886c887a653e4a754475f94a27
+    bytes: 2824
+    sha256: ef59894ee6a1957fa6d4bb52d37928d8f2e96ac5df581a8c0019a76482ad4504
   - path: "src/Hexalith.Folders.Server/Queries/GetCommitEvidenceGatewayQueryHandler.cs"
     kind: file
     bytes: 2726
@@ -5642,12 +5642,12 @@ artifacts:
     sha256: d93f77e0dfc17bd18590fb30021adb8e501c1b86f2697704688fc833bbf7880c
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryFixture.cs"
     kind: file
-    bytes: 22504
-    sha256: 2ac87d1d33ed7e24ad982736231d61fc8a5d2b2dd10c22cad696b74d47737472
+    bytes: 22532
+    sha256: 6cb3eb8b6dc5b62274c23d257ffc74ff978fe7f552c41e0803e148a923445d47
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryHandlersTests.cs"
     kind: file
-    bytes: 57953
-    sha256: 58dc3022b8ea108bf04a2c10a1d76fb63a2833220a010a1c23cff900b0f7d9da
+    bytes: 61848
+    sha256: fff04107295f5e4ee4470aca7e90a3a205789f4d00da864d97b3b5cb264a171b
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryOversizedBridge.cs"
     kind: file
     bytes: 2354

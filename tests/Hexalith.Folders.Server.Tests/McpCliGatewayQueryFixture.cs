@@ -265,8 +265,8 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
         WorkspaceFileMutationAccepted file = new(Tenant, Tenant, Folder, Workspace, FolderWorkspaceLifecycleEvent.FileMutated,
             "opaque_FileOperationGateway", "add", "add", "tenant_sensitive_document", "digest_file_metadata",
             "hash_metadata", 15, "text/plain", "inline", 15, User, Correlation, TaskId, "key-file", "fingerprint-file", now);
-        BranchRefPolicyConfigured policy = new(Tenant, Tenant, Folder, Binding, "branch_policy_gateway", "refs/heads/main",
-            ["refs/heads/*"], [], User, Correlation, TaskId, "key-policy", "fingerprint-policy", now);
+        BranchRefPolicyConfigured policy = new(Tenant, Tenant, Folder, Binding, "branch_policy_gateway", "branch_ref_main",
+            ["branch_ref_feature", "branch_ref_release"], [], User, Correlation, TaskId, "key-policy", "fingerprint-policy", now);
         List<IFolderEvent> history =
         [
             new FolderCreated(Tenant, Tenant, Folder, "Gateway Folder", null, null, [], FolderLifecycleState.Active,

@@ -27,6 +27,8 @@ namespace Hexalith.Folders.Server.Tests;
 /// <summary>Qualifies the signed public Gateway queries against production handlers and persisted source projections.</summary>
 public sealed class McpCliGatewayQueryHandlersTests
 {
+    private const string SyntheticCredentialShapeBranchRef = "branch_ref_ghp_abcdefghijklmnopqrstuvwxyz";
+
     /// <summary>Checks registered operations, deny-before-access, paging, freshness, scope and redaction over HTTP.</summary>
     [Fact]
     public async Task SignedCallbacksServeOnlyAuthorizedDurableMetadata()
@@ -651,7 +653,7 @@ public sealed class McpCliGatewayQueryHandlersTests
         var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configureBranchPolicy: policy => policy with
         {
             OccurredAt = policy.OccurredAt + clockSkew,
-            ProtectedRefPatterns = hasProtectedPatterns ? ["refs/heads/main"] : [],
+            ProtectedRefPatterns = hasProtectedPatterns ? ["branch_ref_main", "branch_ref_release", "branch_ref_main"] : [],
         });
         await using var fixtureLifetime = fixture.ConfigureAwait(true);
         DateTimeOffset observedAt = fixture.SourceObservedAt + clockSkew;
@@ -662,13 +664,75 @@ public sealed class McpCliGatewayQueryHandlersTests
 
         JsonElement body = result.GetPayload();
         body.GetProperty("policyRef").GetString().ShouldBe("branch_policy_gateway");
+        body.GetProperty("defaultRef").GetString().ShouldBe("branch_ref_main");
+        body.GetProperty("allowedRefPatterns").EnumerateArray().Select(pattern => pattern.GetString())
+            .ShouldBe(["branch_ref_feature", "branch_ref_release"]);
         result.Metadata.ShouldNotBeNull().ServedAt.ShouldBe(observedAt);
         body.GetProperty("freshness").GetProperty("observedAt").GetDateTimeOffset().ShouldBe(observedAt);
         body.TryGetProperty("protectedRefPatterns", out JsonElement patterns).ShouldBe(hasProtectedPatterns);
         if (hasProtectedPatterns)
         {
-            patterns.EnumerateArray().Select(pattern => pattern.GetString()).ShouldBe(["refs/heads/main"]);
+            patterns.EnumerateArray().Select(pattern => pattern.GetString())
+                .ShouldBe(["branch_ref_main", "branch_ref_release", "branch_ref_main"]);
         }
+    }
+
+    /// <summary>Enforces the v2 item limit independently for both retained branch-ref pattern lists.</summary>
+    [Theory]
+    [InlineData(true, 16, true)]
+    [InlineData(true, 17, false)]
+    [InlineData(false, 16, true)]
+    [InlineData(false, 17, false)]
+    public async Task SignedBranchPolicyEnforcesPatternListLimit(bool useAllowedPatterns, int count, bool available)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string[] patterns = Enumerable.Range(1, count)
+            .Select(index => "branch_ref_limit_" + index.ToString(CultureInfo.InvariantCulture)).ToArray();
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configureBranchPolicy: policy => useAllowedPatterns
+            ? policy with { AllowedRefPatterns = patterns }
+            : policy with { ProtectedRefPatterns = patterns });
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        QueryEnvelope query = Query("GetBranchRefPolicy", "read_branch_ref_policy", new { folderId = Folder });
+
+        if (!available)
+        {
+            await FailureAsync(fixture, query, HttpStatusCode.OK, QueryAdapterFailureReason.ReadModelUnavailable, token);
+            return;
+        }
+
+        QueryResult result = await SuccessAsync(fixture, query, token);
+        string property = useAllowedPatterns ? "allowedRefPatterns" : "protectedRefPatterns";
+        result.GetPayload().GetProperty(property).EnumerateArray().Select(pattern => pattern.GetString()).ShouldBe(patterns);
+    }
+
+    /// <summary>Returns only a safe failure when v2 validation or redaction would remove a retained ref.</summary>
+    [Theory]
+    [InlineData("refs/heads/legacy-private-main", null, null)]
+    [InlineData(null, "refs/heads/legacy-private/*", null)]
+    [InlineData(null, null, "refs/heads/legacy-private-release")]
+    [InlineData(SyntheticCredentialShapeBranchRef, null, null)]
+    [InlineData(null, SyntheticCredentialShapeBranchRef, null)]
+    [InlineData(null, null, SyntheticCredentialShapeBranchRef)]
+    public async Task SignedBranchPolicyRejectsUnrepresentableRefs(string? defaultRef, string? allowedRef, string? protectedRef)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configureBranchPolicy: policy => policy with
+        {
+            DefaultRef = defaultRef ?? policy.DefaultRef,
+            AllowedRefPatterns = allowedRef is null ? policy.AllowedRefPatterns : [.. policy.AllowedRefPatterns, allowedRef],
+            ProtectedRefPatterns = protectedRef is null ? ["branch_ref_main"] : ["branch_ref_main", protectedRef],
+        });
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+
+        using HttpResponseMessage response = await fixture.PostAsync(
+            Query("GetBranchRefPolicy", "read_branch_ref_policy", new { folderId = Folder }), token);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        string body = await response.Content.ReadAsStringAsync(token);
+        JsonSerializer.Deserialize<QueryResult>(body, JsonSerializerOptions.Web).ShouldBe(
+            QueryResult.Failure(QueryAdapterFailureReason.ReadModelUnavailable));
+        body.ShouldNotContain(defaultRef ?? allowedRef ?? protectedRef.ShouldNotBeNull());
+        body.ShouldNotContain("branch_policy_gateway");
+        body.ShouldNotContain(Binding);
     }
 
     /// <summary>Projects one public watermark across sibling reads without changing the native source version.</summary>

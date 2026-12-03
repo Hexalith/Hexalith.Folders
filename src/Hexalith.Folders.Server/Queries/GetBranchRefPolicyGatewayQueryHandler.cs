@@ -1,6 +1,8 @@
 using Hexalith.EventStore.Contracts.Queries;
+using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.Folders;
+using Hexalith.Folders.Server;
 
 using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 
@@ -27,7 +29,17 @@ internal sealed class GetBranchRefPolicyGatewayQueryHandler(GatewayQueryExecutio
 
         if (string.IsNullOrWhiteSpace(result.FolderId) || string.IsNullOrWhiteSpace(result.RepositoryBindingId)
             || string.IsNullOrWhiteSpace(result.PolicyRef)
-            || string.IsNullOrWhiteSpace(result.DefaultRef) || result.AllowedRefPatterns.Count == 0)
+            || result.DefaultRef is not { } defaultRef || !FolderCommandValidator.IsValidBranchRefToken(defaultRef)
+            || !FolderCommandValidator.AreValidBranchRefPatterns(result.AllowedRefPatterns, required: true)
+            || !FolderCommandValidator.AreValidBranchRefPatterns(result.ProtectedRefPatterns, required: false))
+        {
+            return Unavailable;
+        }
+
+        // The shared redactor must not turn a success into an incomplete branch policy.
+        if (FolderSensitiveDiagnosticDetector.ContainsSecret(defaultRef)
+            || result.AllowedRefPatterns.Any(FolderSensitiveDiagnosticDetector.ContainsSecret)
+            || result.ProtectedRefPatterns?.Any(FolderSensitiveDiagnosticDetector.ContainsSecret) == true)
         {
             return Unavailable;
         }
@@ -39,7 +51,7 @@ internal sealed class GetBranchRefPolicyGatewayQueryHandler(GatewayQueryExecutio
             result.PolicyRef,
             result.DefaultRef,
             result.AllowedRefPatterns,
-            protectedRefPatterns = result.ProtectedRefPatterns.Count == 0 ? null : result.ProtectedRefPatterns,
+            protectedRefPatterns = result.ProtectedRefPatterns is { Count: > 0 } ? result.ProtectedRefPatterns : null,
         }, result.Freshness);
     }
 }
