@@ -105,27 +105,6 @@ public sealed class ConfigureProviderBindingService(
                 allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId,
                 request.TaskId, request.IdempotencyKey);
 
-        if (profile is not null)
-        {
-            try
-            {
-                await _destinationPolicy.ValidateProfileRegistrationAsync(
-                    profile.ProviderKind, profile.NamingPolicy.Metadata, profile.BranchPolicy.Metadata,
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (ProviderDestinationProhibitedException)
-            {
-                return OrganizationProviderBindingResult.Rejected(OrganizationProviderBindingResultCode.InvalidPolicy,
-                    allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId, request.TaskId, request.IdempotencyKey);
-            }
-            catch (Exception failure) when (failure is SocketException
-                || failure is OperationCanceledException && !cancellationToken.IsCancellationRequested)
-            {
-                return OrganizationProviderBindingResult.Rejected(OrganizationProviderBindingResultCode.UnavailableProjection,
-                    allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId, request.TaskId, request.IdempotencyKey);
-            }
-        }
-
         ConfigureProviderBinding command = new(
             allowed.AuthoritativeTenantId,
             allowed.OrganizationId,
@@ -161,6 +140,25 @@ public sealed class ConfigureProviderBindingService(
         if (result.Events.Count == 0)
         {
             return result;
+        }
+
+        if (profile is not null)
+        {
+            try
+            {
+                await _destinationPolicy.ValidateProfileRegistrationAsync(
+                    profile.ProviderKind, profile.NamingPolicy.Metadata, profile.BranchPolicy.Metadata,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (ProviderDestinationProhibitedException)
+            {
+                return OrganizationProviderBindingResult.Rejected(command, OrganizationProviderBindingResultCode.InvalidPolicy);
+            }
+            catch (Exception failure) when (failure is SocketException
+                || failure is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                return OrganizationProviderBindingResult.Rejected(command, OrganizationProviderBindingResultCode.UnavailableProjection);
+            }
         }
 
         LayeredFolderAuthorizationResult finalAuthorization = await _authorizationService

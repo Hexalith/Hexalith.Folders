@@ -101,8 +101,11 @@ internal sealed class RecordingGitHubApiClient(
     public static RecordingGitHubApiClient RepositoryBindingThrows(Exception exception)
         => new(SuccessReadiness(), repositoryBindingException: exception);
 
-    public static RecordingGitHubApiClient FileMutationFailure(GitHubApiFailureCondition condition)
-        => new(SuccessReadiness(), fileMutationResult: GitHubFileMutationResult.Failure(condition));
+    public static RecordingGitHubApiClient FileMutationFailure(GitHubApiFailureCondition condition, bool priorObjectWriteConfirmed = false)
+        => new(SuccessReadiness(), fileMutationResult: GitHubFileMutationResult.Failure(condition) with
+        {
+            PriorObjectWriteConfirmed = priorObjectWriteConfirmed,
+        });
 
     public static RecordingGitHubApiClient FileMutationThrows(Exception exception)
         => new(SuccessReadiness(), fileMutationException: exception);

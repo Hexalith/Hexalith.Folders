@@ -954,6 +954,7 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
             IResourceBuilder<ProjectResource> folders = _builder.CreateResourceBuilder(
                 _builder.Resources.OfType<ProjectResource>().Single(project => project.Name == "folders"));
             folders.WithEnvironment("SSL_CERT_FILE", _provider.TrustFile)
+                .WithEnvironment("FOLDERS_TASK36_PROVIDER_FIXTURE_PORT", _provider.Port.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .WithEnvironment("Logging__LogLevel__System.Net.Http.HttpClient.Hexalith.Folders.Forgejo", "Warning");
             const string profile = "Folders__ProviderBindings__Profiles__operational__";
             folders.WithEnvironment(profile + "ManagedTenantId", TenantId)

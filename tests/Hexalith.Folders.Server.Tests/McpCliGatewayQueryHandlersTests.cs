@@ -379,6 +379,22 @@ public sealed class McpCliGatewayQueryHandlersTests
         fixture.ReadinessEvidenceCount.ShouldBe(evidenceCount);
     }
 
+    /// <summary>Preserves the historical Gateway reason vocabulary for a blocked provider destination.</summary>
+    [Fact]
+    public async Task SignedProviderReadinessDoesNotExposeTheV2DestinationReason()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token,
+            bindingReader: new McpCliGatewayQueryBindingReader("prohibited-endpoint"));
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+
+        QueryResult result = await SuccessAsync(fixture, ReadinessQuery(), token);
+        using JsonDocument response = JsonDocument.Parse(result.PayloadBytes.ShouldNotBeNull());
+        response.RootElement.GetProperty("safeReasonCode").GetString().ShouldBe("provider_validation_failed");
+        response.RootElement.GetRawText().ShouldNotContain("endpoint_destination_prohibited", Case.Sensitive);
+        fixture.ProviderCalls.ShouldBe(0);
+    }
+
     /// <summary>Maps each transient provider outcome to the retryable callback sentinel.</summary>
     [Theory]
     [InlineData(ProviderFailureCategory.ProviderUnavailable)]

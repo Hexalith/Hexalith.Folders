@@ -150,19 +150,22 @@ public sealed class FinalAclReauthorizationTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ProviderBindingRejectsMixedDnsAfterAuthorizationAndBeforeAppend(bool authorized)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task ProviderBindingRejectsMixedDnsAfterAuthorizationAndBeforeAppend(bool authorized, bool replay)
     {
         int resolutions = 0;
         ProviderDestinationPolicy policy = new(new(), (_, _) =>
         {
             resolutions++;
-            return Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Loopback });
+            return Task.FromResult(replay && resolutions == 1
+                ? new[] { IPAddress.Parse("8.8.8.8") }
+                : new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Loopback });
         });
         RecordingOrganizationProviderBindingRepository repository = new();
-        ConfigureProviderBindingService service = new(AuthorizationService(new FinalAclRevokingPermissions(authorized ? 2 : 0)),
-            repository, new FixedTimeProvider(Now), Options.Create(new FoldersProviderBindingOptions
+        ConfigureProviderBindingService service = new(AuthorizationService(new FinalAclRevokingPermissions(authorized ? 4 : 0)),
+            replay ? new InMemoryOrganizationProviderBindingRepository() : repository, new FixedTimeProvider(Now), Options.Create(new FoldersProviderBindingOptions
             {
                 Profiles = new Dictionary<string, ProviderBindingProfile>
                 {
@@ -185,9 +188,18 @@ public sealed class FinalAclReauthorizationTests
 
         OrganizationProviderBindingResult result = await service.ConfigureAsync(request, TestContext.Current.CancellationToken);
 
+        if (replay)
+        {
+            result.Code.ShouldBe(OrganizationProviderBindingResultCode.Accepted);
+            OrganizationProviderBindingResult duplicate = await service.ConfigureAsync(request, TestContext.Current.CancellationToken);
+            duplicate.Code.ShouldBe(OrganizationProviderBindingResultCode.AlreadyApplied);
+            resolutions.ShouldBe(1);
+            return;
+        }
+
         result.Code.ShouldBe(authorized ? OrganizationProviderBindingResultCode.InvalidPolicy : OrganizationProviderBindingResultCode.MissingPermission);
         resolutions.ShouldBe(authorized ? 1 : 0);
-        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamNamesConstructed.ShouldBe(authorized ? 1 : 0);
         repository.EventsAppended.ShouldBe(0);
     }
 

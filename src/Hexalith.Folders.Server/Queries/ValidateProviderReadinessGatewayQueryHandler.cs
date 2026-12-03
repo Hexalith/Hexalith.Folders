@@ -1,5 +1,6 @@
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Queries;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Queries.ProviderReadiness;
 
 using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
@@ -51,7 +52,7 @@ internal sealed class ValidateProviderReadinessGatewayQueryHandler(GatewayQueryE
             result.Evidence,
             sanitizedErrorCategory = result.CategoryCode == "none" ? null : result.CategoryCode,
             result.SafeRemediationCode,
-            safeReasonCode = result.ReasonCode,
+            safeReasonCode = result.ReasonCode == ProviderDestinationProhibitedException.ReasonCode ? result.CategoryCode : result.ReasonCode,
             result.Retryable,
             retryAfterSeconds = result.RetryAfter is null ? (long?)null : (long)Math.Ceiling(result.RetryAfter.Value.TotalSeconds),
             result.RemediationCategory,

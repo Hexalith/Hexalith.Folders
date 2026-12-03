@@ -12,7 +12,10 @@ internal sealed class OperationalProviderFixture(string directory, string runId)
     private string? _container;
     private string? _administrativeCredential;
     private string? _observerCredential;
-    internal string BaseUrl { get; private set; } = string.Empty;
+    private const string WorkloadHost = "forgejo.task36.fixture.test";
+    private Uri? _administrativeUri;
+    internal int Port => _administrativeUri!.Port;
+    internal string BaseUrl => new UriBuilder(Uri.UriSchemeHttps, WorkloadHost, Port).Uri.AbsoluteUri;
     internal string TrustFile => Path.Combine(directory, "provider-ca-bundle.pem");
     internal string SecretFile => Path.Combine(directory, "provider-credentials.json");
     internal const string CredentialReference = "operational-provider-lease";
@@ -29,7 +32,7 @@ internal sealed class OperationalProviderFixture(string directory, string runId)
         string key = Path.Combine(certificates, "key.pem");
         _ = await FolderDurabilityProcess.RunAsync("openssl", "req", "-x509", "-newkey", "rsa:2048",
             "-sha256", "-nodes", "-days", "2", "-subj", "/CN=localhost",
-            "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost", "-keyout", key, "-out", certificate).ConfigureAwait(false);
+            "-addext", $"subjectAltName=IP:127.0.0.1,DNS:{WorkloadHost}", "-keyout", key, "-out", certificate).ConfigureAwait(false);
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(key, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
@@ -48,7 +51,7 @@ internal sealed class OperationalProviderFixture(string directory, string runId)
             "--env", "FORGEJO__server__DISABLE_SSH=true", "--env", "FORGEJO__service__DISABLE_REGISTRATION=true",
             "codeberg.org/forgejo/forgejo:16.0.3").ConfigureAwait(false);
         string address = await FolderDurabilityProcess.RunAsync("docker", "port", _container, "3000/tcp").ConfigureAwait(false);
-        BaseUrl = "https://" + address + "/";
+        _administrativeUri = new Uri("https://" + address + "/");
         using X509Certificate2 root = X509CertificateLoader.LoadCertificateFromFile(certificate);
         using HttpClientHandler handler = new();
         handler.ServerCertificateCustomValidationCallback = (_, server, _, errors) =>
@@ -60,7 +63,7 @@ internal sealed class OperationalProviderFixture(string directory, string runId)
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
             return chain.Build(server);
         };
-        using HttpClient client = new(handler) { BaseAddress = new Uri(BaseUrl), Timeout = TimeSpan.FromSeconds(5) };
+        using HttpClient client = new(handler) { BaseAddress = _administrativeUri, Timeout = TimeSpan.FromSeconds(5) };
         using CancellationTokenSource deadline = new(TimeSpan.FromSeconds(90));
         while (true)
         {
@@ -128,7 +131,7 @@ internal sealed class OperationalProviderFixture(string directory, string runId)
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
             return chain.Build(server);
         };
-        using HttpClient client = new(handler) { BaseAddress = new Uri(BaseUrl), Timeout = TimeSpan.FromSeconds(15) };
+        using HttpClient client = new(handler) { BaseAddress = _administrativeUri, Timeout = TimeSpan.FromSeconds(15) };
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", credential);
         using HttpResponseMessage response = await client.GetAsync($"api/v1/repos/{Owner}/{Repository}", cancellationToken).ConfigureAwait(false);
         bool canRead = false;
@@ -156,7 +159,7 @@ internal sealed class OperationalProviderFixture(string directory, string runId)
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
             return chain.Build(server);
         };
-        using HttpClient client = new(handler) { BaseAddress = new Uri(BaseUrl), Timeout = TimeSpan.FromSeconds(15) };
+        using HttpClient client = new(handler) { BaseAddress = _administrativeUri, Timeout = TimeSpan.FromSeconds(15) };
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", credential);
         string endpoint = $"api/v1/repos/{Owner}/{Repository}/collaborators/{Observer}";
         using HttpResponseMessage response = available

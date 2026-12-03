@@ -1163,6 +1163,55 @@ public sealed class ForgejoSmartHttpGitTransportTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task NativeFetchRateLimitPreservesBoundedRetryAfterBeforeDispatch(bool commit)
+    {
+        ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+        int calls = 0;
+        using HttpClient httpClient = new(new DelegateHttpMessageHandler((request, _) =>
+        {
+            int call = ++calls;
+            if (call > (commit ? 2 : 1))
+            {
+                HttpResponseMessage limited = new(HttpStatusCode.TooManyRequests);
+                limited.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromDays(2));
+                return Task.FromResult(limited);
+            }
+
+            string service = request.RequestUri!.Query.Contains("git-receive-pack", StringComparison.Ordinal)
+                ? "git-receive-pack"
+                : "git-upload-pack";
+            ByteArrayContent content = new(Advertisement(service, target.ExpectedHeadSha, target.FullRef,
+                service == "git-receive-pack" ? "report-status object-format=sha1" : "object-format=sha1"));
+            content.Headers.ContentType = new MediaTypeHeaderValue($"application/x-{service}-advertisement");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }));
+        ForgejoSmartHttpGitTransport transport = new(
+            httpClient,
+            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            new ForgejoAuthorizationHeader("Bearer", "token"),
+            testHooks: new ForgejoSmartHttpGitTransportTestHooks { AllowAmbientConfigurationForTests = true });
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        if (commit)
+        {
+            ForgejoCommitResult result = await transport.CommitAsync(CommitRequest(target), token);
+            result.FailureCondition.ShouldBe(ForgejoApiFailureCondition.RateLimit);
+            result.RetryAfter.ShouldBe(TimeSpan.FromDays(1));
+            result.MutationDispatched.ShouldBeFalse();
+        }
+        else
+        {
+            ForgejoFileMutationResult result = await transport.StageAsync(StageRequest(target), token);
+            result.FailureCondition.ShouldBe(ForgejoApiFailureCondition.RateLimit);
+            result.RetryAfter.ShouldBe(TimeSpan.FromDays(1));
+        }
+
+        calls.ShouldBe(commit ? 3 : 2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task PreDispatchCancellationReturnsCancellationBeforeDispatchWithoutHttpAccessAsync(bool commit)
     {
         ProviderGitOperationResolvedTarget target = Target(new string('a', 40));

@@ -8,9 +8,12 @@ using Hexalith.Folders.Observability;
 using Hexalith.Folders.Server.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.Forgejo;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 
 using Hexalith.Folders.Testing;
 
@@ -104,6 +107,84 @@ public sealed class ProviderReadinessEndpointTests
         observation.Result.ShouldBe(FolderAuditResult.Denied);
         observation.RedactionState.ShouldBe(FolderAuditRedactionState.MetadataOnly);
         observation.ProviderReference.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RegisteredForgejoSocketDenialUsesTheVersionedReadinessContract(bool v2)
+    {
+        const string bindingRef = "binding_0000000001";
+        const string endpoint = "forgejo-socket.fixture.test";
+        const string reason = "endpoint_destination_prohibited";
+        OrganizationProviderBinding binding = Binding() with
+        {
+            ProviderBindingRef = bindingRef,
+            ProviderKind = "forgejo",
+            NamingPolicy = new("naming-policy-a", new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["authorized_base_url"] = "https://" + endpoint + ":8443/",
+                ["provider_product_version"] = "16.0.3",
+            }),
+        };
+        int resolutions = 0;
+        int connections = 0;
+        ProviderDestinationPolicy policy = new(new() { AllowedPorts = [8443] }, (host, _) =>
+        {
+            host.ShouldBe(endpoint);
+            Interlocked.Increment(ref resolutions);
+            return Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Loopback });
+        }, (_, _) =>
+        {
+            Interlocked.Increment(ref connections);
+            throw new InvalidOperationException("The socket must never open.");
+        });
+        InMemoryFolderAuditObserver audit = new();
+        await using WebApplication app = BuildApp(null, bindingReader: new RecordingProviderReadinessBindingReader(binding),
+            candidateAudit: audit, configure: services =>
+            {
+                services.AddSingleton(policy);
+                services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
+                services.AddSingleton<IForgejoCredentialResolver, SocketFixtureCredentialResolver>();
+            });
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await app.StartAsync(token);
+        using HttpClient client = app.GetTestClient();
+        using HttpRequestMessage request = Request("corr-real-socket-denial", bindingRef);
+        if (v2)
+        {
+            request.RequestUri = new Uri("/api/v2/provider-readiness/validations", UriKind.Relative);
+        }
+
+        using HttpResponseMessage response = await client.SendAsync(request, token);
+        string body = await response.Content.ReadAsStringAsync(token);
+        response.StatusCode.ShouldBe(v2 ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK, body);
+        using JsonDocument document = JsonDocument.Parse(body);
+        if (v2)
+        {
+            document.RootElement.GetProperty("code").GetString().ShouldBe(reason);
+            document.RootElement.GetProperty("category").GetString().ShouldBe(reason);
+            document.RootElement.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+            document.RootElement.GetProperty("clientAction").GetString().ShouldBe("contact_operator");
+            document.RootElement.GetProperty("details").EnumerateObject().Select(static item => item.Name).ShouldBe(["visibility"]);
+            FolderAuditObservation observation = audit.Observations
+                .Where(static item => item.OperationKind == FolderAuditOperationKind.ProviderReadiness).ShouldHaveSingleItem();
+            observation.SanitizedCategory.ShouldBe(reason);
+            observation.Result.ShouldBe(FolderAuditResult.Denied);
+            observation.RedactionState.ShouldBe(FolderAuditRedactionState.MetadataOnly);
+            observation.ProviderReference.ShouldBeNull();
+        }
+        else
+        {
+            document.RootElement.GetProperty("safeReasonCode").GetString().ShouldBe("provider_validation_failed");
+            body.ShouldNotContain(reason, Case.Sensitive);
+        }
+
+        body.ShouldNotContain(endpoint, Case.Sensitive);
+        body.ShouldNotContain("127.0.0.1", Case.Sensitive);
+        body.ShouldNotContain("socket-fixture-credential", Case.Sensitive);
+        resolutions.ShouldBe(1);
+        connections.ShouldBe(0);
     }
 
     [Fact]
@@ -559,13 +640,14 @@ public sealed class ProviderReadinessEndpointTests
     }
 
     private static WebApplication BuildApp(
-        IGitProvider provider,
+        IGitProvider? provider,
         IProviderReadinessBindingReader? bindingReader = null,
         ITenantContextAccessor? tenantContext = null,
         IEventStoreClaimTransformEvidenceAccessor? claimTransform = null,
         InMemoryProviderReadinessEvidenceStore? evidenceStore = null,
         IProviderSupportEvidenceReadModel? supportReadModel = null,
-        InMemoryFolderAuditObserver? candidateAudit = null)
+        InMemoryFolderAuditObserver? candidateAudit = null,
+        Action<IServiceCollection>? configure = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -579,8 +661,13 @@ public sealed class ProviderReadinessEndpointTests
             ?? new RecordingProviderReadinessBindingReader(Binding());
         builder.Services.AddSingleton(reader);
         builder.Services.AddSingleton<IProviderReadinessBindingReader>(reader);
-        builder.Services.AddSingleton<IProviderCapabilityAuthorizer>(RecordingProviderCapabilityAuthorizer.Allowed("authz-capability-fresh"));
-        builder.Services.AddSingleton<IProviderCapabilityResolver>(new RecordingProviderCapabilityResolver(provider));
+        if (provider is not null)
+        {
+            builder.Services.AddSingleton<IProviderCapabilityAuthorizer>(RecordingProviderCapabilityAuthorizer.Allowed("authz-capability-fresh"));
+            builder.Services.AddSingleton<IProviderCapabilityResolver>(new RecordingProviderCapabilityResolver(provider));
+        }
+
+        configure?.Invoke(builder.Services);
         builder.Services.AddSingleton<IProviderCapabilityEvidenceStore, RecordingProviderCapabilityEvidenceStore>();
         InMemoryProviderReadinessEvidenceStore readinessEvidenceStore = evidenceStore ?? new InMemoryProviderReadinessEvidenceStore(new FixedUtcClock(Now));
         builder.Services.AddSingleton(readinessEvidenceStore);
@@ -685,6 +772,17 @@ public sealed class ProviderReadinessEndpointTests
             LastEventTimestamp = Now.AddMinutes(-1),
         }).GetAwaiter().GetResult();
         return store;
+    }
+
+    private sealed class SocketFixtureCredentialResolver : IForgejoCredentialResolver
+    {
+        public ValueTask<ForgejoCredentialResolutionResult> ResolveAsync(
+            ForgejoCredentialResolutionRequest request, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(ForgejoCredentialResolutionResult.Success(
+                ForgejoCredentialLease.CreateForTesting("socket-fixture-credential")));
+        }
     }
 
     private sealed class RecordingProviderReadinessBindingReader(OrganizationProviderBinding? binding) : IProviderReadinessBindingReader

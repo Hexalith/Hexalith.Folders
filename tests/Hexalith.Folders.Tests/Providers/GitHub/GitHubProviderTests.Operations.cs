@@ -1463,8 +1463,10 @@ public sealed partial class GitHubProviderTests
             .ShouldBe([ProviderOperationOutcomeKind.KnownTerminalFailure, ProviderOperationOutcomeKind.Unknown]);
     }
 
-    [Fact]
-    public async Task DestinationDenialIsNonRetryableForStatusAndCommit()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DestinationDenialReflectsWhetherNoDispatchWasRecorded(bool finalized)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
         ProviderOperationStatusResult status = await OperationProvider(
@@ -1476,16 +1478,53 @@ public sealed partial class GitHubProviderTests
         status.ReasonCode.ShouldBe("endpoint_destination_prohibited");
         status.Retryable.ShouldBeFalse();
 
-        RecordingProviderOperationOutcomeStore outcome = RecordingProviderOperationOutcomeStore.Acquired(recordResult: false);
+        RecordingProviderOperationOutcomeStore outcome = RecordingProviderOperationOutcomeStore.Acquired(finalizeResult: finalized);
         ProviderCommitResult commit = await OperationProvider(
             RecordingProviderOperationSourceResolver.Success(),
             RecordingGitHubCredentialResolver.Success("token-sentinel"),
             RecordingGitHubApiClient.CommitFailure(GitHubApiFailureCondition.EndpointDestinationProhibited),
             outcome).CommitAsync(CommitRequest(), token);
-        commit.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
-        commit.ReasonCode.ShouldBe("endpoint_destination_prohibited");
-        commit.Retryable.ShouldBeFalse();
+        ProviderFailureCategory expectedCategory = finalized ? ProviderFailureCategory.ProviderValidationFailed : ProviderFailureCategory.ProviderUnavailable;
+        string expectedReason = finalized ? "endpoint_destination_prohibited" : "github_outcome_recording_failed";
+        commit.FailureCategory.ShouldBe(expectedCategory);
+        commit.ReasonCode.ShouldBe(expectedReason);
+        commit.Retryable.ShouldBe(!finalized);
+        commit.ReconciliationReference.ShouldBeNull();
+        outcome.FinalizeCalls.ShouldBe(1);
         outcome.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+
+        RecordingProviderOperationOutcomeStore stageOutcome = RecordingProviderOperationOutcomeStore.Acquired(finalizeResult: finalized);
+        ProviderFileMutationResult stage = await OperationProvider(
+            RecordingProviderOperationSourceResolver.Success(),
+            RecordingGitHubCredentialResolver.Success("token-sentinel"),
+            RecordingGitHubApiClient.FileMutationFailure(GitHubApiFailureCondition.EndpointDestinationProhibited),
+            stageOutcome).StageFileChangesAsync(FileMutationRequest(), token);
+        stage.FailureCategory.ShouldBe(expectedCategory);
+        stage.ReasonCode.ShouldBe(expectedReason);
+        stage.ReconciliationReference.ShouldBeNull();
+        stageOutcome.FinalizeCalls.ShouldBe(1);
+        stageOutcome.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DestinationDenialAfterConfirmedObjectWriteRecordsKnownFailureWithoutFinalizingNoDispatch(bool recorded)
+    {
+        RecordingProviderOperationOutcomeStore outcome = RecordingProviderOperationOutcomeStore.Acquired(recordResult: recorded);
+        ProviderFileMutationResult result = await OperationProvider(
+            RecordingProviderOperationSourceResolver.Success(),
+            RecordingGitHubCredentialResolver.Success("token-sentinel"),
+            RecordingGitHubApiClient.FileMutationFailure(GitHubApiFailureCondition.EndpointDestinationProhibited, priorObjectWriteConfirmed: true),
+            outcome).StageFileChangesAsync(FileMutationRequest(), TestContext.Current.CancellationToken);
+
+        result.FailureCategory.ShouldBe(recorded ? ProviderFailureCategory.ProviderValidationFailed : ProviderFailureCategory.ProviderUnavailable);
+        result.ReasonCode.ShouldBe(recorded ? "endpoint_destination_prohibited" : "github_outcome_recording_failed");
+        result.ReconciliationReference.ShouldBeNull();
+        outcome.FinalizeCalls.ShouldBe(0);
+        ProviderOperationOutcomeRecord record = outcome.Records.ShouldHaveSingleItem();
+        record.Kind.ShouldBe(ProviderOperationOutcomeKind.KnownTerminalFailure);
+        record.ReasonCode.ShouldBe("endpoint_destination_prohibited");
     }
 
     [Theory]

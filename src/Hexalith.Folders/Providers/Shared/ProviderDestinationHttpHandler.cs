@@ -7,6 +7,9 @@ internal sealed class ProviderDestinationHttpHandler(ProviderDestinationPolicy p
 {
     private const int MaximumRedirects = 3;
 
+    /// <summary>Keeps the caller cancellation bound to the connection's DNS resolution.</summary>
+    internal static readonly HttpRequestOptionsKey<CancellationToken> RequestCancellation = new("Folders.ProviderRequestCancellation");
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -20,6 +23,7 @@ internal sealed class ProviderDestinationHttpHandler(ProviderDestinationPolicy p
         request.Headers.Remove("Cookie");
         request.Headers.Remove("Proxy-Authorization");
         request.RequestUri = original;
+        request.Options.Set(RequestCancellation, cancellationToken);
         // QUIC has a separate connection path that does not use SocketsHttpHandler.ConnectCallback.
         if (request.Version.Major >= 3)
         {
@@ -55,6 +59,7 @@ internal sealed class ProviderDestinationHttpHandler(ProviderDestinationPolicy p
                 Version = request.Version,
                 VersionPolicy = request.VersionPolicy,
             };
+            redirected.Options.Set(RequestCancellation, cancellationToken);
             foreach (KeyValuePair<string, IEnumerable<string>> header in request.Headers)
             {
                 redirected.Headers.TryAddWithoutValidation(header.Key, header.Value);

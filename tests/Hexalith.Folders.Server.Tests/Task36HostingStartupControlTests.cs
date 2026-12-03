@@ -1,5 +1,10 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
+
+using Hexalith.Folders.Providers.Shared;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -110,6 +115,50 @@ public sealed class Task36HostingStartupControlTests
         }
     }
 
+    [Fact]
+    public async Task DisposableProviderObserverMapsOnlyItsExactHostAndPort()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using TcpListener origin = new(IPAddress.Loopback, 0);
+        origin.Start();
+        int port = ((IPEndPoint)origin.LocalEndpoint).Port;
+        Dictionary<string, string?> original = SetEnvironment(null, "", "");
+        try
+        {
+            Environment.SetEnvironmentVariable("FOLDERS_TASK36_PROVIDER_FIXTURE_PORT", port.ToString(CultureInfo.InvariantCulture));
+            WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+            builder.WebHost.UseTestServer();
+            builder.Services.AddFoldersProviderReadiness();
+            new Task36HostingStartup().Configure(builder.WebHost);
+            await using WebApplication app = builder.Build();
+            ProviderDestinationPolicy policy = app.Services.GetRequiredService<ProviderDestinationPolicy>();
+            using HttpClient client = new(policy.CreateHandler());
+            Uri fixture = new UriBuilder(Uri.UriSchemeHttps, Task36ProviderDestination.Host, port).Uri;
+            Uri literal = new UriBuilder(Uri.UriSchemeHttps, "127.0.0.1", port).Uri;
+            Uri unrelated = new UriBuilder(Uri.UriSchemeHttps, "other.fixture.test", port).Uri;
+            Uri wrongPort = new UriBuilder(Uri.UriSchemeHttps, Task36ProviderDestination.Host, port == 443 ? 8443 : 443).Uri;
+            foreach (Uri prohibited in new[] { literal, unrelated, wrongPort })
+            {
+                Exception denial = await Should.ThrowAsync<Exception>(() => client.GetAsync(prohibited, token));
+                ProviderDestinationProhibitedException.IsDenial(denial).ShouldBeTrue();
+            }
+
+            Task<HttpResponseMessage> request = client.GetAsync(fixture, token);
+            using (TcpClient connection = await origin.AcceptTcpClientAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token))
+            {
+                connection.GetStream().CanRead.ShouldBeTrue();
+            }
+
+            // A raw listener terminates TLS. Only the exact fixture authority reached the socket.
+            HttpRequestException unavailable = await Should.ThrowAsync<HttpRequestException>(() => request);
+            ProviderDestinationProhibitedException.IsDenial(unavailable).ShouldBeFalse();
+        }
+        finally
+        {
+            RestoreEnvironment(original);
+        }
+    }
+
     private static Dictionary<string, string?> SetEnvironment(string? disabled, string shutdown, string fold)
     {
         Dictionary<string, string?> values = new()
@@ -118,6 +167,7 @@ public sealed class Task36HostingStartupControlTests
             ["FOLDERS_TASK36_SHUTDOWN_LOG"] = shutdown,
             ["FOLDERS_TASK36_FOLD_LOG"] = fold,
             ["FOLDERS_CONTENT_QUALIFICATION_CLOCK"] = null,
+            ["FOLDERS_TASK36_PROVIDER_FIXTURE_PORT"] = null,
         };
         Dictionary<string, string?> original = values.Keys.ToDictionary(name => name, Environment.GetEnvironmentVariable);
         foreach (var value in values) Environment.SetEnvironmentVariable(value.Key, value.Value);

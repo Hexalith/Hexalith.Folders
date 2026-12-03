@@ -12,7 +12,6 @@ using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Shared;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace Hexalith.Folders.Queries.ProviderReadiness;
 
@@ -22,8 +21,7 @@ public sealed partial class ProviderReadinessValidationService(
     ProviderCapabilityDiscoveryService discoveryService,
     IProviderReadinessEvidenceStore evidenceStore,
     IUtcClock clock,
-    ILogger<ProviderReadinessValidationService>? logger = null,
-    IOptions<FoldersProviderDestinationOptions>? destinationOptions = null)
+    ILogger<ProviderReadinessValidationService>? logger = null)
 {
     public const string ReadActionToken = "provider_readiness_read";
 
@@ -49,9 +47,21 @@ public sealed partial class ProviderReadinessValidationService(
     private readonly IProviderReadinessEvidenceStore _evidenceStore = evidenceStore ?? throw new ArgumentNullException(nameof(evidenceStore));
     private readonly IUtcClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
-    private readonly ProviderDestinationPolicy _destinationPolicy = destinationOptions is null
-        ? ProviderDestinationPolicy.Default
-        : new ProviderDestinationPolicy(destinationOptions.Value);
+    private readonly ProviderDestinationPolicy _destinationPolicy = ProviderDestinationPolicy.Default;
+
+    /// <summary>Uses the shared destination policy registered for the provider transports.</summary>
+    internal ProviderReadinessValidationService(
+        TenantAccessAuthorizer tenantAccessAuthorizer,
+        IProviderReadinessBindingReader bindingReader,
+        ProviderCapabilityDiscoveryService discoveryService,
+        IProviderReadinessEvidenceStore evidenceStore,
+        IUtcClock clock,
+        ILogger<ProviderReadinessValidationService>? logger,
+        ProviderDestinationPolicy destinationPolicy)
+        : this(tenantAccessAuthorizer, bindingReader, discoveryService, evidenceStore, clock, logger)
+    {
+        _destinationPolicy = destinationPolicy;
+    }
 
     [LoggerMessage(EventId = 1204, Level = LogLevel.Warning,
         Message = "Provider binding private profile no longer matches retained authority.")]

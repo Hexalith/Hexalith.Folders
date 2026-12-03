@@ -432,7 +432,7 @@ public static partial class ProviderReadinessEndpoints
                 result.Evidence,
                 result.CategoryCode == "none" ? null : result.CategoryCode,
                 result.SafeRemediationCode,
-                result.ReasonCode,
+                result.ReasonCode == ProviderDestinationProhibitedException.ReasonCode ? result.CategoryCode : result.ReasonCode,
                 result.Retryable,
                 result.RetryAfter is null ? null : (long)Math.Ceiling(result.RetryAfter.Value.TotalSeconds),
                 result.RemediationCategory,

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 
 namespace Hexalith.Folders.Providers.Shared;
 
@@ -13,6 +14,7 @@ internal sealed class ProviderDestinationPolicy
         "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3");
     private static readonly IPNetwork[] DeniedV6 = Networks("2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20");
     private static readonly IPNetwork GlobalUnicastV6 = IPNetwork.Parse("2000::/3");
+    private static readonly IPAddress CloudMetadataV6 = IPAddress.Parse("fd00:ec2::254");
     private static readonly IPNetwork[] Exceptionable = Networks(
         "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7");
     private readonly HashSet<int> _ports;
@@ -60,6 +62,7 @@ internal sealed class ProviderDestinationPolicy
             {
                 if (IPAddress.TryParse(value, out IPAddress? candidate)
                     && TryNormalizeAddress(candidate, out IPAddress address)
+                    && !address.Equals(CloudMetadataV6)
                     && Exceptionable.Any(network => network.Contains(address)))
                 {
                     addresses.Add(address);
@@ -205,10 +208,13 @@ internal sealed class ProviderDestinationPolicy
             MeterFactory = ProviderDestinationMeterFactory.Instance,
             ConnectCallback = ConnectPinnedAsync,
         };
-        if (_testTlsOptions is not null)
-        {
-            sockets.SslOptions = _testTlsOptions;
-        }
+        SslClientAuthenticationOptions tls = _testTlsOptions ?? sockets.SslOptions;
+        X509ChainPolicy chain = tls.CertificateChainPolicy?.Clone()
+            ?? new X509ChainPolicy { RevocationMode = tls.CertificateRevocationCheckMode };
+        // Issuer discovery opens its own sockets outside this handler and its pinned DNS policy.
+        chain.DisableCertificateDownloads = true;
+        tls.CertificateChainPolicy = chain;
+        sockets.SslOptions = tls;
 
         return new ProviderDestinationHttpHandler(this, expectedOrigin) { InnerHandler = sockets };
     }
@@ -223,6 +229,11 @@ internal sealed class ProviderDestinationPolicy
             throw new ProviderDestinationProhibitedException();
         }
 
+        using CancellationTokenSource? requestCancellation = context.InitialRequestMessage.Options.TryGetValue(
+            ProviderDestinationHttpHandler.RequestCancellation, out CancellationToken requestToken)
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, requestToken)
+            : null;
+        cancellationToken = requestCancellation?.Token ?? cancellationToken;
         HashSet<IPAddress> vetted = await ResolveVettedAddressesAsync(host, uri.Port, literal, cancellationToken).ConfigureAwait(false);
         SocketException? lastFailure = null;
         foreach (IPAddress address in vetted)
@@ -268,13 +279,14 @@ internal sealed class ProviderDestinationPolicy
     }
 
     private bool IsAllowedAddress(string host, int port, IPAddress address)
-        => (address.AddressFamily == AddressFamily.InterNetwork
-            ? !DeniedV4.Any(network => network.Contains(address))
-            : address.AddressFamily == AddressFamily.InterNetworkV6
-                && GlobalUnicastV6.Contains(address)
-                && !DeniedV6.Any(network => network.Contains(address)))
-            || (_privateDestinations.TryGetValue((host, port), out HashSet<IPAddress>? allowed)
-                && allowed.Contains(address));
+        => !address.Equals(CloudMetadataV6)
+            && ((address.AddressFamily == AddressFamily.InterNetwork
+                ? !DeniedV4.Any(network => network.Contains(address))
+                : address.AddressFamily == AddressFamily.InterNetworkV6
+                    && GlobalUnicastV6.Contains(address)
+                    && !DeniedV6.Any(network => network.Contains(address)))
+                || (_privateDestinations.TryGetValue((host, port), out HashSet<IPAddress>? allowed)
+                    && allowed.Contains(address)));
 
     private static bool TryNormalizeHost(string input, out string host, out IPAddress? literal)
     {

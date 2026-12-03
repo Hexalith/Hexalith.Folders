@@ -149,6 +149,11 @@ internal sealed class ForgejoPinnedGitStream(
 
         CancellationToken token = session.TransportCancellation;
         _response = await session.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        if (_response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            return session.State.Fail(ForgejoApiFailureCondition.RateLimit, ForgejoSmartHttpGitTransport.RetryAfter(_response));
+        }
+
         if (_response.StatusCode != HttpStatusCode.OK)
         {
             return session.State.Fail(_response.StatusCode switch
@@ -156,7 +161,6 @@ internal sealed class ForgejoPinnedGitStream(
                 HttpStatusCode.Unauthorized => ForgejoApiFailureCondition.AuthenticationRequired,
                 HttpStatusCode.Forbidden => ForgejoApiFailureCondition.PermissionInsufficient,
                 HttpStatusCode.NotFound => ForgejoApiFailureCondition.NotFoundOrHidden,
-                HttpStatusCode.TooManyRequests => ForgejoApiFailureCondition.RateLimit,
                 >= HttpStatusCode.InternalServerError => ForgejoApiFailureCondition.ServerUnavailable,
                 _ => ForgejoApiFailureCondition.SmartHttpUnsupported,
             });

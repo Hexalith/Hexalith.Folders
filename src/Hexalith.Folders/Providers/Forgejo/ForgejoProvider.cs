@@ -849,6 +849,7 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
 
     private static readonly HashSet<string> AllowedRepositoryReasonCodes = new(StringComparer.Ordinal)
     {
+        ProviderDestinationProhibitedException.ReasonCode,
         "authorization_evidence_stale",
         "authorization_evidence_malformed",
         "forgejo_administration_permission_insufficient",

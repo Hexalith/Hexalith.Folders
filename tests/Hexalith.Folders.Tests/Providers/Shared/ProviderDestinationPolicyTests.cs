@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 
 using Hexalith.Folders.Providers.Shared;
 
@@ -47,6 +48,7 @@ public sealed class ProviderDestinationPolicyTests
     [InlineData("::1")]
     [InlineData("fc00::1")]
     [InlineData("fe80::1")]
+    [InlineData("fd00:ec2::254")]
     [InlineData("ff01::1")]
     [InlineData("2002:7f00:1::1")]
     [InlineData("::ffff:169.254.169.254")]
@@ -82,7 +84,7 @@ public sealed class ProviderDestinationPolicyTests
                     DeploymentName = "synthetic-deployment",
                     Host = "exact.example.test",
                     Port = 8443,
-                    Addresses = ["10.10.0.1", "169.254.169.254"],
+                    Addresses = ["10.10.0.1", "169.254.169.254", "fd00:ec2::254", "fd00:ec2::253"],
                     EgressRuleReference = "fixture-egress-rule",
                     ArchitectureReviewReference = "fixture-architecture-review",
                     SecurityReviewReference = "fixture-security-review",
@@ -112,11 +114,67 @@ public sealed class ProviderDestinationPolicyTests
             ProviderDestinationProhibitedException.IsDenial(denied).ShouldBeTrue();
         }
 
-        result = IPAddress.Parse("169.254.169.254");
-        HttpRequestException metadataDenied = await Should.ThrowAsync<HttpRequestException>(() =>
+        foreach (string metadataAddress in new[] { "169.254.169.254", "fd00:ec2::254" })
+        {
+            result = IPAddress.Parse(metadataAddress);
+            HttpRequestException metadataDenied = await Should.ThrowAsync<HttpRequestException>(() =>
+                client.GetAsync(new Uri("https://exact.example.test:8443/"), token));
+            ProviderDestinationProhibitedException.IsDenial(metadataDenied).ShouldBeTrue();
+        }
+
+        // Prove the allow-list actually accepts another matching ULA.
+        result = IPAddress.Parse("fd00:ec2::253");
+        HttpRequestException approvedUla = await Should.ThrowAsync<HttpRequestException>(() =>
             client.GetAsync(new Uri("https://exact.example.test:8443/"), token));
-        ProviderDestinationProhibitedException.IsDenial(metadataDenied).ShouldBeTrue();
-        attempted.Count.ShouldBe(1);
+        ProviderDestinationProhibitedException.IsDenial(approvedUla).ShouldBeFalse();
+        attempted.Select(static endpoint => endpoint.Address).ShouldBe([IPAddress.Parse("10.10.0.1"), result]);
+    }
+
+    [Fact]
+    public void TlsDoesNotDownloadIssuersAndKeepsSystemTrustAndHostnameValidation()
+    {
+        using DelegatingHandler handler = (DelegatingHandler)ProviderDestinationPolicy.Default.CreateHandler();
+        SocketsHttpHandler sockets = handler.InnerHandler.ShouldBeOfType<SocketsHttpHandler>();
+        X509ChainPolicy chain = sockets.SslOptions.CertificateChainPolicy.ShouldNotBeNull();
+        chain.DisableCertificateDownloads.ShouldBeTrue();
+        chain.TrustMode.ShouldBe(X509ChainTrustMode.System);
+        chain.RevocationMode.ShouldBe(sockets.SslOptions.CertificateRevocationCheckMode);
+        sockets.SslOptions.RemoteCertificateValidationCallback.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task CallerCancellationStopsAnInFlightLookupBeforeConnecting()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int sockets = 0;
+        ProviderDestinationPolicy policy = new(new(), async (_, token) =>
+        {
+            started.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token).ConfigureAwait(false);
+                return [];
+            }
+            finally
+            {
+                stopped.SetResult();
+            }
+        }, (_, _) =>
+        {
+            sockets++;
+            throw new InvalidOperationException();
+        });
+        using HttpClient client = new(policy.CreateHandler());
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        Task<HttpResponseMessage> request = client.GetAsync(new Uri("https://pending.example.test/"), cancellation.Token);
+
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), testToken);
+        await cancellation.CancelAsync();
+        _ = await Should.ThrowAsync<OperationCanceledException>(() => request);
+        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5), testToken);
+        sockets.ShouldBe(0);
     }
 
     [Fact]

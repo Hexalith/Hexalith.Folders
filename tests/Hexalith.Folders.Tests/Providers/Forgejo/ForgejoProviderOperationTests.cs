@@ -595,6 +595,39 @@ public sealed class ForgejoProviderOperationTests
         store.Records.ShouldNotContain(static record => record.Kind == ProviderOperationOutcomeKind.KnownTerminalFailure);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DestinationDenialReflectsWhetherNoDispatchWasRecorded(bool finalized)
+    {
+        OperationSourceResolver source = new();
+        RecordingForgejoOperationClient client = new()
+        {
+            CommitResult = ForgejoCommitResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited),
+            StageResult = ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited),
+        };
+        RecordingProviderOperationOutcomeStore commitStore = RecordingProviderOperationOutcomeStore.Acquired(finalizeResult: finalized);
+        RecordingProviderOperationOutcomeStore stageStore = RecordingProviderOperationOutcomeStore.Acquired(finalizeResult: finalized);
+
+        ProviderCommitResult commit = await Provider(source, client, commitStore).CommitAsync(
+            CommitRequest(source.CommitSource), TestContext.Current.CancellationToken);
+        ProviderFileMutationResult stage = await Provider(source, client, stageStore).StageFileChangesAsync(
+            FileMutationRequest(source.FileMutationSource), TestContext.Current.CancellationToken);
+
+        ProviderFailureCategory expectedCategory = finalized ? ProviderFailureCategory.ProviderValidationFailed : ProviderFailureCategory.ProviderUnavailable;
+        string expectedReason = finalized ? "endpoint_destination_prohibited" : "forgejo_outcome_recording_failed";
+        commit.FailureCategory.ShouldBe(expectedCategory);
+        commit.ReasonCode.ShouldBe(expectedReason);
+        commit.ReconciliationReference.ShouldBeNull();
+        stage.FailureCategory.ShouldBe(expectedCategory);
+        stage.ReasonCode.ShouldBe(expectedReason);
+        stage.ReconciliationReference.ShouldBeNull();
+        commitStore.FinalizeCalls.ShouldBe(1);
+        stageStore.FinalizeCalls.ShouldBe(1);
+        commitStore.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+        stageStore.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+    }
+
     [Fact]
     public async Task MalformedStagePreflightReturnsAndPersistsTheSameKnownNoDispatchFailure()
     {

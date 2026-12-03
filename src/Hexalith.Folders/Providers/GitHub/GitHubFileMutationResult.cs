@@ -6,6 +6,9 @@ internal sealed record GitHubFileMutationResult(
     TimeSpan? RetryAfter,
     string? TreeSha)
 {
+    /// <summary>For a local destination denial, whether an earlier object write already succeeded.</summary>
+    internal bool PriorObjectWriteConfirmed { get; init; }
+
     public static GitHubFileMutationResult Success(string treeSha)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(treeSha);

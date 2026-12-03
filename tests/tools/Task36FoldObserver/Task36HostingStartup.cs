@@ -18,6 +18,8 @@ public sealed class Task36HostingStartup : IHostingStartup
         ArgumentNullException.ThrowIfNull(builder);
         builder.ConfigureServices(services =>
         {
+            if (Environment.GetEnvironmentVariable("FOLDERS_TASK36_PROVIDER_FIXTURE_PORT") is { Length: > 0 } fixturePort)
+                Task36ProviderDestination.Configure(services, fixturePort);
             string? shutdownPath = Environment.GetEnvironmentVariable("FOLDERS_TASK36_SHUTDOWN_LOG");
             if (!string.IsNullOrWhiteSpace(shutdownPath)
                 && !string.Equals(Environment.GetEnvironmentVariable("FOLDERS_TASK36_LIFECYCLE_DIAGNOSTICS_DISABLED"),

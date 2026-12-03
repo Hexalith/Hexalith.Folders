@@ -536,7 +536,12 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         }
         catch (Exception exception)
         {
-            return MapFileMutationFailure(exception, mutationDispatched, cancellationToken.IsCancellationRequested);
+            return ProviderDestinationProhibitedException.IsDenial(exception)
+                ? GitHubFileMutationResult.Failure(GitHubApiFailureCondition.EndpointDestinationProhibited) with
+                {
+                    PriorObjectWriteConfirmed = mutationDispatched,
+                }
+                : MapFileMutationFailure(exception, mutationDispatched, cancellationToken.IsCancellationRequested);
         }
     }
 
@@ -562,7 +567,6 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
 
         bool mutationDispatched = false;
         bool refUpdateDispatched = false;
-        bool confirmingRefUpdate = false;
         string? createdCommitSha = null;
         if (!TryCreateOperationHttpClient(out HttpClient? operationHttpClient))
         {
@@ -700,7 +704,6 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 return GitHubCommitResult.Failure(condition, RetryAfter(updateResponse), createdCommitSha);
             }
 
-            confirmingRefUpdate = true;
             using HttpResponseMessage confirmationResponse = await SendAsync(
                 httpClient,
                 HttpMethod.Get,
@@ -720,7 +723,7 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         }
         catch (Exception exception)
         {
-            GitHubCommitResult mapped = confirmingRefUpdate && ProviderDestinationProhibitedException.IsDenial(exception)
+            GitHubCommitResult mapped = refUpdateDispatched && ProviderDestinationProhibitedException.IsDenial(exception)
                 ? GitHubCommitResult.Failure(GitHubApiFailureCondition.AmbiguousMutationResponse)
                 : MapCommitFailure(exception, mutationDispatched, refUpdateDispatched, cancellationToken.IsCancellationRequested);
             return mapped.IsSuccess || createdCommitSha is null
@@ -1014,8 +1017,23 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         callerCancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(markDispatched);
         using CancellationTokenSource timeout = new(MaximumMutationRequestElapsed);
-        markDispatched();
-        return await SendAsync(client, method, uri, body, timeout.Token).ConfigureAwait(false);
+        bool denied = false;
+        try
+        {
+            return await SendAsync(client, method, uri, body, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            denied = true;
+            throw;
+        }
+        finally
+        {
+            if (!denied)
+            {
+                markDispatched();
+            }
+        }
     }
 
     private static async Task<JsonDocument?> ReadJsonDocumentAsync(

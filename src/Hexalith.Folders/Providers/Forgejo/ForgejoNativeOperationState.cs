@@ -13,10 +13,13 @@ internal sealed class ForgejoNativeOperationState(
     long maximumDiskBytes)
 {
     private readonly Stopwatch _elapsed = Stopwatch.StartNew();
-    private int _failureCondition;
+    private Tuple<ForgejoApiFailureCondition, TimeSpan?>? _failure;
     private long _maximumObservedTransferBytes;
 
-    public ForgejoApiFailureCondition FailureCondition => (ForgejoApiFailureCondition)Volatile.Read(ref _failureCondition);
+    public ForgejoApiFailureCondition FailureCondition => Volatile.Read(ref _failure)?.Item1 ?? ForgejoApiFailureCondition.None;
+
+    /// <summary>Gets the bounded rate limit delay recorded with the first native failure.</summary>
+    internal TimeSpan? RetryAfter => Volatile.Read(ref _failure)?.Item2;
 
     /// <summary>Gets the absolute transfer ceiling for the managed Git stream.</summary>
     internal long MaximumTransferBytes => maximumTransferBytes;
@@ -72,12 +75,9 @@ internal sealed class ForgejoNativeOperationState(
     }
 
     /// <summary>Records the first metadata-only failure across native callbacks.</summary>
-    internal bool Fail(ForgejoApiFailureCondition condition)
+    internal bool Fail(ForgejoApiFailureCondition condition, TimeSpan? retryAfter = null)
     {
-        _ = Interlocked.CompareExchange(
-            ref _failureCondition,
-            (int)condition,
-            (int)ForgejoApiFailureCondition.None);
+        _ = Interlocked.CompareExchange(ref _failure, Tuple.Create(condition, retryAfter), null);
         return false;
     }
 }

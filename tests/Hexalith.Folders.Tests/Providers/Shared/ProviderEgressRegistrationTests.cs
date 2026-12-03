@@ -12,6 +12,7 @@ using Hexalith.Folders.Providers.Shared;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -26,6 +27,20 @@ public sealed class ProviderEgressRegistrationTests
     private const string CredentialSentinel = "synthetic-provider-sentinel";
     private static readonly IPAddress VettedSyntheticAddress = IPAddress.Parse("8.8.8.8");
     private static readonly IPAddress OtherSyntheticAddress = IPAddress.Parse("1.1.1.1");
+
+    [Fact]
+    public void RegisteredDestinationConfigurationReplacesTheDefaultPort()
+    {
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Folders:Providers:Destination:AllowedPorts:0"] = "8443" }).Build());
+        services.AddFoldersProviderReadiness();
+        using ServiceProvider provider = services.BuildServiceProvider();
+        ProviderDestinationPolicy policy = provider.GetRequiredService<ProviderDestinationPolicy>();
+
+        policy.TryCanonicalize(new Uri("https://forgejo.example.test:8443/"), out _).ShouldBeTrue();
+        policy.TryCanonicalize(new Uri("https://forgejo.example.test/"), out _).ShouldBeFalse();
+    }
 
     [Theory]
     [InlineData("github", false, false, false, false, false)]

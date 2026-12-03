@@ -1228,6 +1228,7 @@ tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceAcceptance
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceTests.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceTimer.cs
 tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj
+tests/Hexalith.Folders.AppHost.Tests/OperationalProviderFixture.cs
 tests/Hexalith.Folders.AppHost.Tests/WorkloadEnrollmentComponentTests.cs
 tests/Hexalith.Folders.Cli.Tests/CommandOptionsFreshnessTests.cs
 tests/Hexalith.Folders.Cli.Tests/CommandSurfaceE2ETests.cs
@@ -1764,6 +1765,7 @@ tests/tools/Task36FoldObserver/LifecycleRequestCorrelation.cs
 tests/tools/Task36FoldObserver/StartupHook.cs
 tests/tools/Task36FoldObserver/Task36FoldObserver.csproj
 tests/tools/Task36FoldObserver/Task36HostingStartup.cs
+tests/tools/Task36FoldObserver/Task36ProviderDestination.cs
 tests/tools/parity-oracle-generator/OperationSchemaReferences.cs
 tests/tools/parity-oracle-generator/Program.cs
 tests/tools/parity-oracle-generator/README.md

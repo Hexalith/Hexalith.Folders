@@ -20,9 +20,11 @@ internal sealed class McpCliGatewayQueryBindingReader(string scenario) : IProvid
             scenario == "tenant-mismatch" ? "other-tenant" : request.ManagedTenantId,
             request.ManagedTenantId,
             scenario == "reference-mismatch" ? "opaque_OtherProvider" : request.ProviderBindingRef,
-            "github",
+            scenario == "prohibited-endpoint" ? "forgejo" : "github",
             McpCliGatewayQueryFixture.Credential,
-            OrganizationProviderBindingPolicy.Empty,
+            scenario == "prohibited-endpoint"
+                ? new("fixture-policy", new Dictionary<string, string> { ["authorized_base_url"] = "https://127.0.0.1/" })
+                : OrganizationProviderBindingPolicy.Empty,
             OrganizationProviderBindingPolicy.Empty,
             request.CorrelationId,
             McpCliGatewayQueryFixture.TaskId,

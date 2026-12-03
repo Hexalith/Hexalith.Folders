@@ -255,7 +255,8 @@ internal sealed class ForgejoSmartHttpGitTransport(
                     ? stateFailure
                     : cancellationToken.IsCancellationRequested
                         ? ForgejoApiFailureCondition.ObservationCancelled
-                        : ForgejoApiFailureCondition.OperationTimedOut);
+                        : ForgejoApiFailureCondition.OperationTimedOut,
+                state?.RetryAfter);
         }
         catch (OperationCanceledException)
         {
@@ -277,7 +278,8 @@ internal sealed class ForgejoSmartHttpGitTransport(
             result = ForgejoFileMutationResult.Failure(
                 state?.FailureCondition is { } transportFailure and not ForgejoApiFailureCondition.None
                     ? transportFailure
-                    : ClassifyNativeFailure(exception, mutationDispatched: false));
+                    : ClassifyNativeFailure(exception, mutationDispatched: false),
+                state?.RetryAfter);
         }
         catch (DllNotFoundException)
         {
@@ -306,7 +308,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
         testHooks?.BeforeFetch?.Invoke(path, state);
         if (!state.Check(0))
         {
-            return ForgejoFileMutationResult.Failure(state.FailureCondition);
+            return ForgejoFileMutationResult.Failure(state.FailureCondition, state.RetryAfter);
         }
 
         using ForgejoPinnedGitSession session = new(
@@ -315,7 +317,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
         FetchExpectedHead(repository, request.Target, state, session.NativeUrl);
         if (state.FailureCondition != ForgejoApiFailureCondition.None)
         {
-            return ForgejoFileMutationResult.Failure(state.FailureCondition);
+            return ForgejoFileMutationResult.Failure(state.FailureCondition, state.RetryAfter);
         }
 
         if (!TryCreateTree(repository, request.Target, request.Changes, state, out Tree? tree, out ForgejoApiFailureCondition failure))
@@ -392,7 +394,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
             testHooks?.BeforeFetch?.Invoke(path, state);
             if (!state.Check(0))
             {
-                return ForgejoCommitResult.Failure(state.FailureCondition);
+                return ForgejoCommitResult.Failure(state.FailureCondition, state.RetryAfter);
             }
 
             using ForgejoPinnedGitSession session = new(
@@ -401,7 +403,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
             FetchExpectedHead(repository, request.Target, state, session.NativeUrl);
             if (state.FailureCondition != ForgejoApiFailureCondition.None)
             {
-                return ForgejoCommitResult.Failure(state.FailureCondition);
+                return ForgejoCommitResult.Failure(state.FailureCondition, state.RetryAfter);
             }
 
             if (!TryCreateTree(repository, request.Target, request.Changes, state, out Tree? tree, out ForgejoApiFailureCondition failure))
@@ -435,7 +437,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
             dispatchState.RecordCreatedCommit(commit.Id.Sha);
             if (!state.Check(0))
             {
-                return ForgejoCommitResult.Failure(state.FailureCondition);
+                return ForgejoCommitResult.Failure(state.FailureCondition, state.RetryAfter);
             }
 
             if (!request.RecordCreatedCommitAsync(commit.Id.Sha).AsTask().GetAwaiter().GetResult())
@@ -541,6 +543,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
                                 : cancellationToken.IsCancellationRequested
                                     ? ForgejoApiFailureCondition.ObservationCancelled
                                     : ForgejoApiFailureCondition.OperationTimedOut,
+                retryAfter: dispatchState.MutationDispatched ? null : state.RetryAfter,
                 observedCommitSha: createdCommitSha,
                 mutationDispatched: dispatchState.MutationDispatched);
         }
@@ -559,6 +562,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
                         : ClassifyNativeFailure(exception, dispatchState.MutationDispatched);
             return ForgejoCommitResult.Failure(
                 condition,
+                retryAfter: dispatchState.MutationDispatched ? null : state.RetryAfter,
                 observedCommitSha: createdCommitSha,
                 mutationDispatched: dispatchState.MutationDispatched);
         }
@@ -720,7 +724,8 @@ internal sealed class ForgejoSmartHttpGitTransport(
         }
     }
 
-    private static TimeSpan? RetryAfter(HttpResponseMessage response)
+    /// <summary>Reads and bounds a rate limit delay for pre-dispatch provider responses.</summary>
+    internal static TimeSpan? RetryAfter(HttpResponseMessage response)
     {
         TimeSpan? delay = response.Headers.RetryAfter?.Delta;
         if (delay is null && response.Headers.RetryAfter?.Date is { } date)

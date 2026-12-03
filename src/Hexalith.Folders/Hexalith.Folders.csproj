@@ -10,6 +10,7 @@
     <InternalsVisibleTo Include="Hexalith.Folders.Tests" />
     <InternalsVisibleTo Include="Hexalith.Folders.Server" />
     <InternalsVisibleTo Include="Hexalith.Folders.Workers" />
+    <InternalsVisibleTo Include="Task36FoldObserver" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Hexalith.Folders.Contracts\Hexalith.Folders.Contracts.csproj" />

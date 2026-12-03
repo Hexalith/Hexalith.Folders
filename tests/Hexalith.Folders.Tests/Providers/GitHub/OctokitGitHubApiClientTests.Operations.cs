@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.GitHub;
+using Hexalith.Folders.Providers.Shared;
 using Shouldly;
 using Xunit;
 
@@ -1371,6 +1372,59 @@ public sealed partial class OctokitGitHubApiClientTests
 
         result.FailureCondition.ShouldBe(GitHubApiFailureCondition.ContentPolicyViolation);
         handler.Requests.Count.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StageDestinationDenialPreservesEarlierWriteKnowledge(bool blobWritten)
+    {
+        int calls = 0;
+        RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls switch
+        {
+            1 => JsonResponse(HttpStatusCode.OK, ReferenceJson(HeadSha)),
+            2 => JsonResponse(HttpStatusCode.OK, CommitJson(HeadSha, BaseTreeSha)),
+            3 => JsonResponse(HttpStatusCode.OK, BaseTreeJson()),
+            4 when blobWritten => JsonResponse(HttpStatusCode.Created, BlobJson(BlobSha)),
+            _ => throw new ProviderDestinationProhibitedException(),
+        }));
+        IGitHubApiClient client = await CreateClientAsync(handler);
+
+        GitHubFileMutationResult result = await client.StageFileChangesAsync(
+            FileMutationTransportRequest(), TestContext.Current.CancellationToken);
+
+        result.FailureCondition.ShouldBe(GitHubApiFailureCondition.EndpointDestinationProhibited);
+        result.PriorObjectWriteConfirmed.ShouldBe(blobWritten);
+        handler.Requests.Select(static request => request.Method.Method)
+            .ShouldBe(blobWritten ? ["GET", "GET", "GET", "POST", "POST"] : ["GET", "GET", "GET", "POST"]);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public async Task CommitDestinationDenialPreservesCommitIdentityAndWhetherPatchWasSent(int deniedCall)
+    {
+        int calls = 0;
+        RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls switch
+        {
+            _ when calls == deniedCall => throw new ProviderDestinationProhibitedException(),
+            1 => JsonResponse(HttpStatusCode.OK, ReferenceJson(HeadSha)),
+            2 => JsonResponse(HttpStatusCode.Created, BlobJson(CommitSha)),
+            3 => JsonResponse(HttpStatusCode.OK, CommitJson(CommitSha, TreeSha)),
+            4 => JsonResponse(HttpStatusCode.OK, ReferenceJson(CommitSha)),
+            _ => throw new InvalidOperationException(),
+        }));
+        IGitHubApiClient client = await CreateClientAsync(handler);
+
+        GitHubCommitResult result = await client.CommitAsync(CommitTransportRequest(), TestContext.Current.CancellationToken);
+
+        result.FailureCondition.ShouldBe(deniedCall == 5
+            ? GitHubApiFailureCondition.AmbiguousMutationResponse
+            : GitHubApiFailureCondition.EndpointDestinationProhibited);
+        result.CreatedCommitSha.ShouldBe(deniedCall == 2 ? null : CommitSha);
+        string[] methods = ["GET", "POST", "GET", "PATCH", "GET"];
+        handler.Requests.Select(static request => request.Method.Method).ShouldBe(methods.Take(deniedCall));
     }
 
     [Fact]

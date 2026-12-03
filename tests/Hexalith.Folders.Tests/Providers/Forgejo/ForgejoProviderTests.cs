@@ -980,9 +980,14 @@ public sealed class ForgejoProviderTests
         first.SafeTargetFingerprint.ShouldNotBe(second.SafeTargetFingerprint);
     }
 
-    [Fact]
-    public async Task KnownRateLimitReplayReturnsExactSafeTerminalEvidenceWithZeroDownstreamCalls()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task KnownDenialOrRateLimitReplayReturnsExactSafeTerminalEvidenceWithZeroDownstreamCalls(bool rateLimited)
     {
+        ProviderFailureCategory category = rateLimited ? ProviderFailureCategory.ProviderRateLimited : ProviderFailureCategory.ProviderValidationFailed;
+        string reason = rateLimited ? "forgejo_rate_limited" : "endpoint_destination_prohibited";
+        TimeSpan? retryAfter = rateLimited ? TimeSpan.FromSeconds(30) : null;
         const string priorFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
         SuccessfulForgejoTargetResolver targetResolver = new();
         RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
@@ -997,11 +1002,11 @@ public sealed class ForgejoProviderTests
                 PriorSafeOutcomeFingerprint: priorFingerprint,
                 PriorOperationReference: "operation-prior-a",
                 PriorOutcomeDisposition: ProviderPriorOutcomeDisposition.KnownFailure,
-                PriorFailureCategory: ProviderFailureCategory.ProviderRateLimited,
-                PriorReasonCode: "forgejo_rate_limited",
-                PriorRemediationCode: "provider_rate_limited_remediation",
-                PriorRetryable: true,
-                PriorRetryAfter: TimeSpan.FromSeconds(30)),
+                PriorFailureCategory: category,
+                PriorReasonCode: reason,
+                PriorRemediationCode: rateLimited ? "provider_rate_limited_remediation" : "provider_validation_failed_remediation",
+                PriorRetryable: rateLimited,
+                PriorRetryAfter: retryAfter),
         };
 
         ProviderRepositoryCreationResult result = await provider.CreateRepositoryAsync(
@@ -1009,10 +1014,20 @@ public sealed class ForgejoProviderTests
             TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
-        result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderRateLimited);
-        result.ReasonCode.ShouldBe("forgejo_rate_limited");
-        result.RetryAfter.ShouldBe(TimeSpan.FromSeconds(30));
+        result.FailureCategory.ShouldBe(category);
+        result.ReasonCode.ShouldBe(reason);
+        result.RetryAfter.ShouldBe(retryAfter);
         result.PriorSafeOutcomeFingerprint.ShouldBe(priorFingerprint);
+        ProviderRepositoryBindingResult bindingResult = await provider.ValidateRepositoryBindingAsync(
+            BindingRequest() with { IdempotencyAdmission = request.IdempotencyAdmission },
+            TestContext.Current.CancellationToken);
+        bindingResult.IsSuccess.ShouldBeFalse();
+        bindingResult.FailureCategory.ShouldBe(category);
+        bindingResult.ReasonCode.ShouldBe(reason);
+        bindingResult.RetryAfter.ShouldBe(retryAfter);
+        bindingResult.PriorSafeOutcomeFingerprint.ShouldBe(priorFingerprint);
+        targetResolver.BindingCalls.ShouldBe(0);
+        apiClient.RepositoryBindingCalls.ShouldBe(0);
         targetResolver.CreationCalls.ShouldBe(0);
         credentialResolver.Calls.ShouldBe(0);
         apiClientFactory.Calls.ShouldBe(0);

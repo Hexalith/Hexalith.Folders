@@ -221,7 +221,7 @@ public sealed partial class ForgejoProvider
             (ProviderFailureCategory Category, string ReasonCode) mapped =
                 ForgejoFailureMapper.ToProviderNoDispatchFailure(result.FailureCondition);
             bool finalized = await FinalizeNoDispatchAsync(operationReference, generation, mapped.Category, mapped.ReasonCode, result.RetryAfter).ConfigureAwait(false);
-            return finalized || result.FailureCondition == ForgejoApiFailureCondition.EndpointDestinationProhibited
+            return finalized
                 ? FileMutationFailure(request, mapped.Category, mapped.ReasonCode, result.RetryAfter, operationReference)
                 : FileMutationFailure(request, ProviderFailureCategory.ProviderUnavailable, "forgejo_outcome_recording_failed", operationReference: operationReference);
         }
@@ -379,9 +379,11 @@ public sealed partial class ForgejoProvider
                     mapped.Category,
                     mapped.ReasonCode,
                     result.RetryAfter).ConfigureAwait(false);
-                return finalized || result.FailureCondition == ForgejoApiFailureCondition.EndpointDestinationProhibited
+                return finalized
                     ? CommitFailure(request, mapped.Category, mapped.ReasonCode, result.RetryAfter, operationReference)
-                    : CommitUnknown(request, safeTargetFingerprint, operationReference, "forgejo_outcome_recording_failed");
+                    : result.FailureCondition == ForgejoApiFailureCondition.EndpointDestinationProhibited
+                        ? CommitFailure(request, ProviderFailureCategory.ProviderUnavailable, "forgejo_outcome_recording_failed", operationReference: operationReference)
+                        : CommitUnknown(request, safeTargetFingerprint, operationReference, "forgejo_outcome_recording_failed");
             }
 
             if (mapped.Category == ProviderFailureCategory.UnknownProviderOutcome)

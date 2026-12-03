@@ -24,6 +24,7 @@ using Hexalith.Folders.Queries.ProviderReadiness;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Hexalith.Folders;
@@ -283,7 +284,14 @@ public static class FoldersServiceCollectionExtensions
         services.TryAddSingleton<InMemoryProviderReadinessEvidenceStore>();
         services.TryAddSingleton<IProviderReadinessEvidenceStore>(static sp => sp.GetRequiredService<InMemoryProviderReadinessEvidenceStore>());
         services.TryAddSingleton<IProviderSupportEvidenceReadModel>(static sp => sp.GetRequiredService<InMemoryProviderReadinessEvidenceStore>());
-        services.TryAddSingleton<ProviderReadinessValidationService>();
+        services.TryAddSingleton(static sp => new ProviderReadinessValidationService(
+            sp.GetRequiredService<TenantAccessAuthorizer>(),
+            sp.GetRequiredService<IProviderReadinessBindingReader>(),
+            sp.GetRequiredService<ProviderCapabilityDiscoveryService>(),
+            sp.GetRequiredService<IProviderReadinessEvidenceStore>(),
+            sp.GetRequiredService<IUtcClock>(),
+            sp.GetService<ILogger<ProviderReadinessValidationService>>(),
+            sp.GetRequiredService<ProviderDestinationPolicy>()));
         services.TryAddSingleton<ProviderSupportEvidenceQueryHandler>();
         services.TryAddSingleton<GetProviderBindingQueryHandler>();
 
