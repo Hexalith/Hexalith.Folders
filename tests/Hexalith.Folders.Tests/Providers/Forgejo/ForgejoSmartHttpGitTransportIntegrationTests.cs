@@ -104,7 +104,7 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
                 new(2, ProviderFileChangeKind.Remove, "docs/remove.txt", ReadOnlyMemory<byte>.Empty, ProviderFileContentType.RegularFile, removedSource.Id.Sha),
             ];
             using HttpClient operationHttpClient = CreateHttpClient(baseUri, token, certificateSha256);
-            ForgejoHttpApiClient client = new(operationHttpClient, baseUri, certificateCheck);
+            ForgejoHttpApiClient client = new(operationHttpClient, baseUri);
             await using ConfiguredAsyncDisposable configuredClient = client.ConfigureAwait(true);
 
             ForgejoFileMutationResult stage = await client.StageFileChangesAsync(
@@ -273,7 +273,7 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
             CleanupAttempted = () => Interlocked.Increment(ref cleanupAttempts),
         };
         using HttpClient operationHttpClient = CreateHttpClient(baseUri, token, certificateSha256);
-        ForgejoHttpApiClient client = new(operationHttpClient, baseUri, certificateCheck, transportTestHooks: hooks);
+        ForgejoHttpApiClient client = new(operationHttpClient, baseUri, transportTestHooks: hooks);
         await using ConfiguredAsyncDisposable configuredClient = client.ConfigureAwait(false);
 
         ForgejoFileMutationResult result = await client.StageFileChangesAsync(
@@ -381,7 +381,7 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
             ForgejoFileMutationResult stage;
             using (HttpClient stageHttpClient = CreateHttpClient(baseUri, token, certificateSha256))
             {
-                ForgejoHttpApiClient stageClient = new(stageHttpClient, baseUri, certificateCheck);
+                ForgejoHttpApiClient stageClient = new(stageHttpClient, baseUri);
                 await using ConfiguredAsyncDisposable configuredStageClient = stageClient.ConfigureAwait(false);
                 stage = await stageClient.StageFileChangesAsync(
                     new ForgejoFileMutationRequest(target, changes, version, static _ => ValueTask.FromResult(ForgejoReservationValidationStatus.Valid)),
@@ -403,7 +403,6 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
             ForgejoHttpApiClient commitClient = new(
                 commitHttpClient,
                 baseUri,
-                certificateCheck,
                 transportTestHooks: hooks);
             await using ConfiguredAsyncDisposable configuredCommitClient = commitClient.ConfigureAwait(false);
             ForgejoCommitResult commit = await commitClient.CommitAsync(
@@ -474,7 +473,7 @@ public sealed class ForgejoSmartHttpGitTransportIntegrationTests
                 }
             };
             using HttpClient operationHttpClient = CreateHttpClient(baseUri, token, certificateSha256);
-            ForgejoHttpApiClient client = new(operationHttpClient, baseUri, certificateCheck, race);
+            ForgejoHttpApiClient client = new(operationHttpClient, baseUri, race);
             await using ConfiguredAsyncDisposable configuredClient = client.ConfigureAwait(false);
             ProviderGitOperationResolvedTarget target = new(
                 "smoke-admin",

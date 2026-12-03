@@ -1,3 +1,4 @@
+using Hexalith.Folders.Providers.Shared;
 using Microsoft.Extensions.Options;
 
 using Octokit;
@@ -5,28 +6,27 @@ using Octokit.Internal;
 
 namespace Hexalith.Folders.Providers.GitHub;
 
-internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory
+internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory, IDisposable
 {
-    private static readonly SocketsHttpHandler SharedHandler = new()
-    {
-        PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-    };
+    internal static readonly Uri ApiOrigin = new("https://api.github.com/");
+    private readonly HttpMessageHandler? _sharedHandler;
     private readonly Func<HttpMessageHandler> _octokitHandlerFactory;
     private readonly Func<HttpMessageHandler> _operationHandlerFactory;
     private readonly TimeSpan _requestTimeout;
 
     internal OctokitGitHubApiClientFactory()
-        : this(Options.Create(new GitHubTransportOptions()))
+        : this(Options.Create(new GitHubTransportOptions()), ProviderDestinationPolicy.Default)
     {
     }
 
-    public OctokitGitHubApiClientFactory(IOptions<GitHubTransportOptions> options)
-        : this(
-            static () => new PooledGitHubHttpMessageHandler(SharedHandler),
-            static () => new PooledGitHubHttpMessageHandler(SharedHandler),
-            (options ?? throw new ArgumentNullException(nameof(options))).Value.RequestTimeout)
+    public OctokitGitHubApiClientFactory(IOptions<GitHubTransportOptions> options, ProviderDestinationPolicy policy)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(policy);
+        _sharedHandler = policy.CreateHandler(ApiOrigin);
+        _octokitHandlerFactory = () => new PooledGitHubHttpMessageHandler(_sharedHandler!);
+        _operationHandlerFactory = _octokitHandlerFactory;
+        _requestTimeout = options.Value.RequestTimeout;
     }
 
     internal OctokitGitHubApiClientFactory(
@@ -64,4 +64,6 @@ internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory
             request.ProductHeader,
             request.ApiVersion));
     }
+
+    public void Dispose() => _sharedHandler?.Dispose();
 }

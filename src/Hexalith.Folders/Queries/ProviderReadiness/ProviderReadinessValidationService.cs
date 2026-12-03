@@ -9,8 +9,10 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Observability;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.Shared;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Hexalith.Folders.Queries.ProviderReadiness;
 
@@ -20,7 +22,8 @@ public sealed partial class ProviderReadinessValidationService(
     ProviderCapabilityDiscoveryService discoveryService,
     IProviderReadinessEvidenceStore evidenceStore,
     IUtcClock clock,
-    ILogger<ProviderReadinessValidationService>? logger = null)
+    ILogger<ProviderReadinessValidationService>? logger = null,
+    IOptions<FoldersProviderDestinationOptions>? destinationOptions = null)
 {
     public const string ReadActionToken = "provider_readiness_read";
 
@@ -45,6 +48,10 @@ public sealed partial class ProviderReadinessValidationService(
     private readonly ProviderCapabilityDiscoveryService _discoveryService = discoveryService ?? throw new ArgumentNullException(nameof(discoveryService));
     private readonly IProviderReadinessEvidenceStore _evidenceStore = evidenceStore ?? throw new ArgumentNullException(nameof(evidenceStore));
     private readonly IUtcClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+
+    private readonly ProviderDestinationPolicy _destinationPolicy = destinationOptions is null
+        ? ProviderDestinationPolicy.Default
+        : new ProviderDestinationPolicy(destinationOptions.Value);
 
     [LoggerMessage(EventId = 1204, Level = LogLevel.Warning,
         Message = "Provider binding private profile no longer matches retained authority.")]
@@ -234,6 +241,27 @@ public sealed partial class ProviderReadinessValidationService(
                 Freshness(correlationId, tenantAccess.ProjectionWatermark, stale: false));
             await StoreAsync(undefinedCapability, managedTenantId, binding.OrganizationId, null, null, cancellationToken).ConfigureAwait(false);
             return undefinedCapability;
+        }
+
+        if (!_destinationPolicy.IsProfileAllowed(binding.ProviderKind, binding.NamingPolicy.Metadata, binding.BranchPolicy.Metadata))
+        {
+            ProviderReadinessValidationResult prohibited = Result(
+                ProviderReadinessResultCode.Allowed,
+                Failed,
+                ProviderFailureCategory.ProviderValidationFailed,
+                ProviderDestinationProhibitedException.ReasonCode,
+                retryable: false,
+                retryAfter: null,
+                remediationCategory: "fix_provider_configuration",
+                correlationId,
+                providerReference: null,
+                providerBindingRef,
+                capabilityProfileRef: null,
+                evidence: null,
+                Freshness(correlationId, tenantAccess.ProjectionWatermark, stale: false));
+            await StoreAsync(prohibited, managedTenantId, binding.OrganizationId, binding.ProviderKind, binding.ProviderKind,
+                cancellationToken).ConfigureAwait(false);
+            return prohibited;
         }
 
         ProviderCapabilityDiscoveryRequest discoveryRequest = BuildDiscoveryRequest(

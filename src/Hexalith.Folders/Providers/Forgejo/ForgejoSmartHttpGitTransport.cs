@@ -6,7 +6,7 @@ using System.Security.Principal;
 using System.Text;
 using Hexalith.Folders.Providers.Abstractions;
 using LibGit2Sharp;
-using LibGit2Sharp.Handlers;
+using Hexalith.Folders.Providers.Shared;
 
 namespace Hexalith.Folders.Providers.Forgejo;
 
@@ -17,7 +17,6 @@ internal sealed class ForgejoSmartHttpGitTransport(
     HttpClient httpClient,
     Uri authorizedBaseUri,
     ForgejoAuthorizationHeader authorizationHeader,
-    CertificateCheckHandler? certificateCheck = null,
     Action? beforeReceivePackDispatch = null,
     ForgejoSmartHttpGitTransportTestHooks? testHooks = null)
 {
@@ -274,7 +273,10 @@ internal sealed class ForgejoSmartHttpGitTransport(
         }
         catch (LibGit2SharpException exception)
         {
-            result = ForgejoFileMutationResult.Failure(ClassifyNativeFailure(exception, mutationDispatched: false));
+            result = ForgejoFileMutationResult.Failure(
+                state?.FailureCondition is { } transportFailure and not ForgejoApiFailureCondition.None
+                    ? transportFailure
+                    : ClassifyNativeFailure(exception, mutationDispatched: false));
         }
         catch (DllNotFoundException)
         {
@@ -306,7 +308,10 @@ internal sealed class ForgejoSmartHttpGitTransport(
             return ForgejoFileMutationResult.Failure(state.FailureCondition);
         }
 
-        FetchExpectedHead(repository, request.Target, state);
+        using ForgejoPinnedGitSession session = new(
+            httpClient, RemoteUrl(request.Target), authorizationHeader, request.Target, state,
+            state.CancellationToken, EffectiveNativeOperationDeadline());
+        FetchExpectedHead(repository, request.Target, state, session.NativeUrl);
         if (state.FailureCondition != ForgejoApiFailureCondition.None)
         {
             return ForgejoFileMutationResult.Failure(state.FailureCondition);
@@ -388,7 +393,10 @@ internal sealed class ForgejoSmartHttpGitTransport(
                 return ForgejoCommitResult.Failure(state.FailureCondition);
             }
 
-            FetchExpectedHead(repository, request.Target, state);
+            using ForgejoPinnedGitSession session = new(
+                httpClient, RemoteUrl(request.Target), authorizationHeader, request.Target, state,
+                cancellationToken, EffectiveNativeOperationDeadline(), MarkReceivePackDispatch);
+            FetchExpectedHead(repository, request.Target, state, session.NativeUrl);
             if (state.FailureCondition != ForgejoApiFailureCondition.None)
             {
                 return ForgejoCommitResult.Failure(state.FailureCondition);
@@ -437,8 +445,6 @@ internal sealed class ForgejoSmartHttpGitTransport(
 
             PushOptions options = new()
             {
-                CertificateCheck = certificateCheck,
-                CustomHeaders = [AuthorizationValue()],
                 OnNegotiationCompletedBeforePush = updates =>
                 {
                     PushUpdate[] materialized = updates.ToArray();
@@ -461,13 +467,6 @@ internal sealed class ForgejoSmartHttpGitTransport(
                         return false;
                     }
 
-                    if (!dispatchState.TryClaimMutationDispatch())
-                    {
-                        return false;
-                    }
-
-                    beforeReceivePackDispatch?.Invoke();
-                    testHooks?.ReceivePackDispatched?.Invoke();
                     return true;
                 },
                 OnPackBuilderProgress = (_, _, _) => state.Check(0),
@@ -546,6 +545,8 @@ internal sealed class ForgejoSmartHttpGitTransport(
         {
             ForgejoApiFailureCondition condition = dispatchState.MutationDispatched
                 ? ForgejoApiFailureCondition.AmbiguousMutationResponse
+                : state.FailureCondition != ForgejoApiFailureCondition.None
+                ? state.FailureCondition
                 : negotiationStale
                 ? ForgejoApiFailureCondition.RefHeadConflict
                 : policyRejected
@@ -566,6 +567,17 @@ internal sealed class ForgejoSmartHttpGitTransport(
                     : ForgejoApiFailureCondition.ServerUnavailable,
                 observedCommitSha: createdCommitSha,
                 mutationDispatched: dispatchState.MutationDispatched);
+        }
+
+        void MarkReceivePackDispatch()
+        {
+            if (!state.Check(0) || !dispatchState.TryClaimMutationDispatch())
+            {
+                throw new OperationCanceledException();
+            }
+
+            beforeReceivePackDispatch?.Invoke();
+            testHooks?.ReceivePackDispatched?.Invoke();
         }
     }
 
@@ -685,6 +697,10 @@ internal sealed class ForgejoSmartHttpGitTransport(
                     ? ForgejoApiFailureCondition.ObservationCancelled
                     : ForgejoApiFailureCondition.CancellationBeforeDispatch
                 : ForgejoApiFailureCondition.OperationTimedOut, null);
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return (ForgejoApiFailureCondition.EndpointDestinationProhibited, null);
         }
         catch (HttpRequestException)
         {
@@ -935,12 +951,11 @@ internal sealed class ForgejoSmartHttpGitTransport(
     private void FetchExpectedHead(
         Repository repository,
         ProviderGitOperationResolvedTarget target,
-        ForgejoNativeOperationState state)
+        ForgejoNativeOperationState state,
+        string nativeUrl)
     {
         FetchOptions options = new()
         {
-            CertificateCheck = certificateCheck,
-            CustomHeaders = [AuthorizationValue()],
             Depth = 1,
             Prune = false,
             TagFetchMode = TagFetchMode.None,
@@ -948,7 +963,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
             OnTransferProgress = progress => state.Check(progress.ReceivedBytes),
             OnUpdateTips = (_, _, _) => state.Check(0),
         };
-        Remote remote = repository.Network.Remotes.Add("origin", RemoteUrl(target).AbsoluteUri);
+        Remote remote = repository.Network.Remotes.Add("origin", nativeUrl);
         repository.Network.Fetch(
             remote.Name,
             [$"{target.FullRef}:refs/hexalith/expected"],
@@ -1111,7 +1126,8 @@ internal sealed class ForgejoSmartHttpGitTransport(
             || message.Contains("policy", StringComparison.OrdinalIgnoreCase)
             || message.Contains("hook declined", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<byte[]> ReadBoundedAsync(HttpContent content, CancellationToken cancellationToken)
+    /// <summary>Reads an advertisement within the smart-HTTP protocol budget.</summary>
+    internal static async Task<byte[]> ReadBoundedAsync(HttpContent content, CancellationToken cancellationToken)
     {
         using Stream stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using MemoryStream buffer = new();
@@ -1132,8 +1148,6 @@ internal sealed class ForgejoSmartHttpGitTransport(
             buffer.Write(chunk, 0, read);
         }
     }
-
-    private string AuthorizationValue() => $"Authorization: {authorizationHeader.Scheme} {authorizationHeader.Parameter}";
 
     /// <summary>
     /// Determines whether a resolved repository locator is one literal URI path segment.

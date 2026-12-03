@@ -1,4 +1,5 @@
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.Shared;
 
 namespace Hexalith.Folders.Providers.Forgejo;
 
@@ -55,6 +56,7 @@ internal static class ForgejoFailureMapper
         ForgejoApiFailureCondition condition)
         => condition switch
         {
+            ForgejoApiFailureCondition.EndpointDestinationProhibited => (ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode),
             ForgejoApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "forgejo_validation_failed"),
             ForgejoApiFailureCondition.CancellationBeforeDispatch => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_operation_cancelled_before_dispatch"),
             ForgejoApiFailureCondition.ReservationInvalidated => (ProviderFailureCategory.ProviderConflict, "forgejo_operation_reservation_invalidated"),
@@ -167,6 +169,7 @@ internal static class ForgejoFailureMapper
 
         (ProviderFailureCategory Category, string ReasonCode) mapped = readiness.FailureCondition switch
         {
+            ForgejoApiFailureCondition.EndpointDestinationProhibited => (ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode),
             ForgejoApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "forgejo_validation_failed"),
             ForgejoApiFailureCondition.CancellationBeforeDispatch => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_cancellation_before_dispatch"),
             ForgejoApiFailureCondition.ObservationCancelled => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_observation_cancelled"),
@@ -229,6 +232,7 @@ internal static class ForgejoFailureMapper
 
         (ProviderFailureCategory Category, string ReasonCode) mapped = result.FailureCondition switch
         {
+            ForgejoApiFailureCondition.EndpointDestinationProhibited => (ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode),
             ForgejoApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "forgejo_validation_failed"),
             ForgejoApiFailureCondition.CancellationBeforeDispatch => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_cancellation_before_dispatch"),
             ForgejoApiFailureCondition.ObservationCancelled => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_observation_cancelled"),
@@ -293,6 +297,7 @@ internal static class ForgejoFailureMapper
 
         (ProviderFailureCategory Category, string ReasonCode) mapped = result.FailureCondition switch
         {
+            ForgejoApiFailureCondition.EndpointDestinationProhibited => (ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode),
             ForgejoApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "forgejo_validation_failed"),
             ForgejoApiFailureCondition.CancellationBeforeDispatch => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_cancellation_before_dispatch"),
             ForgejoApiFailureCondition.ObservationCancelled => (ProviderFailureCategory.ProviderFailureKnown, "forgejo_observation_cancelled"),

@@ -2,6 +2,7 @@ using System.Diagnostics;
 
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Observability;
+using Hexalith.Folders.Providers.Shared;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -101,10 +102,14 @@ public sealed class FolderAuditEndpointFilter(
 
         string? endpointName = httpContext.GetEndpoint()?.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName;
         bool isIdempotentReplay = IsIdempotentReplay(result);
+        bool destinationDenied = endpointName == "ValidateProviderReadiness"
+            && result is ProblemHttpResult problem
+            && problem.ProblemDetails.Extensions.TryGetValue("code", out object? code)
+            && code is ProviderDestinationProhibitedException.ReasonCode;
         FolderAuditObservation observation = new FolderAuditObservationBuilder
         {
             OperationKind = OperationKind(httpContext, endpointName),
-            Result = Result(statusCode, exception, isIdempotentReplay),
+            Result = destinationDenied ? FolderAuditResult.Denied : Result(statusCode, exception, isIdempotentReplay),
             TenantId = _tenantContext.AuthoritativeTenantId,
             ActorReference = _tenantContext.PrincipalId,
             TaskId = Header(httpContext, "X-Hexalith-Task-Id"),
@@ -116,7 +121,7 @@ public sealed class FolderAuditEndpointFilter(
             Timestamp = DateTimeOffset.UtcNow,
             Duration = duration,
             RedactionState = exception is null ? FolderAuditRedactionState.MetadataOnly : FolderAuditRedactionState.Redacted,
-            SanitizedCategory = Category(statusCode, exception, isIdempotentReplay),
+            SanitizedCategory = destinationDenied ? ProviderDestinationProhibitedException.ReasonCode : Category(statusCode, exception, isIdempotentReplay),
             IsRetry = Header(httpContext, "X-Hexalith-Retry") is not null,
             IsIdempotentReplay = isIdempotentReplay,
             IsDuplicate = statusCode == StatusCodes.Status409Conflict && !isIdempotentReplay,

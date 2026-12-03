@@ -337,9 +337,9 @@ public sealed class ForgejoProviderTests
 
     [Theory]
     [InlineData("missing", null, "missing_forgejo_authorized_base_url")]
-    [InlineData("userinfo", "https://user:password@forgejo.example.test", "forgejo_base_url_userinfo_rejected")]
+    [InlineData("userinfo", "https://user:password@forgejo.example.test", "endpoint_destination_prohibited")]
     [InlineData("token-query", "https://forgejo.example.test?access_token=abc", "forgejo_base_url_token_query_rejected")]
-    [InlineData("http", "http://forgejo.example.test", "forgejo_base_url_invalid")]
+    [InlineData("http", "http://forgejo.example.test", "endpoint_destination_prohibited")]
     public async Task InvalidAuthorizedBaseUrlsFailBeforeCredentialOrHttpConstruction(
         string _,
         string? authorizedBaseUrl,

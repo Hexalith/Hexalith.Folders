@@ -1,10 +1,10 @@
+using Hexalith.Folders.Providers.Shared;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
-using LibGit2Sharp.Handlers;
 
 namespace Hexalith.Folders.Providers.Forgejo;
 
@@ -16,20 +16,17 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
     private readonly ForgejoAuthorizationHeader? _authorizationHeader;
     private readonly Uri _authorizedBaseUri;
     private readonly Action? _beforeReceivePackDispatch;
-    private readonly CertificateCheckHandler? _certificateCheck;
     private readonly ForgejoSmartHttpGitTransportTestHooks? _transportTestHooks;
     private readonly ForgejoNativeOperationGate _nativeOperationGate;
 
     public ForgejoHttpApiClient(
         HttpClient client,
         Uri authorizedBaseUri,
-        CertificateCheckHandler? certificateCheck = null,
         Action? beforeReceivePackDispatch = null,
         ForgejoSmartHttpGitTransportTestHooks? transportTestHooks = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _authorizedBaseUri = authorizedBaseUri ?? throw new ArgumentNullException(nameof(authorizedBaseUri));
-        _certificateCheck = certificateCheck;
         _beforeReceivePackDispatch = beforeReceivePackDispatch;
         _transportTestHooks = transportTestHooks;
         _nativeOperationGate = new ForgejoNativeOperationGate(_client.Dispose);
@@ -77,6 +74,10 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return ForgejoReadinessResult.Failure(ForgejoApiFailureCondition.ServerUnavailable);
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return ForgejoReadinessResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited);
         }
         catch (HttpRequestException)
         {
@@ -265,6 +266,10 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         {
             return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.TimeoutDuringMutation);
         }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited);
+        }
         catch (HttpRequestException)
         {
             return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.UnexpectedTransportFailure);
@@ -392,6 +397,10 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         {
             return ForgejoRepositoryBindingResult.Failure(ForgejoApiFailureCondition.ServerUnavailable);
         }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return ForgejoRepositoryBindingResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited);
+        }
         catch (HttpRequestException)
         {
             return ForgejoRepositoryBindingResult.Failure(ForgejoApiFailureCondition.ServerUnavailable);
@@ -458,6 +467,10 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                 ForgejoApiFailureCondition.ServerUnavailable,
                 suppressMutationRetry: true);
         }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited);
+        }
         catch (HttpRequestException)
         {
             return ForgejoRepositoryCreationResult.Failure(
@@ -491,6 +504,10 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return ForgejoApiFailureCondition.ServerUnavailable;
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return ForgejoApiFailureCondition.EndpointDestinationProhibited;
         }
         catch (HttpRequestException)
         {
@@ -541,6 +558,10 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         catch (OperationCanceledException)
         {
             return ForgejoApiFailureCondition.ServerUnavailable;
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return ForgejoApiFailureCondition.EndpointDestinationProhibited;
         }
         catch (HttpRequestException)
         {

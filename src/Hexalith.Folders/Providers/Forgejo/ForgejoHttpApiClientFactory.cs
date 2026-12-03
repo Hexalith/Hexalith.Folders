@@ -1,17 +1,12 @@
 using System.Net.Http.Headers;
+using Hexalith.Folders.Providers.Shared;
 
 namespace Hexalith.Folders.Providers.Forgejo;
 
 internal sealed class ForgejoHttpApiClientFactory : IForgejoApiClientFactory
 {
     internal const string HttpClientName = "Hexalith.Folders.Forgejo";
-    private static readonly SocketsHttpHandler SharedHandler = new()
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-    };
+    private static readonly HttpMessageHandler SharedHandler = ProviderDestinationPolicy.Default.CreateHandler();
     private readonly Func<HttpClient> _httpClientFactory;
 
     public ForgejoHttpApiClientFactory()

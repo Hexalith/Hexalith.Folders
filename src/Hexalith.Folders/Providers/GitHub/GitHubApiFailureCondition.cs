@@ -30,4 +30,5 @@ internal enum GitHubApiFailureCondition
     AmbiguousMutationResponse,
     MalformedResponse,
     UnexpectedTransportFailure,
+    EndpointDestinationProhibited,
 }

@@ -13,6 +13,7 @@ using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Credentials;
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Providers.GitHub;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Queries.Audit;
 using Hexalith.Folders.Queries.ContextSearch;
 using Hexalith.Folders.Queries.FileContext;
@@ -244,17 +245,17 @@ public static class FoldersServiceCollectionExtensions
                 && options.RequestTimeout <= TimeSpan.FromMinutes(2),
                 "GitHub RequestTimeout must be between 1 and 120 seconds.")
             .ValidateOnStart();
+        services.AddOptions<FoldersProviderDestinationOptions>()
+            .Configure<IServiceProvider>(static (options, provider) => provider.GetService<IConfiguration>()?
+                .GetSection(FoldersProviderDestinationOptions.SectionName).Bind(options));
+        services.TryAddSingleton(static sp => new ProviderDestinationPolicy(
+            sp.GetRequiredService<IOptions<FoldersProviderDestinationOptions>>().Value));
         services.TryAddSingleton<IGitHubApiClientFactory, OctokitGitHubApiClientFactory>();
         services.AddHttpClient(ForgejoHttpApiClientFactory.HttpClientName, static client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);
-        }).ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-        });
+        }).ConfigurePrimaryHttpMessageHandler(static provider => provider.GetRequiredService<ProviderDestinationPolicy>().CreateHandler())
+            .RemoveAllLoggers();
         services.TryAddSingleton<IForgejoApiClientFactory>(static sp => new ForgejoHttpApiClientFactory(
             sp.GetRequiredService<IHttpClientFactory>()));
         services.TryAddSingleton<IProviderCapabilityAuthorizer, ProviderReadinessCapabilityAuthorizer>();

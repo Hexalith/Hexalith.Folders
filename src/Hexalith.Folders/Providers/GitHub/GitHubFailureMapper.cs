@@ -1,4 +1,5 @@
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.Shared;
 
 namespace Hexalith.Folders.Providers.GitHub;
 
@@ -33,6 +34,7 @@ internal static class GitHubFailureMapper
         GitHubApiFailureCondition condition)
         => condition switch
         {
+            GitHubApiFailureCondition.EndpointDestinationProhibited => (ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode),
             GitHubApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "github_validation_failed"),
             GitHubApiFailureCondition.PathPolicyViolation => (ProviderFailureCategory.ProviderValidationFailed, "github_path_policy_invalid"),
             GitHubApiFailureCondition.ContentPolicyViolation => (ProviderFailureCategory.ProviderValidationFailed, "github_content_policy_invalid"),
@@ -65,6 +67,7 @@ internal static class GitHubFailureMapper
 
         (ProviderFailureCategory Category, string ReasonCode) mapped = readiness.FailureCondition switch
         {
+            GitHubApiFailureCondition.EndpointDestinationProhibited => (ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode),
             GitHubApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "github_validation_failed"),
             GitHubApiFailureCondition.AuthenticationRequired => (ProviderFailureCategory.ProviderAuthenticationRequired, "github_authentication_required"),
             GitHubApiFailureCondition.PermissionInsufficient => (ProviderFailureCategory.ProviderPermissionInsufficient, "github_permission_insufficient"),
@@ -115,6 +118,7 @@ internal static class GitHubFailureMapper
 
         (ProviderFailureCategory Category, string ReasonCode) mapped = result.FailureCondition switch
         {
+            GitHubApiFailureCondition.EndpointDestinationProhibited => (ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode),
             GitHubApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "github_validation_failed"),
             GitHubApiFailureCondition.AuthenticationRequired => (ProviderFailureCategory.ProviderAuthenticationRequired, "github_authentication_required"),
             GitHubApiFailureCondition.PermissionInsufficient => (ProviderFailureCategory.ProviderPermissionInsufficient, "github_permission_insufficient"),
@@ -165,6 +169,7 @@ internal static class GitHubFailureMapper
 
         (ProviderFailureCategory Category, string ReasonCode) mapped = result.FailureCondition switch
         {
+            GitHubApiFailureCondition.EndpointDestinationProhibited => (ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode),
             GitHubApiFailureCondition.ValidationFailure => (ProviderFailureCategory.ProviderValidationFailed, "github_validation_failed"),
             GitHubApiFailureCondition.AuthenticationRequired => (ProviderFailureCategory.ProviderAuthenticationRequired, "github_authentication_required"),
             GitHubApiFailureCondition.PermissionInsufficient => (ProviderFailureCategory.ProviderPermissionInsufficient, "github_permission_insufficient"),

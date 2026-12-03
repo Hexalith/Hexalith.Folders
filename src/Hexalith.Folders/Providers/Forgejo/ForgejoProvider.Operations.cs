@@ -24,6 +24,7 @@ public sealed partial class ForgejoProvider
         "forgejo_branch_protection_conflict",
         "forgejo_capability_unsupported",
         "forgejo_change_set_malformed",
+        ProviderDestinationProhibitedException.ReasonCode,
         "forgejo_base_url_invalid",
         "forgejo_base_url_token_query_rejected",
         "forgejo_base_url_userinfo_rejected",

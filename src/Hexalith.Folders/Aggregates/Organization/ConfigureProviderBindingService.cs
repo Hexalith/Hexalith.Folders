@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Providers.Shared;
 
 namespace Hexalith.Folders.Aggregates.Organization;
 
@@ -14,7 +15,8 @@ public sealed class ConfigureProviderBindingService(
     LayeredFolderAuthorizationService authorizationService,
     IOrganizationProviderBindingRepository repository,
     TimeProvider? timeProvider = null,
-    IOptions<FoldersProviderBindingOptions>? bindingOptions = null)
+    IOptions<FoldersProviderBindingOptions>? bindingOptions = null,
+    IOptions<FoldersProviderDestinationOptions>? destinationOptions = null)
 {
     /// <summary>Action token authorizing provider-binding configuration.</summary>
     public const string ActionToken = "configure_provider_binding";
@@ -88,6 +90,14 @@ public sealed class ConfigureProviderBindingService(
             return OrganizationProviderBindingResult.Rejected(OrganizationProviderBindingResultCode.InvalidPolicy,
                 allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId,
                 request.TaskId, request.IdempotencyKey);
+
+        if (profile is not null
+            && !(destinationOptions is null ? ProviderDestinationPolicy.Default : new ProviderDestinationPolicy(destinationOptions.Value))
+                .IsProfileAllowed(profile.ProviderKind, profile.NamingPolicy.Metadata, profile.BranchPolicy.Metadata))
+        {
+            return OrganizationProviderBindingResult.Rejected(OrganizationProviderBindingResultCode.InvalidPolicy,
+                allowed.AuthoritativeTenantId, allowed.OrganizationId, request.CorrelationId, request.TaskId, request.IdempotencyKey);
+        }
 
         ConfigureProviderBinding command = new(
             allowed.AuthoritativeTenantId,

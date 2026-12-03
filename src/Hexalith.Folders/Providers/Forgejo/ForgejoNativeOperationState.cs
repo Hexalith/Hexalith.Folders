@@ -18,6 +18,12 @@ internal sealed class ForgejoNativeOperationState(
 
     public ForgejoApiFailureCondition FailureCondition => (ForgejoApiFailureCondition)Volatile.Read(ref _failureCondition);
 
+    /// <summary>Gets the absolute transfer ceiling for the managed Git stream.</summary>
+    internal long MaximumTransferBytes => maximumTransferBytes;
+
+    /// <summary>Gets the original native operation cancellation signal.</summary>
+    internal CancellationToken CancellationToken => cancellationToken;
+
     public bool Check(long receivedBytes)
     {
         if (FailureCondition != ForgejoApiFailureCondition.None)
@@ -65,7 +71,8 @@ internal sealed class ForgejoNativeOperationState(
         return true;
     }
 
-    private bool Fail(ForgejoApiFailureCondition condition)
+    /// <summary>Records the first metadata-only failure across native callbacks.</summary>
+    internal bool Fail(ForgejoApiFailureCondition condition)
     {
         _ = Interlocked.CompareExchange(
             ref _failureCondition,

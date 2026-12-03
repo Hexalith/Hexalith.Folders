@@ -2501,6 +2501,26 @@ paths:
                     clientAction: revise_request
                     details:
                       visibility: metadata_only
+        '422':
+          description: Candidate runtime problem response derived from reachable producers.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                candidateRuntime422_1:
+                  value:
+                    type: about:blank
+                    title: Candidate request or downstream outcome
+                    status: 422
+                    category: endpoint_destination_prohibited
+                    code: endpoint_destination_prohibited
+                    message: The request could not be completed.
+                    correlationId: opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3
+                    retryable: false
+                    clientAction: contact_operator
+                    details:
+                      visibility: metadata_only
       x-hexalith-read-consistency:
         class: snapshot_per_task
         freshnessBehavior: readiness-evidence-generated-for-request
@@ -2550,6 +2570,7 @@ paths:
       - projection_stale
       - projection_unavailable
       - internal_error
+      - endpoint_destination_prohibited
       x-hexalith-audit-metadata-keys:
       - name: provider_binding_ref
         sensitivity: tenant_sensitive
@@ -2616,6 +2637,13 @@ paths:
         code: c4_input_limit_exceeded
         retryable: false
         clientAction: revise_request
+        detailKeys:
+        - visibility
+      - status: 422
+        category: endpoint_destination_prohibited
+        code: endpoint_destination_prohibited
+        retryable: false
+        clientAction: contact_operator
         detailKeys:
         - visibility
       - status: 429
@@ -23058,6 +23086,7 @@ components:
       - credential_reference_invalid
       - dirty_workspace
       - duplicate_binding
+      - endpoint_destination_prohibited
       - failed_operation
       - file_operation_failed
       - file_policy_unavailable
@@ -33963,6 +33992,7 @@ components:
       - d9_inline_limit_exceeded
       - dirty_workspace
       - duplicate_binding
+      - endpoint_destination_prohibited
       - evidence_unavailable
       - file_content_limit_exceeded
       - file_policy_unavailable
@@ -34053,6 +34083,7 @@ x-hexalith-closed-error-vocabulary:
   - d9_inline_limit_exceeded
   - dirty_workspace
   - duplicate_binding
+  - endpoint_destination_prohibited
   - evidence_unavailable
   - file_content_limit_exceeded
   - file_policy_unavailable
@@ -34125,6 +34156,7 @@ x-hexalith-closed-error-vocabulary:
   - credential_reference_invalid
   - dirty_workspace
   - duplicate_binding
+  - endpoint_destination_prohibited
   - failed_operation
   - file_operation_failed
   - file_policy_unavailable
@@ -34405,6 +34437,13 @@ x-hexalith-runtime-problem-inventory:
 - status: 422
   category: commit_failed
   code: commit_failed
+  retryable: false
+  clientAction: contact_operator
+  detailKeys:
+  - visibility
+- status: 422
+  category: endpoint_destination_prohibited
+  code: endpoint_destination_prohibited
   retryable: false
   clientAction: contact_operator
   detailKeys:

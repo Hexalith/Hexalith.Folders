@@ -354,6 +354,8 @@ def transform_operation(
                 categories.append(category)
     else:
         categories = ["validation_error"] + [category for category in categories if category != "validation_error"]
+    if operation_id == "ValidateProviderReadiness":
+        categories.append("endpoint_destination_prohibited")
     operation["x-hexalith-canonical-error-categories"] = categories
     operation["x-hexalith-operation-family"] = matrix["family"]
 
@@ -513,7 +515,10 @@ def operation_runtime_problems(
                 "Provider outcome is unknown and requires safe reconciliation."),
         ])
     if operation_id == "ValidateProviderReadiness":
-        problems.append(runtime_problem(429, "provider_rate_limited", "provider_rate_limited", True, "retry"))
+        problems.extend([
+            runtime_problem(422, "endpoint_destination_prohibited", "endpoint_destination_prohibited", False, "contact_operator"),
+            runtime_problem(429, "provider_rate_limited", "provider_rate_limited", True, "retry"),
+        ])
     problems.extend(declared_runtime_problems(operation, components))
     return deduplicate_problems(problems)
 

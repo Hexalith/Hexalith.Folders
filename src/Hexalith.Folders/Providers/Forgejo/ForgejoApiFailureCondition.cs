@@ -45,4 +45,5 @@ internal enum ForgejoApiFailureCondition
     OperationTimedOut,
     RemotePolicyRejected,
     RemoteRejected,
+    EndpointDestinationProhibited,
 }

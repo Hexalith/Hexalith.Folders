@@ -1,3 +1,4 @@
+using Hexalith.Folders.Providers.Shared;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
@@ -133,6 +134,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         catch (OperationCanceledException)
         {
             return GitHubRepositoryCreationResult.Failure(GitHubApiFailureCondition.TimeoutDuringMutation);
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return GitHubRepositoryCreationResult.Failure(GitHubApiFailureCondition.EndpointDestinationProhibited);
         }
         catch (HttpRequestException)
         {
@@ -557,6 +562,7 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
 
         bool mutationDispatched = false;
         bool refUpdateDispatched = false;
+        bool confirmingRefUpdate = false;
         string? createdCommitSha = null;
         if (!TryCreateOperationHttpClient(out HttpClient? operationHttpClient))
         {
@@ -694,6 +700,7 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 return GitHubCommitResult.Failure(condition, RetryAfter(updateResponse), createdCommitSha);
             }
 
+            confirmingRefUpdate = true;
             using HttpResponseMessage confirmationResponse = await SendAsync(
                 httpClient,
                 HttpMethod.Get,
@@ -713,11 +720,9 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         }
         catch (Exception exception)
         {
-            GitHubCommitResult mapped = MapCommitFailure(
-                exception,
-                mutationDispatched,
-                refUpdateDispatched,
-                cancellationToken.IsCancellationRequested);
+            GitHubCommitResult mapped = confirmingRefUpdate && ProviderDestinationProhibitedException.IsDenial(exception)
+                ? GitHubCommitResult.Failure(GitHubApiFailureCondition.AmbiguousMutationResponse)
+                : MapCommitFailure(exception, mutationDispatched, refUpdateDispatched, cancellationToken.IsCancellationRequested);
             return mapped.IsSuccess || createdCommitSha is null
                 ? mapped
                 : mapped with { CreatedCommitSha = createdCommitSha };
@@ -871,6 +876,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         catch (OperationCanceledException)
         {
             return GitHubRepositoryCreationResult.Failure(GitHubApiFailureCondition.TimeoutDuringMutation);
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return GitHubRepositoryCreationResult.Failure(GitHubApiFailureCondition.EndpointDestinationProhibited);
         }
         catch (HttpRequestException)
         {
@@ -1621,6 +1630,7 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
     private static GitHubApiFailureCondition MapTransportCondition(Exception exception, bool mutationDispatched)
         => exception switch
         {
+            _ when ProviderDestinationProhibitedException.IsDenial(exception) => GitHubApiFailureCondition.EndpointDestinationProhibited,
             AuthorizationException => GitHubApiFailureCondition.AuthenticationRequired,
             ForbiddenException => GitHubApiFailureCondition.PermissionInsufficient,
             NotFoundException => GitHubApiFailureCondition.NotFoundOrHidden,
@@ -1746,6 +1756,7 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         GitHubApiFailureCondition notFoundCondition)
         => exception switch
         {
+            _ when ProviderDestinationProhibitedException.IsDenial(exception) => GitHubRepositoryBindingResult.Failure(GitHubApiFailureCondition.EndpointDestinationProhibited),
             RateLimitExceededException rateLimit => GitHubRepositoryBindingResult.Failure(
                 GitHubApiFailureCondition.PrimaryRateLimit,
                 BoundedRetryAfter(rateLimit.GetRetryAfterTimeSpan())),

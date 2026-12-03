@@ -1,3 +1,5 @@
+using Hexalith.Folders.Providers.Shared;
+
 namespace Hexalith.Folders.Providers.Forgejo;
 
 internal static class ForgejoAuthorizedBaseUrl
@@ -22,17 +24,10 @@ internal static class ForgejoAuthorizedBaseUrl
             return false;
         }
 
-        if (!Uri.TryCreate(authorizedBaseUrl.Trim(), UriKind.Absolute, out Uri? uri)
-            || uri.Scheme != Uri.UriSchemeHttps
-            || string.IsNullOrWhiteSpace(uri.Host))
+        if (!Uri.TryCreate(authorizedBaseUrl.Trim(), UriKind.Absolute, out Uri? parsed)
+            || !ProviderDestinationPolicy.TryCanonicalizeAuthority(parsed, out Uri uri))
         {
-            failureReason = "forgejo_base_url_invalid";
-            return false;
-        }
-
-        if (!string.IsNullOrEmpty(uri.UserInfo))
-        {
-            failureReason = "forgejo_base_url_userinfo_rejected";
+            failureReason = ProviderDestinationProhibitedException.ReasonCode;
             return false;
         }
 
@@ -48,7 +43,6 @@ internal static class ForgejoAuthorizedBaseUrl
 
         UriBuilder builder = new(uri)
         {
-            Fragment = string.Empty,
             Query = string.Empty,
         };
 
@@ -66,8 +60,6 @@ internal static class ForgejoAuthorizedBaseUrl
         ArgumentNullException.ThrowIfNull(expectedBaseUri);
         ArgumentNullException.ThrowIfNull(redirectUri);
 
-        return string.Equals(expectedBaseUri.Scheme, redirectUri.Scheme, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(expectedBaseUri.Host, redirectUri.Host, StringComparison.OrdinalIgnoreCase)
-            && expectedBaseUri.Port == redirectUri.Port;
+        return ProviderDestinationPolicy.IsSameAuthority(expectedBaseUri, redirectUri);
     }
 }

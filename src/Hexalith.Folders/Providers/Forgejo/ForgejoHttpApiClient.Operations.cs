@@ -1,3 +1,4 @@
+using Hexalith.Folders.Providers.Shared;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -68,7 +69,6 @@ internal sealed partial class ForgejoHttpApiClient
                 _client,
                 _authorizedBaseUri,
                 _authorizationHeader,
-                _certificateCheck,
                 _beforeReceivePackDispatch,
                 _transportTestHooks);
             ForgejoFileMutationResult result = await transport.StageAsync(
@@ -88,6 +88,10 @@ internal sealed partial class ForgejoHttpApiClient
                 cancellationToken.IsCancellationRequested
                     ? ForgejoApiFailureCondition.CancellationBeforeDispatch
                     : ForgejoApiFailureCondition.OperationTimedOut);
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return ForgejoFileMutationResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited);
         }
         catch (Exception)
         {
@@ -159,7 +163,6 @@ internal sealed partial class ForgejoHttpApiClient
                 _client,
                 _authorizedBaseUri,
                 _authorizationHeader,
-                _certificateCheck,
                 _beforeReceivePackDispatch,
                 _transportTestHooks);
             ForgejoCommitResult result = _transportTestHooks?.CommitOperation is { } commitOperation
@@ -240,6 +243,11 @@ internal sealed partial class ForgejoHttpApiClient
                         : ForgejoApiFailureCondition.OperationTimedOut,
                 observedCommitSha: dispatchedCommitSha ?? dispatchState.CreatedCommitSha,
                 mutationDispatched: dispatched);
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception)
+            && !mutationDispatched && dispatchState.TryRecordCallerInterruption())
+        {
+            return ForgejoCommitResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited);
         }
         catch (Exception)
         {
@@ -396,6 +404,10 @@ internal sealed partial class ForgejoHttpApiClient
         {
             return ForgejoOperationStatusResult.Failure(ForgejoApiFailureCondition.OperationTimedOut);
         }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return ForgejoOperationStatusResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited);
+        }
         catch (Exception)
         {
             return ForgejoOperationStatusResult.Failure(ForgejoApiFailureCondition.ServerUnavailable);
@@ -442,6 +454,10 @@ internal sealed partial class ForgejoHttpApiClient
         catch (OperationCanceledException)
         {
             throw;
+        }
+        catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
+        {
+            return (ForgejoApiFailureCondition.EndpointDestinationProhibited, null);
         }
         catch (Exception)
         {
