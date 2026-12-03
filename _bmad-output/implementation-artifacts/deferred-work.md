@@ -2664,6 +2664,8 @@ archived: 2026-11-30
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Validate every clean `/pushall` merge before pushing and pruning branches.
   evidence: The unrelated agent-context procedure requires validation only after conflict resolution, so a syntactically clean merge that breaks the repository can still be pushed and its source branches pruned.
+  status: done 2026-12-03
+  resolution: All three synchronized skill copies validate clean and resolved pending merges before validating the commit message and committing the checked tree. Failed checks abort the merge and retain the exact source ref even if it later becomes eligible for pruning. Disposable Git fixtures verified clean acceptance and rollback, resolved acceptance, already-merged no-ops, ref retention, and abort failure without contacting live remotes.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-oq3-publish-canonical-authorization-matrix.md`
   summary: Confirm whether `CreateRepositoryBackedFolder` creates a new folder, in which case the authorization matrix binds it to a folder `administer` grant on a folder that does not yet exist.
