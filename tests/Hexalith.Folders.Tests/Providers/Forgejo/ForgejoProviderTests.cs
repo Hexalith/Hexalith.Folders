@@ -36,6 +36,7 @@ public sealed class ForgejoProviderTests
         profile.Evidence["credential_mode"].ShouldBe("userdelegatedreference");
         profile.KnownFailureMappings["timeout_mutation"].ShouldBe("unknown_provider_outcome");
         profile.KnownFailureMappings["schema_drift_breaking"].ShouldBe("reconciliation_required");
+        profile.KnownFailureMappings["endpoint_destination_prohibited"].ShouldBe("provider_validation_failed");
         profile.Operations.Select(o => o.OperationId).ShouldContain(ProviderOperationCatalog.RepositoryCreation);
         profile.Operations.Select(o => o.OperationId).ShouldContain(ProviderOperationCatalog.RepositoryBinding);
         profile.Operations.Single(o => o.OperationId == ProviderOperationCatalog.FileMutationSupport).Support.ShouldBe(ProviderOperationSupport.Supported);
@@ -57,6 +58,33 @@ public sealed class ForgejoProviderTests
         serialized.ShouldNotContain("forgejo-token-1234567890", Case.Sensitive);
         serialized.ShouldNotContain("owner-secret", Case.Sensitive);
         serialized.ShouldNotContain("repo-secret", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task DeniedRepositoryDestinationDoesNotResolveTargetOrCredentialsOrCallForgejo()
+    {
+        RecordingForgejoCredentialResolver credentials = RecordingForgejoCredentialResolver.Success("synthetic-credential");
+        RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
+        RecordingForgejoApiClientFactory factory = new(apiClient);
+        SuccessfulForgejoTargetResolver targets = new();
+        ForgejoProvider provider = new(credentials, factory, targets, new UnconfiguredProviderOperationSourceResolver(),
+            timeProvider: TestTimeProvider(), destinationPolicy: new(new() { AllowedPorts = [8443] }));
+
+        ProviderRepositoryCreationResult creation = await provider.CreateRepositoryAsync(CreationRequest(), TestContext.Current.CancellationToken);
+        ProviderRepositoryBindingResult binding = await provider.ValidateRepositoryBindingAsync(BindingRequest(), TestContext.Current.CancellationToken);
+
+        creation.IsSuccess.ShouldBeFalse();
+        creation.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+        creation.ReasonCode.ShouldBe("endpoint_destination_prohibited");
+        binding.IsSuccess.ShouldBeFalse();
+        binding.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+        binding.ReasonCode.ShouldBe("endpoint_destination_prohibited");
+        targets.CreationCalls.ShouldBe(0);
+        targets.BindingCalls.ShouldBe(0);
+        credentials.Calls.ShouldBe(0);
+        factory.Calls.ShouldBe(0);
+        apiClient.RepositoryCreationCalls.ShouldBe(0);
+        apiClient.RepositoryBindingCalls.ShouldBe(0);
     }
 
     [Fact]

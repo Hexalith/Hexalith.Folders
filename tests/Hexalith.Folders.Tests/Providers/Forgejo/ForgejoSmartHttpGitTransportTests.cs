@@ -1123,7 +1123,10 @@ public sealed class ForgejoSmartHttpGitTransportTests
     [Theory]
     [InlineData("stale", (int)ForgejoApiFailureCondition.RefHeadConflict)]
     [InlineData("rejected", (int)ForgejoApiFailureCondition.RemoteRejected)]
+    [InlineData("unapproved", (int)ForgejoApiFailureCondition.RemoteRejected)]
     [InlineData("cancelled", (int)ForgejoApiFailureCondition.CancellationBeforeDispatch)]
+    [InlineData("expired", (int)ForgejoApiFailureCondition.OperationTimedOut)]
+    [InlineData("unapproved-expired", (int)ForgejoApiFailureCondition.OperationTimedOut)]
     [InlineData("interrupted", (int)ForgejoApiFailureCondition.CancellationBeforeDispatch)]
     [InlineData("already-denied", (int)ForgejoApiFailureCondition.EndpointDestinationProhibited)]
     [InlineData("allowed", (int)ForgejoApiFailureCondition.None)]
@@ -1134,7 +1137,8 @@ public sealed class ForgejoSmartHttpGitTransportTests
         Directory.CreateDirectory(path);
         try
         {
-            ForgejoNativeOperationState state = new(path, cancellation.Token, TimeSpan.FromMinutes(1), 32, long.MaxValue);
+            TimeSpan deadline = refusal is "expired" or "unapproved-expired" ? TimeSpan.Zero : TimeSpan.FromMinutes(1);
+            ForgejoNativeOperationState state = new(path, cancellation.Token, deadline, 32, long.MaxValue);
             ForgejoCommitDispatchState dispatch = new();
             if (refusal == "cancelled")
             {
@@ -1150,7 +1154,8 @@ public sealed class ForgejoSmartHttpGitTransportTests
             }
 
             bool claimed = ForgejoSmartHttpGitTransport.TryClaimReceivePackDispatch(
-                refusal is not ("stale" or "rejected"), refusal == "stale", refusal == "rejected", state, dispatch);
+                refusal is not ("stale" or "rejected" or "unapproved" or "unapproved-expired"),
+                refusal == "stale", refusal == "rejected", state, dispatch);
             claimed.ShouldBe(refusal == "allowed");
             dispatch.MutationDispatched.ShouldBe(claimed);
             state.FailureCondition.ShouldBe((ForgejoApiFailureCondition)expected);

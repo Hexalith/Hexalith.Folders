@@ -20,6 +20,13 @@ internal sealed class ForgejoHttpMessageHandlerBuilderFilter : IHttpMessageHandl
                 return;
             }
 
+            foreach (DelegatingHandler handler in builder.AdditionalHandlers)
+            {
+                handler.Dispose();
+            }
+
+            builder.AdditionalHandlers.Clear();
+            builder.PrimaryHandler.Dispose();
             builder.PrimaryHandler = builder.Services.GetRequiredService<ProviderDestinationPolicy>().CreateHandler();
         };
     }

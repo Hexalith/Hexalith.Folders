@@ -300,9 +300,27 @@ public static class FoldersServiceCollectionExtensions
         services.AddOptions<FoldersProviderDestinationOptions>()
             .Configure<IServiceProvider>(static (options, provider) =>
             {
-                IConfigurationSection? section = provider.GetService<IConfiguration>()?.GetSection(FoldersProviderDestinationOptions.SectionName);
-                if (section?.GetChildren().Any(static child => string.Equals(
-                    child.Key, nameof(FoldersProviderDestinationOptions.AllowedPorts), StringComparison.OrdinalIgnoreCase)) == true)
+                IConfiguration? configuration = provider.GetService<IConfiguration>();
+                if (configuration is null)
+                {
+                    return;
+                }
+
+                IConfigurationSection section = configuration.GetSection(FoldersProviderDestinationOptions.SectionName);
+                IConfigurationSection[] children = section.GetChildren().ToArray();
+                IConfigurationSection? privateDestinations = children.FirstOrDefault(static child => string.Equals(
+                    child.Key, nameof(FoldersProviderDestinationOptions.PrivateDestinations), StringComparison.OrdinalIgnoreCase));
+                // The JSON provider represents an empty array as an empty string, while a present null key has no contents.
+                string? privateDestinationsValue = null;
+                bool hasDirectValue = privateDestinations is not null
+                    && TryGetEffectiveCollectionValue(configuration, privateDestinations, out privateDestinationsValue);
+                if (section.Value is not null || (hasDirectValue && privateDestinationsValue is not ""))
+                {
+                    throw InvalidSettings();
+                }
+
+                if (children.Any(static child => string.Equals(
+                    child.Key, nameof(FoldersProviderDestinationOptions.AllowedPorts), StringComparison.OrdinalIgnoreCase)))
                 {
                     // A configured key, including null, replaces the HTTPS default.
                     options.AllowedPorts = [];
@@ -310,14 +328,47 @@ public static class FoldersServiceCollectionExtensions
 
                 try
                 {
-                    section?.Bind(options, static binder => binder.ErrorOnUnknownConfiguration = true);
+                    section.Bind(options, static binder => binder.ErrorOnUnknownConfiguration = true);
+                    if (hasDirectValue && privateDestinationsValue is "")
+                    {
+                        // Configuration children can survive an empty array from a higher-priority provider.
+                        options.PrivateDestinations = [];
+                    }
                 }
                 catch (InvalidOperationException)
                 {
                     // Binder conversion failures can contain raw configuration values.
-                    throw new OptionsValidationException(
-                        Options.DefaultName, typeof(FoldersProviderDestinationOptions),
+                    throw InvalidSettings();
+                }
+
+                static OptionsValidationException InvalidSettings()
+                    => new(Options.DefaultName, typeof(FoldersProviderDestinationOptions),
                         [ProviderDestinationOptionsValidator.InvalidSettingsMessage]);
+
+                static bool TryGetEffectiveCollectionValue(IConfiguration configuration, IConfigurationSection collection, out string? value)
+                {
+                    if (configuration is IConfigurationRoot root)
+                    {
+                        // The highest-priority source may supply either a direct value or indexed children.
+                        foreach (IConfigurationProvider source in root.Providers.Reverse())
+                        {
+                            if (source.TryGet(collection.Path, out value))
+                            {
+                                return true;
+                            }
+
+                            if (source.GetChildKeys([], collection.Path).Any())
+                            {
+                                break;
+                            }
+                        }
+
+                        value = null;
+                        return false;
+                    }
+
+                    value = collection.Value;
+                    return value is not null || !collection.GetChildren().Any();
                 }
             })
             .ValidateOnStart();

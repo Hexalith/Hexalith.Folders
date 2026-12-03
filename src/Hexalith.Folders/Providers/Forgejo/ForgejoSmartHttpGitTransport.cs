@@ -611,11 +611,18 @@ internal sealed class ForgejoSmartHttpGitTransport(
     {
         if (!negotiationApproved || state.CancellationToken.IsCancellationRequested)
         {
-            return state.Fail(negotiationStale
-                ? ForgejoApiFailureCondition.RefHeadConflict
-                : negotiationRejected
-                    ? ForgejoApiFailureCondition.RemoteRejected
-                    : ForgejoApiFailureCondition.CancellationBeforeDispatch);
+            if (negotiationStale)
+            {
+                return state.Fail(ForgejoApiFailureCondition.RefHeadConflict);
+            }
+
+            if (negotiationRejected)
+            {
+                return state.Fail(ForgejoApiFailureCondition.RemoteRejected);
+            }
+
+            return state.CheckExecution(ForgejoApiFailureCondition.CancellationBeforeDispatch)
+                && state.Fail(ForgejoApiFailureCondition.RemoteRejected);
         }
 
         return state.Check(0, ForgejoApiFailureCondition.CancellationBeforeDispatch) && (dispatchState.TryClaimMutationDispatch()

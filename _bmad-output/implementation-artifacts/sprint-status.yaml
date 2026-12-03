@@ -1,6 +1,7 @@
 # generated: 2026-05-12T07:11:18+02:00
 # historical_reconciliation: 2026-09-21 A8-approved deterministic tracker delta applied under the continuing general execution hold; Story 10.8 done -> in-progress, Story 10.9 review -> done, Stories 1.17/4.22/12.7/13.7 added as backlog, Story 3.14 and all epic statuses unchanged. Approval record: authority-relock/2026-09-17/A8-FREEZE-APPROVAL-2026-09-21.yaml.
-# last_updated: 2026-12-03 (Story 13.1 Chunk 1 review corrections code review via bmad-code-review [4 layers, none failed; diff 98d86f36..de48cf81, 47 files; 23 raw findings verified against ForgejoSmartHttpGitTransport, ForgejoPinnedGitStream, ForgejoCommitDispatchState, ForgejoProvider, ForgejoProvider.Operations, ForgejoHttpMessageHandlerBuilderFilter, ForgejoHttpClientOptionsPostConfigure, FoldersServiceCollectionExtensions, ProviderDestinationPolicy, ProviderDestinationHttpHandler, GitHubResponseBufferingHandler, ConfigureProviderBindingService, and LayeredFolderAuthorizationService] -> in-progress. 0 decisions, 7 patch action items left in spec-13-1-provider-egress-review-corrections.md; 1 defer [original spec pre-final Core count receipt] appended to deferred-work.md; 10 rejected. Original Story 13.1 review chunks 2 [tests + 13.1 ops docs] and 3 [artifacts + bundled McpCli/k12] and deployed qualification remain pending. Spec frontmatter status left as-is [spec-kernel owned].)
+# last_updated: 2026-12-04 (Story 13.1 Chunk 1 follow-up: seven accepted findings fixed, independently reviewed and verified locally -> review. Original review chunks 2 and 3 and deployed qualification remain pending.)
+# previous_update_2026_12_03_follow_up_review: 2026-12-03 (Story 13.1 Chunk 1 review corrections code review via bmad-code-review [4 layers, none failed; diff 98d86f36..de48cf81, 47 files; 23 raw findings verified against ForgejoSmartHttpGitTransport, ForgejoPinnedGitStream, ForgejoCommitDispatchState, ForgejoProvider, ForgejoProvider.Operations, ForgejoHttpMessageHandlerBuilderFilter, ForgejoHttpClientOptionsPostConfigure, FoldersServiceCollectionExtensions, ProviderDestinationPolicy, ProviderDestinationHttpHandler, GitHubResponseBufferingHandler, ConfigureProviderBindingService, and LayeredFolderAuthorizationService] -> in-progress. 0 decisions, 7 patch action items left in spec-13-1-provider-egress-review-corrections.md; 1 defer [original spec pre-final Core count receipt] appended to deferred-work.md; 10 rejected. Original Story 13.1 review chunks 2 [tests + 13.1 ops docs] and 3 [artifacts + bundled McpCli/k12] and deployed qualification remain pending. Spec frontmatter status left as-is [spec-kernel owned].)
 # previous_update_2026_12_03_corrections: 2026-12-03 (Story 13.1 Chunk 1 corrections implemented, independently reviewed, and moved to review. All 30 action items are verified. Original review chunks 2 and 3 and deployed qualification remain pending.)
 # previous_update_2026_12_03_review: 2026-12-03 (Story 13.1 code review chunk 1 of 3 [src/ + scripts/] via bmad-code-review [4 layers, none failed; diff 5dfd1aa6..1db7f560 -- src scripts, 46 files; 35 raw findings verified against Octokit.dll, System.Net.Http.dll, ProviderDestinationPolicy, ProviderDestinationHttpHandler, ForgejoPinnedGitStream, GitHubProvider.Operations, FoldersServerHostComposition, and spec-align-adapter-parity-documentation.md] -> in-progress. 3 decisions resolved by Jerome [UI-only bare-403 deferred to McpCli 6.1, legacy CLI/MCP fallback rejected per spec-align-adapter-parity-documentation.md, FoldersProviderDestinationOptions ValidateOnStart converted to patch] + 29 patches = 30 patch action items left in spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md; 1 defer in deferred-work.md; 5 rejected. Chunks 2 [tests + 13.1 ops docs] and 3 [artifacts + bundled McpCli/k12] pending. Spec frontmatter status left as-is [spec-kernel owned].)
 # previous_update_2026_11_29: 2026-11-29 (Story 12.2: EventStore 5.7+ confirmed-no-effect tenant-event retryability and mixed-version RouteCatalogAuthority compatibility implemented, independently reviewed, and verified locally; child spec spec-12-2-external-workload-authority.md reconciled to done; Platform owner accepted EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY on 2026-11-29.)
@@ -49,7 +50,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: '05-12-2026 07:11'
-last_updated: '12-03-2026 20:48'
+last_updated: '12-04-2026 00:39'
 closure_update: '2026-08-24 (Story 10.6 planning/NFR traceability blocker reconciled
   to the authoritative 73-row PRD/epics inventory; focused NFR gate 16/16 and complete
   Contracts.Tests 284/284 green; Story 10.6 closed without runtime or wire changes.)'
@@ -300,7 +301,7 @@ development_status:
   epic-12-retrospective: optional
 
   epic-13: in-progress
-  13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips: in-progress
+  13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips: review
   13-2-fail-safe-fallback-authorization-policy-and-sidecar-only-app: backlog
   13-3-credential-file-0600-permissions: backlog
   13-4-real-readiness-snapshot-source-and-ui-health-endpoints: backlog

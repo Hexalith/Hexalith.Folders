@@ -3650,3 +3650,15 @@ archived: 2026-12-01
 ## Deferred from: code review of spec-13-1-provider-egress-review-corrections.md (2026-12-03)
 
 - Reconcile the pre-final verification count in `_bmad-output/implementation-artifacts/spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md:120` (`3,180 Core` from `f71d6878`) with the final post-review verification receipt in `spec-13-1-provider-egress-review-corrections.md:72` (`3,193 Core` on `f92a8744`) when the remaining Story 13.1 review chunks close.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
+  summary: Define replacement semantics for indexed provider port overrides across layered configuration sources.
+  evidence: The binder merges indexed children across sources. A shorter higher-priority `AllowedPorts` list can retain additional entries supplied by a lower-priority source. This predates the private-approval shape fix.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
+  summary: Evaluate rejecting nonindexed child keys in provider destination collections.
+  evidence: The configuration binder accepts named children as array entries. The existing validators still enforce valid ports and fully specified private approvals. Tightening accepted key shapes needs a compatibility decision for deployed configuration sources.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
+  summary: Evaluate whether explicitly registered HTTP client post-configurers should be able to override Forgejo client properties.
+  evidence: A host can add `IPostConfigureOptions<HttpClientFactoryOptions>` after Folders registration and change properties such as timeout. The Forgejo filter still owns the transport and the adapter clears default request headers. Removing the remaining client property override channel is broader than handler and header isolation.

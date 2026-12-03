@@ -57,6 +57,11 @@ public sealed class ProviderEgressRegistrationTests
     [InlineData("invalid-ports")]
     [InlineData("unparseable-ports")]
     [InlineData("invalid-approval")]
+    [InlineData("scalar-destination")]
+    [InlineData("scalar-private-destinations")]
+    [InlineData("null-private-destinations")]
+    [InlineData("null-private-destinations-overlay")]
+    [InlineData("unknown-key")]
     public async Task RegisteredOptionsRejectMalformedSettingsAtStartupWithoutEchoingInput(string shape)
     {
         const string privateValue = "synthetic-private-configuration";
@@ -80,9 +85,27 @@ public sealed class ProviderEgressRegistrationTests
             case "invalid-approval":
                 settings[section + "PrivateDestinations:0:Host"] = privateValue;
                 break;
+            case "scalar-destination":
+                settings[section.TrimEnd(':')] = privateValue;
+                break;
+            case "scalar-private-destinations":
+                settings[section + "PrivateDestinations"] = privateValue;
+                break;
+            case "null-private-destinations":
+            case "null-private-destinations-overlay":
+                json = """{"Folders":{"Providers":{"Destination":{"PrivateDestinations":null}}}}""";
+                break;
+            case "unknown-key":
+                settings[section + privateValue] = "unknown";
+                break;
         }
 
         HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        if (shape == "null-private-destinations-overlay")
+        {
+            builder.Configuration.AddInMemoryCollection(DestinationApprovalSettings());
+        }
+
         using MemoryStream configuration = new(Encoding.UTF8.GetBytes(json));
         builder.Configuration.AddInMemoryCollection(settings).AddJsonStream(configuration);
         builder.Services.AddFoldersProviderReadiness();
@@ -93,32 +116,62 @@ public sealed class ProviderEgressRegistrationTests
         failure.ToString().ShouldNotContain(privateValue);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredSettingsAllowAnExplicitlyEmptyPrivateDestinationList(bool hasInheritedApproval)
+    {
+        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        if (hasInheritedApproval)
+        {
+            builder.Configuration.AddInMemoryCollection(DestinationApprovalSettings());
+        }
+
+        using MemoryStream configuration = new(Encoding.UTF8.GetBytes("""{"Folders":{"Providers":{"Destination":{"PrivateDestinations":[]}}}}"""));
+        builder.Configuration.AddJsonStream(configuration);
+        builder.Services.AddFoldersProviderReadiness();
+        using IHost host = builder.Build();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        host.Services.GetRequiredService<IOptions<FoldersProviderDestinationOptions>>().Value.PrivateDestinations.ShouldBeEmpty();
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task RegisteredSettingsAcceptValidApprovalsForAnotherDeploymentOnStartup()
     {
         HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        using MemoryStream defaults = new(Encoding.UTF8.GetBytes("""{"Folders":{"Providers":{"Destination":{"PrivateDestinations":[]}}}}"""));
+        builder.Configuration.AddJsonStream(defaults);
+        builder.Configuration.AddInMemoryCollection(DestinationApprovalSettings());
         builder.Services.AddFoldersProviderReadiness();
-        builder.Services.Configure<FoldersProviderDestinationOptions>(static options =>
-        {
-            options.DeploymentName = "current";
-            options.PrivateDestinations =
-            [
-                new()
-                {
-                    DeploymentName = "inactive",
-                    Host = "forgejo.example.test",
-                    Port = 443,
-                    Addresses = ["10.0.0.2"],
-                    EgressRuleReference = "fixture-egress",
-                    SecurityReviewReference = "fixture-security",
-                    ArchitectureReviewReference = "fixture-architecture",
-                    SponsorApprovalReference = "fixture-sponsor",
-                },
-            ];
-        });
         using IHost host = builder.Build();
         await host.StartAsync(TestContext.Current.CancellationToken);
+        FoldersProviderDestinationOptions options = host.Services.GetRequiredService<IOptions<FoldersProviderDestinationOptions>>().Value;
+        options.DeploymentName.ShouldBe("current");
+        ProviderPrivateDestinationException approval = options.PrivateDestinations.ShouldHaveSingleItem();
+        approval.DeploymentName.ShouldBe("inactive");
+        approval.Host.ShouldBe(ForgejoHost);
+        approval.Port.ShouldBe(443);
+        approval.Addresses.ShouldBe(["10.0.0.2"]);
         await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static Dictionary<string, string?> DestinationApprovalSettings()
+    {
+        const string section = "Folders:Providers:Destination:";
+        const string approval = section + "PrivateDestinations:0:";
+        return new()
+        {
+            [section + "DeploymentName"] = "current",
+            [approval + "DeploymentName"] = "inactive",
+            [approval + "Host"] = ForgejoHost,
+            [approval + "Port"] = "443",
+            [approval + "Addresses:0"] = "10.0.0.2",
+            [approval + "EgressRuleReference"] = "fixture-egress",
+            [approval + "SecurityReviewReference"] = "fixture-security",
+            [approval + "ArchitectureReviewReference"] = "fixture-architecture",
+            [approval + "SponsorApprovalReference"] = "fixture-sponsor",
+        };
     }
 
     [Theory]
@@ -154,6 +207,8 @@ public sealed class ProviderEgressRegistrationTests
             .RemoveAllLoggers();
         services.Count(descriptor => descriptor.ImplementationType == typeof(ForgejoHttpMessageHandlerBuilderFilter)).ShouldBe(1);
         await using ServiceProvider provider = services.BuildServiceProvider();
+        provider.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>()
+            .Get(ForgejoHttpApiClientFactory.HttpClientName).HttpMessageHandlerBuilderActions.ShouldBeEmpty();
         IHttpClientFactory factory = provider.GetRequiredService<IHttpClientFactory>();
         using HttpClient client = factory.CreateClient(ForgejoHttpApiClientFactory.HttpClientName);
         client.Timeout.ShouldBe(TimeSpan.FromSeconds(30));
@@ -191,6 +246,29 @@ public sealed class ProviderEgressRegistrationTests
                 }
             }));
         }
+    }
+
+    [Fact]
+    public void ForgejoBuilderDisposesAndRemovesPreconfiguredHandlers()
+    {
+        ServiceCollection services = new();
+        services.AddFoldersProviderReadiness();
+        using ServiceProvider provider = services.BuildServiceProvider();
+        HttpMessageHandlerBuilder builder = provider.GetRequiredService<HttpMessageHandlerBuilder>();
+        builder.Name = ForgejoHttpApiClientFactory.HttpClientName;
+        using ProviderEgressAmbientHandler oldPrimary = new();
+        using ProviderEgressAmbientHandler ambient = new();
+        builder.PrimaryHandler = oldPrimary;
+        builder.AdditionalHandlers.Add(ambient);
+
+        new ForgejoHttpMessageHandlerBuilderFilter().Configure(static _ =>
+            throw new InvalidOperationException("Forgejo must not run the ambient builder."))(builder);
+
+        using HttpMessageHandler pinned = builder.PrimaryHandler;
+        pinned.ShouldBeOfType<ProviderDestinationHttpHandler>();
+        builder.AdditionalHandlers.ShouldBeEmpty();
+        oldPrimary.IsDisposed.ShouldBeTrue();
+        ambient.IsDisposed.ShouldBeTrue();
     }
 
     [Theory]

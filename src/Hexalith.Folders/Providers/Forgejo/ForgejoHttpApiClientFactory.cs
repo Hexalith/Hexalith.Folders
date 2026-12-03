@@ -39,9 +39,9 @@ internal sealed class ForgejoHttpApiClientFactory : IForgejoApiClientFactory
 
         HttpClient client = _httpClientFactory();
         client.BaseAddress = request.BaseUri;
+        client.DefaultRequestHeaders.Clear();
         ForgejoAuthorizationHeader authorization = ForgejoAuthorizationHeader.FromBearerToken(credential);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(authorization.Scheme, authorization.Parameter);
-        client.DefaultRequestHeaders.UserAgent.Clear();
         client.DefaultRequestHeaders.UserAgent.ParseAdd(request.ProductHeader);
 
         return ValueTask.FromResult<IForgejoApiClient>(new ForgejoHttpApiClient(client, request.BaseUri));

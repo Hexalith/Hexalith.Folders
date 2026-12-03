@@ -442,7 +442,10 @@ public sealed class ForgejoHttpApiClientTests
         RecordingHttpMessageHandler handler = new(
             JsonResponse(HttpStatusCode.OK, """{"id":7,"login":"forgejo-user"}"""),
             JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""));
-        ForgejoHttpApiClientFactory factory = new(() => new HttpClient(handler));
+        using HttpClient http = new(handler);
+        http.DefaultRequestHeaders.Add("X-Ambient", "synthetic-default");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Ambient/1.0");
+        ForgejoHttpApiClientFactory factory = new(() => http);
         await using ForgejoCredentialLease lease = ForgejoCredentialLease.CreateForTesting(credential);
         IForgejoApiClient client = await factory.CreateAsync(
             new ForgejoApiClientRequest(
@@ -454,6 +457,8 @@ public sealed class ForgejoHttpApiClientTests
                 "correlation-a"),
             lease,
             TestContext.Current.CancellationToken);
+        await using var clientScope = client.ConfigureAwait(false);
+        http.DefaultRequestHeaders.Select(header => header.Key).ShouldBe(["Authorization", "User-Agent"], ignoreOrder: true);
 
         ForgejoReadinessResult result = await client.GetReadinessAsync(
             new ForgejoReadinessRequest(

@@ -15,6 +15,7 @@ internal sealed class ForgejoHttpClientOptionsPostConfigure : IPostConfigureOpti
             return;
         }
 
+        options.HttpMessageHandlerBuilderActions.Clear();
         options.HttpClientActions.Clear();
         options.HttpClientActions.Add(static client => client.Timeout = TimeSpan.FromSeconds(30));
     }

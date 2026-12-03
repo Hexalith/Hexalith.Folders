@@ -206,6 +206,7 @@ public sealed class FinalAclReauthorizationTests
 
     [Theory]
     [InlineData("dns")]
+    [InlineData("cancelled-dns")]
     [InlineData("internal-timeout")]
     [InlineData("timeout-exception")]
     [InlineData("caller-cancellation")]
@@ -218,8 +219,13 @@ public sealed class FinalAclReauthorizationTests
         ProviderDestinationPolicy policy = new(new(), async (_, token) =>
         {
             started.TrySetResult();
-            if (failure == "dns")
+            if (failure is "dns" or "cancelled-dns")
             {
+                if (failure == "cancelled-dns")
+                {
+                    caller.Cancel();
+                }
+
                 throw new SocketException((int)SocketError.HostNotFound);
             }
 
@@ -285,7 +291,7 @@ public sealed class FinalAclReauthorizationTests
             caller.Cancel();
         }
 
-        if (failure is "caller-cancellation" or "cancelled-denial" or "cancelled-final-permit")
+        if (failure is "caller-cancellation" or "cancelled-dns" or "cancelled-denial" or "cancelled-final-permit")
         {
             _ = await Should.ThrowAsync<OperationCanceledException>(() => operation);
         }
