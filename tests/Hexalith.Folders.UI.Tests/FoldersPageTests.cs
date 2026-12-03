@@ -1,6 +1,7 @@
 using Bunit;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -20,7 +21,7 @@ public sealed class FoldersPageTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void RendersConsolePageRootWithControlsEnabledOnlyDuringInteractiveRendering(bool interactive)
+    public void RendersConsolePageRootWithInputEnabledOnlyDuringInteractiveRendering(bool interactive)
     {
         (BunitContext ctx, _, _) = DiagnosticTestContext.Create();
         using BunitContext _ctx = ctx;
@@ -32,7 +33,33 @@ public sealed class FoldersPageTests
         rendered.FindAll("h1").Count.ShouldBe(1);
         rendered.Find("[data-testid=\"tenant-scope-banner\"]").ShouldNotBeNull();
         rendered.Find("[data-testid=\"console-page-folders-id-input\"]").HasAttribute("disabled").ShouldBe(!interactive);
-        rendered.Find("[data-testid=\"console-page-folders-open\"]").HasAttribute("disabled").ShouldBe(!interactive);
+        AngleSharp.Dom.IElement openFolder = rendered.Find("[data-testid=\"console-page-folders-open\"]");
+        openFolder.HasAttribute("disabled").ShouldBe(!interactive);
+        openFolder.GetAttribute("aria-disabled").ShouldBe("true");
+    }
+
+    [Fact]
+    public void OpensTheTrimmedFolderIdentifierWithoutWaitingForBlur()
+    {
+        const string inputSelector = "[data-testid=\"console-page-folders-id-input\"]";
+        const string openSelector = "[data-testid=\"console-page-folders-open\"]";
+        (BunitContext ctx, _, _) = DiagnosticTestContext.Create();
+        using BunitContext _ctx = ctx;
+
+        ctx.SetRendererInfo(new RendererInfo("Server", true));
+        IRenderedComponent<FoldersPage> rendered = ctx.Render<FoldersPage>();
+
+        rendered.Find(inputSelector).Input("  folder-e2e-1  ");
+        rendered.Find(openSelector).GetAttribute("aria-disabled").ShouldBe("false");
+
+        rendered.Find(inputSelector).Input("  ");
+        rendered.Find(openSelector).GetAttribute("aria-disabled").ShouldBe("true");
+
+        rendered.Find(inputSelector).Input("  folder-e2e-1  ");
+        rendered.Find(openSelector).Click();
+
+        NavigationManager navigation = ctx.Services.GetRequiredService<NavigationManager>();
+        navigation.ToBaseRelativePath(navigation.Uri).ShouldBe("folders/folder-e2e-1");
     }
 
     [Fact]

@@ -15,9 +15,11 @@
 
     <div class="fc-folder-nav">
         <label for="console-page-folders-id-input">Folder identifier</label>
-        <input id="console-page-folders-id-input" @bind="_folderId" disabled="@(!RendererInfo.IsInteractive)"
+        <input id="console-page-folders-id-input" @bind="_folderId" @bind:event="oninput" disabled="@(!RendererInfo.IsInteractive)"
                data-testid="console-page-folders-id-input" />
+        @* Keep Open folder in the interactive tab order even before the server observes an identifier. *@
         <button type="button" @onclick="OpenFolder" disabled="@(!RendererInfo.IsInteractive)"
+                aria-disabled="@(string.IsNullOrWhiteSpace(_folderId) ? "true" : "false")"
                 data-testid="console-page-folders-open">Open folder</button>
     </div>
 

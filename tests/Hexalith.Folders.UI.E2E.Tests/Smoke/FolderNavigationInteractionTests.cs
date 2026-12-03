@@ -73,8 +73,14 @@ public sealed class FolderNavigationInteractionTests : IClassFixture<Interactive
             """);
         shellStylesLoaded.ShouldBeTrue("the console stylesheet must load the FrontComposer Shell rules");
 
-        await _page.Locator("[data-testid=\"console-page-folders-id-input\"]").FillAsync(FolderId);
-        await _page.Locator("[data-testid=\"console-page-folders-open\"]").ClickAsync();
+        ILocator folderId = _page.GetByTestId("console-page-folders-id-input");
+        ILocator openFolder = _page.GetByTestId("console-page-folders-open");
+        await Assertions.Expect(openFolder).ToBeDisabledAsync();
+        await folderId.PressAsync("Tab");
+        await Assertions.Expect(openFolder).ToBeFocusedAsync();
+        await folderId.FillAsync(FolderId);
+        await Assertions.Expect(openFolder).ToBeEnabledAsync();
+        await openFolder.ClickAsync();
 
         await _page.WaitForURLAsync(new Uri(_host.BaseAddress, ConsoleRoutes.FolderDetail(FolderId)).ToString());
         await _page.Locator("[data-testid=\"console-page-folder-detail-root\"]")
