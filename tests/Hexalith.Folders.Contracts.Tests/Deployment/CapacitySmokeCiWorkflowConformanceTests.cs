@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
 
@@ -296,26 +297,7 @@ public sealed partial class CapacitySmokeCiWorkflowConformanceTests
     }
 
     private static string RepositoryPath(string relativePath)
-    {
-        string? directory = AppContext.BaseDirectory;
-        while (directory is not null)
-        {
-            string candidate = Path.Combine(directory, relativePath);
-            if (File.Exists(candidate) || Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            if (File.Exists(Path.Combine(directory, "Hexalith.Folders.slnx")))
-            {
-                return candidate;
-            }
-
-            directory = Directory.GetParent(directory)?.FullName;
-        }
-
-        return Path.Combine(AppContext.BaseDirectory, relativePath);
-    }
+        => RepositoryTestPaths.ResolveArtifactPath(relativePath, includeDirectories: true);
 
     private static string ToRepositoryPath(string fullPath)
     {

@@ -7,6 +7,7 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.OperationalStatus;
 using Microsoft.Extensions.Options;
 using Shouldly;
@@ -595,7 +596,7 @@ public sealed class DurableProviderBindingTests
             ProjectionWatermark = "tenant-a:7",
             LastEventTimestamp = now.AddSeconds(-30),
         }).GetAwaiter().GetResult();
-        FixedClock clock = new(now);
+        FixedTimeProvider clock = new(now);
         TenantAccessAuthorizer authorizer = new(
             tenants,
             clock,
@@ -688,11 +689,6 @@ public sealed class DurableProviderBindingTests
             string providerKey,
             CancellationToken cancellationToken = default)
             => Task.FromResult<IGitProvider?>(provider);
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : IUtcClock
-    {
-        public DateTimeOffset UtcNow => now;
     }
 
     private sealed class ScopeProbingDiscoveryProvider(

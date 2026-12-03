@@ -7,7 +7,8 @@ using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Folders.Aggregates.Organization;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -221,17 +222,10 @@ public sealed class ConfigureProviderBindingEndpointTests
         builder.Services.RemoveAll<IEventStoreGatewayClient>();
         builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
         WebApplication app = builder.Build();
         app.MapFoldersServerEndpoints();
         return app;
-    }
-
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
     }
 
     // Gateway double whose command submit fails with an unexpected (non-gateway, non-cancellation)

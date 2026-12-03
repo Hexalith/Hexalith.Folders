@@ -14,8 +14,9 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Testing;
-using Hexalith.Folders.Server.Authentication;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -471,7 +472,7 @@ public sealed class TransportParityConformanceTests
         builder.Services.RemoveAll<IEventStoreGatewayClient>();
         builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new FixedTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
 
         WebApplication app = builder.Build();
         app.MapFoldersServerEndpoints();
@@ -519,9 +520,9 @@ public sealed class TransportParityConformanceTests
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new FixedTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new StaticClaimTransformEvidenceAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IUtcClock>();
         builder.Services.AddSingleton<IUtcClock>(new FixedUtcClock(new DateTimeOffset(2026, 5, 28, 12, 0, 0, TimeSpan.Zero)));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
@@ -568,25 +569,6 @@ public sealed class TransportParityConformanceTests
         return store;
     }
 
-    private sealed class FixedTenantContextAccessor(string? tenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId { get; } = tenantId;
-
-        public string? PrincipalId { get; } = principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string? tenantId, string? principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(actionToken);
-            return string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(principalId)
-                ? EventStoreClaimTransformEvidence.Missing()
-                : EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
-        }
-    }
-
     private sealed class AllowingFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider
     {
         public Task<FolderPermissionEvidenceResult> GetEvidenceAsync(
@@ -622,7 +604,7 @@ public sealed class TransportParityConformanceTests
                 false,
                 "not_truncated");
             FolderLifecycleFreshness freshness = new("snapshot_per_task", now, "context_watermark_v1", Stale: false, ReasonCode: null);
-            PathMetadata path = new("docs/readme.md", "readme.md", "tenant_sensitive_document", "NFC");
+            PathMetadata path = CanonicalPathTestData.Default();
 
             return Task.FromResult(new WorkspaceFileContextSourceResult(
                 WorkspaceFileContextSourceStatus.Available,

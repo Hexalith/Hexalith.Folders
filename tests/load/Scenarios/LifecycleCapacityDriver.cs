@@ -4,6 +4,8 @@ using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
+using Hexalith.Folders.Testing.Paths;
+using Hexalith.Folders.Testing.Time;
 
 namespace Hexalith.Folders.LoadTests.Scenarios;
 
@@ -125,7 +127,7 @@ public sealed class LifecycleCapacityDriver
                 _iteration.MutationOperationId,
                 "add",
                 "PutFileInline",
-                new PathMetadata(_iteration.RelativePath, "capacity-file.md", "tenant_sensitive_document", "NFC"),
+                CanonicalPathTestData.WithDisplayName(_iteration.RelativePath, "capacity-file.md"),
                 _iteration.ContentHashReference,
                 ByteLength: 32,
                 "text/plain",
@@ -370,8 +372,4 @@ public sealed class LifecycleCapacityDriver
         return store;
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

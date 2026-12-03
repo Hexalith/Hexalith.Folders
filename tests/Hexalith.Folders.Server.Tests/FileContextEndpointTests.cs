@@ -10,8 +10,9 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Testing;
-using Hexalith.Folders.Server.Authentication;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -100,7 +101,7 @@ public sealed class FileContextEndpointTests
             Content = JsonContent.Create(new
             {
                 requestSchemaVersion = "v1",
-                paths = new[] { Path("docs/readme.md") },
+                paths = new[] { CanonicalPathTestData.Derived("docs/readme.md") },
             }),
         };
         AddQueryHeaders(request);
@@ -160,7 +161,7 @@ public sealed class FileContextEndpointTests
                 requestSchemaVersion = "v1",
                 queryFamily,
                 queryText = "needle",
-                requestedPaths = new[] { Path("docs/readme.md") },
+                requestedPaths = new[] { CanonicalPathTestData.Derived("docs/readme.md") },
                 limit = 5,
                 cursor = "cursor-a",
             }
@@ -169,7 +170,7 @@ public sealed class FileContextEndpointTests
                 requestSchemaVersion = "v1",
                 queryFamily,
                 globPattern = "*.md",
-                requestedPaths = new[] { Path("docs/readme.md") },
+                requestedPaths = new[] { CanonicalPathTestData.Derived("docs/readme.md") },
                 limit = 5,
                 cursor = "cursor-a",
             };
@@ -245,7 +246,7 @@ public sealed class FileContextEndpointTests
             Content = JsonContent.Create(new
             {
                 requestSchemaVersion = "v1",
-                path = Path("docs/readme.md"),
+                path = CanonicalPathTestData.Derived("docs/readme.md"),
                 startOffset = 0,
                 endOffset = 1,
             }),
@@ -283,7 +284,7 @@ public sealed class FileContextEndpointTests
             Content = JsonContent.Create(new
             {
                 requestSchemaVersion = "v1",
-                paths = new[] { Path("docs/secret.md") },
+                paths = new[] { CanonicalPathTestData.Derived("docs/secret.md") },
             }),
         };
         AddQueryHeaders(request);
@@ -312,7 +313,7 @@ public sealed class FileContextEndpointTests
             Content = JsonContent.Create(new
             {
                 requestSchemaVersion = "v1",
-                path = Path("docs/readme.md"),
+                path = CanonicalPathTestData.Derived("docs/readme.md"),
                 startOffset = 128,
                 endOffset = 256,
             }),
@@ -343,7 +344,7 @@ public sealed class FileContextEndpointTests
             Content = JsonContent.Create(new
             {
                 requestSchemaVersion = "v1",
-                paths = new[] { Path("docs/readme.md") },
+                paths = new[] { CanonicalPathTestData.Derived("docs/readme.md") },
             }),
         };
         AddQueryHeaders(request);
@@ -370,7 +371,7 @@ public sealed class FileContextEndpointTests
             Content = JsonContent.Create(new
             {
                 requestSchemaVersion = "v1",
-                paths = new[] { Path("docs/secret.md") },
+                paths = new[] { CanonicalPathTestData.Derived("docs/secret.md") },
             }),
         };
         AddQueryHeaders(request);
@@ -435,9 +436,9 @@ public sealed class FileContextEndpointTests
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new StaticClaimTransformEvidenceAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IUtcClock>();
         builder.Services.AddSingleton<IUtcClock>(new FixedUtcClock(Now));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
@@ -478,9 +479,6 @@ public sealed class FileContextEndpointTests
         request.Headers.Add("X-Hexalith-Task-Id", "task-a");
         request.Headers.Add("X-Hexalith-Freshness", "snapshot_per_task");
     }
-
-    private static PathMetadata Path(string normalizedPath)
-        => new(normalizedPath, normalizedPath.Split('/').Last(), "tenant_sensitive_document", "NFC");
 
     private static IFolderTenantAccessProjectionStore TenantStore()
     {
@@ -536,7 +534,7 @@ public sealed class FileContextEndpointTests
 
             return Task.FromResult(new WorkspaceFileContextSourceResult(
                 Status,
-                [new WorkspaceFileContextItem(Path("docs/readme.md"), "file", 1, "tenant_sensitive", "not_redacted")],
+                [new WorkspaceFileContextItem(CanonicalPathTestData.Derived("docs/readme.md"), "file", 1, "tenant_sensitive", "not_redacted")],
                 null,
                 null,
                 null,
@@ -555,25 +553,6 @@ public sealed class FileContextEndpointTests
                 WorkspaceFileContextQueryKind.Range => "range",
                 _ => "metadata",
             };
-    }
-
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string? tenantId, string? principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(actionToken);
-            return string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(principalId)
-                ? EventStoreClaimTransformEvidence.Missing()
-                : EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
-        }
     }
 
     private sealed class AllowingFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider

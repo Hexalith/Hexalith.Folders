@@ -1,7 +1,7 @@
 using System.Diagnostics;
 
+using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Observability;
-using Hexalith.Folders.Server.Authentication;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;

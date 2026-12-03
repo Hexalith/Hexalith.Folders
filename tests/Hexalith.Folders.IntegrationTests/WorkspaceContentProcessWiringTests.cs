@@ -19,7 +19,8 @@ using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Testing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -42,7 +43,7 @@ public sealed class WorkspaceContentProcessWiringTests
         var clock = new FixedTimeProvider(now);
         var repository = new InMemoryFolderRepository(timeProvider: clock);
         Seed(repository, now);
-        var context = new TenantContext();
+        var context = new TestTenantContextAccessor("tenant-a", "user-a");
         var tenants = new InMemoryFolderTenantAccessProjectionStore();
         await tenants.SaveAsync(new FolderTenantAccessProjection
         {
@@ -70,7 +71,8 @@ public sealed class WorkspaceContentProcessWiringTests
         builder.Configuration["Folders:WorkspaceFilePolicy:Restricted:0"] = "private/**";
         builder.Services.AddFoldersServerTestDefaults(); builder.Services.AddFoldersServer();
         Replace<IEventStoreGatewayClient>(builder, gateway); Replace<IFolderRepository>(builder, repository);
-        Replace<ITenantContextAccessor>(builder, context); Replace<IEventStoreClaimTransformEvidenceAccessor>(builder, context);
+        Replace<ITenantContextAccessor>(builder, context);
+        Replace<IEventStoreClaimTransformEvidenceAccessor>(builder, new TestClaimTransformEvidenceAccessor(context, requireIdentity: false, validateActionToken: false));
         Replace<IFolderTenantAccessProjectionStore>(builder, tenants); Replace<IEffectivePermissionsReadModel>(builder, permissions);
         Replace<IEventStoreAuthorizationValidator>(builder, new AllowingEventStoreAuthorizationValidator());
         Replace<TimeProvider>(builder, clock); Replace<IUtcClock>(builder, new FixedUtcClock(now));
@@ -260,16 +262,6 @@ public sealed class WorkspaceContentProcessWiringTests
                 "user-a", "seed-correlation", "task-a", "locked", "locked-fp", now) { LockFence = 1 },
         ]);
 
-    private sealed class TenantContext : ITenantContextAccessor, IEventStoreClaimTransformEvidenceAccessor
-    {
-        public string? AuthoritativeTenantId => "tenant-a";
-        public string? PrincipalId => "user-a";
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken) => EventStoreClaimTransformEvidence.Allowed("tenant-a", "user-a", [actionToken]);
-    }
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
     private sealed class SourceAuthority(InMemoryFolderRepository repository) : IContentAuthority
     {
         public Task AuthorizeAsync(ClaimsPrincipal principal, ContentScope scope, ContentOperation operation, object resource, CancellationToken token)

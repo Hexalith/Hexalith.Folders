@@ -3,6 +3,8 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
+using Hexalith.Folders.Testing.Paths;
+using Hexalith.Folders.Testing.Time;
 
 using Shouldly;
 using Xunit;
@@ -424,7 +426,7 @@ public sealed class FolderWorkspaceCommitServiceTests
             "operation-file-a",
             "add",
             "PutFileInline",
-            new PathMetadata("docs/readme.md", "readme.md", "tenant_sensitive_document", "NFC"),
+            CanonicalPathTestData.Default(),
             "hashref-a",
             12,
             "text/plain",
@@ -555,8 +557,4 @@ public sealed class FolderWorkspaceCommitServiceTests
             => Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1"));
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

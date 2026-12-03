@@ -24,6 +24,7 @@ using Hexalith.Folders.Server;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Provisioning;
 using Hexalith.Folders.Server.Tests.Provisioning;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 using Hexalith.Folders.Testing.Providers;
 using Hexalith.Folders.Tests.OperationalStatus;
@@ -349,8 +350,8 @@ public sealed class ProductionProcessWireEventTests
             new EffectivePermissionsFreshness("read_your_writes", now, "1", false, null),
             RevocationFreshnessEstablished: true, TaskScope: null));
 
-        ITenantContextAccessor tenantContext = new ProductionProcessTenantContextAccessor();
-        IEventStoreClaimTransformEvidenceAccessor claims = new ProductionProcessClaimTransformEvidenceAccessor();
+        ITenantContextAccessor tenantContext = new TestTenantContextAccessor("tenant-a", "user-a");
+        IEventStoreClaimTransformEvidenceAccessor claims = new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false);
 
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -778,9 +779,9 @@ public sealed class ProductionProcessWireEventTests
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new ProductionProcessTenantContextAccessor());
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new ProductionProcessClaimTransformEvidenceAccessor());
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(tenants);
         builder.Services.RemoveAll<IEffectivePermissionsReadModel>();
@@ -921,9 +922,9 @@ public sealed class ProductionProcessWireEventTests
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new ProductionProcessTenantContextAccessor());
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new ProductionProcessClaimTransformEvidenceAccessor());
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(tenants);
         builder.Services.RemoveAll<IEffectivePermissionsReadModel>();
@@ -1028,9 +1029,9 @@ public sealed class ProductionProcessWireEventTests
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new ProductionProcessTenantContextAccessor());
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new ProductionProcessClaimTransformEvidenceAccessor());
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(tenants);
         builder.Services.RemoveAll<IEffectivePermissionsReadModel>();
@@ -1150,9 +1151,9 @@ public sealed class ProductionProcessWireEventTests
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new ProductionProcessTenantContextAccessor());
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new ProductionProcessClaimTransformEvidenceAccessor());
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(tenants);
         builder.Services.RemoveAll<IEffectivePermissionsReadModel>();

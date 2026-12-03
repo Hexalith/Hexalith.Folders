@@ -1,4 +1,5 @@
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Testing.Paths;
 
 using Shouldly;
 using Xunit;
@@ -13,7 +14,7 @@ public sealed class WorkspacePathPolicyValidatorTests
     public void PathPolicyClassShouldRejectTrailingControlCharacters(string pathPolicyClass)
     {
         WorkspacePathPolicyResult result = WorkspacePathPolicyValidator.Validate(
-            new PathMetadata("docs/readme.md", "readme.md", pathPolicyClass, "NFC"));
+            CanonicalPathTestData.Default(pathPolicyClass));
         result.IsAccepted.ShouldBeFalse();
     }
 
@@ -21,11 +22,7 @@ public sealed class WorkspacePathPolicyValidatorTests
     public void CanonicalWorkspaceRelativePathShouldBeAcceptedWithDigestEvidence()
     {
         WorkspacePathPolicyResult result = WorkspacePathPolicyValidator.Validate(
-            new PathMetadata(
-                "docs/readme.md",
-                "readme.md",
-                "tenant_sensitive_document",
-                "NFC"));
+            CanonicalPathTestData.Default());
 
         result.IsAccepted.ShouldBeTrue();
         result.Decision.ShouldBe(WorkspacePathPolicyDecision.Accepted);
@@ -33,35 +30,16 @@ public sealed class WorkspacePathPolicyValidatorTests
         result.PathPolicyClass.ShouldBe("tenant_sensitive_document");
     }
 
+    public static TheoryData<string, WorkspacePathPolicyDecision> UnsafeValidatorRows() => new(CanonicalPathTestData.UnsafeValidatorPaths);
+
     [Theory]
-    [InlineData("../secret.txt", WorkspacePathPolicyDecision.Traversal)]
-    [InlineData("/etc/passwd", WorkspacePathPolicyDecision.AbsolutePath)]
-    [InlineData("C:/temp/file.txt", WorkspacePathPolicyDecision.AbsolutePath)]
-    [InlineData("//server/share/file.txt", WorkspacePathPolicyDecision.AbsolutePath)]
-    [InlineData("docs\\readme.md", WorkspacePathPolicyDecision.MixedSeparators)]
-    [InlineData("docs//readme.md", WorkspacePathPolicyDecision.EmptySegment)]
-    [InlineData("docs/./readme.md", WorkspacePathPolicyDecision.DotSegment)]
-    [InlineData("docs/%2e%2e/secret.txt", WorkspacePathPolicyDecision.PercentDotSegmentSmuggling)]
-    [InlineData("docs/%2E/secret.txt", WorkspacePathPolicyDecision.PercentDotSegmentSmuggling)]
-    [InlineData("docs%2fsecret.txt", WorkspacePathPolicyDecision.WorkspaceRootEscape)]
-    [InlineData("docs/con.txt", WorkspacePathPolicyDecision.ReservedPlatformName)]
-    [InlineData("docs/NUL.md", WorkspacePathPolicyDecision.ReservedPlatformName)]
-    [InlineData("docs/lpt9", WorkspacePathPolicyDecision.ReservedPlatformName)]
-    [InlineData("docs/name .txt", WorkspacePathPolicyDecision.TrailingSpaceOrDotAmbiguity)]
-    [InlineData("docs/name./file.txt", WorkspacePathPolicyDecision.TrailingSpaceOrDotAmbiguity)]
-    [InlineData("docs/", WorkspacePathPolicyDecision.EmptySegment)]
-    [InlineData("docs/secret\u0001.txt", WorkspacePathPolicyDecision.ControlCharacter)]
-    [InlineData("docs/Ａ-folder.txt", WorkspacePathPolicyDecision.UnicodeNormalizationAmbiguity)]
+    [MemberData(nameof(UnsafeValidatorRows))]
     public void UnsafeNormalizedPathShouldBeDeniedWithoutPathEcho(
         string normalizedPath,
         WorkspacePathPolicyDecision expectedDecision)
     {
         WorkspacePathPolicyResult result = WorkspacePathPolicyValidator.Validate(
-            new PathMetadata(
-                normalizedPath,
-                "safe-name.txt",
-                "tenant_sensitive_document",
-                "NFC"));
+            CanonicalPathTestData.Unsafe(normalizedPath));
 
         result.IsAccepted.ShouldBeFalse();
         result.Decision.ShouldBe(expectedDecision);
@@ -75,11 +53,7 @@ public sealed class WorkspacePathPolicyValidatorTests
     public void UnsafeDisplayNameShouldBeDeniedWithoutPathEcho(string displayName)
     {
         WorkspacePathPolicyResult result = WorkspacePathPolicyValidator.Validate(
-            new PathMetadata(
-                "docs/readme.md",
-                displayName,
-                "tenant_sensitive_document",
-                "NFC"));
+            CanonicalPathTestData.WithDisplayName("docs/readme.md", displayName));
 
         result.IsAccepted.ShouldBeFalse();
         result.UnsafePath.ShouldBeNull();
@@ -91,11 +65,7 @@ public sealed class WorkspacePathPolicyValidatorTests
         string nonNfc = "docs/cafe\u0301.txt";
 
         WorkspacePathPolicyResult result = WorkspacePathPolicyValidator.Validate(
-            new PathMetadata(
-                nonNfc,
-                "cafe.txt",
-                "tenant_sensitive_document",
-                "NFC"));
+            CanonicalPathTestData.WithDisplayName(nonNfc, "cafe.txt"));
 
         result.IsAccepted.ShouldBeFalse();
         result.Decision.ShouldBe(WorkspacePathPolicyDecision.UnicodeNormalizationAmbiguity);
@@ -105,11 +75,7 @@ public sealed class WorkspacePathPolicyValidatorTests
     public void InvisibleFormatCharactersShouldBeDenied()
     {
         WorkspacePathPolicyResult result = WorkspacePathPolicyValidator.Validate(
-            new PathMetadata(
-                "docs/readme\u200b.md",
-                "readme.md",
-                "tenant_sensitive_document",
-                "NFC"));
+            CanonicalPathTestData.WithDisplayName("docs/readme\u200b.md", "readme.md"));
 
         result.IsAccepted.ShouldBeFalse();
         result.Decision.ShouldBe(WorkspacePathPolicyDecision.InvisibleCharacter);
@@ -119,20 +85,12 @@ public sealed class WorkspacePathPolicyValidatorTests
     public void OverLengthPathAndDisplayNameShouldBeDenied()
     {
         WorkspacePathPolicyValidator.Validate(
-                new PathMetadata(
-                    new string('a', 513),
-                    "safe-name.txt",
-                    "tenant_sensitive_document",
-                    "NFC"))
+                CanonicalPathTestData.Unsafe(new string('a', 513)))
             .Decision
             .ShouldBe(WorkspacePathPolicyDecision.OverLength);
 
         WorkspacePathPolicyValidator.Validate(
-                new PathMetadata(
-                    "docs/readme.md",
-                    new string('a', 129),
-                    "tenant_sensitive_document",
-                    "NFC"))
+                CanonicalPathTestData.WithDisplayName("docs/readme.md", new string('a', 129)))
             .Decision
             .ShouldBe(WorkspacePathPolicyDecision.InvalidDisplayName);
     }

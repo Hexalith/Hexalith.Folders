@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 
 using Xunit;
@@ -212,13 +213,6 @@ public sealed class Pd10ConformanceSetTests
         ((YamlScalarNode)node.Children[new YamlScalarNode(key)]).Value ?? string.Empty;
 
     private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "Hexalith.Folders.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        return current?.FullName ?? throw new InvalidOperationException("Hexalith.Folders repository root was not found.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Hexalith.Folders repository root was not found.");
 }

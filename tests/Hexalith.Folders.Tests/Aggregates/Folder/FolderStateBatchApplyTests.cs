@@ -5,6 +5,7 @@ using System.Text;
 
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Projections.OperationalStatus;
+using Hexalith.Folders.Testing.Paths;
 
 using Shouldly;
 
@@ -325,7 +326,7 @@ public sealed class FolderStateBatchApplyTests
         string? receiptSeed,
         string? projectRef = null)
     {
-        PathMetadata metadata = new(path, path.Split('/')[^1], "content_allowed", "NFC");
+        PathMetadata metadata = CanonicalPathTestData.Derived(path, "content_allowed");
         string pathDigest = WorkspacePathPolicyValidator.ComputePathMetadataDigest(metadata);
         string targetDigest = WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", metadata);
         bool remove = kind == "remove";
@@ -391,7 +392,7 @@ public sealed class FolderStateBatchApplyTests
         string commandId,
         string taskId)
     {
-        PathMetadata metadata = new(path, path.Split('/')[^1], "content_allowed", "NFC");
+        PathMetadata metadata = CanonicalPathTestData.Derived(path, "content_allowed");
         string pathDigest = WorkspacePathPolicyValidator.ComputePathMetadataDigest(metadata);
         string targetDigest = WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", metadata);
         return new WorkspaceFileMutationAccepted(

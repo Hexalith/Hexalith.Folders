@@ -6,7 +6,7 @@ using Hexalith.Folders;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Server;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Authentication;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -32,9 +32,9 @@ public sealed class HistoricalMutationAuthorizationTests
         builder.Services.AddSingleton<IEventStoreAuthorizationValidator, HistoricalMutationAllowingValidator>();
         builder.Services.RemoveAll<IDaprPolicyEvidenceProvider>();
         builder.Services.AddSingleton<IDaprPolicyEvidenceProvider, HistoricalMutationAllowingDaprPolicy>();
-        HistoricalMutationStaticIdentity identity = new();
+        TestTenantContextAccessor identity = new("tenant-a", "user-a");
         builder.Services.AddSingleton<ITenantContextAccessor>(identity);
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(identity);
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor(identity, requireIdentity: false, validateActionToken: false));
 
         await using WebApplication app = builder.Build();
         InMemoryFolderTenantAccessProjectionStore tenants = (InMemoryFolderTenantAccessProjectionStore)app.Services

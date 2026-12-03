@@ -6,7 +6,7 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Server.Authorization;
 using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Server;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Authentication;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -301,7 +301,7 @@ public sealed class FolderAuditEndpointFilterTests
         });
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(telemetry);
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor("tenant-a", "principal-a"));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "principal-a"));
 
         WebApplication app = builder.Build();
         map(app);
@@ -345,10 +345,4 @@ public sealed class FolderAuditEndpointFilterTests
             => _observations.Single();
     }
 
-    private sealed class StaticTenantContextAccessor(string tenantId, string principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId { get; } = tenantId;
-
-        public string? PrincipalId { get; } = principalId;
-    }
 }

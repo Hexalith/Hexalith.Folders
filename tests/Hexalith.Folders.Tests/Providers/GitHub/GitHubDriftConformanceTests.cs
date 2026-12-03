@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.GitHub;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Testing.Providers;
 using Hexalith.Folders.Tests.Providers.Forgejo;
 
@@ -513,20 +514,8 @@ public sealed class GitHubDriftConformanceTests
         Path.Combine(RepositoryRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Unable to locate the repository root from the test base directory.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Unable to locate the repository root from the test base directory.");
 
     private sealed record CoverageRow(string ProviderNeutralCategory, string ProvingFixture, string ProvingCondition);
 

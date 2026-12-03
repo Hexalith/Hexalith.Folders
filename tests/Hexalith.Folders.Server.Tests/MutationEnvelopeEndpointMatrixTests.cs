@@ -9,10 +9,11 @@ using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Server.Authorization;
-using Hexalith.Folders.Server.Authentication;
 
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -369,7 +370,7 @@ public sealed class MutationEnvelopeEndpointMatrixTests
         builder.Services.RemoveAll<IEventStoreGatewayClient>();
         builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
 
         WebApplication app = builder.Build();
         WorkspaceContentTransportTestServices.Authenticate(app);
@@ -625,13 +626,6 @@ public sealed class MutationEnvelopeEndpointMatrixTests
                 request.Headers.Add(HeaderName, UnsafeValue);
             }
         }
-    }
-
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
     }
 
     private sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClient

@@ -11,8 +11,8 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
-using Hexalith.Folders.Server.Authentication;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -321,10 +321,10 @@ public sealed class BranchRefPolicyEndpointTests
         builder.Services.RemoveAll<IEventStoreGatewayClient>();
         builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
         builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
-            new StaticClaimTransformEvidenceAccessor(tenantId, principalId));
+            new TestClaimTransformEvidenceAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IUtcClock>();
         builder.Services.AddSingleton<IUtcClock>(new FixedUtcClock(Now));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
@@ -448,25 +448,6 @@ public sealed class BranchRefPolicyEndpointTests
         request.Headers.Add("X-Correlation-Id", "correlation-a");
         request.Headers.Add("X-Hexalith-Task-Id", "task-a");
         request.Headers.Add("X-Hexalith-Freshness", "eventually_consistent");
-    }
-
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string? tenantId, string? principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(actionToken);
-            return string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(principalId)
-                ? EventStoreClaimTransformEvidence.Missing()
-                : EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
-        }
     }
 
     private sealed class CountingBranchRefPolicyReadModel(IBranchRefPolicyReadModel inner) : IBranchRefPolicyReadModel

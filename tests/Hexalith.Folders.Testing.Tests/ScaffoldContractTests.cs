@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
 
@@ -204,7 +205,7 @@ public sealed class ScaffoldContractTests
         AssertReferences(references, "Hexalith.Folders.Testing", ["Hexalith.EventStore.ServiceDefaults", "Hexalith.Folders", "Hexalith.Folders.Contracts"]);
         AssertReferences(references, "Hexalith.Folders.Sample", ["Hexalith.Folders.Client"]);
         AssertReferences(references, "Hexalith.Folders.Sample.Tests", ["Hexalith.Folders.Sample"]);
-        AssertReferences(references, "Hexalith.Folders.Contracts.Tests", ["Hexalith.Folders.Aspire", "Hexalith.Folders.Contracts"]);
+        AssertReferences(references, "Hexalith.Folders.Contracts.Tests", ["Hexalith.Folders.Aspire", "Hexalith.Folders.Contracts", "Hexalith.Folders.Testing"]);
         AssertReferences(references, "Hexalith.Folders.EventStoreExtensions", ["Hexalith.EventStore.DomainService", "Hexalith.Folders.Contracts"]);
         AssertReferences(references, "Hexalith.Folders.EventStore", ["Hexalith.EventStore.DomainService", "Hexalith.EventStore.Gateway", "Hexalith.EventStore.Testing", "Hexalith.Folders.EventStoreExtensions"]);
         // Raw XML includes the private source proof edge; keep it restricted to the exact Debug opt-in.
@@ -866,15 +867,8 @@ public sealed class ScaffoldContractTests
     }
 
     private static string RepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Hexalith.Folders.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Repository root was not found.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Repository root was not found.");
 
     private static string[] ReadSolutionProjectPaths(string root)
     {

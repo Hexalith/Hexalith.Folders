@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
 using YamlDotNet.RepresentationModel;
@@ -1280,20 +1281,8 @@ operations:
     }
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Could not locate repository root.");
 
     private sealed record GeneratorResult(int ExitCode, string Output, string Error);
 }

@@ -6,6 +6,7 @@ using Hexalith.Folders.Projections.OperationalStatus;
 using Shouldly;
 using Xunit;
 
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
 
 namespace Hexalith.Folders.Tests.Aggregates.Folder;
@@ -369,7 +370,7 @@ public sealed class FolderWorkspaceCommitAggregateTests
             "operation-file-a",
             "add",
             "PutFileInline",
-            new PathMetadata("docs/readme.md", "readme.md", "tenant_sensitive_document", "NFC"),
+            CanonicalPathTestData.Default(),
             "hashref-a",
             12,
             "text/plain",

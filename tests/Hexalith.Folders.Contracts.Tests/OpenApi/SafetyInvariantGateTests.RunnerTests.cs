@@ -14,6 +14,7 @@ public sealed partial class SafetyInvariantGateTests
     [InlineData("Hexalith.Folders.Contracts.Tests.runtimeconfig.json", 0, "prerequisite_drift", 1, true)]
     [InlineData("Hexalith.Folders.Contracts.dll", 0, "prerequisite_drift", 1, true)]
     [InlineData("Hexalith.Folders.Aspire.dll", 0, "prerequisite_drift", 1, true)]
+    [InlineData("Hexalith.Folders.Testing.dll", 0, "prerequisite_drift", 1, true)]
     [InlineData(null, 0, "passed", 0, true)]
     [InlineData(null, 7, "failed", 7, true)]
     [InlineData("Hexalith.Folders.Contracts.dll", 0, "prerequisite_drift", 1, false)]
@@ -36,6 +37,7 @@ public sealed partial class SafetyInvariantGateTests
                 "Hexalith.Folders.Contracts.Tests.runtimeconfig.json",
                 "Hexalith.Folders.Contracts.dll",
                 "Hexalith.Folders.Aspire.dll",
+                "Hexalith.Folders.Testing.dll",
             ];
             foreach (string file in requiredFiles.Where(file => file != missingFile))
             {

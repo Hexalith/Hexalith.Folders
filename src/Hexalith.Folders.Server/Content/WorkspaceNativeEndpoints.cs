@@ -5,7 +5,7 @@ using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Server.Provisioning;
 using Hexalith.Folders.Queries.FileContext;
 using Microsoft.AspNetCore.Http;

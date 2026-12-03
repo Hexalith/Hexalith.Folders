@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
 
@@ -364,21 +365,9 @@ public sealed partial class CapacityCalibrationConformanceTests
     }
 
     private static string RepositoryPath(string relativePath)
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            string candidate = Path.Combine(directory.FullName, "Hexalith.Folders.slnx");
-            if (File.Exists(candidate))
-            {
-                return Path.Combine(directory.FullName, relativePath);
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate repository root.");
-    }
+        => Path.Combine(
+            RepositoryTestPaths.FindRoot() ?? throw new DirectoryNotFoundException("Could not locate repository root."),
+            relativePath);
 
     [GeneratedRegex(@"\bTBD\b|\breference_pending\b|\blater\b|prose-only", RegexOptions.IgnoreCase)]
     private static partial Regex PlaceholderPattern();

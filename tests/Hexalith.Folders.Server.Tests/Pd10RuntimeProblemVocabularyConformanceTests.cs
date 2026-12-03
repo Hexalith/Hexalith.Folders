@@ -16,6 +16,8 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -1307,7 +1309,7 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
                 new HistoricalMutationAllowingDaprPolicy(),
                 clock);
 
-            HistoricalMutationStaticIdentity identity = new();
+            TestTenantContextAccessor identity = new("tenant-a", "user-a");
 
             CommandEnvelope validCommand = new(
                 MessageId: "msg_0000000000000001",
@@ -1329,7 +1331,7 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
                 [],
                 authorizer,
                 identity,
-                identity,
+                new TestClaimTransformEvidenceAccessor(identity, requireIdentity: false, validateActionToken: false),
                 new FolderCommandActionTokenMapper(),
                 new ScopedLayeredFolderAuthorizationResultAccessor(),
                 humanReceiptVerifier: new HumanAuthorityReceiptVerifier(
@@ -1355,7 +1357,7 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
                 [],
                 authorizer,
                 identity,
-                identity,
+                new TestClaimTransformEvidenceAccessor(identity, requireIdentity: false, validateActionToken: false),
                 new FolderCommandActionTokenMapper(),
                 new ScopedLayeredFolderAuthorizationResultAccessor());
             CommandEnvelope invalidEnvelopeCommand = validCommand with { Extensions = null };
@@ -1389,7 +1391,7 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
                 [new NoOpTestDomainProcessor(), new NoOpTestDomainProcessor()],
                 authorizer,
                 identity,
-                identity,
+                new TestClaimTransformEvidenceAccessor(identity, requireIdentity: false, validateActionToken: false),
                 new FolderCommandActionTokenMapper(),
                 new ScopedLayeredFolderAuthorizationResultAccessor());
             IResult multiProcessorResult = await multiProcessorHandler.ProcessAsync(
@@ -1475,11 +1477,11 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
         builder.Services.AddSingleton<IEventStoreAuthorizationValidator, HistoricalMutationAllowingValidator>();
         builder.Services.RemoveAll<IDaprPolicyEvidenceProvider>();
         builder.Services.AddSingleton<IDaprPolicyEvidenceProvider, HistoricalMutationAllowingDaprPolicy>();
-        HistoricalMutationStaticIdentity endpointIdentity = new();
+        TestTenantContextAccessor endpointIdentity = new("tenant-a", "user-a");
         builder.Services.RemoveAll<ITenantContextAccessor>();
         builder.Services.AddSingleton<ITenantContextAccessor>(endpointIdentity);
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(endpointIdentity);
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor(endpointIdentity, requireIdentity: false, validateActionToken: false));
         builder.Services.RemoveAll<HumanAuthorityReceiptVerifier>();
         for (int index = builder.Services.Count - 1; index >= 0; index--)
         {
@@ -1652,16 +1654,16 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
 
         if (includeIdentity)
         {
-            HistoricalMutationStaticIdentity identity = new();
+            TestTenantContextAccessor identity = new("tenant-a", "user-a");
             builder.Services.AddSingleton<ITenantContextAccessor>(identity);
-            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(identity);
+            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor(identity, requireIdentity: false, validateActionToken: false));
         }
         else
         {
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddOptions<TenantContextOptions>();
             builder.Services.AddSingleton<ITenantContextAccessor, HttpContextTenantContextAccessor>();
-            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new HistoricalMutationStaticIdentity());
+            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false));
         }
 
         WebApplication app = builder.Build();
@@ -2045,20 +2047,8 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
         => node.ShouldBeOfType<YamlScalarNode>().Value ?? string.Empty;
 
     private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Hexalith.Folders.slnx")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate Hexalith.Folders repository root.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new DirectoryNotFoundException("Could not locate Hexalith.Folders repository root.");
 
     private sealed class AllowingTestFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider
     {

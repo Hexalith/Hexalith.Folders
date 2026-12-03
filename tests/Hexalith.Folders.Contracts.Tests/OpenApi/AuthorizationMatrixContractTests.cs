@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
 using YamlDotNet.RepresentationModel;
@@ -1050,23 +1051,8 @@ public sealed class AuthorizationMatrixContractTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        foreach (string seed in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
-        {
-            DirectoryInfo? current = new(seed);
-            while (current is not null)
-            {
-                if (File.Exists(Path.Combine(current.FullName, "Hexalith.Folders.slnx")))
-                {
-                    return current.FullName;
-                }
-
-                current = current.Parent;
-            }
-        }
-
-        throw new InvalidOperationException("GOVERNANCE-PREREQUISITE-DRIFT: repository root was not found.");
-    }
+        => RepositoryTestPaths.FindRootFromAppBaseOrCurrentDirectory()
+            ?? throw new InvalidOperationException("GOVERNANCE-PREREQUISITE-DRIFT: repository root was not found.");
 
     private sealed record FamilyRow(string Family, string Scope, int OperationCount);
 

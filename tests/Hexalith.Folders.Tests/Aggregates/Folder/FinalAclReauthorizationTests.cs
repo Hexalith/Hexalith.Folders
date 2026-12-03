@@ -6,6 +6,7 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.Aggregates.Organization;
 using Hexalith.Folders.Tests.OperationalStatus;
 using Microsoft.Extensions.Options;
@@ -23,7 +24,7 @@ public sealed class FinalAclReauthorizationTests
     {
         RecordingFolderRepository repository = new();
         FinalAclRevokingPermissions permissions = new();
-        FolderCreationService service = new(AuthorizationService(permissions), repository, new FinalAclFixedTimeProvider(Now));
+        FolderCreationService service = new(AuthorizationService(permissions), repository, new FixedTimeProvider(Now));
         FolderCreationRequest request = new(
             "tenant-a", "principal-a",
             EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a", [FolderCreationService.ActionToken]),
@@ -42,7 +43,7 @@ public sealed class FinalAclReauthorizationTests
     {
         RecordingOrganizationProviderBindingRepository repository = new(ProviderBindingCommandFactory.StateWithConfigurePermission());
         FinalAclRevokingPermissions permissions = new();
-        ConfigureProviderBindingService service = new(AuthorizationService(permissions), repository, new FinalAclFixedTimeProvider(Now));
+        ConfigureProviderBindingService service = new(AuthorizationService(permissions), repository, new FixedTimeProvider(Now));
         ConfigureProviderBindingServiceRequest request = new(
             "tenant-a", "principal-a",
             EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a", [ConfigureProviderBindingService.ActionToken]),
@@ -62,7 +63,7 @@ public sealed class FinalAclReauthorizationTests
         RecordingOrganizationProviderBindingRepository repository = new();
         FinalAclRevokingPermissions permissions = new(allowedCalls: 2);
         ConfigureProviderBindingService service = new(AuthorizationService(permissions), repository,
-            new FinalAclFixedTimeProvider(Now));
+            new FixedTimeProvider(Now));
         ConfigureProviderBindingServiceRequest request = new(
             "tenant-a", "principal-a",
             EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a",
@@ -98,7 +99,7 @@ public sealed class FinalAclReauthorizationTests
         { Profiles = new Dictionary<string, ProviderBindingProfile> { ["known-profile"] = profile } });
         RecordingOrganizationProviderBindingRepository repository = new();
         ConfigureProviderBindingService service = new(AuthorizationService(new FinalAclRevokingPermissions(2)), repository,
-            new FinalAclFixedTimeProvider(Now), options);
+            new FixedTimeProvider(Now), options);
         var request = new ConfigureProviderBindingServiceRequest("tenant-a", "principal-a",
             EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a", [ConfigureProviderBindingService.ActionToken]),
             "binding-a", "github", "credential-a", "correlation-a", "task-a", "profile-key", null,
@@ -127,7 +128,7 @@ public sealed class FinalAclReauthorizationTests
         RecordingOrganizationProviderBindingRepository repository = new();
         FinalAclRevokingPermissions permissions = new(allowedCalls: 2);
         ConfigureProviderBindingService service = new(AuthorizationService(permissions), repository,
-            new FinalAclFixedTimeProvider(Now), Options.Create(new FoldersProviderBindingOptions
+            new FixedTimeProvider(Now), Options.Create(new FoldersProviderBindingOptions
             {
                 Profiles = new Dictionary<string, ProviderBindingProfile>
                 {
@@ -185,7 +186,7 @@ public sealed class FinalAclReauthorizationTests
             new FixedProviderBindingReader(),
             resolver,
             repository,
-            new FinalAclFixedTimeProvider(Now));
+            new FixedTimeProvider(Now));
 
     private static RecordingFolderRepository SeededRepository()
     {

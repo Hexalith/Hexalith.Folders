@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 
 using Xunit;
@@ -324,20 +325,8 @@ public sealed class ProviderCompatibilityCatalogContractTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Unable to locate the repository root from the test base directory.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Unable to locate the repository root from the test base directory.");
 
     private static readonly Regex CeilingRowPattern = new(
         @"^\|\s*`(?<id>CC\d+)`\s*\|\s*(?<scope>[^|]+)\|\s*(?<value>[^|]+)\|\s*(?<constant>[^|]+)\|\s*(?<gap>[^|]+)\|$",

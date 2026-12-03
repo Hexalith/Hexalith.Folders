@@ -1,5 +1,6 @@
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Testing.Paths;
 
 using System.Text;
 using System.Text.Json.Nodes;
@@ -352,20 +353,8 @@ public sealed class Pd10ProtectedOperationCatalogTests
         => Pd10ProtectedOperationCatalog.Descriptors.Single(item => item.OperationId == operationId);
 
     private static string LocateRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Hexalith.Folders.slnx")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Could not locate repository root.");
 
     private static string ToKebabCase(string value)
     {

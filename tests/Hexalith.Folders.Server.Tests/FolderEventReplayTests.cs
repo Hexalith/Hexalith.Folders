@@ -13,6 +13,7 @@ using Hexalith.Folders.Projections.OperationalStatus;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Routing;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Paths;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -107,7 +108,7 @@ public sealed class FolderEventReplayTests
         {
             string fileId = $"file-{fileIndex:D4}";
             string path = $"docs/dir-{fileIndex / 100:D2}/file-{fileIndex:D4}.txt";
-            PathMetadata metadata = new(path, $"file-{fileIndex:D4}.txt", "content_allowed", "NFC");
+            PathMetadata metadata = CanonicalPathTestData.WithDisplayName(path, $"file-{fileIndex:D4}.txt", "content_allowed");
             string pathDigest = WorkspacePathPolicyValidator.ComputePathMetadataDigest(metadata);
             string targetDigest = WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", metadata);
             bool removeFinal = fileIndex % 2 == 0;

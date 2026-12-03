@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
@@ -260,20 +261,8 @@ public sealed class ForgejoLiveEvidenceTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Hexalith.Folders.slnx")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Repository root was not found from the test output directory.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Repository root was not found from the test output directory.");
 
     private static string Required(string name)
     {

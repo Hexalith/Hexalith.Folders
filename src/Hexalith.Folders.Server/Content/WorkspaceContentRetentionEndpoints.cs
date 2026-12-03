@@ -2,7 +2,7 @@ using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.EventStore.DomainService.Content;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Server.Provisioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;

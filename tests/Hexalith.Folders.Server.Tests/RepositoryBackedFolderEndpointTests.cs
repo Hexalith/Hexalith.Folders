@@ -6,11 +6,12 @@ using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Contracts.Streams;
+using Hexalith.Folders.Authorization;
 using Hexalith.Folders;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
-using Hexalith.Folders.Server.Authentication;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -1364,7 +1365,7 @@ public sealed class RepositoryBackedFolderEndpointTests
         builder.Services.RemoveAll<IEventStoreGatewayClient>();
         builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new FixedTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
 
         WebApplication app = builder.Build();
         app.MapFoldersServerEndpoints();
@@ -1514,13 +1515,6 @@ public sealed class RepositoryBackedFolderEndpointTests
         request.Headers.Add("Idempotency-Key", "idempotency-a");
         request.Headers.Add("X-Correlation-Id", "correlation-a");
         request.Headers.Add("X-Hexalith-Task-Id", "task-a");
-    }
-
-    private sealed class FixedTenantContextAccessor(string? tenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId { get; } = tenantId;
-
-        public string? PrincipalId { get; } = principalId;
     }
 
     private sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClient

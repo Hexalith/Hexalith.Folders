@@ -10,6 +10,7 @@ using Hexalith.Folders.Client.Generated;
 using Hexalith.Folders.Client.Generation.Shared;
 using Hexalith.Folders.Client.Idempotency;
 using Hexalith.Folders.Client.Serialization;
+using Hexalith.Folders.Testing.Paths;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Shouldly;
@@ -2358,18 +2359,8 @@ Lock_not_owned=52
                 : applicationBaseDirectory;
         }
 
-        DirectoryInfo? directory = new(startDirectoryPath);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Hexalith.Folders.slnx")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate Hexalith.Folders.slnx from the SDK test directory.");
+        return RepositoryTestPaths.FindRoot(startDirectoryPath)
+            ?? throw new InvalidOperationException("Could not locate Hexalith.Folders.slnx from the SDK test directory.");
     }
 
     // ToCamelCase and NormalizeName now live in YamlContractLoader (Hexalith.Folders.Client.Generation.Shared)

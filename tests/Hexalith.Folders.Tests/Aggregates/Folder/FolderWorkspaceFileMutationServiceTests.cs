@@ -1,6 +1,8 @@
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Testing.Paths;
+using Hexalith.Folders.Testing.Time;
 
 using Shouldly;
 using Xunit;
@@ -129,17 +131,10 @@ public sealed class FolderWorkspaceFileMutationServiceTests
         repository.AppendsAttempted.ShouldBe(0);
     }
 
+    public static TheoryData<string> UnsafeMutationRows() => new(CanonicalPathTestData.UnsafeMutationPaths);
+
     [Theory]
-    [InlineData("../secret.txt")]
-    [InlineData("/absolute.txt")]
-    [InlineData("docs\\mixed.txt")]
-    [InlineData("docs/%2e%2e/secret.txt")]
-    [InlineData("docs%2fsecret.txt")]
-    [InlineData("docs/NUL.md")]
-    [InlineData("docs/")]
-    [InlineData("docs/name .txt")]
-    [InlineData("docs/readme\u200b.md")]
-    [InlineData("docs/cafe\u0301.txt")]
+    [MemberData(nameof(UnsafeMutationRows))]
     public async Task UnsafePathInputsShouldDenyBeforeLifecycleSideEffectsAndNotEchoPath(string normalizedPath)
     {
         RecordingFolderRepository repository = LockedRepository();
@@ -579,7 +574,7 @@ public sealed class FolderWorkspaceFileMutationServiceTests
             OperationId: operationId,
             FileOperationKind: fileOperationKind,
             TransportOperation: transportOperation,
-            new PathMetadata(normalizedPath, "readme.md", "tenant_sensitive_document", "NFC"),
+            CanonicalPathTestData.WithDisplayName(normalizedPath, "readme.md"),
             ContentHashReference: contentHashReference,
             ByteLength: byteLength,
             MediaType: fileOperationKind is "add" or "change" ? "text/plain" : null,
@@ -798,8 +793,4 @@ public sealed class FolderWorkspaceFileMutationServiceTests
             => Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1"));
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

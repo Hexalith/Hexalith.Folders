@@ -1,5 +1,6 @@
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Queries.Folders;
+using Hexalith.Folders.Testing.Paths;
 
 using NBomber.Contracts;
 using NBomber.Contracts.Stats;
@@ -188,22 +189,15 @@ public static class LifecycleCapacityScenario
             : Response.Fail<string>(statusCode: SafeFailureStatus(code));
 
     private static string FindLoadReadme()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            string candidate = Path.Combine(directory.FullName, "README.md");
-            if (File.Exists(candidate)
-                && string.Equals(directory.Name, "load", StringComparison.Ordinal))
+        => RepositoryTestPaths.FindAncestorMatch(
+            AppContext.BaseDirectory,
+            static directory =>
             {
-                return candidate;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new FileNotFoundException("Could not locate tests/load/README.md from the load harness output directory.");
-    }
+                string candidate = Path.Combine(directory.FullName, "README.md");
+                return File.Exists(candidate) && string.Equals(directory.Name, "load", StringComparison.Ordinal)
+                    ? candidate
+                    : null;
+            }) ?? throw new FileNotFoundException("Could not locate tests/load/README.md from the load harness output directory.");
 
     private static string SafeFailureStatus(FolderResultCode code)
         => code switch

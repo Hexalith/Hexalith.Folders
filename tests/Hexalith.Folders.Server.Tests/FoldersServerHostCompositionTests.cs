@@ -25,6 +25,7 @@ using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Server;
 using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Paths;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
@@ -442,8 +443,7 @@ public sealed class FoldersServerHostCompositionTests
     [Fact]
     public async Task DeclaredServerProbesMatchTheActualProductionHost()
     {
-        DirectoryInfo? root = new(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Hexalith.Folders.slnx"))) root = root.Parent;
+        DirectoryInfo? root = RepositoryTestPaths.FindRoot() is { } rootPath ? new(rootPath) : null;
         using StreamReader reader = File.OpenText(Path.Combine(root!.FullName, "deploy/observability/production/observability.yaml"));
         YamlDotNet.RepresentationModel.YamlStream yaml = new(); yaml.Load(reader);
         var document = (YamlDotNet.RepresentationModel.YamlMappingNode)yaml.Documents[0].RootNode;

@@ -9,8 +9,8 @@ using Hexalith.Folders;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
-using Hexalith.Folders.Server.Authentication;
 
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -511,10 +511,10 @@ public sealed class WorkspaceStatusEndpointTests
         builder.Services.RemoveAll<IEventStoreGatewayClient>();
         builder.Services.AddSingleton<IEventStoreGatewayClient, UnsupportedGatewayClient>();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
         builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
-            new StaticClaimTransformEvidenceAccessor(tenantId, principalId));
+            new TestClaimTransformEvidenceAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IUtcClock>();
         builder.Services.AddSingleton<IUtcClock>(new FixedUtcClock(Now));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
@@ -720,25 +720,6 @@ public sealed class WorkspaceStatusEndpointTests
             WorkspaceStatusReadModelRequest request,
             CancellationToken cancellationToken = default)
             => Task.FromResult(result);
-    }
-
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string? tenantId, string? principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(actionToken);
-            return string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(principalId)
-                ? EventStoreClaimTransformEvidence.Missing()
-                : EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
-        }
     }
 
     private sealed class CountingWorkspaceStatusReadModel(IWorkspaceStatusReadModel inner) : IWorkspaceStatusReadModel

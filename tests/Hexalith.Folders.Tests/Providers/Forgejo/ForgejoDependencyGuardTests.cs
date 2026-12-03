@@ -1,5 +1,7 @@
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
+using Hexalith.Folders.Testing.Paths;
+using Hexalith.Folders.Testing.Time;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
@@ -152,7 +154,7 @@ public sealed class ForgejoDependencyGuardTests
         ServiceCollection services = new();
         CountingForgejoCredentialResolver credentialResolver = new();
         CountingForgejoApiClientFactory apiClientFactory = new();
-        services.AddSingleton<TimeProvider>(new ForgejoFixedTimeProvider(DateTimeOffset.Parse("2026-08-26T00:01:00+00:00")));
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(DateTimeOffset.Parse("2026-08-26T00:01:00+00:00")));
         services.AddSingleton<IForgejoCredentialResolver>(credentialResolver);
         services.AddSingleton<IForgejoApiClientFactory>(apiClientFactory);
         services.AddFoldersProviderReadiness();
@@ -177,7 +179,7 @@ public sealed class ForgejoDependencyGuardTests
         CountingForgejoCredentialResolver credentialResolver = new();
         CountingForgejoApiClientFactory apiClientFactory = new();
         CountingForgejoTargetResolver targetResolver = new();
-        services.AddSingleton<TimeProvider>(new ForgejoFixedTimeProvider(DateTimeOffset.Parse("2026-08-26T00:01:00+00:00")));
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(DateTimeOffset.Parse("2026-08-26T00:01:00+00:00")));
         services.AddSingleton<IForgejoCredentialResolver>(credentialResolver);
         services.AddSingleton<IForgejoApiClientFactory>(apiClientFactory);
         services.AddSingleton<IProviderRepositoryTargetResolver>(targetResolver);
@@ -323,18 +325,6 @@ public sealed class ForgejoDependencyGuardTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Could not locate repository root.");
 }

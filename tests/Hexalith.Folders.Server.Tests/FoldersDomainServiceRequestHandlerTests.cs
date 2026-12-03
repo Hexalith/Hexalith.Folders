@@ -9,8 +9,8 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Server;
-using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Testing.Authentication;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -33,9 +33,9 @@ public sealed class FoldersDomainServiceRequestHandlerTests
             principals: ["user-a"]), TestContext.Current.CancellationToken);
         CapturingFolderPermissionEvidenceProvider permission = new();
         CountingDomainProcessor processor = new();
-        FakeTenantContextAccessor tenant = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenant = new("tenant-a", "user-a");
         FoldersDomainServiceRequestHandler handler = new([processor], CreateAuthorizer(store, permission),
-            tenant, new StubClaimTransformEvidenceAccessor("tenant-a", "user-a"),
+            tenant, new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"),
             new FolderCommandActionTokenMapper(), new ScopedLayeredFolderAuthorizationResultAccessor());
         DomainServiceRequest original = CreateRequest("tenant-a", "user-a");
         DomainServiceRequest binding = original with
@@ -67,7 +67,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
         CapturingFolderPermissionEvidenceProvider permission = new();
         CountingDomainProcessor processor = new();
         FoldersDomainServiceRequestHandler handler = new([processor], CreateAuthorizer(store, permission),
-            new FakeTenantContextAccessor("tenant-a", "user-a"), new StubClaimTransformEvidenceAccessor("tenant-a", "user-a"),
+            new TestTenantContextAccessor("tenant-a", "user-a"), new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"),
             new FolderCommandActionTokenMapper(), new ScopedLayeredFolderAuthorizationResultAccessor());
         DomainServiceRequest original = CreateRequest("tenant-a", "user-a");
         DomainServiceRequest archive = original with
@@ -102,7 +102,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldDenyWhenAuthoritativeTenantIsNotPresentInProjection()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
         FoldersDomainServiceRequestHandler handler = CreateHandler([], authorizer, tenantContext);
@@ -122,7 +122,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldRejectMutationWhenAuthenticatedTenantDiffersFromRequestBodyTenant()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
@@ -138,7 +138,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldDenyWhenAuthoritativeTenantIsMissing()
     {
-        FakeTenantContextAccessor tenantContext = new(authoritativeTenantId: null, principalId: "user-a");
+        TestTenantContextAccessor tenantContext = new(authoritativeTenantId: null, principalId: "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
         FoldersDomainServiceRequestHandler handler = CreateHandler([], authorizer, tenantContext);
@@ -153,7 +153,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldReturn501WhenNoDomainProcessorIsRegistered()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
@@ -168,7 +168,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldNotInvokeDomainProcessorWhenFolderAclEvidenceDenies()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         CountingDomainProcessor processor = new();
@@ -196,7 +196,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [InlineData("taskId")]
     public async Task ProcessShouldRejectMalformedEnvelopeBeforeDomainProcessor(string malformedField)
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         CountingDomainProcessor processor = new();
@@ -218,7 +218,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     {
         const string opaqueTaskId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
         FolderCanonicalSegmentIdentifier.IsValid(opaqueTaskId).ShouldBeTrue();
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         CountingDomainProcessor processor = new();
@@ -236,7 +236,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldRejectMissingTaskExtensionBeforeDomainProcessor()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         CountingDomainProcessor processor = new();
@@ -256,7 +256,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldRejectMalformedEnvelopeBeforeUnsupportedCommandMapping()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
@@ -264,7 +264,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
             [],
             authorizer,
             tenantContext,
-            new StubClaimTransformEvidenceAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"),
             new FolderCommandActionTokenMapper(new Dictionary<string, FolderCommandActionMapping>(StringComparer.Ordinal)),
             new ScopedLayeredFolderAuthorizationResultAccessor());
 
@@ -281,7 +281,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldPreserveNoOpResultPayloadForReplayEvidence()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
@@ -302,7 +302,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldReturn500WhenMultipleDomainProcessorsAreRegistered()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
@@ -320,7 +320,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessShouldRejectUnmappedCommandTypeAsMalformedEvidence()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
@@ -328,7 +328,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
             [],
             authorizer,
             tenantContext,
-            new StubClaimTransformEvidenceAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"),
             new FolderCommandActionTokenMapper(new Dictionary<string, FolderCommandActionMapping>(StringComparer.Ordinal)),
             new ScopedLayeredFolderAuthorizationResultAccessor());
 
@@ -352,7 +352,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
             new FixedFolderPermissionEvidenceProvider(FolderPermissionEvidenceResult.FromStatus(
                 FolderPermissionEvidenceStatus.NotFoundSafe, null)));
         FoldersDomainServiceRequestHandler handler = new([processor], authorizer,
-            new FakeTenantContextAccessor("tenant-a", "user-a"), new StubClaimTransformEvidenceAccessor("tenant-a", "user-a"),
+            new TestTenantContextAccessor("tenant-a", "user-a"), new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"),
             new FolderCommandActionTokenMapper(), new ScopedLayeredFolderAuthorizationResultAccessor());
         DomainServiceRequest source = CreateRequest("tenant-a", "user-a");
         DomainServiceRequest request = source with
@@ -370,7 +370,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     [Fact]
     public async Task ProcessEntersSingleUseInitialScopeAndReauthorizesLiveWhileRespectingGuards()
     {
-        FakeTenantContextAccessor tenantContext = new("tenant-a", "user-a");
+        TestTenantContextAccessor tenantContext = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore store = new();
         await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), TestContext.Current.CancellationToken);
         CountingFolderPermissionEvidenceProvider permissions = new();
@@ -485,7 +485,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     private static FoldersDomainServiceRequestHandler CreateHandler(
         IEnumerable<IDomainProcessor> processors,
         LayeredFolderAuthorizationService authorizer,
-        FakeTenantContextAccessor tenantContext)
+        TestTenantContextAccessor tenantContext)
     {
         Dictionary<string, FolderCommandActionMapping> mappings = new(StringComparer.Ordinal)
         {
@@ -495,7 +495,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
             processors,
             authorizer,
             tenantContext,
-            new StubClaimTransformEvidenceAccessor(tenantContext.AuthoritativeTenantId, tenantContext.PrincipalId),
+            new TestClaimTransformEvidenceAccessor(tenantContext.AuthoritativeTenantId, tenantContext.PrincipalId),
             new FolderCommandActionTokenMapper(mappings),
             new ScopedLayeredFolderAuthorizationResultAccessor());
     }
@@ -555,28 +555,6 @@ public sealed class FoldersDomainServiceRequestHandlerTests
                 UserId: envelopeUserId,
                 Extensions: extensions),
             CurrentState: null);
-    }
-
-    private sealed class FakeTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId { get; } = authoritativeTenantId;
-
-        public string? PrincipalId { get; } = principalId;
-    }
-
-    private sealed class StubClaimTransformEvidenceAccessor(string? tenantId, string? principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(actionToken);
-            if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(principalId))
-            {
-                return EventStoreClaimTransformEvidence.Missing();
-            }
-
-            return EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
-        }
     }
 
     private sealed class StubDomainProcessor : IDomainProcessor

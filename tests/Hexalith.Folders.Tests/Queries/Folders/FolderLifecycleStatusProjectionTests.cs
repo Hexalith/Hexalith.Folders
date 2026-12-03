@@ -1,5 +1,6 @@
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
 
@@ -666,19 +667,7 @@ public sealed class FolderLifecycleStatusProjectionTests
     }
 
     private static string RepositoryRoot()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null)
-        {
-            if (File.Exists(Path.Combine(current.FullName, "Hexalith.Folders.slnx")))
-            {
-                return current.FullName;
-            }
-
-            current = current.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Could not locate repository root.");
 }
 #pragma warning restore xUnit1030

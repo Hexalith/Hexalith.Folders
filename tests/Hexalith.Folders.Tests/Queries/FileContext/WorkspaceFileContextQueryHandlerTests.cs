@@ -5,6 +5,7 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Queries.Folders;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Tests.Queries.Folders;
 
 using Shouldly;
@@ -38,7 +39,7 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         WorkspaceFileContextQueryHandler handler = Handler(source, sensitivityClassifier: sensitivity);
 
         WorkspaceFileContextQueryResult result = await handler.HandleAsync(
-            Query(paths: [Path("../secret.txt")]),
+            Query(paths: [CanonicalPathTestData.Derived("../secret.txt")]),
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(WorkspaceFileContextResultCode.PathValidationFailed);
@@ -46,15 +47,10 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         source.Requests.ShouldBeEmpty();
     }
 
+    public static TheoryData<string> UnsafeContextRows() => new(CanonicalPathTestData.UnsafeContextPaths);
+
     [Theory]
-    [InlineData("../secret.txt")]
-    [InlineData("/absolute.txt")]
-    [InlineData("docs\\mixed.txt")]
-    [InlineData("docs/%2e%2e/secret.txt")]
-    [InlineData("docs%2fsecret.txt")]
-    [InlineData("docs/NUL.md")]
-    [InlineData("docs/readme\u200d.md")]
-    [InlineData("docs/cafe\u0301.txt")]
+    [MemberData(nameof(UnsafeContextRows))]
     public async Task UnsafeContextPathsShouldDenyBeforeSourceAndNeverEchoPath(string normalizedPath)
     {
         ArgumentNullException.ThrowIfNull(normalizedPath);
@@ -64,7 +60,7 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         WorkspaceFileContextQueryHandler handler = Handler(source, sensitivityClassifier: sensitivity);
 
         WorkspaceFileContextQueryResult result = await handler.HandleAsync(
-            Query(paths: [Path(normalizedPath)]),
+            Query(paths: [CanonicalPathTestData.Derived(normalizedPath)]),
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(WorkspaceFileContextResultCode.PathValidationFailed);
@@ -83,7 +79,7 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         WorkspaceFileContextQueryHandler handler = Handler(source, sensitivityClassifier: sensitivity);
 
         WorkspaceFileContextQueryResult result = await handler.HandleAsync(
-            Query(paths: [Path("docs/secret.md", pathPolicyClass: "tenant_secret_document")]),
+            Query(paths: [CanonicalPathTestData.Derived("docs/secret.md", pathPolicyClass: "tenant_secret_document")]),
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(WorkspaceFileContextResultCode.Redacted);
@@ -166,7 +162,7 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         WorkspaceFileContextQueryHandler handler = Handler(source);
 
         WorkspaceFileContextQueryResult result = await handler.HandleAsync(
-            Query(kind, paths: kind is WorkspaceFileContextQueryKind.Metadata or WorkspaceFileContextQueryKind.Range ? [Path("docs/readme.md")] : null),
+            Query(kind, paths: kind is WorkspaceFileContextQueryKind.Metadata or WorkspaceFileContextQueryKind.Range ? [CanonicalPathTestData.Derived("docs/readme.md")] : null),
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(WorkspaceFileContextResultCode.Allowed);
@@ -197,7 +193,7 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         WorkspaceFileContextQueryHandler handler = Handler(source);
 
         WorkspaceFileContextQueryResult result = await handler.HandleAsync(
-            Query(WorkspaceFileContextQueryKind.Range, paths: [Path("docs/readme.md")], startOffset: 10, endOffset: 2),
+            Query(WorkspaceFileContextQueryKind.Range, paths: [CanonicalPathTestData.Derived("docs/readme.md")], startOffset: 10, endOffset: 2),
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(WorkspaceFileContextResultCode.ValidationFailed);
@@ -211,7 +207,7 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         WorkspaceFileContextQueryHandler handler = Handler(source);
 
         WorkspaceFileContextQueryResult result = await handler.HandleAsync(
-            Query(WorkspaceFileContextQueryKind.Range, paths: [Path("docs/readme.md")], startOffset: 0, endOffset: 1),
+            Query(WorkspaceFileContextQueryKind.Range, paths: [CanonicalPathTestData.Derived("docs/readme.md")], startOffset: 0, endOffset: 1),
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(WorkspaceFileContextResultCode.ResponseLimitExceeded);
@@ -238,7 +234,7 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         WorkspaceFileContextQueryHandler handler = Handler(source);
 
         WorkspaceFileContextQueryResult result = await handler.HandleAsync(
-            Query(WorkspaceFileContextQueryKind.Range, paths: [Path("docs/readme.md")]),
+            Query(WorkspaceFileContextQueryKind.Range, paths: [CanonicalPathTestData.Derived("docs/readme.md")]),
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(expectedCode);
@@ -316,9 +312,6 @@ public sealed class WorkspaceFileContextQueryHandlerTests
             kind == WorkspaceFileContextQueryKind.Range ? startOffset : null,
             kind == WorkspaceFileContextQueryKind.Range ? endOffset : null);
 
-    private static PathMetadata Path(string normalizedPath, string pathPolicyClass = "tenant_sensitive_document")
-        => new(normalizedPath, normalizedPath.Split('/').Last(), pathPolicyClass, "NFC");
-
     private static FolderTenantAccessProjection TenantProjection(string tenantId = "tenant-a", params string[] principals)
         => new()
         {
@@ -349,7 +342,7 @@ public sealed class WorkspaceFileContextQueryHandlerTests
         {
             Requests.Add(request);
 
-            PathMetadata path = request.Paths.Count == 0 ? Path("docs/readme.md") : request.Paths[0].Path;
+            PathMetadata path = request.Paths.Count == 0 ? CanonicalPathTestData.Derived("docs/readme.md") : request.Paths[0].Path;
             WorkspaceFileContextLimits limits = new(
                 QueryFamily(request.Kind),
                 request.Limit,

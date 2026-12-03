@@ -7,6 +7,7 @@ using Shouldly;
 using Xunit;
 using YamlDotNet.RepresentationModel;
 
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
 
 namespace Hexalith.Folders.Contracts.Tests.OpenApi;
@@ -958,21 +959,8 @@ public sealed partial class SafetyInvariantGateTests
             throw new InvalidOperationException("SAFETY-PREREQUISITE-DRIFT: repository-root-unresolved; remediation=Set GITHUB_WORKSPACE to the Hexalith.Folders checkout root.");
         }
 
-        foreach (string seed in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
-        {
-            DirectoryInfo? current = new(seed);
-            while (current is not null)
-            {
-                if (File.Exists(Path.Combine(current.FullName, "Hexalith.Folders.slnx")))
-                {
-                    return current.FullName;
-                }
-
-                current = current.Parent;
-            }
-        }
-
-        throw new InvalidOperationException("SAFETY-PREREQUISITE-DRIFT: Could not locate Hexalith.Folders.slnx from AppContext.BaseDirectory, current directory, or GITHUB_WORKSPACE.");
+        return RepositoryTestPaths.FindRootFromAppBaseOrCurrentDirectory()
+            ?? throw new InvalidOperationException("SAFETY-PREREQUISITE-DRIFT: Could not locate Hexalith.Folders.slnx from AppContext.BaseDirectory, current directory, or GITHUB_WORKSPACE.");
     }
 
     private static bool IsWithinIncludeRoots(string source, IEnumerable<string> includeRoots)

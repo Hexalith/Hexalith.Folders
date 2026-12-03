@@ -6,6 +6,7 @@ using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.GitHub;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 using Shouldly;
 using Xunit;
 
@@ -1344,11 +1345,6 @@ public sealed class FolderRepositoryBindingGateTests
             DaprPolicyEvidenceRequest request,
             CancellationToken cancellationToken = default)
             => Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1"));
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class FailingBindingGitProvider(ProviderFailureCategory category, string reasonCode) : IGitProvider

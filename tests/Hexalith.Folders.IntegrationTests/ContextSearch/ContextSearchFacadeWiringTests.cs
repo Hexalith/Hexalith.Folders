@@ -14,7 +14,8 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.ContextSearch;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -601,7 +602,7 @@ public sealed class ContextSearchFacadeWiringTests
         ISemanticIndexingBridgeReadModel bridge,
         bool enableV2Seam = false)
     {
-        MutableTenantAndClaimContext context = new("tenant-a", "user-a");
+        TestTenantContextAccessor context = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore tenantStore = new();
         InMemoryEffectivePermissionsReadModel permissions = new();
         InMemoryFolderLifecycleStatusReadModel lifecycleReadModel = new(new FixedUtcClock(Now));
@@ -622,7 +623,8 @@ public sealed class ContextSearchFacadeWiringTests
         builder.Services.RemoveAll<ITenantContextAccessor>();
         builder.Services.AddSingleton<ITenantContextAccessor>(context);
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(context);
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
+            new TestClaimTransformEvidenceAccessor(context, requireIdentity: false, validateActionToken: false, coalesceNullIdentity: true));
         builder.Services.RemoveAll<IFolderRepository>();
         builder.Services.AddSingleton<IFolderRepository>(repository);
         builder.Services.RemoveAll<IFolderLifecycleStatusReadModel>();
@@ -676,7 +678,7 @@ public sealed class ContextSearchFacadeWiringTests
     private sealed record TestHost(
         WebApplication App,
         HttpClient Client,
-        MutableTenantAndClaimContext Context,
+        TestTenantContextAccessor Context,
         InMemoryFolderTenantAccessProjectionStore TenantStore,
         InMemoryEffectivePermissionsReadModel Permissions) : IAsyncDisposable
     {
@@ -686,31 +688,6 @@ public sealed class ContextSearchFacadeWiringTests
             await App.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
             await App.DisposeAsync().ConfigureAwait(true);
         }
-    }
-
-    private sealed class MutableTenantAndClaimContext(string tenantId, string principalId)
-        : ITenantContextAccessor, IEventStoreClaimTransformEvidenceAccessor
-    {
-        public string? AuthoritativeTenantId { get; private set; } = tenantId;
-
-        public string? PrincipalId { get; private set; } = principalId;
-
-        public void Set(string tenantId, string principalId)
-        {
-            AuthoritativeTenantId = tenantId;
-            PrincipalId = principalId;
-        }
-
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => EventStoreClaimTransformEvidence.Allowed(
-                AuthoritativeTenantId ?? string.Empty,
-                PrincipalId ?? string.Empty,
-                [actionToken]);
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class FakeFolderSearchSource : IFolderSearchSource

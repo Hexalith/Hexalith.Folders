@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Parity.Testing;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Hexalith.EventStore.Client.Handlers;
@@ -312,7 +313,7 @@ public sealed class WorkspaceContentErasureGrantTests
             string taskId,
             string? receiptSeed)
         {
-            PathMetadata metadata = new(path, path.Split('/')[^1], "content_allowed", "NFC");
+            PathMetadata metadata = CanonicalPathTestData.Derived(path, "content_allowed");
             string pathDigest = WorkspacePathPolicyValidator.ComputePathMetadataDigest(metadata);
             string targetDigest = WorkspacePathPolicyValidator.ComputeMutationTargetDigest("workspace-a", metadata);
             bool remove = kind == "remove";

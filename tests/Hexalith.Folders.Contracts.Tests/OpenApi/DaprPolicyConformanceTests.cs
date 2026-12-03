@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 
 using Hexalith.Folders.Aspire;
+using Hexalith.Folders.Testing.Paths;
 
 using Shouldly;
 using Xunit;
@@ -759,26 +760,7 @@ public sealed class DaprPolicyConformanceTests
     }
 
     private static string RepositoryPath(string relativePath)
-    {
-        string? directory = AppContext.BaseDirectory;
-        while (directory is not null)
-        {
-            string candidate = Path.Combine(directory, relativePath);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            if (File.Exists(Path.Combine(directory, "Hexalith.Folders.slnx")))
-            {
-                return candidate;
-            }
-
-            directory = Directory.GetParent(directory)?.FullName;
-        }
-
-        return Path.Combine(AppContext.BaseDirectory, relativePath);
-    }
+        => RepositoryTestPaths.ResolveArtifactPath(relativePath);
 
     private sealed record ProductionPolicy(TargetPolicy[] Targets)
     {

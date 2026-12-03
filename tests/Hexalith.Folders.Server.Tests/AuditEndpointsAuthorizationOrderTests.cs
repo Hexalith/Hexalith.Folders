@@ -4,8 +4,8 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts.Projections.Audit;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Audit;
-using Hexalith.Folders.Server.Authentication;
 
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -271,12 +271,12 @@ public sealed class AuditEndpointsAuthorizationOrderTests
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
         builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
             claimTransformPresent
-                ? new StaticClaimTransformEvidenceAccessor(tenantId, principalId)
-                : new MissingClaimTransformEvidenceAccessor());
+                ? new TestClaimTransformEvidenceAccessor(tenantId, principalId)
+                : TestClaimTransformEvidenceAccessor.Missing);
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(
             BuildTenantStore(tenantId, principalId, tenantAccessAllows));
@@ -423,31 +423,6 @@ public sealed class AuditEndpointsAuthorizationOrderTests
             AuditTrailReadModelRequest request,
             CancellationToken cancellationToken = default)
             => throw new InvalidOperationException(sentinel);
-    }
-
-    private sealed class StaticTenantContextAccessor(string? tenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId { get; } = tenantId;
-
-        public string? PrincipalId { get; } = principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string? tenantId, string? principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(actionToken);
-            return string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(principalId)
-                ? EventStoreClaimTransformEvidence.Missing()
-                : EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
-        }
-    }
-
-    private sealed class MissingClaimTransformEvidenceAccessor : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => EventStoreClaimTransformEvidence.Missing();
     }
 
     private sealed class AllowingFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider

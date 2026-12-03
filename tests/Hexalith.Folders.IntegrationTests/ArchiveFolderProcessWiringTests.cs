@@ -17,8 +17,9 @@ using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Server;
-using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Testing;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
 using Microsoft.AspNetCore.Builder;
@@ -448,7 +449,7 @@ public sealed class ArchiveFolderProcessWiringTests
     public async Task ArchiveProcessCancellationReachedDuringAppendShouldPreventPublication()
     {
         using CancellationTokenSource cancellation = new();
-        FixedTimeProvider repositoryClock = new(Now);
+        CallbackTimeProvider repositoryClock = new(Now);
         TestHost host = await StartHostAsync(
             repositoryTimeProvider: repositoryClock, processCancellation: cancellation.Token).ConfigureAwait(true);
         await using var hostScope = host.ConfigureAwait(true);
@@ -1317,11 +1318,11 @@ public sealed class ArchiveFolderProcessWiringTests
         TimeProvider? repositoryTimeProvider = null,
         CancellationToken? processCancellation = null)
     {
-        MutableTenantAndClaimContext context = new("tenant-a", "user-a");
+        TestTenantContextAccessor context = new("tenant-a", "user-a");
         InMemoryFolderTenantAccessProjectionStore tenantStore = new();
         InMemoryEffectivePermissionsReadModel permissions = new();
-        InMemoryFolderLifecycleStatusReadModel lifecycleReadModel = new(new FixedUtcClock(Now));
-        TimeProvider timeProvider = new FixedTimeProvider(Now);
+        FixedTimeProvider timeProvider = new(Now);
+        InMemoryFolderLifecycleStatusReadModel lifecycleReadModel = new(timeProvider);
         InMemoryFolderRepository repository = new(lifecycleReadModel, timeProvider: repositoryTimeProvider ?? timeProvider);
         InMemoryOrganizationProviderBindingRepository organizationRepository = new();
         Uri? hostUri = null;
@@ -1347,7 +1348,8 @@ public sealed class ArchiveFolderProcessWiringTests
         builder.Services.RemoveAll<ITenantContextAccessor>();
         builder.Services.AddSingleton<ITenantContextAccessor>(context);
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(context);
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
+            new TestClaimTransformEvidenceAccessor(context, requireIdentity: false, validateActionToken: false, coalesceNullIdentity: true));
         builder.Services.RemoveAll<IFolderRepository>();
         builder.Services.AddSingleton<IFolderRepository>(repository);
         builder.Services.RemoveAll<IOrganizationProviderBindingRepository>();
@@ -1388,9 +1390,9 @@ public sealed class ArchiveFolderProcessWiringTests
         builder.Services.RemoveAll<IRepositoryCreationReadinessValidator>();
         builder.Services.AddSingleton<IRepositoryCreationReadinessValidator>(new ReadyRepositoryCreationReadinessValidator());
         builder.Services.RemoveAll<IUtcClock>();
-        builder.Services.AddSingleton<IUtcClock>(new FixedUtcClock(Now));
+        builder.Services.AddSingleton<IUtcClock>(timeProvider);
         builder.Services.RemoveAll<TimeProvider>();
-        builder.Services.AddSingleton(timeProvider);
+        builder.Services.AddSingleton<TimeProvider>(timeProvider);
 
         WebApplication app = builder.Build();
         if (processCancellation is { CanBeCanceled: true } processToken)
@@ -1616,7 +1618,7 @@ public sealed class ArchiveFolderProcessWiringTests
         WebApplication App,
         HttpClient Client,
         InProcessRejectionPropagatingGatewayClient Gateway,
-        MutableTenantAndClaimContext Context,
+        TestTenantContextAccessor Context,
         InMemoryFolderRepository Repository,
         InMemoryFolderTenantAccessProjectionStore TenantStore,
         InMemoryEffectivePermissionsReadModel Permissions,
@@ -1629,26 +1631,6 @@ public sealed class ArchiveFolderProcessWiringTests
             await App.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
             await App.DisposeAsync().ConfigureAwait(true);
         }
-    }
-
-    private sealed class MutableTenantAndClaimContext(string tenantId, string principalId)
-        : ITenantContextAccessor, IEventStoreClaimTransformEvidenceAccessor
-    {
-        public string? AuthoritativeTenantId { get; private set; } = tenantId;
-
-        public string? PrincipalId { get; private set; } = principalId;
-
-        public void Set(string tenantId, string principalId)
-        {
-            AuthoritativeTenantId = tenantId;
-            PrincipalId = principalId;
-        }
-
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => EventStoreClaimTransformEvidence.Allowed(
-                AuthoritativeTenantId ?? string.Empty,
-                PrincipalId ?? string.Empty,
-                [actionToken]);
     }
 
     private sealed class ReadyRepositoryCreationReadinessValidator : IRepositoryCreationReadinessValidator
@@ -1674,7 +1656,7 @@ public sealed class ArchiveFolderProcessWiringTests
                 "none"));
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    private sealed class CallbackTimeProvider(DateTimeOffset now) : TimeProvider
     {
         internal Action? OnRead { get; set; }
 

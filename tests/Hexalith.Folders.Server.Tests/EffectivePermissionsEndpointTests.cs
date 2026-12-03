@@ -3,8 +3,8 @@ using System.Text.Json;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
-using Hexalith.Folders.Server.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +23,7 @@ public sealed class EffectivePermissionsEndpointTests
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(TenantStore("tenant-a", "user-a"));
         builder.Services.AddSingleton<IEffectivePermissionsReadModel>(ReadModel());
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
@@ -49,7 +49,7 @@ public sealed class EffectivePermissionsEndpointTests
             ReadModel(EffectivePermissionEvidenceRow(
                 EffectivePermissionEvidenceSource.OrganizationBaselineGrant,
                 "read_metadata")),
-            new StaticTenantContextAccessor("tenant-a", "user-a"));
+            new TestTenantContextAccessor("tenant-a", "user-a"));
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
@@ -79,7 +79,7 @@ public sealed class EffectivePermissionsEndpointTests
             ReadModel(EffectivePermissionEvidenceRow(
                 EffectivePermissionEvidenceSource.OrganizationBaselineGrant,
                 "read_metadata")),
-            new StaticTenantContextAccessor("tenant-a", "user-a"));
+            new TestTenantContextAccessor("tenant-a", "user-a"));
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
@@ -107,7 +107,7 @@ public sealed class EffectivePermissionsEndpointTests
         await using WebApplication app = BuildApp(
             TenantStore("tenant-a", "user-a"),
             emptyReadModel,
-            new StaticTenantContextAccessor("tenant-a", "user-a"));
+            new TestTenantContextAccessor("tenant-a", "user-a"));
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
@@ -129,7 +129,7 @@ public sealed class EffectivePermissionsEndpointTests
         await using WebApplication app = BuildApp(
             TenantStore("tenant-a", "user-a"),
             new ThrowingReadModel(),
-            new StaticTenantContextAccessor("tenant-a", "user-a"));
+            new TestTenantContextAccessor("tenant-a", "user-a"));
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
@@ -223,10 +223,4 @@ public sealed class EffectivePermissionsEndpointTests
             Sequence: 1,
             EffectiveAt: Now);
 
-    private sealed class StaticTenantContextAccessor(string tenantId, string principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => tenantId;
-
-        public string? PrincipalId => principalId;
-    }
 }

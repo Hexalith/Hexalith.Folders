@@ -3,6 +3,7 @@ using Shouldly;
 using Xunit;
 using YamlDotNet.RepresentationModel;
 
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
 
 namespace Hexalith.Folders.Contracts.Tests.OpenApi;
@@ -815,20 +816,6 @@ public sealed class AuditOpsConsoleContractGroupTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            DirectoryInfo? parent = Directory.GetParent(current);
-            current = parent?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Could not locate repository root.");
 }

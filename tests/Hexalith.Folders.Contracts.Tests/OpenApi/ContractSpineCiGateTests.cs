@@ -1,3 +1,4 @@
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
 using YamlDotNet.RepresentationModel;
@@ -319,20 +320,8 @@ public sealed class ContractSpineCiGateTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Could not locate repository root.");
 
     private sealed record GateDiagnostic(string Gate, string Category, string RepositoryPath, string Message);
 

@@ -30,10 +30,11 @@ using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Testing;
 using Hexalith.Folders.Testing.Providers;
 using Hexalith.Folders.Tests.OperationalStatus;
-using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
 using Hexalith.Folders.Server.Content;
 
@@ -456,7 +457,6 @@ public sealed class GoldenLifecycleParityTests
     public async Task CandidateTaskStatusReadsPersistedFolderScopedProjectionWithoutChangingItsContents()
     {
         using RecordingDaprClient dapr = new() { PersistTypedState = true };
-        FixedUtcClock clock = new(Now);
         FixedTimeProvider timeProvider = new(Now);
         DaprReadModelStore store = new(dapr, Microsoft.Extensions.Options.Options.Create(
             new ReadModelBatchOptions { TimeProvider = timeProvider }));
@@ -484,7 +484,7 @@ public sealed class GoldenLifecycleParityTests
             { MetadataVersion = 1, GlobalPosition = index + 1 })).ToArray();
         sequenceReader.GetCurrentSequenceAsync("tenant-a", CandidateFolderA, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((long)events.Length));
-        OperationalStatusProjectionWriter writer = new(store, store, store, clock, scanner: Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner);
+        OperationalStatusProjectionWriter writer = new(store, store, store, timeProvider, scanner: Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner);
         (await writer.ApplyAsync("tenant-a", CandidateFolderA, "delivery-a", events,
             TestContext.Current.CancellationToken).ConfigureAwait(true)).IsSuccess.ShouldBeTrue();
         string taskKey = OperationalStatusKeys.Task("tenant-a", CandidateFolderA, CandidateTaskStatus);
@@ -495,7 +495,7 @@ public sealed class GoldenLifecycleParityTests
         persisted.Value.TaskId.ShouldBe(CandidateTaskStatus);
         string retained = JsonSerializer.Serialize(persisted.Value);
 
-        EventStoreOperationalStatusReadModel reader = new(new(store, store, timeProvider), clock, sequenceReader);
+        EventStoreOperationalStatusReadModel reader = new(new(store, store, timeProvider), timeProvider, sequenceReader);
         TaskStatusReadModelResult direct = await reader.GetAsync(new TaskStatusReadModelRequest(
             "tenant-a", CandidateTaskStatus, "user-a", TaskStatusQueryHandler.ActionToken, "correlation-a", "eventually_consistent")
         {
@@ -3692,7 +3692,7 @@ public sealed class GoldenLifecycleParityTests
             ITenantContextAccessor? tenantContextOverride = null,
             ILoggerProvider? logProvider = null)
         {
-            MutableTenantAndClaimContext context = new(tenantId, principalId);
+            TestTenantContextAccessor context = new(tenantId, principalId);
             InMemoryFolderTenantAccessProjectionStore tenantStore = new();
             SingleReadTenantAccessProjectionStore? singleReadTenantStore = throwOnSecondTenantProjectionRead
                 ? new(tenantStore)
@@ -3724,7 +3724,8 @@ public sealed class GoldenLifecycleParityTests
             builder.Services.RemoveAll<ITenantContextAccessor>();
             builder.Services.AddSingleton<ITenantContextAccessor>(tenantContextOverride ?? context);
             builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(context);
+            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
+                new TestClaimTransformEvidenceAccessor(context, requireIdentity: false, validateActionToken: false, coalesceNullIdentity: true));
             builder.Services.RemoveAll<IFolderRepository>();
             builder.Services.AddSingleton<IFolderRepository>(repository);
             builder.Services.RemoveAll<IFolderLifecycleStatusReadModel>();
@@ -3839,25 +3840,6 @@ public sealed class GoldenLifecycleParityTests
             await App.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
             await App.DisposeAsync().ConfigureAwait(true);
         }
-    }
-
-    private sealed class MutableTenantAndClaimContext(string? tenantId, string? principalId)
-        : ITenantContextAccessor, IEventStoreClaimTransformEvidenceAccessor
-    {
-        public string? AuthoritativeTenantId { get; } = tenantId;
-
-        public string? PrincipalId { get; } = principalId;
-
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => EventStoreClaimTransformEvidence.Allowed(
-                AuthoritativeTenantId ?? string.Empty,
-                PrincipalId ?? string.Empty,
-                [actionToken]);
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class RecordingPd10AuthorizationAuditSink : IPd10AuthorizationAuditSink
@@ -4032,7 +4014,7 @@ public sealed class GoldenLifecycleParityTests
 
         public static async Task<GoldenLifecycleHost> StartAsync()
         {
-            MutableTenantAndClaimContext context = new("tenant-a", "user-a");
+            TestTenantContextAccessor context = new("tenant-a", "user-a");
             InMemoryFolderTenantAccessProjectionStore tenantStore = new();
             InMemoryEffectivePermissionsReadModel permissions = new();
             FixedUtcClock clock = new(Now);
@@ -4084,7 +4066,8 @@ public sealed class GoldenLifecycleParityTests
             builder.Services.RemoveAll<ITenantContextAccessor>();
             builder.Services.AddSingleton<ITenantContextAccessor>(context);
             builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(context);
+            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
+                new TestClaimTransformEvidenceAccessor(context, requireIdentity: false, validateActionToken: false, coalesceNullIdentity: true));
             builder.Services.RemoveAll<IFolderRepository>();
             builder.Services.AddSingleton<IFolderRepository>(repository);
             builder.Services.RemoveAll<IFolderLifecycleStatusReadModel>();

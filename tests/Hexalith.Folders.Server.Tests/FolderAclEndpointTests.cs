@@ -9,7 +9,7 @@ using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -547,9 +547,9 @@ public sealed class FolderAclEndpointTests
         builder.Services.RemoveAll<IEventStoreGatewayClient>();
         builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new StaticClaimTransformEvidenceAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor(tenantId, principalId, validateActionToken: false));
         WebApplication app = builder.Build();
         app.MapFoldersServerEndpoints();
         return app;
@@ -606,28 +606,12 @@ public sealed class FolderAclEndpointTests
         return readModel;
     }
 
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
-    }
-
     private sealed class StaticFolderAclReadModel(FolderPermissionProjection projection) : IFolderAclReadModel
     {
         public Task<FolderPermissionProjection?> GetCurrentAsync(string tenantId, string folderId,
             CancellationToken cancellationToken = default)
             => Task.FromResult<FolderPermissionProjection?>(tenantId == projection.TenantId
                 && folderId == projection.FolderId ? projection : null);
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string? tenantId, string? principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(principalId)
-                ? EventStoreClaimTransformEvidence.Missing()
-                : EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
     }
 
     private sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClient

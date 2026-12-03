@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Workers.RepositoryProvisioning;
 using Shouldly;
 using Xunit;
@@ -742,11 +743,6 @@ public sealed class RepositoryProvisioningProcessManagerTests
             ProviderCapabilityProfile current,
             ProviderCapabilityProfile candidate)
             => ProviderCapabilityProfileFactory.Compare(current, candidate);
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private static ProviderRepositoryCreationRequest MinimalRequest()

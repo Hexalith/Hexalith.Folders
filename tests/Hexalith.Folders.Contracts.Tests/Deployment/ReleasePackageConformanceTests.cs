@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
 
@@ -121,23 +122,7 @@ public sealed partial class ReleasePackageConformanceTests
         => File.ReadAllText(RepositoryPath(relativePath), Encoding.UTF8);
 
     private static string RepositoryPath(string relativePath)
-    {
-        string? directory = AppContext.BaseDirectory;
-        while (directory is not null)
-        {
-            string candidate = Path.Combine(directory, relativePath);
-            if (File.Exists(candidate) || Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-            if (File.Exists(Path.Combine(directory, "Hexalith.Folders.slnx")))
-            {
-                return candidate;
-            }
-            directory = Directory.GetParent(directory)?.FullName;
-        }
-        return Path.Combine(AppContext.BaseDirectory, relativePath);
-    }
+        => RepositoryTestPaths.ResolveArtifactPath(relativePath, includeDirectories: true);
 
     private static string GetProperty(XDocument document, string name)
     {

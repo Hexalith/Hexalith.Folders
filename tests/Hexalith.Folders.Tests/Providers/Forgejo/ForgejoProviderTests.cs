@@ -3,6 +3,7 @@ using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 using Shouldly;
 using Xunit;
 
@@ -1882,7 +1883,7 @@ public sealed class ForgejoProviderTests
             RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
             RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
             RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
-            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new ForgejoFixedTimeProvider(now));
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(now));
 
             ProviderRepositoryCreationResult creationResult = await provider.CreateRepositoryAsync(
                 CreationRequest() with { AuthorizationEvidence = evidence },
@@ -1928,7 +1929,7 @@ public sealed class ForgejoProviderTests
             RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
             RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
             RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
-            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new ForgejoFixedTimeProvider(now));
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(now));
 
             ProviderAuthorizationEvidenceSnapshot malformedEvidence = new(
                 unsafeFingerprint!,
@@ -2003,7 +2004,7 @@ public sealed class ForgejoProviderTests
             RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
             RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
             RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
-            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new ForgejoFixedTimeProvider(now));
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(now));
 
             ProviderAuthorizationEvidenceSnapshot malformedEvidence = new(
                 "authz-snapshot-default",
@@ -2061,7 +2062,7 @@ public sealed class ForgejoProviderTests
             RecordingForgejoCredentialResolver credentialResolver = RecordingForgejoCredentialResolver.Success("provider-secret");
             RecordingForgejoApiClient apiClient = RecordingForgejoApiClient.Success();
             RecordingForgejoApiClientFactory apiClientFactory = new(apiClient);
-            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new ForgejoFixedTimeProvider(now));
+            ForgejoProvider provider = new(credentialResolver, apiClientFactory, targetResolver, new FixedTimeProvider(now));
 
             ProviderAuthorizationEvidenceSnapshot staleEvidence = new(
                 "authz-snapshot-default",
@@ -2359,7 +2360,7 @@ public sealed class ForgejoProviderTests
             TestTimeProvider());
 
     private static TimeProvider TestTimeProvider()
-        => new ForgejoFixedTimeProvider(DateTimeOffset.Parse("2026-05-24T07:01:00+00:00"));
+        => new FixedTimeProvider(DateTimeOffset.Parse("2026-05-24T07:01:00+00:00"));
 
     private static ProviderRepositoryResolvedTarget ResolvedTarget(
         string? expectedCanonicalRepositoryId = null,

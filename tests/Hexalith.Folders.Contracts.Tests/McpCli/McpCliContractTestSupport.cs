@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using Hexalith.Folders.Contracts;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.McpCli.Abstractions;
 using YamlDotNet.Serialization;
 
@@ -317,15 +318,6 @@ internal static class McpCliContractTestSupport
     }
 
     private static string FindRepositoryRoot()
-    {
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Hexalith.Folders.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new DirectoryNotFoundException("Cannot locate the Folders contract repository.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new DirectoryNotFoundException("Cannot locate the Folders contract repository.");
 }

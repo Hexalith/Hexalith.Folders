@@ -5,8 +5,8 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts.Projections.Audit;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Audit;
-using Hexalith.Folders.Server.Authentication;
 
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -263,9 +263,9 @@ public sealed class AuditRedactionConsistencyTests
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false));
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(BuildTenantStore("tenant-a", "user-a"));
         builder.Services.RemoveAll<IFolderPermissionEvidenceProvider>();
@@ -295,23 +295,6 @@ public sealed class AuditRedactionConsistencyTests
             ProjectionWatermark = $"{tenantId}:7",
         }).GetAwaiter().GetResult();
         return store;
-    }
-
-    private sealed class StaticTenantContextAccessor(string tenantId, string principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId { get; } = tenantId;
-
-        public string? PrincipalId { get; } = principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string tenantId, string principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(actionToken);
-            return EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
-        }
     }
 
     private sealed class AllowingFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider

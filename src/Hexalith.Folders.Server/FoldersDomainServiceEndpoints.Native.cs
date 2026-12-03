@@ -1,6 +1,6 @@
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.DomainService.Content;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Server.Content;
 using Microsoft.AspNetCore.Http;
 

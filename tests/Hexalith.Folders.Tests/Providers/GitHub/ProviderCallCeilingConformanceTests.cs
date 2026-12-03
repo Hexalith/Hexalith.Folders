@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Providers.GitHub;
+using Hexalith.Folders.Testing.Paths;
 
 using Shouldly;
 
@@ -219,20 +220,8 @@ public sealed class ProviderCallCeilingConformanceTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Unable to locate the repository root from the test base directory.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Unable to locate the repository root from the test base directory.");
 
     private sealed record CeilingRow(string Id, string PublishedValue, string EnforcingConstantCell, string GapId);
 

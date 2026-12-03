@@ -9,6 +9,8 @@ using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -187,8 +189,8 @@ internal sealed class RoutingModeTestHost : IAsyncDisposable
             DiagnosticSentinels: []));
         CountingFolderLifecycleStatusReadModel lifecycle = new(lifecycleReadModel);
 
-        TimeProvider timeProvider = new RoutingModeFixedTimeProvider(Now);
-        RoutingModeTenantContext identity = new(TenantId, PrincipalId);
+        TimeProvider timeProvider = new FixedTimeProvider(Now);
+        TestTenantContextAccessor identity = new(TenantId, PrincipalId);
         RecordingRoutingAuditSink auditSink = new();
         IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
 
@@ -198,7 +200,8 @@ internal sealed class RoutingModeTestHost : IAsyncDisposable
             builder.Services.RemoveAll<ITenantContextAccessor>();
             builder.Services.AddSingleton<ITenantContextAccessor>(identity);
             builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(identity);
+            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
+                new TestClaimTransformEvidenceAccessor(identity, requireIdentity: false, validateActionToken: false, coalesceNullIdentity: true));
         }
 
         builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();

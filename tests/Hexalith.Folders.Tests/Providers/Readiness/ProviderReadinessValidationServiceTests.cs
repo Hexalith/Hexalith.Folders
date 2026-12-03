@@ -6,6 +6,7 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 
 using Shouldly;
 using Xunit;
@@ -768,12 +769,12 @@ public sealed class ProviderReadinessValidationServiceTests
         => new(
             new TenantAccessAuthorizer(
                 tenantStore ?? TenantStore(TenantAccessOutcome.Allowed),
-                new FixedClock(Now),
+                new FixedTimeProvider(Now),
                 new TenantAccessOptions()),
             bindingReader,
             new ProviderCapabilityDiscoveryService(capabilityAuthorizer, resolver, capabilityEvidence),
             readinessStore,
-            new FixedClock(Now));
+            new FixedTimeProvider(Now));
 
     private static ProviderReadinessValidationRequest Request(
         ProviderReadinessRequestedCapability requestedCapability = ProviderReadinessRequestedCapability.RepositoryCreation,
@@ -889,11 +890,6 @@ public sealed class ProviderReadinessValidationServiceTests
 
         public Task SaveAsync(FolderTenantAccessProjection projection, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : IUtcClock
-    {
-        public DateTimeOffset UtcNow => now;
     }
 
 }

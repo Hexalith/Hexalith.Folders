@@ -7,7 +7,7 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing.Providers;
 
 using Hexalith.Folders.Testing;
@@ -248,8 +248,8 @@ public sealed class ProviderReadinessEndpointTests
         await using WebApplication app = BuildApp(
             FakeGitProvider.GitHubLike(),
             bindingReader,
-            tenantContext: new StaticTenantContextAccessor("tenant-a", "user-a"),
-            claimTransform: new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a", ["read_metadata"]));
+            tenantContext: new TestTenantContextAccessor("tenant-a", "user-a"),
+            claimTransform: new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", ["read_metadata"], requireIdentity: false, validateActionToken: false));
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         using HttpClient client = app.GetTestClient();
@@ -427,10 +427,12 @@ public sealed class ProviderReadinessEndpointTests
         await using WebApplication app = BuildApp(
             FakeGitProvider.GitHubLike(),
             supportReadModel: readModel,
-            claimTransform: new StaticClaimTransformEvidenceAccessor(
+            claimTransform: new TestClaimTransformEvidenceAccessor(
                 "tenant-a",
                 "user-a",
-                [ProviderReadinessValidationService.ReadActionToken]));
+                [ProviderReadinessValidationService.ReadActionToken],
+                requireIdentity: false,
+                validateActionToken: false));
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         using HttpClient client = app.GetTestClient();
@@ -525,11 +527,13 @@ public sealed class ProviderReadinessEndpointTests
         builder.Services.AddSingleton(readinessEvidenceStore);
         builder.Services.AddSingleton<IProviderReadinessEvidenceStore>(readinessEvidenceStore);
         builder.Services.AddSingleton<IProviderSupportEvidenceReadModel>(supportReadModel ?? readinessEvidenceStore);
-        builder.Services.AddSingleton(tenantContext ?? new StaticTenantContextAccessor("tenant-a", "user-a"));
-        builder.Services.AddSingleton(claimTransform ?? new StaticClaimTransformEvidenceAccessor(
+        builder.Services.AddSingleton(tenantContext ?? new TestTenantContextAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton(claimTransform ?? new TestClaimTransformEvidenceAccessor(
             "tenant-a",
             "user-a",
-            [ProviderReadinessValidationService.ReadActionToken, ProviderSupportEvidenceQueryHandler.ReadActionToken]));
+            [ProviderReadinessValidationService.ReadActionToken, ProviderSupportEvidenceQueryHandler.ReadActionToken],
+            requireIdentity: false,
+            validateActionToken: false));
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
@@ -620,22 +624,6 @@ public sealed class ProviderReadinessEndpointTests
             Calls++;
             return Task.FromResult(binding);
         }
-    }
-
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(
-        string tenantId,
-        string principalId,
-        IReadOnlyList<string> permissions) : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, permissions);
     }
 
     private sealed class CountingProviderSupportEvidenceReadModel : IProviderSupportEvidenceReadModel

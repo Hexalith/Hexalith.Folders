@@ -5,7 +5,7 @@ using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.ProviderReadiness;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -178,11 +178,12 @@ public sealed class GetProviderBindingEndpointTests
         builder.Services.AddSingleton(bindingReadModel);
         builder.Services.AddSingleton<IProviderReadinessBindingReader>(bindingReadModel);
 
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor(tenantId, principalId));
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new StaticClaimTransformEvidenceAccessor(
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor(
             tenantId,
             principalId,
-            [GetProviderBindingQueryHandler.ReadActionToken]));
+            [GetProviderBindingQueryHandler.ReadActionToken],
+            validateActionToken: false));
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
@@ -225,21 +226,4 @@ public sealed class GetProviderBindingEndpointTests
         return store;
     }
 
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(
-        string? tenantId,
-        string? principalId,
-        IReadOnlyList<string> permissions) : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(principalId)
-                ? EventStoreClaimTransformEvidence.Missing()
-                : EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, permissions);
-    }
 }

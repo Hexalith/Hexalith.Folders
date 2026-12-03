@@ -6,8 +6,8 @@ using Hexalith.Folders;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Server;
-using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Testing.Authentication;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -36,9 +36,10 @@ public sealed class Pd10V2RequestFolderAuthorizationTests
         builder.Services.AddSingleton<IEventStoreAuthorizationValidator, HistoricalMutationAllowingValidator>();
         builder.Services.RemoveAll<IDaprPolicyEvidenceProvider>();
         builder.Services.AddSingleton<IDaprPolicyEvidenceProvider, HistoricalMutationAllowingDaprPolicy>();
-        HistoricalMutationStaticIdentity identity = new();
+        TestTenantContextAccessor identity = new("tenant-a", "user-a");
+        TestClaimTransformEvidenceAccessor claimEvidence = new(identity, requireIdentity: false, validateActionToken: false);
         builder.Services.AddSingleton<ITenantContextAccessor>(identity);
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(identity);
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(claimEvidence);
 
         await using WebApplication app = builder.Build();
         InMemoryFolderTenantAccessProjectionStore tenants = (InMemoryFolderTenantAccessProjectionStore)app.Services
@@ -61,7 +62,7 @@ public sealed class Pd10V2RequestFolderAuthorizationTests
             .AuthorizeTenantScopedAsync(
                 new LayeredFolderAuthorizationContext(
                     "tenant-a", "user-a", "user-a", "manage_folder_access",
-                    LayeredFolderOperationPolicy.Mutation(), identity.GetEvidence("manage_folder_access"),
+                    LayeredFolderOperationPolicy.Mutation(), claimEvidence.GetEvidence("manage_folder_access"),
                     OperationScope: null, CorrelationId: null, TaskId: null,
                     ClientControlledTenantValues: new Dictionary<string, string?>(),
                     ClientControlledPrincipalValues: new Dictionary<string, string?>()),

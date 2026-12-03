@@ -16,6 +16,7 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Client.Generated;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Server.Content;
+using Hexalith.Folders.Testing.Paths;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
@@ -99,7 +100,7 @@ internal sealed class WorkspaceContentProductionFixture : IAsyncDisposable
         scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { User = Principal, RequestServices = scope.ServiceProvider };
         return scope;
     }
-    internal static PathMetadata Path(string path) => new(path, path.Split('/')[^1], "content_allowed", "NFC");
+    internal static PathMetadata Path(string path) => CanonicalPathTestData.Derived(path, "content_allowed");
     internal WorkspaceFileContextSourceRequest RangeRequest(long start, long end) => new(WorkspaceFileContextQueryKind.Range, "tenant-a", "folder-a", "workspace-a", "user-a", "mutate_files", _task, "correlation-a", null,
         [new(Path("docs/a.txt"), "digest", "content_allowed", "tenant_sensitive", "not_redacted")], null, null, 1, null, start, end);
     internal Task<ContentReceipt> StageAsync(byte[] bytes, bool assigned = true) => _seed.UploadAsync(Principal,

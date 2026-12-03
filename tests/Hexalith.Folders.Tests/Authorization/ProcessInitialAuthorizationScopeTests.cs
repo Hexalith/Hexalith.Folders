@@ -5,6 +5,7 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.Aggregates.Folder;
 using Shouldly;
 using Xunit;
@@ -261,7 +262,7 @@ public sealed class ProcessInitialAuthorizationScopeTests
             ProjectionWatermark = "tenant-a:7",
             LastEventTimestamp = Now.AddSeconds(-30),
         }).GetAwaiter().GetResult();
-        FixedUtcClock clock = new(Now);
+        FixedTimeProvider clock = new(Now);
         return new(
             new TenantAccessAuthorizer(
                 tenants,
@@ -415,16 +416,6 @@ public sealed class ProcessInitialAuthorizationScopeTests
             DaprPolicyEvidenceRequest request,
             CancellationToken cancellationToken = default)
             => Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "dapr-wm"));
-    }
-
-    private sealed class FixedUtcClock(DateTimeOffset now) : IUtcClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class LocalRecordingFolderRepository : IFolderRepository

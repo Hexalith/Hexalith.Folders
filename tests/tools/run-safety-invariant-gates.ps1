@@ -75,6 +75,7 @@ try {
         'Hexalith.Folders.Contracts.Tests.runtimeconfig.json'
         'Hexalith.Folders.Contracts.dll'
         'Hexalith.Folders.Aspire.dll'
+        'Hexalith.Folders.Testing.dll'
     )
     foreach ($file in $requiredTestFiles) {
         if (-not (Test-Path -LiteralPath (Join-Path $testDirectory $file) -PathType Leaf)) {

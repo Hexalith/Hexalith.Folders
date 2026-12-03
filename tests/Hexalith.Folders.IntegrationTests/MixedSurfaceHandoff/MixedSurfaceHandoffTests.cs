@@ -22,8 +22,9 @@ using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Testing;
-using Hexalith.Folders.Server.Authentication;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -1043,7 +1044,7 @@ public sealed class MixedSurfaceHandoffTests
 
         public static async Task<MixedSurfaceHost> StartAsync(string? tenantId, string? principalId)
         {
-            MutableTenantAndClaimContext context = new(tenantId, principalId);
+            TestTenantContextAccessor context = new(tenantId, principalId);
             InMemoryFolderTenantAccessProjectionStore tenantStore = new();
             InMemoryEffectivePermissionsReadModel permissions = new();
             FixedUtcClock clock = new(Now);
@@ -1065,7 +1066,8 @@ public sealed class MixedSurfaceHandoffTests
             builder.Services.RemoveAll<ITenantContextAccessor>();
             builder.Services.AddSingleton<ITenantContextAccessor>(context);
             builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(context);
+            builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
+                new TestClaimTransformEvidenceAccessor(context, requireIdentity: false, validateActionToken: false, coalesceNullIdentity: true));
             builder.Services.RemoveAll<IFolderRepository>();
             builder.Services.AddSingleton<IFolderRepository>(repository);
             builder.Services.RemoveAll<IFolderLifecycleStatusReadModel>();
@@ -1097,7 +1099,7 @@ public sealed class MixedSurfaceHandoffTests
 
             // MCP pipeline bound to a SECOND IClient pointing at the same in-process host so the MCP
             // transport plumbing is exercised end-to-end (not just the SDK leg of the pipeline). The MCP
-            // TestSupport.Token is a non-secret stub; the in-process MutableTenantAndClaimContext does not
+            // TestSupport.Token is a non-secret stub; the in-process test tenant context does not
             // validate bearers, so the resolved token is only used to exercise credential plumbing.
             HttpClient mcpHttpClient = V2CandidateTestClient.Create(app);
             IClient mcpClient = new GeneratedSdkClient(mcpHttpClient);
@@ -1110,7 +1112,7 @@ public sealed class MixedSurfaceHandoffTests
         /// Composes <see cref="CliDependencies"/> directly against the in-process host (the Story 5.6 linked
         /// <c>CliTestHarness</c> uses a <c>CapturingHttpHandler</c> for canned responses; the mixed-surface
         /// scenario needs the CLI to actually drive the server, so we compose dependencies inline). The
-        /// resolved bearer token is exercised but the in-process <c>MutableTenantAndClaimContext</c> does not
+        /// resolved bearer token is exercised but the in-process <see cref="TestTenantContextAccessor"/> does not
         /// validate it; the token is supplied as <c>--token</c> per-invocation to exercise the credential
         /// path. Returns stdout/stderr and the canonical CLI exit code.
         /// </summary>
@@ -1129,7 +1131,7 @@ public sealed class MixedSurfaceHandoffTests
                 ClientFactory = (baseAddress, token) =>
                 {
                     _ = baseAddress;
-                    _ = token; // exercised but unused by the in-process MutableTenantAndClaimContext.
+                    _ = token; // exercised but unused by the in-process test tenant context.
                     return new GeneratedSdkClient(V2CandidateTestClient.Create(App));
                 },
             };
@@ -1151,22 +1153,4 @@ public sealed class MixedSurfaceHandoffTests
         }
     }
 
-    private sealed class MutableTenantAndClaimContext(string? tenantId, string? principalId)
-        : ITenantContextAccessor, IEventStoreClaimTransformEvidenceAccessor
-    {
-        public string? AuthoritativeTenantId { get; } = tenantId;
-
-        public string? PrincipalId { get; } = principalId;
-
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => EventStoreClaimTransformEvidence.Allowed(
-                AuthoritativeTenantId ?? string.Empty,
-                PrincipalId ?? string.Empty,
-                [actionToken]);
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

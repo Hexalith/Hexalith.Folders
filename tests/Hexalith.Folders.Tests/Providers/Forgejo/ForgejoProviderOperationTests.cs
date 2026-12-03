@@ -4,6 +4,7 @@ using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.Providers.GitHub;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -259,7 +260,7 @@ public sealed class ForgejoProviderOperationTests
             new UnconfiguredProviderRepositoryTargetResolver(),
             source,
             RecordingProviderOperationOutcomeStore.Acquired(),
-            new ForgejoFixedTimeProvider(OperationNow.AddMinutes(1)));
+            new FixedTimeProvider(OperationNow.AddMinutes(1)));
 
         ProviderFileMutationResult result = await provider.StageFileChangesAsync(
             request,
@@ -550,7 +551,7 @@ public sealed class ForgejoProviderOperationTests
             new UnconfiguredProviderRepositoryTargetResolver(),
             source,
             store,
-            new ForgejoFixedTimeProvider(OperationNow.AddMinutes(1))).CommitAsync(
+            new FixedTimeProvider(OperationNow.AddMinutes(1))).CommitAsync(
                 CommitRequest(source.CommitSource),
                 TestContext.Current.CancellationToken);
 
@@ -1496,7 +1497,7 @@ public sealed class ForgejoProviderOperationTests
         services.AddSingleton<IForgejoApiClientFactory>(new ConcreteOperationClientFactory(handler));
         services.AddSingleton<IProviderOperationSourceResolver>(source);
         services.AddSingleton<IProviderOperationOutcomeStore>(RecordingProviderOperationOutcomeStore.Acquired());
-        services.AddSingleton<TimeProvider>(new ForgejoFixedTimeProvider(OperationNow.AddMinutes(1)));
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(OperationNow.AddMinutes(1)));
         services.AddFoldersProviderReadiness();
         using ServiceProvider serviceProvider = services.BuildServiceProvider();
         IGitProvider provider = (await serviceProvider.GetRequiredService<IProviderCapabilityResolver>().ResolveAsync(
@@ -1527,7 +1528,7 @@ public sealed class ForgejoProviderOperationTests
         services.AddSingleton<IForgejoApiClientFactory>(new ConcreteOperationClientFactory(handler));
         services.AddSingleton<IProviderOperationSourceResolver>(source);
         services.AddSingleton<IProviderOperationOutcomeStore>(store);
-        services.AddSingleton<TimeProvider>(new ForgejoFixedTimeProvider(OperationNow.AddMinutes(1)));
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(OperationNow.AddMinutes(1)));
         services.AddFoldersProviderReadiness();
         using ServiceProvider serviceProvider = services.BuildServiceProvider();
         IGitProvider provider = (await serviceProvider.GetRequiredService<IProviderCapabilityResolver>().ResolveAsync(
@@ -1570,7 +1571,7 @@ public sealed class ForgejoProviderOperationTests
         services.AddSingleton<IForgejoApiClientFactory>(new ConcreteOperationClientFactory(handler));
         services.AddSingleton<IProviderOperationSourceResolver>(source);
         services.AddSingleton<IProviderOperationOutcomeStore>(RecordingProviderOperationOutcomeStore.Acquired());
-        services.AddSingleton<TimeProvider>(new ForgejoFixedTimeProvider(OperationNow.AddMinutes(1)));
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(OperationNow.AddMinutes(1)));
         services.AddFoldersProviderReadiness();
         using ServiceProvider serviceProvider = services.BuildServiceProvider();
         IGitProvider provider = (await serviceProvider.GetRequiredService<IProviderCapabilityResolver>().ResolveAsync(
@@ -1782,7 +1783,7 @@ public sealed class ForgejoProviderOperationTests
             new UnconfiguredProviderRepositoryTargetResolver(),
             source,
             store,
-            new ForgejoFixedTimeProvider(OperationNow.AddMinutes(1)));
+            new FixedTimeProvider(OperationNow.AddMinutes(1)));
 
     private static ProviderFileMutationRequest FileMutationRequest(ProviderFileMutationResolvedSource source)
     {

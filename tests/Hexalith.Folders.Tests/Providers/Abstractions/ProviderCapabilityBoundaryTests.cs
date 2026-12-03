@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Testing.Providers;
 using Shouldly;
 using Xunit;
@@ -158,18 +159,6 @@ public sealed class ProviderCapabilityBoundaryTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Could not locate repository root.");
 }

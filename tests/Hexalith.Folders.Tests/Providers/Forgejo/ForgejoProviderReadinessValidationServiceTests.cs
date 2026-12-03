@@ -7,6 +7,7 @@ using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.Providers.GitHub;
 using Shouldly;
 using Xunit;
@@ -35,7 +36,7 @@ public sealed class ForgejoProviderReadinessValidationServiceTests
             new RecordingForgejoApiClientFactory(apiClient),
             new UnconfiguredProviderRepositoryTargetResolver(),
             new UnconfiguredProviderOperationSourceResolver(),
-            timeProvider: new ForgejoFixedTimeProvider(Now));
+            timeProvider: new FixedTimeProvider(Now));
         RecordingProviderCapabilityResolver resolver = new(provider);
         ProviderReadinessValidationService service = Service(
             new RecordingProviderReadinessBindingReader(binding),
@@ -75,7 +76,7 @@ public sealed class ForgejoProviderReadinessValidationServiceTests
         var targetResolver = RecordingProviderRepositoryTargetResolver.Success(target);
         var api = RecordingForgejoApiClient.Success(supportsWorkspacePreparation: true);
         ForgejoProvider provider = new(RecordingForgejoCredentialResolver.Success("fixture-token"), new RecordingForgejoApiClientFactory(api),
-            targetResolver, new UnconfiguredProviderOperationSourceResolver(), timeProvider: new ForgejoFixedTimeProvider(Now));
+            targetResolver, new UnconfiguredProviderOperationSourceResolver(), timeProvider: new FixedTimeProvider(Now));
         var service = Service(new RecordingProviderReadinessBindingReader(binding), new RecordingProviderReadinessEvidenceStore(),
             new RecordingProviderCapabilityResolver(provider), new InMemoryProviderCapabilityEvidenceStore());
         var result = await service.ValidateAsync(Request() with
@@ -102,7 +103,7 @@ public sealed class ForgejoProviderReadinessValidationServiceTests
         => new(
             new TenantAccessAuthorizer(
                 TenantStore(),
-                new FixedClock(Now),
+                new FixedTimeProvider(Now),
                 new TenantAccessOptions()),
             bindingReader,
             new ProviderCapabilityDiscoveryService(
@@ -110,7 +111,7 @@ public sealed class ForgejoProviderReadinessValidationServiceTests
                 resolver,
                 capabilityEvidence),
             readinessStore,
-            new FixedClock(Now));
+            new FixedTimeProvider(Now));
 
     private static ProviderReadinessValidationRequest Request()
         => new(
@@ -288,8 +289,4 @@ public sealed class ForgejoProviderReadinessValidationServiceTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed class FixedClock(DateTimeOffset now) : IUtcClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 }

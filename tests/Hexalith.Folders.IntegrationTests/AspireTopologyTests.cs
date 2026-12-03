@@ -6,6 +6,7 @@ using CommunityToolkit.Aspire.Hosting.Dapr;
 
 using Hexalith.EventStore.Aspire;
 using Hexalith.Folders.Aspire;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Memories.Aspire;
 
 using Shouldly;
@@ -644,26 +645,7 @@ public sealed class AspireTopologyTests
     }
 
     private static string RepositoryPath(string relativePath)
-    {
-        string? directory = AppContext.BaseDirectory;
-        while (directory is not null)
-        {
-            string candidate = Path.Combine(directory, relativePath);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            if (File.Exists(Path.Combine(directory, "Hexalith.Folders.slnx")))
-            {
-                return candidate;
-            }
-
-            directory = Directory.GetParent(directory)?.FullName;
-        }
-
-        return Path.Combine(AppContext.BaseDirectory, relativePath);
-    }
+        => RepositoryTestPaths.ResolveArtifactPath(relativePath);
 
     private sealed record FoldersTopology(
         HexalithEventStoreResources EventStore,

@@ -8,6 +8,7 @@ using Hexalith.Folders.Projections.FolderAccess;
 using Hexalith.Folders.Projections.FolderList;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.Aggregates.Folder;
 
 using Shouldly;
@@ -297,7 +298,7 @@ public sealed class WorkspaceLifecycleProjectionDeterminismTests
         => new(
             lifecycle,
             branchRefPolicy,
-            new ConstantTimeProvider(ProjectionObservedAt),
+            new FixedTimeProvider(ProjectionObservedAt),
             workspaceLock,
             workspaceStatus,
             workspaceCleanup,
@@ -578,9 +579,5 @@ public sealed class WorkspaceLifecycleProjectionDeterminismTests
         IReadOnlyList<string> RemovedConfigurationKeys,
         IReadOnlyList<FolderTenantEventEvidence> ProcessedMessages);
 
-    private sealed class ConstantTimeProvider(DateTimeOffset utcNow) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => utcNow;
-    }
 }
 #pragma warning restore xUnit1030

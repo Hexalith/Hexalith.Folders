@@ -1,6 +1,7 @@
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
+using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.Aggregates.Folder;
 
 using Shouldly;
@@ -15,7 +16,7 @@ public sealed class BranchRefPolicyReadModelTests
     [Fact]
     public async Task InMemoryRepositoryShouldProjectBranchRefPolicyMetadataOnlySnapshot()
     {
-        InMemoryBranchRefPolicyReadModel readModel = new(new FixedClock(Now));
+        InMemoryBranchRefPolicyReadModel readModel = new(new FixedTimeProvider(Now));
         InMemoryFolderRepository repository = new(
             lifecycleReadModel: null,
             branchRefPolicyReadModel: readModel,
@@ -87,7 +88,7 @@ public sealed class BranchRefPolicyReadModelTests
     public async Task InMemoryRepositoryShouldKeepIndependentNonDecreasingProjectionWatermarks()
     {
         MutableTimeProvider timeProvider = new(Now);
-        FixedClock clock = new(Now.AddMinutes(5));
+        FixedTimeProvider clock = new(Now.AddMinutes(5));
         InMemoryFolderLifecycleStatusReadModel lifecycleReadModel = new(clock);
         InMemoryBranchRefPolicyReadModel readModel = new(clock);
         InMemoryFolderRepository repository = new(
@@ -181,11 +182,6 @@ public sealed class BranchRefPolicyReadModelTests
         regressedClockResult.Snapshot.ShouldNotBeNull().Freshness.ObservedAt.ShouldBe(Now.AddMinutes(2));
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
-
     private sealed class MutableTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset UtcNow { get; set; } = now;
@@ -193,8 +189,4 @@ public sealed class BranchRefPolicyReadModelTests
         public override DateTimeOffset GetUtcNow() => UtcNow;
     }
 
-    private sealed class FixedClock(DateTimeOffset now) : IUtcClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 }

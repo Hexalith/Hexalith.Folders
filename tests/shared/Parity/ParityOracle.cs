@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 
+using Hexalith.Folders.Testing.Paths;
 using YamlDotNet.RepresentationModel;
 
 namespace Hexalith.Folders.Parity.Testing;
@@ -196,20 +197,8 @@ internal static class ParityOracle
         => node as YamlSequenceNode ?? throw new InvalidOperationException($"Oracle node '{context}' is not a sequence.");
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root (Hexalith.Folders.slnx not found walking up from the test base directory).");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Could not locate repository root (Hexalith.Folders.slnx not found walking up from the test base directory).");
 }
 
 /// <summary>A single per-category projection from an operation's <c>outcome_mapping</c> table.</summary>

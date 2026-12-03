@@ -9,6 +9,7 @@ using Hexalith.EventStore.Client.Projections;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Workers;
 using Hexalith.Folders.Workers.SemanticIndexing;
 
@@ -698,13 +699,6 @@ public sealed class SemanticIndexingWorkerRegistrationTests
     }
 
     private static string RepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Hexalith.Folders.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Repository root was not found.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Repository root was not found.");
 }

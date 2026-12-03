@@ -3,7 +3,7 @@ using System.Text.Json;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
-using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -26,8 +26,8 @@ public sealed class FolderLifecycleStatusEndpointTests
         builder.Services.AddSingleton<IEffectivePermissionsReadModel>(PermissionReadModel());
         builder.Services.AddSingleton<IFolderLifecycleStatusReadModel>(LifecycleReadModel());
         builder.Services.AddSingleton<IEventStoreAuthorizationValidator, AllowingEventStoreAuthorizationValidator>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor("tenant-a", "user-a"));
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false));
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.AddInMemoryFolderRepository();
@@ -52,8 +52,8 @@ public sealed class FolderLifecycleStatusEndpointTests
             TenantStore("tenant-a", "user-a"),
             PermissionReadModel(),
             LifecycleReadModel(),
-            new StaticTenantContextAccessor("tenant-a", "user-a"),
-            new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a")).ConfigureAwait(true);
+            new TestTenantContextAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false)).ConfigureAwait(true);
         await using var appLifetime = app.ConfigureAwait(true);
 
         await app.StartAsync(TestContext.Current.CancellationToken);
@@ -85,8 +85,8 @@ public sealed class FolderLifecycleStatusEndpointTests
             TenantStore("tenant-a", "user-a"),
             PermissionReadModel(),
             LifecycleReadModel(),
-            new StaticTenantContextAccessor("tenant-a", "user-a"),
-            new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a")).ConfigureAwait(true);
+            new TestTenantContextAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false)).ConfigureAwait(true);
         await using var appLifetime = app.ConfigureAwait(true);
 
         await app.StartAsync(TestContext.Current.CancellationToken);
@@ -113,8 +113,8 @@ public sealed class FolderLifecycleStatusEndpointTests
             TenantStore("tenant-a", "user-a"),
             PermissionReadModel(),
             LifecycleReadModel(),
-            new StaticTenantContextAccessor(authoritativeTenantId: null, principalId: null),
-            new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a")).ConfigureAwait(true);
+            new TestTenantContextAccessor(authoritativeTenantId: null, principalId: null),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false)).ConfigureAwait(true);
         await using var appLifetime = app.ConfigureAwait(true);
 
         await app.StartAsync(TestContext.Current.CancellationToken);
@@ -140,8 +140,8 @@ public sealed class FolderLifecycleStatusEndpointTests
             TenantStore("tenant-a", "user-a"),
             PermissionReadModel(),
             LifecycleReadModel(),
-            new StaticTenantContextAccessor("tenant-a", "user-a"),
-            new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a")).ConfigureAwait(true);
+            new TestTenantContextAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false)).ConfigureAwait(true);
         await using var appLifetime = app.ConfigureAwait(true);
 
         await app.StartAsync(TestContext.Current.CancellationToken);
@@ -166,8 +166,8 @@ public sealed class FolderLifecycleStatusEndpointTests
             TenantStore("tenant-a", "user-a"),
             PermissionReadModel(),
             LifecycleReadModel(),
-            new StaticTenantContextAccessor("tenant-a", "user-a"),
-            new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a")).ConfigureAwait(true);
+            new TestTenantContextAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false)).ConfigureAwait(true);
         await using var appLifetime = app.ConfigureAwait(true);
 
         await app.StartAsync(TestContext.Current.CancellationToken);
@@ -194,8 +194,8 @@ public sealed class FolderLifecycleStatusEndpointTests
             TenantStore("tenant-a", "user-a"),
             PermissionReadModel(),
             LifecycleReadModel(),
-            new StaticTenantContextAccessor("tenant-a", "user-a"),
-            new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a")).ConfigureAwait(true);
+            new TestTenantContextAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false)).ConfigureAwait(true);
         await using var appLifetime = app.ConfigureAwait(true);
 
         await app.StartAsync(TestContext.Current.CancellationToken);
@@ -220,8 +220,8 @@ public sealed class FolderLifecycleStatusEndpointTests
             TenantStore("tenant-a", "user-a"),
             PermissionReadModel(),
             new ThrowingLifecycleStatusReadModel(),
-            new StaticTenantContextAccessor("tenant-a", "user-a"),
-            new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a")).ConfigureAwait(true);
+            new TestTenantContextAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false)).ConfigureAwait(true);
         await using var appLifetime = app.ConfigureAwait(true);
 
         await app.StartAsync(TestContext.Current.CancellationToken);
@@ -354,17 +354,4 @@ public sealed class FolderLifecycleStatusEndpointTests
             => throw new InvalidOperationException("raw unavailable diagnostic must not leak");
     }
 
-    private sealed class StaticTenantContextAccessor(string? authoritativeTenantId, string? principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string tenantId, string principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
-    }
 }

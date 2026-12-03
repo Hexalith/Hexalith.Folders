@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 
 using Xunit;
@@ -487,20 +488,9 @@ public sealed partial class AdrRunbookDocsConformanceTests
         => File.ReadAllText(RepositoryPath(relativePath), Encoding.UTF8);
 
     private static string RepositoryPath(string relativePath)
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Hexalith.Folders.slnx")))
-            {
-                return Path.Combine(directory.FullName, relativePath);
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate repository root.");
-    }
+        => Path.Combine(
+            RepositoryTestPaths.FindRoot() ?? throw new DirectoryNotFoundException("Could not locate repository root."),
+            relativePath);
 
     private static string RequiredString(JsonElement element, string propertyName)
     {

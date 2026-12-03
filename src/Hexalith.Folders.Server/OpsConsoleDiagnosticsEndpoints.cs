@@ -1,7 +1,7 @@
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 
+using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Queries.OpsConsole;
-using Hexalith.Folders.Server.Authentication;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;

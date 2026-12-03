@@ -5,6 +5,7 @@ using Hexalith.Folders.Aggregates.Folder;
 using Shouldly;
 using Xunit;
 
+using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
 
 namespace Hexalith.Folders.Tests.Aggregates.Folder;
@@ -482,7 +483,7 @@ public sealed class FolderWorkspaceFileMutationAggregateTests
             operationId,
             fileOperationKind,
             transportOperation,
-            new PathMetadata("docs/readme.md", "readme.md", "tenant_sensitive_document", "NFC"),
+            CanonicalPathTestData.Default(),
             contentHashReference,
             ByteLength: byteLength,
             MediaType: mediaType ?? (fileOperationKind is "add" or "change" ? "text/plain" : null),

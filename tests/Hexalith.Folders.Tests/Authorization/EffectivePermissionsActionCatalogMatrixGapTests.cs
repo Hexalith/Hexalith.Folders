@@ -1,4 +1,5 @@
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Testing.Paths;
 
 using Shouldly;
 
@@ -143,18 +144,6 @@ public sealed class EffectivePermissionsActionCatalogMatrixGapTests
     }
 
     private static string FindRepositoryRoot()
-    {
-        string current = AppContext.BaseDirectory;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (File.Exists(Path.Combine(current, "Hexalith.Folders.slnx")))
-            {
-                return current;
-            }
-
-            current = Directory.GetParent(current)?.FullName ?? string.Empty;
-        }
-
-        throw new InvalidOperationException("Unable to locate the repository root from the test base directory.");
-    }
+        => RepositoryTestPaths.FindRoot()
+            ?? throw new InvalidOperationException("Unable to locate the repository root from the test base directory.");
 }

@@ -1,26 +1,20 @@
 using System.Text;
 
+using Hexalith.Folders.Testing.Paths;
+
 namespace Hexalith.Folders.Testing.Tests.Helpers;
 
 /// <summary>Locates and reads the repository artifacts used by the documentation checks.</summary>
 internal static class RepositoryArtifacts
 {
-    private const string SolutionName = "Hexalith.Folders.slnx";
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     /// <summary>Finds the nearest ancestor (including the starting directory) containing the solution.</summary>
     internal static string FindRoot(string? start = null)
     {
         start ??= AppContext.BaseDirectory;
-        for (DirectoryInfo? directory = new(start); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, SolutionName)))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new InvalidOperationException($"Could not find {SolutionName} in '{start}' or its ancestors.");
+        return RepositoryTestPaths.FindRoot(start)
+            ?? throw new InvalidOperationException($"Could not find {RepositoryTestPaths.SolutionName} in '{start}' or its ancestors.");
     }
 
     /// <summary>Reads a UTF-8 text artifact with an optional byte order mark.</summary>

@@ -1,6 +1,7 @@
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Testing.Time;
 
 using Shouldly;
 using Xunit;
@@ -292,8 +293,4 @@ public sealed class FolderWorkspaceLockReleaseServiceTests
             => Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1"));
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

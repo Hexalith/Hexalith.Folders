@@ -7,8 +7,8 @@ using Hexalith.EventStore.Contracts.Results;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
-using Hexalith.Folders.Server.Authentication;
 
+using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -107,9 +107,9 @@ public sealed class CommitWorkspaceProcessEndpointTests
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(SeededTenantStore());
         builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new StaticTenantContextAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
         builder.Services.RemoveAll<IEventStoreClaimTransformEvidenceAccessor>();
-        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new StaticClaimTransformEvidenceAccessor("tenant-a", "user-a"));
+        builder.Services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a", requireIdentity: false, validateActionToken: false));
         builder.Services.RemoveAll<IFolderPermissionEvidenceProvider>();
         builder.Services.AddSingleton<IFolderPermissionEvidenceProvider>(new AllowingFolderPermissionEvidenceProvider());
         builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();
@@ -191,20 +191,6 @@ public sealed class CommitWorkspaceProcessEndpointTests
             Requests.Add(request);
             return Task.FromResult(WorkspaceCommitExecutionResult.Succeeded("commitref_abc123"));
         }
-    }
-
-    private sealed class StaticTenantContextAccessor(string authoritativeTenantId, string principalId) : ITenantContextAccessor
-    {
-        public string? AuthoritativeTenantId => authoritativeTenantId;
-
-        public string? PrincipalId => principalId;
-    }
-
-    private sealed class StaticClaimTransformEvidenceAccessor(string tenantId, string principalId)
-        : IEventStoreClaimTransformEvidenceAccessor
-    {
-        public EventStoreClaimTransformEvidence GetEvidence(string actionToken)
-            => EventStoreClaimTransformEvidence.Allowed(tenantId, principalId, [actionToken]);
     }
 
     private sealed class AllowingFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider
