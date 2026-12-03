@@ -3646,3 +3646,7 @@ archived: 2026-12-01
 - source_spec: _bmad-output/implementation-artifacts/spec-13-1-provider-egress-review-corrections.md
   summary: Add a combined registered-transport fixture for a GitHub ref-update redirect after confirmed commit creation.
   evidence: The raw ref-update path was unchanged and existing guards and mapping retain the SHA without replay. The controlled Octokit registration cases exercise repository creation, while the existing commit and accounting cases verify the pieces separately.
+
+## Deferred from: code review of spec-13-1-provider-egress-review-corrections.md (2026-12-03)
+
+- Reconcile the pre-final verification count in `_bmad-output/implementation-artifacts/spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md:120` (`3,180 Core` from `f71d6878`) with the final post-review verification receipt in `spec-13-1-provider-egress-review-corrections.md:72` (`3,193 Core` on `f92a8744`) when the remaining Story 13.1 review chunks close.
