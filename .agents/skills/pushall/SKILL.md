@@ -2,7 +2,7 @@
 name: pushall
 description: Process every root-declared submodule in its own subagent, then commit, merge, push, and safely prune branches in the main repository after all subagents finish. Only invoke this directly with /pushall — never trigger it automatically.
 disable-model-invocation: true
-allowed-tools: Bash(git *)
+allowed-tools: Bash(git *) Agent
 ---
 
 # /pushall — sync, merge, and prune every branch

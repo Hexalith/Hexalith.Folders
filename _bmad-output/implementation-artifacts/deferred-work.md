@@ -2646,6 +2646,8 @@ archived: 2026-11-30
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Give the `/pushall` skill the collaboration capabilities its required subagent orchestration needs.
   evidence: The unrelated agent-context manifest permits only Git shell commands while the workflow requires dedicated subagents, so runtimes that enforce the manifest cannot perform its mandated orchestration.
+  status: done 2026-12-03
+  resolution: Added the `Agent` tool to all three synchronized `/pushall` allowlists. The Git command scope, explicit-only invocation, and procedure are unchanged.
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Make `/pushall` resolve the remote's advertised default branch before falling back to local branch names.
