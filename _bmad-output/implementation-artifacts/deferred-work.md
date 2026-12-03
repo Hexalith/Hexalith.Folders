@@ -3638,3 +3638,7 @@ archived: 2026-12-01
   summary: Verify the full HTTP-to-legacy-adapter fallback for the disabled v2 readiness problem.
   evidence: The new parity tests cover enum inventory and direct projection only. Drive a synthetic 422 through the generated SDK in both adapters to distinguish typed fallback from untyped rejection and verify the resulting code and correlation.
 
+## Deferred from: code review of spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md (2026-12-03)
+
+- Convert bare `Results.StatusCode(StatusCodes.Status403Forbidden)` returns in the `"UI-only"` confidential-surface gate (`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:1323,3014` and `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs:15`) to canonical metadata-only RFC 9457 Problem Details responses (`FolderProblemDetailsFactory.ForDomain`). Deferred from Story 13.1 Chunk 1 review: belongs to McpCli Story 6.1 (already qualified/reviewed in `db35e089`/`5637a1c2`, bundled in `9ea21051`); outside Story 13.1 S-9 scope.
+
