@@ -85,6 +85,7 @@ Workspace_locked=49
 Workspace_preparation_failed=50
 Confidential_operation_not_durable=51
 Lock_not_owned=52
+Endpoint_destination_prohibited=53
 """);
     }
 
