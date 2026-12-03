@@ -37,7 +37,8 @@ authoritative. If it is unavailable, stop `/pushall` and report the missing inst
 - If a repo has no remote, push fails, or the local default branch has diverged from
   `origin/<default-branch>` (fast-forward not possible), record it as skipped/failed and continue
   with the rest — never stop the whole run for one repo.
-- Always end each repo back on its default branch, never detached HEAD or a feature branch.
+- End each repo on its default branch unless capture or the switch to the default branch fails.
+  In that case, leave the checkout as-is and report its remaining state.
 - Give a one-line progress update per repo as you go, and a final consolidated report (per repo:
   local and remote branches merged, local and remote branches deleted, anything skipped/failed,
   push status).
@@ -114,9 +115,65 @@ Apply this to one repo directory `<dir>` at a time (a submodule path, or `.` for
    If origin is reachable but provides no symbolic `HEAD`, try `main` then `master`, requiring
    exact, non-symbolic local and fetched origin branch refs for each. Never fall back after a
    failed origin query or an invalid symbolic advertisement.
-3. If `git -C <dir> status --porcelain` is non-empty, stage and commit everything:
-   `git -C <dir> add -A && git -C <dir> commit -m "build: sync local changes via /pushall"`.
-4. `git -C <dir> checkout <default-branch>`
+3. Use this Bash operation with `<dir>` to capture local changes before leaving the checkout.
+   If `git -C <dir> status --porcelain` is non-empty, write `build: sync local changes via /pushall`
+   to a temporary message file. Validate the exact full message with the owning repository's
+   documented commit validator as required by the preflight, then pass the file's absolute path
+   as the second argument. If validation fails, stop this repo before capture. For a dirty
+   detached checkout, the operation creates and switches to a new local recovery branch at the
+   exact detached tip before staging anything. Clean checkouts and attached checkouts do not need
+   a recovery branch.
+
+   ```bash
+   capture_local_changes() {
+       local dir=$1 message_file=${2:-} changes head_status tip base branch occupied
+       local suffix=0 recovery_ref=
+       changes=$(git -C "$dir" status --porcelain) || return 1
+       [[ -n "$changes" ]] || return 0
+       if [[ "$message_file" != /* || ! -f "$message_file" ]]; then
+           printf 'An absolute path to the validated sync commit message is required\n' >&2
+           return 1
+       fi
+
+       if git -C "$dir" symbolic-ref --quiet HEAD >/dev/null; then
+           : # Already on a branch.
+       else
+           head_status=$?
+           [[ "$head_status" -eq 1 ]] || return 1
+           tip=$(git -C "$dir" rev-parse --verify 'HEAD^{commit}') || return 1
+           base="pushall-recovery-${tip:0:12}"
+           branch=$base
+           while :; do
+               occupied=$(git -C "$dir" for-each-ref --count=1 --format='%(refname)' \
+                   "refs/heads/$branch") || return 1
+               [[ -z "$occupied" ]] && break
+               suffix=$((suffix + 1))
+               branch="$base-$suffix"
+           done
+           recovery_ref="refs/heads/$branch"
+           if ! git -C "$dir" switch -c "$branch" "$tip"; then
+               printf 'Could not anchor %s at %s\n' "$recovery_ref" "$tip" >&2
+               return 1
+           fi
+           printf 'Anchored detached work on %s at %s\n' "$recovery_ref" "$tip" >&2
+       fi
+
+       if ! git -C "$dir" add -A ||
+           ! git -C "$dir" commit -F "$message_file"; then
+           printf 'Could not capture local changes (recovery ref: %s)\n' \
+               "${recovery_ref:-none}" >&2
+           return 1
+       fi
+   }
+   ```
+
+   Never use `switch -C`, which could replace an existing branch. If capture fails, report the
+   command error, the full recovery ref and whether it exists (or that none was selected), and the
+   remaining state from `git -C <dir> status --short --branch`. Stop this repo without switching
+   to the default, pushing, or pruning. If capture succeeds, carry any recovery ref into the
+   normal local merge list and report it if a later step fails.
+4. `git -C <dir> checkout <default-branch>`. If this fails, report the error, current state, and
+   any recovery ref, then stop this repo without merging, pushing, or pruning.
 5. Try `git -C <dir> merge --ff-only origin/<default-branch>` to catch up with the remote first.
    If this fails because local and remote diverged, record it and skip the rest of this repo.
 6. Build the merge list from both kinds of refs. A merge target is a full ref under `refs/heads/`
@@ -142,7 +199,8 @@ Apply this to one repo directory `<dir>` at a time (a submodule path, or `.` for
 8. `git -C <dir> push origin <default-branch>`. Record failure and continue if it's rejected.
 9. Delete local branches now fully merged into the default branch (excluding the default branch
    itself): `git -C <dir> branch --merged <default-branch>` minus the default branch, then
-   `git -C <dir> branch -d <each>`.
+   `git -C <dir> branch -d <each>`. Keep any recovery branch that does not meet these same safe
+   merge and deletion conditions.
 10. Only if step 8 succeeded, prune each remote branch recorded in step 6 whose fetched object ID
     is an ancestor of the default branch. The branch name is the `<branch>` captured in step 6.
     Refuse `origin`, `HEAD`, an empty name, and the default branch:

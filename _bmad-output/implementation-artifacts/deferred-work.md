@@ -2658,6 +2658,8 @@ archived: 2026-11-30
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Preserve dirty detached-HEAD work safely before `/pushall` switches to the default branch.
   evidence: The unrelated agent-context procedure commits dirty detached-HEAD work in place and then checks out the default branch, which can strand the new commit without a protecting ref.
+  status: done 2026-12-03
+  resolution: All three skill copies anchor dirty detached work on a collision-safe local branch before staging or committing it. Disposable Git fixtures verified collision handling, failed capture and later checkout or merge failures, and safe pruning after successful integration.
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Validate every clean `/pushall` merge before pushing and pruning branches.
