@@ -3634,3 +3634,7 @@ archived: 2026-12-01
   summary: Keep valid raw file-command receipt qualification separate from the direct non-UI refusal and supported file transport results.
   evidence: The live direct request was denied before admission. Authorized receipt and body persistence was proved through the existing legacy and native HTTP intake, not through a free-standing raw command recipe.
 
+- source_spec: `_bmad-output/implementation-artifacts/spec-align-adapter-parity-documentation.md`
+  summary: Verify the full HTTP-to-legacy-adapter fallback for the disabled v2 readiness problem.
+  evidence: The new parity tests cover enum inventory and direct projection only. Drive a synthetic 422 through the generated SDK in both adapters to distinguish typed fallback from untyped rejection and verify the resulting code and correlation.
+

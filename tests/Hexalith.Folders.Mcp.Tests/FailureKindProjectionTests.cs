@@ -13,8 +13,8 @@ namespace Hexalith.Folders.Mcp.Tests;
 
 /// <summary>
 /// Verifies the canonical <see cref="CanonicalErrorCategory"/> → MCP failure-kind projection: kind equals the
-/// canonical category name verbatim for every post-SDK category, with <c>range_unsatisfiable</c> falling
-/// through to <c>internal_error</c> as the documented drift signal. The expected value is derived
+/// canonical category name verbatim, except for the REST-only <c>endpoint_destination_prohibited</c>
+/// category, which falls through to <c>internal_error</c>. The canonical name is derived
 /// independently from the SDK enum's <see cref="EnumMemberAttribute"/>, so this is a real cross-check of the
 /// explicit switch, not a tautology.
 /// </summary>
@@ -50,11 +50,14 @@ public sealed class FailureKindProjectionTests
 
     [Theory]
     [MemberData(nameof(AllCategories))]
-    public void ProjectsEveryCategoryToItsCanonicalNameVerbatim(CanonicalErrorCategory category)
+    public void ProjectsEveryCategoryToItsCanonicalNameExceptRestOnlyReadiness(CanonicalErrorCategory category)
     {
         string kind = FailureKindProjection.Project(category);
 
-        kind.ShouldBe(EnumMemberValue(category));
+        string expected = category == CanonicalErrorCategory.Endpoint_destination_prohibited
+            ? "internal_error"
+            : EnumMemberValue(category);
+        kind.ShouldBe(expected);
     }
 
     [Fact]

@@ -202,7 +202,7 @@ oracle (`tests/fixtures/parity-contract.yaml`).
 | `75` | `Redacted` | `redacted` (visibly distinct from missing/unknown) |
 | `76` | `IdempotencyKeyExpired` | `idempotency_key_expired` (refresh state, then submit with a new key) |
 | `77` | `ConcurrencyConflict` | `concurrency_conflict` (refresh authoritative state before an explicit retry decision) |
-| `1` | `InternalError` | `internal_error`, `query_timeout`, and any category not present in the oracle — the documented drift fallback |
+| `1` | `InternalError` | `internal_error`, `query_timeout`, and unmapped categories such as the REST-only readiness category `endpoint_destination_prohibited` |
 
 ## Examples
 

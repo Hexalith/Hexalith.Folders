@@ -1306,6 +1306,7 @@ tests/Hexalith.Folders.IntegrationTests/ContextSearch/ContextSearchFacadeWiringT
 tests/Hexalith.Folders.IntegrationTests/DenyingFolderArchivePolicyEvidenceProvider.cs
 tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs
 tests/Hexalith.Folders.IntegrationTests/EndToEnd/RecordingPd10LoggerProvider.cs
+tests/Hexalith.Folders.IntegrationTests/FoldersContainerCompositionTests.cs
 tests/Hexalith.Folders.IntegrationTests/Hexalith.Folders.IntegrationTests.csproj
 tests/Hexalith.Folders.IntegrationTests/IntegrationSmokeTests.cs
 tests/Hexalith.Folders.IntegrationTests/MismatchedArchiveIdentityAccessor.cs

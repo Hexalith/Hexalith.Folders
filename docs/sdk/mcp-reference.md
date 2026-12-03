@@ -184,8 +184,8 @@ HTTP call, for client-side usage and missing-credential failures). That is **46*
 
 Do not use the abridged 13-row architecture summary; it misspells `unknown_provider_outcome`. The success
 mapping (`none`) is not a failure kind. OQ2's `range_unsatisfiable` and `file_policy_unavailable` mappings are
-both present in the oracle and project verbatim across MCP and CLI; only a genuinely unknown future category
-falls back to `internal_error`.
+both present in the oracle and project verbatim across MCP and CLI. The REST-only readiness category
+`endpoint_destination_prohibited` has no MCP failure-kind mapping and uses the existing `internal_error` fallback.
 
 <!-- failure-kind-catalog -->
 

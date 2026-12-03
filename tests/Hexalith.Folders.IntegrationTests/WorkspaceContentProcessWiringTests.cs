@@ -11,6 +11,7 @@ using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Client.Handlers;
 using Hexalith.EventStore.Client.Tests.Projections;
 using Hexalith.EventStore.DomainService.Content;
+using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Client.Convenience;
@@ -88,7 +89,9 @@ public sealed class WorkspaceContentProcessWiringTests
         await using WebApplication app = builder.Build();
         app.Use(async (http, next) =>
         {
-            http.User = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-a")], "integration"));
+            http.User = new(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, "user-a"), new Claim(RouteCatalogSurfacePolicy.ClaimType, "ui")],
+                "integration"));
             await next(http).ConfigureAwait(false);
         });
         app.MapFoldersServerEndpoints();

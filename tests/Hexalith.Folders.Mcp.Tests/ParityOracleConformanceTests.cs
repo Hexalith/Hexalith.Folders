@@ -107,29 +107,17 @@ public sealed class ParityOracleConformanceTests
     public void EveryEnumMemberAbsentFromTheOracleIsExplicitlyAccountedFor()
     {
         // "Unsupported categories fail tests": a CanonicalErrorCategory the oracle does not carry as an
-        // outcome must be an explicitly-handled pre-SDK/success category or the documented drift exception —
+        // outcome must be a pre-SDK/success category or the documented REST-only readiness category —
         // never a silent catch-all fall-through. A new enum member without an oracle row (and unaccounted for
         // here) fails this guard.
         IReadOnlySet<string> oracleCategories = ParityOracle.DistinctCategories();
-        HashSet<CanonicalErrorCategory> accountedForWithoutOracleOutcomeRow =
-        [
-            CanonicalErrorCategory.Success,                     // success marker → "success"
-            CanonicalErrorCategory.Client_configuration_error,  // pre-SDK usage category (kind "client_configuration_error")
-            CanonicalErrorCategory.Credential_missing,          // credential family (oracle carries it only as a pre_sdk_error_class)
-        ];
-
-        foreach (CanonicalErrorCategory member in Enum.GetValues<CanonicalErrorCategory>())
-        {
-            if (oracleCategories.Contains(EnumMemberValue(member)))
-            {
-                continue;
-            }
-
-            accountedForWithoutOracleOutcomeRow.ShouldContain(
-                member,
-                $"enum member '{member}' is absent from the oracle outcome_mapping and is not a documented exception — the oracle dropped a category or a new category needs handling.");
-        }
-
+        string[] absentFromOracle = Enum.GetValues<CanonicalErrorCategory>()
+            .Select(EnumMemberValue)
+            .Where(value => !oracleCategories.Contains(value))
+            .ToArray();
+        absentFromOracle.ShouldBe(
+            ["success", "client_configuration_error", "credential_missing", "endpoint_destination_prohibited"],
+            ignoreOrder: true);
         oracleCategories.Count.ShouldBe(44); // 44 PD10-v2 post-SDK categories carry an outcome_mapping row.
     }
 

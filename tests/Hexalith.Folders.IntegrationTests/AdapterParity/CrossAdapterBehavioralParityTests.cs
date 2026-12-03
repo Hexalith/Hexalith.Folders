@@ -139,12 +139,7 @@ public sealed class CrossAdapterBehavioralParityTests
         IReadOnlySet<string> oracleCategories = ParityOracle.DistinctCategories();
         IReadOnlyDictionary<string, int> oracleCliExitCodes = ParityOracle.CategoryCliExitCodes();
         IReadOnlyDictionary<string, string> oracleMcpFailureKinds = ParityOracle.CategoryMcpFailureKinds();
-        HashSet<CanonicalErrorCategory> documentedAbsent =
-        [
-            CanonicalErrorCategory.Success,
-            CanonicalErrorCategory.Client_configuration_error,
-            CanonicalErrorCategory.Credential_missing,
-        ];
+        List<string> absentFromOracle = [];
 
         foreach (CanonicalErrorCategory member in Enum.GetValues<CanonicalErrorCategory>())
         {
@@ -171,14 +166,14 @@ public sealed class CrossAdapterBehavioralParityTests
             }
             else
             {
-                documentedAbsent.ShouldContain(
-                    member,
-                    $"enum member '{member}' is absent from the oracle outcome_mapping and is not a documented exception (cross-adapter drift guard)");
+                absentFromOracle.Add(canonical);
             }
         }
 
         oracleCategories.Count.ShouldBe(44);
-        Enum.GetValues<CanonicalErrorCategory>().Length.ShouldBe(47);
+        absentFromOracle.ShouldBe(
+            ["success", "client_configuration_error", "credential_missing", "endpoint_destination_prohibited"],
+            ignoreOrder: true);
     }
 
     // =====================================================================================================
