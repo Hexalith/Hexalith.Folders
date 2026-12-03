@@ -58,6 +58,21 @@ Aspire logs, Docker config, certificates, or environment, which can contain
 credentials. The runner must tear down its private infrastructure on failure
 or cancellation.
 
+Each `images.txt` row contains the resource name, full OCI digest reference,
+published version and source SHA. The driver checks all OCI labels against
+these pins and requires the three Folders images to match the released Aspire
+helper's version and source. The checked-in pins are the previous failed
+diagnostic set, not a successor cohort. Replace the set from exact release
+receipts before a new qualification run.
+
+Before waiting for catalog readiness, the driver probes token-authenticated
+Dapr metadata from the runner and from inside the actual Tenants container.
+It uses the live sidecar's listener port on the runner and Aspire's injected
+endpoint inside the container. `--isolated` may remap the requested ports.
+`tenants-dapr-transport.json` distinguishes the two paths without retaining
+their credentials or raw response. This is a transport check, not catalog or
+query readiness.
+
 The callback smoke requires the real Folders receiver to refuse unsigned
 metadata and to accept Gateway-side invocation with a signed, short-lived
 assertion under `mcpcli-live-tests`. It checks that the receiver reports

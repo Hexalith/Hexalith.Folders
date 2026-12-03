@@ -15,7 +15,7 @@ if (Environment.GetEnvironmentVariable("FOLDERS_IMAGE_SMOKE_ISOLATED") != "1")
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 string ComponentPath(string name) => Path.Combine(builder.AppHostDirectory, "DaprComponents", name);
 Dictionary<string, string> pins = File.ReadLines(Path.Combine(builder.AppHostDirectory, "images.txt"))
-    .Select(line => line.Split(' ', 2))
+    .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
     .ToDictionary(fields => fields[0], fields => fields[1], StringComparer.Ordinal);
 
 IResourceBuilder<ParameterResource> Secret(string name, string variable)

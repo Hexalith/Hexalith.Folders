@@ -42,14 +42,19 @@ python3 verify-evidence.py package > "$evidence/package.json"
 printf '%s' "$FOLDERS_REGISTRY_PULL_TOKEN" | docker login registry.hexalith.com --username "$FOLDERS_REGISTRY_PULL_USER" --password-stdin
 unset FOLDERS_REGISTRY_PULL_TOKEN FOLDERS_REGISTRY_PULL_USER
 : > "$evidence/images.tsv"
-while read -r resource image; do
+while read -r resource image version revision extra; do
     [[ "$image" =~ ^registry\.hexalith\.com/[a-z0-9-]+@sha256:[0-9a-f]{64}$ ]]
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$revision" =~ ^[a-f0-9]{40}$ && -z "$extra" ]]
+    if [[ "$resource" == folders* && "$version $revision" != "$FoldersAspireVersion $FOLDERS_EXPECTED_RELEASE_SHA" ]]; then
+        printf 'Folders image pin for %s does not match the published helper version and source SHA\n' "$resource" >&2
+        exit 1
+    fi
     docker pull "$image"
     docker image inspect "$image" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -Fxq "$image"
     labels=$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}} {{index .Config.Labels "org.opencontainers.image.revision"}}')
-    [[ "$labels" =~ ^[0-9]+\.[0-9]+\.[0-9]+\ [a-f0-9]{40}$ ]]
-    if [[ "$resource" == folders* ]]; then
-        test "$labels" = "2.5.0 20bb1e3b31283c36ab4f18c342075fec2df5b231"
+    if [[ "$labels" != "$version $revision" ]]; then
+        printf 'OCI release version or source SHA differs from the checked pin for %s\n' "$resource" >&2
+        exit 1
     fi
     printf '%s\t%s\t%s\n' "$resource" "$image" "$labels" >> "$evidence/images.tsv"
 done < images.txt
@@ -82,10 +87,15 @@ aspire start --isolated --non-interactive --no-build --apphost "$apphost" > "$jo
     printf "Aspire failed to start the exact AppHost. Inspect local restricted logs before disposing of this job.\n" >&2
     exit 1
 }
+aspire wait tenants --status up --timeout 120 --non-interactive --apphost "$apphost"
+aspire wait tenants-dapr-cli --status up --timeout 120 --non-interactive --apphost "$apphost"
+aspire describe --format Json --include-hidden --non-interactive --apphost "$apphost" \
+    | python3 verify-smoke.py tenants-transport > "$evidence/tenants-dapr-transport.json"
 for resource in eventstore tenants folders; do
     aspire wait "$resource" --status healthy --timeout 120 --non-interactive --apphost "$apphost"
 done
 aspire wait folders-workers --status up --timeout 120 --non-interactive --apphost "$apphost"
 aspire wait folders-ui --status up --timeout 120 --non-interactive --apphost "$apphost"
-aspire describe --format Json --non-interactive --apphost "$apphost" | python3 verify-evidence.py describe > "$evidence/resources.json"
-python3 verify-smoke.py > "$evidence/callbacks-and-state.json"
+aspire describe --format Json --include-hidden --non-interactive --apphost "$apphost" > "$job/describe.json"
+python3 verify-evidence.py describe < "$job/describe.json" > "$evidence/resources.json"
+python3 verify-smoke.py < "$job/describe.json" > "$evidence/callbacks-and-state.json"
