@@ -1196,6 +1196,74 @@ public sealed class ForgejoSmartHttpGitTransportTests
     }
 
     [Theory]
+    [InlineData("before-open")]
+    [InlineData("before-claim")]
+    [InlineData("after-claim")]
+    [InlineData("advertisement")]
+    [InlineData("fetch")]
+    public void NativeCancellationDistinguishesUnsentReceivePackFromObservationsAndClaimedWrites(string boundary)
+    {
+        using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        ForgejoCommitDispatchState dispatch = new();
+        Uri authority = new("https://forgejo.invalid/");
+        int calls = 0;
+        using HttpClient client = new(new DelegateHttpMessageHandler(async (message, token) =>
+        {
+            calls++;
+            if (boundary == "before-claim")
+            {
+                caller.Cancel();
+            }
+
+            await message.Content!.CopyToAsync(Stream.Null, token).ConfigureAwait(false);
+            caller.Cancel();
+            token.ThrowIfCancellationRequested();
+            throw new InvalidOperationException();
+        }));
+        string path = Path.Combine(Path.GetTempPath(), $"hxf-forgejo-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        try
+        {
+            ForgejoNativeOperationState state = new(path, caller.Token, TimeSpan.FromMinutes(1), 8, long.MaxValue);
+            using ForgejoPinnedGitSession session = new(
+                client, new Uri(authority, "repo.git"), new ForgejoAuthorizationHeader("Bearer", "synthetic"), Target(new string('a', 40)),
+                state, caller.Token, TimeSpan.FromMinutes(1), authority, () => dispatch.TryClaimMutationDispatch().ShouldBeTrue(), dispatch);
+            GitSmartSubtransportAction action = boundary switch
+            {
+                "advertisement" => GitSmartSubtransportAction.ReceivePackList,
+                "fetch" => GitSmartSubtransportAction.UploadPack,
+                _ => GitSmartSubtransportAction.ReceivePack,
+            };
+            ForgejoPinnedGitStream stream = new(new ForgejoPinnedGitSubtransport(), session, action);
+            if (action == GitSmartSubtransportAction.ReceivePack)
+            {
+                using MemoryStream payload = new([1, 2, 3]);
+                stream.Write(payload, 3).ShouldBe(0);
+            }
+
+            if (boundary is "before-open" or "advertisement" or "fetch")
+            {
+                caller.Cancel();
+            }
+
+            stream.Read(Stream.Null, 8, out long read).ShouldBe(-1);
+            read.ShouldBe(0);
+            bool beforeDispatch = boundary is "before-open" or "before-claim";
+            ForgejoApiFailureCondition expected = beforeDispatch
+                ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+                : ForgejoApiFailureCondition.ObservationCancelled;
+            state.FailureCondition.ShouldBe(expected);
+            dispatch.CallerCancellationCondition.ShouldBe(expected);
+            dispatch.MutationDispatched.ShouldBe(boundary == "after-claim");
+            calls.ShouldBe(boundary is "before-claim" or "after-claim" ? 1 : 0);
+        }
+        finally
+        {
+            Directory.Delete(path, recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void NativePackFailedOpenPreservesTheConditionAndNeverSendsAgain(bool destinationDenied)
@@ -1361,10 +1429,13 @@ public sealed class ForgejoSmartHttpGitTransportTests
     public async Task NativeFetchRateLimitPreservesBoundedRetryAfterBeforeDispatch(bool commit)
     {
         ProviderGitOperationResolvedTarget target = Target(new string('a', 40));
+        Uri authority = new("https://forgejo.invalid/");
         int calls = 0;
         using HttpClient httpClient = new(new DelegateHttpMessageHandler((request, _) =>
         {
             int call = ++calls;
+            request.Options.TryGetValue(ProviderDestinationHttpHandler.RequestOrigin, out Uri? stamped).ShouldBeTrue();
+            stamped.ShouldBe(authority);
             if (call > (commit ? 2 : 1))
             {
                 HttpResponseMessage limited = new(HttpStatusCode.TooManyRequests);
@@ -1382,7 +1453,7 @@ public sealed class ForgejoSmartHttpGitTransportTests
         }));
         ForgejoSmartHttpGitTransport transport = new(
             httpClient,
-            new Uri("https://forgejo.invalid/", UriKind.Absolute),
+            authority,
             new ForgejoAuthorizationHeader("Bearer", "token"),
             testHooks: new ForgejoSmartHttpGitTransportTestHooks { AllowAmbientConfigurationForTests = true });
         CancellationToken token = TestContext.Current.CancellationToken;

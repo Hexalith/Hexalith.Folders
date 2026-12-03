@@ -10,6 +10,7 @@ internal sealed class ForgejoCommitDispatchState
     private const int CallerInterrupted = 2;
     private string? _createdCommitSha;
     private int _dispatchBoundary;
+    private bool _receivePackStarted;
 
     /// <summary>
     /// Gets the locally created commit identity, when it has been recorded.
@@ -20,6 +21,15 @@ internal sealed class ForgejoCommitDispatchState
     /// Gets whether receive-pack crossed the final pre-upload callback.
     /// </summary>
     public bool MutationDispatched => Volatile.Read(ref _dispatchBoundary) == DispatchClaimed;
+
+    /// <summary>Distinguishes cancellation during observation from cancellation of an unsent push.</summary>
+    internal ForgejoApiFailureCondition CallerCancellationCondition
+        => Volatile.Read(ref _receivePackStarted) && !MutationDispatched
+            ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+            : ForgejoApiFailureCondition.ObservationCancelled;
+
+    /// <summary>Marks entry to the receive-pack POST stream before its body can be dispatched.</summary>
+    internal void BeginReceivePack() => Volatile.Write(ref _receivePackStarted, true);
 
     /// <summary>
     /// Records the local commit identity before the remote mutation boundary.

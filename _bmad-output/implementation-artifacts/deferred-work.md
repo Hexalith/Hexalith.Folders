@@ -3642,3 +3642,7 @@ archived: 2026-12-01
 
 - Convert bare `Results.StatusCode(StatusCodes.Status403Forbidden)` returns in the `"UI-only"` confidential-surface gate (`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:1323,3014` and `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs:15`) to canonical metadata-only RFC 9457 Problem Details responses (`FolderProblemDetailsFactory.ForDomain`). Deferred from Story 13.1 Chunk 1 review: belongs to McpCli Story 6.1 (already qualified/reviewed in `db35e089`/`5637a1c2`, bundled in `9ea21051`); outside Story 13.1 S-9 scope.
 
+
+- source_spec: _bmad-output/implementation-artifacts/spec-13-1-provider-egress-review-corrections.md
+  summary: Add a combined registered-transport fixture for a GitHub ref-update redirect after confirmed commit creation.
+  evidence: The raw ref-update path was unchanged and existing guards and mapping retain the SHA without replay. The controlled Octokit registration cases exercise repository creation, while the existing commit and accounting cases verify the pieces separately.

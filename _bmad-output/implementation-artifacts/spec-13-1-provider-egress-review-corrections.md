@@ -2,7 +2,7 @@
 title: '13.1 — Apply provider egress review corrections'
 type: 'bugfix'
 created: '2026-12-03'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 story_key: '13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips'
@@ -48,13 +48,13 @@ Paths under `Providers/` are relative to `src/Hexalith.Folders/`. Use the origin
 
 **Execution**
 
-- [ ] `src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs` and `src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs` — share policy registration with standalone domain services, validate settings on start, and isolate Forgejo via final named-client builder configuration and logger removal regardless of registration order.
-- [ ] `Providers/Shared/ProviderDestinationPolicy.cs`, `ProviderDestinationHttpHandler.cs`, `ProviderDestinationMeterFactory.cs`, `ProviderDestinationProhibitedException.cs` — null-safe fail-closed policy, union eligible addresses, normalized IPv6 comparison, explicit Host admission, fail-closed synchronous send, retain final redirect request, handler-owned isolated metrics, and aggregate denial traversal. Preserve disabled propagation and original-host TLS.
-- [ ] `Providers/Forgejo/ForgejoProvider*.cs`, `ForgejoHttpApiClient.cs`, `ForgejoSmartHttpGitTransport.cs`, `ForgejoPinnedGitStream.cs`, `ForgejoReceivePackContent.cs`, `ForgejoFailureMapper.cs` — admit the authorized base before credentials and bind requests to it. Preserve cancellation before dispatch and bounded, one-shot serialization. Classify redirects/unknown actions safely, dispose failed opens, check streaming state and lengths, suppress reconciliation mutation retries, and admit the existing denial reason for replay.
-- [ ] `Providers/GitHub/OctokitGitHubApiClientFactory.cs`, `GitHubResponseBufferingHandler.cs`, `GitHubProvider.Operations.cs`, `GitHubFailureMapper.cs` — stop residual mutation redirects below Octokit without mislabeling a sent request as a local denial. Share the default handler without changing DI ownership. Finalize or reconcile confirmed writes and recognize the existing denial reason.
-- [ ] `src/Hexalith.Folders/Aggregates/Organization/ConfigureProviderBindingService.cs` and `src/Hexalith.Folders/Queries/ProviderReadiness/ProviderReadinessValidationService.cs` — guard injected policy; preserve dependency and cancellation outcomes.
-- [ ] `tests/Hexalith.Folders.Tests/Providers/`, `tests/Hexalith.Folders.Tests/Aggregates/Organization/`, and `tests/Hexalith.Folders.Server.Tests/` — cover the matrix in default tests, including wrong-origin/Host/HTTP-version/header controls, IPv6 and approval negatives, metrics/propagation/logging isolation, native dispatch/limits, GitHub commit recording branches, and Server registration.
-- [ ] `scripts/pd10-v2-story-owned-paths.txt` and original story spec — cover any new owned source paths and regenerate pending conformance only as required. Check off the 30 original items against verification evidence without editing frozen intent or historical receipts.
+- [x] `src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs` and `src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs` — share policy registration with standalone domain services, validate settings on start, and isolate Forgejo via final named-client builder configuration and logger removal regardless of registration order.
+- [x] `Providers/Shared/ProviderDestinationPolicy.cs`, `ProviderDestinationHttpHandler.cs`, `ProviderDestinationMeterFactory.cs`, `ProviderDestinationProhibitedException.cs` — null-safe fail-closed policy, union eligible addresses, normalized IPv6 comparison, explicit Host admission, fail-closed synchronous send, retain final redirect request, handler-owned isolated metrics, and aggregate denial traversal. Preserve disabled propagation and original-host TLS.
+- [x] `Providers/Forgejo/ForgejoProvider*.cs`, `ForgejoHttpApiClient.cs`, `ForgejoSmartHttpGitTransport.cs`, `ForgejoPinnedGitStream.cs`, `ForgejoReceivePackContent.cs`, `ForgejoFailureMapper.cs` — admit the authorized base before credentials and bind requests to it. Preserve cancellation before dispatch and bounded, one-shot serialization. Classify redirects/unknown actions safely, dispose failed opens, check streaming state and lengths, suppress reconciliation mutation retries, and admit the existing denial reason for replay.
+- [x] `Providers/GitHub/OctokitGitHubApiClientFactory.cs`, `GitHubResponseBufferingHandler.cs`, `GitHubProvider.Operations.cs`, `GitHubFailureMapper.cs` — stop residual mutation redirects below Octokit without mislabeling a sent request as a local denial. Share the default handler without changing DI ownership. Finalize or reconcile confirmed writes and recognize the existing denial reason.
+- [x] `src/Hexalith.Folders/Aggregates/Organization/ConfigureProviderBindingService.cs` and `src/Hexalith.Folders/Queries/ProviderReadiness/ProviderReadinessValidationService.cs` — guard injected policy; preserve dependency and cancellation outcomes.
+- [x] `tests/Hexalith.Folders.Tests/Providers/`, `tests/Hexalith.Folders.Tests/Aggregates/Organization/`, and `tests/Hexalith.Folders.Server.Tests/` — cover the matrix in default tests, including wrong-origin/Host/HTTP-version/header controls, IPv6 and approval negatives, metrics/propagation/logging isolation, native dispatch/limits, GitHub commit recording branches, and Server registration.
+- [x] `scripts/pd10-v2-story-owned-paths.txt` and original story spec — cover any new owned source paths and regenerate pending conformance only as required. Check off the 30 original items against verification evidence without editing frozen intent or historical receipts.
 
 **Acceptance Criteria**
 
@@ -64,9 +64,32 @@ Paths under `Providers/` are relative to `src/Hexalith.Folders/`. Use the origin
 
 ## Implementation Notes
 
+- The original spec records the 30-item completion and verification. Matrix coverage ran in the default Core and Server suites: malformed or inactive approvals, HTTP admission and no replay, native limits and typed refusal, GitHub post-write accounting, and binding DNS failure/cancellation without append.
+- Full source-mode suites passed: Core 3,180, Server 1,936, Contracts 720. Two Core and eleven Server explicit tests did not run by default. Local Alpine transport smoke passed on Forgejo 16.0.3 and 15.0.7 with explicit tests enabled in a disposable runner copy. Generated contracts and pending conformance reproduced byte-for-byte.
+- Microsoft.Testing.Platform rejects passing `-m:1` through `dotnet test` (`--m`, exit 5). Used serialized test-project builds, then separate `dotnet test --project … --no-build` runs. The pre-edit AppHost startup attempt timed out (exit 124). Exact-target inspection reported no AppHost running. No deployment claim.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+| Lens and finding | Verdict | Evidence and route |
+| --- | --- | --- |
+| Blind · require Forgejo origin stamp | false | The enabled Forgejo client paths set the option at REST observations, JSON mutations, managed advertisement, and native pack creation. No unstamped credential-bearing call site was shown. Add regression tests for the stamps as a separate patch. |
+| Blind · ambient client configuration | medium | The named-client factory applies `HttpClientActions` separately after building the chain. Replace those actions with the owned timeout. Patch. |
+| Blind · discarded handler instances | medium | Ordinary builder actions create handlers before the final clear drops them without disposal. Do not run that chain for the named external client. Patch. |
+| Blind · filters can reintroduce ambient handlers | medium | Filters wrap the builder actions and run after them. Server's EventStore domain-service setup registers the route-catalog filter. Enforce Forgejo-only isolation and prove unrelated names pass through. Patch. |
+| Blind · receive-pack cancellation before claim | medium | Content can throw before the claim and the stream can record an observation cancellation. Keep preflight and fetch observation semantics, and distinguish unclaimed receive-pack cancellation. Patch. |
+| Blind · duplicate repository scans in each read | medium | Both new read checks enumerate the temporary repository, doubling synchronous disk work. Keep one full scan before handing bytes to native code and cheap pre-I/O checks. Patch. |
+| Blind · cancelled binding reaches denial or append | medium | A dependency may ignore cancellation or complete concurrently. Recheck the token before returning a denial and before the synchronous append. Patch. |
+| Blind · registered ref-update redirect | low | Ref updates use the existing raw client and generic mutation guard, not the changed Octokit buffering path. `MapRawResponse` already retains the SHA and returns an unknown outcome for a residual redirect. Defer the extra combined registered-client fixture as pre-existing coverage work. |
+| Blind · exported telemetry assertion | low | The wire header assertion does not capture outbound activities and the metrics assertion omits long instruments. Extend the controlled registration fixture. Patch. |
+| Blind · verification command in spec | low | The notes document the literal command failure and the successful split. Rejected as a patch against this build spec rather than product behavior. |
+| Edge · explicitly null port list | medium | A present null key can make `Exists()` false and leave the default port list set. Treat it as malformed startup input. Patch. |
+| Edge · handler filters after options | medium | `DefaultHttpClientFactory` applies outer filters around options actions. Same isolated named-client patch as the blind finding. |
+| Edge · ambient trace context | medium | The global client actions can prepopulate propagation headers regardless of the sockets propagator. Same owned-client-actions patch as the blind finding. |
+| Verification · TimeoutException not exercised | low | Existing test substitutes an `OperationCanceledException`, already handled before these changes. Add the separate dependency exception. Patch. |
+| Verification · REST/advertisement stamps not asserted | low | Matching fixture URLs cannot prove the independent origin option exists. Assert the real GET, JSON mutation and preflight requests supply it. Patch. |
+| Verification · operation admission not checked before credentials | low | Existing operation tests fake a denial after credential access. Use an inadmissible port with otherwise valid operation inputs and assert zero credential/client calls. Patch. |
 
 ## Verification
 

@@ -249,10 +249,14 @@ public static class FoldersServiceCollectionExtensions
             .ValidateOnStart();
         services.AddFoldersProviderDestinationPolicy();
         services.TryAddSingleton<IGitHubApiClientFactory, OctokitGitHubApiClientFactory>();
-        services.AddHttpClient(ForgejoHttpApiClientFactory.HttpClientName, static client =>
+        services.AddHttpClient(ForgejoHttpApiClientFactory.HttpClientName).RemoveAllLoggers();
+        if (!services.Any(static descriptor => descriptor.ServiceType == typeof(IHttpMessageHandlerBuilderFilter)
+            && descriptor.ImplementationType == typeof(ForgejoHttpMessageHandlerBuilderFilter)))
         {
-            client.Timeout = TimeSpan.FromSeconds(30);
-        }).RemoveAllLoggers();
+            // The first filter owns the entire Forgejo pipeline. Later host filters may wrap the primary.
+            services.Insert(0, ServiceDescriptor.Singleton<IHttpMessageHandlerBuilderFilter, ForgejoHttpMessageHandlerBuilderFilter>());
+        }
+
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPostConfigureOptions<HttpClientFactoryOptions>, ForgejoHttpClientOptionsPostConfigure>());
         services.TryAddSingleton<IForgejoApiClientFactory>(static sp => new ForgejoHttpApiClientFactory(
             sp.GetRequiredService<IHttpClientFactory>()));
@@ -297,9 +301,10 @@ public static class FoldersServiceCollectionExtensions
             .Configure<IServiceProvider>(static (options, provider) =>
             {
                 IConfigurationSection? section = provider.GetService<IConfiguration>()?.GetSection(FoldersProviderDestinationOptions.SectionName);
-                if (section?.GetSection(nameof(FoldersProviderDestinationOptions.AllowedPorts)).Exists() == true)
+                if (section?.GetChildren().Any(static child => string.Equals(
+                    child.Key, nameof(FoldersProviderDestinationOptions.AllowedPorts), StringComparison.OrdinalIgnoreCase)) == true)
                 {
-                    // An explicit deployment port list replaces the HTTPS default.
+                    // A configured key, including null, replaces the HTTPS default.
                     options.AllowedPorts = [];
                 }
 

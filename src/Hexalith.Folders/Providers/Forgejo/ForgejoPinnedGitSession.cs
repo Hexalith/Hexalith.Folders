@@ -25,7 +25,8 @@ internal sealed class ForgejoPinnedGitSession : IDisposable
         CancellationToken cancellationToken,
         TimeSpan timeout,
         Uri authorizedBaseUri,
-        Action? markReceivePackDispatch = null)
+        Action? markReceivePackDispatch = null,
+        ForgejoCommitDispatchState? dispatchState = null)
     {
         _ = Registration.Value;
         Client = client;
@@ -35,6 +36,7 @@ internal sealed class ForgejoPinnedGitSession : IDisposable
         Target = target;
         State = state;
         MarkReceivePackDispatch = markReceivePackDispatch;
+        DispatchState = dispatchState;
         NativeUrl = $"{Scheme}://{Guid.NewGuid():N}/";
         CallerCancellation = cancellationToken;
         _deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -69,6 +71,9 @@ internal sealed class ForgejoPinnedGitSession : IDisposable
 
     /// <summary>Gets the final mutation admission action, if a push is authorized.</summary>
     internal Action? MarkReceivePackDispatch { get; }
+
+    /// <summary>Gets the commit admission state shared with the async caller, if this is a commit.</summary>
+    internal ForgejoCommitDispatchState? DispatchState { get; }
 
     /// <summary>Gets the original caller cancellation signal.</summary>
     internal CancellationToken CallerCancellation { get; }

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Testing.Providers;
 using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.Providers.GitHub;
@@ -38,6 +39,49 @@ public sealed class ForgejoProviderOperationTests
         store.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.StagedChangeSet);
         client.DisposeCalls.ShouldBe(1);
         JsonSerializer.Serialize(result).ShouldNotContain("docs/", Case.Sensitive);
+    }
+
+    [Theory]
+    [InlineData("stage")]
+    [InlineData("commit")]
+    [InlineData("status")]
+    public async Task OperationAdmissionRejectsExcludedPortBeforeReadingCredentials(string operation)
+    {
+        OperationSourceResolver source = new();
+        RecordingForgejoOperationClient client = new();
+        RecordingForgejoOperationClientFactory factory = new(client);
+        RecordingForgejoCredentialResolver credentials = new();
+        RecordingProviderOperationOutcomeStore store = RecordingProviderOperationOutcomeStore.Acquired();
+        // The valid fixtures use HTTPS on 443, which this deployment deliberately excludes.
+        ForgejoProvider provider = new(credentials, factory, new UnconfiguredProviderRepositoryTargetResolver(), source,
+            store, new FixedTimeProvider(OperationNow.AddMinutes(1)), new ProviderDestinationPolicy(new() { AllowedPorts = [8443] }));
+        CancellationToken token = TestContext.Current.CancellationToken;
+        ProviderFailureCategory category;
+        string reason;
+        switch (operation)
+        {
+            case "stage":
+                ProviderFileMutationResult stage = await provider.StageFileChangesAsync(FileMutationRequest(source.FileMutationSource), token);
+                (category, reason) = (stage.FailureCategory, stage.ReasonCode);
+                source.FileMutationCalls.ShouldBe(1);
+                break;
+            case "commit":
+                ProviderCommitResult commit = await provider.CommitAsync(CommitRequest(source.CommitSource), token);
+                (category, reason) = (commit.FailureCategory, commit.ReasonCode);
+                source.CommitCalls.ShouldBe(1);
+                break;
+            default:
+                ProviderOperationStatusResult status = await provider.GetOperationStatusAsync(StatusRequest(source.StatusSource), token);
+                (category, reason) = (status.FailureCategory, status.ReasonCode);
+                source.StatusCalls.ShouldBe(1);
+                break;
+        }
+
+        category.ShouldBe(ProviderFailureCategory.ProviderValidationFailed);
+        reason.ShouldBe(ProviderDestinationProhibitedException.ReasonCode);
+        credentials.Calls.ShouldBe(0);
+        factory.Calls.ShouldBe(0);
+        store.FinalizeCalls.ShouldBe(operation == "status" ? 0 : 1);
     }
 
     [Fact]

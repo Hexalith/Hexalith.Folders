@@ -207,10 +207,14 @@ public sealed class FinalAclReauthorizationTests
     [Theory]
     [InlineData("dns")]
     [InlineData("internal-timeout")]
+    [InlineData("timeout-exception")]
     [InlineData("caller-cancellation")]
+    [InlineData("cancelled-denial")]
+    [InlineData("cancelled-final-permit")]
     public async Task ProviderBindingDoesNotAppendWhenResolutionFailsOrCallerCancels(string failure)
     {
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         ProviderDestinationPolicy policy = new(new(), async (_, token) =>
         {
             started.TrySetResult();
@@ -224,12 +228,36 @@ public sealed class FinalAclReauthorizationTests
                 throw new OperationCanceledException(new CancellationToken(canceled: true));
             }
 
+            if (failure == "timeout-exception")
+            {
+                throw new TimeoutException();
+            }
+
+            if (failure == "cancelled-denial")
+            {
+                caller.Cancel();
+                throw new ProviderDestinationProhibitedException();
+            }
+
+            if (failure == "cancelled-final-permit")
+            {
+                return [IPAddress.Parse("8.8.8.8")];
+            }
+
             await Task.Delay(Timeout.InfiniteTimeSpan, token).ConfigureAwait(false);
             throw new InvalidOperationException();
         });
         RecordingOrganizationProviderBindingRepository repository = new();
         FinalAclRevokingPermissions permissions = new(allowedCalls: 2);
-        ConfigureProviderBindingService service = new(AuthorizationService(permissions), repository,
+        int daprPermits = 0;
+        FinalAclAllowingDapr dapr = new(() =>
+        {
+            if (++daprPermits == 2 && failure == "cancelled-final-permit")
+            {
+                caller.Cancel();
+            }
+        });
+        ConfigureProviderBindingService service = new(AuthorizationService(permissions, dapr), repository,
             new FixedTimeProvider(Now), Options.Create(new FoldersProviderBindingOptions
             {
                 Profiles = new Dictionary<string, ProviderBindingProfile>
@@ -250,13 +278,15 @@ public sealed class FinalAclReauthorizationTests
             "binding-a", "forgejo", "credential-a", "correlation-a", "task-a", "profile-key", null,
             new Dictionary<string, string?>(), new Dictionary<string, string?>())
         { CapabilityProfileRef = "known-profile" };
-        using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-
         Task<OrganizationProviderBindingResult> operation = service.ConfigureAsync(request, caller.Token);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         if (failure == "caller-cancellation")
         {
             caller.Cancel();
+        }
+
+        if (failure is "caller-cancellation" or "cancelled-denial" or "cancelled-final-permit")
+        {
             _ = await Should.ThrowAsync<OperationCanceledException>(() => operation);
         }
         else
@@ -264,7 +294,9 @@ public sealed class FinalAclReauthorizationTests
             (await operation.ConfigureAwait(true)).Code.ShouldBe(OrganizationProviderBindingResultCode.UnavailableProjection);
         }
 
-        permissions.Calls.ShouldBe(1);
+        int expectedPermits = failure == "cancelled-final-permit" ? 2 : 1;
+        permissions.Calls.ShouldBe(expectedPermits);
+        daprPermits.ShouldBe(expectedPermits);
         repository.EventsAppended.ShouldBe(0);
     }
 
@@ -411,7 +443,9 @@ public sealed class FinalAclReauthorizationTests
                 Now.AddMinutes(-1)));
     }
 
-    private static LayeredFolderAuthorizationService AuthorizationService(IFolderPermissionEvidenceProvider permissions)
+    private static LayeredFolderAuthorizationService AuthorizationService(
+        IFolderPermissionEvidenceProvider permissions,
+        IDaprPolicyEvidenceProvider? dapr = null)
     {
         InMemoryFolderTenantAccessProjectionStore store = new();
         store.SaveAsync(new FolderTenantAccessProjection
@@ -435,7 +469,7 @@ public sealed class FinalAclReauthorizationTests
             }),
             permissions,
             new FinalAclAllowingValidator(),
-            new FinalAclAllowingDapr(),
+            dapr ?? new FinalAclAllowingDapr(),
             clock);
     }
 }

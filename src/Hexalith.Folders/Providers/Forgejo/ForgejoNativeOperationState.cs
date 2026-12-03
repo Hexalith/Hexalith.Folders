@@ -27,7 +27,8 @@ internal sealed class ForgejoNativeOperationState(
     /// <summary>Gets the original native operation cancellation signal.</summary>
     internal CancellationToken CancellationToken => cancellationToken;
 
-    public bool Check(long receivedBytes)
+    /// <summary>Checks sticky failure, cancellation, and the deadline without inspecting repository disk use.</summary>
+    internal bool CheckExecution(ForgejoApiFailureCondition callerCancellation = ForgejoApiFailureCondition.ObservationCancelled)
     {
         if (FailureCondition != ForgejoApiFailureCondition.None)
         {
@@ -36,12 +37,22 @@ internal sealed class ForgejoNativeOperationState(
 
         if (cancellationToken.IsCancellationRequested)
         {
-            return Fail(ForgejoApiFailureCondition.ObservationCancelled);
+            return Fail(callerCancellation);
         }
 
         if (_elapsed.Elapsed >= deadline)
         {
             return Fail(ForgejoApiFailureCondition.OperationTimedOut);
+        }
+
+        return true;
+    }
+
+    public bool Check(long receivedBytes, ForgejoApiFailureCondition callerCancellation = ForgejoApiFailureCondition.ObservationCancelled)
+    {
+        if (!CheckExecution(callerCancellation))
+        {
+            return false;
         }
 
         _maximumObservedTransferBytes = Math.Max(_maximumObservedTransferBytes, receivedBytes);

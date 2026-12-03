@@ -36,15 +36,21 @@ internal sealed class ForgejoPinnedGitStream(
             return Fail(ForgejoApiFailureCondition.TransferLimitExceeded);
         }
 
+        BeginReceivePack();
         try
         {
-            if (!session.State.Check(0))
+            if (!session.State.Check(0, CallerCancellationCondition()))
             {
                 return NativeError;
             }
 
             while (length > 0)
             {
+                if (!session.State.CheckExecution(CallerCancellationCondition()))
+                {
+                    return NativeError;
+                }
+
                 session.TransportCancellation.ThrowIfCancellationRequested();
                 int count = dataStream.Read(_uploadBuffer, 0, (int)Math.Min(length, _uploadBuffer.Length));
                 if (count == 0)
@@ -77,9 +83,10 @@ internal sealed class ForgejoPinnedGitStream(
             return Fail(ForgejoApiFailureCondition.SmartHttpUnsupported);
         }
 
+        BeginReceivePack();
         try
         {
-            if (!session.State.Check(_received))
+            if (!session.State.Check(_received, CallerCancellationCondition()))
             {
                 return Fail(session.State.FailureCondition);
             }
@@ -102,10 +109,20 @@ internal sealed class ForgejoPinnedGitStream(
                 {
                     return NativeError;
                 }
+
+                if (!session.State.CheckExecution(CallerCancellationCondition()))
+                {
+                    return Fail(session.State.FailureCondition);
+                }
             }
 
             int readLength = (int)Math.Min(length, _downloadBuffer.Length);
             long remaining = session.State.MaximumTransferBytes - _received;
+            if (remaining < 0)
+            {
+                return Fail(ForgejoApiFailureCondition.TransferLimitExceeded);
+            }
+
             if (remaining < readLength)
             {
                 // Look for one byte past the ceiling without passing it to the native stream.
@@ -121,7 +138,7 @@ internal sealed class ForgejoPinnedGitStream(
             }
 
             _received += count;
-            if (!session.State.Check(_received))
+            if (!session.State.CheckExecution(CallerCancellationCondition()))
             {
                 return Fail(session.State.FailureCondition);
             }
@@ -164,11 +181,6 @@ internal sealed class ForgejoPinnedGitStream(
 
     private async Task<bool> OpenResponseAsync()
     {
-        if (!session.State.Check(0))
-        {
-            return false;
-        }
-
         (string? service, bool listing) = action switch
         {
             GitSmartSubtransportAction.UploadPackList => ("git-upload-pack", true),
@@ -269,8 +281,21 @@ internal sealed class ForgejoPinnedGitStream(
 
     private ForgejoApiFailureCondition CancellationFailure()
         => session.CallerCancellation.IsCancellationRequested
-            ? ForgejoApiFailureCondition.ObservationCancelled
+            ? CallerCancellationCondition()
             : ForgejoApiFailureCondition.OperationTimedOut;
+
+    private ForgejoApiFailureCondition CallerCancellationCondition()
+        => action == GitSmartSubtransportAction.ReceivePack && session.DispatchState?.MutationDispatched != true
+            ? ForgejoApiFailureCondition.CancellationBeforeDispatch
+            : ForgejoApiFailureCondition.ObservationCancelled;
+
+    private void BeginReceivePack()
+    {
+        if (action == GitSmartSubtransportAction.ReceivePack && !_openAttempted)
+        {
+            session.DispatchState?.BeginReceivePack();
+        }
+    }
 
     private int Fail(ForgejoApiFailureCondition condition)
     {

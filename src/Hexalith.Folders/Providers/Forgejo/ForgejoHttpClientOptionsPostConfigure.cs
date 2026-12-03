@@ -1,6 +1,3 @@
-using Hexalith.Folders.Providers.Shared;
-
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 
@@ -18,11 +15,7 @@ internal sealed class ForgejoHttpClientOptionsPostConfigure : IPostConfigureOpti
             return;
         }
 
-        options.HttpMessageHandlerBuilderActions.Add(static builder =>
-        {
-            // Host-wide resilience and discovery must not replay or rewrite provider requests.
-            builder.AdditionalHandlers.Clear();
-            builder.PrimaryHandler = builder.Services.GetRequiredService<ProviderDestinationPolicy>().CreateHandler();
-        });
+        options.HttpClientActions.Clear();
+        options.HttpClientActions.Add(static client => client.Timeout = TimeSpan.FromSeconds(30));
     }
 }

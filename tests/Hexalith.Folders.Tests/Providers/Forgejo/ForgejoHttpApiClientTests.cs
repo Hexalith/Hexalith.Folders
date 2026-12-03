@@ -48,7 +48,8 @@ public sealed class ForgejoHttpApiClientTests
                 .Support.ShouldBe(ProviderOperationSupport.Supported);
         }
         handler.Requests[3].Uri.AbsolutePath.ShouldBe("/api/v1/repos/forgejo-owner/forgejo-repository");
-        handler.Requests.ShouldAllBe(request => request.Method == HttpMethod.Get);
+        handler.Requests.ShouldAllBe(request => request.Method == HttpMethod.Get
+            && request.AuthorizedOrigin == new Uri("https://forgejo.example.test/"));
     }
 
     [Fact]
@@ -69,6 +70,7 @@ public sealed class ForgejoHttpApiClientTests
         result.CanonicalRepositoryId.ShouldBe("42");
         RecordedHttpRequest request = handler.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Post);
+        request.AuthorizedOrigin.ShouldBe(new Uri("https://forgejo.example.test/"));
         request.Uri.AbsoluteUri.ShouldBe("https://forgejo.example.test/api/v1/orgs/forgejo-owner/repos");
         request.ContentType.ShouldStartWith("application/json");
         using JsonDocument body = JsonDocument.Parse(request.Body.ShouldNotBeNull());
@@ -1329,7 +1331,8 @@ public sealed class ForgejoHttpApiClientTests
         string? ContentType,
         string? AuthorizationScheme,
         string? AuthorizationParameter,
-        string? UserAgent);
+        string? UserAgent,
+        Uri? AuthorizedOrigin);
 
     private sealed class RecordingHttpMessageHandler : HttpMessageHandler
     {
@@ -1357,6 +1360,7 @@ public sealed class ForgejoHttpApiClientTests
                 return JsonResponse(HttpStatusCode.OK, $"{{\"version\":\"{SynthesizedVersion}\"}}");
             }
 
+            _ = request.Options.TryGetValue(ProviderDestinationHttpHandler.RequestOrigin, out Uri? authorizedOrigin);
             Requests.Add(new RecordedHttpRequest(
                 request.Method,
                 request.RequestUri.ShouldNotBeNull(),
@@ -1364,7 +1368,8 @@ public sealed class ForgejoHttpApiClientTests
                 request.Content?.Headers.ContentType?.ToString(),
                 request.Headers.Authorization?.Scheme,
                 request.Headers.Authorization?.Parameter,
-                request.Headers.UserAgent.ToString()));
+                request.Headers.UserAgent.ToString(),
+                authorizedOrigin));
 
             object outcome = _outcomes.Dequeue();
             return outcome switch

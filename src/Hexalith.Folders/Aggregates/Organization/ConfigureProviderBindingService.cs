@@ -153,6 +153,7 @@ public sealed class ConfigureProviderBindingService(
             }
             catch (ProviderDestinationProhibitedException)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 return OrganizationProviderBindingResult.Rejected(command, OrganizationProviderBindingResultCode.InvalidPolicy);
             }
             catch (Exception failure) when (failure is SocketException or TimeoutException
@@ -171,6 +172,7 @@ public sealed class ConfigureProviderBindingService(
             return OrganizationProviderBindingResult.Rejected(command, MapAuthorization(finalAuthorization.Decision.OutcomeCode));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         OrganizationAclAppendOutcome outcome = _repository.AppendIfFingerprintAbsent(
             streamName,
             command.IdempotencyKey,

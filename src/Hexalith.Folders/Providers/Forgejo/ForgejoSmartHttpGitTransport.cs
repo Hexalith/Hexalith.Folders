@@ -399,7 +399,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
 
             using ForgejoPinnedGitSession session = new(
                 httpClient, RemoteUrl(request.Target), authorizationHeader, request.Target, state,
-                cancellationToken, EffectiveNativeOperationDeadline(), authorizedBaseUri, MarkReceivePackDispatch);
+                cancellationToken, EffectiveNativeOperationDeadline(), authorizedBaseUri, MarkReceivePackDispatch, dispatchState);
             FetchExpectedHead(repository, request.Target, state, session.NativeUrl);
             if (state.FailureCondition != ForgejoApiFailureCondition.None)
             {
@@ -474,8 +474,8 @@ internal sealed class ForgejoSmartHttpGitTransport(
                     negotiationApproved = true;
                     return true;
                 },
-                OnPackBuilderProgress = (_, _, _) => state.Check(0),
-                OnPushTransferProgress = (_, _, bytes) => state.Check(bytes),
+                OnPackBuilderProgress = (_, _, _) => state.Check(0, dispatchState.CallerCancellationCondition),
+                OnPushTransferProgress = (_, _, bytes) => state.Check(bytes, dispatchState.CallerCancellationCondition),
                 OnPushStatusError = error =>
                 {
                     bool isPolicy = IsPolicyRejection(error.Message);
@@ -549,7 +549,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
                             : state.FailureCondition != ForgejoApiFailureCondition.None
                                 ? state.FailureCondition
                                 : cancellationToken.IsCancellationRequested
-                                    ? ForgejoApiFailureCondition.ObservationCancelled
+                                    ? dispatchState.CallerCancellationCondition
                                     : ForgejoApiFailureCondition.OperationTimedOut,
                 retryAfter: dispatchState.MutationDispatched ? null : state.RetryAfter,
                 observedCommitSha: createdCommitSha,
@@ -618,7 +618,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
                     : ForgejoApiFailureCondition.CancellationBeforeDispatch);
         }
 
-        return state.Check(0) && (dispatchState.TryClaimMutationDispatch()
+        return state.Check(0, ForgejoApiFailureCondition.CancellationBeforeDispatch) && (dispatchState.TryClaimMutationDispatch()
             || state.Fail(ForgejoApiFailureCondition.CancellationBeforeDispatch));
     }
 
@@ -640,10 +640,13 @@ internal sealed class ForgejoSmartHttpGitTransport(
         ForgejoApiFailureCondition preDispatchCondition)
     {
         bool interruptedBeforeDispatch = dispatchState.TryRecordCallerInterruption();
+        if (interruptedBeforeDispatch && preDispatchCondition == ForgejoApiFailureCondition.ObservationCancelled)
+        {
+            preDispatchCondition = dispatchState.CallerCancellationCondition;
+        }
+
         return ForgejoCommitResult.Failure(
-            interruptedBeforeDispatch
-                ? preDispatchCondition
-                : ForgejoApiFailureCondition.AmbiguousMutationResponse,
+            interruptedBeforeDispatch ? preDispatchCondition : ForgejoApiFailureCondition.AmbiguousMutationResponse,
             observedCommitSha: dispatchState.CreatedCommitSha,
             mutationDispatched: !interruptedBeforeDispatch);
     }
