@@ -1,0 +1,5 @@
+0ac6a0b24c90b17b78e3c25aace46bd3cb538d87429f6c41307cacb54453a67d  k12-feed/Hexalith.Folders.Contracts.2.5.1-k12candidate.nupkg
+e3dc6485215a9844da93d7a9a237dc8286443dc29cb8778fcae84e99bbdd9fc0  k12-feed/Hexalith.Folders.Contracts.2.5.1-k12candidate.snupkg
+1c697e96f0acc5922d0b77c624b53f6e7132c3346147ed597be886f7dbf774a0  fixture-heads/tests/Hexalith.McpCli.ConformanceHost/bin/Debug/net11.0/Hexalith.McpCli.ConformanceHost.dll
+f5301bdaf91917f2ddcf240adc7c976071ec0dbfd5bc0aacddd8eca813b8355d  fixture-heads/tests/Hexalith.McpCli.ConformanceHost/bin/Debug/net11.0/Hexalith.McpCli.dll
+3628bc2ffb21cd30b6ec93c1beef70db5d2a945d2b4aa31d3fdc6f2639e2e5f5  fixture-heads/tests/Hexalith.McpCli.ConformanceHost/bin/Debug/net11.0/Hexalith.Folders.Contracts.dll

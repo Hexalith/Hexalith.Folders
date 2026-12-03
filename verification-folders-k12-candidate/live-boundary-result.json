@@ -1,0 +1,111 @@
+{
+  "catalog": {
+    "schema": 3,
+    "generation": 1,
+    "rootDigest": "ba43fcb5c06044f24d2d1422dd03e03df4b5746dc5b9f2e1c491a2411601b12c",
+    "surfaces": [
+      "ui",
+      "agent",
+      "service"
+    ]
+  },
+  "heads": {
+    "bothHeads": "passed",
+    "control": "folders.create-folder",
+    "restricted": [
+      "folders.archive-folder",
+      "folders.mutate-files"
+    ],
+    "submission": "unknown_operation",
+    "gatewayMetadataGets": 8,
+    "gatewayPosts": 0
+  },
+  "denial": {
+    "gateway": "403",
+    "foldersLegacyArchive": "403",
+    "foldersLegacyAndNativeFiles": "404",
+    "statusPresent": false,
+    "admissionStateChanged": false,
+    "originalStreamsChanged": false,
+    "sdkContentStateChanged": false
+  },
+  "authorizedUi": {
+    "archiveEventPersisted": true,
+    "legacyAndNativeFileEventsPersisted": true,
+    "exactBodySha256": "05b3e5a4a9bc44d8b42af70443da524730b9199ec5f05c2694b0237839402aaa",
+    "wrongTaskAndWrongFenceRefused": true
+  },
+  "test": {
+    "total": 1,
+    "errors": 0,
+    "failed": 0,
+    "skipped": 0,
+    "notRun": 0,
+    "elapsedSeconds": 185.631
+  },
+  "workloadLauncher": {
+    "qualification": "run-owned enrollment",
+    "provisioned": true,
+    "serverVersion": "26.6.4",
+    "imageId": "sha256:0aae0de7fca85525f727d3354df17896092de8bb26ae4c12d89c77e5df8cbce4",
+    "providerSha256": "8FB19FADF7C10F3AC0F1324664E59DC780D018F1441CF24E3B6FBF7B522CC256",
+    "resourceCount": 8,
+    "workloadCount": 6,
+    "administrativeIdentity": false,
+    "startupImport": true,
+    "observedRemainingContainers": 0,
+    "observedRemainingTemporaryPaths": 0
+  },
+  "runtime": [
+    {
+      "resource": "folders",
+      "processId": 96833,
+      "sha256": "EB7D88E3969A253EF1547A997B51D08A3B4D7FFBA022F93714C32CD36A3F7565",
+      "mvid": "ade8311a-f312-418b-b832-a6de84769198",
+      "assembly": "Hexalith.Folders.Contracts.dll"
+    },
+    {
+      "resource": "folders",
+      "processId": 96833,
+      "sha256": "541DF66C7295E3D13C48B87A03B7BA33C56560D2869CD999BFCCBBA0D96E3755",
+      "mvid": "b1464cfc-f29f-499f-b893-0d53e3be0e5f",
+      "assembly": "Hexalith.Folders.Server.dll"
+    },
+    {
+      "resource": "eventstore",
+      "processId": 96746,
+      "sha256": "0AAABE271DBA46D2685423676B2E7AA14411603D0A9D69E7F33A2C41247C0B9F",
+      "mvid": "1082b266-f6b3-4a88-ba19-14a19e08671f",
+      "assembly": "Hexalith.EventStore.Gateway.dll"
+    },
+    {
+      "resource": "eventstore",
+      "processId": 96746,
+      "sha256": "EB7D88E3969A253EF1547A997B51D08A3B4D7FFBA022F93714C32CD36A3F7565",
+      "mvid": "ade8311a-f312-418b-b832-a6de84769198",
+      "assembly": "Hexalith.Folders.Contracts.dll"
+    },
+    {
+      "resource": "eventstore",
+      "processId": 96746,
+      "sha256": "5E58DCBF08491D433E671CDE32F25D7FC9447F39D88FDBF809351E05FCCF21F2",
+      "mvid": "1920e783-73e5-492f-804a-8b873c2ade14",
+      "assembly": "Hexalith.Folders.EventStore.dll"
+    },
+    {
+      "resource": "folders-replica",
+      "processId": 96841,
+      "sha256": "EB7D88E3969A253EF1547A997B51D08A3B4D7FFBA022F93714C32CD36A3F7565",
+      "mvid": "ade8311a-f312-418b-b832-a6de84769198",
+      "assembly": "Hexalith.Folders.Contracts.dll"
+    },
+    {
+      "resource": "folders-replica",
+      "processId": 96841,
+      "sha256": "541DF66C7295E3D13C48B87A03B7BA33C56560D2869CD999BFCCBBA0D96E3755",
+      "mvid": "b1464cfc-f29f-499f-b893-0d53e3be0e5f",
+      "assembly": "Hexalith.Folders.Server.dll"
+    }
+  ],
+  "suffix": "2218ce1ab8c3dc77"
+}

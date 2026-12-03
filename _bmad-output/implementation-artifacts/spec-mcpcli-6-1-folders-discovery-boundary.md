@@ -2,7 +2,7 @@
 title: 'McpCli 6.1 upstream Folders discovery boundary'
 type: 'bugfix'
 created: '2026-12-03'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'aa9d5bebbb5fff2bc25b2af1d71d43abc45123dc'
@@ -36,9 +36,9 @@ context: ['{project-root}/docs/operations/mcpcli-folders-upstream-handoff.md']
 
 **Execution**
 
-- [ ] EventStore `RoutingCatalogMetadataController.cs` and `tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs` — restrict public UI-only metadata by signed surface. Assert eligible controls, UI visibility, agent absence and unchanged generation/cache boundaries.
-- [ ] Folders `FoldersRuntimeCatalogDeclarations.cs`, `FoldersDomainServiceEndpoints.cs`, `FoldersDomainServiceEndpoints.Native.cs` and `tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs` — bind the two public commands to UI-only and check the same audience before Folders HTTP side effects. Keep unauthenticated handling, versioned errors and installed authorization checks. Update focused fixtures and check supported v1 and enabled v2 compatibility paths.
-- [ ] Folders `tests/Hexalith.Folders.AppHost.Tests/`, `docs/operations/production-identity-and-secrets.md` and `docs/operations/mcpcli-folders-upstream-handoff.md` — use the durability lane with an active schema-v3 catalog, fresh issuer credentials and isolated state. Document approved human-client issuance prerequisites and verify them before claiming compatibility. Record exact base revisions, candidate patch and build hashes, topology and redacted run evidence. Separate any unqualified paths or release prerequisites.
+- [x] EventStore `RoutingCatalogMetadataController.cs` and `tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs` — restrict public UI-only metadata by signed surface. Assert eligible controls, UI visibility, agent absence and unchanged generation/cache boundaries.
+- [x] Folders `FoldersRuntimeCatalogDeclarations.cs`, `FoldersDomainServiceEndpoints.cs`, `FoldersDomainServiceEndpoints.Native.cs` and `tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs` — bind the two public commands to UI-only and check the same audience before Folders HTTP side effects. Keep unauthenticated handling, versioned errors and installed authorization checks. Update focused fixtures and check supported v1 and enabled v2 compatibility paths.
+- [x] Folders `tests/Hexalith.Folders.AppHost.Tests/`, `docs/operations/production-identity-and-secrets.md` and `docs/operations/mcpcli-folders-upstream-handoff.md` — use the durability lane with an active schema-v3 catalog, fresh issuer credentials and isolated state. Document approved human-client issuance prerequisites and verify them before claiming compatibility. Record exact base revisions, candidate patch and build hashes, topology and redacted run evidence. Separate any unqualified paths or release prerequisites.
 
 **Acceptance Criteria**
 
@@ -50,6 +50,7 @@ context: ['{project-root}/docs/operations/mcpcli-folders-upstream-handoff.md']
 
 - Source isolation: Folders and EventStore shared checkouts have concurrent changes, including another EventStore plan for the same boundary. Do all implementation and verification in `run-with-temp` from recorded Git objects with only task patches. Return the candidate patches and redacted results outside scratch at `verification-folders-k12-candidate` under the Folders workspace. Do not edit the existing in-flight handoff, spec, or unrelated files in either shared checkout. Apply source changes to shared checkouts only after a conflict-free check by the coordinating agent.
 - Read `AGENTS.md` and the required Hexalith baseline for each owner. EventStore and Folders both have standalone checkouts under `/home/administrator/projects/hexalith/`. Use the source prerequisites and existing CLI/fixture path for the approved isolated lane. No remote or publishing operations.
+- The isolated source candidate replayed on Folders `21381765ae29b0b9c0e5b9d4562d96f099f9e6df` after the workspace baseline hit an unrelated CA1822. The [candidate evidence](../../verification-folders-k12-candidate/README.md) binds both scoped patches and records the passing live run. Shared checkout changes from the parallel implementation were not overwritten.
 
 ## Spec Change Log
 

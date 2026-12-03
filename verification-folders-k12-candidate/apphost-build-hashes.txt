@@ -1,0 +1,7 @@
+68b1445b395a86fc8bc6c4fe3a22d5eb8415d63bc98d1707afb6aa903f702787  tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll
+db0aa929153301395b5f74f705c9db3f988dd00e239d6b50ce80eee64f5ae342  src/Hexalith.Folders.AppHost/bin/Debug/net11.0/Hexalith.Folders.AppHost.dll
+5e58dcbf08491d433e671cde32f25d7fc9447f39d88fdbf809351e05fccf21f2  src/Hexalith.Folders.EventStore/bin/Debug/net11.0/Hexalith.Folders.EventStore.dll
+0aaabe271dba46d2685423676b2e7aa14411603d0a9d69e7f33a2c41247c0b9f  src/Hexalith.Folders.EventStore/bin/Debug/net11.0/Hexalith.EventStore.Gateway.dll
+541df66c7295e3d13c48b87a03b7ba33c56560d2869cd999bfccbba0d96e3755  src/Hexalith.Folders.Server/bin/Debug/net11.0/Hexalith.Folders.Server.dll
+eb7d88e3969a253ef1547a997b51d08a3b4d7ffba022f93714c32cd36a3f7565  src/Hexalith.Folders.Contracts/bin/Debug/net11.0/Hexalith.Folders.Contracts.dll
+8fb19fadf7c10f3ac0f1324664e59dc780d018f1441cf24e3b6fbf7b522cc256  /tmp/hexalith-job.zcnVXS42/platform/infrastructure/keycloak-workload-binding/target/keycloak-workload-binding-1.0.0-SNAPSHOT.jar

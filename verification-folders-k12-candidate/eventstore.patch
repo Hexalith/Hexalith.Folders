@@ -1,5 +1,5 @@
 diff --git a/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs b/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs
-index 185871d..6be09a4 100644
+index 185871d1b..6be09a46e 100644
 --- a/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs
 +++ b/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs
 @@ -26,7 +26,8 @@ public sealed class RoutingCatalogMetadataController(IRouteCatalogAuthority? aut
@@ -13,7 +13,7 @@ index 185871d..6be09a4 100644
                  operation.RouteId, operation.ContractVersion, operation.Eligibility, operation.Digest,
                  operation.RequestSchema, operation.ResultSchema,
 diff --git a/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs b/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs
-index 19a2359..76ae7fb 100644
+index 19a2359a0..76ae7fb5b 100644
 --- a/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs
 +++ b/tests/Hexalith.EventStore.Server.Tests/Routing/RouteCatalogV3IngressTests.cs
 @@ -128,8 +128,12 @@ public class RouteCatalogV3IngressTests

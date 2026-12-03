@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 8c59bb06d0103586c0321391e9540e9c23e3fc9c39ab5e9f91c6d8d6105e0b14
+candidate_set_sha256: 0222aa4ef395c339e5d563406453a4795ea2214c860f11a27369ff423d0da186
 artifact_count: 1780
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -5726,8 +5726,8 @@ artifacts:
     sha256: a835dae701624417c646b8f6ca3eeb3450642019c9207e75a75776907cef07a3
   - path: "tests/Hexalith.Folders.Server.Tests/MutationEnvelopeEndpointMatrixTests.cs"
     kind: file
-    bytes: 33015
-    sha256: 2049912cbb8058486a0e2c59bb9805341beb189e17c1d2ed4752e886b45f5387
+    bytes: 33073
+    sha256: 17327cf96b436caa03aa122005d7b869eb9d7d24b0e35f6084e63d7048f50d43
   - path: "tests/Hexalith.Folders.Server.Tests/MutationSubmitEnvelopeAssertions.cs"
     kind: file
     bytes: 683

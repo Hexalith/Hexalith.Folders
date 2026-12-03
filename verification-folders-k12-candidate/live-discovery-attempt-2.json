@@ -1,0 +1,74 @@
+{
+  "catalog": {
+    "schema": 3,
+    "generation": 1,
+    "rootDigest": "be42a457e735dda982efa4c2a29bd2df837d37d51b454cca9524e451c53677dd",
+    "surfaces": [
+      "ui",
+      "agent",
+      "service"
+    ]
+  },
+  "heads": {
+    "bothHeads": "passed",
+    "control": "folders.create-folder",
+    "restricted": [
+      "folders.archive-folder",
+      "folders.mutate-files"
+    ],
+    "submission": "unknown_operation",
+    "gatewayMetadataGets": 8,
+    "gatewayPosts": 0
+  },
+  "runtime": [
+    {
+      "resource": "folders",
+      "processId": 67822,
+      "sha256": "EB7D88E3969A253EF1547A997B51D08A3B4D7FFBA022F93714C32CD36A3F7565",
+      "mvid": "ade8311a-f312-418b-b832-a6de84769198",
+      "assembly": "Hexalith.Folders.Contracts.dll"
+    },
+    {
+      "resource": "folders",
+      "processId": 67822,
+      "sha256": "541DF66C7295E3D13C48B87A03B7BA33C56560D2869CD999BFCCBBA0D96E3755",
+      "mvid": "b1464cfc-f29f-499f-b893-0d53e3be0e5f",
+      "assembly": "Hexalith.Folders.Server.dll"
+    },
+    {
+      "resource": "eventstore",
+      "processId": 67431,
+      "sha256": "0AAABE271DBA46D2685423676B2E7AA14411603D0A9D69E7F33A2C41247C0B9F",
+      "mvid": "1082b266-f6b3-4a88-ba19-14a19e08671f",
+      "assembly": "Hexalith.EventStore.Gateway.dll"
+    },
+    {
+      "resource": "eventstore",
+      "processId": 67431,
+      "sha256": "EB7D88E3969A253EF1547A997B51D08A3B4D7FFBA022F93714C32CD36A3F7565",
+      "mvid": "ade8311a-f312-418b-b832-a6de84769198",
+      "assembly": "Hexalith.Folders.Contracts.dll"
+    },
+    {
+      "resource": "eventstore",
+      "processId": 67431,
+      "sha256": "5E58DCBF08491D433E671CDE32F25D7FC9447F39D88FDBF809351E05FCCF21F2",
+      "mvid": "1920e783-73e5-492f-804a-8b873c2ade14",
+      "assembly": "Hexalith.Folders.EventStore.dll"
+    },
+    {
+      "resource": "folders-replica",
+      "processId": 67846,
+      "sha256": "EB7D88E3969A253EF1547A997B51D08A3B4D7FFBA022F93714C32CD36A3F7565",
+      "mvid": "ade8311a-f312-418b-b832-a6de84769198",
+      "assembly": "Hexalith.Folders.Contracts.dll"
+    },
+    {
+      "resource": "folders-replica",
+      "processId": 67846,
+      "sha256": "541DF66C7295E3D13C48B87A03B7BA33C56560D2869CD999BFCCBBA0D96E3755",
+      "mvid": "b1464cfc-f29f-499f-b893-0d53e3be0e5f",
+      "assembly": "Hexalith.Folders.Server.dll"
+    }
+  ]
+}

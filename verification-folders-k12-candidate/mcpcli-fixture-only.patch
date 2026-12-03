@@ -1,0 +1,12 @@
+diff --git a/tmp/hexalith-job.zcnVXS42/head-original.csproj b/fixture-heads/src/Hexalith.McpCli/Hexalith.McpCli.csproj
+index c6b877a..919f752 100644
+--- a/tmp/hexalith-job.zcnVXS42/head-original.csproj
++++ b/fixture-heads/src/Hexalith.McpCli/Hexalith.McpCli.csproj
+@@ -25,6 +25,7 @@
+     <PackageReference Include="Hexalith.Projects.Contracts" HexalithContracts="true" />
+     <PackageReference Include="Hexalith.Parties.Contracts" HexalithContracts="true" />
+     <PackageReference Include="Hexalith.Tenants.Contracts" HexalithContracts="true" />
++    <PackageReference Include="Hexalith.Folders.Contracts" HexalithContracts="true" />
+     <PackageReference Include="System.CommandLine" />
+   </ItemGroup>
+   <!-- Enroll each production *.Contracts package with a direct, versionless

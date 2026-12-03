@@ -1,0 +1,1 @@
+Workspace wrapper removed the candidate scratch tree.

@@ -35,8 +35,8 @@ context: ['{project-root}/docs/operations/mcpcli-folders-upstream-handoff.md']
 
 **Execution:**
 
-- [ ] `src/Hexalith.Folders.Aspire/` — add an image-backed composition method and typed result, enforce digest pins, compose port 8080 using Aspire endpoint references, and reuse the existing bindings. Set `EventStore__Gateway__BaseAddress` from the Gateway HTTP endpoint. Pair `APP_API_TOKEN` between each callback app and sidecar, and use secret parameters for signed workload/receipt configuration. Support the selected Dapr control-plane and access-control settings.
-- [ ] `tests/Hexalith.Folders.IntegrationTests/FoldersContainerCompositionTests.cs` — verify the model's pins, endpoints, dependencies, component references, app IDs, query-authority settings and readiness check. Cover invalid pins and preserve the existing project composition tests.
+- [x] `src/Hexalith.Folders.Aspire/` — add an image-backed composition method and typed result, enforce digest pins, compose port 8080 using Aspire endpoint references, and reuse the existing bindings. Set `EventStore__Gateway__BaseAddress` from the Gateway HTTP endpoint. Pair `APP_API_TOKEN` between each callback app and sidecar, and use secret parameters for signed workload/receipt configuration. Support the selected Dapr control-plane and access-control settings.
+- [x] `tests/Hexalith.Folders.IntegrationTests/FoldersContainerCompositionTests.cs` — verify the model's pins, endpoints, dependencies, component references, app IDs, query-authority settings and readiness check. Cover invalid pins and preserve the existing project composition tests.
 - [ ] `docs/evidence/mcpcli-folders-handoff/` — provide a minimal package-only AppHost and reproducible pull, start, readiness and exact-target stop commands. Use the existing isolated Development identity profile with explicit signed forwarding for `Hexalith.Folders.Queries.ListFolderAclEntries`. Include the receiver and worker in the applicable component scopes and retain shared read-model keys (`keyPrefix: none`).
 - [ ] `docs/operations/folders-container-aspire-launch.md` — record the exact hosted run and release identity after verifying NuGet publication and image manifest digests. Document any registry or runner prerequisites owned by Hexalith.CiCd. Let the scheduled release process publish the package.
 
@@ -49,6 +49,9 @@ context: ['{project-root}/docs/operations/mcpcli-folders-upstream-handoff.md']
 ## Implementation Notes
 
 - Implement in the approved isolated checkout at `/home/administrator/projects/hexalith/folders/.artifacts/folders-container-launch/source`. The original workspace contains concurrent changes. Resolve `context:` paths from that isolated project root and leave the original product files untouched. Do not stage, commit, push or edit centrally owned files while implementing. The spec itself lives in the original workspace.
+- `AddHexalithFoldersContainers` and its result/options are implemented. The 24 focused tests passed and the package-only Release consumer restored 74 packages, with the local candidate helper as the only Hexalith package. The wider integration build and project-AppHost baseline were blocked by existing CA1822 in `ForgejoSmartHttpGitTransport.cs:951` at this baseline.
+- Local OCI pulls passed for all five selected digests. The disposable source-free launch started the real Gateway and Tenants, but `aspire wait eventstore --status healthy --timeout 80` timed out. Both platform containers lacked an activated signed route catalog, so Folders remained waiting. A Tenants-to-Dapr metadata probe across the local container tunnel also timed out. Do not count this as receiver readiness or isolated CI evidence.
+- The EventStore/McpCli signed bootstrap currently requires .NET project resources. A supported container-capable bootstrap for the selected cohort, an isolated job with registry access, and central NuGet publication are outstanding. No gates were disabled. Deliverable changes are in the [isolated patch](../../.artifacts/folders-container-launch/folders-container-aspire.patch).
 
 ## Spec Change Log
 

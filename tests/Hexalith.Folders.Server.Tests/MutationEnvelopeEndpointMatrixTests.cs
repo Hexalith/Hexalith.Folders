@@ -55,6 +55,7 @@ public sealed class MutationEnvelopeEndpointMatrixTests
     [InlineData("ui,ui")]
     public async Task RestrictedRoutesRefuseNonUiBeforeUploadingOrSubmitting(string surfaceClaims)
     {
+        ArgumentNullException.ThrowIfNull(surfaceClaims);
         CancellationToken token = TestContext.Current.CancellationToken;
         RecordingEventStoreGatewayClient gateway = new();
         await using WebApplication app = BuildApp(gateway, surfaces: surfaceClaims.Split(',', StringSplitOptions.RemoveEmptyEntries));

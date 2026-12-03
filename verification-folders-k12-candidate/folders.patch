@@ -1,5 +1,179 @@
+diff --git a/_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml b/_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml
+index 3e674e0f..8789127d 100644
+--- a/_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml
++++ b/_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml
+@@ -17,7 +17,7 @@ story_closure_claimed: false
+ governance_status: candidate-awaiting-a6b
+ production_routed: false
+ hash_algorithm: SHA-256
+-candidate_set_sha256: 4bd17df3c6a6a85bc62ff5a2b14e638b424fd90bbdcf17da64ef0a91f869edb9
++candidate_set_sha256: 68ae266866da1aa6372a0dc38ab7e8bce7eba901205a2370653afa23c92ac26e
+ artifact_count: 1761
+ artifacts:
+   - path: "docs/contract/authorization-matrix.md"
+@@ -846,8 +846,8 @@ artifacts:
+     sha256: 6860f93d6ddd5dd71a183bb5d898a3b33b0fef6a71b736ea7916ebbffd6c0591
+   - path: "src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs"
+     kind: file
+-    bytes: 6094
+-    sha256: 84867de5767d601f0d8937b07f2e4ed62c7dc1241fa4e961ba2f6af6224e33dd
++    bytes: 6325
++    sha256: 641b6014e6b28629efe9f97d67e73e41d9417e59477d236ca76b9c8d6d10f5e8
+   - path: "src/Hexalith.Folders.Contracts/Routing/Payloads/FoldersCommandPayloads.cs"
+     kind: file
+     bytes: 6660
+@@ -1402,12 +1402,12 @@ artifacts:
+     sha256: c51b247f4012fa22cd872143a79cd275dcffa79c13cffae89548612c3d3a8bb8
+   - path: "src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs"
+     kind: file
+-    bytes: 1917
+-    sha256: 8d1ae18f39d21b3c7c86deea796b5da85db5d72abbd489d1304e6999d9bbe81b
++    bytes: 2035
++    sha256: 261faf40003f0f98b26e27d8cd5e0055fc42b72fa807a463d4193262f195ef31
+   - path: "src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs"
+     kind: file
+-    bytes: 278479
+-    sha256: 5f8315b607729fdfbe06b99492727594d528139e4a0054f5bbebd59006538c98
++    bytes: 279189
++    sha256: a8c46ada61f711fde163a514a273402cceb035a41a81e926c98bbdedea4e32ff
+   - path: "src/Hexalith.Folders.Server/FoldersDomainServiceRequestHandler.cs"
+     kind: file
+     bytes: 16214
+@@ -4866,8 +4866,8 @@ artifacts:
+     sha256: 7e9486ef74f99ab9e555ef1e4bc7cb987453ccc06da9997d56228244ca515b5e
+   - path: "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs"
+     kind: file
+-    bytes: 115364
+-    sha256: 7c3a9743e3e809f0d7a2931a1ea62cd19152aba0604c805c9d2148c541701540
++    bytes: 118450
++    sha256: d9e008cc1295c383af1d93b343a166d79072bf3db9416f3c78470271379713aa
+   - path: "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilitySourceReadConfiguration.cs"
+     kind: file
+     bytes: 2003
+@@ -5282,8 +5282,8 @@ artifacts:
+     sha256: 0e09359e0d21ff782bdba39fd182408a08800abec087e9801fe9a8826186ebd1
+   - path: "tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs"
+     kind: file
+-    bytes: 40145
+-    sha256: ff1748756ad255a8ab7126a2a353e4140f10fec7586bfda1e3ce88ab0b2a024e
++    bytes: 41366
++    sha256: d11d1ba410121a38c694eaabfed17f65dac2b2177fd49cfdec1534b4a30afc24
+   - path: "tests/Hexalith.Folders.Server.Tests/ArchivingFolderAclReadModel.cs"
+     kind: file
+     bytes: 1644
+@@ -5526,8 +5526,8 @@ artifacts:
+     sha256: 58b3ae5121aefabdd261c153867d4a653f89fce9b880ad005a0a31bea7af8109
+   - path: "tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs"
+     kind: file
+-    bytes: 10787
+-    sha256: aaba0e63ec1c226ecec30c29c1ef244cdda70a4e96d8a974a72be90bddf482ad
++    bytes: 11384
++    sha256: 19ece513920dbecbc975089d72bb03360553c4974965e942b4d6f7928dfc94ec
+   - path: "tests/Hexalith.Folders.Server.Tests/FoldersMutableEndpointSource.cs"
+     kind: file
+     bytes: 1088
+@@ -5914,8 +5914,8 @@ artifacts:
+     sha256: b8c627458c1317e057f7fc700c0604113af46f2ccb698d0d8670cbf54f0e78a7
+   - path: "tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs"
+     kind: file
+-    bytes: 37097
+-    sha256: de8ae143ae3a387e4b9f53959196a7e408f4f7be4734f5ab851f7cf885de7f2f
++    bytes: 37162
++    sha256: ee36b4d8ce2ec97e05ecb7f2210df1877be9ba9db399e15c3bb1aa8f6b2a1ae2
+   - path: "tests/Hexalith.Folders.Server.Tests/VerifiedReceiptEventStoreAuthorizationValidatorTests.cs"
+     kind: file
+     bytes: 10848
+@@ -5970,12 +5970,12 @@ artifacts:
+     sha256: 450dca1dd87792588bde51a24ec4e99ac8ee251cc778da270defecad9b832c0f
+   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs"
+     kind: file
+-    bytes: 3581
+-    sha256: c7d56e072c0a729bb590b87e901771486a2724dc41f7c121541ccf459462d476
++    bytes: 3838
++    sha256: 9095134125a6be29d6a65e4c54ed929c08572269553635c7e187df04014cc4f3
+   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs"
+     kind: file
+-    bytes: 72802
+-    sha256: 82b22c02573ea087481cfb276f0c7adaf9e219e6fad9007d6e951c930dc4c88c
++    bytes: 78210
++    sha256: 3fe13d85293a210a5345c8e956ab27f15e1f8ef2d9c36f300917b2754cec2ada
+   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceOperationEvidenceTests.Corrections.cs"
+     kind: file
+     bytes: 19616
+diff --git a/docs/operations/mcpcli-folders-upstream-handoff.md b/docs/operations/mcpcli-folders-upstream-handoff.md
+index 09c0a8b5..4e69786a 100644
+--- a/docs/operations/mcpcli-folders-upstream-handoff.md
++++ b/docs/operations/mcpcli-folders-upstream-handoff.md
+@@ -248,3 +248,36 @@ reopening Story 6.1. Bind the eventual new Contracts and helper package versions
+ SHA, catalog, and selected-environment evidence to the exact approved inputs.
+ No changes to McpCli policy or code, no push, no publication, no release
+ dispatch, no enrollment and no legacy cutover were performed.
++
++## Upstream K12 source candidate
++
++This candidate preserves the public routes and marks only ArchiveFolder and
++MutateFiles UI-only. EventStore metadata shows those rows only for a valid
++issuer-signed UI principal. Direct command admission retains the existing
++EventStore policy. Folders also refuses other surfaces before it can stage
++bytes, create content receipts or submit the command. V2 compatibility
++dispatch reaches the same guarded v1 handlers and keeps its non-enumerating
++error shape. There is no McpCli product filter.
++
++Qualify this boundary on the isolated Debug source topology with an active
++committed v3 catalog. Exercise both heads with an issuer-signed agent bearer,
++test independent direct and chained denial against the same granted subject,
++and inspect persisted archive and file effects for the UI-surface bearer.
++Do not infer UI authority for a legacy token with no surface. Follow the
++[production identity prerequisites](production-identity-and-secrets.md#confidential-human-command-intake)
++before qualifying a client or deployment.
++
++The isolated Debug candidate passed at schema v3 generation 1 with root
++`ba43fcb5c06044f24d2d1422dd03e03df4b5746dc5b9f2e1c491a2411601b12c`.
++Both McpCli heads omitted C01 and C10 and rejected submission without a POST.
++Direct and chained non-UI attempts did not alter admission, retained streams,
++or content. An issuer-signed confidential UI credential preserved durable
++archive and legacy/native file intake. The run-bound digests, redacted
++results, and separate v2 component evidence are in the
++`verification-folders-k12-candidate` handoff packet.
++
++The source boundary and component checks are not a released capability.
++The published source-free helper, dependency alignment, supported deployment
++and remaining Story 6.1 gates still need separate evidence. Do not treat this
++candidate as enrollment, publication, retirement, or approval of a legacy
++binary whose credential flow was not exercised.
+diff --git a/docs/operations/production-identity-and-secrets.md b/docs/operations/production-identity-and-secrets.md
+index 6b69fa58..e418f9b9 100644
+--- a/docs/operations/production-identity-and-secrets.md
++++ b/docs/operations/production-identity-and-secrets.md
+@@ -28,6 +28,26 @@ Claim provenance is fixed:
+ 
+ Payload, header, route, and query tenant values are comparison inputs only.
+ 
++## Confidential human command intake
++
++The public ArchiveFolder and MutateFiles routes are UI-only. Issue a valid
++human access token with exactly one `eventstore:surface` claim whose value is
++`ui` through an approved confidential client. The issuer must bind the claim
++to that client and the authenticated user. Keep the existing audience, tenant
++and operation grants and authorize the relevant folder, task and lock as
++before. A public OAuth client, a workload credential or a token that omits the
++claim does not establish a UI session. Headers, payload fields, roles and
++forwarded request metadata cannot supply or upgrade the surface.
++
++The existing legacy REST clients can forward this issuer-issued bearer
++unchanged. Check that the selected issuer and legacy client actually obtain
++and forward the credential before qualifying that client. The file mutation
++routes deny other surfaces before staging content. Native add still requires
++workspace authority, and enabled v2 routes retain their protected
++compatibility checks and versioned, non-enumerating problem responses.
++The Folders console remains read-only. This boundary neither adds a browser
++action nor enrolls these commands in McpCli.
++
+ ## Dapr Secret Store
+ 
+ Production Dapr artifacts live under `deploy/dapr/production/`:
 diff --git a/src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs b/src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs
-index cf4032b..17279ff 100644
+index cf4032be..17279ff6 100644
 --- a/src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs
 +++ b/src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs
 @@ -18,6 +18,9 @@ namespace Hexalith.Folders.Server;
@@ -23,7 +197,7 @@ index cf4032b..17279ff 100644
  
      private static RouteContractDeclaration PublicQuery<T>()
 diff --git a/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs b/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs
-index 21473e5..d5fa4f9 100644
+index 21473e56..d5fa4f92 100644
 --- a/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs
 +++ b/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs
 @@ -17,6 +17,9 @@ public static partial class FoldersDomainServiceEndpoints
@@ -37,7 +211,7 @@ index 21473e5..d5fa4f9 100644
          {
              await evidence.AuthorizeAsync(new(tenantContext.AuthoritativeTenantId, "folders", folderId, workspaceId), task!, cancellationToken).ConfigureAwait(false);
 diff --git a/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs b/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs
-index 31b0405..f2a92f9 100644
+index 31b0405f..f2a92f92 100644
 --- a/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs
 +++ b/src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs
 @@ -1304,6 +1304,9 @@ public static partial class FoldersDomainServiceEndpoints
@@ -81,11 +255,711 @@ index 31b0405..f2a92f9 100644
          FileMutationHttpRequest? body;
          byte[]? streamedBytes;
          try
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs b/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
+index 87159602..df165066 100644
+--- a/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
++++ b/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
+@@ -64,6 +64,7 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
+     private string? _redisName;
+     private string _redisAddress = string.Empty;
+     private string _humanToken = string.Empty;
++    private readonly string _humanClientSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+     private string _foreignToken = string.Empty;
+     private string _adminToken = string.Empty;
+     private string _bootstrapWorkloadSecret = string.Empty;
+@@ -842,6 +843,8 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
+             FolderDurabilitySourceReadConfiguration.Realm(FolderDurabilityBootstrapConfiguration.Realm(importedRealm,
+                 AppId("eventstore"), AppId("tenants"), AppId("folders")), sourceCallers).ToJsonString(), timeout.Token).ConfigureAwait(false);
+         FolderDurabilityBootstrapConfiguration.RealmImport(_builder.CreateResourceBuilder(security), realmDirectory);
++        var humanClientCredential = _builder.AddParameter("durability-human-client-secret", () => _humanClientSecret, secret: true);
++        _builder.CreateResourceBuilder(security).WithEnvironment(FolderDurabilityBootstrapConfiguration.HumanClientSecretEnvironment, humanClientCredential);
+         string tenantsSecret = _bootstrapWorkloadSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+         var tenantsCredential = _builder.AddParameter("durability-tenants-workload-secret", () => tenantsSecret, secret: true);
+         _builder.CreateResourceBuilder(security).WithEnvironment("HEXALITH_TENANTS_WORKLOAD_CLIENT_SECRET", tenantsCredential);
+@@ -1266,12 +1269,13 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
+ 
+     private async Task BootstrapAsync()
+     {
+-        _adminToken = await TokenAsync("hexalith-eventstore", "admin-user", "admin-pass").ConfigureAwait(false);
++        _adminToken = await TokenAsync(FolderDurabilityBootstrapConfiguration.UiClientId, "admin-user", "admin-pass",
++            _humanClientSecret).ConfigureAwait(false);
+         _foreignToken = await TokenAsync("hexalith-eventstore", "tenant-a-user", "tenant-a-pass").ConfigureAwait(false);
+         await ConfigureIdentityAsync().ConfigureAwait(false);
+         await ObserveOwnerBootstrapAsync().ConfigureAwait(false);
+         await SubmitAsync(TenantPlatformScopes.Tenants, "tenants", TenantId, "CreateTenant", new { tenantId = TenantId, name = "Durability acceptance", description = "Disposable local acceptance tenant" }, _adminToken).ConfigureAwait(false);
+-        _humanToken = await TokenAsync("hexalith-eventstore", "tenant-a-user", "tenant-a-pass").ConfigureAwait(false);
++        _humanToken = await IssueHumanSurfaceAsync("ui").ConfigureAwait(false);
+         JsonWebToken human = new(_humanToken);
+         if (!human.Claims.Any(claim => claim.Type == "eventstore:tenant" && claim.Value == TenantId)
+             || !human.Claims.Any(claim => claim.Type == "eventstore:permission" && claim.Value == "manage_organization_acl"))
+@@ -1518,7 +1522,7 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
+         user["attributes"] = new JsonObject
+         {
+             ["tenants"] = new JsonArray(TenantId),
+-            ["permissions"] = new JsonArray("command:submit", "command:query", "command:replay", "create_folder", "manage_organization_acl", "read_metadata", "manage_folder_access", "mutate_files", "read_file_content",
++            ["permissions"] = new JsonArray("command:submit", "command:query", "command:replay", "create_folder", "manage_organization_acl", "read_metadata", "manage_folder_access", "archive_folder", "mutate_files", "read_file_content",
+                 "configure_provider_binding", "provider_readiness_read", "tenant-context-and-provider-binding-read", "bind_repository", "configure_branch_ref_policy",
+                 "prepare_workspace", "lock_workspace", "read_workspace_lock", "read_workspace_status",
+                 "read_workspace_cleanup_status", "read_task_status"),
+@@ -1527,16 +1531,61 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
+         await RequireStatusAsync(update, HttpStatusCode.NoContent, "Fresh-tenant identity claims").ConfigureAwait(false);
+     }
+ 
+-    private async Task<string> TokenAsync(string clientId, string username, string password)
++    /// <summary>Obtains a fresh issuer-signed credential for the same granted fixture user on one enrolled surface.</summary>
++    internal async Task<string> IssueHumanSurfaceAsync(string surface)
++    {
++        string client = surface switch
++        {
++            "ui" => FolderDurabilityBootstrapConfiguration.UiClientId,
++            "agent" => FolderDurabilityBootstrapConfiguration.AgentClientId,
++            "service" => FolderDurabilityBootstrapConfiguration.ServiceSurfaceClientId,
++            _ => throw new ArgumentOutOfRangeException(nameof(surface)),
++        };
++        string token = await TokenAsync(client, "tenant-a-user", "tenant-a-pass",
++            surface == "agent" ? null : _humanClientSecret).ConfigureAwait(false);
++        JsonWebToken jwt = new(token);
++        if (jwt.Subject != PrincipalId || !jwt.Audiences.Contains("hexalith-eventstore", StringComparer.Ordinal)
++            || !jwt.Claims.Where(claim => claim.Type == RouteCatalogSurfacePolicy.ClaimType).Select(claim => claim.Value).SequenceEqual([surface])
++            || !jwt.Claims.Any(claim => claim.Type == "eventstore:tenant" && claim.Value == TenantId)
++            || !new[] { "archive_folder", "mutate_files" }.All(action =>
++                jwt.Claims.Any(claim => claim.Type == "eventstore:permission" && claim.Value == action)))
++        {
++            throw new InvalidOperationException("The disposable issuer did not issue the expected surface, tenant and grants.");
++        }
++
++        return token;
++    }
++
++    /// <summary>Captures a count and hash of the physical SDK receipt and body keys in the fixture-owned Redis database.</summary>
++    internal Task<string> ContentFootprintAsync() => PersistedFootprintAsync("*authoritative-content:*");
++
++    /// <summary>Captures a count and hash of the fixture Gateway's protected idempotency admission entries.</summary>
++    internal Task<string> AdmissionFootprintAsync() => PersistedFootprintAsync("*IdempotencyAdmissionActor*");
++
++    private async Task<string> PersistedFootprintAsync(string pattern)
++    {
++        const string script = "local ks=redis.call('KEYS',ARGV[1]); table.sort(ks); local rows={}; for i,k in ipairs(ks) do rows[i]=k .. redis.sha1hex(redis.call('DUMP',k)); end; return #ks .. ':' .. redis.sha1hex(table.concat(rows))";
++        return (await FolderDurabilityProcess.RunAsync("docker", "exec", _redisName!, "redis-cli", "--raw", "EVAL",
++            script, "0", pattern).ConfigureAwait(false)).Trim();
++    }
++
++    private async Task<string> TokenAsync(string clientId, string username, string password, string? clientSecret = null)
+     {
+         using HttpClient client = App.CreateHttpClient("security", "http");
+-        using HttpResponseMessage response = await client.PostAsync("/realms/hexalith/protocol/openid-connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
++        Dictionary<string, string> fields = new()
+         {
+             ["grant_type"] = "password",
+             ["client_id"] = clientId,
+             ["username"] = username,
+             ["password"] = password,
+-        }), TestContext.Current.CancellationToken).ConfigureAwait(false);
++        };
++        if (clientSecret is not null)
++        {
++            fields["client_secret"] = clientSecret;
++        }
++
++        using HttpResponseMessage response = await client.PostAsync("/realms/hexalith/protocol/openid-connect/token",
++            new FormUrlEncodedContent(fields), TestContext.Current.CancellationToken).ConfigureAwait(false);
+         await RequireStatusAsync(response, HttpStatusCode.OK, "Real human JWT acquisition").ConfigureAwait(false);
+         return (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(false)).GetProperty("access_token").GetString()!;
+     }
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityBootstrapConfiguration.cs b/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityBootstrapConfiguration.cs
+index dd451490..7090f229 100644
+--- a/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityBootstrapConfiguration.cs
++++ b/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityBootstrapConfiguration.cs
+@@ -7,6 +7,14 @@ namespace Hexalith.Folders.AppHost.Tests;
+ /// <summary>Configures the real disposable issuer's existing human and bound owner workload profiles.</summary>
+ internal static class FolderDurabilityBootstrapConfiguration
+ {
++    /// <summary>Identifies the isolated confidential client allowed to obtain UI-surface credentials.</summary>
++    internal const string UiClientId = "folders-k12-confidential-ui";
++    /// <summary>Identifies a test client that gives the same subject a service-surface credential.</summary>
++    internal const string ServiceSurfaceClientId = "folders-k12-confidential-service-surface";
++    /// <summary>Identifies the public fixture client used for agent-surface credentials.</summary>
++    internal const string AgentClientId = "hexalith-eventstore";
++    /// <summary>Names the disposable confidential client secret substituted by the real issuer.</summary>
++    internal const string HumanClientSecretEnvironment = "HEXALITH_K12_HUMAN_CLIENT_SECRET";
+     /// <summary>Selects the SDK's durable polling mode only for the isolated gateway's bootstrap domain.</summary>
+     internal static IResourceBuilder<ProjectResource> ProjectionPolling(IResourceBuilder<ProjectResource> gateway)
+         => gateway.WithEnvironment("EventStore__Projections__Domains__global-administrators__RefreshIntervalMs", "1000");
+@@ -73,12 +81,26 @@ internal static class FolderDurabilityBootstrapConfiguration
+             scopes.Add(selected);
+             gateway["optionalClientScopes"]!.AsArray().Add("eventstore-audience." + physical);
+         }
++        // Only a task-owned confidential client may request a UI-surface token. The public
++        // EventStore client retains the same audience/subject/permissions with an agent surface.
++        var humanTemplate = clients.Single(node => node!["clientId"]!.GetValue<string>() == AgentClientId)!;
++        foreach (string id in new[] { UiClientId, ServiceSurfaceClientId })
++        {
++            JsonObject client = humanTemplate.DeepClone().AsObject();
++            client["clientId"] = id;
++            client["name"] = id;
++            client["publicClient"] = false;
++            client["clientAuthenticatorType"] = "client-secret";
++            client["secret"] = "${" + HumanClientSecretEnvironment + "}";
++            clients.Add(client);
++        }
++
+         foreach (JsonNode? node in clients)
+         {
+             JsonObject client = node!.AsObject();
+             string id = client["clientId"]!.GetValue<string>();
+-            bool service = id == eventStoreAppId || id == tenantsAppId;
+-            if (id is not ("hexalith-eventstore" or "hexalith-folders") && !service) continue;
++            bool service = id == eventStoreAppId || id == tenantsAppId || id == ServiceSurfaceClientId;
++            if (id is not (AgentClientId or "hexalith-folders" or UiClientId) && !service) continue;
+             JsonArray mappers = client["protocolMappers"]?.AsArray() ?? [];
+             if (client["protocolMappers"] is null) client["protocolMappers"] = mappers;
+             mappers.Add(new JsonObject
+@@ -90,7 +112,7 @@ internal static class FolderDurabilityBootstrapConfiguration
+                 ["config"] = new JsonObject
+                 {
+                     ["claim.name"] = "eventstore:surface",
+-                    ["claim.value"] = service ? "service" : "ui",
++                    ["claim.value"] = service ? "service" : id == UiClientId ? "ui" : "agent",
+                     ["jsonType.label"] = "String",
+                     ["access.token.claim"] = "true",
+                     ["id.token.claim"] = "false",
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityBootstrapEvidenceTests.cs b/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityBootstrapEvidenceTests.cs
+index 126e2318..1b5a95f9 100644
+--- a/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityBootstrapEvidenceTests.cs
++++ b/tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityBootstrapEvidenceTests.cs
+@@ -197,7 +197,18 @@ public sealed class FolderDurabilityBootstrapEvidenceTests
+         {
+             string id = client!["clientId"]!.GetValue<string>();
+             JsonObject mapper = client["protocolMappers"]!.AsArray().Single(node => node!["name"]!.GetValue<string>() == "authenticated-surface")!.AsObject();
+-            mapper["config"]!["claim.value"]!.GetValue<string>().ShouldBe(id is "eventstore" or "tenants" or "folders" or "folders-workers" ? "service" : "ui");
++            string expected = id switch
++            {
++                "eventstore" or "tenants" or "folders" or "folders-workers" or FolderDurabilityBootstrapConfiguration.ServiceSurfaceClientId => "service",
++                FolderDurabilityBootstrapConfiguration.UiClientId => "ui",
++                _ => "agent",
++            };
++            mapper["config"]!["claim.value"]!.GetValue<string>().ShouldBe(expected);
++            if (expected == "ui")
++            {
++                client["publicClient"]!.GetValue<bool>().ShouldBeFalse();
++                client["serviceAccountsEnabled"]!.GetValue<bool>().ShouldBeFalse();
++            }
+             if (id == "tenants") mapper.ToJsonString().ShouldNotContain("global_admin");
+         }
+     }
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/WorkspaceContentDurabilityAcceptanceFixture.cs b/tests/Hexalith.Folders.AppHost.Tests/WorkspaceContentDurabilityAcceptanceFixture.cs
+index ac003067..fbdb78a8 100644
+--- a/tests/Hexalith.Folders.AppHost.Tests/WorkspaceContentDurabilityAcceptanceFixture.cs
++++ b/tests/Hexalith.Folders.AppHost.Tests/WorkspaceContentDurabilityAcceptanceFixture.cs
+@@ -1,3 +1,14 @@
++using System.Net;
++using System.Security.Cryptography;
++using System.Text.Json;
++
++using Hexalith.EventStore.Contracts.Streams;
++using Hexalith.EventStore.DomainService.Content;
++using Hexalith.Folders.Aggregates.Folder;
++
++using Shouldly;
++using Xunit;
++
+ namespace Hexalith.Folders.AppHost.Tests;
+ 
+ /// <summary>Qualifies independent Folders mutation processes sharing the same EventStore authority.</summary>
+@@ -5,4 +16,134 @@ public sealed class WorkspaceContentDurabilityAcceptanceFixture : FolderDurabili
+ {
+     /// <inheritdoc/>
+     protected override bool QualifyContentReplica => true;
++
++    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
++
++    /// <summary>Prepares a synthetic writable workspace with current business and provider evidence.</summary>
++    internal async Task<(string Folder, string Workspace, string Task, long Fence)> PrepareAsync(bool initialize = true)
++    {
++        const string provider = "content-provider";
++        if (initialize)
++        {
++            await OrganizationCommandAsync("InitializeOrganizationAclBaseline", ["manage_organization_acl"]).ConfigureAwait(false);
++            await OrganizationCommandAsync("GrantOrganizationAclPrincipal", ["create_folder", "read_metadata", "manage_folder_access",
++            "configure_provider_binding", "provider_readiness_read", "bind_repository", "configure_branch_ref_policy",
++            "prepare_workspace", "lock_workspace", "mutate_files", "read_file_content"]).ConfigureAwait(false);
++            using (HttpResponseMessage response = await MutateAsync("/api/v1/provider-bindings/" + provider,
++                new
++                {
++                    requestSchemaVersion = "v1",
++                    providerFamilyRef = "forgejo",
++                    capabilityProfileRef = "operational",
++                    nonSecretCredentialReference = OperationalProviderFixture.CredentialReference
++                }, FolderDurabilityAcceptanceFixture.NewId(), method: HttpMethod.Put).ConfigureAwait(false))
++                await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content provider configuration").ConfigureAwait(false);
++        }
++        string key = FolderDurabilityAcceptanceFixture.NewId(), folder = CreatedFolderId(key);
++        using (HttpResponseMessage response = await MutateAsync("/api/v1/folders",
++            new { requestSchemaVersion = "v1", folderMetadata = new { displayName = "Content durability" } }, key).ConfigureAwait(false))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content folder creation").ConfigureAwait(false);
++        await WaitForCurrentFolderEvidenceAsync(folder, "content repository binding").ConfigureAwait(false);
++        using (HttpResponseMessage response = await MutateAsync($"/api/v1/folders/{folder}/repository-bindings",
++            new
++            {
++                requestSchemaVersion = "v1",
++                providerBindingRef = provider,
++                externalRepositoryRef = "operational-remote",
++                branchRefPolicy = new
++                {
++                    requestSchemaVersion = "v1",
++                    repositoryBindingId = "target",
++                    policyRef = "operational-main",
++                    defaultRef = "branch_ref_main",
++                    allowedRefPatterns = new[] { "branch_ref_main" },
++                    protectedRefPatterns = Array.Empty<string>()
++                }
++            },
++            FolderDurabilityAcceptanceFixture.NewId()).ConfigureAwait(false))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content repository binding").ConfigureAwait(false);
++        RepositoryBound repository = await WaitForEventAsync<RepositoryBound>(folder).ConfigureAwait(false);
++        await WaitForCurrentFolderEvidenceAsync(folder, "content folder grants").ConfigureAwait(false);
++        await GrantFolderActionsAsync(folder, ["read_file_content", "mutate_files", "read_workspace_lock", "read_workspace_status"]).ConfigureAwait(false);
++        using (HttpResponseMessage response = await MutateAsync($"/api/v1/folders/{folder}/branch-ref-policy",
++            new
++            {
++                requestSchemaVersion = "v1",
++                repositoryBindingId = repository.RepositoryBindingId,
++                policyRef = "operational-main",
++                defaultRef = "branch_ref_main",
++                allowedRefPatterns = new[] { "branch_ref_main" },
++                protectedRefPatterns = Array.Empty<string>()
++            },
++            FolderDurabilityAcceptanceFixture.NewId(), method: HttpMethod.Put).ConfigureAwait(false))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content branch policy").ConfigureAwait(false);
++        await WaitForCurrentFolderEvidenceAsync(folder, "content workspace preparation").ConfigureAwait(false);
++        const string workspace = "content-workspace";
++        string task = FolderDurabilityAcceptanceFixture.NewId();
++        using (HttpResponseMessage response = await MutateAsync($"/api/v1/folders/{folder}/workspaces/{workspace}/preparation",
++            new
++            {
++                requestSchemaVersion = "v1",
++                repositoryBindingId = repository.RepositoryBindingId,
++                branchRefPolicyRef = "operational-main",
++                workspacePolicyRef = "metadata-workspace"
++            }, FolderDurabilityAcceptanceFixture.NewId(), taskId: task).ConfigureAwait(false))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content workspace preparation").ConfigureAwait(false);
++        _ = await WaitForEventAsync<WorkspacePreparationRequested>(folder).ConfigureAwait(false);
++        await WaitForCurrentFolderEvidenceAsync(folder, "content workspace lock").ConfigureAwait(false);
++        using (HttpResponseMessage response = await MutateAsync($"/api/v1/folders/{folder}/workspaces/{workspace}/lock",
++            new { requestSchemaVersion = "v1", lockIntent = "exclusive_write", requestedLeaseSeconds = 900 },
++            FolderDurabilityAcceptanceFixture.NewId(), taskId: task).ConfigureAwait(false))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content workspace lock").ConfigureAwait(false);
++        WorkspaceLockAcquired lease = await WaitForEventAsync<WorkspaceLockAcquired>(folder).ConfigureAwait(false);
++        await WaitForCurrentFolderEvidenceAsync(folder, "content staging").ConfigureAwait(false);
++        return (folder, workspace, task, lease.LockFence!.Value);
++    }
++
++
++    /// <summary>Requires the exact body bytes in the fixture-owned backing store.</summary>
++    internal async Task RequirePersistedBodyAsync(string folder, string workspace, string receipt, byte[] expected)
++    {
++        var scope = new ContentScope(TenantId, "folders", folder, workspace);
++        string hash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(scope)));
++        string raw = await QualificationPersistedValueAsync($"authoritative-content:body:{hash}:{receipt}").ConfigureAwait(false);
++        using JsonDocument document = JsonDocument.Parse(raw);
++        JsonElement value = document.RootElement;
++        if (!value.TryGetProperty("bytes", out JsonElement content)) content = value.GetProperty("Bytes");
++        Convert.FromBase64String(content.GetString()!).AsSpan().SequenceEqual(expected).ShouldBeTrue("Persisted body must match actual uploaded bytes.");
++    }
++
++    /// <summary>Reads authoritative file mutation events from the selected folder.</summary>
++    internal async Task<WorkspaceFileMutationAccepted[]> MutationsAsync(string folder)
++        => (await ReadStreamAsync(folder).ConfigureAwait(false)).Events.Where(item => item.EventTypeName == typeof(WorkspaceFileMutationAccepted).FullName)
++            .Select(item => JsonSerializer.Deserialize<WorkspaceFileMutationAccepted>(item.Payload, Json)!).ToArray();
++
++    /// <summary>Waits for the durable event for one accepted file operation.</summary>
++    internal async Task<WorkspaceFileMutationAccepted> WaitForMutationAsync(string folder, string operation)
++    {
++        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
++        deadline.CancelAfter(TimeSpan.FromSeconds(45));
++        while (true)
++        {
++            WorkspaceFileMutationAccepted? found = (await MutationsAsync(folder).ConfigureAwait(false)).SingleOrDefault(item => item.OperationId == operation);
++            if (found is not null) return found;
++            await Task.Delay(500, deadline.Token).ConfigureAwait(false);
++        }
++    }
++    /// <summary>Waits for a specific authoritative event or fails by the existing bounded deadline.</summary>
++    internal async Task<T> WaitForEventAsync<T>(string folder, Func<T, bool>? predicate = null)
++    {
++        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
++        deadline.CancelAfter(TimeSpan.FromSeconds(45));
++        while (true)
++        {
++            foreach (StreamReadEvent item in (await ReadStreamAsync(folder).ConfigureAwait(false)).Events
++                .Where(value => value.EventTypeName == typeof(T).FullName).Reverse())
++            {
++                T value = JsonSerializer.Deserialize<T>(item.Payload, Json)!;
++                if (predicate is null || predicate(value)) return value;
++            }
++            await Task.Delay(500, deadline.Token).ConfigureAwait(false);
++        }
++    }
+ }
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/WorkspaceContentDurabilityAcceptanceTests.cs b/tests/Hexalith.Folders.AppHost.Tests/WorkspaceContentDurabilityAcceptanceTests.cs
+index d5e5404e..8f0e7bee 100644
+--- a/tests/Hexalith.Folders.AppHost.Tests/WorkspaceContentDurabilityAcceptanceTests.cs
++++ b/tests/Hexalith.Folders.AppHost.Tests/WorkspaceContentDurabilityAcceptanceTests.cs
+@@ -19,8 +19,6 @@ namespace Hexalith.Folders.AppHost.Tests;
+ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDurabilityAcceptanceFixture fixture, ITestOutputHelper output)
+     : IClassFixture<WorkspaceContentDurabilityAcceptanceFixture>
+ {
+-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+-
+     /// <summary>Qualifies actual bytes, replay, fences, suppression, hold and unavailable persistence.</summary>
+     [Fact(Explicit = true)]
+     public async Task ContentShouldSurviveProcessReplacementAndRemainSuppressedAfterRemoval()
+@@ -30,20 +28,20 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+             Assert.Skip($"Set {AspireFoldersAppHostFixture.OptInEnvironmentVariable}=true to execute content durability acceptance.");
+             return;
+         }
+-        (string folder, string workspace, string task, long fence) = await PrepareAsync();
++        (string folder, string workspace, string task, long fence) = await fixture.PrepareAsync();
+         byte[] bytes = Encoding.UTF8.GetBytes("Exact authoritative workspace bytes\r\nWith preserved line endings.\n");
+         FileUploadDescriptor descriptor = Descriptor(folder, workspace, "docs/content.txt", fence);
+         string key = FolderDurabilityAcceptanceFixture.NewId();
+         using (HttpResponseMessage accepted = await UploadAsync(descriptor, bytes, key, task))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(accepted, HttpStatusCode.Accepted, "Actual inline content admission");
+-        WorkspaceFileMutationAccepted added = await WaitForMutationAsync(folder, descriptor.OperationId);
++        WorkspaceFileMutationAccepted added = await fixture.WaitForMutationAsync(folder, descriptor.OperationId);
+         WorkspaceContentBinding binding = added.ContentBinding.ShouldNotBeNull();
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "authoritative content read");
+         await RequireRangeAsync(folder, workspace, task, "docs/content.txt", bytes);
+-        await RequirePersistedBodyAsync(folder, workspace, binding.ReceiptId!, bytes);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, binding.ReceiptId!, bytes);
+         using (HttpResponseMessage replay = await UploadAsync(descriptor, bytes, key, task))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(replay, HttpStatusCode.Accepted, "Equivalent content replay");
+-        (await MutationsAsync(folder)).Count(item => item.OperationId == descriptor.OperationId).ShouldBe(1);
++        (await fixture.MutationsAsync(folder)).Count(item => item.OperationId == descriptor.OperationId).ShouldBe(1);
+         output.WriteLine($"PASS stage/replay: bytes={bytes.Length}; sha256={Convert.ToHexStringLower(SHA256.HashData(bytes))}; version={binding.Version}");
+ 
+         using (HttpResponseMessage stale = await UploadAsync(descriptor with
+@@ -63,17 +61,17 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         }
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "content recovery after process replacement");
+         await RequireRangeAsync(folder, workspace, task, "docs/content.txt", bytes);
+-        await RequirePersistedBodyAsync(folder, workspace, binding.ReceiptId!, bytes);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, binding.ReceiptId!, bytes);
+ 
+         // The multipart body crosses the inline threshold and is inspected in the real Redis/Dapr store.
+         byte[] streamed = Enumerable.Repeat((byte)'s', 262145).ToArray();
+         FileUploadDescriptor streamedDescriptor = Descriptor(folder, workspace, "docs/stream.txt", fence);
+         using (HttpResponseMessage streamedResponse = await UploadAsync(streamedDescriptor, streamed, FolderDurabilityAcceptanceFixture.NewId(), task))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(streamedResponse, HttpStatusCode.Accepted, "Actual multipart content admission");
+-        WorkspaceFileMutationAccepted streamAdded = await WaitForMutationAsync(folder, streamedDescriptor.OperationId);
++        WorkspaceFileMutationAccepted streamAdded = await fixture.WaitForMutationAsync(folder, streamedDescriptor.OperationId);
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "multipart content publication");
+         await RequireRangeAsync(folder, workspace, task, "docs/stream.txt", streamed[..262144]);
+-        await RequirePersistedBodyAsync(folder, workspace, streamAdded.ContentBinding!.ReceiptId!, streamed);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, streamAdded.ContentBinding!.ReceiptId!, streamed);
+         output.WriteLine($"PASS multipart: bytes={streamed.Length}; sha256={Convert.ToHexStringLower(SHA256.HashData(streamed))}");
+         var bodyScope = new ContentScope(fixture.TenantId, "folders", folder, workspace);
+         string bodyScopeHash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(bodyScope)));
+@@ -125,13 +123,13 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+             Enum.TryParse<FolderResultCode>(code, out var knownCode).ShouldBeTrue();
+             output.WriteLine($"RETAINED-RACE-REJECTION code={knownCode}");
+         }
+-        WorkspaceFileMutationAccepted raceWinner = (await MutationsAsync(folder)).Where(item =>
++        WorkspaceFileMutationAccepted raceWinner = (await fixture.MutationsAsync(folder)).Where(item =>
+             item.OperationId == firstRace.OperationId || item.OperationId == secondRace.OperationId).ShouldHaveSingleItem();
+         raceWinner.ContentBinding!.Version.ShouldBe(1);
+         byte[] winnerBytes = raceWinner.OperationId == firstRace.OperationId ? firstBytes : secondBytes;
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "concurrent content winner");
+         await RequireRangeAsync(folder, workspace, task, "docs/race.txt", winnerBytes);
+-        await RequirePersistedBodyAsync(folder, workspace, raceWinner.ContentBinding!.ReceiptId!, winnerBytes);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, raceWinner.ContentBinding!.ReceiptId!, winnerBytes);
+         output.WriteLine($"PERSISTED-RACE-WINNER version={raceWinner.ContentBinding.Version}; receipt={raceWinner.ContentBinding.ReceiptId}; bytes={winnerBytes.Length}; sha256={Convert.ToHexStringLower(SHA256.HashData(winnerBytes))}");
+         FileUploadDescriptor loser = raceWinner.OperationId == firstRace.OperationId ? secondRace : firstRace;
+         byte[] loserBytes = raceWinner.OperationId == firstRace.OperationId ? secondBytes : firstBytes;
+@@ -143,9 +141,9 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         FileUploadDescriptor binaryDescriptor = Descriptor(folder, workspace, "docs/binary.dat", fence);
+         using (HttpResponseMessage binaryResponse = await UploadAsync(binaryDescriptor, binary, FolderDurabilityAcceptanceFixture.NewId(), task))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(binaryResponse, HttpStatusCode.Accepted, "Binary content preservation");
+-        WorkspaceFileMutationAccepted binaryAdded = await WaitForMutationAsync(folder, binaryDescriptor.OperationId);
++        WorkspaceFileMutationAccepted binaryAdded = await fixture.WaitForMutationAsync(folder, binaryDescriptor.OperationId);
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "binary metadata classification");
+-        await RequirePersistedBodyAsync(folder, workspace, binaryAdded.ContentBinding!.ReceiptId!, binary);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, binaryAdded.ContentBinding!.ReceiptId!, binary);
+         await RequireDeniedRangeAsync(folder, workspace, task, "docs/binary.dat");
+         await RequireDeniedRangeAsync(folder, workspace, task, "private/hidden.txt");
+         await RequireDeniedRangeAsync(folder, workspace, task, "docs/missing.txt");
+@@ -170,14 +168,14 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+             },
+             FolderDurabilityAcceptanceFixture.NewId(), taskId: task))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(removed, HttpStatusCode.Accepted, "Authoritative removal admission");
+-        _ = await WaitForMutationAsync(folder, removeOperation);
++        _ = await fixture.WaitForMutationAsync(folder, removeOperation);
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "immediate deletion suppression");
+         await RequireDeniedRangeAsync(folder, workspace, task, "docs/content.txt");
+         await DispositionAsync(folder, workspace, binding.ReceiptId!, "apply");
+-        await RequirePersistedBodyAsync(folder, workspace, binding.ReceiptId!, bytes);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, binding.ReceiptId!, bytes);
+         await DispositionAsync(folder, workspace, binding.ReceiptId!, "release");
+         await DispositionAsync(folder, workspace, binding.ReceiptId!, "apply");
+-        await RequirePersistedBodyAsync(folder, workspace, binding.ReceiptId!, bytes);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, binding.ReceiptId!, bytes);
+         output.WriteLine("PASS suppression/hold: tombstone denies reads immediately; hold and fresh epoch preserve physical bytes");
+ 
+         await fixture.SetStoragePausedAsync(true);
+@@ -195,86 +193,6 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         await RequireAtomicBatchAsync();
+     }
+ 
+-    private async Task<(string Folder, string Workspace, string Task, long Fence)> PrepareAsync(bool initialize = true)
+-    {
+-        const string provider = "content-provider";
+-        if (initialize)
+-        {
+-            await fixture.OrganizationCommandAsync("InitializeOrganizationAclBaseline", ["manage_organization_acl"]).ConfigureAwait(false);
+-            await fixture.OrganizationCommandAsync("GrantOrganizationAclPrincipal", ["create_folder", "read_metadata", "manage_folder_access",
+-            "configure_provider_binding", "provider_readiness_read", "bind_repository", "configure_branch_ref_policy",
+-            "prepare_workspace", "lock_workspace", "mutate_files", "read_file_content"]).ConfigureAwait(false);
+-            using (HttpResponseMessage response = await fixture.MutateAsync("/api/v1/provider-bindings/" + provider,
+-                new
+-                {
+-                    requestSchemaVersion = "v1",
+-                    providerFamilyRef = "forgejo",
+-                    capabilityProfileRef = "operational",
+-                    nonSecretCredentialReference = OperationalProviderFixture.CredentialReference
+-                }, FolderDurabilityAcceptanceFixture.NewId(), method: HttpMethod.Put).ConfigureAwait(false))
+-                await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content provider configuration").ConfigureAwait(false);
+-        }
+-        string key = FolderDurabilityAcceptanceFixture.NewId(), folder = fixture.CreatedFolderId(key);
+-        using (HttpResponseMessage response = await fixture.MutateAsync("/api/v1/folders",
+-            new { requestSchemaVersion = "v1", folderMetadata = new { displayName = "Content durability" } }, key).ConfigureAwait(false))
+-            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content folder creation").ConfigureAwait(false);
+-        await fixture.WaitForCurrentFolderEvidenceAsync(folder, "content repository binding").ConfigureAwait(false);
+-        using (HttpResponseMessage response = await fixture.MutateAsync($"/api/v1/folders/{folder}/repository-bindings",
+-            new
+-            {
+-                requestSchemaVersion = "v1",
+-                providerBindingRef = provider,
+-                externalRepositoryRef = "operational-remote",
+-                branchRefPolicy = new
+-                {
+-                    requestSchemaVersion = "v1",
+-                    repositoryBindingId = "target",
+-                    policyRef = "operational-main",
+-                    defaultRef = "branch_ref_main",
+-                    allowedRefPatterns = new[] { "branch_ref_main" },
+-                    protectedRefPatterns = Array.Empty<string>()
+-                }
+-            },
+-            FolderDurabilityAcceptanceFixture.NewId()).ConfigureAwait(false))
+-            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content repository binding").ConfigureAwait(false);
+-        RepositoryBound repository = await WaitForEventAsync<RepositoryBound>(folder).ConfigureAwait(false);
+-        await fixture.WaitForCurrentFolderEvidenceAsync(folder, "content folder grants").ConfigureAwait(false);
+-        await fixture.GrantFolderActionsAsync(folder, ["read_file_content", "mutate_files", "read_workspace_lock", "read_workspace_status"]).ConfigureAwait(false);
+-        using (HttpResponseMessage response = await fixture.MutateAsync($"/api/v1/folders/{folder}/branch-ref-policy",
+-            new
+-            {
+-                requestSchemaVersion = "v1",
+-                repositoryBindingId = repository.RepositoryBindingId,
+-                policyRef = "operational-main",
+-                defaultRef = "branch_ref_main",
+-                allowedRefPatterns = new[] { "branch_ref_main" },
+-                protectedRefPatterns = Array.Empty<string>()
+-            },
+-            FolderDurabilityAcceptanceFixture.NewId(), method: HttpMethod.Put).ConfigureAwait(false))
+-            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content branch policy").ConfigureAwait(false);
+-        await fixture.WaitForCurrentFolderEvidenceAsync(folder, "content workspace preparation").ConfigureAwait(false);
+-        const string workspace = "content-workspace";
+-        string task = FolderDurabilityAcceptanceFixture.NewId();
+-        using (HttpResponseMessage response = await fixture.MutateAsync($"/api/v1/folders/{folder}/workspaces/{workspace}/preparation",
+-            new
+-            {
+-                requestSchemaVersion = "v1",
+-                repositoryBindingId = repository.RepositoryBindingId,
+-                branchRefPolicyRef = "operational-main",
+-                workspacePolicyRef = "metadata-workspace"
+-            }, FolderDurabilityAcceptanceFixture.NewId(), taskId: task).ConfigureAwait(false))
+-            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content workspace preparation").ConfigureAwait(false);
+-        _ = await WaitForEventAsync<WorkspacePreparationRequested>(folder).ConfigureAwait(false);
+-        await fixture.WaitForCurrentFolderEvidenceAsync(folder, "content workspace lock").ConfigureAwait(false);
+-        using (HttpResponseMessage response = await fixture.MutateAsync($"/api/v1/folders/{folder}/workspaces/{workspace}/lock",
+-            new { requestSchemaVersion = "v1", lockIntent = "exclusive_write", requestedLeaseSeconds = 900 },
+-            FolderDurabilityAcceptanceFixture.NewId(), taskId: task).ConfigureAwait(false))
+-            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Accepted, "Content workspace lock").ConfigureAwait(false);
+-        WorkspaceLockAcquired lease = await WaitForEventAsync<WorkspaceLockAcquired>(folder).ConfigureAwait(false);
+-        await fixture.WaitForCurrentFolderEvidenceAsync(folder, "content staging").ConfigureAwait(false);
+-        return (folder, workspace, task, lease.LockFence!.Value);
+-    }
+-
+     private static FileUploadDescriptor Descriptor(string folder, string workspace, string path, long fence) => new()
+     {
+         FolderId = folder,
+@@ -330,16 +248,6 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.NotFound, "Safe content denial").ConfigureAwait(false);
+         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(false)).ShouldNotContain(path);
+     }
+-    private async Task RequirePersistedBodyAsync(string folder, string workspace, string receipt, byte[] expected)
+-    {
+-        var scope = new ContentScope(fixture.TenantId, "folders", folder, workspace);
+-        string hash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(scope)));
+-        string raw = await fixture.QualificationPersistedValueAsync($"authoritative-content:body:{hash}:{receipt}").ConfigureAwait(false);
+-        using JsonDocument document = JsonDocument.Parse(raw);
+-        JsonElement value = document.RootElement;
+-        if (!value.TryGetProperty("bytes", out JsonElement content)) content = value.GetProperty("Bytes");
+-        Convert.FromBase64String(content.GetString()!).AsSpan().SequenceEqual(expected).ShouldBeTrue("Persisted body must match actual uploaded bytes.");
+-    }
+     private async Task<bool> DispositionAsync(string folder, string workspace, string receipt, string operation)
+     {
+         using HttpResponseMessage response = await fixture.MutateAsync($"/api/v1/folders/{folder}/workspaces/{workspace}/content/disposition",
+@@ -349,7 +257,7 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+     }
+     private async Task RequireOrphanErasureAsync()
+     {
+-        var (folder, workspace, task, fence) = await PrepareAsync(initialize: false).ConfigureAwait(true);
++        var (folder, workspace, task, fence) = await fixture.PrepareAsync(initialize: false).ConfigureAwait(true);
+         string conflictKey = FolderDurabilityAcceptanceFixture.NewId();
+         await fixture.SeedRejectedContentIntentAsync(folder, workspace, task, fence, conflictKey).ConfigureAwait(true);
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "retained rejected intent").ConfigureAwait(true);
+@@ -357,7 +265,7 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         FileUploadDescriptor descriptor = Descriptor(folder, workspace, "docs/orphan.txt", fence);
+         using (HttpResponseMessage conflict = await UploadAsync(descriptor, orphanBytes, conflictKey, task).ConfigureAwait(true))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(conflict, HttpStatusCode.Conflict, "Post-upload idempotency conflict").ConfigureAwait(true);
+-        (await MutationsAsync(folder).ConfigureAwait(true)).ShouldBeEmpty();
++        (await fixture.MutationsAsync(folder).ConfigureAwait(true)).ShouldBeEmpty();
+         var scope = new ContentScope(fixture.TenantId, "folders", folder, workspace);
+         string scopeHash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(scope)));
+         using JsonDocument metadata = JsonDocument.Parse(await fixture.QualificationPersistedValueAsync("authoritative-content:metadata:" + scopeHash).ConfigureAwait(true));
+@@ -367,32 +275,32 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+             (item.Value.TryGetProperty("uploadId", out var id) ? id : item.Value.GetProperty("UploadId")).GetString() == descriptor.OperationId).Value;
+         JsonElement receiptValue = upload.TryGetProperty("receipt", out value) ? value : upload.GetProperty("Receipt");
+         string receipt = (receiptValue.TryGetProperty("id", out value) ? value : receiptValue.GetProperty("Id")).GetString()!;
+-        await RequirePersistedBodyAsync(folder, workspace, receipt, orphanBytes).ConfigureAwait(true);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, receipt, orphanBytes).ConfigureAwait(true);
+         await RequireDeniedRangeAsync(folder, workspace, task, "docs/orphan.txt").ConfigureAwait(true);
+-        WorkspaceLockAcquired lease = await WaitForEventAsync<WorkspaceLockAcquired>(folder).ConfigureAwait(true);
++        WorkspaceLockAcquired lease = await fixture.WaitForEventAsync<WorkspaceLockAcquired>(folder).ConfigureAwait(true);
+         string proof = OwnershipProof(fixture.TenantId, folder, workspace, task, lease.LockId);
+         using (HttpResponseMessage released = await fixture.MutateAsync($"/api/v1/folders/{folder}/workspaces/{workspace}/lock/release",
+             new { requestSchemaVersion = "v1", lockId = lease.LockId, lockOwnershipProof = proof, releaseReasonCode = "caller_completed" },
+             FolderDurabilityAcceptanceFixture.NewId(), taskId: task).ConfigureAwait(true))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(released, HttpStatusCode.Accepted, "Terminal orphan task release").ConfigureAwait(true);
+-        _ = await WaitForEventAsync<WorkspaceLockReleased>(folder).ConfigureAwait(true);
++        _ = await fixture.WaitForEventAsync<WorkspaceLockReleased>(folder).ConfigureAwait(true);
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "terminal orphan disposition").ConfigureAwait(true);
+         await DispositionAsync(folder, workspace, receipt, "hold").ConfigureAwait(true);
+         (await DispositionAsync(folder, workspace, receipt, "apply").ConfigureAwait(true)).ShouldBeFalse();
+         await fixture.AdvanceContentDispositionClockAsync(8).ConfigureAwait(true);
+         (await DispositionAsync(folder, workspace, receipt, "apply").ConfigureAwait(true)).ShouldBeFalse();
+-        await RequirePersistedBodyAsync(folder, workspace, receipt, orphanBytes).ConfigureAwait(true);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, receipt, orphanBytes).ConfigureAwait(true);
+         await DispositionAsync(folder, workspace, receipt, "release").ConfigureAwait(true);
+         (await DispositionAsync(folder, workspace, receipt, "apply").ConfigureAwait(true)).ShouldBeFalse();
+         await fixture.AdvanceContentDispositionClockAsync(14).ConfigureAwait(true);
+         (await DispositionAsync(folder, workspace, receipt, "apply").ConfigureAwait(true)).ShouldBeFalse();
+-        await RequirePersistedBodyAsync(folder, workspace, receipt, orphanBytes).ConfigureAwait(true);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, receipt, orphanBytes).ConfigureAwait(true);
+         string resumedTask = FolderDurabilityAcceptanceFixture.NewId();
+         using (HttpResponseMessage resumed = await fixture.MutateAsync($"/api/v1/folders/{folder}/workspaces/{workspace}/lock",
+             new { requestSchemaVersion = "v1", lockIntent = "exclusive_write", requestedLeaseSeconds = 900 },
+             FolderDurabilityAcceptanceFixture.NewId(), taskId: resumedTask).ConfigureAwait(true))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(resumed, HttpStatusCode.Accepted, "Resumed source task").ConfigureAwait(true);
+-        WorkspaceLockAcquired resumedLease = await WaitForEventAsync<WorkspaceLockAcquired>(folder,
++        WorkspaceLockAcquired resumedLease = await fixture.WaitForEventAsync<WorkspaceLockAcquired>(folder,
+             value => value.HolderTaskId == resumedTask).ConfigureAwait(true);
+         resumedLease.LockFence!.Value.ShouldBeGreaterThan(fence);
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "resumed task cancels erasure epoch").ConfigureAwait(true);
+@@ -419,12 +327,12 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         using JsonDocument erasedBody = JsonDocument.Parse(await fixture.QualificationPersistedValueAsync($"authoritative-content:body:{scopeHash}:{receipt}").ConfigureAwait(true));
+         erasedBody.RootElement.GetProperty("erased").GetBoolean().ShouldBeTrue();
+         Convert.FromBase64String(erasedBody.RootElement.GetProperty("bytes").GetString()!).ShouldBeEmpty();
+-        _ = await WaitForEventAsync<WorkspaceContentErasureAuthorized>(folder).ConfigureAwait(true);
++        _ = await fixture.WaitForEventAsync<WorkspaceContentErasureAuthorized>(folder).ConfigureAwait(true);
+         output.WriteLine("PASS physical-erasure: verified orphan; terminal source tasks; hold/release and resumed work reset P7D; stale reacquired lock denied; actor grant; real Redis bytes erased and create fence retained");
+     }
+     private async Task RequireAtomicBatchAsync()
+     {
+-        var (folder, workspace, task, fence) = await PrepareAsync(initialize: false).ConfigureAwait(true);
++        var (folder, workspace, task, fence) = await fixture.PrepareAsync(initialize: false).ConfigureAwait(true);
+         var descriptors = new[] { Descriptor(folder, workspace, "docs/batch-a.txt", fence), Descriptor(folder, workspace, "docs/batch-b.txt", fence) };
+         byte[][] bodies = [Encoding.UTF8.GetBytes("Atomic first body\n"), Encoding.UTF8.GetBytes("Atomic second body\n")];
+         var receipts = new string[2];
+@@ -436,7 +344,7 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+             using HttpResponseMessage conflict = await UploadAsync(descriptors[index], bodies[index], key, task).ConfigureAwait(true);
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(conflict, HttpStatusCode.Conflict, "Verified batch upload remains unbound").ConfigureAwait(true);
+             receipts[index] = await ReceiptForUploadAsync(folder, workspace, descriptors[index].OperationId).ConfigureAwait(true);
+-            await RequirePersistedBodyAsync(folder, workspace, receipts[index], bodies[index]).ConfigureAwait(true);
++            await fixture.RequirePersistedBodyAsync(folder, workspace, receipts[index], bodies[index]).ConfigureAwait(true);
+             await RequireDeniedRangeAsync(folder, workspace, task, descriptors[index].PathMetadata.NormalizedPath).ConfigureAwait(true);
+         }
+         object Item(int index, bool change = false, long expectedVersion = 0, string? owner = null) => new
+@@ -457,17 +365,17 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         };
+         using (HttpResponseMessage accepted = await fixture.SubmitContentBatchAsync(folder, workspace, task, [Item(0), Item(1)]).ConfigureAwait(true))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(accepted, HttpStatusCode.Accepted, "Atomic multi-item metadata admission").ConfigureAwait(true);
+-        var first = await WaitForMutationAsync(folder, descriptors[0].OperationId).ConfigureAwait(true);
+-        var second = await WaitForMutationAsync(folder, descriptors[1].OperationId).ConfigureAwait(true);
++        var first = await fixture.WaitForMutationAsync(folder, descriptors[0].OperationId).ConfigureAwait(true);
++        var second = await fixture.WaitForMutationAsync(folder, descriptors[1].OperationId).ConfigureAwait(true);
+         first.ContentBinding!.CommandId.ShouldBe(second.ContentBinding!.CommandId);
+-        (await MutationsAsync(folder).ConfigureAwait(true)).Length.ShouldBe(2);
++        (await fixture.MutationsAsync(folder).ConfigureAwait(true)).Length.ShouldBe(2);
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "atomic batch publication").ConfigureAwait(true);
+         for (int index = 0; index < 2; index++)
+             await RequireRangeAsync(folder, workspace, task, descriptors[index].PathMetadata.NormalizedPath, bodies[index]).ConfigureAwait(true);
+         using (HttpResponseMessage rejected = await fixture.SubmitContentBatchAsync(folder, workspace, task,
+             [Item(0, true, 1, first.ContentBinding.FileId), Item(1, true, 99, second.ContentBinding.FileId)]).ConfigureAwait(true))
+             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(rejected, HttpStatusCode.UnprocessableEntity, "Invalid second item rejects the complete batch").ConfigureAwait(true);
+-        (await MutationsAsync(folder).ConfigureAwait(true)).Length.ShouldBe(2);
++        (await fixture.MutationsAsync(folder).ConfigureAwait(true)).Length.ShouldBe(2);
+         await fixture.WaitForCurrentFolderEvidenceAsync(folder, "rejected batch remains unpublished").ConfigureAwait(true);
+         for (int index = 0; index < 2; index++)
+             await RequireRangeAsync(folder, workspace, task, descriptors[index].PathMetadata.NormalizedPath, bodies[index]).ConfigureAwait(true);
+@@ -485,9 +393,6 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         var receipt = upload.TryGetProperty("receipt", out value) ? value : upload.GetProperty("Receipt");
+         return (receipt.TryGetProperty("id", out value) ? value : receipt.GetProperty("Id")).GetString()!;
+     }
+-    private async Task<WorkspaceFileMutationAccepted[]> MutationsAsync(string folder)
+-        => (await fixture.ReadStreamAsync(folder).ConfigureAwait(false)).Events.Where(item => item.EventTypeName == typeof(WorkspaceFileMutationAccepted).FullName)
+-            .Select(item => JsonSerializer.Deserialize<WorkspaceFileMutationAccepted>(item.Payload, Json)!).ToArray();
+     private static string OwnershipProof(params string[] fields)
+     {
+         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+@@ -500,30 +405,5 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
+         }
+         return "lock_proof_" + Convert.ToHexStringLower(hash.GetHashAndReset())[..32];
+     }
+-    private async Task<WorkspaceFileMutationAccepted> WaitForMutationAsync(string folder, string operation)
+-    {
+-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+-        deadline.CancelAfter(TimeSpan.FromSeconds(45));
+-        while (true)
+-        {
+-            WorkspaceFileMutationAccepted? found = (await MutationsAsync(folder).ConfigureAwait(false)).SingleOrDefault(item => item.OperationId == operation);
+-            if (found is not null) return found;
+-            await Task.Delay(500, deadline.Token).ConfigureAwait(false);
+-        }
+-    }
+-    private async Task<T> WaitForEventAsync<T>(string folder, Func<T, bool>? predicate = null)
+-    {
+-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+-        deadline.CancelAfter(TimeSpan.FromSeconds(45));
+-        while (true)
+-        {
+-            foreach (StreamReadEvent item in (await fixture.ReadStreamAsync(folder).ConfigureAwait(false)).Events
+-                .Where(value => value.EventTypeName == typeof(T).FullName).Reverse())
+-            {
+-                T value = JsonSerializer.Deserialize<T>(item.Payload, Json)!;
+-                if (predicate is null || predicate(value)) return value;
+-            }
+-            await Task.Delay(500, deadline.Token).ConfigureAwait(false);
+-        }
+-    }
++
+ }
 diff --git a/tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs b/tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs
-index d1e9d69..5b9ea08 100644
+index d1e9d697..71b892df 100644
 --- a/tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs
 +++ b/tests/Hexalith.Folders.Server.Tests/ArchiveFolderEndpointTests.cs
-@@ -733,10 +733,29 @@ public sealed class ArchiveFolderEndpointTests
+@@ -733,10 +733,30 @@ public sealed class ArchiveFolderEndpointTests
          }
      }
  
@@ -96,7 +970,8 @@ index d1e9d69..5b9ea08 100644
 +    public async Task ArchiveRequiresExplicitUiSurfaceBeforeSubmission(string? surface)
 +    {
 +        var gateway = new RecordingEventStoreGatewayClient();
-+        await using WebApplication app = await StartAppAsync(gateway, "tenant-a", "user-a", surface).ConfigureAwait(true);
++        WebApplication app = await StartAppAsync(gateway, "tenant-a", "user-a", surface).ConfigureAwait(true);
++        await using var appScope = app.ConfigureAwait(true);
 +        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
 +        using HttpRequestMessage request = CreateValidArchiveRequest();
 +        request.Headers.Add("X-Hexalith-Surface", "ui");
@@ -116,7 +991,7 @@ index d1e9d69..5b9ea08 100644
      {
          WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
          {
-@@ -752,6 +771,7 @@ public sealed class ArchiveFolderEndpointTests
+@@ -752,6 +772,7 @@ public sealed class ArchiveFolderEndpointTests
          builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
  
          WebApplication app = builder.Build();
@@ -125,7 +1000,7 @@ index d1e9d69..5b9ea08 100644
          await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
          return app;
 diff --git a/tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs b/tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs
-index 3eff0bb..a7fc999 100644
+index 3eff0bb0..a7fc9991 100644
 --- a/tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs
 +++ b/tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs
 @@ -26,6 +26,7 @@ public sealed class FoldersHumanCommandCatalogTests
@@ -166,7 +1041,7 @@ index 3eff0bb..a7fc999 100644
              operations[command.Route.RouteId].Digest.ShouldBe(runtimeOperation.Digest, command.Route.RouteId);
          }
 diff --git a/tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs b/tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs
-index 8165487..962d039 100644
+index 81654877..962d0398 100644
 --- a/tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs
 +++ b/tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs
 @@ -475,6 +475,7 @@ public sealed class TransportParityConformanceTests
@@ -178,7 +1053,7 @@ index 8165487..962d039 100644
          await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
          return app;
 diff --git a/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs b/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
-index 8d17898..6ae8eb3 100644
+index 8d178984..6ae8eb39 100644
 --- a/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
 +++ b/tests/Hexalith.Folders.Server.Tests/WorkspaceContentTransportTestServices.cs
 @@ -2,6 +2,7 @@ using System.Security.Claims;
@@ -208,10 +1083,10 @@ index 8d17898..6ae8eb3 100644
      });
      internal static string Hash(byte[] bytes) => "hashref_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
 diff --git a/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs b/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
-index 68dbb4b..7599fec 100644
+index 68dbb4bf..5b8e8f09 100644
 --- a/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
 +++ b/tests/Hexalith.Folders.Server.Tests/WorkspaceLockEndpointTests.cs
-@@ -1190,11 +1190,39 @@ public sealed class WorkspaceLockEndpointTests
+@@ -1190,11 +1190,85 @@ public sealed class WorkspaceLockEndpointTests
          json.ShouldNotContain("../secret.txt", Case.Sensitive);
      }
  
@@ -242,22 +1117,355 @@ index 68dbb4b..7599fec 100644
 +        state.ExecuteStateTransactionCallCount.ShouldBe(0);
 +    }
 +
++    [Theory]
++    [InlineData("ui", true)]
++    [InlineData("agent", true)]
++    [InlineData("ui", false)]
++    [InlineData("agent", false)]
++    public async Task EnabledV2CompatibilityPreservesUiOnlyIntakeAndCanonicalDenial(string surface, bool file)
++    {
++        var gateway = new RecordingEventStoreGatewayClient();
++        const string folderId = "folder_k12_probe_01";
++        const string workspaceId = "workspace_k12_probe_01";
++        await using WebApplication app = BuildApp(gateway, LockReadModel(), surface: surface, v2FolderId: folderId);
++        await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
++        using HttpClient client = app.GetTestClient();
++        using HttpRequestMessage request = file
++            ? CreateValidFileMutationRequest(HttpMethod.Post, $"/api/v2/folders/{folderId}/workspaces/{workspaceId}/files/add", "add",
++                requestSchemaVersion: "v2")
++            : new HttpRequestMessage(HttpMethod.Post, $"/api/v2/folders/{folderId}/archive")
++            {
++                Content = JsonContent.Create(new { requestSchemaVersion = "v2", archiveReasonCode = "caller_requested" }),
++            };
++        request.Headers.Remove("Idempotency-Key");
++        request.Headers.Remove("X-Correlation-Id");
++        request.Headers.Remove("X-Hexalith-Task-Id");
++        request.Headers.Add("Idempotency-Key", "idempotency_k12_probe");
++        request.Headers.Add("X-Correlation-Id", "correlation_k12_probe");
++        request.Headers.Add("X-Hexalith-Task-Id", "task_k12_probe_01");
++        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
++        response.StatusCode.ShouldBe(surface == "ui" ? HttpStatusCode.Accepted : HttpStatusCode.NotFound);
++        if (surface == "ui")
++        {
++            SubmitCommandRequest submitted = gateway.Requests.ShouldHaveSingleItem();
++            submitted.CommandType.ShouldBe(file ? FoldersServerModule.MutateFilesCommandType : FoldersServerModule.ArchiveFolderCommandType);
++            submitted.Payload.GetProperty("requestSchemaVersion").GetString().ShouldBe("v1");
++        }
++        else
++        {
++            gateway.Requests.ShouldBeEmpty();
++            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
++            body.RootElement.GetProperty("category").GetString().ShouldBe("tenant_access_denied");
++            var state = (Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient)app.Services.GetRequiredService<Dapr.Client.DaprClient>();
++            state.TrySaveByteOperations.ShouldBeEmpty();
++            state.SaveByteStateCallCount.ShouldBe(0);
++        }
++    }
++
      private static WebApplication BuildApp(
          RecordingEventStoreGatewayClient gateway,
          IWorkspaceLockStatusReadModel lockReadModel,
          string? tenantId = "tenant-a",
 -        string? principalId = "user-a")
 +        string? principalId = "user-a",
-+        string? surface = "ui")
++        string? surface = "ui",
++        string? v2FolderId = null)
      {
          WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
          {
-@@ -1224,7 +1252,7 @@ public sealed class WorkspaceLockEndpointTests
+@@ -1217,14 +1291,27 @@ public sealed class WorkspaceLockEndpointTests
+         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
+         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(TenantStore());
+         builder.Services.RemoveAll<IEffectivePermissionsReadModel>();
+-        builder.Services.AddSingleton<IEffectivePermissionsReadModel>(PermissionReadModel());
++        builder.Services.AddSingleton<IEffectivePermissionsReadModel>(PermissionReadModel(v2FolderId ?? "folder-a"));
+         builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();
+         builder.Services.AddSingleton<IEventStoreAuthorizationValidator, AllowingEventStoreAuthorizationValidator>();
++        if (v2FolderId is not null)
++        {
++            builder.Services.RemoveAll<IDaprPolicyEvidenceProvider>();
++            builder.Services.AddSingleton<IDaprPolicyEvidenceProvider, HistoricalMutationAllowingDaprPolicy>();
++            builder.Services.AddSingleton<Hexalith.Folders.Server.Authorization.IPd10AuthorizationAuditSink, Hexalith.Folders.Server.Authorization.LoggingPd10AuthorizationAuditSink>();
++        }
++
+         builder.Services.RemoveAll<IWorkspaceLockStatusReadModel>();
          builder.Services.AddSingleton(lockReadModel);
  
          WebApplication app = builder.Build();
 -        WorkspaceContentTransportTestServices.Authenticate(app);
 +        WorkspaceContentTransportTestServices.Authenticate(app, surface);
++        if (v2FolderId is not null)
++        {
++            app.UsePd10V2CandidateCompatibilitySeam();
++            app.UseRouting();
++        }
++
          app.MapFoldersServerEndpoints();
          return app;
      }
+@@ -1263,7 +1350,8 @@ public sealed class WorkspaceLockEndpointTests
+         string normalizedPath = "docs/readme.md",
+         string? transportOperation = null,
+         string? contentHashReference = null,
+-        long? byteLength = null)
++        long? byteLength = null,
++        string requestSchemaVersion = "v1")
+     {
+         transportOperation ??= fileOperationKind == "remove" ? "metadataOnlyRemoval" : "PutFileInline";
+         contentHashReference = fileOperationKind == "remove" ? null
+@@ -1291,10 +1379,10 @@ public sealed class WorkspaceLockEndpointTests
+         {
+             Content = JsonContent.Create(new
+             {
+-                requestSchemaVersion = "v1",
++                requestSchemaVersion,
+                 expectedFileVersion = 0,
+                 expectedLockFence = 1,
+-                operationId = "operation-a",
++                operationId = requestSchemaVersion == "v2" ? "operation_k12_probe" : "operation-a",
+                 fileOperationKind,
+                 transportOperation,
+                 pathMetadata = new
+@@ -1435,19 +1523,20 @@ public sealed class WorkspaceLockEndpointTests
+         return store;
+     }
+ 
+-    private static InMemoryEffectivePermissionsReadModel PermissionReadModel()
++    private static InMemoryEffectivePermissionsReadModel PermissionReadModel(string folderId)
+     {
+         InMemoryEffectivePermissionsReadModel readModel = new();
+         readModel.Save(new EffectivePermissionsReadModelSnapshot(
+             ManagedTenantId: "tenant-a",
+             OrganizationId: "organization-a",
+-            FolderId: "folder-a",
++            FolderId: folderId,
+             LifecycleState: EffectivePermissionsFolderLifecycleState.Active,
+             EvidenceRows:
+             [
+                 new(EffectivePermissionEvidenceSource.OrganizationBaselineGrant, EffectivePermissionPrincipal.User("user-a"), "read_workspace_lock", Sequence: 1, EffectiveAt: Now),
+                 new(EffectivePermissionEvidenceSource.OrganizationBaselineGrant, EffectivePermissionPrincipal.User("user-a"), "lock_workspace", Sequence: 2, EffectiveAt: Now),
+                 new(EffectivePermissionEvidenceSource.OrganizationBaselineGrant, EffectivePermissionPrincipal.User("user-a"), "mutate_files", Sequence: 3, EffectiveAt: Now),
++                new(EffectivePermissionEvidenceSource.OrganizationBaselineGrant, EffectivePermissionPrincipal.User("user-a"), "archive_folder", Sequence: 4, EffectiveAt: Now),
+             ],
+             Freshness: new EffectivePermissionsFreshness(
+                 ReadConsistency: "read_your_writes",
+diff --git a/tests/Hexalith.Folders.AppHost.Tests/FoldersK12DurabilityAcceptanceTests.cs b/tests/Hexalith.Folders.AppHost.Tests/FoldersK12DurabilityAcceptanceTests.cs
+new file mode 100644
+index 00000000..1bcd624d
+--- /dev/null
++++ b/tests/Hexalith.Folders.AppHost.Tests/FoldersK12DurabilityAcceptanceTests.cs
+@@ -0,0 +1,214 @@
++using System.Diagnostics;
++using System.Net;
++using System.Net.Http.Headers;
++using System.Net.Http.Json;
++using System.Security.Cryptography;
++using System.Text.Json;
++
++using Aspire.Hosting.Testing;
++
++using Hexalith.EventStore.Contracts.Commands;
++using Hexalith.Folders.Aggregates.Folder;
++
++using Shouldly;
++using Xunit;
++
++namespace Hexalith.Folders.AppHost.Tests;
++
++/// <summary>Qualifies the K12 route boundary in its own disposable topology.</summary>
++[Collection("Folder durability acceptance")]
++public sealed class FoldersK12DurabilityAcceptanceTests(WorkspaceContentDurabilityAcceptanceFixture fixture, ITestOutputHelper output)
++    : IClassFixture<WorkspaceContentDurabilityAcceptanceFixture>
++{
++    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
++
++    /// <summary>Proves the K12 discovery and command boundary with the real issuer, Gateway, and mutation stores.</summary>
++    [Fact(Explicit = true)]
++    public async Task ConfidentialMutationSurfacesShouldPreserveAuthorizedHumanIntake()
++    {
++        if (!fixture.Enabled)
++        {
++            Assert.Skip($"Set {AspireFoldersAppHostFixture.OptInEnvironmentVariable}=true to execute K12 acceptance.");
++            return;
++        }
++
++        const string archiveType = "Hexalith.Folders.Commands.ArchiveFolder";
++        const string mutateType = "Hexalith.Folders.Commands.MutateFiles";
++        string[] restricted = ["folders-archive-folder", "folders-mutate-files"];
++        var token = TestContext.Current.CancellationToken;
++        string agent = await fixture.IssueHumanSurfaceAsync("agent").ConfigureAwait(true);
++        string ui = await fixture.IssueHumanSurfaceAsync("ui").ConfigureAwait(true);
++        string service = await fixture.IssueHumanSurfaceAsync("service").ConfigureAwait(true);
++        using HttpClient gateway = fixture.App.CreateHttpClient("eventstore", "http");
++        string? root = null;
++        long generation = 0;
++        foreach ((string surface, string bearer) in new[] { ("ui", ui), ("agent", agent), ("service", service) })
++        {
++            gateway.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
++            using HttpResponseMessage response = await gateway.GetAsync("/api/v1/routing/catalog", token).ConfigureAwait(true);
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.OK, "Active schema-v3 catalog", token).ConfigureAwait(true);
++            response.Headers.CacheControl!.NoStore.ShouldBeTrue();
++            JsonElement catalog = await response.Content.ReadFromJsonAsync<JsonElement>(token).ConfigureAwait(true);
++            catalog.GetProperty("schemaVersion").GetInt32().ShouldBe(3);
++            root ??= catalog.GetProperty("rootDigest").GetString().ShouldNotBeNull();
++            catalog.GetProperty("rootDigest").GetString().ShouldBe(root);
++            long observedGeneration = catalog.GetProperty("generation").GetInt64();
++            observedGeneration.ShouldBeGreaterThan(0);
++            if (generation == 0) generation = observedGeneration;
++            observedGeneration.ShouldBe(generation);
++            string?[] routes = catalog.GetProperty("operations").EnumerateArray().Select(item => item.GetProperty("routeId").GetString()).ToArray();
++            routes.ShouldContain("folders-create-folder");
++            routes.Intersect(restricted).Order(StringComparer.Ordinal).ShouldBe(surface == "ui" ? restricted : []);
++        }
++
++        output.WriteLine($"PASS issuer-signed catalog scopes: schema=3 generation={generation} root={root}");
++        int headsExit = await RunMcpCliK12ProbeAsync(gateway.BaseAddress!, agent, token).ConfigureAwait(true);
++
++        (string folder, string workspace, string task, long fence) = await fixture.PrepareAsync().ConfigureAwait(true);
++        // Archive authority is granted on the target folder, not the organization baseline.
++        string archiveKey = FolderDurabilityAcceptanceFixture.NewId();
++        string archiveFolder = fixture.CreatedFolderId(archiveKey);
++        using (HttpResponseMessage created = await fixture.MutateAsync("/api/v1/folders",
++            new { requestSchemaVersion = "v1", folderMetadata = new { displayName = "K12 candidate target" } }, archiveKey).ConfigureAwait(true))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(created, HttpStatusCode.Accepted, "Disposable archive target", token).ConfigureAwait(true);
++        await fixture.WaitForCurrentFolderEvidenceAsync(archiveFolder, "K12 archive target").ConfigureAwait(true);
++        await fixture.GrantFolderActionsAsync(archiveFolder, ["archive_folder"]).ConfigureAwait(true);
++        await fixture.WaitForCurrentFolderEvidenceAsync(archiveFolder, "K12 archive grant").ConfigureAwait(true);
++
++        string archivePath = $"/api/v1/folders/{archiveFolder}/archive";
++        string filesPath = $"/api/v1/folders/{folder}/workspaces/{workspace}";
++        byte[] bytes = "Synthetic K12 content body"u8.ToArray();
++        string contentHash = Convert.ToHexStringLower(SHA256.HashData(bytes));
++        var archiveBody = new { requestSchemaVersion = "v1", archiveReasonCode = "caller_requested" };
++        var filePayload = new
++        {
++            requestSchemaVersion = "v1",
++            expectedFileVersion = 0,
++            expectedLockFence = fence,
++            operationId = FolderDurabilityAcceptanceFixture.NewId(),
++            fileOperationKind = "add",
++            transportOperation = "PutFileInline",
++            pathMetadata = new { normalizedPath = "docs/restricted.txt", displayName = "restricted.txt", pathPolicyClass = "content_allowed", unicodeNormalization = "NFC" },
++            contentHashReference = "hashref_" + contentHash,
++            byteLength = bytes.Length,
++            inlineContent = new { mediaType = "text/plain", contentBytes = Convert.ToBase64String(bytes) },
++        };
++
++        string contentBefore = await fixture.ContentFootprintAsync().ConfigureAwait(true);
++        string admissionBefore = await fixture.AdmissionFootprintAsync().ConfigureAwait(true);
++        admissionBefore.ShouldNotStartWith("0:");
++        byte[] fileBefore = await StreamFingerprintAsync(folder).ConfigureAwait(true);
++        byte[] archiveBefore = await StreamFingerprintAsync(archiveFolder).ConfigureAwait(true);
++        List<string> deniedMessages = [];
++        foreach (string bearer in new[] { agent, service })
++        {
++            gateway.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
++            foreach ((string command, string aggregate, object body) in new (string, string, object)[]
++            {
++                (archiveType, archiveFolder, new { archiveBody.requestSchemaVersion, archiveBody.archiveReasonCode, folderId = archiveFolder }),
++                (mutateType, folder, new { filePayload.requestSchemaVersion, workspaceId = workspace, taskId = task,
++                    filePayload.expectedFileVersion, filePayload.expectedLockFence, filePayload.operationId, filePayload.fileOperationKind,
++                    filePayload.transportOperation, filePayload.pathMetadata, filePayload.contentHashReference, filePayload.byteLength }),
++            })
++            {
++                string message = FolderDurabilityAcceptanceFixture.NewId();
++                deniedMessages.Add(message);
++                using HttpResponseMessage reply = await gateway.PostAsJsonAsync("/api/v1/commands", new SubmitCommandRequest(
++                    message, fixture.TenantId, "folders", aggregate, command, JsonSerializer.SerializeToElement(body),
++                    CorrelationId: message, Extensions: new Dictionary<string, string> { ["taskId"] = task },
++                    IdempotencyKey: FolderDurabilityAcceptanceFixture.NewId()), token).ConfigureAwait(true);
++                await FolderDurabilityAcceptanceFixture.RequireStatusAsync(reply, HttpStatusCode.Forbidden, "Direct K12 surface refusal", token).ConfigureAwait(true);
++            }
++
++            using HttpResponseMessage archiveDenied = await fixture.MutateAsync(archivePath, archiveBody,
++                FolderDurabilityAcceptanceFixture.NewId(), bearer, retryTransientFailures: false).ConfigureAwait(true);
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(archiveDenied, HttpStatusCode.Forbidden, "Legacy archive surface refusal", token).ConfigureAwait(true);
++            foreach (string path in new[] { "/files/add", "/native/files/add" })
++            {
++                using HttpResponseMessage fileDenied = await fixture.MutateAsync(filesPath + path, filePayload,
++                    FolderDurabilityAcceptanceFixture.NewId(), bearer, taskId: task, retryTransientFailures: false).ConfigureAwait(true);
++                await FolderDurabilityAcceptanceFixture.RequireStatusAsync(fileDenied, HttpStatusCode.NotFound, "Folders file surface refusal", token).ConfigureAwait(true);
++            }
++        }
++
++        foreach (string message in deniedMessages)
++            (await fixture.ObserveCommandStatusAsync(message, token).ConfigureAwait(true)).ShouldBeNull();
++        (await StreamFingerprintAsync(folder).ConfigureAwait(true)).ShouldBe(fileBefore);
++        (await StreamFingerprintAsync(archiveFolder).ConfigureAwait(true)).ShouldBe(archiveBefore);
++        (await fixture.ContentFootprintAsync().ConfigureAwait(true)).ShouldBe(contentBefore);
++        (await fixture.AdmissionFootprintAsync().ConfigureAwait(true)).ShouldBe(admissionBefore);
++        output.WriteLine("PASS denied direct and Folders requests: no command status, admission, stream append, or SDK receipt/body change");
++
++        // A signed UI token is independent of task/lock checks, which still see the current source.
++        using (HttpResponseMessage wrongTask = await fixture.MutateAsync(filesPath + "/native/files/add", filePayload,
++            FolderDurabilityAcceptanceFixture.NewId(), ui, taskId: FolderDurabilityAcceptanceFixture.NewId(), retryTransientFailures: false).ConfigureAwait(true))
++            wrongTask.StatusCode.ShouldBeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Conflict);
++        using (HttpResponseMessage staleFence = await fixture.MutateAsync(filesPath + "/files/add", filePayload with { expectedLockFence = fence + 1 },
++            FolderDurabilityAcceptanceFixture.NewId(), ui, taskId: task, retryTransientFailures: false).ConfigureAwait(true))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(staleFence, HttpStatusCode.Conflict, "Legacy UI stale-fence refusal", token).ConfigureAwait(true);
++        (await fixture.ContentFootprintAsync().ConfigureAwait(true)).ShouldBe(contentBefore);
++
++        using (HttpResponseMessage legacy = await fixture.MutateAsync(filesPath + "/files/add", filePayload,
++            FolderDurabilityAcceptanceFixture.NewId(), ui, taskId: task).ConfigureAwait(true))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(legacy, HttpStatusCode.Accepted, "Signed UI legacy file intake", token).ConfigureAwait(true);
++        var legacyEvent = await fixture.WaitForMutationAsync(folder, filePayload.operationId).ConfigureAwait(true);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, legacyEvent.ContentBinding!.ReceiptId!, bytes).ConfigureAwait(true);
++        await fixture.WaitForCurrentFolderEvidenceAsync(folder, "K12 native write authority").ConfigureAwait(true);
++
++        var native = new
++        {
++            filePayload.requestSchemaVersion, filePayload.expectedFileVersion, filePayload.expectedLockFence,
++            operationId = FolderDurabilityAcceptanceFixture.NewId(), filePayload.fileOperationKind, filePayload.transportOperation,
++            pathMetadata = new { normalizedPath = "docs/native.txt", displayName = "native.txt", pathPolicyClass = "content_allowed", unicodeNormalization = "NFC" },
++            filePayload.contentHashReference, filePayload.byteLength, filePayload.inlineContent,
++        };
++        using (HttpResponseMessage accepted = await fixture.MutateAsync(filesPath + "/native/files/add", native,
++            FolderDurabilityAcceptanceFixture.NewId(), ui, taskId: task).ConfigureAwait(true))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(accepted, HttpStatusCode.Accepted, "Signed UI native file intake", token).ConfigureAwait(true);
++        var nativeEvent = await fixture.WaitForMutationAsync(folder, native.operationId).ConfigureAwait(true);
++        await fixture.RequirePersistedBodyAsync(folder, workspace, nativeEvent.ContentBinding!.ReceiptId!, bytes).ConfigureAwait(true);
++
++        using (HttpResponseMessage archived = await fixture.MutateAsync(archivePath, archiveBody,
++            FolderDurabilityAcceptanceFixture.NewId(), ui).ConfigureAwait(true))
++            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(archived, HttpStatusCode.Accepted, "Signed UI legacy archive intake", token).ConfigureAwait(true);
++        var archiveEvent = await fixture.WaitForEventAsync<FolderArchived>(archiveFolder).ConfigureAwait(true);
++        archiveEvent.FolderId.ShouldBe(archiveFolder);
++        archiveEvent.ActorPrincipalId.ShouldBe(fixture.PrincipalId);
++        (await fixture.ContentFootprintAsync().ConfigureAwait(true)).ShouldNotBe(contentBefore);
++        output.WriteLine($"PASS UI archive and legacy/native file effects: bodySha256={contentHash}");
++        headsExit.ShouldBe(0);
++    }
++
++    private async Task<byte[]> StreamFingerprintAsync(string aggregate)
++        => SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes((await fixture.ReadStreamAsync(aggregate).ConfigureAwait(true)).Events, Json));
++
++    private static async Task<int> RunMcpCliK12ProbeAsync(Uri gateway, string agent, CancellationToken token)
++    {
++        // The qualification launcher supplies the separate, unmodified McpCli conformance driver.
++        string? probe = Environment.GetEnvironmentVariable("FOLDERS_K12_MCPCLI_PROBE_PATH");
++        if (string.IsNullOrWhiteSpace(probe))
++        {
++            throw new InvalidOperationException("Set FOLDERS_K12_MCPCLI_PROBE_PATH to the qualification driver's absolute path.");
++        }
++
++        var startInfo = new ProcessStartInfo("python3") { UseShellExecute = false };
++        startInfo.ArgumentList.Add(probe);
++        startInfo.Environment["FOLDERS_K12_GATEWAY"] = gateway.AbsoluteUri;
++        startInfo.Environment["FOLDERS_K12_AGENT_TOKEN"] = agent;
++        using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("McpCli qualification driver did not start.");
++        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
++        deadline.CancelAfter(TimeSpan.FromMinutes(2));
++        try
++        {
++            await process.WaitForExitAsync(deadline.Token).ConfigureAwait(true);
++        }
++        catch (OperationCanceledException)
++        {
++            if (!process.HasExited) process.Kill(entireProcessTree: true);
++            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(true);
++            throw;
++        }
++
++        return process.ExitCode;
++    }
++}
