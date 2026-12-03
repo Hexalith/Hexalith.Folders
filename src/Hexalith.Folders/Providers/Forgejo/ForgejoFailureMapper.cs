@@ -11,6 +11,7 @@ internal static class ForgejoFailureMapper
             ["success"] = ProviderFailureCategory.None.ToCategoryCode(),
             ["existing_equivalent"] = ProviderFailureCategory.None.ToCategoryCode(),
             ["validation"] = ProviderFailureCategory.ProviderValidationFailed.ToCategoryCode(),
+            [ProviderDestinationProhibitedException.ReasonCode] = ProviderFailureCategory.ProviderValidationFailed.ToCategoryCode(),
             ["cancellation_before_dispatch"] = ProviderFailureCategory.ProviderFailureKnown.ToCategoryCode(),
             ["reservation_invalidated"] = ProviderFailureCategory.ProviderConflict.ToCategoryCode(),
             ["observation_cancelled"] = ProviderFailureCategory.ProviderFailureKnown.ToCategoryCode(),

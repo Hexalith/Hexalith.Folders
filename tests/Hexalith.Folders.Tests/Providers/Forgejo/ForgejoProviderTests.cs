@@ -339,6 +339,9 @@ public sealed class ForgejoProviderTests
     [InlineData("missing", null, "missing_forgejo_authorized_base_url")]
     [InlineData("userinfo", "https://user:password@forgejo.example.test", "endpoint_destination_prohibited")]
     [InlineData("token-query", "https://forgejo.example.test?access_token=abc", "forgejo_base_url_token_query_rejected")]
+    [InlineData("other-query", "https://forgejo.example.test/root/path?safe=value", "endpoint_destination_prohibited")]
+    [InlineData("port", "https://forgejo.example.test:8443/", "endpoint_destination_prohibited")]
+    [InlineData("literal", "https://10.10.0.1/", "endpoint_destination_prohibited")]
     [InlineData("http", "http://forgejo.example.test", "endpoint_destination_prohibited")]
     public async Task InvalidAuthorizedBaseUrlsFailBeforeCredentialOrHttpConstruction(
         string _,
@@ -540,7 +543,7 @@ public sealed class ForgejoProviderTests
         ForgejoProvider provider = CreateProvider(credentialResolver, apiClientFactory);
 
         ProviderCapabilityDiscoveryResult result = await provider.DiscoverCapabilitiesAsync(
-            Request("https://forgejo.example.test/root/path?safe=value"),
+            Request("https://forgejo.example.test/root/path"),
             TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue(result.ReasonCode);

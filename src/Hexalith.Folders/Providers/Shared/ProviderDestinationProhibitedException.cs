@@ -15,6 +15,11 @@ internal sealed class ProviderDestinationProhibitedException() : HttpRequestExce
             {
                 return true;
             }
+
+            if (failure is AggregateException aggregate)
+            {
+                return aggregate.InnerExceptions.Any(IsDenial);
+            }
         }
 
         return false;

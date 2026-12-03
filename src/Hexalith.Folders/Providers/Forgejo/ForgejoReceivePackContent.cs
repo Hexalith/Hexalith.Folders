@@ -18,13 +18,13 @@ internal sealed class ForgejoReceivePackContent(MemoryStream body, Action claimD
 
     protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         // Prevent even a transport-level attempt to serialize this mutation twice.
         if (Interlocked.Exchange(ref _serializationStarted, 1) != 0)
         {
             throw new IOException("Receive-pack cannot be replayed.");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         claimDispatch();
         return body.CopyToAsync(stream, cancellationToken);
     }

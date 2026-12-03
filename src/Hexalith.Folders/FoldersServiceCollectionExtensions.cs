@@ -24,6 +24,7 @@ using Hexalith.Folders.Queries.ProviderReadiness;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -246,28 +247,13 @@ public static class FoldersServiceCollectionExtensions
                 && options.RequestTimeout <= TimeSpan.FromMinutes(2),
                 "GitHub RequestTimeout must be between 1 and 120 seconds.")
             .ValidateOnStart();
-        services.AddOptions<FoldersProviderDestinationOptions>()
-            .Configure<IServiceProvider>(static (options, provider) =>
-            {
-                IConfigurationSection? section = provider.GetService<IConfiguration>()?.GetSection(FoldersProviderDestinationOptions.SectionName);
-                if (section?.GetSection(nameof(FoldersProviderDestinationOptions.AllowedPorts)).Exists() == true)
-                {
-                    // An explicit deployment port list replaces the HTTPS default.
-                    options.AllowedPorts = [];
-                }
-
-                section?.Bind(options);
-            });
-        services.TryAddSingleton(static sp => new ProviderDestinationPolicy(
-            sp.GetRequiredService<IOptions<FoldersProviderDestinationOptions>>().Value));
+        services.AddFoldersProviderDestinationPolicy();
         services.TryAddSingleton<IGitHubApiClientFactory, OctokitGitHubApiClientFactory>();
         services.AddHttpClient(ForgejoHttpApiClientFactory.HttpClientName, static client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);
-        }).ConfigurePrimaryHttpMessageHandler(static provider => provider.GetRequiredService<ProviderDestinationPolicy>().CreateHandler())
-            // Host-wide resilience and service discovery must not replay or rewrite provider requests.
-            .ConfigureAdditionalHttpMessageHandlers(static (handlers, _) => handlers.Clear())
-            .RemoveAllLoggers();
+        }).RemoveAllLoggers();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPostConfigureOptions<HttpClientFactoryOptions>, ForgejoHttpClientOptionsPostConfigure>());
         services.TryAddSingleton<IForgejoApiClientFactory>(static sp => new ForgejoHttpApiClientFactory(
             sp.GetRequiredService<IHttpClientFactory>()));
         services.TryAddSingleton<IProviderCapabilityAuthorizer, ProviderReadinessCapabilityAuthorizer>();
@@ -296,6 +282,43 @@ public static class FoldersServiceCollectionExtensions
         services.TryAddSingleton<GetProviderBindingQueryHandler>();
 
         return services;
+    }
+
+    /// <summary>Registers the common provider egress policy once for any Folders host composition.</summary>
+    internal static void AddFoldersProviderDestinationPolicy(this IServiceCollection services)
+    {
+        if (services.Any(static descriptor => descriptor.ServiceType == typeof(IValidateOptions<FoldersProviderDestinationOptions>)
+            && descriptor.ImplementationType == typeof(ProviderDestinationOptionsValidator)))
+        {
+            return;
+        }
+
+        services.AddOptions<FoldersProviderDestinationOptions>()
+            .Configure<IServiceProvider>(static (options, provider) =>
+            {
+                IConfigurationSection? section = provider.GetService<IConfiguration>()?.GetSection(FoldersProviderDestinationOptions.SectionName);
+                if (section?.GetSection(nameof(FoldersProviderDestinationOptions.AllowedPorts)).Exists() == true)
+                {
+                    // An explicit deployment port list replaces the HTTPS default.
+                    options.AllowedPorts = [];
+                }
+
+                try
+                {
+                    section?.Bind(options, static binder => binder.ErrorOnUnknownConfiguration = true);
+                }
+                catch (InvalidOperationException)
+                {
+                    // Binder conversion failures can contain raw configuration values.
+                    throw new OptionsValidationException(
+                        Options.DefaultName, typeof(FoldersProviderDestinationOptions),
+                        [ProviderDestinationOptionsValidator.InvalidSettingsMessage]);
+                }
+            })
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<FoldersProviderDestinationOptions>, ProviderDestinationOptionsValidator>());
+        services.TryAddSingleton(static sp => new ProviderDestinationPolicy(
+            sp.GetRequiredService<IOptions<FoldersProviderDestinationOptions>>().Value));
     }
 
     public static IServiceCollection AddFoldersDaprProviderCredentialResolution(this IServiceCollection services)
@@ -398,7 +421,8 @@ public static class FoldersServiceCollectionExtensions
                 sp.GetRequiredService<IProviderRepositoryTargetResolver>(),
                 sp.GetRequiredService<IProviderOperationSourceResolver>(),
                 sp.GetRequiredService<IProviderOperationOutcomeStore>(),
-                sp.GetRequiredService<TimeProvider>()));
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<ProviderDestinationPolicy>()));
         }
 
         services.AddSingleton<IGitProvider>(ResolveForgejoProvider);

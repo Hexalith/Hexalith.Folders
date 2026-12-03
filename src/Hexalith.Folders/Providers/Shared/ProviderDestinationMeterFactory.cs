@@ -7,9 +7,6 @@ internal sealed class ProviderDestinationMeterFactory : IMeterFactory
 {
     private readonly Meter _meter = new("Hexalith.Folders.ProviderEgress.Unexported");
 
-    /// <summary>Gets the process-local meter factory for credential-bearing provider traffic.</summary>
-    internal static ProviderDestinationMeterFactory Instance { get; } = new();
-
     /// <inheritdoc />
     public Meter Create(MeterOptions options) => _meter;
 

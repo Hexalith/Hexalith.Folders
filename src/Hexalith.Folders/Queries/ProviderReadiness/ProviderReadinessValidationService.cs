@@ -60,6 +60,7 @@ public sealed partial class ProviderReadinessValidationService(
         ProviderDestinationPolicy destinationPolicy)
         : this(tenantAccessAuthorizer, bindingReader, discoveryService, evidenceStore, clock, logger)
     {
+        ArgumentNullException.ThrowIfNull(destinationPolicy);
         _destinationPolicy = destinationPolicy;
     }
 

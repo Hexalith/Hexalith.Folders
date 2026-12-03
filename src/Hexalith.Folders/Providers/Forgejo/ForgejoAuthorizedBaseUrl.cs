@@ -34,17 +34,13 @@ internal static class ForgejoAuthorizedBaseUrl
         if (uri.Query.Length > 0)
         {
             string[] queryParts = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries);
-            if (queryParts.Any(static part => TokenQueryNames.Contains(part.Split('=', 2)[0])))
-            {
-                failureReason = "forgejo_base_url_token_query_rejected";
-                return false;
-            }
+            failureReason = queryParts.Any(static part => TokenQueryNames.Contains(part.Split('=', 2)[0]))
+                ? "forgejo_base_url_token_query_rejected"
+                : ProviderDestinationProhibitedException.ReasonCode;
+            return false;
         }
 
-        UriBuilder builder = new(uri)
-        {
-            Query = string.Empty,
-        };
+        UriBuilder builder = new(uri);
 
         if (!builder.Path.EndsWith("/", StringComparison.Ordinal))
         {

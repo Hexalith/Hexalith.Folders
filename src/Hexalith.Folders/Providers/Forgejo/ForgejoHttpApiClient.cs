@@ -66,10 +66,7 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         HttpResponseMessage response;
         try
         {
-            response = await _client.GetAsync(
-                ApiUri("version"),
-                HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken).ConfigureAwait(false);
+            response = await SendObservationAsync(ApiUri("version"), cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -469,7 +466,8 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         }
         catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
         {
-            return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.EndpointDestinationProhibited);
+            return ForgejoRepositoryCreationResult.Failure(
+                ForgejoApiFailureCondition.EndpointDestinationProhibited, suppressMutationRetry: true);
         }
         catch (HttpRequestException)
         {
@@ -496,10 +494,7 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         HttpResponseMessage response;
         try
         {
-            response = await _client.GetAsync(
-                ApiUri("user"),
-                HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken).ConfigureAwait(false);
+            response = await SendObservationAsync(ApiUri("user"), cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -633,13 +628,14 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
     {
         cancellationToken.ThrowIfCancellationRequested();
         using HttpRequestMessage request = new(HttpMethod.Get, uri);
+        request.Options.Set(ProviderDestinationHttpHandler.RequestOrigin, _authorizedBaseUri);
         return await _client.SendAsync(
             request,
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
     }
 
-    private static HttpRequestMessage CreateJsonRequest(
+    private HttpRequestMessage CreateJsonRequest(
         HttpMethod method,
         Uri uri,
         IReadOnlyDictionary<string, object?> body)
@@ -650,7 +646,9 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         {
             CharSet = Encoding.UTF8.WebName,
         };
-        return new HttpRequestMessage(method, uri) { Content = content };
+        HttpRequestMessage request = new(method, uri) { Content = content };
+        request.Options.Set(ProviderDestinationHttpHandler.RequestOrigin, _authorizedBaseUri);
+        return request;
     }
 
     private static async Task<JsonDocument?> ReadJsonDocumentAsync(

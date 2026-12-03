@@ -33,7 +33,8 @@ internal sealed class ProviderDestinationPolicy
         Func<IPEndPoint, CancellationToken, ValueTask<Stream>>? connect = null,
         SslClientAuthenticationOptions? testTlsOptions = null)
     {
-        _ports = options.AllowedPorts.Where(static port => port is > 0 and <= 65535).ToHashSet();
+        ArgumentNullException.ThrowIfNull(options);
+        _ports = ArePortsValid(options.AllowedPorts) ? options.AllowedPorts.ToHashSet() : [];
         _resolve = resolve ?? (static (host, token) => Dns.GetHostAddressesAsync(host + ".", token));
         _connect = connect ?? ConnectSocketAsync;
         _testTlsOptions = testTlsOptions;
@@ -43,16 +44,12 @@ internal sealed class ProviderDestinationPolicy
             return;
         }
 
-        foreach (ProviderPrivateDestinationException approval in options.PrivateDestinations)
+        foreach (ProviderPrivateDestinationException? approval in options.PrivateDestinations ?? [])
         {
-            if (!string.Equals(approval.DeploymentName, options.DeploymentName, StringComparison.Ordinal)
+            if (approval is null || !IsApprovalStructurallyValid(approval)
+                || !string.Equals(approval.DeploymentName, options.DeploymentName, StringComparison.Ordinal)
                 || !_ports.Contains(approval.Port)
-                || string.IsNullOrWhiteSpace(approval.EgressRuleReference)
-                || string.IsNullOrWhiteSpace(approval.SecurityReviewReference)
-                || string.IsNullOrWhiteSpace(approval.ArchitectureReviewReference)
-                || string.IsNullOrWhiteSpace(approval.SponsorApprovalReference)
-                || !TryNormalizeHost(approval.Host, out string host, out IPAddress? literal)
-                || literal is not null)
+                || !TryNormalizeHost(approval.Host, out string host, out _))
             {
                 continue;
             }
@@ -71,10 +68,40 @@ internal sealed class ProviderDestinationPolicy
 
             if (addresses.Count > 0)
             {
-                _privateDestinations.TryAdd((host, approval.Port), addresses);
+                if (_privateDestinations.TryGetValue((host, approval.Port), out HashSet<IPAddress>? allowed))
+                {
+                    allowed.UnionWith(addresses);
+                }
+                else
+                {
+                    _privateDestinations.Add((host, approval.Port), addresses);
+                }
             }
         }
     }
+
+    /// <summary>Checks policy settings independently of which deployment is active.</summary>
+    internal static bool AreSettingsValid(FoldersProviderDestinationOptions options)
+        => ArePortsValid(options.AllowedPorts)
+            && options.PrivateDestinations is { } approvals
+            && approvals.All(IsApprovalStructurallyValid);
+
+    private static bool ArePortsValid(int[]? ports)
+        => ports is { Length: > 0 } && ports.All(static port => port is > 0 and <= 65535);
+
+    private static bool IsApprovalStructurallyValid(ProviderPrivateDestinationException? approval)
+        => approval is not null
+            && !string.IsNullOrWhiteSpace(approval.DeploymentName)
+            && approval.Port is > 0 and <= 65535
+            && !string.IsNullOrWhiteSpace(approval.EgressRuleReference)
+            && !string.IsNullOrWhiteSpace(approval.SecurityReviewReference)
+            && !string.IsNullOrWhiteSpace(approval.ArchitectureReviewReference)
+            && !string.IsNullOrWhiteSpace(approval.SponsorApprovalReference)
+            && TryNormalizeHost(approval.Host, out _, out IPAddress? literal)
+            && literal is null
+            && approval.Addresses is { Length: > 0 } addresses
+            && addresses.All(static address => IPAddress.TryParse(address, out IPAddress? candidate)
+                && TryNormalizeAddress(candidate, out _));
 
     /// <summary>Rejects prohibited authorities in the exact profile the owner selected.</summary>
     internal bool IsProfileAllowed(
@@ -195,6 +222,7 @@ internal sealed class ProviderDestinationPolicy
     /// <summary>Creates the guarded direct HTTP transport. TLS still uses the original DNS authority.</summary>
     internal HttpMessageHandler CreateHandler(Uri? expectedOrigin = null)
     {
+        ProviderDestinationMeterFactory meterFactory = new();
         SocketsHttpHandler sockets = new()
         {
             UseProxy = false,
@@ -205,7 +233,7 @@ internal sealed class ProviderDestinationPolicy
             PooledConnectionLifetime = TimeSpan.Zero,
             // Neither the built-in HTTP span nor exported HTTP metrics may carry a private locator.
             ActivityHeadersPropagator = null,
-            MeterFactory = ProviderDestinationMeterFactory.Instance,
+            MeterFactory = meterFactory,
             ConnectCallback = ConnectPinnedAsync,
         };
         SslClientAuthenticationOptions tls = _testTlsOptions ?? sockets.SslOptions;
@@ -216,14 +244,15 @@ internal sealed class ProviderDestinationPolicy
         tls.CertificateChainPolicy = chain;
         sockets.SslOptions = tls;
 
-        return new ProviderDestinationHttpHandler(this, expectedOrigin) { InnerHandler = sockets };
+        return new ProviderDestinationHttpHandler(this, expectedOrigin, meterFactory) { InnerHandler = sockets };
     }
 
     private async ValueTask<Stream> ConnectPinnedAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
     {
         if (!TryCanonicalize(context.InitialRequestMessage.RequestUri, out Uri uri)
             || !TryNormalizeHost(context.DnsEndPoint.Host, out string host, out IPAddress? literal)
-            || !string.Equals(uri.IdnHost, host, StringComparison.Ordinal)
+            || !TryNormalizeHost(uri.IdnHost, out string uriHost, out _)
+            || !string.Equals(uriHost, host, StringComparison.Ordinal)
             || context.DnsEndPoint.Port != uri.Port)
         {
             throw new ProviderDestinationProhibitedException();
@@ -288,7 +317,7 @@ internal sealed class ProviderDestinationPolicy
                 || (_privateDestinations.TryGetValue((host, port), out HashSet<IPAddress>? allowed)
                     && allowed.Contains(address)));
 
-    private static bool TryNormalizeHost(string input, out string host, out IPAddress? literal)
+    private static bool TryNormalizeHost(string? input, out string host, out IPAddress? literal)
     {
         host = string.Empty;
         literal = null;

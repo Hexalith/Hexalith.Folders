@@ -36,6 +36,7 @@ public static class FoldersServerServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddFoldersProviderDestinationPolicy();
         services.AddEventStore(typeof(FoldersModule).Assembly);
         // These full CLR names are the persisted EventStore 6.6 storage identifiers.
         services.AddKnownEventPayload<FolderCreated>();

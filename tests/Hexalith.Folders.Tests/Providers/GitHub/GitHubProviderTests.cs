@@ -35,6 +35,7 @@ public sealed partial class GitHubProviderTests
         profile.Evidence["authorization_freshness"].ShouldBe("fresh");
         profile.Evidence["safe_target_fingerprint"].ShouldNotBeNullOrWhiteSpace();
         profile.KnownFailureMappings["timeout_mutation"].ShouldBe("unknown_provider_outcome");
+        profile.KnownFailureMappings["endpoint_destination_prohibited"].ShouldBe("provider_validation_failed");
         profile.Operations.Select(o => o.OperationId).ShouldContain(ProviderOperationCatalog.RepositoryCreation);
         profile.Operations.Select(o => o.OperationId).ShouldContain(ProviderOperationCatalog.BranchRefInspection);
         profile.Operations.Single(o => o.OperationId == ProviderOperationCatalog.FileMutationSupport).Support.ShouldBe(ProviderOperationSupport.Partial);

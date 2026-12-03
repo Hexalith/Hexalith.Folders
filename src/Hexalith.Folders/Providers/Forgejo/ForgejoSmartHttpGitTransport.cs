@@ -313,7 +313,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
 
         using ForgejoPinnedGitSession session = new(
             httpClient, RemoteUrl(request.Target), authorizationHeader, request.Target, state,
-            state.CancellationToken, EffectiveNativeOperationDeadline());
+            state.CancellationToken, EffectiveNativeOperationDeadline(), authorizedBaseUri);
         FetchExpectedHead(repository, request.Target, state, session.NativeUrl);
         if (state.FailureCondition != ForgejoApiFailureCondition.None)
         {
@@ -399,7 +399,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
 
             using ForgejoPinnedGitSession session = new(
                 httpClient, RemoteUrl(request.Target), authorizationHeader, request.Target, state,
-                cancellationToken, EffectiveNativeOperationDeadline(), MarkReceivePackDispatch);
+                cancellationToken, EffectiveNativeOperationDeadline(), authorizedBaseUri, MarkReceivePackDispatch);
             FetchExpectedHead(repository, request.Target, state, session.NativeUrl);
             if (state.FailureCondition != ForgejoApiFailureCondition.None)
             {
@@ -491,9 +491,17 @@ internal sealed class ForgejoSmartHttpGitTransport(
             if (state.FailureCondition != ForgejoApiFailureCondition.None)
             {
                 return ForgejoCommitResult.Failure(
-                    ForgejoApiFailureCondition.AmbiguousMutationResponse,
+                    dispatchState.MutationDispatched ? ForgejoApiFailureCondition.AmbiguousMutationResponse : state.FailureCondition,
+                    retryAfter: dispatchState.MutationDispatched ? null : state.RetryAfter,
                     observedCommitSha: commit.Id.Sha,
-                    mutationDispatched: true);
+                    mutationDispatched: dispatchState.MutationDispatched);
+            }
+
+            if (!dispatchState.MutationDispatched)
+            {
+                return ForgejoCommitResult.Failure(
+                    negotiationStale ? ForgejoApiFailureCondition.RefHeadConflict : ForgejoApiFailureCondition.RemoteRejected,
+                    observedCommitSha: commit.Id.Sha);
             }
 
             if (policyRejected)
@@ -571,21 +579,47 @@ internal sealed class ForgejoSmartHttpGitTransport(
             return ForgejoCommitResult.Failure(
                 dispatchState.MutationDispatched
                     ? ForgejoApiFailureCondition.AmbiguousMutationResponse
-                    : ForgejoApiFailureCondition.ServerUnavailable,
+                    : state.FailureCondition != ForgejoApiFailureCondition.None
+                        ? state.FailureCondition
+                        : ForgejoApiFailureCondition.ServerUnavailable,
+                retryAfter: dispatchState.MutationDispatched ? null : state.RetryAfter,
                 observedCommitSha: createdCommitSha,
                 mutationDispatched: dispatchState.MutationDispatched);
         }
 
         void MarkReceivePackDispatch()
         {
-            if (!negotiationApproved || !state.Check(0) || !dispatchState.TryClaimMutationDispatch())
+            if (!TryClaimReceivePackDispatch(negotiationApproved, negotiationStale, negotiationRejected, state, dispatchState))
             {
-                throw new OperationCanceledException();
+                // The native state already records why no body was sent. An IOException also
+                // stops HTTP serialization without impersonating a request deadline.
+                throw new IOException("Receive-pack dispatch was refused.");
             }
 
             beforeReceivePackDispatch?.Invoke();
             testHooks?.ReceivePackDispatched?.Invoke();
         }
+    }
+
+    /// <summary>Claims a push at serialization time without replacing a typed pre-dispatch failure.</summary>
+    internal static bool TryClaimReceivePackDispatch(
+        bool negotiationApproved,
+        bool negotiationStale,
+        bool negotiationRejected,
+        ForgejoNativeOperationState state,
+        ForgejoCommitDispatchState dispatchState)
+    {
+        if (!negotiationApproved || state.CancellationToken.IsCancellationRequested)
+        {
+            return state.Fail(negotiationStale
+                ? ForgejoApiFailureCondition.RefHeadConflict
+                : negotiationRejected
+                    ? ForgejoApiFailureCondition.RemoteRejected
+                    : ForgejoApiFailureCondition.CancellationBeforeDispatch);
+        }
+
+        return state.Check(0) && (dispatchState.TryClaimMutationDispatch()
+            || state.Fail(ForgejoApiFailureCondition.CancellationBeforeDispatch));
     }
 
     private ForgejoNativeOperationState CreateOperationState(string path, CancellationToken cancellationToken)
@@ -638,6 +672,7 @@ internal sealed class ForgejoSmartHttpGitTransport(
             builder.Path = $"{builder.Path.TrimEnd('/')}/info/refs";
 
             using HttpRequestMessage request = new(HttpMethod.Get, builder.Uri);
+            request.Options.Set(ProviderDestinationHttpHandler.RequestOrigin, authorizedBaseUri);
             request.Headers.Authorization = new AuthenticationHeaderValue(authorizationHeader.Scheme, authorizationHeader.Parameter);
             request.Headers.TryAddWithoutValidation("Git-Protocol", "version=0");
             using HttpResponseMessage response = await httpClient.SendAsync(

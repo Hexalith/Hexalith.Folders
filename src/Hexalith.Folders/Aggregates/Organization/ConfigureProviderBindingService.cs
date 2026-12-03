@@ -38,6 +38,7 @@ public sealed class ConfigureProviderBindingService(
         ProviderDestinationPolicy destinationPolicy)
         : this(authorizationService, repository, timeProvider, bindingOptions)
     {
+        ArgumentNullException.ThrowIfNull(destinationPolicy);
         _destinationPolicy = destinationPolicy;
     }
 
@@ -154,9 +155,10 @@ public sealed class ConfigureProviderBindingService(
             {
                 return OrganizationProviderBindingResult.Rejected(command, OrganizationProviderBindingResultCode.InvalidPolicy);
             }
-            catch (Exception failure) when (failure is SocketException
+            catch (Exception failure) when (failure is SocketException or TimeoutException
                 || failure is OperationCanceledException && !cancellationToken.IsCancellationRequested)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 return OrganizationProviderBindingResult.Rejected(command, OrganizationProviderBindingResultCode.UnavailableProjection);
             }
         }

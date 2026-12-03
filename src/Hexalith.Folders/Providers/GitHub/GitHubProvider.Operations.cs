@@ -275,11 +275,6 @@ public sealed partial class GitHubProvider
             bool knownFailureRecorded = await RecordKnownFailureAsync(operationReference, generation, mapped.Category, mapped.ReasonCode, safeFailureFingerprint, result.RetryAfter).ConfigureAwait(false);
             if (!knownFailureRecorded)
             {
-                if (result.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited)
-                {
-                    return FileMutationFailure(request, ProviderFailureCategory.ProviderUnavailable, "github_outcome_recording_failed", operationReference: operationReference);
-                }
-
                 await RecordUnknownAsync(operationReference, generation, "github_outcome_recording_failed").ConfigureAwait(false);
                 return FileMutationUnknown(request, safeTargetFingerprint, operationReference, "github_outcome_recording_failed");
             }
@@ -497,12 +492,7 @@ public sealed partial class GitHubProvider
             bool knownFailureRecorded = await RecordKnownFailureAsync(operationReference, generation, mapped.Category, mapped.ReasonCode, safeFailureFingerprint, result.RetryAfter, result.CreatedCommitSha).ConfigureAwait(false);
             if (!knownFailureRecorded)
             {
-                if (result.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited)
-                {
-                    return CommitFailure(request, ProviderFailureCategory.ProviderUnavailable, "github_outcome_recording_failed", operationReference: operationReference);
-                }
-
-                await RecordUnknownAsync(operationReference, generation, "github_outcome_recording_failed").ConfigureAwait(false);
+                await RecordUnknownAsync(operationReference, generation, "github_outcome_recording_failed", result.CreatedCommitSha).ConfigureAwait(false);
                 return CommitUnknown(request, safeTargetFingerprint, operationReference, "github_outcome_recording_failed");
             }
 

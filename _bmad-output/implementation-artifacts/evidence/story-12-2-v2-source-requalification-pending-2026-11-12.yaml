@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 1b5e8f19dce5927411083640edc70241c64bb6d3d68262756e21067f122142a5
-artifact_count: 1781
+candidate_set_sha256: 2d3952a31a26ca98d316c5d54fa477e8ae50fd32de24e5c9591e25e96632c48c
+artifact_count: 1784
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 128294
-    sha256: 316f702e363ed963fa8062a4c50355d46696434c4fefe972e511a2083c681899
+    bytes: 128526
+    sha256: a7380d3e1e45b12e6d43cbc749ae5f5df9992167edc3f74dccce9b59ee2f69e8
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -1434,8 +1434,8 @@ artifacts:
     sha256: 03374ec0845cb3097f882eaa390a81d3c0b674b9d991d7c7d37277a839f50259
   - path: "src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs"
     kind: file
-    bytes: 17264
-    sha256: d1847a16648477bdc37556d0d258662a804906b87011e084d600dc89ae6076aa
+    bytes: 17320
+    sha256: fd6b2654245eb5e3378a04311a051d65c52111b661fabafd9b5260b5163a2961
   - path: "src/Hexalith.Folders.Server/FoldersTenantEventHandler.cs"
     kind: file
     bytes: 6965
@@ -2470,8 +2470,8 @@ artifacts:
     sha256: 1704a6e0b1981c6ecaa5896f88f9643b2913d69b53e63a46a5905d89ec44bcca
   - path: "src/Hexalith.Folders/Aggregates/Organization/ConfigureProviderBindingService.cs"
     kind: file
-    bytes: 10659
-    sha256: f3373e95dbd23fb1182516f4ebcec25c270ed793ebecc67ce433398adbee7cd2
+    bytes: 10807
+    sha256: 62e2959e5e1439b1d9403911bd3badc1adb2b71889767fe78add3767a8603abe
   - path: "src/Hexalith.Folders/Aggregates/Organization/ConfigureProviderBindingServiceRequest.cs"
     kind: file
     bytes: 2039
@@ -2894,8 +2894,8 @@ artifacts:
     sha256: be7afaa3792be02bff2350bd3743333e1ccf32b0a62fe27a618f1fbd145351e1
   - path: "src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs"
     kind: file
-    bytes: 26107
-    sha256: 8292f1f1d1f5b593f7cb454a3e46349317fc84d1d45f64b779c2aab7da0ada35
+    bytes: 27278
+    sha256: 59a4b93ee8981d378e4f93ce054e8a6c4f4d95b08c32bd6b88fa4614e3fc11c7
   - path: "src/Hexalith.Folders/Hashing/LengthPrefixedHash.cs"
     kind: file
     bytes: 1180
@@ -3550,8 +3550,8 @@ artifacts:
     sha256: 754f1c5d663e46b821a6fd895c5a89fb594b71e525573e8af6a7a686426f56ee
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoAuthorizedBaseUrl.cs"
     kind: file
-    bytes: 1981
-    sha256: e917226e8b263b3092bc7fa5512e0a95ee43d3507d7985fd94eff4f023074e24
+    bytes: 1960
+    sha256: efca6e31a553093835c289f1d7197ea4c2816064e009d03882779348f8d879b4
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoCanonicalEvidenceWriter.cs"
     kind: file
     bytes: 684
@@ -3586,8 +3586,8 @@ artifacts:
     sha256: cdf880acdf885ee3d431ce73fe43943d192d1186afaffedca68310058c84e7ec
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoFailureMapper.cs"
     kind: file
-    bytes: 30205
-    sha256: d92a3be3ad16497a81cf62ced8dd4195999bb8ae5f3363315a3fc0dccc23a6fd
+    bytes: 30338
+    sha256: 1494d53f80c8d6489bbef8a8b5ad0a08226564c9332053b2ec36bce47149afd0
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoFileMutationRequest.cs"
     kind: file
     bytes: 467
@@ -3602,12 +3602,16 @@ artifacts:
     sha256: 4b7967202c30ac7d3f0cdfe2cd9681545769b7f670252189c82af05137925d67
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClient.cs"
     kind: file
-    bytes: 43606
-    sha256: 0e0a92839c693ec0372ed44d158edbc3019202aed1f10f09c239032a35d38237
+    bytes: 43688
+    sha256: 0cdfa764863314f0d7724fba1952f2ac705b1d98d17fd5d92cd8e6d68682281f
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClientFactory.cs"
     kind: file
     bytes: 2020
     sha256: 53f009793622bd42eb497c267ad9262be8c463405cf9b221f86c315aa19126b6
+  - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpClientOptionsPostConfigure.cs"
+    kind: file
+    bytes: 1094
+    sha256: c377c76178008d7b0256fd3941d88419cb872163536a0d86177d9ddad2e0deba
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoNativeOperationGate.cs"
     kind: file
     bytes: 4257
@@ -3638,24 +3642,24 @@ artifacts:
     sha256: cafb4526ab51b7cb6a743252c8495904e41daac1d9c79c44ba5cc5308f959830
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoPinnedGitSession.cs"
     kind: file
-    bytes: 3564
-    sha256: 03b38ea740478c938a1d420bcc4c8ac0367660915d403b09cd4579cd752ee0b9
+    bytes: 3776
+    sha256: ca9266d20eca8d7845382f0c7e91612ec94cc68b83af08280c229fe7000a29b8
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoPinnedGitStream.cs"
     kind: file
-    bytes: 8171
-    sha256: 1a15c2946e7990c2be9c824e59b899d47781e52755a02825bb6b3b0126f32edb
+    bytes: 10454
+    sha256: b7c8088f3e3c2158e6ba8a381fb0a77a009e5e4d39fb5c9191e835f09e5ed0da
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoPinnedGitSubtransport.cs"
     kind: file
     bytes: 597
     sha256: ab6e1def13bbf09b7d430625b271017413da154122bc714666d1e3e5e78dcc10
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.Operations.cs"
     kind: file
-    bytes: 109797
-    sha256: 11ef300c4fa3fc54bbb4e97904dc859c9b221d0e8fc5778092c8d06d9cec1bdc
+    bytes: 110029
+    sha256: 696319f2519de2812b6e1adfd4a333f663aaa4a2ca55fa0b83f9f78172c78843
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs"
     kind: file
-    bytes: 63469
-    sha256: 9d1d90d864a33f6416af2bd5b6eb6f3dec996b3c533fe4d69f8d52ca03f34290
+    bytes: 64453
+    sha256: 48879ed97979a027bc14c2d16675fa2674c5ba3b5245ced9835c8726fc39019a
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoProviderConstants.cs"
     kind: file
     bytes: 499
@@ -3687,7 +3691,7 @@ artifacts:
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoReceivePackContent.cs"
     kind: file
     bytes: 1145
-    sha256: f38a2d2d3a60cacfe6d1e24290150300c88a28480c6de54b2376e46479efd336
+    sha256: 8e59c56eac0c1d7bdf9bba034ba4313ad07629e46322a1b67a20ca0e2cbc6947
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoRefObservation.cs"
     kind: file
     bytes: 159
@@ -3718,8 +3722,8 @@ artifacts:
     sha256: 43020d53e9c2ba71217964126fe8ef6fe30287cca702769ca8e71e0bb4dc2cec
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoSmartHttpGitTransport.cs"
     kind: file
-    bytes: 46607
-    sha256: 89747a4cb8032c0c69431daa6f6c81c072765be94587719c649cab8ec6be46dd
+    bytes: 48607
+    sha256: 508dbb4c4fb73ed155ea692abfe8085fdc413ddb36a2cd1410a49489a47ff558
   - path: "src/Hexalith.Folders/Providers/Forgejo/ForgejoSmartHttpGitTransportTestHooks.cs"
     kind: file
     bytes: 2988
@@ -3802,8 +3806,8 @@ artifacts:
     sha256: 37530f01cccec3098aa232422e6730d99f4ba9e6eeb33366eb105636feb35fb5
   - path: "src/Hexalith.Folders/Providers/GitHub/GitHubFailureMapper.cs"
     kind: file
-    bytes: 18923
-    sha256: e35063a314c85a20d4b8976e2905780b6038936d6f9e6f6e0669b069d194535a
+    bytes: 19056
+    sha256: cb23f123b2c02db3052c68aca5297ec96cdc4aabde0208c0796aff51b3845f59
   - path: "src/Hexalith.Folders/Providers/GitHub/GitHubFileMutationRequest.cs"
     kind: file
     bytes: 397
@@ -3830,8 +3834,8 @@ artifacts:
     sha256: 05ef5be29a9bb87737e36a5c3089c8b74059ee0ff6a4d2fb51083f959a81dce8
   - path: "src/Hexalith.Folders/Providers/GitHub/GitHubProvider.Operations.cs"
     kind: file
-    bytes: 99643
-    sha256: 2f9e280027195ce2a93a44d90db47f4b788ac489129444e96291daac011a197d
+    bytes: 99038
+    sha256: 3158bfc748b949b02a708781917a6da3e631dda2f6c60959dd6fd5d7e3d00f73
   - path: "src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs"
     kind: file
     bytes: 45853
@@ -3886,8 +3890,8 @@ artifacts:
     sha256: 791990e5d9cfc5b63d6b543181866fc22d38c30ff8f73857b64ea8393122eff2
   - path: "src/Hexalith.Folders/Providers/GitHub/GitHubResponseBufferingHandler.cs"
     kind: file
-    bytes: 791
-    sha256: 95593933a69e50d98e62663c55831af77fdbcda9e74000a1d0e2ec767e5b0678
+    bytes: 1263
+    sha256: 427fef7548a3ea7c11ca31698b0fa75ff5d4a559beea85b0f2e6acbe0634ef5b
   - path: "src/Hexalith.Folders/Providers/GitHub/GitHubResponseLimitExceededException.cs"
     kind: file
     bytes: 118
@@ -3926,8 +3930,8 @@ artifacts:
     sha256: 74c1bafaa3694316f950862b58c3edc7e0210791306695135608c01854a9d5a4
   - path: "src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClientFactory.cs"
     kind: file
-    bytes: 2996
-    sha256: 318f8059b035c7ae4badd697d432ff538988796bf2c17fe049a4b79a5e62d581
+    bytes: 3292
+    sha256: d773bd7ce94c62f32c9c429e58b12dcb5338141f37e29be7d2715935a29e41f5
   - path: "src/Hexalith.Folders/Providers/GitHub/PooledGitHubHttpMessageHandler.cs"
     kind: file
     bytes: 682
@@ -3950,20 +3954,24 @@ artifacts:
     sha256: b5867d5a2071673fc48767d20563c90fcee2c5fe452ed4db3e7f6ac8114b57b2
   - path: "src/Hexalith.Folders/Providers/Shared/ProviderDestinationHttpHandler.cs"
     kind: file
-    bytes: 3861
-    sha256: ecd3630dc37b17a6183fd52ac0e86ee6c6cac79dc006f5e0321f09d5e91ff8f9
+    bytes: 5306
+    sha256: 54ba1674b41513d7591ec262bf14761a56189c5448ff37e583c47806b531fee5
   - path: "src/Hexalith.Folders/Providers/Shared/ProviderDestinationMeterFactory.cs"
     kind: file
-    bytes: 688
-    sha256: 22fe2a394f985f119d405591190a251b6704ae5ba58add92d1013e20f745188d
+    bytes: 503
+    sha256: 2c4010f6f1576e1f4036887a2731766ce804bd886f722d420159de3629c6e54d
+  - path: "src/Hexalith.Folders/Providers/Shared/ProviderDestinationOptionsValidator.cs"
+    kind: file
+    bytes: 778
+    sha256: 21f2d9f9f266456c2218f3ebfab8fe529e1ce3d78b6f49ccdbdbcf3105c0df63
   - path: "src/Hexalith.Folders/Providers/Shared/ProviderDestinationPolicy.cs"
     kind: file
-    bytes: 15411
-    sha256: c99469754d8d3a14f4ed7ec724c3dfdd9b8d7d472e6730c8024a5ba577f3be83
+    bytes: 16919
+    sha256: 081fc471d20c12ca18e50fbd56b60c1114a32ed820d5112b3455df253e9d2d9b
   - path: "src/Hexalith.Folders/Providers/Shared/ProviderDestinationProhibitedException.cs"
     kind: file
-    bytes: 789
-    sha256: d0c4c2130112008f67f1062289d77478d7aeaa222011f55615de96ba4305b210
+    bytes: 939
+    sha256: 93a08ff8b5f86c9bf182e8758cb31e75027801d16c8f6e8b3acf6ed0ab921a9c
   - path: "src/Hexalith.Folders/Providers/Shared/ProviderEvidenceHash.cs"
     kind: file
     bytes: 1900
@@ -4822,8 +4830,8 @@ artifacts:
     sha256: 672ede51332f592967c4e7e66ce3aac447d60e82211a049d00a24bd8ecc0c5df
   - path: "src/Hexalith.Folders/Queries/ProviderReadiness/ProviderReadinessValidationService.cs"
     kind: file
-    bytes: 44618
-    sha256: 008f740eb9e7930e2fb08d9d4524bd4632acfc704e1027552ab51a2065450292
+    bytes: 44680
+    sha256: 66cc943b71c6bce3633819ac9e0fee020dbe8cf169e85d77ce80ec534c44ee44
   - path: "src/Hexalith.Folders/Queries/ProviderReadiness/ProviderSupportEvidenceItem.cs"
     kind: file
     bytes: 187
@@ -5922,8 +5930,8 @@ artifacts:
     sha256: 9ec01367d8bf04224bce7e788c9a056cbbbf9d70ed762f43e9db058b5cf3c38f
   - path: "tests/Hexalith.Folders.Server.Tests/ServerEndpointRegistrationTests.cs"
     kind: file
-    bytes: 13247
-    sha256: 2ab800fa9ffff0e21d0500c8a3430bc77ff0b18bfe63f2f2d0dbdf424049c593
+    bytes: 14826
+    sha256: 03b83538ac74ff8c2dd6364e190e1b8abfc4a199c4ed60fc11e54108734aec1c
   - path: "tests/Hexalith.Folders.Server.Tests/ServerSmokeTests.cs"
     kind: file
     bytes: 1100
@@ -6062,8 +6070,8 @@ artifacts:
     sha256: 19a049d49047947581ae8ff6200142dfe65b46877a8445228e0510dba7ed648e
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FinalAclReauthorizationTests.cs"
     kind: file
-    bytes: 19203
-    sha256: 41ee328923fd23a3e21a4c1b2de650dba8d70feb933bd99b78e4f6f54b330d86
+    bytes: 22267
+    sha256: 679d7be184b21e741941a87d7af76da5fb985603afbfb81968319ca4e23219e1
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FinalAclRevokingPermissions.cs"
     kind: file
     bytes: 822
@@ -6606,8 +6614,8 @@ artifacts:
     sha256: 10d0fed7406dce9b99fa823c63a2f1c277ad46416db324ce5b640150713f743e
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoHttpApiClientTests.cs"
     kind: file
-    bytes: 65550
-    sha256: e3096235332cbadfb98d8e82176e8bd032e7a000fb1d0308c67b0c09d32e4526
+    bytes: 66500
+    sha256: 5b349d78191c33fa502cbec2c755207121a0a14c297da5cd7b2211ac3044f4df
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoLiveEvidenceTests.cs"
     kind: file
     bytes: 22214
@@ -6626,8 +6634,8 @@ artifacts:
     sha256: 55a384dc775db8f6c80d1972547f48fcab4a8f4d6c12784774dd722331de1d8f
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderTests.cs"
     kind: file
-    bytes: 144932
-    sha256: 5fb6d190018049322674f210da1720aa2e06fca9863696068e26bc1a823e4f18
+    bytes: 145224
+    sha256: bfdeaf5987729e67ab6c689514453a5db789ca536c9248ffe66fad6725f24833
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoRegisteredDestinationFixture.cs"
     kind: file
     bytes: 2447
@@ -6638,8 +6646,8 @@ artifacts:
     sha256: eb70fc8af8463fa87beb4ddce9590e04a6cd965302ee33fac7434ebd0d8b651b
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoSmartHttpGitTransportTests.cs"
     kind: file
-    bytes: 71524
-    sha256: 3566de23e282f328e446c997e5c8261efc414227a792e1014c5752af9ecf7ade
+    bytes: 80822
+    sha256: a514d6fa76da3e948676e93eb5b1180b59e8e13b84bee06c093d7fb63c32104a
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoStaticHttpMessageHandler.cs"
     kind: file
     bytes: 560
@@ -6682,16 +6690,16 @@ artifacts:
     sha256: 53831d56e5616effbd330f7707299ac087b5cff0f47607a4a6436d603e5f1bc8
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.Operations.cs"
     kind: file
-    bytes: 118084
-    sha256: 7ea4a946fc96082a75ad310e41a0665fac4ca1af1875a973ff3869d785a464ad
+    bytes: 120868
+    sha256: 36c54fac0774c0f5180a456a51edeec00699f534233f323086ff30136c0634df
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.Preparation.cs"
     kind: file
     bytes: 3993
     sha256: e89c0c9aee47625e0ef824df1f542a57700adcd4502ac1d3c920870df4a345a3
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.cs"
     kind: file
-    bytes: 154413
-    sha256: 2543a651723f83de703581fd2d525f4b61c2b9558edf96291a9ad84f71d32381
+    bytes: 154525
+    sha256: 06337dd9958559924cd85c3f5b080c12566ebe735e9313ed9b4aca924fb4f0fd
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubRegisteredDestinationFixture.cs"
     kind: file
     bytes: 2713
@@ -6718,8 +6726,8 @@ artifacts:
     sha256: 911d02c0010e45b3bf579ce9c40b83c283b1a5245681ba8724812944720908b8
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/RecordingGitHubApiClient.cs"
     kind: file
-    bytes: 10506
-    sha256: b6bfde84a6143a46651f183600ab49475faa52057abdc29b9e69b82fce334607
+    bytes: 10575
+    sha256: 6a2d4c29a3a885403024ab162d2be681e9d2cfe49d7be7c44ec911d3ff816972
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/RecordingGitHubApiClientFactory.cs"
     kind: file
     bytes: 836
@@ -6734,8 +6742,8 @@ artifacts:
     sha256: 35bbf69bccb999fb2ddffe51c5c73dfe09f37ecd7ce146dc7932f639eddf77f0
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/RecordingProviderOperationOutcomeStore.cs"
     kind: file
-    bytes: 4003
-    sha256: 7bc4186fe1447559c889a943db96855d5aaa1604ff07b480025b2b701f1db00f
+    bytes: 4408
+    sha256: ac24f4b824fdb9aac78d0d6e795e4795c33f498171c795b2481f676f2996d092
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/RecordingProviderOperationSourceResolver.cs"
     kind: file
     bytes: 9197
@@ -6770,8 +6778,8 @@ artifacts:
     sha256: 19981a9c29399a20602fcb6944735e529cc3bde0140a87576241616716cb7bb4
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderDestinationPolicyTests.cs"
     kind: file
-    bytes: 8997
-    sha256: b2efed355a272fdb0fca1441246a0d8294af3d5eb72367abe7eab168659a41d7
+    bytes: 20540
+    sha256: 3b5104a4b3aef5e55e2f365a0c4e78a08f0b63df006c3b6d207b695d7fdbe8d0
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressAmbientHandler.cs"
     kind: file
     bytes: 449
@@ -6782,8 +6790,12 @@ artifacts:
     sha256: f07278ad99679e637d8079b018a3cd290d0e6fd44d668b0c0382fa449681f331
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressRegistrationTests.cs"
     kind: file
-    bytes: 11399
-    sha256: af0b3b9c4ad22be48eefa9b6186464ce539ecfe6992db63df218065f460fd1d4
+    bytes: 18061
+    sha256: 789c1e5f104568d36a821094a937df1e206d1f3c032d55006871aadb1d51f9dd
+  - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestHandler.cs"
+    kind: file
+    bytes: 350
+    sha256: 15f861b64dd8071a027011b0dce7595bd402df069e535711afe6681b4f05afad
   - path: "tests/Hexalith.Folders.Tests/Queries/Audit/AuditQueryHandlerTests.cs"
     kind: file
     bytes: 15239

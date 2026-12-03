@@ -7,6 +7,7 @@ using Hexalith.EventStore.Contracts.Projections;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Providers.Shared;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.EventStore.DomainService;
 
@@ -35,6 +36,36 @@ public sealed class ServerEndpointRegistrationTests
             .Single(static descriptor => descriptor.ServiceType == typeof(ILayeredFolderAuthorizationResultAccessor));
         descriptor.ImplementationType.ShouldBe(typeof(ScopedLayeredFolderAuthorizationResultAccessor));
         descriptor.Lifetime.ShouldBe(ServiceLifetime.Scoped);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DomainServicesAndServerResolveTheSharedDestinationPolicy(bool wholeServer)
+    {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddFoldersServerTestDefaults();
+        builder.Configuration["Folders:Providers:Destination:AllowedPorts:0"] = "8443";
+        if (wholeServer)
+        {
+            builder.Services.AddFoldersServer();
+        }
+        else
+        {
+            builder.Services.AddFoldersEffectivePermissions();
+            builder.Services.AddFoldersDomainServices();
+        }
+
+        builder.Services.Count(static descriptor => descriptor.ServiceType == typeof(ProviderDestinationPolicy)).ShouldBe(1);
+        builder.Services.Count(static descriptor =>
+            descriptor.ImplementationType == typeof(ProviderDestinationOptionsValidator)).ShouldBe(1);
+        using WebApplication app = builder.Build();
+        using IServiceScope scope = app.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ConfigureProviderBindingService>().ShouldNotBeNull();
+        ProviderDestinationPolicy policy = scope.ServiceProvider.GetRequiredService<ProviderDestinationPolicy>();
+        policy.ShouldBeSameAs(app.Services.GetRequiredService<ProviderDestinationPolicy>());
+        policy.TryCanonicalize(new Uri("https://forgejo.example.test:8443/"), out _).ShouldBeTrue();
+        policy.TryCanonicalize(new Uri("https://forgejo.example.test/"), out _).ShouldBeFalse();
     }
 
     [Fact]

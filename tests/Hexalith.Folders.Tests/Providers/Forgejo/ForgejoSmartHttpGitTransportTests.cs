@@ -6,6 +6,7 @@ using System.Security.Principal;
 using System.Text;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
+using Hexalith.Folders.Providers.Shared;
 using LibGit2Sharp;
 using Shouldly;
 using Xunit;
@@ -1117,6 +1118,200 @@ public sealed class ForgejoSmartHttpGitTransportTests
         dispatchedFirst.TryClaimMutationDispatch().ShouldBeTrue();
         dispatchedFirst.TryRecordCallerInterruption().ShouldBeFalse();
         dispatchedFirst.MutationDispatched.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("stale", (int)ForgejoApiFailureCondition.RefHeadConflict)]
+    [InlineData("rejected", (int)ForgejoApiFailureCondition.RemoteRejected)]
+    [InlineData("cancelled", (int)ForgejoApiFailureCondition.CancellationBeforeDispatch)]
+    [InlineData("interrupted", (int)ForgejoApiFailureCondition.CancellationBeforeDispatch)]
+    [InlineData("already-denied", (int)ForgejoApiFailureCondition.EndpointDestinationProhibited)]
+    [InlineData("allowed", (int)ForgejoApiFailureCondition.None)]
+    public void ReceivePackClaimPreservesTypedPreDispatchConditions(string refusal, int expected)
+    {
+        using CancellationTokenSource cancellation = new();
+        string path = Path.Combine(Path.GetTempPath(), $"hxf-forgejo-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        try
+        {
+            ForgejoNativeOperationState state = new(path, cancellation.Token, TimeSpan.FromMinutes(1), 32, long.MaxValue);
+            ForgejoCommitDispatchState dispatch = new();
+            if (refusal == "cancelled")
+            {
+                cancellation.Cancel();
+            }
+            else if (refusal == "interrupted")
+            {
+                dispatch.TryRecordCallerInterruption().ShouldBeTrue();
+            }
+            else if (refusal == "already-denied")
+            {
+                _ = state.Fail(ForgejoApiFailureCondition.EndpointDestinationProhibited);
+            }
+
+            bool claimed = ForgejoSmartHttpGitTransport.TryClaimReceivePackDispatch(
+                refusal is not ("stale" or "rejected"), refusal == "stale", refusal == "rejected", state, dispatch);
+            claimed.ShouldBe(refusal == "allowed");
+            dispatch.MutationDispatched.ShouldBe(claimed);
+            state.FailureCondition.ShouldBe((ForgejoApiFailureCondition)expected);
+        }
+        finally
+        {
+            Directory.Delete(path, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ReceivePackContentClaimsOnlyWhenSerializedAndNeverReplaysTheBody()
+    {
+        byte[] payload = [1, 2, 3];
+        using MemoryStream data = new(payload);
+        int claims = 0;
+        using ForgejoReceivePackContent content = new(data, () => claims++);
+        using MemoryStream first = new();
+        using MemoryStream replay = new();
+        content.Headers.ContentLength.ShouldBe(payload.Length);
+        claims.ShouldBe(0);
+
+        await content.CopyToAsync(first, TestContext.Current.CancellationToken);
+        first.ToArray().ShouldBe(payload);
+        claims.ShouldBe(1);
+        _ = await Should.ThrowAsync<HttpRequestException>(() =>
+            content.CopyToAsync(replay, TestContext.Current.CancellationToken));
+        claims.ShouldBe(1);
+        replay.Length.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ReceivePackContentNeverClaimsOrRetriesAfterCancelledSerialization()
+    {
+        using MemoryStream data = new([1, 2, 3]);
+        int claims = 0;
+        using ForgejoReceivePackContent content = new(data, () => claims++);
+        _ = await Should.ThrowAsync<OperationCanceledException>(() =>
+            content.CopyToAsync(Stream.Null, new CancellationToken(canceled: true)));
+        _ = await Should.ThrowAsync<HttpRequestException>(() =>
+            content.CopyToAsync(Stream.Null, TestContext.Current.CancellationToken));
+        claims.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NativePackFailedOpenPreservesTheConditionAndNeverSendsAgain(bool destinationDenied)
+    {
+        Uri authorized = new("https://forgejo.invalid/base/");
+        Uri remote = new(authorized, "test/repo.git");
+        int calls = 0;
+        int claims = 0;
+        using MemoryStream responseBody = new([0, 1, 2]);
+        using HttpClient client = new(new DelegateHttpMessageHandler(async (message, token) =>
+        {
+            calls++;
+            message.Options.TryGetValue(ProviderDestinationHttpHandler.RequestOrigin, out Uri? stamped).ShouldBeTrue();
+            stamped.ShouldBe(authorized);
+            if (destinationDenied)
+            {
+                throw new HttpRequestException("wrapped", new ProviderDestinationProhibitedException());
+            }
+
+            await message.Content!.CopyToAsync(Stream.Null, token).ConfigureAwait(false);
+            return new HttpResponseMessage(HttpStatusCode.TemporaryRedirect) { Content = new StreamContent(responseBody) };
+        }));
+        string path = Path.Combine(Path.GetTempPath(), $"hxf-forgejo-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        try
+        {
+            ForgejoPinnedGitSubtransport subtransport = new();
+            CancellationToken token = TestContext.Current.CancellationToken;
+            ForgejoNativeOperationState state = new(path, token, TimeSpan.FromMinutes(1), 8, long.MaxValue);
+            using ForgejoPinnedGitSession session = new(
+                client, remote, new ForgejoAuthorizationHeader("Bearer", "synthetic"), Target(new string('a', 40)), state,
+                token, TimeSpan.FromMinutes(1), authorized, () => claims++);
+            ForgejoPinnedGitStream stream = new(subtransport, session, GitSmartSubtransportAction.ReceivePack);
+            using MemoryStream upload = new([1, 2, 3]);
+            stream.Write(upload, 3).ShouldBe(0);
+
+            stream.Read(Stream.Null, 8, out long first).ShouldBe(-1);
+            stream.Read(Stream.Null, 8, out long next).ShouldBe(-1);
+            first.ShouldBe(0);
+            next.ShouldBe(0);
+            calls.ShouldBe(1);
+            claims.ShouldBe(destinationDenied ? 0 : 1);
+            state.FailureCondition.ShouldBe(destinationDenied
+                ? ForgejoApiFailureCondition.EndpointDestinationProhibited
+                : ForgejoApiFailureCondition.RedirectCrossOrigin);
+            responseBody.CanRead.ShouldBe(destinationDenied);
+        }
+        finally
+        {
+            Directory.Delete(path, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("upload-bound", (int)ForgejoApiFailureCondition.TransferLimitExceeded)]
+    [InlineData("download-bound", (int)ForgejoApiFailureCondition.TransferLimitExceeded)]
+    [InlineData("disk-bound", (int)ForgejoApiFailureCondition.TemporaryDiskLimitExceeded)]
+    [InlineData("negative-read", (int)ForgejoApiFailureCondition.SmartHttpUnsupported)]
+    [InlineData("unknown-action", (int)ForgejoApiFailureCondition.SmartHttpUnsupported)]
+    public void NativePackBoundsBothDirectionsAndRejectsUnsupportedCallbacks(string scenario, int expected)
+    {
+        Uri origin = new("https://forgejo.invalid/");
+        int calls = 0;
+        using HttpClient client = new(new DelegateHttpMessageHandler((_, _) =>
+        {
+            calls++;
+            HttpContent payload = new ForgejoUnknownLengthContent([0, 1, 2, 3, 4]);
+            payload.Headers.ContentType = new MediaTypeHeaderValue("application/x-git-upload-pack-result");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = payload });
+        }));
+        string path = Path.Combine(Path.GetTempPath(), $"hxf-forgejo-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        try
+        {
+            ForgejoPinnedGitSubtransport subtransport = new();
+            CancellationToken token = TestContext.Current.CancellationToken;
+            ForgejoNativeOperationState state = new(path, token, TimeSpan.FromMinutes(1), 4, 4);
+            using ForgejoPinnedGitSession session = new(client, new Uri(origin, "repo.git"), new ForgejoAuthorizationHeader("Bearer", "synthetic"),
+                Target(new string('a', 40)), state, token, TimeSpan.FromMinutes(1), origin);
+            GitSmartSubtransportAction action = scenario == "unknown-action"
+                ? (GitSmartSubtransportAction)int.MaxValue
+                : GitSmartSubtransportAction.UploadPack;
+            ForgejoPinnedGitStream stream = new(subtransport, session, action);
+            if (scenario == "upload-bound")
+            {
+                using MemoryStream source = new(new byte[32]);
+                stream.Write(source, 2).ShouldBe(0);
+                source.Position.ShouldBe(2);
+                stream.Write(source, 3).ShouldBe(-1);
+                source.Position.ShouldBe(2);
+            }
+            else if (scenario is "download-bound" or "disk-bound")
+            {
+                stream.Read(Stream.Null, 2, out long admitted).ShouldBe(0);
+                admitted.ShouldBe(2);
+                if (scenario == "disk-bound")
+                {
+                    File.WriteAllBytes(Path.Combine(path, "synthetic.bin"), new byte[5]);
+                }
+
+                stream.Read(Stream.Null, 8, out long refused).ShouldBe(-1);
+                refused.ShouldBe(0);
+            }
+            else
+            {
+                stream.Read(Stream.Null, scenario == "negative-read" ? -1 : 8, out long refused).ShouldBe(-1);
+                refused.ShouldBe(0);
+            }
+
+            state.FailureCondition.ShouldBe((ForgejoApiFailureCondition)expected);
+            calls.ShouldBe(scenario is "download-bound" or "disk-bound" ? 1 : 0);
+        }
+        finally
+        {
+            Directory.Delete(path, recursive: true);
+        }
     }
 
     [Fact]

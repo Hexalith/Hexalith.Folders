@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
+using Hexalith.Folders.Providers.Shared;
 using Shouldly;
 using Xunit;
 
@@ -151,6 +152,23 @@ public sealed class ForgejoHttpApiClientTests
         handler.Requests[1].Method.ShouldBe(HttpMethod.Get);
         handler.Requests[1].Uri.AbsoluteUri.ShouldBe(
             "https://forgejo.example.test/api/v1/repos/forgejo-owner/forgejo-repository");
+    }
+
+    [Fact]
+    public async Task DestinationDenialDuringConflictReconciliationSuppressesMutationRetry()
+    {
+        RecordingHttpMessageHandler handler = new(
+            new HttpResponseMessage(HttpStatusCode.Conflict),
+            new ProviderDestinationProhibitedException());
+        await using ForgejoHttpApiClient client = CreateClient(handler, synthesizeVersionPreflight: true);
+
+        ForgejoRepositoryCreationResult result = await client.CreateRepositoryAsync(
+            CreationRequest(Target(expectedCanonicalRepositoryId: "42", equivalentExistingAuthorized: true)),
+            TestContext.Current.CancellationToken);
+
+        result.FailureCondition.ShouldBe(ForgejoApiFailureCondition.EndpointDestinationProhibited);
+        result.SuppressMutationRetry.ShouldBeTrue();
+        handler.Requests.Select(static request => request.Method).ShouldBe([HttpMethod.Post, HttpMethod.Get]);
     }
 
     [Theory]

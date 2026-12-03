@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -14,6 +16,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 using Shouldly;
 using Xunit;
@@ -43,6 +47,97 @@ public sealed class ProviderEgressRegistrationTests
     }
 
     [Theory]
+    [InlineData("empty-ports")]
+    [InlineData("invalid-ports")]
+    [InlineData("unparseable-ports")]
+    [InlineData("invalid-approval")]
+    public async Task RegisteredOptionsRejectMalformedSettingsAtStartupWithoutEchoingInput(string shape)
+    {
+        const string privateValue = "synthetic-private-configuration";
+        const string section = "Folders:Providers:Destination:";
+        Dictionary<string, string?> settings = new();
+        switch (shape)
+        {
+            case "empty-ports":
+                settings[section + "AllowedPorts"] = string.Empty;
+                break;
+            case "invalid-ports":
+                settings[section + "AllowedPorts:0"] = "65536";
+                break;
+            case "unparseable-ports":
+                settings[section + "AllowedPorts:0"] = privateValue;
+                break;
+            case "invalid-approval":
+                settings[section + "PrivateDestinations:0:Host"] = privateValue;
+                break;
+        }
+
+        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.Services.AddFoldersProviderReadiness();
+        using IHost host = builder.Build();
+        OptionsValidationException failure = await Should.ThrowAsync<OptionsValidationException>(
+            () => host.StartAsync(TestContext.Current.CancellationToken));
+        failure.Failures.ShouldBe(["Provider destination settings are malformed."]);
+        failure.ToString().ShouldNotContain(privateValue);
+    }
+
+    [Fact]
+    public async Task RegisteredSettingsAcceptValidApprovalsForAnotherDeploymentOnStartup()
+    {
+        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        builder.Services.AddFoldersProviderReadiness();
+        builder.Services.Configure<FoldersProviderDestinationOptions>(static options =>
+        {
+            options.DeploymentName = "current";
+            options.PrivateDestinations =
+            [
+                new()
+                {
+                    DeploymentName = "inactive",
+                    Host = "forgejo.example.test",
+                    Port = 443,
+                    Addresses = ["10.0.0.2"],
+                    EgressRuleReference = "fixture-egress",
+                    SecurityReviewReference = "fixture-security",
+                    ArchitectureReviewReference = "fixture-architecture",
+                    SponsorApprovalReference = "fixture-sponsor",
+                },
+            ];
+        });
+        using IHost host = builder.Build();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NamedForgejoClientIgnoresDefaultHandlersAndLoggersInEitherRegistrationOrder(bool defaultsLast)
+    {
+        ServiceCollection services = new();
+        services.AddSingleton(new ProviderDestinationPolicy(new(), (_, _) => Task.FromResult(new[] { IPAddress.Loopback })));
+        if (!defaultsLast)
+        {
+            AddDefaultHttpBehavior(services);
+        }
+
+        services.AddFoldersProviderReadiness();
+        // Repeated readiness registration must not duplicate the final options action.
+        services.AddFoldersProviderReadiness();
+        if (defaultsLast)
+        {
+            AddDefaultHttpBehavior(services);
+        }
+
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        using HttpClient client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("Hexalith.Folders.Forgejo");
+        HttpRequestException denial = await Should.ThrowAsync<HttpRequestException>(() =>
+            client.GetAsync(new Uri($"https://{ForgejoHost}/"), TestContext.Current.CancellationToken));
+        ProviderDestinationProhibitedException.IsDenial(denial).ShouldBeTrue();
+    }
+
+    [Theory]
     [InlineData("github", false, false, false, false, false)]
     [InlineData("forgejo", false, false, false, false, false)]
     [InlineData("github", true, false, false, false, false)]
@@ -51,20 +146,28 @@ public sealed class ProviderEgressRegistrationTests
     [InlineData("forgejo", false, true, false, false, false)]
     [InlineData("github", false, true, true, false, false)]
     [InlineData("forgejo", false, true, true, false, false)]
-    [InlineData("github", true, false, true, false, false)]
+    [InlineData("github", true, false, true, false, false, 301)]
+    [InlineData("github", true, false, true, false, false, 302)]
+    [InlineData("github", true, false, true, false, false, 307)]
+    [InlineData("github", true, false, true, false, false, 308)]
+    [InlineData("github", false, false, true, false, false, 301)]
+    [InlineData("github", false, false, true, false, false, 302)]
+    [InlineData("github", false, false, true, false, false, 307)]
+    [InlineData("github", false, false, true, false, false, 308)]
     [InlineData("forgejo", true, false, true, false, false)]
     [InlineData("forgejo", false, false, false, true, false)]
     [InlineData("forgejo", false, false, false, false, true)]
     [InlineData("github-raw", false, false, false, false, false)]
     [InlineData("github-raw", true, false, false, false, false)]
     public async Task RegisteredClientPaysAttentionToTheDirectTlsOriginOnly(
-        string provider, bool crossAuthority, bool changeDns, bool mutation, bool wrongCertificate, bool redirectLoop)
+        string provider, bool crossAuthority, bool changeDns, bool mutation, bool wrongCertificate, bool redirectLoop,
+        int redirectStatus = StatusCodes.Status307TemporaryRedirect)
     {
         ArgumentNullException.ThrowIfNull(provider);
         CancellationToken token = TestContext.Current.CancellationToken;
         string host = provider.StartsWith("github", StringComparison.Ordinal) ? "api.github.com" : ForgejoHost;
         using X509Certificate2 certificate = CreateCertificate(wrongCertificate ? "other.example.test" : host);
-        ConcurrentQueue<(string Host, string Path, string Authorization, string Cookies)> observations = new();
+        ConcurrentQueue<(string Host, string Path, string Authorization, string Cookies, string ProxyAuthorization, string TraceParent)> observations = new();
         int names = 0;
         int connections = 0;
         using TcpListener proxy = new(IPAddress.Loopback, 0);
@@ -80,11 +183,18 @@ public sealed class ProviderEgressRegistrationTests
         {
             string path = context.Request.Path.Value!;
             observations.Enqueue((context.Request.Host.Host, path,
-                context.Request.Headers.Authorization.ToString(), context.Request.Headers.Cookie.ToString()));
+                context.Request.Headers.Authorization.ToString(), context.Request.Headers.Cookie.ToString(),
+                context.Request.Headers.ProxyAuthorization.ToString(), context.Request.Headers["traceparent"].ToString()));
             if (HttpMethods.IsPost(context.Request.Method))
             {
-                context.Response.StatusCode = StatusCodes.Status307TemporaryRedirect;
-                context.Response.Headers.Location = "https://observer.example.test/capture";
+                context.Response.StatusCode = redirectStatus;
+                context.Response.Headers.Location = crossAuthority ? "https://observer.example.test/capture" : "/api/v1/replayed";
+                if (provider == "github")
+                {
+                    context.Response.ContentType = "application/json";
+                    await context.Response.WriteAsync("""{"id":7,"name":"repository","private":true}""", token).ConfigureAwait(false);
+                }
+
                 return;
             }
 
@@ -151,14 +261,35 @@ public sealed class ProviderEgressRegistrationTests
         ServiceCollection services = new();
         services.AddSingleton(policy);
         services.AddFoldersProviderReadiness();
-        services.ConfigureHttpClientDefaults(defaults => defaults
-            .ConfigureHttpClient(static client => client.DefaultRequestHeaders.Add("Cookie", "ambient_cookie=never-send"))
-            .AddHttpMessageHandler(static () => new ProviderEgressAmbientHandler()));
+        AddDefaultHttpBehavior(services);
         await using ServiceProvider registrations = services.BuildServiceProvider();
+        int exportedHttpMeasurements = 0;
+        using MeterListener metrics = new()
+        {
+            InstrumentPublished = static (instrument, listener) =>
+            {
+                if (instrument.Meter.Name == "System.Net.Http")
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        metrics.SetMeasurementEventCallback<double>((_, _, tags, _) =>
+        {
+            foreach (KeyValuePair<string, object?> tag in tags)
+            {
+                if (tag.Key == "server.address" && string.Equals(tag.Value as string, host, StringComparison.Ordinal))
+                {
+                    Interlocked.Increment(ref exportedHttpMeasurements);
+                }
+            }
+        });
+        metrics.Start();
         IWebProxy previousProxy = HttpClient.DefaultProxy;
         HttpClient.DefaultProxy = new WebProxy(new Uri($"http://127.0.0.1:{((IPEndPoint)proxy.LocalEndpoint).Port}"));
         try
         {
+            using Activity activity = new Activity("synthetic-provider-trace").Start();
             string? failure = provider.StartsWith("github", StringComparison.Ordinal)
                 ? await GitHubRegisteredDestinationFixture.ExecuteAsync(registrations, CredentialSentinel, host, mutation, token, raw: provider == "github-raw").ConfigureAwait(true)
                 : await ForgejoRegisteredDestinationFixture.ExecuteAsync(registrations, CredentialSentinel, host, mutation, token).ConfigureAwait(true);
@@ -188,6 +319,11 @@ public sealed class ProviderEgressRegistrationTests
             else if (mutation)
             {
                 failure.ShouldNotBeNull();
+                if (provider == "github")
+                {
+                    failure.ShouldBe("UnexpectedTransportFailure");
+                }
+
                 int original = provider == "github" ? 1 : 2;
                 connections.ShouldBe(original);
                 observations.Count.ShouldBe(original);
@@ -211,7 +347,8 @@ public sealed class ProviderEgressRegistrationTests
 
             observations.ShouldAllBe(item => item.Host == host
                 && item.Authorization.EndsWith(" " + CredentialSentinel, StringComparison.Ordinal)
-                && item.Cookies.Length == 0);
+                && item.Cookies.Length == 0 && item.ProxyAuthorization.Length == 0 && item.TraceParent.Length == 0);
+            exportedHttpMeasurements.ShouldBe(0);
             proxy.Pending().ShouldBeFalse();
             redirectObserver.Pending().ShouldBeFalse();
         }
@@ -220,6 +357,16 @@ public sealed class ProviderEgressRegistrationTests
             HttpClient.DefaultProxy = previousProxy;
         }
     }
+
+    private static void AddDefaultHttpBehavior(IServiceCollection services)
+        => services.ConfigureHttpClientDefaults(static defaults => defaults
+            .ConfigureHttpClient(static client =>
+            {
+                client.DefaultRequestHeaders.Add("Cookie", "ambient_cookie=never-send");
+                client.DefaultRequestHeaders.TryAddWithoutValidation("Proxy-Authorization", "Bearer synthetic-proxy");
+            })
+            .AddHttpMessageHandler(static () => new ProviderEgressAmbientHandler())
+            .AddLogger(static _ => throw new InvalidOperationException("The provider request inherited a host-wide logger.")));
 
     private static X509Certificate2 CreateCertificate(string host)
     {

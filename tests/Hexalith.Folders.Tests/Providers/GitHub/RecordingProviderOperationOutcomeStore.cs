@@ -10,6 +10,7 @@ internal sealed class RecordingProviderOperationOutcomeStore : IProviderOperatio
     private readonly bool? _recordResult;
     private readonly bool? _finalizeResult;
     private readonly bool _throwOnRecord;
+    private readonly Func<ProviderOperationOutcomeRecord, bool?>? _recordResultOverride;
     private readonly object _sync = new();
 
     private RecordingProviderOperationOutcomeStore(
@@ -17,7 +18,8 @@ internal sealed class RecordingProviderOperationOutcomeStore : IProviderOperatio
         bool validationResult,
         bool? recordResult,
         bool throwOnRecord,
-        bool? finalizeResult)
+        bool? finalizeResult,
+        Func<ProviderOperationOutcomeRecord, bool?>? recordResultOverride = null)
     {
         ArgumentNullException.ThrowIfNull(reservations);
         ProviderOperationReservationResult[] reservationArray = reservations.ToArray();
@@ -31,6 +33,7 @@ internal sealed class RecordingProviderOperationOutcomeStore : IProviderOperatio
         _recordResult = recordResult;
         _throwOnRecord = throwOnRecord;
         _finalizeResult = finalizeResult;
+        _recordResultOverride = recordResultOverride;
     }
 
     public int ReserveCalls { get; private set; }
@@ -45,13 +48,15 @@ internal sealed class RecordingProviderOperationOutcomeStore : IProviderOperatio
         bool validationResult = true,
         bool? recordResult = true,
         bool throwOnRecord = false,
-        bool? finalizeResult = true)
+        bool? finalizeResult = true,
+        Func<ProviderOperationOutcomeRecord, bool?>? recordResultOverride = null)
         => new(
             [new ProviderOperationReservationResult(ProviderOperationReservationDisposition.Acquired, OperationReference, 1)],
             validationResult,
             recordResult,
             throwOnRecord,
-            finalizeResult);
+            finalizeResult,
+            recordResultOverride);
 
     public static RecordingProviderOperationOutcomeStore WithReservations(params ProviderOperationReservationResult[] reservations)
         => new(reservations, validationResult: true, recordResult: true, throwOnRecord: false, finalizeResult: true);
@@ -96,7 +101,7 @@ internal sealed class RecordingProviderOperationOutcomeStore : IProviderOperatio
             Records.Add(record);
         }
 
-        return ValueTask.FromResult(_recordResult);
+        return ValueTask.FromResult(_recordResultOverride is null ? _recordResult : _recordResultOverride(record));
     }
 
     public ValueTask<bool?> FinalizeNoDispatchAsync(

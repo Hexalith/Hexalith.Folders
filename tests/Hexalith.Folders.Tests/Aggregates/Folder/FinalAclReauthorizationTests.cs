@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Folders.Aggregates.Folder;
@@ -200,6 +201,70 @@ public sealed class FinalAclReauthorizationTests
         result.Code.ShouldBe(authorized ? OrganizationProviderBindingResultCode.InvalidPolicy : OrganizationProviderBindingResultCode.MissingPermission);
         resolutions.ShouldBe(authorized ? 1 : 0);
         repository.StreamNamesConstructed.ShouldBe(authorized ? 1 : 0);
+        repository.EventsAppended.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("dns")]
+    [InlineData("internal-timeout")]
+    [InlineData("caller-cancellation")]
+    public async Task ProviderBindingDoesNotAppendWhenResolutionFailsOrCallerCancels(string failure)
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ProviderDestinationPolicy policy = new(new(), async (_, token) =>
+        {
+            started.TrySetResult();
+            if (failure == "dns")
+            {
+                throw new SocketException((int)SocketError.HostNotFound);
+            }
+
+            if (failure == "internal-timeout")
+            {
+                throw new OperationCanceledException(new CancellationToken(canceled: true));
+            }
+
+            await Task.Delay(Timeout.InfiniteTimeSpan, token).ConfigureAwait(false);
+            throw new InvalidOperationException();
+        });
+        RecordingOrganizationProviderBindingRepository repository = new();
+        FinalAclRevokingPermissions permissions = new(allowedCalls: 2);
+        ConfigureProviderBindingService service = new(AuthorizationService(permissions), repository,
+            new FixedTimeProvider(Now), Options.Create(new FoldersProviderBindingOptions
+            {
+                Profiles = new Dictionary<string, ProviderBindingProfile>
+                {
+                    ["known-profile"] = new()
+                    {
+                        ManagedTenantId = "tenant-a",
+                        ProviderKind = "forgejo",
+                        NamingPolicy = new("repository-policy", new Dictionary<string, string>
+                        {
+                            ["authorized_base_url"] = "https://fixture.example.test",
+                        }),
+                    },
+                },
+            }), policy);
+        ConfigureProviderBindingServiceRequest request = new("tenant-a", "principal-a",
+            EventStoreClaimTransformEvidence.Allowed("tenant-a", "principal-a", [ConfigureProviderBindingService.ActionToken]),
+            "binding-a", "forgejo", "credential-a", "correlation-a", "task-a", "profile-key", null,
+            new Dictionary<string, string?>(), new Dictionary<string, string?>())
+        { CapabilityProfileRef = "known-profile" };
+        using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        Task<OrganizationProviderBindingResult> operation = service.ConfigureAsync(request, caller.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        if (failure == "caller-cancellation")
+        {
+            caller.Cancel();
+            _ = await Should.ThrowAsync<OperationCanceledException>(() => operation);
+        }
+        else
+        {
+            (await operation.ConfigureAwait(true)).Code.ShouldBe(OrganizationProviderBindingResultCode.UnavailableProjection);
+        }
+
+        permissions.Calls.ShouldBe(1);
         repository.EventsAppended.ShouldBe(0);
     }
 

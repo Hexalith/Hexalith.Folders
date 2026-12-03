@@ -895,6 +895,7 @@ src/Hexalith.Folders/Providers/Forgejo/ForgejoFileMutationResult.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClient.Operations.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClient.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClientFactory.cs
+src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpClientOptionsPostConfigure.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoNativeOperationGate.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoNativeOperationPermit.cs
 src/Hexalith.Folders/Providers/Forgejo/ForgejoNativeOperationState.cs
@@ -982,6 +983,7 @@ src/Hexalith.Folders/Providers/Shared/FoldersProviderDestinationOptions.cs
 src/Hexalith.Folders/Providers/Shared/ProviderAdapterGuards.cs
 src/Hexalith.Folders/Providers/Shared/ProviderDestinationHttpHandler.cs
 src/Hexalith.Folders/Providers/Shared/ProviderDestinationMeterFactory.cs
+src/Hexalith.Folders/Providers/Shared/ProviderDestinationOptionsValidator.cs
 src/Hexalith.Folders/Providers/Shared/ProviderDestinationPolicy.cs
 src/Hexalith.Folders/Providers/Shared/ProviderDestinationProhibitedException.cs
 src/Hexalith.Folders/Providers/Shared/ProviderEvidenceHash.cs
@@ -1689,6 +1691,7 @@ tests/Hexalith.Folders.Tests/Providers/Shared/ProviderDestinationPolicyTests.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressAmbientHandler.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressQualificationCollection.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressRegistrationTests.cs
+tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestHandler.cs
 tests/Hexalith.Folders.Tests/Queries/Audit/AuditQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/BranchRefPolicyReadModelTests.cs
 tests/Hexalith.Folders.Tests/Queries/ContextSearch/ContextSearchQueryHandlerTests.cs

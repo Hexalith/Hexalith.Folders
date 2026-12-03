@@ -14,6 +14,7 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
     private readonly IProviderOperationSourceResolver _operationSourceResolver;
     private readonly IProviderOperationOutcomeStore _operationOutcomeStore;
     private readonly TimeProvider _timeProvider;
+    private readonly ProviderDestinationPolicy _destinationPolicy;
 
     public ForgejoProvider()
         : this(
@@ -74,7 +75,8 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
         IProviderRepositoryTargetResolver targetResolver,
         IProviderOperationSourceResolver operationSourceResolver,
         IProviderOperationOutcomeStore? operationOutcomeStore = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ProviderDestinationPolicy? destinationPolicy = null)
     {
         _credentialResolver = credentialResolver ?? throw new ArgumentNullException(nameof(credentialResolver));
         _apiClientFactory = apiClientFactory ?? throw new ArgumentNullException(nameof(apiClientFactory));
@@ -82,6 +84,7 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
         _operationSourceResolver = operationSourceResolver ?? throw new ArgumentNullException(nameof(operationSourceResolver));
         _operationOutcomeStore = operationOutcomeStore ?? new UnconfiguredProviderOperationOutcomeStore();
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _destinationPolicy = destinationPolicy ?? ProviderDestinationPolicy.Default;
     }
 
     public string ProviderFamily => ForgejoProviderConstants.ProviderFamily;
@@ -156,6 +159,11 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
         }
 
         ProviderRepositoryResolvedTarget? boundTarget = null;
+        if (!_destinationPolicy.TryCanonicalize(canonicalBaseUri, out canonicalBaseUri))
+        {
+            return Failure(ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode, request);
+        }
+
         if (request.RepositoryTarget is { } targetRequest)
         {
             ProviderRepositoryTargetResolutionResult resolution = await _targetResolver.ResolveBindingAsync(targetRequest,
@@ -398,6 +406,11 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
         if (admissionResult is not null)
         {
             return admissionResult;
+        }
+
+        if (!_destinationPolicy.TryCanonicalize(canonicalBaseUri, out canonicalBaseUri))
+        {
+            return RepositoryFailure(request, ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode);
         }
 
         ProviderRepositoryTargetResolutionResult targetResolution;
@@ -658,6 +671,11 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
         if (admissionResult is not null)
         {
             return admissionResult;
+        }
+
+        if (!_destinationPolicy.TryCanonicalize(canonicalBaseUri, out canonicalBaseUri))
+        {
+            return RepositoryBindingFailure(request, ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode);
         }
 
         ProviderRepositoryTargetResolutionResult targetResolution;

@@ -117,8 +117,8 @@ internal sealed class RecordingGitHubApiClient(
             commitResult: new GitHubCommitResult(true, default, null, "not-a-sha", "not-a-sha"),
             statusResult: new GitHubOperationStatusResult(true, (ProviderOperationStatusKind)999, default, null, "not-a-sha", "refs/heads/main", "commit"));
 
-    public static RecordingGitHubApiClient CommitFailure(GitHubApiFailureCondition condition)
-        => new(SuccessReadiness(), commitResult: GitHubCommitResult.Failure(condition));
+    public static RecordingGitHubApiClient CommitFailure(GitHubApiFailureCondition condition, string? createdCommitSha = null)
+        => new(SuccessReadiness(), commitResult: GitHubCommitResult.Failure(condition, createdCommitSha: createdCommitSha));
 
     public static RecordingGitHubApiClient CommitThrows(Exception exception)
         => new(SuccessReadiness(), commitException: exception);

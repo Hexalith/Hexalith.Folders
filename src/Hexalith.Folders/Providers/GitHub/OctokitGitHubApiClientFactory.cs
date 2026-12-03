@@ -9,24 +9,28 @@ namespace Hexalith.Folders.Providers.GitHub;
 internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory, IDisposable
 {
     internal static readonly Uri ApiOrigin = new("https://api.github.com/");
+    private static readonly Lazy<HttpMessageHandler> DefaultHandler = new(
+        static () => ProviderDestinationPolicy.Default.CreateHandler(ApiOrigin));
     private readonly HttpMessageHandler? _sharedHandler;
     private readonly Func<HttpMessageHandler> _octokitHandlerFactory;
     private readonly Func<HttpMessageHandler> _operationHandlerFactory;
     private readonly TimeSpan _requestTimeout;
 
     internal OctokitGitHubApiClientFactory()
-        : this(Options.Create(new GitHubTransportOptions()), ProviderDestinationPolicy.Default)
     {
+        _octokitHandlerFactory = static () => new PooledGitHubHttpMessageHandler(DefaultHandler.Value);
+        _operationHandlerFactory = _octokitHandlerFactory;
+        _requestTimeout = GitHubTransportOptions.DefaultRequestTimeout;
     }
 
     public OctokitGitHubApiClientFactory(IOptions<GitHubTransportOptions> options, ProviderDestinationPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(policy);
+        _requestTimeout = options.Value.RequestTimeout;
         _sharedHandler = policy.CreateHandler(ApiOrigin);
         _octokitHandlerFactory = () => new PooledGitHubHttpMessageHandler(_sharedHandler!);
         _operationHandlerFactory = _octokitHandlerFactory;
-        _requestTimeout = options.Value.RequestTimeout;
     }
 
     internal OctokitGitHubApiClientFactory(

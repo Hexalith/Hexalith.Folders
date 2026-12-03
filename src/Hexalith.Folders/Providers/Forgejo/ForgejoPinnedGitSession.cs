@@ -24,11 +24,13 @@ internal sealed class ForgejoPinnedGitSession : IDisposable
         ForgejoNativeOperationState state,
         CancellationToken cancellationToken,
         TimeSpan timeout,
+        Uri authorizedBaseUri,
         Action? markReceivePackDispatch = null)
     {
         _ = Registration.Value;
         Client = client;
         Remote = remote;
+        AuthorizedBaseUri = authorizedBaseUri;
         Authorization = new AuthenticationHeaderValue(authorization.Scheme, authorization.Parameter);
         Target = target;
         State = state;
@@ -52,6 +54,9 @@ internal sealed class ForgejoPinnedGitSession : IDisposable
 
     /// <summary>Gets the actual, authorized repository URI.</summary>
     internal Uri Remote { get; }
+
+    /// <summary>Gets the authorized provider base for every Git HTTP request.</summary>
+    internal Uri AuthorizedBaseUri { get; }
 
     /// <summary>Gets the request-scoped authorization header.</summary>
     internal AuthenticationHeaderValue Authorization { get; }

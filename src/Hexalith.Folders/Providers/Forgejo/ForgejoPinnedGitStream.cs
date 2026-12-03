@@ -15,16 +15,18 @@ internal sealed class ForgejoPinnedGitStream(
     private const int ChunkSize = 8192;
     private const int NativeError = -1;
     private readonly MemoryStream _upload = new();
+    private readonly byte[] _uploadBuffer = new byte[ChunkSize];
     private readonly byte[] _downloadBuffer = new byte[ChunkSize];
     private HttpResponseMessage? _response;
     private Stream? _download;
     private long _received;
+    private bool _openAttempted;
 
     /// <inheritdoc />
     public override int Write(Stream dataStream, long length)
     {
-        if (_download is not null || length < 0
-            || action is GitSmartSubtransportAction.UploadPackList or GitSmartSubtransportAction.ReceivePackList)
+        if (_openAttempted || length < 0
+            || action is not (GitSmartSubtransportAction.UploadPack or GitSmartSubtransportAction.ReceivePack))
         {
             return Fail(ForgejoApiFailureCondition.SmartHttpUnsupported);
         }
@@ -36,10 +38,25 @@ internal sealed class ForgejoPinnedGitStream(
 
         try
         {
-            session.TransportCancellation.ThrowIfCancellationRequested();
-            long previous = _upload.Length;
-            dataStream.CopyTo(_upload, ChunkSize);
-            return _upload.Length - previous == length ? 0 : Fail(ForgejoApiFailureCondition.SmartHttpUnsupported);
+            if (!session.State.Check(0))
+            {
+                return NativeError;
+            }
+
+            while (length > 0)
+            {
+                session.TransportCancellation.ThrowIfCancellationRequested();
+                int count = dataStream.Read(_uploadBuffer, 0, (int)Math.Min(length, _uploadBuffer.Length));
+                if (count == 0)
+                {
+                    return Fail(ForgejoApiFailureCondition.SmartHttpUnsupported);
+                }
+
+                _upload.Write(_uploadBuffer, 0, count);
+                length -= count;
+            }
+
+            return 0;
         }
         catch (OperationCanceledException)
         {
@@ -55,21 +72,58 @@ internal sealed class ForgejoPinnedGitStream(
     public override int Read(Stream dataStream, long length, out long bytesRead)
     {
         bytesRead = 0;
+        if (length < 0)
+        {
+            return Fail(ForgejoApiFailureCondition.SmartHttpUnsupported);
+        }
+
         try
         {
-            session.TransportCancellation.ThrowIfCancellationRequested();
-            if (_download is null && !OpenResponseAsync().GetAwaiter().GetResult())
+            if (!session.State.Check(_received))
             {
-                return NativeError;
+                return Fail(session.State.FailureCondition);
+            }
+
+            if (length == 0)
+            {
+                return 0;
+            }
+
+            session.TransportCancellation.ThrowIfCancellationRequested();
+            if (_download is null)
+            {
+                if (_openAttempted)
+                {
+                    return NativeError;
+                }
+
+                _openAttempted = true;
+                if (!OpenResponseAsync().GetAwaiter().GetResult())
+                {
+                    return NativeError;
+                }
+            }
+
+            int readLength = (int)Math.Min(length, _downloadBuffer.Length);
+            long remaining = session.State.MaximumTransferBytes - _received;
+            if (remaining < readLength)
+            {
+                // Look for one byte past the ceiling without passing it to the native stream.
+                readLength = (int)remaining + 1;
             }
 
             int count = _download!.ReadAsync(
-                _downloadBuffer.AsMemory(0, (int)Math.Min(length, _downloadBuffer.Length)),
+                _downloadBuffer.AsMemory(0, readLength),
                 session.TransportCancellation).AsTask().GetAwaiter().GetResult();
-            _received += count;
-            if (_received > session.State.MaximumTransferBytes)
+            if (count > remaining)
             {
                 return Fail(ForgejoApiFailureCondition.TransferLimitExceeded);
+            }
+
+            _received += count;
+            if (!session.State.Check(_received))
+            {
+                return Fail(session.State.FailureCondition);
             }
 
             dataStream.Write(_downloadBuffer, 0, count);
@@ -99,8 +153,7 @@ internal sealed class ForgejoPinnedGitStream(
     {
         try
         {
-            _download?.Dispose();
-            _response?.Dispose();
+            ReleaseResponse();
             _upload.Dispose();
         }
         finally
@@ -116,14 +169,19 @@ internal sealed class ForgejoPinnedGitStream(
             return false;
         }
 
-        (string service, bool listing) = action switch
+        (string? service, bool listing) = action switch
         {
             GitSmartSubtransportAction.UploadPackList => ("git-upload-pack", true),
             GitSmartSubtransportAction.UploadPack => ("git-upload-pack", false),
             GitSmartSubtransportAction.ReceivePackList => ("git-receive-pack", true),
             GitSmartSubtransportAction.ReceivePack => ("git-receive-pack", false),
-            _ => throw new InvalidOperationException(),
+            _ => (null, false),
         };
+        if (service is null)
+        {
+            return session.State.Fail(ForgejoApiFailureCondition.SmartHttpUnsupported);
+        }
+
         bool receivePack = action == GitSmartSubtransportAction.ReceivePack;
         if (receivePack && session.MarkReceivePackDispatch is null)
         {
@@ -134,6 +192,7 @@ internal sealed class ForgejoPinnedGitStream(
         uri.Path = $"{uri.Path.TrimEnd('/')}/{(listing ? "info/refs" : service)}";
         uri.Query = listing ? $"service={service}" : string.Empty;
         using HttpRequestMessage request = new(listing ? HttpMethod.Get : HttpMethod.Post, uri.Uri);
+        request.Options.Set(ProviderDestinationHttpHandler.RequestOrigin, session.AuthorizedBaseUri);
         request.Headers.Authorization = session.Authorization;
         request.Headers.TryAddWithoutValidation("Git-Protocol", "version=0");
         string responseMediaType = $"application/x-{service}-{(listing ? "advertisement" : "result")}";
@@ -148,52 +207,64 @@ internal sealed class ForgejoPinnedGitStream(
         }
 
         CancellationToken token = session.TransportCancellation;
-        _response = await session.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-        if (_response.StatusCode == HttpStatusCode.TooManyRequests)
+        HttpResponseMessage response = await session.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        try
         {
-            return session.State.Fail(ForgejoApiFailureCondition.RateLimit, ForgejoSmartHttpGitTransport.RetryAfter(_response));
-        }
-
-        if (_response.StatusCode != HttpStatusCode.OK)
-        {
-            return session.State.Fail(_response.StatusCode switch
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                HttpStatusCode.Unauthorized => ForgejoApiFailureCondition.AuthenticationRequired,
-                HttpStatusCode.Forbidden => ForgejoApiFailureCondition.PermissionInsufficient,
-                HttpStatusCode.NotFound => ForgejoApiFailureCondition.NotFoundOrHidden,
-                >= HttpStatusCode.InternalServerError => ForgejoApiFailureCondition.ServerUnavailable,
-                _ => ForgejoApiFailureCondition.SmartHttpUnsupported,
-            });
-        }
-
-        if (!string.Equals(_response.Content.Headers.ContentType?.MediaType, responseMediaType, StringComparison.OrdinalIgnoreCase))
-        {
-            return session.State.Fail(ForgejoApiFailureCondition.SmartHttpUnsupported);
-        }
-
-        if (listing)
-        {
-            byte[] advertisement = await ForgejoSmartHttpGitTransport.ReadBoundedAsync(_response.Content, token).ConfigureAwait(false);
-            if (!ForgejoSmartHttpGitTransport.TryValidateAdvertisement(
-                advertisement, service, session.Target, requireReportStatus: action == GitSmartSubtransportAction.ReceivePackList,
-                out ForgejoApiFailureCondition failure))
-            {
-                return session.State.Fail(failure);
+                return session.State.Fail(ForgejoApiFailureCondition.RateLimit, ForgejoSmartHttpGitTransport.RetryAfter(response));
             }
 
-            _download = new MemoryStream(advertisement, writable: false);
-        }
-        else
-        {
-            if (_response.Content.Headers.ContentLength > session.State.MaximumTransferBytes)
+            if (response.StatusCode != HttpStatusCode.OK)
             {
-                return session.State.Fail(ForgejoApiFailureCondition.TransferLimitExceeded);
+                return session.State.Fail(response.StatusCode switch
+                {
+                    HttpStatusCode.Unauthorized => ForgejoApiFailureCondition.AuthenticationRequired,
+                    HttpStatusCode.Forbidden => ForgejoApiFailureCondition.PermissionInsufficient,
+                    HttpStatusCode.NotFound => ForgejoApiFailureCondition.NotFoundOrHidden,
+                    >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest => ForgejoApiFailureCondition.RedirectCrossOrigin,
+                    >= HttpStatusCode.InternalServerError => ForgejoApiFailureCondition.ServerUnavailable,
+                    _ => ForgejoApiFailureCondition.SmartHttpUnsupported,
+                });
             }
 
-            _download = await _response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-        }
+            if (!string.Equals(response.Content.Headers.ContentType?.MediaType, responseMediaType, StringComparison.OrdinalIgnoreCase))
+            {
+                return session.State.Fail(ForgejoApiFailureCondition.SmartHttpUnsupported);
+            }
 
-        return true;
+            if (listing)
+            {
+                byte[] advertisement = await ForgejoSmartHttpGitTransport.ReadBoundedAsync(response.Content, token).ConfigureAwait(false);
+                if (!ForgejoSmartHttpGitTransport.TryValidateAdvertisement(
+                    advertisement, service, session.Target, requireReportStatus: action == GitSmartSubtransportAction.ReceivePackList,
+                    out ForgejoApiFailureCondition failure))
+                {
+                    return session.State.Fail(failure);
+                }
+
+                _download = new MemoryStream(advertisement, writable: false);
+            }
+            else
+            {
+                if (response.Content.Headers.ContentLength > session.State.MaximumTransferBytes)
+                {
+                    return session.State.Fail(ForgejoApiFailureCondition.TransferLimitExceeded);
+                }
+
+                _download = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            }
+
+            _response = response;
+            return true;
+        }
+        finally
+        {
+            if (_response is null)
+            {
+                response.Dispose();
+            }
+        }
     }
 
     private ForgejoApiFailureCondition CancellationFailure()
@@ -204,6 +275,15 @@ internal sealed class ForgejoPinnedGitStream(
     private int Fail(ForgejoApiFailureCondition condition)
     {
         _ = session.State.Fail(condition);
+        ReleaseResponse();
         return NativeError;
+    }
+
+    private void ReleaseResponse()
+    {
+        _download?.Dispose();
+        _download = null;
+        _response?.Dispose();
+        _response = null;
     }
 }

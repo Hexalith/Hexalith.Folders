@@ -11,6 +11,7 @@ internal static class GitHubFailureMapper
             ["success"] = ProviderFailureCategory.None.ToCategoryCode(),
             ["existing_equivalent"] = ProviderFailureCategory.None.ToCategoryCode(),
             ["validation"] = ProviderFailureCategory.ProviderValidationFailed.ToCategoryCode(),
+            [ProviderDestinationProhibitedException.ReasonCode] = ProviderFailureCategory.ProviderValidationFailed.ToCategoryCode(),
             ["authentication"] = ProviderFailureCategory.ProviderAuthenticationRequired.ToCategoryCode(),
             ["permission"] = ProviderFailureCategory.ProviderPermissionInsufficient.ToCategoryCode(),
             ["hidden_or_missing"] = ProviderFailureCategory.ProviderPermissionInsufficient.ToCategoryCode(),

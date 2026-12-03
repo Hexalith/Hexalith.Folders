@@ -1518,13 +1518,54 @@ public sealed partial class GitHubProviderTests
             RecordingGitHubApiClient.FileMutationFailure(GitHubApiFailureCondition.EndpointDestinationProhibited, priorObjectWriteConfirmed: true),
             outcome).StageFileChangesAsync(FileMutationRequest(), TestContext.Current.CancellationToken);
 
-        result.FailureCategory.ShouldBe(recorded ? ProviderFailureCategory.ProviderValidationFailed : ProviderFailureCategory.ProviderUnavailable);
+        result.FailureCategory.ShouldBe(recorded ? ProviderFailureCategory.ProviderValidationFailed : ProviderFailureCategory.UnknownProviderOutcome);
         result.ReasonCode.ShouldBe(recorded ? "endpoint_destination_prohibited" : "github_outcome_recording_failed");
-        result.ReconciliationReference.ShouldBeNull();
+        result.ReconciliationReference.ShouldBe(recorded ? null : RecordingProviderOperationOutcomeStore.OperationReference);
         outcome.FinalizeCalls.ShouldBe(0);
-        ProviderOperationOutcomeRecord record = outcome.Records.ShouldHaveSingleItem();
-        record.Kind.ShouldBe(ProviderOperationOutcomeKind.KnownTerminalFailure);
-        record.ReasonCode.ShouldBe("endpoint_destination_prohibited");
+        outcome.Records.Select(static item => item.Kind).ShouldBe(recorded
+            ? [ProviderOperationOutcomeKind.KnownTerminalFailure]
+            : [ProviderOperationOutcomeKind.KnownTerminalFailure, ProviderOperationOutcomeKind.Unknown]);
+        outcome.Records[0].ReasonCode.ShouldBe("endpoint_destination_prohibited");
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task DestinationDenialAfterCommitCreationKeepsTheShaAndReconcilesIfRecordingFails(bool validSha, bool recorded)
+    {
+        string createdCommitSha = validSha ? RecordingProviderOperationSourceResolver.CommitSha : "non-canonical-sha";
+        RecordingProviderOperationOutcomeStore outcome = RecordingProviderOperationOutcomeStore.Acquired(
+            recordResultOverride: record => recorded || record.Kind != ProviderOperationOutcomeKind.KnownTerminalFailure);
+        RecordingGitHubApiClient client = RecordingGitHubApiClient.CommitFailure(
+            GitHubApiFailureCondition.EndpointDestinationProhibited, createdCommitSha);
+        ProviderCommitResult result = await OperationProvider(
+            RecordingProviderOperationSourceResolver.Success(),
+            RecordingGitHubCredentialResolver.Success("token-sentinel"),
+            client,
+            outcome).CommitAsync(CommitRequest(), TestContext.Current.CancellationToken);
+
+        outcome.FinalizeCalls.ShouldBe(0);
+        client.CommitCalls.ShouldBe(1);
+        result.Retryable.ShouldBeFalse();
+        if (!validSha)
+        {
+            outcome.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.Unknown);
+            outcome.Records[0].PrivateObjectId.ShouldBeNull();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.UnknownProviderOutcome);
+            result.ReasonCode.ShouldBe("github_mutation_evidence_ambiguous");
+            result.ReconciliationReference.ShouldBe(RecordingProviderOperationOutcomeStore.OperationReference);
+            return;
+        }
+
+        outcome.Records.Select(static record => record.Kind).ShouldBe(recorded
+            ? [ProviderOperationOutcomeKind.CreatedCommit, ProviderOperationOutcomeKind.KnownTerminalFailure]
+            : [ProviderOperationOutcomeKind.CreatedCommit, ProviderOperationOutcomeKind.KnownTerminalFailure, ProviderOperationOutcomeKind.Unknown]);
+        outcome.Records.ShouldAllBe(record => record.PrivateObjectId == createdCommitSha);
+        outcome.Records[1].ReasonCode.ShouldBe("endpoint_destination_prohibited");
+        result.FailureCategory.ShouldBe(recorded ? ProviderFailureCategory.ProviderValidationFailed : ProviderFailureCategory.UnknownProviderOutcome);
+        result.ReasonCode.ShouldBe(recorded ? "endpoint_destination_prohibited" : "github_outcome_recording_failed");
+        result.ReconciliationReference.ShouldBe(recorded ? null : RecordingProviderOperationOutcomeStore.OperationReference);
     }
 
     [Theory]

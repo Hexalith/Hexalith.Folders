@@ -1365,6 +1365,11 @@ public sealed partial class ForgejoProvider
         Uri baseUri,
         CancellationToken cancellationToken)
     {
+        if (!_destinationPolicy.TryCanonicalize(baseUri, out baseUri))
+        {
+            return (null, null, ProviderFailureCategory.ProviderValidationFailed, ProviderDestinationProhibitedException.ReasonCode, null);
+        }
+
         ForgejoCredentialResolutionResult? credentialResult;
         try
         {
