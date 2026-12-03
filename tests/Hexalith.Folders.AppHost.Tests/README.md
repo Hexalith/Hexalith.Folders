@@ -153,23 +153,55 @@ Story 10.8 acceptance.
 
 ## Story 12.1 durable repository acceptance
 
-`FolderDurabilityAcceptanceTests` uses its own `FolderDurabilityAcceptanceFixture`. Keep Keycloak enabled.
+`FolderDurabilityAcceptanceTests` creates a fresh `FolderDurabilityAcceptanceFixture` for each phase. Keep Keycloak enabled.
 This lane requires the pinned .NET SDK, the installed Aspire/DCP and Dapr CLIs, Docker, working local
 development certificates, standalone Dapr placement/scheduler, and the `redis:7-alpine` image (or permission
 for Docker to pull it). Linux inotify watch capacity must be available for Dapr's component-directory
 watchers. Follow the [durability acceptance prerequisites](#durability-acceptance-prerequisites), then run:
 
 ```bash
-HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true \
-  run-with-temp python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py \
-  --owner disposable-folders-acceptance --lifetime-seconds 900 -- \
-  dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll \
-  -class Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests -explicit on -showLiveOutput
+run-with-temp bash <<'BASH'
+status=0
+for phase in AuthenticatedRepositoryShouldPersistAcrossRestartAndReplay \
+             AuthenticatedRepositoryShouldFailSafelyWithoutAuthorityOrDependencies; do
+  method="Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests.$phase"
+  result="$TMPDIR/$phase.xml"
+  if ! HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true \
+      python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py \
+      --owner disposable-folders-acceptance --lifetime-seconds 900 -- \
+      dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll \
+      -method "$method" -explicit on -showLiveOutput -xml "$result" </dev/null; then
+    status=1
+    continue
+  fi
+  python3 - "$result" "$method" <<'PY' || status=1
+import sys
+import xml.etree.ElementTree as ET
+
+result, method = sys.argv[1:]
+try:
+    report = ET.parse(result)
+except (OSError, ET.ParseError):
+    sys.exit(f"{method}: missing or invalid xUnit report")
+assemblies = report.findall("assembly")
+tests = report.findall(".//test")
+expected = {"total": "1", "passed": "1", "errors": "0", "failed": "0", "skipped": "0", "not-run": "0"}
+if (len(assemblies) != 1 or any(assemblies[0].get(key) != value for key, value in expected.items())
+        or len(tests) != 1 or tests[0].get("result") != "Pass"
+        or f"{tests[0].get('type')}.{tests[0].get('method')}" != method):
+    sys.exit(f"{method}: expected exactly one passing test and no errors, failures, skips, or not-run tests")
+PY
+done
+exit "$status"
+BASH
 ```
 
-Run the class explicitly: the separate FR58 scenario still has downstream prerequisites. An opted-in
-durability run requires one passing scenario, zero failures and **zero skips**. Initialization failures,
-authorization failures and startup/dependency timeouts fail the lane. Without opt-in it skips normally.
+Select one method per Platform launcher, running the phases sequentially so each gets a new
+enrollment, tenant and topology. Both launches run even if one fails. The loop checks each xUnit
+report for exactly one passing selected test and fails on a missing result, a zero-test selection,
+an error, a failure, a skip, or a not-run test. Initialization failures, authorization failures and
+startup/dependency timeouts fail the lane.
+Without opt-in it skips normally. The separate FR58 scenario still has downstream prerequisites.
 
 The EventStore Aspire helper uses Dapr HTTP port 3501 by default. When another local AppHost already
 owns that port, set `Folders__EventStoreDaprHttpPort` to a free port for this disposable run; the AppHost
@@ -218,28 +250,35 @@ Only catalogued public v1 mutation preflight uses human tenant/subject/action cl
 requires the gateway-issued signed receipt. The test uses the existing deterministic v1 create actor identity to inspect
 the matching retained stream; the public accepted response contains no folder identifier.
 
-Assertions inspect SDK read models and authenticated retained stream bytes, compare hashes across
-equivalent retries, conflicts and host restarts, and project complete prefixes from sequence zero using
-a real operation-scoped workload token. Unknown events and invalid payload versions are submitted only
-as replay inputs; retained events are never modified. Corruption injection changes only a task-owned
-derived permission row through the SDK with ETags and restores it in `finally`. Dependency failure pauses
-only the fixture's Redis and always resumes it. No authority is seeded or hand-published.
+Both phases bootstrap real authority and create a folder through the public mutation route. The
+restart/replay phase compares SDK read models and retained stream hashes across retries, conflicts and
+host restarts. It projects complete prefixes from sequence zero using a real operation-scoped workload
+token and passes unknown events and invalid payload versions only as replay inputs, never modifying
+retained events. It then checks that a foreign tenant is denied and the persisted folder remains
+unchanged. The denial/dependency phase checks the exact public problem code and category for
+missing and revoked grants, foreign-tenant reads, malformed evidence and unavailable storage, and
+checks that failed requests leave retained state unchanged. Corruption changes only a task-owned
+derived permission row through the SDK with ETags and restores it in `finally`. The outage pauses only
+the fixture's Redis and always resumes it. Both public paths must fetch uncached tenant authority
+from that Redis before evaluating folder ACLs or submitting a command, so both must report
+`tenant_projection_unavailable` for this fault. No authority is seeded or hand-published.
 
 Workers allow one second for a concurrently delivered predecessor or conditional-write conflict to
 complete, then reread and validate the row. Unsupported events, corrupt identities and replay conflicts
 remain failures; an unresolved gap never advances the projection. This handles callback concurrency
 without performing dead-letter or operator recovery.
 
-The scenario prints compact `PASS` milestones and retained SHA-256 values. Retain sanitized outcomes,
-expanded commands, source revision and EventStore gitlink/HEAD in
-`_bmad-output/implementation-artifacts/evidence/story-12-1-durability-2026-10-17.json`. Never copy tokens,
+Each phase prints compact `PASS` milestones and retained SHA-256 values. Record sanitized outcomes,
+expanded commands, source revision and EventStore gitlink/HEAD for the current run. Never copy tokens,
 passwords, environment dumps, dashboard login URLs or protected response/event bodies into evidence.
 An unobserved milestone stays open. Passing source tests or topology health alone cannot close delivery
 acceptance. Supported-replica serialization and EventStore actor fault-injection checks remain the
 accepted bounded conflict proof; this lane does not claim a live backend ETag race, broker repair or
 downstream Stories 12.2–12.7 acceptance.
 
-The 2026-10-17 full matrix remains open. The original evidence and its failed candidates are preserved.
+The [historical run records](../../_bmad-output/implementation-artifacts/evidence/story-12-1-durability-2026-10-17.json)
+preserve the original 2026-10-17 matrix and its failed candidates. Use the per-method Platform launches
+above for current runs.
 The [continuation record](../../_bmad-output/implementation-artifacts/evidence/story-12-1-durability-2026-10-17-continuation.json)
 adds three zero-skip failures. One candidate reached all three changed-PID host replacements, unchanged
 persisted organization/folder state and retained hashes, actor reconstruction, both zero-checkpoint folds,
@@ -262,8 +301,8 @@ The corrected test built in a disposable detached checkout at
 `a907971e6ae38d8fc548b429e772e858780e9cef`, with only this acceptance-test correction overlaid.
 Only root-declared dependency directories were linked for component/data discovery. The project graph
 used canonical dependency roots to avoid restoring the same project under both linked and real paths.
-Run from an equivalently prepared disposable checkout with these source roots (adjust the workspace
-prefix when reproducing elsewhere):
+The full command history is in the continuation record. These source roots and class-based launch
+describe the historical run only:
 
 ```bash
 export UseHexalithProjectReferences=true
@@ -286,8 +325,7 @@ The [2026-10-18 current-main continuation](../../_bmad-output/implementation-art
 reconfirmed the separate owner-read query API build failure: focused source restore passed, while the
 AppHost-test build ended with 11 errors against the unchanged EventStore pin. Only 33 of 1,048,576
 same-user inotify watches were free before a live launch. No current-main acceptance assembly or full
-matrix result was produced. Keep delivery acceptance open until the source build and task-owned sidecars
-can run, then rerun the exact opted-in class above with zero failures and zero skips.
+matrix result was produced in that continuation.
 
 The [2026-10-18 completion record](../../_bmad-output/implementation-artifacts/evidence/story-12-1-durability-2026-10-18-complete.json)
 binds current Folders `main` source and the qualified EventStore query-authority revision. A user namespace

@@ -18,73 +18,34 @@ namespace Hexalith.Folders.AppHost.Tests;
 
 /// <summary>Real-authority durable repository acceptance against an isolated local AppHost.</summary>
 [Collection("Folder durability acceptance")]
-public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFixture fixture, ITestOutputHelper output)
-    : IClassFixture<FolderDurabilityAcceptanceFixture>
+public sealed class FolderDurabilityAcceptanceTests(ITestOutputHelper output) : IAsyncLifetime
 {
-    private readonly FolderDurabilityAcceptanceFixture _fixture = fixture;
+    // xUnit creates a new test instance for each phase. Run each method under its own
+    // Platform launcher so the fixture adopts a fresh, run-owned workload enrollment.
+    private readonly FolderDurabilityAcceptanceFixture _fixture = new();
     private readonly ITestOutputHelper _output = output;
 
+    ValueTask IAsyncLifetime.InitializeAsync() => _fixture.InitializeAsync();
+
+    ValueTask IAsyncDisposable.DisposeAsync() => _fixture.DisposeAsync();
+
     /// <summary>
-    /// Exercises the complete ordered durability matrix without granting authority through test state writes.
-    /// Every dependency failure on the opted-in lane is a failed test, including fixture initialization.
+    /// Proves idempotency, host replacement and replay against authenticated retained state.
     /// </summary>
     [Fact(Explicit = true)]
-    public async Task AuthenticatedRepositoryShouldPersistRestartReplayAndFailSafely()
+    public async Task AuthenticatedRepositoryShouldPersistAcrossRestartAndReplay()
     {
-        if (!_fixture.Enabled)
-        {
-            Assert.Skip($"Set {AspireFoldersAppHostFixture.OptInEnvironmentVariable}=true to execute durability acceptance.");
-            return;
-        }
-
-        await WaitUntilAsync(async () => (await _fixture.Store.GetAsync<FolderTenantAccessProjection>("statestore",
-            "projection:folders:tenant-access:" + _fixture.TenantId, TestContext.Current.CancellationToken).ConfigureAwait(true)).Value is not null, "managed tenant event delivery").ConfigureAwait(true);
-        _output.WriteLine("PASS tenant-authority: fresh managed tenant, real JWT claims and persisted tenant-access row");
-
-        await _fixture.OrganizationCommandAsync("InitializeOrganizationAclBaseline", ["manage_organization_acl"]).ConfigureAwait(true);
-        _output.WriteLine("PASS organization-command: authenticated baseline completed through EventStore");
-        await WaitForOrganizationAsync(2).ConfigureAwait(true);
-
-        string deniedKey = FolderDurabilityAcceptanceFixture.NewId();
-        using (HttpResponseMessage denied = await _fixture.MutateAsync("/api/v1/folders", CreatePayload("authority-required"), deniedKey).ConfigureAwait(true))
-        {
-            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(denied, HttpStatusCode.NotFound, "Missing explicit create grant").ConfigureAwait(true);
-            await AssertCanonicalDenialAsync(denied).ConfigureAwait(true);
-        }
-
-        await _fixture.RequireCreateAbsentAsync(deniedKey).ConfigureAwait(true);
-        _output.WriteLine("PASS missing-grant-denial: canonical safe failure, no retained folder stream or permission row");
-        await _fixture.OrganizationCommandAsync("GrantOrganizationAclPrincipal", ["create_folder", "read_metadata", "manage_folder_access"]).ConfigureAwait(true);
-        OrganizationPermissionProjection organization = await WaitForOrganizationAsync(5).ConfigureAwait(true);
-        _output.WriteLine("PASS organization-grants: three single-operation grants completed and persisted through sequence 5");
-        organization.Grants.ShouldContain(item => item.PrincipalId == _fixture.PrincipalId && item.Action == "create_folder");
+        RequireOptIn();
+        await InitializeOrganizationBaselineAsync().ConfigureAwait(true);
+        OrganizationPermissionProjection organization = await GrantOrganizationAccessAsync().ConfigureAwait(true);
         StreamReadPage organizationStream = await _fixture.ReadStreamAsync(_fixture.TenantId).ConfigureAwait(true);
         string organizationHash = RetainedHash(organizationStream);
+        AssertMetadataOnly(organizationStream);
         _output.WriteLine($"PASS organization-authority: managed tenant, explicit baseline/grants, persisted permission row; retainedSha256={organizationHash}");
 
         string key = FolderDurabilityAcceptanceFixture.NewId();
-        string folderId = _fixture.CreatedFolderId(key);
-        using (HttpResponseMessage created = await _fixture.MutateAsync("/api/v1/folders", CreatePayload("durability-acceptance"), key).ConfigureAwait(true))
-        {
-            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(created, HttpStatusCode.Accepted, "Public folder creation").ConfigureAwait(true);
-            (await created.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(true))
-                .GetProperty("idempotentReplay").GetBoolean().ShouldBeFalse();
-        }
-
-        FolderPermissionProjection folder = await WaitForFolderAsync(folderId).ConfigureAwait(true);
-        folder.IsCreated.ShouldBeTrue();
-        folder.IsArchived.ShouldBeFalse();
-        folder.TenantId.ShouldBe(_fixture.TenantId);
-        folder.OrganizationId.ShouldBe(_fixture.TenantId);
-        await AssertPositiveAclAsync(folderId).ConfigureAwait(true);
-        StreamReadPage stream = await _fixture.ReadStreamAsync(folderId).ConfigureAwait(true);
-        stream.Events.Count.ShouldBe(1);
-        stream.Events[0].EventTypeName.ShouldBe("Hexalith.Folders.Aggregates.Folder.FolderCreated");
-        stream.Events[0].PayloadVersion.ShouldBeNull();
+        (string folderId, FolderPermissionProjection folder, StreamReadPage stream) = await CreateFolderAsync(key).ConfigureAwait(true);
         string retainedHash = RetainedHash(stream);
-        AssertMetadataOnly(stream);
-        AssertMetadataOnly(organizationStream);
-        _output.WriteLine($"PASS accepted-mutation: persisted folder/event/ACL; events={stream.Events.Count}; retainedSha256={retainedHash}");
 
         using (HttpResponseMessage equivalent = await _fixture.MutateAsync("/api/v1/folders", CreatePayload("durability-acceptance"), key).ConfigureAwait(true))
         {
@@ -96,6 +57,7 @@ public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFi
         using (HttpResponseMessage conflicting = await _fixture.MutateAsync("/api/v1/folders", CreatePayload("different-intent"), key).ConfigureAwait(true))
         {
             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(conflicting, HttpStatusCode.Conflict, "Different intent conflict").ConfigureAwait(true);
+            await AssertProblemAsync(conflicting, "idempotency_conflict", "idempotency_conflict").ConfigureAwait(true);
         }
 
         RetainedHash(await _fixture.ReadStreamAsync(folderId).ConfigureAwait(true)).ShouldBe(retainedHash);
@@ -177,31 +139,44 @@ public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFi
         {
             using HttpResponseMessage unreadable = await _fixture.ProjectAsync(folderId, [invalid]).ConfigureAwait(true);
             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(unreadable, HttpStatusCode.UnprocessableEntity, "Unsupported replay event").ConfigureAwait(true);
-            JsonElement problem = await unreadable.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(true);
-            problem.GetProperty("code").GetString().ShouldBe("projection_unreadable");
+            await AssertProblemAsync(unreadable, "projection_unreadable", "projection_unreadable").ConfigureAwait(true);
         }
 
-        RetainedHash(await _fixture.ReadStreamAsync(folderId).ConfigureAwait(true)).ShouldBe(retainedHash);
-        JsonSerializer.Serialize((await _fixture.Store.GetAsync<FolderPermissionProjection>("statestore", FolderKey(folderId), TestContext.Current.CancellationToken).ConfigureAwait(true)).Value)
-            .ShouldBe(JsonSerializer.Serialize(folder));
+        await AssertFolderUnchangedAsync(folderId, folder, retainedHash).ConfigureAwait(true);
         _output.WriteLine("PASS zero-checkpoint-replay: both folds agree; unknown/version-invalid events fail before persisted advancement");
 
-        string foreign = await _fixture.ForeignTokenAsync().ConfigureAwait(true);
-        using (HttpClient client = _fixture.CreateFoldersClient(foreign))
-        using (HttpResponseMessage denied = await client.GetAsync($"/api/v1/folders/{folderId}/acl", TestContext.Current.CancellationToken).ConfigureAwait(true))
+        await AssertForeignTenantDeniedAsync(folderId, folder, retainedHash).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Proves that denied or unavailable authority fails closed without changing retained folder state.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public async Task AuthenticatedRepositoryShouldFailSafelyWithoutAuthorityOrDependencies()
+    {
+        RequireOptIn();
+        await InitializeOrganizationBaselineAsync().ConfigureAwait(true);
+
+        string deniedKey = FolderDurabilityAcceptanceFixture.NewId();
+        using (HttpResponseMessage denied = await _fixture.MutateAsync("/api/v1/folders", CreatePayload("authority-required"), deniedKey).ConfigureAwait(true))
         {
-            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(denied, HttpStatusCode.NotFound, "Foreign tenant protected read").ConfigureAwait(true);
-            await AssertCanonicalDenialAsync(denied, "safe_not_found").ConfigureAwait(true);
+            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(denied, HttpStatusCode.NotFound, "Missing explicit create grant").ConfigureAwait(true);
+            await AssertProblemAsync(denied, "not_found", "not_found").ConfigureAwait(true);
         }
 
-        RetainedHash(await _fixture.ReadStreamAsync(folderId).ConfigureAwait(true)).ShouldBe(retainedHash);
-        JsonSerializer.Serialize((await _fixture.Store.GetAsync<FolderPermissionProjection>("statestore", FolderKey(folderId), TestContext.Current.CancellationToken).ConfigureAwait(true)).Value)
-            .ShouldBe(JsonSerializer.Serialize(folder));
-        _output.WriteLine("PASS foreign-tenant-denial: canonical safe failure and unchanged persisted folder/events");
+        await _fixture.RequireCreateAbsentAsync(deniedKey).ConfigureAwait(true);
+        _output.WriteLine("PASS missing-grant-denial: canonical safe failure, no retained folder stream or permission row");
+
+        _ = await GrantOrganizationAccessAsync().ConfigureAwait(true);
+        (string folderId, FolderPermissionProjection folder, StreamReadPage stream) =
+            await CreateFolderAsync(FolderDurabilityAcceptanceFixture.NewId()).ConfigureAwait(true);
+        string retainedHash = RetainedHash(stream);
+
+        await AssertForeignTenantDeniedAsync(folderId, folder, retainedHash).ConfigureAwait(true);
 
         await AssertMalformedEvidenceAsync(folderId, folder).ConfigureAwait(true);
         await AssertUnavailableStorageAsync(folderId).ConfigureAwait(true);
-        RetainedHash(await _fixture.ReadStreamAsync(folderId).ConfigureAwait(true)).ShouldBe(retainedHash);
+        await AssertFolderUnchangedAsync(folderId, folder, retainedHash).ConfigureAwait(true);
         await AssertPositiveAclAsync(folderId).ConfigureAwait(true);
         _output.WriteLine("PASS dependency-failures: malformed evidence and bounded unavailable-store failure preserve persisted folder/events");
 
@@ -213,7 +188,7 @@ public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFi
         using (HttpResponseMessage denied = await _fixture.MutateAsync("/api/v1/folders", CreatePayload("revoked-grant"), revokedKey).ConfigureAwait(true))
         {
             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(denied, HttpStatusCode.NotFound, "Revoked create grant").ConfigureAwait(true);
-            await AssertCanonicalDenialAsync(denied).ConfigureAwait(true);
+            await AssertProblemAsync(denied, "not_found", "not_found").ConfigureAwait(true);
         }
 
         await _fixture.RequireCreateAbsentAsync(revokedKey).ConfigureAwait(true);
@@ -221,13 +196,77 @@ public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFi
         using (HttpResponseMessage denied = await client.GetAsync($"/api/v1/folders/{folderId}/acl", TestContext.Current.CancellationToken).ConfigureAwait(true))
         {
             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(denied, HttpStatusCode.NotFound, "Revoked folder access").ConfigureAwait(true);
-            await AssertCanonicalDenialAsync(denied).ConfigureAwait(true);
+            await AssertProblemAsync(denied, "folder_acl_denied", "not_found_to_caller").ConfigureAwait(true);
         }
 
-        RetainedHash(await _fixture.ReadStreamAsync(folderId).ConfigureAwait(true)).ShouldBe(retainedHash);
-        JsonSerializer.Serialize((await _fixture.Store.GetAsync<FolderPermissionProjection>("statestore", FolderKey(folderId), TestContext.Current.CancellationToken).ConfigureAwait(true)).Value)
-            .ShouldBe(JsonSerializer.Serialize(folder));
+        await AssertFolderUnchangedAsync(folderId, folder, retainedHash).ConfigureAwait(true);
         _output.WriteLine("PASS authority-denial: missing/revoked/foreign tenant denied without disclosure or folder append");
+    }
+
+    private void RequireOptIn()
+    {
+        if (!_fixture.Enabled)
+        {
+            Assert.Skip($"Set {AspireFoldersAppHostFixture.OptInEnvironmentVariable}=true to execute durability acceptance.");
+        }
+    }
+
+    private async Task InitializeOrganizationBaselineAsync()
+    {
+        await WaitUntilAsync(async () => (await _fixture.Store.GetAsync<FolderTenantAccessProjection>("statestore",
+            "projection:folders:tenant-access:" + _fixture.TenantId, TestContext.Current.CancellationToken).ConfigureAwait(true)).Value is not null, "managed tenant event delivery").ConfigureAwait(true);
+        _output.WriteLine("PASS tenant-authority: fresh managed tenant, real JWT claims and persisted tenant-access row");
+
+        await _fixture.OrganizationCommandAsync("InitializeOrganizationAclBaseline", ["manage_organization_acl"]).ConfigureAwait(true);
+        _output.WriteLine("PASS organization-command: authenticated baseline completed through EventStore");
+        await WaitForOrganizationAsync(2).ConfigureAwait(true);
+    }
+
+    private async Task<OrganizationPermissionProjection> GrantOrganizationAccessAsync()
+    {
+        await _fixture.OrganizationCommandAsync("GrantOrganizationAclPrincipal", ["create_folder", "read_metadata", "manage_folder_access"]).ConfigureAwait(true);
+        OrganizationPermissionProjection organization = await WaitForOrganizationAsync(5).ConfigureAwait(true);
+        _output.WriteLine("PASS organization-grants: three single-operation grants completed and persisted through sequence 5");
+        organization.Grants.ShouldContain(item => item.PrincipalId == _fixture.PrincipalId && item.Action == "create_folder");
+        return organization;
+    }
+
+    private async Task<(string FolderId, FolderPermissionProjection Folder, StreamReadPage Stream)> CreateFolderAsync(string key)
+    {
+        string folderId = _fixture.CreatedFolderId(key);
+        using (HttpResponseMessage created = await _fixture.MutateAsync("/api/v1/folders", CreatePayload("durability-acceptance"), key).ConfigureAwait(true))
+        {
+            await FolderDurabilityAcceptanceFixture.RequireStatusAsync(created, HttpStatusCode.Accepted, "Public folder creation").ConfigureAwait(true);
+            (await created.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(true))
+                .GetProperty("idempotentReplay").GetBoolean().ShouldBeFalse();
+        }
+
+        FolderPermissionProjection folder = await WaitForFolderAsync(folderId).ConfigureAwait(true);
+        folder.IsCreated.ShouldBeTrue();
+        folder.IsArchived.ShouldBeFalse();
+        folder.TenantId.ShouldBe(_fixture.TenantId);
+        folder.OrganizationId.ShouldBe(_fixture.TenantId);
+        await AssertPositiveAclAsync(folderId).ConfigureAwait(true);
+        StreamReadPage stream = await _fixture.ReadStreamAsync(folderId).ConfigureAwait(true);
+        stream.Events.Count.ShouldBe(1);
+        stream.Events[0].EventTypeName.ShouldBe("Hexalith.Folders.Aggregates.Folder.FolderCreated");
+        stream.Events[0].PayloadVersion.ShouldBeNull();
+        string retainedHash = RetainedHash(stream);
+        AssertMetadataOnly(stream);
+        _output.WriteLine($"PASS accepted-mutation: persisted folder/event/ACL; events={stream.Events.Count}; retainedSha256={retainedHash}");
+        return (folderId, folder, stream);
+    }
+
+    private async Task AssertForeignTenantDeniedAsync(string folderId, FolderPermissionProjection original, string retainedHash)
+    {
+        string foreign = await _fixture.ForeignTokenAsync().ConfigureAwait(true);
+        using HttpClient client = _fixture.CreateFoldersClient(foreign);
+        using HttpResponseMessage denied = await client.GetAsync($"/api/v1/folders/{folderId}/acl", TestContext.Current.CancellationToken).ConfigureAwait(true);
+        await FolderDurabilityAcceptanceFixture.RequireStatusAsync(denied, HttpStatusCode.NotFound, "Foreign tenant protected read").ConfigureAwait(true);
+        await AssertProblemAsync(denied, "safe_not_found", "not_found_to_caller").ConfigureAwait(true);
+
+        await AssertFolderUnchangedAsync(folderId, original, retainedHash).ConfigureAwait(true);
+        _output.WriteLine("PASS foreign-tenant-denial: canonical safe failure and unchanged persisted folder/events");
     }
 
     private async Task AssertMalformedEvidenceAsync(string folderId, FolderPermissionProjection original)
@@ -240,8 +279,7 @@ public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFi
             using HttpClient client = _fixture.CreateFoldersClient();
             using HttpResponseMessage response = await client.GetAsync($"/api/v1/folders/{folderId}/acl", TestContext.Current.CancellationToken).ConfigureAwait(true);
             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.Forbidden, "Malformed derived authorization evidence").ConfigureAwait(true);
-            JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(true);
-            problem.GetProperty("code").GetString().ShouldBe("authorization_evidence_malformed");
+            await AssertProblemAsync(response, "authorization_evidence_malformed", "authorization_denied").ConfigureAwait(true);
         }
         finally
         {
@@ -259,11 +297,11 @@ public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFi
             using HttpClient client = _fixture.CreateFoldersClient();
             using HttpResponseMessage response = await client.GetAsync($"/api/v1/folders/{folderId}/acl", TestContext.Current.CancellationToken).ConfigureAwait(true);
             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(response, HttpStatusCode.ServiceUnavailable, "Unavailable dependency protected read").ConfigureAwait(true);
-            await AssertCanonicalUnavailableAsync(response).ConfigureAwait(true);
+            await AssertProblemAsync(response, "tenant_projection_unavailable", "read_model_unavailable", retryable: true).ConfigureAwait(true);
             using HttpResponseMessage mutation = await _fixture.MutateAsync("/api/v1/folders", CreatePayload("unavailable-dependency"), failedKey,
                 retryTransientFailures: false).ConfigureAwait(true);
             await FolderDurabilityAcceptanceFixture.RequireStatusAsync(mutation, HttpStatusCode.ServiceUnavailable, "Unavailable dependency mutation").ConfigureAwait(true);
-            await AssertCanonicalUnavailableAsync(mutation).ConfigureAwait(true);
+            await AssertProblemAsync(mutation, "tenant_projection_unavailable", "read_model_unavailable", retryable: true).ConfigureAwait(true);
         }
         finally
         {
@@ -333,38 +371,29 @@ public sealed class FolderDurabilityAcceptanceTests(FolderDurabilityAcceptanceFi
 
     private static object CreatePayload(string name) => new { requestSchemaVersion = "v1", folderMetadata = new { displayName = name } };
 
-    private static async Task AssertCanonicalDenialAsync(HttpResponseMessage response, string? exactCode = null)
+    private async Task AssertFolderUnchangedAsync(string folderId, FolderPermissionProjection original, string retainedHash)
+    {
+        RetainedHash(await _fixture.ReadStreamAsync(folderId).ConfigureAwait(true)).ShouldBe(retainedHash);
+        JsonSerializer.Serialize((await _fixture.Store.GetAsync<FolderPermissionProjection>("statestore", FolderKey(folderId), TestContext.Current.CancellationToken).ConfigureAwait(true)).Value)
+            .ShouldBe(JsonSerializer.Serialize(original));
+    }
+
+    private async Task AssertProblemAsync(HttpResponseMessage response, string code, string category, bool? retryable = null)
     {
         JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(true);
-        string? code = problem.GetProperty("code").GetString();
-        if (exactCode is not null)
-        {
-            code.ShouldBe(exactCode);
-        }
-        else
-        {
-            new[] { "safe_not_found", "folder_acl_denied", "not_found" }.ShouldContain(code);
-        }
-
-        // The public gateway mapper normalizes an aggregate denial to not_found;
-        // direct layered authorization uses not_found_to_caller before submission.
-        problem.GetProperty("category").GetString().ShouldBe(code == "not_found" ? "not_found" : "not_found_to_caller");
+        problem.GetProperty("code").GetString().ShouldBe(code);
+        problem.GetProperty("category").GetString().ShouldBe(category);
         string text = problem.GetRawText();
         text.ShouldNotContain("FolderCreated");
         text.ShouldNotContain("accessOverrides");
         text.ShouldNotContain("durability-acceptance");
-    }
+        if (retryable is { } expected)
+        {
+            problem.GetProperty("retryable").GetBoolean().ShouldBe(expected);
+            text.ShouldNotContain("Exception");
+        }
 
-    private static async Task AssertCanonicalUnavailableAsync(HttpResponseMessage response)
-    {
-        JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(true);
-        problem.GetProperty("category").GetString().ShouldBe("read_model_unavailable");
-        new[] { "tenant_projection_unavailable", "tenant_projection_stale", "folder_acl_unavailable", "folder_acl_stale", "evidence_unavailable", "read_model_unavailable" }
-            .ShouldContain(problem.GetProperty("code").GetString());
-        problem.GetProperty("retryable").GetBoolean().ShouldBeTrue();
-        problem.GetRawText().ShouldNotContain("durability-acceptance");
-        problem.GetRawText().ShouldNotContain("accessOverrides");
-        problem.GetRawText().ShouldNotContain("Exception");
+        _output.WriteLine($"PASS problem contract: status={(int)response.StatusCode}; code={code}; category={category}");
     }
 
     private static ProjectionEventDto[] ToProjectionEvents(StreamReadPage page)
