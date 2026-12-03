@@ -38,8 +38,10 @@ public sealed class McpCliCatalogConformanceTests
         inventory.Length.ShouldBe(48);
         Type[] decorated = McpCliContractTestSupport.DecoratedTypes();
         decorated.ShouldAllBe(type => type.IsPublic, "every visibility is inspected, matching CatalogBuilder.GetTypes()");
-        string[] eligible = inventory.Where(row => !McpCliContractTestSupport.ExcludedIds.Contains(row[1]))
+        string[] eligible = inventory.Where(row => row[10] == "include")
             .Select(row => row[3]).Order(StringComparer.Ordinal).ToArray();
+        eligible.Length.ShouldBe(39);
+        inventory.Count(row => row[10] == "exclude").ShouldBe(9);
         eligible.ShouldBe(decorated.Select(type => type.FullName!).Order(StringComparer.Ordinal));
         eligible.ShouldBe(McpCliContractTestSupport.Operations.Select(row => row.Type.FullName!).Order(StringComparer.Ordinal));
         string decision = File.ReadAllText(Path.Combine(McpCliContractTestSupport.RepositoryRoot,
@@ -61,7 +63,22 @@ public sealed class McpCliCatalogConformanceTests
             string[] columns = rows.Single(cells => cells[1] == row[1]);
             columns.Length.ShouldBe(10, row[1]);
             columns[3].ShouldBe(row[3], row[1] + " exact CLR type");
-            if (McpCliContractTestSupport.ExcludedIds.Contains(row[1]))
+            if (row[10] == "exclude" && row[1].StartsWith('C'))
+            {
+                row[7].ShouldBe("K12");
+                row[8].ShouldBe("confidential-ui-only");
+                row[9].ShouldBe("defer");
+                OperationDeclaration retained = McpCliContractTestSupport.ConfidentialCommands.Single(item => item.Id == row[1]);
+                retained.Type.FullName.ShouldBe(row[3]);
+                retained.Type.IsDefined(typeof(HexalithCommandAttribute)).ShouldBeFalse(row[1]);
+                retained.Type.IsDefined(typeof(HexalithQueryAttribute)).ShouldBeFalse(row[1]);
+                columns[2].ShouldBe("excluded / defer: AD-23 K12 confidential UI only", row[1]);
+                columns[4].ShouldBe("— (undecorated)", row[1]);
+                columns[5].ShouldBe(retained.SpineOperation, row[1]);
+                columns[6].ShouldBe("FolderId (retained DTO; undecorated)", row[1]);
+                columns[7].ShouldBe(ContractSpineDriftGateTests.DecisionExemptionCodes(spine, retained), row[1]);
+            }
+            else if (row[10] == "exclude")
             {
                 columns[2].ShouldBe("excluded / defer: seed-backed operations_console_projection diagnostic", row[1]);
                 columns[4].ShouldBe("— (undecorated)", row[1]);
@@ -76,6 +93,8 @@ public sealed class McpCliCatalogConformanceTests
             }
             else
             {
+                row[10].ShouldBe("include");
+                row[9].ShouldBe("replace");
                 OperationDeclaration declaration = McpCliContractTestSupport.Operations.Single(item => item.Id == row[1]);
                 columns[2].ShouldBe("eligible", row[1] + " exact owner consent");
                 HexalithCommandAttribute? command = declaration.Type.GetCustomAttribute<HexalithCommandAttribute>();
@@ -84,14 +103,7 @@ public sealed class McpCliCatalogConformanceTests
                 columns[5].ShouldBe(declaration.SpineOperation, row[1] + " spine mapping");
                 columns[6].ShouldBe(command?.AggregateIdProperty ?? query?.AggregateIdProperty ?? "none", row[1] + " aggregate source");
                 columns[7].ShouldBe(ContractSpineDriftGateTests.DecisionExemptionCodes(spine, declaration), row[1] + " exemptions");
-                if (row[1] == "C10")
-                {
-                    spine["components"]!["schemas"]!.AsObject().ShouldContainKey(columns[5]);
-                }
-                else
-                {
-                    McpCliContractTestSupport.FindOperation(spine, columns[5]).ShouldNotBeNull(row[1]);
-                }
+                McpCliContractTestSupport.FindOperation(spine, columns[5]).ShouldNotBeNull(row[1]);
             }
 
             if (row[1].StartsWith('Q'))

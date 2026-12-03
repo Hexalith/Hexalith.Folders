@@ -38,7 +38,7 @@ public sealed class ContractSpineDriftGateTests
     {
         JsonObject spine = McpCliContractTestSupport.LoadSpine();
         var differences = new List<string>();
-        foreach (OperationDeclaration row in McpCliContractTestSupport.Operations)
+        foreach (OperationDeclaration row in McpCliContractTestSupport.Operations.Concat(McpCliContractTestSupport.ConfidentialCommands))
         {
             Dictionary<string, JsonObject> fields = ExpectedFields(spine, row);
             CompareObject(spine, row.Type, fields, row.Id + "/" + row.Type.Name, differences, row.Id);
@@ -121,7 +121,8 @@ public sealed class ContractSpineDriftGateTests
     public void CommandHeaderAndDuplicateBodyDriftCannotBeHidden(string id, string name, string mutation)
     {
         JsonObject spine = McpCliContractTestSupport.LoadSpine();
-        OperationDeclaration row = McpCliContractTestSupport.Operations.Single(item => item.Id == id);
+        OperationDeclaration row = McpCliContractTestSupport.Operations.Concat(McpCliContractTestSupport.ConfidentialCommands)
+            .Single(item => item.Id == id);
         if (mutation is "body-bound" or "body-required" or "body-dropped")
         {
             JsonObject body = spine["components"]!["schemas"]!["CommitWorkspaceRequest"]!.AsObject();
@@ -262,7 +263,7 @@ public sealed class ContractSpineDriftGateTests
     {
         JsonObject spine = McpCliContractTestSupport.LoadSpine();
         spine["components"]!["schemas"]!["MutateFilesRequest"]!["allOf"] = JsonNode.Parse(intersections);
-        OperationDeclaration row = McpCliContractTestSupport.Operations.Single(item => item.Id == "C10");
+        OperationDeclaration row = McpCliContractTestSupport.ConfidentialCommands.Single(item => item.Id == "C10");
         Dictionary<string, JsonObject> fields = ExpectedFields(spine, row);
         if (field == "addedScope")
         {
@@ -291,7 +292,7 @@ public sealed class ContractSpineDriftGateTests
             ["required"] = new JsonArray("requestSchemaVersion"),
         });
 
-        OperationDeclaration row = McpCliContractTestSupport.Operations.Single(item => item.Id == "C10");
+        OperationDeclaration row = McpCliContractTestSupport.ConfidentialCommands.Single(item => item.Id == "C10");
         DecisionExemptionCodes(spine, row).ShouldBe("E1, E3");
         var differences = new List<string>();
         CompareObject(spine, row.Type, ExpectedFields(spine, row), "C10/MutateFiles", differences, row.Id);

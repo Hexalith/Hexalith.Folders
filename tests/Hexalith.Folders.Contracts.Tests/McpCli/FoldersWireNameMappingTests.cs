@@ -18,7 +18,7 @@ public sealed class FoldersWireNameMappingTests
             .Select(match => match.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
         string[][] inventory = McpCliContractTestSupport.InventoryRows();
         OperationDeclaration[] commands = McpCliContractTestSupport.Operations.Where(row => row.Id.StartsWith('C')).ToArray();
-        commands.Length.ShouldBe(13);
+        commands.Length.ShouldBe(11);
         foreach (OperationDeclaration row in commands)
         {
             HexalithCommandAttribute declaration = row.Type.GetCustomAttribute<HexalithCommandAttribute>()!;

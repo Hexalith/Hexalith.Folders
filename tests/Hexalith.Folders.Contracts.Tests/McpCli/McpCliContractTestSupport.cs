@@ -24,7 +24,6 @@ internal static class McpCliContractTestSupport
     /// <summary>The exact eligible operation set and routing decisions, independent of reflection.</summary>
     internal static IReadOnlyList<OperationDeclaration> Operations { get; } =
     [
-        new("C01", typeof(Contracts.Commands.ArchiveFolder), "archive-folder", "ArchiveFolder", "FolderId", false),
         new("C02", typeof(Contracts.Commands.BindRepository), "bind-repository", "BindRepository", "FolderId", false),
         new("C03", typeof(Contracts.Commands.CommitWorkspace), "commit-workspace", "CommitWorkspace", "FolderId", true),
         new("C04", typeof(Contracts.Commands.ConfigureBranchRefPolicy), "configure-branch-ref-policy", "ConfigureBranchRefPolicy", "FolderId", false),
@@ -33,7 +32,6 @@ internal static class McpCliContractTestSupport
         new("C07", typeof(Contracts.Commands.CreateRepositoryBackedFolder), "create-repository-backed-folder", "CreateRepositoryBackedFolder", "FolderId", false),
         new("C08", typeof(Contracts.Commands.GrantFolderAccess), "grant-folder-access", "UpdateFolderAclEntry", "FolderId", false),
         new("C09", typeof(Contracts.Commands.LockWorkspace), "lock-workspace", "LockWorkspace", "FolderId", true),
-        new("C10", typeof(Contracts.Commands.MutateFiles), "mutate-files", "MutateFilesRequest", "FolderId", true),
         new("C11", typeof(Contracts.Commands.PrepareWorkspace), "prepare-workspace", "PrepareWorkspace", "FolderId", true),
         new("C12", typeof(Contracts.Commands.ReleaseWorkspaceLock), "release-workspace-lock", "ReleaseWorkspaceLock", "FolderId", true),
         new("C13", typeof(Contracts.Commands.RevokeFolderAccess), "revoke-folder-access", "UpdateFolderAclEntry", "FolderId", false),
@@ -67,15 +65,16 @@ internal static class McpCliContractTestSupport
         new("Q35", typeof(Contracts.Queries.ValidateProviderReadiness), "validate-provider-readiness", "ValidateProviderReadiness", "ProviderBindingRef", false),
     ];
 
-    /// <summary>The diagnostics that retain their inventory defer disposition.</summary>
-    internal static IReadOnlySet<string> ExcludedIds { get; } = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "Q04", "Q06", "Q10", "Q12", "Q15", "Q17", "Q20",
-    };
+    /// <summary>Retained command DTOs covered by the spine gates but excluded from the agent catalog by AD-23.</summary>
+    internal static IReadOnlyList<OperationDeclaration> ConfidentialCommands { get; } =
+    [
+        new("C01", typeof(Contracts.Commands.ArchiveFolder), "archive-folder", "ArchiveFolder", "FolderId", false),
+        new("C10", typeof(Contracts.Commands.MutateFiles), "mutate-files", "MutateFilesRequest", "FolderId", true),
+    ];
 
-    /// <summary>Gets the immutable migration inventory as row ID, canonical name, CLR type and wire.</summary>
+    /// <summary>Gets approved inventory 1.1.0 rows, whose enrollment column is the exposure oracle.</summary>
     internal static string[][] InventoryRows() => File.ReadLines(Path.Combine(RepositoryRoot,
-        "references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.md"))
+        "references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md"))
         .Where(line => Regex.IsMatch(line, @"^\| [CQ][0-9]{2} \| `folders\."))
         .Select(line => line.Split('|', StringSplitOptions.TrimEntries)
             .Select(cell => cell.Trim('`')).ToArray())

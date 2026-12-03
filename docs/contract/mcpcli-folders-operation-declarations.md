@@ -15,29 +15,29 @@ The declaration drift gate checks the current candidate `contract_spine_sha256`
 The owner decision above identifies the original handoff bytes.
 
 The assembly declares module `folders`, String identifiers, Explicit wire types,
-public tenant selection and the default McpCli serializer. Its only package
-dependency is `Hexalith.McpCli.Abstractions` 3.0.0, centrally pinned by Builds
-(current dependency maintenance update, 2026-11-15).
-There are 13 Commands and 28 Queries. The seven seed-backed
-`operations_console_projection` diagnostics remain undecorated and deferred;
-each still requires a product-approved C13 not-applicable declaration.
+public tenant selection and the default McpCli serializer. See the [Story 6.1
+producer handoff](../operations/mcpcli-folders-upstream-handoff.md) for the exact
+package graph, current Gateway coverage and release blockers.
 
-Decorating these 41 types is owner consent to agent exposure without human
-confirmation, including archive C01, provider-binding configuration C05,
-file removal within C10 and ACL revoke C13. Gateway admission and authorization
-remain mandatory. The selected live-vector chain is **C06 CreateFolder → C08
-GrantFolderAccess → Q29 ListFolderAclEntries**. McpCli enrollment owns live
-vectors and runtime catalog gates; these declarations alone do not authorize
-retirement of the legacy binaries or establish live Gateway readiness.
+Approved inventory **1.1.0** supersedes the earlier Story 5.12 exposure decision.
+The source catalog has **11 Commands and 28 Queries**. C01 and C10 are AD-23
+K12 confidential UI only. Their DTOs, runtime behavior and legacy surfaces
+remain intact, but they have no public agent declaration. Seven seed-backed
+`operations_console_projection` diagnostics remain undecorated and deferred.
+Each still requires a product-approved C13 not-applicable declaration.
 
-## Candidate decisions and routing
+The proposed live-vector chain is **C06 CreateFolder → C08 GrantFolderAccess
+→ Q29 ListFolderAclEntries**. Gateway admission and authorization remain
+mandatory. Enrollment needs a separate exact-release and live-scenario approval.
+These declarations do not authorize retirement of the legacy binaries or
+establish live Gateway readiness.
 
-`eligible` is the owner's decision for the next inventory revision; the immutable
-upstream inventory retains its current `defer / exclude` disposition until
-McpCli Story 5.8 revises it. The CLR names below are exact. Excluded rows retain
-their candidate names and have no declaration or wire route in this assembly.
-Every declared operation uses domain `folders`. Every query projection type is
-the kebab operation part of its canonical inventory name.
+## Approved inventory and routing
+
+The CLR names below are exact. Excluded rows retain their historical candidate
+types and have no agent wire declaration in this assembly. Every declared
+operation uses domain `folders`. Every query projection type is the kebab
+operation part of its canonical inventory name.
 
 Exemptions used by the drift gate:
 
@@ -65,7 +65,7 @@ Exemptions used by the drift gate:
   the platform-native task carrier. The value must match the domain's lowercase
   grammar `\A[a-z0-9._-]+\z` with at most 128 characters (G2/G3 below). McpCli
   profiles have an empty extension allowlist by default. For an empty allowlist,
-  run `config set <profile> allowedExtensions taskId` before any of the 13 Commands
+  run `config set <profile> allowedExtensions taskId` before any included Command
   can carry task context. This setter replaces the entire allowlist. For an
   existing allowlist, preserve every currently permitted key and include `taskId`
   in the comma-separated value, for example `existingKey,taskId` when `existingKey`
@@ -78,7 +78,7 @@ Exemptions used by the drift gate:
 
 | ID | Owner eligibility | CLR type | Explicit wire name | Spine operation/component | Aggregate source | Exemptions | Fixed freshness |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| C01 | eligible | `Hexalith.Folders.Contracts.Commands.ArchiveFolder` | `Hexalith.Folders.Commands.ArchiveFolder` | `ArchiveFolder` | `FolderId` | E1, E6 | — |
+| C01 | excluded / defer: AD-23 K12 confidential UI only | `Hexalith.Folders.Contracts.Commands.ArchiveFolder` | — (undecorated) | `ArchiveFolder` | `FolderId (retained DTO; undecorated)` | E1, E6 | — |
 | C02 | eligible | `Hexalith.Folders.Contracts.Commands.BindRepository` | `Hexalith.Folders.Commands.BindRepository` | `BindRepository` | `FolderId` | E1, E6 | — |
 | C03 | eligible | `Hexalith.Folders.Contracts.Commands.CommitWorkspace` | `Hexalith.Folders.Commands.CommitWorkspace` | `CommitWorkspace` | `FolderId` | E1 | — |
 | C04 | eligible | `Hexalith.Folders.Contracts.Commands.ConfigureBranchRefPolicy` | `Hexalith.Folders.Commands.ConfigureBranchRefPolicy` | `ConfigureBranchRefPolicy` | `FolderId` | E1, E6 | — |
@@ -87,7 +87,7 @@ Exemptions used by the drift gate:
 | C07 | eligible | `Hexalith.Folders.Contracts.Commands.CreateRepositoryBackedFolder` | `Hexalith.Folders.Commands.CreateRepositoryBackedFolder` | `CreateRepositoryBackedFolder` | `FolderId` | E1, E6 | — |
 | C08 | eligible | `Hexalith.Folders.Contracts.Commands.GrantFolderAccess` | `Hexalith.Folders.Commands.GrantFolderAccess` | `UpdateFolderAclEntry` | `FolderId` | E1, E2, E6 | — |
 | C09 | eligible | `Hexalith.Folders.Contracts.Commands.LockWorkspace` | `Hexalith.Folders.Commands.LockWorkspace` | `LockWorkspace` | `FolderId` | E1 | — |
-| C10 | eligible | `Hexalith.Folders.Contracts.Commands.MutateFiles` | `Hexalith.Folders.Commands.MutateFiles` | `MutateFilesRequest` | `FolderId` | E1, E3 | — |
+| C10 | excluded / defer: AD-23 K12 confidential UI only | `Hexalith.Folders.Contracts.Commands.MutateFiles` | — (undecorated) | `MutateFilesRequest` | `FolderId (retained DTO; undecorated)` | E1, E3 | — |
 | C11 | eligible | `Hexalith.Folders.Contracts.Commands.PrepareWorkspace` | `Hexalith.Folders.Commands.PrepareWorkspace` | `PrepareWorkspace` | `FolderId` | E1 | — |
 | C12 | eligible | `Hexalith.Folders.Contracts.Commands.ReleaseWorkspaceLock` | `Hexalith.Folders.Commands.ReleaseWorkspaceLock` | `ReleaseWorkspaceLock` | `FolderId` | E1 | — |
 | C13 | eligible | `Hexalith.Folders.Contracts.Commands.RevokeFolderAccess` | `Hexalith.Folders.Commands.RevokeFolderAccess` | `UpdateFolderAclEntry` | `FolderId` | E1, E2, E6 | — |
@@ -162,9 +162,9 @@ reference for McpCli enrollment; the runtime lint gate remains McpCli-owned.
 
 | Decision | Affected inventory and legacy rows | Rationale and accepted loss | Replacement |
 | --- | --- | --- | --- |
-| V04/V05 | C10; M01/M04/M13; L24–L26 (content input on add/change) | Generic typed JSON has no local-file/stdin upload helper or derived evidence. The owner accepts losing those input conveniences while retaining the evidence requirements. | Caller sends inline content, media type, decoded byte length, content-hash reference and path/policy evidence. The decoded inline limit is inclusive at 262144 bytes. Content from 262145 through 1048576 bytes remains deferred pending McpCli 5.2 staging; this declaration grants no staging readiness. Above 1048576 bytes remains invalid. |
+| V04/V05 | C10 (historical proposal, excluded by AD-23); M01/M04/M13; L24–L26 (content input on add/change) | Generic typed JSON has no local-file/stdin upload helper or derived evidence. The owner accepts losing those input conveniences while retaining the evidence requirements. | Caller sends inline content, media type, decoded byte length, content-hash reference and path/policy evidence. The decoded inline limit is inclusive at 262144 bytes. Content from 262145 through 1048576 bytes remains deferred pending McpCli 5.2 staging; this declaration grants no staging readiness. Above 1048576 bytes remains invalid. |
 | V07 | C01–C13; M01–M14; CLI mutation leaves L01/L05–L07/L10/L13–L14/L16–L18/L24–L27 | Generic McpCli keeps caller-owned idempotency keys and rejects legacy `sha256:` keys; the owner accepts loss of `--allow-auto-key` and hash-format sourcing. No implicit conversion or replacement key is permitted. | Caller supplies a canonical uppercase ULID. Story 5.13 preserves replay, conflict, expiry and task association during admission. |
-| V09 | All eligible C01–C13 and Q01–Q35 except Q04/Q06/Q10/Q12/Q15/Q17/Q20; all CLI leaves L01–L42; M01–M49 excluding diagnostics M18/M20/M24/M26/M29/M31/M34 | The owner accepts losing legacy credential precedence, human output and distinct operational exits 64–77 because generic heads use their own profile and result contracts. | McpCli profiles, JSON output and operational exit 2; Story 5.8 records setup/result migration and secret-safe evidence. |
+| V09 | All included Commands and Queries per inventory 1.1.0; all CLI leaves L01–L42; M01–M49 excluding diagnostics M18/M20/M24/M26/M29/M31/M34 | The owner accepts losing legacy credential precedence, human output and distinct operational exits 64–77 because generic heads use their own profile and result contracts. | McpCli profiles, JSON output and operational exit 2; Story 5.8 records setup/result migration and secret-safe evidence. |
 | R01 | Q28 ListAuditTrail; resource audit-trail | Generic McpCli v1 exposes operations without MCP resource transport. The owner accepts loss of the resource interface. | The authorized metadata query `folders.list-audit-trail`, with typed filter/cursor/limit fields and fixed eventually_consistent freshness. |
 | R02 | Q30 ListFolderFiles; resource folder-tree | Generic McpCli v1 exposes operations without MCP resource transport. The owner accepts loss of the resource interface. | The task/workspace-scoped metadata query `folders.list-folder-files`, with typed cursor/limit fields and fixed snapshot_per_task freshness. |
 
@@ -196,7 +196,7 @@ reference for McpCli enrollment; the runtime lint gate remains McpCli-owned.
   evidence before execution. No handler change is made by 5.12.
 - **task-extension-profile — McpCli enrollment and Folders parity setup:**
   McpCli 5.8/6.1 vectors and Folders 5.10/5.11 must configure the selected caller
-  profile to allow `taskId` for all 13 Commands. For an empty allowlist, use
+  profile to allow `taskId` for all included Commands. For an empty allowlist, use
   `config set <profile> allowedExtensions taskId`. The setter replaces the entire
   allowlist, so preserve all currently permitted keys in its comma-separated value
   when adding `taskId` to an existing allowlist. The allowlist is empty by default

@@ -83,7 +83,7 @@ public sealed class FoldersIdentifierRoundTripTests
         };
         JsonSerializerOptions options = McpCliContractTestSupport.CreateCanonicalPayloadOptions();
         var covered = new HashSet<string>(StringComparer.Ordinal);
-        foreach (OperationDeclaration row in McpCliContractTestSupport.Operations)
+        foreach (OperationDeclaration row in McpCliContractTestSupport.Operations.Concat(McpCliContractTestSupport.ConfidentialCommands))
         {
             object template = Sample(row.Type, "opaque_Unassigned0123456789");
             JsonObject fixture = JsonSerializer.SerializeToNode(template, row.Type, options)!.AsObject();
