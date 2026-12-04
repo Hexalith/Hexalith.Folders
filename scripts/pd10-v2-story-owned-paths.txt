@@ -1692,6 +1692,7 @@ tests/Hexalith.Folders.Tests/Providers/GitHub/ThrowingReadOnlyList.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/OverproducingProviderSupportEvidenceReadModel.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderReadinessValidationServiceTests.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderSupportEvidenceQueryHandlerTests.cs
+tests/Hexalith.Folders.Tests/Providers/Shared/ProviderDestinationCollectionKeyCompatibilityTests.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderDestinationPolicyTests.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressAmbientHandler.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressQualificationCollection.cs

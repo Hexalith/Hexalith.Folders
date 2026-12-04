@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: f15fceba3c46a689e97fdbcb416b8f5b2e8493a577523469890d1041e1557e0b
-artifact_count: 1790
+candidate_set_sha256: d7489f29d154dfbb2d4ab119726d510d013ba4cd798a0867965470ce815db6c7
+artifact_count: 1791
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -66,8 +66,8 @@ artifacts:
     sha256: 1668bc8267368efc62b06319ac5e0a17b20a81b2e9e1e56e3e9dfdfa21a988da
   - path: "docs/operations/provider-integration-and-testing.md"
     kind: file
-    bytes: 32974
-    sha256: 7e6156a613cb223cbfcdf7282ce5a9581911ab5304e481cd0b48989b870703d0
+    bytes: 33644
+    sha256: 8b626f1438d1c6ca1a0823f6829863a98c79f929e83105cb45c7f051fb7cfe5b
   - path: "docs/sdk/api-reference.md"
     kind: file
     bytes: 18910
@@ -114,8 +114,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 129000
-    sha256: 035a3631c290631142df382dbb7a9fcc20e65024e81f144398adbaa93279b3d7
+    bytes: 129100
+    sha256: d02c43e270581659ff112f5590d3cf20e6250a12ff02aaff0d2ab1cfc196ec5c
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -6796,6 +6796,10 @@ artifacts:
     kind: file
     bytes: 24888
     sha256: 19981a9c29399a20602fcb6944735e529cc3bde0140a87576241616716cb7bb4
+  - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderDestinationCollectionKeyCompatibilityTests.cs"
+    kind: file
+    bytes: 4868
+    sha256: 97d429238bd4ca5719a5bd172b59b72f8177376fea661bd37dab6b9cf24bc2bd
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderDestinationPolicyTests.cs"
     kind: file
     bytes: 20540

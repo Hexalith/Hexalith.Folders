@@ -426,6 +426,14 @@ list fails startup. Add the configuration provider directly or chain its full co
 A chained section or custom wrapper that hides the source of the winning list cannot establish
 which ports were replaced.
 
+Author `AllowedPorts` and `PrivateDestinations` as arrays, or use numeric child keys such as
+`AllowedPorts:0` in flattened settings. The current binder also accepts named object children in these
+collections for compatibility. The names do not identify or authorize destinations. Each bound port and
+approval still has to pass the same validation, and an invalid value produces only the bounded
+`Provider destination settings are malformed.` diagnostic. Rejecting named children at startup would
+break existing configurations that bind to the same validated values. Inventory and migrate those
+configurations before introducing a separately approved shape restriction.
+
 The clients do not use system proxies, cookie jars, automatic redirects, or host-wide HTTP discovery
 and retry handlers. Each new socket uses one of
 the normalized addresses validated for that request, with TLS still verifying the original host. A

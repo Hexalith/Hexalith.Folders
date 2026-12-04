@@ -3690,6 +3690,8 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
   summary: Evaluate rejecting nonindexed child keys in provider destination collections.
   evidence: The configuration binder accepts named children as array entries. The existing validators still enforce valid ports and fully specified private approvals. Tightening accepted key shapes needs a compatibility decision for deployed configuration sources.
+  status: done 2026-12-04
+  resolution: Named JSON children and indexed arrays bind the same admitted ports and approval values. Both forms reject malformed ports and approval addresses without disclosing keys or values. The runbook recommends indexed authoring and records the compatibility break a stricter startup rule would introduce. No runtime shape or value validation changed.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
   summary: Evaluate whether explicitly registered HTTP client post-configurers should be able to override Forgejo client properties.
