@@ -440,6 +440,12 @@ the normalized addresses validated for that request, with TLS still verifying th
 prohibited answer causes the entire resolution to fail, even if another answer is public. Read redirects
 are limited to three hops and stay within the same HTTPS authority. Mutations never follow a redirect.
 
+Ordinary host-wide HTTP defaults cannot override the named Forgejo client. Trusted host code that
+explicitly registers a named `IPostConfigureOptions<HttpClientFactoryOptions>` after Folders can
+change client properties such as the default 30-second timeout. Folders leaves that option in place
+because it does not change destination admission or replace the pinned handler pipeline. The adapter
+clears the client's default headers before attaching its own bearer credential and product header.
+
 Forgejo stage and commit use the same guarded HTTPS transport for the actual Git operation. Libgit2
 continues to negotiate and verify Git objects and refs, but it receives a process-local remote handle, not
 an HTTPS destination. The managed transport sends the advertisement and pack requests and does not

@@ -3701,3 +3701,6 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
   summary: Evaluate whether explicitly registered HTTP client post-configurers should be able to override Forgejo client properties.
   evidence: A host can add `IPostConfigureOptions<HttpClientFactoryOptions>` after Folders registration and change properties such as timeout. The Forgejo filter still owns the transport and the adapter clears default request headers. Removing the remaining client property override channel is broader than handler and header isolation.
+  status: done 2026-12-04
+  resolution: Retained later named post-configuration for trusted host code. The exact client used by the adapter observes the configured timeout, while the port still uses the guarded transport, clears host default headers, and refuses a prohibited destination before connecting. The provider runbook documents the distinction.
+  verification_note: The Debug/source Core build and all 56 provider-egress tests passed. No runtime configuration behavior changed.

@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 58837b3a5b84329d632a635d93fb21ff4cc711140314e1b4bbb610b56c84c92b
+candidate_set_sha256: 73737d61844d8f9dd3ea9fa804585e3a029df2e7ea766c718bf19d7c5a27986d
 artifact_count: 1792
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -66,8 +66,8 @@ artifacts:
     sha256: 1668bc8267368efc62b06319ac5e0a17b20a81b2e9e1e56e3e9dfdfa21a988da
   - path: "docs/operations/provider-integration-and-testing.md"
     kind: file
-    bytes: 33644
-    sha256: 8b626f1438d1c6ca1a0823f6829863a98c79f929e83105cb45c7f051fb7cfe5b
+    bytes: 34140
+    sha256: c4d4faedfcfc1406cfc1402457a432b73dec09410dcaba12d239e35d2e4a5f96
   - path: "docs/sdk/api-reference.md"
     kind: file
     bytes: 18910
@@ -6814,8 +6814,8 @@ artifacts:
     sha256: f07278ad99679e637d8079b018a3cd290d0e6fd44d668b0c0382fa449681f331
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressRegistrationTests.cs"
     kind: file
-    bytes: 41951
-    sha256: 2a5f0b19885380bce581c688ccbff14576d11a971d4be154c7fa865fd3d67587
+    bytes: 48006
+    sha256: 29c482ecd32588f2a2373f4c04244500c20004346534d87bcf8300835c2f6d62
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestBuilderFilter.cs"
     kind: file
     bytes: 421

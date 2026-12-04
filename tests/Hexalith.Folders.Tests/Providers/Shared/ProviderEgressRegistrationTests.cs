@@ -317,7 +317,7 @@ public sealed class ProviderEgressRegistrationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task NamedForgejoClientExclusivelyOwnsItsConfigurationInEitherRegistrationOrder(bool defaultsLast)
+    public async Task NamedForgejoClientIsIsolatedFromHostWideDefaultsInEitherRegistrationOrder(bool defaultsLast)
     {
         ServiceCollection services = new();
         List<string?> afterNext = [];
@@ -386,6 +386,120 @@ public sealed class ProviderEgressRegistrationTests
                 }
             }));
         }
+    }
+
+    [Fact]
+    public async Task NamedForgejoPostConfigurationCanChangeTimeoutWithoutChangingTheGuardedRequest()
+    {
+        const string deniedHost = "denied.forgejo.example.test";
+        const string headerName = "X-Host-Default";
+        const string headerValue = "synthetic-host-default";
+        TimeSpan hostTimeout = TimeSpan.FromSeconds(45);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using X509Certificate2 certificate = CreateCertificate(ForgejoHost);
+        ConcurrentQueue<HttpClient> configuredClients = new();
+        ConcurrentQueue<(string Path, HttpClient? Client, bool HasHostDefault, bool HasAdapterBearer, bool HasAdapterProduct)> observations = new();
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listen =>
+            listen.UseHttps(certificate)));
+        await using WebApplication origin = builder.Build();
+        origin.Run(async context =>
+        {
+            string path = context.Request.Path.Value!;
+            observations.Enqueue((path, configuredClients.LastOrDefault(), context.Request.Headers.ContainsKey(headerName),
+                string.Equals(context.Request.Headers.Authorization.ToString(), "Bearer " + CredentialSentinel, StringComparison.Ordinal),
+                string.Equals(context.Request.Headers.UserAgent.ToString(), ForgejoProviderConstants.ProductHeader, StringComparison.Ordinal)));
+            context.Response.ContentType = "application/json";
+            string json = path switch
+            {
+                "/api/v1/user" => """{"id":7,"login":"fixture-user"}""",
+                "/api/v1/version" => """{"version":"16.0.3"}""",
+                _ => throw new InvalidOperationException("Unexpected Forgejo readiness path."),
+            };
+            await context.Response.WriteAsync(json, token).ConfigureAwait(false);
+        });
+        await origin.StartAsync(token).ConfigureAwait(true);
+        int originPort = new Uri(origin.Urls.Single()).Port;
+        int guardedConnections = 0;
+        int deniedResolutions = 0;
+        ProviderDestinationPolicy policy = new(new(),
+            (name, _) =>
+            {
+                if (name == deniedHost)
+                {
+                    Interlocked.Increment(ref deniedResolutions);
+                    return Task.FromResult(new[] { IPAddress.Loopback });
+                }
+
+                name.ShouldBe(ForgejoHost);
+                return Task.FromResult(new[] { VettedSyntheticAddress });
+            },
+            (endpoint, cancellationToken) =>
+            {
+                endpoint.Address.ShouldBe(VettedSyntheticAddress);
+                endpoint.Port.ShouldBe(443);
+                Interlocked.Increment(ref guardedConnections);
+                return ConnectLoopbackAsync(originPort, cancellationToken);
+            },
+            new SslClientAuthenticationOptions
+            {
+                CertificateChainPolicy = new X509ChainPolicy
+                {
+                    TrustMode = X509ChainTrustMode.CustomRootTrust,
+                    CustomTrustStore = { certificate },
+                    RevocationMode = X509RevocationMode.NoCheck,
+                },
+            });
+        ServiceCollection services = new();
+        services.AddSingleton(policy);
+        services.AddFoldersProviderReadiness();
+        int hostHandlerActions = 0;
+        services.PostConfigure<HttpClientFactoryOptions>(ForgejoHttpApiClientFactory.HttpClientName, options =>
+        {
+            options.HttpClientActions.Add(client =>
+            {
+                client.Timeout = hostTimeout;
+                client.DefaultRequestHeaders.Add(headerName, headerValue);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("SyntheticHost/1.0");
+                configuredClients.Enqueue(client);
+            });
+            options.HttpMessageHandlerBuilderActions.Add(http =>
+            {
+                hostHandlerActions++;
+                http.PrimaryHandler = new ProviderEgressTestHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden));
+            });
+        });
+        await using ServiceProvider registrations = services.BuildServiceProvider();
+        IHttpClientFactory factory = registrations.GetRequiredService<IHttpClientFactory>();
+        using HttpClient rawClient = factory.CreateClient(ForgejoHttpApiClientFactory.HttpClientName);
+        rawClient.Timeout.ShouldBe(hostTimeout);
+        rawClient.DefaultRequestHeaders.GetValues(headerName).ShouldBe([headerValue]);
+
+        string? failure = await ForgejoRegisteredDestinationFixture.ExecuteAsync(
+            registrations, CredentialSentinel, ForgejoHost, mutation: false, token).ConfigureAwait(true);
+
+        failure.ShouldBeNull();
+        configuredClients.Count.ShouldBe(2);
+        configuredClients.First().ShouldBeSameAs(rawClient);
+        HttpClient adapterClient = configuredClients.Last();
+        adapterClient.ShouldNotBeSameAs(rawClient);
+        adapterClient.Timeout.ShouldBe(hostTimeout);
+        observations.Select(item => item.Path).ShouldBe(["/api/v1/user", "/api/v1/version"]);
+        observations.ShouldAllBe(item => ReferenceEquals(item.Client, adapterClient)
+            && !item.HasHostDefault && item.HasAdapterBearer && item.HasAdapterProduct);
+        int admittedConnections = guardedConnections;
+        admittedConnections.ShouldBeGreaterThan(0);
+
+        string? denied = await ForgejoRegisteredDestinationFixture.ExecuteAsync(
+            registrations, CredentialSentinel, deniedHost, mutation: false, token).ConfigureAwait(true);
+
+        denied.ShouldBe(nameof(ForgejoApiFailureCondition.EndpointDestinationProhibited));
+        configuredClients.Count.ShouldBe(3);
+        configuredClients.Last().Timeout.ShouldBe(hostTimeout);
+        deniedResolutions.ShouldBeGreaterThan(0);
+        guardedConnections.ShouldBe(admittedConnections);
+        observations.Count.ShouldBe(2);
+        hostHandlerActions.ShouldBe(0);
     }
 
     [Fact]
