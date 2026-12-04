@@ -2,7 +2,7 @@
 type: "initiative"
 title: "Folders"
 sources: ["_bmad-output/initiative-folders/prd-folders/prd-folders.md"]
-companions: ["_bmad-output/initiative-folders/architecture-folders/architecture-folders.md", "_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md", "_bmad-output/initiative-folders/product-brief-hexalith-folders/product-brief-hexalith-folders.md"]
+companions: ["_bmad-output/initiative-folders/architecture-folders/architecture-folders.md", "_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md", "_bmad-output/initiative-folders/product-brief-hexalith-folders/product-brief-hexalith-folders.md", "_bmad-output/initiative-folders/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution.md"]
 status: "in-progress"
 risk: "high"
 ---
@@ -245,6 +245,8 @@ Authorized developers and agents can complete repository-backed work without byp
 - historical tracker — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - migration — `_bmad-output/migration-v6-v7/migration-v6-v7.md`
 - deferred work — `_bmad-output/initiative-folders/deferred-work.md`
+
+- draft companion for Story 1.17 — `_bmad-output/initiative-folders/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution.md` (not adopted as delivery or authorization evidence)
 
 ## Notes
 
