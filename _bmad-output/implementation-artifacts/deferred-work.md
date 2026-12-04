@@ -293,7 +293,8 @@ decision: 2026-08-25 Separate dimensions — Add versioned lifecycle and binding
 origin: migrated from legacy ledger ("Deferred from: code review of 2-7-inspect-folder-lifecycle-and-binding-status (2026-05-19)"), 2026-08-24
 location: src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs:42
 reason: `InMemoryFolderLifecycleStatusReadModel` registered as production default [`src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs:42`] — deferred, intentional pattern matching `InMemoryFolderTenantAccessProjectionStore` and `InMemoryEffectivePermissionsReadModel`. Production deployment is expected to register the real implementation; revisit in Epic 7 production wiring. A later 2026-07-07 course correction superseded the stale Epic 7 ownership and moved production projection wiring to Epic 11 Story 11.10.
-status: open
+status: done 2026-12-04
+resolution: The production Server calls `AddFoldersOperationalStatusPersistence`, which replaces the in-memory lifecycle reader with `EventStoreOperationalStatusReadModel`.
 
 ### DW-42: Singleton lifetime for query handler and read model risks captive dependency if any collaborator becomes scoped
 
@@ -416,7 +417,8 @@ decision: 2026-08-25 Add action grants — Add an additive granular action-grant
 origin: migrated from legacy ledger ("Deferred from: code review of 2-5-inspect-effective-permissions (2026-05-19)"), 2026-08-24
 location: src/Hexalith.Folders/Authorization/InMemoryEffectivePermissionsReadModel.cs:27
 reason: `InMemoryEffectivePermissionsReadModel` key scope is `(managedTenantId, folderId)` only [`src/Hexalith.Folders/Authorization/InMemoryEffectivePermissionsReadModel.cs:27`] — deferred, testing-only seam; project context "Critical Don't-Miss" requires production cache keys scoped by authoritative tenant, folder, principal, task/workspace scope, revocation watermark, and read-consistency class. The handler post-filters evidence rows by principal so the response is correct today. Revisit when a durable production read model replaces the in-memory implementation.
-status: open
+status: done 2026-12-04
+resolution: The production Server and Workers replace `InMemoryEffectivePermissionsReadModel` with the EventStore reader. The durable tenant/folder row is source data, and the reader evaluates scope, freshness and effective permissions per request.
 
 ### DW-59: `EffectivePermissionPrincipal` record equality is case-sensitive on `PrincipalId`
 
@@ -1145,7 +1147,8 @@ archived: 2026-11-30
 origin: migrated from legacy ledger ("Deferred from: code review of 1-2-establish-root-configuration-and-submodule-policy (2026-05-12)"), 2026-08-24
 location: ScaffoldContractTests.ProjectReferencesFollowAllowedDependencyDirection
 reason: `ScaffoldContractTests.ProjectReferencesFollowAllowedDependencyDirection` now locks down the entire 24-project dependency graph — properly Story 1.1's territory and brittle. Acceptable per Story 1.2's "solution/dependency smoke test" allowance; revisit ownership in a Story 1.1 review iteration.
-status: open
+status: done 2026-12-04
+resolution: Story 1.1 owns the exact dependency inventory. DW-103 (`d0068ec7`) moved it into an independently maintained fixture while retaining exact graph, direction and special-edge checks.
 
 ### DW-174: `ProductionUrl` regex in `ExitCriteriaDecisionArtifactTests` would reject legitimate documentation citations such as `https://learn.microsoft.com/...` if any are added later
 
@@ -1511,7 +1514,8 @@ archived: 2026-11-24
 origin: migrated from legacy ledger ("Deferred from: code review of 1-15-wire-safety-invariant-ci-gates round 3 (2026-05-18)"), 2026-08-24
 location: tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.cs
 reason: AssertMetadataOnly Linux absolute-path roots expansion (`/home/`, `/Users/`, `/var/`, `/tmp/`) [`tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.cs` `AssertMetadataOnly`] — overlaps prior defer; primary CI is Windows.
-status: open
+status: done 2026-12-04
+resolution: `SafetyInvariantGateTests.AssertMetadataOnly` now includes `/home/`, `/Users/`, `/var/` and `/tmp/` in its absolute-path checks.
 
 ### DW-234: `InventoryChannel.Clone()` use-after-dispose latent risk
 
@@ -1826,7 +1830,8 @@ status: open
 origin: migrated from legacy ledger ("Deferred from: code review of story-10.5 (2026-06-24)"), 2026-08-24
 location: src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs:78
 reason: **(#2, decision: accept deferral)** The deployed Server facade serves zero items: `AddFoldersContextSearchFacade` registers the live `MemoriesFolderSearchSource` but no Server-side EventStore-backed `ISemanticIndexingBridgeReadModel`, so `AddFoldersContextSearchQueries` leaves the fail-safe `UnavailableSemanticIndexingBridgeReadModel` (empty list) in place and every Memories hit is dropped in hydration. Accepted by Jerome (2026-06-24) as the documented AC15 DCP-lane deferral; AC9-live carved out of acceptance. **Tracked follow-up**: register `EventStoreSemanticIndexingBridgeStore` in `AddFoldersContextSearchFacade` (mirror `FoldersWorkersModule`) and verify the live round-trip once a DCP-capable `aspire run` lane + a populated `folders-index` (from Story 10.4) exist. The honest-status companion fix (indexing-status → `ReadModelUnavailable` instead of false "empty/Current") was applied in this review.
-status: open
+status: done 2026-12-04
+resolution: `AddFoldersContextSearchFacade` replaces the unavailable reader with `EventStoreSemanticIndexingBridgeStore` in the production Server. Story 10.8 retains the separate live round-trip proof.
 
 ### DW-283: Direct Memories egress bypasses the Dapr invoke allow-rule
 
@@ -1839,7 +1844,8 @@ archived: 2026-09-18
 origin: migrated from legacy ledger ("Deferred from: code review of 10-5-expose-authorized-folders-query-facade-over-memories (2026-06-26)"), 2026-08-24
 location: src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs:78
 reason: Live Server facade still depends on the unavailable bridge read model (`src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs:78`) — accepted in the story's 2026-06-24 review resolutions as the AC15 DCP-lane/live-round-trip follow-up.
-status: open
+status: done 2026-12-04
+resolution: The Server facade now resolves `EventStoreSemanticIndexingBridgeStore` instead of the unavailable placeholder. Story 10.8 retains the separate live round-trip proof.
 
 ### DW-285: Dapr invoke allow-rule is conditional because the facade uses a direct Memories base-address client
 
@@ -1887,14 +1893,16 @@ status: open
 origin: migrated from legacy ledger ("Deferred from: code review of 10-6-replace-fail-closed-content-materializer-with-metadata-derived (2026-07-14)"), 2026-08-24
 location: src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs:201-205; src/Hexalith.Folders.Server/FolderDomainProcessor.cs:1257-1276,1340
 reason: **EventStore write side emits no accepted folder-mutation events for the worker subscription.** `WorkspaceFileMutationService` appends aggregate events to `IFolderRepository` (`src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs:201-205`), but `FolderDomainProcessor.ToDomainResult` maps every accepted result to `PayloadNoOpDomainResult`, whose EventStore event list is empty (`src/Hexalith.Folders.Server/FolderDomainProcessor.cs:1257-1276,1340`). Consequently EventStore cannot publish `WorkspaceFileMutationAccepted` to `folders.events`; Story 10.6's materializer is unreachable from genuine accepted mutations until the durable write-side/data-plane work lands.
-status: open
+status: done 2026-12-04
+resolution: Signed production `/process` tests verify that accepted file adds and removals return `WorkspaceFileMutationAccepted` events. The live mutation-to-index round trip and retry evidence remain separate.
 
 ### DW-292: Production effective-permissions read model is never populated, so the indexing policy gate denies delivered mutations.
 
 origin: migrated from legacy ledger ("Deferred from: code review of 10-6-replace-fail-closed-content-materializer-with-metadata-derived (2026-07-14)"), 2026-08-24
 location: src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs:247
 reason: **Production effective-permissions read model is never populated, so the indexing policy gate denies delivered mutations.** `AddFoldersLayeredAuthorization` registers a fresh `InMemoryEffectivePermissionsReadModel` (`src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs:247`), while production has no caller of its `Save` method. `FailClosedSemanticIndexingPolicyEvaluator` therefore receives `NotFoundSafe` from the permission provider and returns `folder_acl_denied` before invoking the content materializer. This is pre-existing authorization-projection/data-plane work, not introduced by Story 10.6.
-status: open
+status: done 2026-12-04
+resolution: Server and Workers register the durable EventStore permissions reader. Workers dispatch folder and organization permission events to populate it, and real-host composition tests verify the registration. This does not close Story 10.8 live indexing qualification.
 decision: 2026-08-25 Create prerequisite story — Assign a durable projection owner before Story 10.8 and implement EventStore-backed population, replay, Server registration, restart, tenant-isolation, and failure evidence.
 
 ### DW-293: No test verifies that the new complete upsert attribute set keeps the archive soft-delete re-send off its legacy identity-reconstruction branch.
@@ -2126,7 +2134,8 @@ location: src/Hexalith.Folders.Server/FolderCanonicalErrorMapper.cs:9
 source_spec: `spec-archive-gateway-canonical-mapping.md`
 severity: medium
 reason: grep over src/ finds exactly one call into the mapper -- FoldersDomainServiceEndpoints.cs:5733 calls ClientActionFor. CategoryFor and StatusFor are called only by their own unit test and, after this change, by the parity double. FoldersDomainServiceEndpoints never references FolderResultCode; its caller-visible surface is keyed on SafeGatewayReasonCode instead. Wiring the mapper into the endpoint path would change caller-visible canonical error vocabulary, which this story's Never list forbids.
-status: open
+status: done 2026-12-04
+resolution: `FolderProblemDetailsFactory` uses `ForDomain`, which calls `StatusFor`, and `FolderDomainProcessor` calls `CategoryFor` on live outcomes. The original test-only mapping premise no longer holds. DW-317 still tracks REST alignment.
 decision: 2026-09-02 Relocate test mapping — Move CategoryFor and StatusFor to explicit parity or test support while retaining ClientActionFor as the only production mapping.
 
 ### DW-320: Follow-up review still recommended for dw-archive-gateway-canonical-mapping after the damping cap was spent
@@ -2207,7 +2216,8 @@ location: tests/tools/run-baseline-ci-gates.ps1 and tests/Hexalith.Folders.Serve
 source_spec: `spec-archive-leakage-regression-coverage.md`
 severity: high
 reason: Verified: the project appears in no `$unitTestProjects` list across `tests/tools/*.ps1` and in no `.github/workflows/*.yml`; its only cross-project references are the `ScaffoldContractTests` assertions that it exists. 644 tests -- including the sibling corpus sweeps in `AuditEndpointsSentinelTests`, `WorkspaceStatusEndpointTests` and `MemoriesFolderSearchSourceTests` -- therefore gate nothing. Demonstrated: the mandated `SafeIdentifierRegex` widening turns 13 rows red locally while CI stays green. Pre-existing and far wider than this story, which merely inherited the project as its home (`ScaffoldContractTests` forbids the alternative). Attempted in this pass and reverted: enrolment needs a four-file lockstep -- `run-baseline-ci-gates.ps1`, `BaselineCiWorkflowConformanceTests._baselineUnitProjects`, `docs/operations/baseline-ci-gates.md` and the generated `_bmad-output/gates/baseline-ci/latest.json` (pinned by `BaselineGateReportShouldStayMetadataOnlyWhenPresent`) -- and an honest rege
-status: open
+status: done 2026-12-04
+resolution: The configured `after-unit-tests` action runs the complete `Hexalith.Folders.Server.Tests` project, including its rejection and leakage regressions.
 
 ### DW-330: The blocking baseline CI lane is red on `main` today: `dotnet format whitespace --verify-no-changes` fails with 13 errors on one untouched production file.
 origin: spec-deferred ce17c1f3fb7c
@@ -2215,7 +2225,8 @@ location: src/Hexalith.Folders/Providers/Abstractions/ProviderOperationSourceRes
 source_spec: `spec-archive-leakage-regression-coverage.md`
 severity: high
 reason: Reproduced on a clean tree at this story's baseline: `dotnet format whitespace Hexalith.Folders.slnx --verify-no-changes --no-restore --include ./src/ ./tests/ ./samples/` reports 13 `error WHITESPACE: Fix whitespace formatting. Insert '\s\s\s\s'` on src/Hexalith.Folders/Providers/Abstractions/ProviderOperationSourceResolutionResult.cs (lines 22-25 among others), a collection-expression indentation shape. The file is unmodified by this story and last changed by commit be36435 (2026-08-26, on main). The `format` gate runs before `unit-tests` and exits on failure, so every unit lane behind it is unreachable. Out of scope here: the fix edits a production source file, which this story's AC8 forbids.
-status: open
+status: done 2026-12-04
+resolution: `5245ed9f` corrected the cited collection-expression indentation. The December 1 batch recorded a passing `dotnet format whitespace` verification on `Hexalith.Folders.CI.slnx`.
 
 ### DW-331: Two of the three rejection events emitted by `/process` have zero test coverage anywhere, and the argument mapping that feeds all three is untested.
 
@@ -2314,7 +2325,8 @@ location: tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.cs
 source_spec: `spec-lifecycle-test-hygiene.md`
 severity: medium
 reason: The 1,658-test partial core run failed FreshRepositoryCreationCarryingPriorEvidenceStillExecutesInsteadOfReplaying, ReplaysEquivalentRepositoryCreationWithoutProviderAccess, and ReplaysEquivalentRepositoryBindingWithoutProviderAccess; the lifecycle namespace remained green.
-status: open
+status: done 2026-12-04
+resolution: The GitHub equivalent create and bind fixtures now supply canonical repository identity, and the fresh-with-prior fixture asserts rejection before provider access. The previous full Core rerun passed these cases.
 
 ### DW-344: The `Hexalith.Folders.Server.Tests` assembly is executed by no CI workflow and no gate script.
 origin: spec-deferred 993cd4b24598
@@ -2322,7 +2334,8 @@ location: tests/tools/run-baseline-ci-gates.ps1 and .github/workflows/ci.yml
 source_spec: `spec-lifecycle-test-hygiene.md`
 severity: medium
 reason: `Hexalith.Folders.Server.Tests` appears only in `Hexalith.Folders.slnx`; it is matched by no file under `.github/workflows/` and by no script under `tests/tools/`. The solution build compiles it, but its 645 tests -- including the lifecycle endpoint test this bundle repaired -- never execute in an automated lane. The lifecycle-status route itself remains covered by the integration contract-parity lane.
-status: open
+status: done 2026-12-04
+resolution: The configured `after-unit-tests` action delegates the complete Server assembly to `tests/tools/run_complete_project_tests.py`.
 
 ### DW-345: The `BuildApp` helper leaks its built `WebApplication` if endpoint mapping throws before the value is returned.
 
@@ -2370,10 +2383,14 @@ archived: 2026-09-18
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-11-github-file-mutation-commit-status-and-failure-behavior-2.md`
   summary: Three IForgejoApiClient test doubles needed no-op DisposeAsync so Hexalith.Folders.Tests could compile after IForgejoApiClient became IAsyncDisposable.
   evidence: Pre-existing on baseline; this story added ValueTask DisposeAsync() => ValueTask.CompletedTask on ForgejoDependencyGuardTests, ForgejoProviderReadinessValidationServiceTests, and ForgejoProviderTests doubles. No Forgejo execution path changed.
+  status: done 2026-12-04
+  resolution: All three named test doubles implement `DisposeAsync`. The prior full Core build and runnable tests passed.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-11-github-file-mutation-commit-status-and-failure-behavior-2.md`
   summary: Create/bind Success equivalent-replay fixtures still omit PriorCanonicalRepositoryId, so ReplaysEquivalentRepositoryCreationWithoutProviderAccess and ReplaysEquivalentRepositoryBindingWithoutProviderAccess fail github_replay_evidence_malformed before ReplayOrReject.
   evidence: Admission() in GitHubProviderTests.cs never sets PriorCanonicalRepositoryId; IsReplayEvidenceWellFormed Success requires SafeCanonicalRepositoryId. Pre-existing; this story did not change that fixture. FreshRepositoryCreationCarryingPriorEvidenceStillExecutesInsteadOfReplaying also fails github_mutation_intent_malformed because Fresh cannot carry prior fields.
+  status: done 2026-12-04
+  resolution: Covered by DW-343. The equivalent create/bind fixtures supply the canonical repository ID, and the fresh-with-prior case now expects denial before provider access.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-11-github-file-mutation-commit-status-and-failure-behavior-2.md`
   summary: DW-298 uppercase Git SHA operation tests that called CommitSha.ToUpperInvariant() and asserted no ref movement are still missing from this tree.
@@ -2394,6 +2411,8 @@ archived: 2026-09-18
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Split SubmitCommandRequest MessageId from the opaque IdempotencyKey (ULID execution identity plus key field).
   evidence: Split from Story 12.6 this session. Changing MessageId without admission drops EventStore duplicate detection; populating IdempotencyKey without adapters 503s every keyed mutation.
+  status: done 2026-12-04
+  resolution: The live submission path generates its own canonical execution message ID and carries the caller idempotency key separately. DW-354 records the independent identity regression.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Produce ProviderIdempotencyAdmission from durable EventStore decisions and stop defaulting Fresh (DW-295/DW-296).
@@ -2463,6 +2482,8 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-13-forgejo-file-mutation-commit-status-and-failure-behavior.md`
   summary: Story 12.6's EventStore host duplicates admission bootstrap composition instead of consuming one shared registration source.
   evidence: The copied registration paths can drift as adapter construction changes; the host and admission composition were introduced by Story 12.6 and are outside the Forgejo transport intent.
+  status: done 2026-12-04
+  resolution: The EventStore host calls `AddFoldersIdempotencyIntentAdapters`, and that registration and the Server declaration source consume the same `FoldersCatalogAdapterSource` (`05247925`).
 
 ### DW-354: Story 12.6 message-ID tests do not prove a new execution identity is generated for every submission independently of the idempotency key.
 
@@ -2564,10 +2585,14 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
   summary: Story 11.4 spec status, sprint-status, and the in-progress-only task disagree (`done` vs `review`).
   evidence: Concurrent 11.4 bookkeeping in the same baseline window as 10.9; not required by the 10.9 frozen intent.
+  status: done 2026-12-04
+  resolution: The Story 11.4 spec and sprint-status now both say done, and the earlier transition task is checked off as historical work.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
   summary: FolderCanonicalErrorMapper.ForDomain is unused on live ToHttpResult and ToArchiveGatewayProblem paths.
   evidence: 11.4 extract leftover; production still passes raw status/category/code into FolderProblemDetailsFactory.
+  status: done 2026-12-04
+  resolution: Live domain Problem Details responses use `ForDomain`. The archive Gateway response path uses the same canonical table through `TryGetStatus` while retaining its safe fallback.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
   summary: Gateway 403 plus commit_failed or provider_failure_known now echoes those codes instead of denied_safe.
@@ -2611,10 +2636,14 @@ archived: 2026-11-30
 - source_spec: none
   summary: Complete OQ2 by publishing and approving the canonical file-policy contract and cross-surface tests.
   evidence: Split from the OQ1-OQ4 request because file-policy vocabulary and allow/reject behavior are independently reviewable and shippable from the OQ1 lock-timing decision.
+  status: done 2026-12-04
+  resolution: The OQ2 policy spec is done and the planning manifest records OQ2 as an accepted terminal reference with approved, digest-bound evidence and cross-surface checks. Runtime deferrals are unchanged.
 
 - source_spec: none
   summary: Complete OQ3 by publishing and approving the canonical authorization matrix and permission representation.
   evidence: Split from the OQ1-OQ4 request because the actor/access-state authorization denominator is independently reviewable and shippable from the OQ1 lock-timing decision.
+  status: done 2026-12-04
+  resolution: The completed OQ3 spec records publication and approval of the authorization matrix and the permission representation. This closes the design item only, not its dependent runtime authorization work.
 
 - source_spec: none
   summary: Complete OQ4 by finishing and approving the provider compatibility catalog and GitHub/Forgejo live-drift evidence.
@@ -2641,6 +2670,8 @@ archived: 2026-11-30
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Make generic typed Problem Details projection fail closed for success-category or otherwise incoherent error bodies.
   evidence: A pre-existing `HexalithFoldersApiException<ProblemDetails>` with matching HTTP/body status can retain `CanonicalErrorCategory.Success`, which downstream CLI and MCP mappings can treat as success even though transport failed.
+  status: done 2026-12-04
+  resolution: Generic typed error projection now rejects malformed or incoherent envelopes, including a success category declared on an HTTP error. `ClientGenerationTests` pins that negative case.
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-oq2-publish-canonical-file-policy-vocabulary-and-behavior.md`
   summary: Extend the public generated-artifact verification helper to verify the principal generated client as well as helper provenance.
@@ -2681,6 +2712,8 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-oq3-publish-canonical-authorization-matrix.md`
   summary: Reconcile the `open_questions` status vocabulary in `planning-story-manifest.yaml`, where OQ1 and OQ2 still read `status: open` after being closed.
   evidence: `planning-story-manifest.yaml:479,490` read `open` although `prd.md`, `architecture.md` and `epics.md` all record OQ1 closed 2026-09-12 and OQ2 closed 2026-09-14 by the same governance mechanism OQ3 now uses. Pre-existing drift in the sibling rows, not caused by the OQ3 change; a consumer filtering `status == open` reads three different answers for one situation.
+  status: done 2026-12-04
+  resolution: The planning manifest now records both OQ1 and OQ2 as accepted terminal references with completed execution authorization and digest-bound accepted evidence.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-oq3-publish-canonical-authorization-matrix.md`
   summary: Pin the `G4` effective-permission action-catalog drift to a check that reads `EffectivePermissionsActionCatalog.cs`, so a fix or further drift produces a signal.
@@ -2713,14 +2746,20 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-folders-ci-cd-reference-alignment.md`
   summary: Reconcile REST/SDK authorization behavior with the contract-parity expectations for successful and conflicting archive mutations.
   evidence: The hardened contract/parity runner selects every configured Release-assembly class/method non-vacuously. Nine of eleven categories pass; `rest-sdk-golden-parity` fails one of 16 tests and `mixed-surface-handoff` fails five of eight because expected HTTP 202/409 outcomes are observed as authorization-denied HTTP 403. The behavior predates and is outside the CI/CD alignment scope.
+  status: done 2026-12-04
+  resolution: The archive integration and parity tests cover successful requests, authorized replay and conflicting keys. The final IntegrationTests run passed 904 cases. DW-317 remains open for broader error-map alignment.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-folders-ci-cd-reference-alignment.md`
   summary: Reconcile the full UI E2E expectations with the current FrontComposer-rendered operations-console markup.
   evidence: After removal of the unsafe arbitrary-test fallback, the exact Release UI E2E assembly executes all 63 tests and reports 36 failures. Representative responsive/smoke failures observe two `h1` elements where the tests require one. The FrontComposer/UI drift is preserved external work; the aligned gate now exposes it instead of masking it.
+  status: done 2026-12-04
+  resolution: The FrontComposer fixture and circuit-readiness corrections landed in `48655cb9` and `b8c7ada9`. The recorded December 1 full UI E2E run passed 67 cases.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-folders-ci-cd-reference-alignment.md`
   summary: Reconcile the root scaffold-policy tests with the concurrent SDK, solution inventory, and AppHost dependency changes.
   evidence: The final full Testing.Tests assembly executes 68 tests with five failures: two C3 governance failures recorded above plus three scaffold failures (`global.json` 10.0.401 versus expected 10.0.400, AppHost now referencing Hexalith.Folders.EventStore, and solution inventory now including the EventStore source/test projects). These concurrent user-owned changes were not reverted.
+  status: done 2026-12-04
+  resolution: The scaffold reference-policy fixture was aligned in `d0068ec7`. The latest full Testing.Tests run passed 197 cases with the current SDK, solution inventory and AppHost references.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
   summary: Bind rolling baseline-CI gate evidence to its source state so a stale `passed` report invalidates automatically.
@@ -2737,6 +2776,8 @@ archived: 2026-11-30
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
   summary: The Aspire host still pins CommunityToolkit.Aspire.Hosting.Dapr 13.0.0 while the shared catalog follows the 13.5 preview stream.
   evidence: Re-verified BH14-14. Directory.Packages.props still applies that conditional package update when MSBuildProjectName is Hexalith.Folders.Aspire. Central package management cannot isolate the pin per project, and this non-routed candidate does not own that package graph.
+  status: done 2026-12-04
+  resolution: The Folders package configuration overrides the inherited 13.0.0 pin with `17.0.0-preview.1.261120-0454`, in the same Aspire 17 family as the host and tests.
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-1-17-authorized-v2-closure-preparation.md`
   summary: The planning story manifest's provenance entry for generated-v2-conformance-set-2026-09-17.yaml still binds e89ee580…, so Section 9 S9-02/S9-11 fail and the A8 technical condition is not met for the resealed candidate.
@@ -2778,6 +2819,8 @@ archived: 2026-11-30
 - source_spec: `_bmad-output/implementation-artifacts/spec-nuget-trusted-publishing.md`
   summary: Resolved the pre-existing publication-preflight gap that treated malformed HTTP 200 NuGet responses as version absence.
   evidence: Review finding B5 was repaired under the original CI/CD repair request. Publication now requires exactly one JSON object with a versions array containing only strings before checking duplicates. The nine focused preflight tests pass, including malformed JSON, concatenated documents, missing or invalid versions fields, existing versions, and unavailable feeds.
+  status: done 2026-12-04
+  resolution: `scripts/validate-publication-preflight.sh` rejects malformed or concatenated HTTP 200 responses and requires a single object with an all-string versions array before duplicate checks. The existing note records the nine focused tests.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-ci-and-verify-nuget-publication.md`
   summary: Add returned-snapshot tenant/folder scope validation at the effective-permissions reader boundary, with a foreign fresh snapshot regression.
@@ -2853,6 +2896,8 @@ archived: 2026-11-30
 
 - Group, role, and delegated-service grants are stored on the effective-permissions snapshot, but `EffectivePermissionsFolderPermissionEvidenceProvider.HasActionGrant` and `EffectivePermissionsQueryHandler` still match only `EffectivePermissionPrincipal.User`. This User-only match predates the Story 12.1 read-model change.
 - `DaprOrganizationStreamSequenceReader` posts `{}` to parameterless `GetCurrentSequenceAsync`. If the pinned Dapr actor API requires a JSON argument array, out-of-actor folder and organization head reads fail and permission checks become unavailable. In-actor commands skip this call through `FolderActorSequenceScope` and `OrganizationActorSequenceScope`. Unverified high: settle by invoking the sidecar with body `{}` and with body `[]`.
+  status: done 2026-12-04
+  resolution: The reader no longer posts Dapr actor arguments. It uses `INativeSourceMetadataReader` with a validated observation and retains the in-actor sequence shortcut.
 
 ## Deferred from: code review of spec-12-1-eventstore-backed-folder-repository-and-replay.md (2026-10-14)
 
@@ -2891,10 +2936,14 @@ archived: 2026-11-30
   status: done 2026-11-25
   resolution: Hermetic AppHost composition tests inspect the actual environment callbacks and pin the secret parameter bindings for receipt signing, admission, EventStore workload authentication and each app channel.
 - `DaprOrganizationStreamSequenceReader` (domain project) reads stream heads by posting raw Dapr HTTP to EventStore's internal `IAggregateActor.GetCurrentSequenceAsync` (`/v1.0/actors/AggregateActor/{tenant}:folders:{id}/method/GetCurrentSequenceAsync`), hard-coding the actor type, ID layout and token header, contrary to the platform rule that domain modules do not re-implement Dapr wiring. With reentrancy disabled, every out-of-actor tenant authorization also takes an organization-actor turn (3 s timeout). Owner decision 2026-10-14: deferred — platform-owned seam; open an EventStore head or stream-metadata client story per Model B and keep this reader as a documented interim. The gateway `ReadStreamAsync` metadata is the only current SDK alternative and is heavier.
+  status: done 2026-12-04
+  resolution: The direct Dapr actor call was replaced by the public EventStore SDK `INativeSourceMetadataReader`. Native source head tests cover the supported boundary.
 
 ## Deferred from: code review of spec-12-1-eventstore-backed-folder-repository-and-replay.md (2026-10-14, patch-pass delta b6ce6ba5)
 
 - Resolved 2026-10-15: Production Workers composition now asserts that `IReadModelConditionalEraser` resolves in `ActualWorkersHostUsesDurableTenantAndPermissionStores`; the complete Workers suite passed 134/134. This proves real-host DI composition, while route erasure still uses a test double and makes no live backend ETag claim.
+  status: done 2026-12-04
+  resolution: The current `ActualWorkersHostUsesDurableTenantAndPermissionStores` test asserts that `IReadModelConditionalEraser` resolves to the production store. This is composition evidence, not live backend erasure evidence.
 - `folders.events` permission gate may return 500 for unknown/benign event types and non-idempotent redeliveries, causing 10 retries on a `concurrency: 1` consumer. Unverified medium; settle by checking gate behaviour for an unknown type and for an envelope at `sequence <= LastSequence`.
   status: done 2026-11-25
   resolution: An authenticated Workers route test pins success for a known permission-neutral event and its exact redelivery, and retryable failure for an unknown type or conflicting redelivery. Both latest and older exact redeliveries preserve the sequence and ETag. The permission gate deliberately retains the configured retries for invalid deliveries. The later dead-letter sequence-gap item (L3051 at fafdb951) tracks recovery.
@@ -2930,6 +2979,8 @@ archived: 2026-11-30
 - source_spec: `spec-story-1-17-platform-host-bootstrap.md`
   summary: Qualify Builds package seed configured and declarative projection subscriptions before staging use.
   evidence: Two GatewaySeedSubscriptionTests cases fail against Builds 728174f506d56204657e0c52e98a4453aef79f6a: dynamic metadata uses pubsub instead of configured-seed-events, and declarative mode returns 200 from /dapr/subscribe instead of 404. Platform seed cases and writer-protocol cases pass. Do not weaken expectations.
+  status: done 2026-12-04
+  resolution: The source-host fixes passed all six unchanged seed/writer checks in `evidence/story-1-17-platform-admission-2026-10-16.json`. Package release acceptance and staging remain separately tracked.
 
 
 - source_spec: `spec-1-17-platform-admission-prerequisite.md`
@@ -3057,6 +3108,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `spec-12-2-durable-projections-and-task-completion-pipeline.md`
   summary: The disabled v2 candidate's task-binding check sends no folder authority to the durable task-status reader, so v2 GetTaskStatus always fails closed once v2 is routed.
   evidence: Pd10V2CandidateCompatibilitySeam.cs:591-598 omits AuthorizedFolderId/AuthorizationWatermark, and EventStoreOperationalStatusReadModel.cs:167-169 returns task_folder_authority_unavailable without them. Reachable only with Folders:ApiRouting Coexistence/V2Only (default V1Only). The seam is hash-bound in the v2 candidate set, so pass the folder authority during v2 requalification (Story 1.17 / A6b). Story 12.2's intent excludes public v2 exposure (review round 4, blind-1).
+  status: done 2026-12-04
+  resolution: `cc0b486d` restored `AuthorizedFolderId` and `AuthorizationWatermark` forwarding and added parity regression coverage. No v2 activation is implied.
 - source_spec: `spec-12-2-durable-projections-and-task-completion-pipeline.md`
   summary: Durable workspace views report a fixed status-only cleanup value and an unavailable provider reference until cleanup eligibility and provider-reference projection are owned.
   evidence: OperationalStatusFold.cs:268-278 always emits status_only/cleanup_status_only/(false, cleanup_not_applicable), provref_unavailable and (null, unavailable). This is fail-safe and never claims eligibility, but it drops the per-state reason codes of the old in-memory mapping (InMemoryFolderRepository.cs:609-618). Eligibility rules (terminal closure, seven-day window, legal hold) belong to Story 4.22/FR30 (review round 4, blind-16).
@@ -3068,6 +3121,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `spec-five-deferred-rejection-metadata.md`
   summary: Map null event collections and null event entries in the shared parity gateway to bounded malformed evidence.
   evidence: Blind Hunter review found that JSON events:null reaches result.Events.Count and events:[null] reaches the sole event Payload without a guard. DomainServiceWireResult/DomainServiceWireEvent are positional records without null-input guards. Both dereferences already exist at baseline 41358c834c19796bc5017cdc1726eff5c7eb5bfe (Count and Events.Single().Payload), independently of DW-315's explicit zero/multiple-event decision. Add wire-level null-shape regression coverage in a separate test-support correction.
+  status: done 2026-12-04
+  resolution: `2df1253b` rejects both null event collections and null entries as bounded malformed evidence and covers both wire shapes.
 
 ## Deferred from: code review of spec-11-4-consolidate-server-transport-envelope-and-route-helper-duplication.md (2026-10-23)
 
@@ -3119,6 +3174,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   summary: The PD10 v2 hash manifest has 11 more stale digests after 11.5, and the three extracted helper files are outside its hash-bound coverage.
   evidence: `_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending.yaml` binds 229 artifacts by SHA-256. 15 digests were stale at baseline 591194c7 and 26 are stale at b79223a0. The 11 new mismatches are `src/Hexalith.Folders/Aggregates/Folder/{BranchRefPolicyConfigurationService,FolderAccessMutationService,FolderCreationService,RepositoryBackedFolderCreationService,RepositoryBindingService,WorkspaceCommitService,WorkspaceFileMutationService,WorkspaceLockAcquisitionService,WorkspaceLockReleaseService,WorkspacePreparationService}.cs` and `src/Hexalith.Folders/Aggregates/Organization/ConfigureProviderBindingService.cs`. `Pd10ConformanceSetTests.ManifestBindsEveryListedCandidateArtifactAndOrderedSetDigest` and `GeneratorReproducesTheCommittedManifestByteForByte` (Contracts.Tests) fail on them. The requalification must also add `src/Hexalith.Folders/Aggregates/Folder/FolderAuthorizationResultMapper.cs`, `src/Hexalith.Folders/Authorization/ClientTenantValues.cs` and `src/Hexalith.Folders/Aggregates/StreamNameSegment.cs` to `scripts/pd10-v2-story-owned-paths.txt`. Otherwise the Folder authorization mapping and the stream-segment grammar fall outside the candidate's hash-bound set. Chunk 2 of the 11.5 review (legacy hashing and providers) may add more entries. CI does not reach the gate today, because the contract-spine build fails on CS0234 (EventStore `Content` namespace).
   deferral_reason: The manifest is requalification evidence still awaiting A6b approval. Regenerate it once, at the Story 12.2/1.17 requalification, not from an 11.5 refactor, which would also absorb 15 unrelated stale entries.
+  status: done 2026-12-04
+  resolution: The active pending source-requalification manifest binds all current compile inputs, including the three extracted helpers, and its generator reproduces it byte-for-byte. Historical manifests and approval status are unchanged.
 
 ## Deferred from: code review of spec-11-5-consolidate-domain-and-provider-helper-duplication.md (2026-10-23, chunk 2 hashing and providers)
 
@@ -3126,6 +3183,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   summary: `src/Hexalith.Folders/Hashing/LengthPrefixedHash.cs` now holds the encoding behind `FolderCommandValidator`'s PD10-bound idempotency fingerprints and persisted IDs, but it is outside the PD10 v2 hash-bound set.
   evidence: `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs` is listed in `scripts/pd10-v2-story-owned-paths.txt` and bound in `_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending.yaml`. Story 11.5 moved all 131 of its encoding calls (idempotency and decision fingerprints, `repository_binding_*`, `workspace_lock_*`, `lock_proof_*`, `reconcile_*`) to `LengthPrefixedHash`, which is not listed. Chunk 2 adds no new stale digest: the validator's digest was already stale at baseline 591194c7 (manifest `865c2c54…`, baseline `81930495…`), and no other chunk-2 file is an owned path. The requalification must add this path alongside the three chunk-1 helpers (`FolderAuthorizationResultMapper.cs`, `ClientTenantValues.cs`, `StreamNameSegment.cs`).
   deferral_reason: Same root cause and decision as the chunk-1 PD10 entry. Regenerate the manifest once, at the Story 12.2/1.17 requalification.
+  status: done 2026-12-04
+  resolution: `LengthPrefixedHash.cs` is in the story-owned path list and byte-bound by the active pending source-requalification manifest. Historical approval evidence was not rewritten.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
   summary: Unverified (medium if real). Both providers now share identical guards, but they apply different guards to the same contract fields, so equal inputs can pass one provider and fail the other.
@@ -3145,6 +3204,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   summary: `Hexalith.Folders.Tests` never runs in CI, so the 11.5 golden vectors, boundary rows and dependency guards protect only local source-reference runs.
   evidence: Pre-existing. `.github/workflows/ci.yml:35-37` lists `tests/Hexalith.Folders.Tests` under `unit-test-projects`, and `tests/tools/run-baseline-ci-gates.ps1:26` runs it in `folders-specialized-gates`. Both jobs fail at `Build` with CS0234 ("'Content' does not exist in the namespace 'Hexalith.EventStore.DomainService'") plus CS0246 in `src/Hexalith.Folders.Server/Content/*.cs`, `FolderDomainProcessor*.cs` and `Foldersd*.cs`. Observed at baseline 591194c7, at 2d0e1b83 (run 39947243029: "Tier 1 Microsoft.Testing.Platform did not report a failure count", no `.trx` uploaded) and at b1a25ea8. A regression in `LengthPrefixedHash`, the canonical writers or the provider guards therefore produces no new CI signal. Distinct from HXF-OPS-001, the submodule-init red.
   deferral_reason: Fixing it needs the EventStore dependency/pin that provides the `Content` namespace, and the 11.5 spec forbids dependency and pin changes. Owner: the CI/EventStore package-pin work. No story in sprint-status or epics names this CS0234 today, so it needs an owner.
+  status: done 2026-12-04
+  resolution: The configured `after-unit-tests` action runs `Hexalith.Folders.Tests`, and the current source graph builds with the EventStore Content types and passes the runnable Core suite.
 
 ## Deferred from: code review of spec-11-5-complete-review-regressions.md (2026-10-23, follow-up chunk-3 patch completion)
 
@@ -3221,6 +3282,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-17-qualify-platform-hosted-reference-graph.md`
   summary: Restore package-only CI evaluation for the concurrent Folders AppHost.Tests Tenants project reference.
   evidence: Review confirmed the new Tenants ProjectReference remains present with Configuration=Release and UseNuGetDeps=true. This change was made by concurrent Story 12.2 work, not Story 1.17, and requires that owner to restore the CI dependency boundary.
+  status: done 2026-12-04
+  resolution: Release package-mode MSBuild evaluation confirms the direct Tenants `ProjectReference` is absent. The catalog fixture builds the selected Tenants host separately using its own package graph.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-17-qualify-platform-hosted-reference-graph.md`
   summary: Bind an immutable Platform candidate before release or operational acceptance.
