@@ -134,7 +134,8 @@ public sealed class WorkspacePreparationService(
                     streamName,
                     command,
                     validation.IdempotencyFingerprint!,
-                    readinessCode);
+                    readinessCode,
+                    cancellationToken);
             }
 
             return FolderResult.Rejected(command, readinessCode);
@@ -160,7 +161,8 @@ public sealed class WorkspacePreparationService(
             streamName,
             command.IdempotencyKey,
             validation.IdempotencyFingerprint!,
-            preparedEvents);
+            preparedEvents,
+            cancellationToken);
 
         return outcome switch
         {
@@ -185,7 +187,8 @@ public sealed class WorkspacePreparationService(
         FolderStreamName streamName,
         PrepareWorkspace command,
         string idempotencyFingerprint,
-        FolderResultCode resultCode)
+        FolderResultCode resultCode,
+        CancellationToken cancellationToken)
     {
         FolderWorkspaceLifecycleEventRecorded unknownOutcome = new(
             command.ManagedTenantId,
@@ -206,7 +209,8 @@ public sealed class WorkspacePreparationService(
             streamName,
             command.IdempotencyKey,
             idempotencyFingerprint,
-            [unknownOutcome]);
+            [unknownOutcome],
+            cancellationToken);
 
         return outcome switch
         {

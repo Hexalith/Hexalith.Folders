@@ -144,7 +144,8 @@ archived: 2026-09-18
 origin: migrated from legacy ledger ("Deferred from: code review of 2-8-archive-folders-with-audit-preservation round 3 (2026-05-20)"), 2026-08-24
 location: IDomainProcessor.ProcessAsync
 reason: `IDomainProcessor.ProcessAsync` lacks `CancellationToken`, so `FolderDomainProcessor` passes `CancellationToken.None` into the ACL/policy evidence providers. ADR 0001 explicitly accepts this tradeoff (providers are deterministic in-memory operations bounded by the layered-auth context). Deferred — revisit when the EventStore framework's `IDomainProcessor` contract gains a CT.
-status: open
+status: done 2026-12-04
+resolution: The async callback already forwarded cancellation for archive. The remaining creation, grant/revoke, provider binding, branch-policy and workspace evidence paths now receive the callback token before producing a decision. The tokenless processor entry point is unchanged. Native completion detaches before the first recovery-capable SDK listing, and ongoing Git and SDK operations finish local work independently of callback cancellation. Regression coverage verifies signed cancellation before acceptance, no preparation append on late cancellation, and native completion across the cancellation boundary without claiming delivery of an actor reply.
 
 ### DW-21: `InMemoryFolderRepository` mixes `lock (_gate)` with an internal `ConcurrentDictionary`; the lock is the real serialization primitive and the dictionary's thread-safety adds nothing
 

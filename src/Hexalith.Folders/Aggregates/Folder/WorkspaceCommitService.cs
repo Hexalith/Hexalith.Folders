@@ -21,9 +21,16 @@ public sealed class WorkspaceCommitService(
     private readonly IWorkspaceCommitExecutor _commitExecutor = commitExecutor ?? throw new ArgumentNullException(nameof(commitExecutor));
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
-    public async Task<FolderResult> CommitAsync(
+    public Task<FolderResult> CommitAsync(
         WorkspaceCommitRequest request,
         CancellationToken cancellationToken = default)
+        => CommitAsync(request, cancellationToken, cancellationToken);
+
+    /// <summary>Allows the callback to cancel evidence without interrupting an executing commit.</summary>
+    internal async Task<FolderResult> CommitAsync(
+        WorkspaceCommitRequest request,
+        CancellationToken cancellationToken,
+        CancellationToken executionCancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -138,6 +145,7 @@ public sealed class WorkspaceCommitService(
             IReadOnlyList<string> keys => keys.Order(StringComparer.Ordinal).ToArray(),
         };
 
+        cancellationToken.ThrowIfCancellationRequested();
         WorkspaceCommitExecutionResult execution = await _commitExecutor.CommitAsync(
             new WorkspaceCommitExecutionRequest(
                 command.ManagedTenantId,
@@ -151,7 +159,7 @@ public sealed class WorkspaceCommitService(
                 command.CommitMessageClassification,
                 command.ChangedPathMetadataDigest,
                 executionAuditMetadataKeys),
-            cancellationToken).ConfigureAwait(false);
+            executionCancellationToken).ConfigureAwait(false);
 
         FolderResult aggregateResult = FolderAggregate.Handle(state, command, execution, now);
         if (aggregateResult.Events.Count == 0)

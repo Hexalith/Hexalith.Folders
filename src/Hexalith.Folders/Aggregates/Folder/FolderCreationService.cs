@@ -128,7 +128,8 @@ public sealed class FolderCreationService(
             streamName,
             command.IdempotencyKey,
             validation.IdempotencyFingerprint!,
-            result.Events);
+            result.Events,
+            cancellationToken);
 
         return outcome switch
         {

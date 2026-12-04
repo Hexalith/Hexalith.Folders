@@ -14,8 +14,16 @@ internal sealed class NativeContentDiagnosticStore(IAuthoritativeContentStore in
     public Task PrepareAsync(ClaimsPrincipal p, ContentPublicationRequest r, CancellationToken t = default) => Track(() => inner.PrepareAsync(p, r, t));
     public Task<ContentPublicationOutcome> RecoverAsync(ClaimsPrincipal p, ContentScope s, string c, CancellationToken t = default) => Track(() => inner.RecoverAsync(p, s, c, t));
     public Task<ContentReadResult> ReadAsync(ClaimsPrincipal p, ContentReadRequest r, CancellationToken t = default) => Track(() => inner.ReadAsync(p, r, t));
-    public Task<IReadOnlyList<ContentBinding>> ListAsync(ClaimsPrincipal p, ContentScope s, CancellationToken t = default) => Track(() => inner.ListAsync(p, s, t));
-    public Task<bool> TrySealTaskForCompletionAsync(ClaimsPrincipal p, ContentScope s, string task, long fence, CancellationToken t = default) => Track(() => inner.TrySealTaskForCompletionAsync(p, s, task, fence, t));
+    public Task<IReadOnlyList<ContentBinding>> ListAsync(ClaimsPrincipal p, ContentScope s, CancellationToken t = default) => Track(async () =>
+    {
+        if (fixture.BeforeSdkEffect is { } before) await before("list", t).ConfigureAwait(true);
+        return await inner.ListAsync(p, s, t).ConfigureAwait(true);
+    });
+    public Task<bool> TrySealTaskForCompletionAsync(ClaimsPrincipal p, ContentScope s, string task, long fence, CancellationToken t = default) => Track(async () =>
+    {
+        if (fixture.BeforeSdkEffect is { } before) await before("seal", t).ConfigureAwait(true);
+        return await inner.TrySealTaskForCompletionAsync(p, s, task, fence, t).ConfigureAwait(true);
+    });
     public Task<bool> TryQuiesceTaskLeaseAsync(ClaimsPrincipal p, ContentScope s, string task, long fence, CancellationToken t = default) => Track(() => inner.TryQuiesceTaskLeaseAsync(p, s, task, fence, t));
     public Task<IReadOnlyList<ContentUploadStatus>> ListUploadsAsync(ClaimsPrincipal p, ContentScope s, CancellationToken t = default) => Track(() => inner.ListUploadsAsync(p, s, t));
     public Task SetHoldAsync(ClaimsPrincipal p, ContentScope s, string r, bool hold, CancellationToken t = default) => Track(() => inner.SetHoldAsync(p, s, r, hold, t));

@@ -129,7 +129,8 @@ public sealed class FolderAccessMutationService(
             streamName,
             command.IdempotencyKey,
             validation.IdempotencyFingerprint!,
-            result.Events);
+            result.Events,
+            cancellationToken);
 
         return outcome switch
         {

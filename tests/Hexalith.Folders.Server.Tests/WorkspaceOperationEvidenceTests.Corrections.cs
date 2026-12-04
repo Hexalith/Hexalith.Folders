@@ -18,6 +18,82 @@ namespace Hexalith.Folders.Server.Tests;
 
 public sealed partial class WorkspaceOperationEvidenceTests
 {
+    [Theory]
+    [InlineData("acl")]
+    [InlineData("list")]
+    [InlineData("seal")]
+    public async Task NativeCompletionCancellationHonorsTheSdkEffectBoundary(string cancelDuring)
+    {
+        var fixture = await NativeContentFixture.CreateAsync().ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        using HttpClient http = fixture.Client();
+        var client = new NativeClient(http);
+        var lease = await AcquireAsync(client).ConfigureAwait(true);
+        var publication = await PublishAsync(client, lease).ConfigureAwait(true);
+        var complete = Owned("complete", lease);
+        complete.AcceptedKey = publication.AcceptedKey;
+        complete.OperationId = publication.OperationId;
+        complete.Fingerprint = publication.Fingerprint;
+        int head = (await fixture.Gateway.EventsAsync().ConfigureAwait(true)).Count;
+        int CountSdkWrites() => fixture.Dapr.TrySaveByteOperations.Count(
+            write => write.Key.StartsWith("authoritative-content:", StringComparison.Ordinal));
+        int sdkWrites = CountSdkWrites();
+        using var callback = new CancellationTokenSource();
+        fixture.Gateway.CallbackCancellation = callback.Token;
+        CancellationToken? aclToken = null;
+        var sdkTokens = new List<(string Operation, CancellationToken Token)>();
+        fixture.Authority.BeforeProcessorPermission = async token =>
+        {
+            aclToken ??= token;
+            if (cancelDuring == "acl")
+            {
+                await callback.CancelAsync().ConfigureAwait(true);
+                token.ThrowIfCancellationRequested();
+            }
+        };
+        fixture.BeforeSdkEffect = async (operation, token) =>
+        {
+            sdkTokens.Add((operation, token));
+            if (operation == cancelDuring)
+                await callback.CancelAsync().ConfigureAwait(true);
+            token.ThrowIfCancellationRequested();
+        };
+
+        Task<NativeLease> CompleteAsync() => client.ChangeNativeTaskLeaseAsync(
+            "folder-a", "workspace-a", "correlation-a", "task-a", complete, TestContext.Current.CancellationToken);
+
+        if (cancelDuring == "acl")
+        {
+            var failure = await Should.ThrowAsync<HexalithFoldersNativeApiException>(() => CompleteAsync()).ConfigureAwait(true);
+            failure.StatusCode.ShouldBe(503);
+            fixture.Gateway.Failure.ShouldBeOfType<OperationCanceledException>();
+            sdkTokens.ShouldBeEmpty();
+            CountSdkWrites().ShouldBe(sdkWrites);
+            (await fixture.Gateway.EventsAsync().ConfigureAwait(true)).Count.ShouldBe(head);
+            (await fixture.StateAsync().ConfigureAwait(true)).WorkspaceLockHolderTaskId.ShouldBe("task-a");
+
+            fixture.Gateway.CallbackCancellation = null;
+            fixture.Authority.BeforeProcessorPermission = null;
+            fixture.BeforeSdkEffect = null;
+            _ = await CompleteAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            _ = await CompleteAsync().ConfigureAwait(true);
+            sdkTokens[0].Operation.ShouldBe("list");
+            sdkTokens.ShouldContain(effect => effect.Operation == "seal");
+            sdkTokens.ShouldAllBe(effect => !effect.Token.CanBeCanceled);
+            CountSdkWrites().ShouldBeGreaterThan(sdkWrites);
+        }
+
+        aclToken.ShouldBe(callback.Token);
+        callback.IsCancellationRequested.ShouldBeTrue();
+        var appended = (await fixture.Gateway.EventsAsync().ConfigureAwait(true)).Skip(head).ShouldHaveSingleItem();
+        appended.EventTypeName.ShouldBe(typeof(WorkspaceNativeTaskChanged).FullName);
+        JsonSerializer.Deserialize<WorkspaceNativeTaskChanged>(appended.Payload).ShouldNotBeNull().Operation.ShouldBe("complete");
+        (await fixture.StateAsync().ConfigureAwait(true)).WorkspaceLockHolderTaskId.ShouldBeNull();
+    }
+
     [Fact]
     public async Task FrozenFolderRejectsDirectWritesAndKeepsNativeReadsAvailable()
     {

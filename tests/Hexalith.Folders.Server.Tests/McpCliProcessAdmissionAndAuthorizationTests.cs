@@ -35,6 +35,7 @@ using Hexalith.Folders.Queries.FolderAccess;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Server.Content;
 using Hexalith.Folders.Testing;
 using Hexalith.Folders.Testing.Providers;
 using Hexalith.Folders.Tests.OperationalStatus;
@@ -906,6 +907,172 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
         harness.FoldFolder(OpaqueFolderId, events).IsCreated.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(FoldersServerModule.CreateFolderCommandType, "create_folder")]
+    [InlineData(FoldersServerModule.GrantFolderAccessCommandType, "manage_folder_access")]
+    [InlineData(FoldersServerModule.RevokeFolderAccessCommandType, "manage_folder_access")]
+    [InlineData(FoldersServerModule.ConfigureProviderBindingCommandType, "configure_provider_binding")]
+    [InlineData(FoldersServerModule.CreateRepositoryBackedFolderCommandType, "create_repository_backed_folder")]
+    [InlineData(FoldersServerModule.ConfigureBranchRefPolicyCommandType, "configure_branch_ref_policy")]
+    [InlineData(FoldersServerModule.PrepareWorkspaceCommandType, "prepare_workspace")]
+    [InlineData(FoldersServerModule.LockWorkspaceCommandType, "lock_workspace")]
+    [InlineData(FoldersServerModule.ReleaseWorkspaceLockCommandType, "lock_workspace")]
+    [InlineData(FoldersServerModule.CommitWorkspaceCommandType, "commit")]
+    [InlineData(FoldersServerModule.NativeTaskCommandType, "mutate_files")]
+    public async Task SignedProcessCancellationDuringEvidenceLeavesNoAcceptedDecision(string commandType, string permission)
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var evidenceCanceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var unblock = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackCanceledBeforeResponse = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TimeSpan timeout = TimeSpan.FromSeconds(10);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+
+        async Task HoldEvidenceAsync(CancellationToken token)
+        {
+            entered.TrySetResult();
+            try
+            {
+                await unblock.Task.WaitAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                evidenceCanceled.TrySetResult();
+                throw;
+            }
+        }
+
+        bool checksBranchPolicy = commandType == FoldersServerModule.ConfigureBranchRefPolicyCommandType;
+        ProcessHarness harness = await ProcessHarness.CreateAsync(
+            callbackCanceledBeforeResponse, checksBranchPolicy ? HoldEvidenceAsync : null).ConfigureAwait(true);
+        await using var harnessScope = harness.ConfigureAwait(true);
+        List<EventEnvelope> events = [];
+        string aggregateId = commandType == FoldersServerModule.ConfigureProviderBindingCommandType
+            ? ProviderBindingActorId.Create(ProviderBindingRef)
+            : OpaqueFolderId;
+        string aclEntryId = FolderAclContract.DeriveAclEntryId("user", OpaqueTargetUserId, "write");
+        string? lockId = null;
+        if (commandType is FoldersServerModule.GrantFolderAccessCommandType or FoldersServerModule.RevokeFolderAccessCommandType
+            or FoldersServerModule.CreateRepositoryBackedFolderCommandType)
+        {
+            (_, events) = await harness.ExecuteAcceptedAsync(
+                OpaqueFolderId, FoldersServerModule.CreateFolderCommandType,
+                SerializeDecorated(new ContractsCreateFolder(new FolderMetadata("Cancellation Fixture", SensitiveMetadataTier.TenantSensitive),
+                    OpaqueIdempotencyKey, OpaqueFolderId)), [], ["create_folder"],
+                "01ARZ3NDEKTSV4RRFFQ69G5E10").ConfigureAwait(true);
+            if (commandType == FoldersServerModule.RevokeFolderAccessCommandType)
+            {
+                (_, events) = await harness.ExecuteAcceptedAsync(
+                    OpaqueFolderId, FoldersServerModule.GrantFolderAccessCommandType,
+                    SerializeDecorated(new ContractsGrantFolderAccess(OpaqueTargetUserId, FolderPermissionLevel.Write,
+                        OpaqueFolderId, aclEntryId, OpaqueIdempotencyKey)), events, ["manage_folder_access"],
+                    "01ARZ3NDEKTSV4RRFFQ69G5E11").ConfigureAwait(true);
+            }
+        }
+        else if (permission is "configure_branch_ref_policy" or "mutate_files" or "prepare_workspace" or "lock_workspace" or "commit")
+        {
+            events = await harness.SeedLockedWorkspaceAsync(OpaqueFolderId, OpaqueWorkspaceId, OpaqueTaskId).ConfigureAwait(true);
+            if (commandType is FoldersServerModule.ReleaseWorkspaceLockCommandType)
+            {
+                lockId = harness.FoldFolder(OpaqueFolderId, events).WorkspaceLockId.ShouldNotBeNull();
+            }
+            else if (commandType is FoldersServerModule.CommitWorkspaceCommandType)
+            {
+                (_, events) = await harness.ExecuteAcceptedAsync(
+                    OpaqueFolderId, FoldersServerModule.MutateFilesCommandType,
+                    SerializeDecorated(new ContractsMutateFiles(
+                        [InlineAdd("docs/cancel-commit.txt", "opaque_canceled_commit_operation", "commit fixture"u8.ToArray())],
+                        OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey, OpaqueTaskId)),
+                    events, ["mutate_files"], "01ARZ3NDEKTSV4RRFFQ69G5E13").ConfigureAwait(true);
+            }
+            else
+            {
+                events.RemoveAt(events.Count - 1);
+                if (commandType is FoldersServerModule.PrepareWorkspaceCommandType)
+                {
+                    events.RemoveAt(events.Count - 1);
+                    (_, events) = await harness.ExecuteAcceptedAsync(
+                        OpaqueFolderId, FoldersServerModule.ConfigureBranchRefPolicyCommandType,
+                        SerializeDecorated(new ContractsConfigureBranchRefPolicy(RepositoryBindingId, BranchPolicyRef,
+                            "branch_ref_main", ["branch_ref_main"], OpaqueFolderId, OpaqueIdempotencyKey)),
+                        events, ["configure_branch_ref_policy", ProviderReadinessValidationService.ReadActionToken],
+                        "01ARZ3NDEKTSV4RRFFQ69G5E13").ConfigureAwait(true);
+                }
+            }
+        }
+
+        byte[] payload = commandType switch
+        {
+            FoldersServerModule.CreateFolderCommandType => SerializeDecorated(new ContractsCreateFolder(
+                new FolderMetadata("Cancellation Fixture", SensitiveMetadataTier.TenantSensitive), OpaqueIdempotencyKey, OpaqueFolderId)),
+            FoldersServerModule.GrantFolderAccessCommandType => SerializeDecorated(new ContractsGrantFolderAccess(
+                OpaqueTargetUserId, FolderPermissionLevel.Write, OpaqueFolderId, aclEntryId, OpaqueIdempotencyKey)),
+            FoldersServerModule.RevokeFolderAccessCommandType => SerializeDecorated(new ContractsRevokeFolderAccess(
+                OpaqueTargetUserId, FolderPermissionLevel.Write, OpaqueFolderId, aclEntryId, OpaqueIdempotencyKey)),
+            FoldersServerModule.ConfigureProviderBindingCommandType => SerializeDecorated(new ContractsConfigureProviderBinding(
+                "forgejo", CapabilityProfileRef, CredentialRef, ProviderBindingRef, OpaqueIdempotencyKey)),
+            FoldersServerModule.CreateRepositoryBackedFolderCommandType => SerializeDecorated(new ContractsCreateRepositoryBackedFolder(
+                OpaqueFolderId, ProviderBindingRef, RepositoryProfileRef, new FolderMetadata("Cancellation Fixture", SensitiveMetadataTier.TenantSensitive),
+                new BranchRefPolicyRequest(RepositoryBindingId, BranchPolicyRef, "branch_ref_main", ["branch_ref_main"]), OpaqueIdempotencyKey)),
+            FoldersServerModule.ConfigureBranchRefPolicyCommandType => SerializeDecorated(new ContractsConfigureBranchRefPolicy(
+                RepositoryBindingId, BranchPolicyRef, "branch_ref_main", ["branch_ref_main"], OpaqueFolderId, OpaqueIdempotencyKey)),
+            FoldersServerModule.PrepareWorkspaceCommandType => SerializeDecorated(new ContractsPrepareWorkspace(
+                RepositoryBindingId, BranchPolicyRef, WorkspacePolicyRef, OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey, OpaqueTaskId)),
+            FoldersServerModule.LockWorkspaceCommandType => SerializeDecorated(new ContractsLockWorkspace(
+                LockWorkspaceLockIntent.ExclusiveWrite, 1800, OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey, OpaqueTaskId)),
+            FoldersServerModule.ReleaseWorkspaceLockCommandType => SerializeDecorated(new ContractsReleaseWorkspaceLock(
+                lockId!, FolderCommandValidator.DeriveWorkspaceLockOwnershipProof(TenantId, OpaqueFolderId, OpaqueWorkspaceId, OpaqueTaskId, lockId!),
+                ReleaseWorkspaceLockReleaseReasonCode.CallerCompleted, OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey, OpaqueTaskId)),
+            FoldersServerModule.CommitWorkspaceCommandType => SerializeDecorated(new ContractsCommitWorkspace(
+                "Opaque_CommitOp_01ARZ3NDEK", OpaqueTaskId, "branchref_main01", "digest_0123456789abcdef",
+                "authorref_0123456789", "generated_summary", [AuditMetadataKey.OperationId], OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey)),
+            FoldersServerModule.NativeTaskCommandType => SerializeDecorated(new WorkspaceNativeTaskCommand(
+                OpaqueWorkspaceId, OpaqueTaskId, events.Count, new WorkspaceNativeLeaseRequest("acquire", 120))),
+            _ => throw new ArgumentOutOfRangeException(nameof(commandType)),
+        };
+        string[] permissions = permission switch
+        {
+            "configure_branch_ref_policy" or "create_repository_backed_folder" or "prepare_workspace" or "commit"
+                => [permission, ProviderReadinessValidationService.ReadActionToken],
+            "mutate_files" => [permission, "lock_workspace"],
+            _ => [permission],
+        };
+        if (!checksBranchPolicy)
+        {
+            harness.PermissionProvider.BeforeProcessorRead = HoldEvidenceAsync;
+        }
+
+        const string messageId = "01ARZ3NDEKTSV4RRFFQ69G5E12";
+        CommandEnvelope command = ProcessHarness.CreateEnvelope(aggregateId, commandType, payload, messageId);
+        Task<HttpResponseMessage> response = harness.PostProcessAsync(command, events, permissions, cancellationToken: request.Token);
+        try
+        {
+            (await Task.WhenAny(entered.Task, response).WaitAsync(timeout, testToken).ConfigureAwait(true))
+                .ShouldBe(entered.Task, "The callback must reach the processor-owned evidence before returning.");
+            await request.CancelAsync().ConfigureAwait(true);
+            await Should.ThrowAsync<OperationCanceledException>(async () =>
+            {
+                using HttpResponseMessage unexpected = await response.ConfigureAwait(true);
+            }).ConfigureAwait(true);
+            await evidenceCanceled.Task.WaitAsync(timeout, testToken).ConfigureAwait(true);
+            // The actor can append only the decision returned by /process. Cancellation must escape
+            // the handler before a response starts, not just cancel the client's wait for it.
+            (await callbackCanceledBeforeResponse.Task.WaitAsync(timeout, testToken).ConfigureAwait(true)).ShouldBeTrue();
+            harness.CommitExecutor.Requests.ShouldBeEmpty();
+        }
+        finally
+        {
+            unblock.TrySetResult();
+            await request.CancelAsync().ConfigureAwait(true);
+        }
+
+        harness.PermissionProvider.BeforeProcessorRead = null;
+        (DomainServiceWireResult retry, _) = await harness.ExecuteAcceptedAsync(
+            aggregateId, commandType, payload, events, permissions, messageId).ConfigureAwait(true);
+        retry.Events.ShouldNotBeEmpty();
+    }
+
     [Fact]
     public async Task DenyBeforeAccessSafeDenialsPreventProtectedReadsAndStateMutations()
     {
@@ -1704,6 +1871,7 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
 
         WorkspaceCommitExecutionRequest forwarded = harness.CommitExecutor.Requests.ShouldHaveSingleItem();
         forwarded.AuditMetadataKeys.ShouldBe(["operation_id", "task_id"]);
+        harness.CommitExecutor.ExecutionToken.CanBeCanceled.ShouldBeFalse();
 
         WorkspaceCommitSucceeded succeeded = JsonSerializer.Deserialize<WorkspaceCommitSucceeded>(
             commitResult.Events.ShouldHaveSingleItem().Payload,
@@ -1760,7 +1928,9 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             CommitExecutor = commitExecutor;
         }
 
-        public static async Task<ProcessHarness> CreateAsync()
+        public static async Task<ProcessHarness> CreateAsync(
+            TaskCompletionSource<bool>? callbackCanceledBeforeResponse = null,
+            Func<CancellationToken, Task>? beforeBranchReadiness = null)
         {
             string receiptKey = Convert.ToBase64String(Enumerable.Repeat((byte)73, 32).ToArray());
             MutableClock clock = new(DateTimeOffset.UtcNow);
@@ -1845,7 +2015,7 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             builder.Services.RemoveAll<IRepositoryBindingReadinessValidator>();
             builder.Services.AddSingleton<IRepositoryBindingReadinessValidator>(new ReadyRepositoryBindingValidator());
             builder.Services.RemoveAll<IBranchRefPolicyReadinessValidator>();
-            builder.Services.AddSingleton<IBranchRefPolicyReadinessValidator>(new ReadyBranchRefPolicyValidator());
+            builder.Services.AddSingleton<IBranchRefPolicyReadinessValidator>(new ReadyBranchRefPolicyValidator(beforeBranchReadiness));
             builder.Services.RemoveAll<IWorkspacePreparationReadinessValidator>();
             builder.Services.AddSingleton<IWorkspacePreparationReadinessValidator>(new ReadyWorkspacePreparationValidator());
             builder.Services.RemoveAll<IWorkspaceCommitReadinessValidator>();
@@ -1866,6 +2036,25 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
                 contentProbe));
 
             WebApplication app = builder.Build();
+            IHttpContextAccessor httpContextAccessor = app.Services.GetRequiredService<IHttpContextAccessor>();
+            permissionProvider.HasProcessorScope = () => httpContextAccessor.HttpContext?.RequestServices
+                .GetRequiredService<ILayeredFolderAuthorizationResultAccessor>().Current is not null;
+            if (callbackCanceledBeforeResponse is not null)
+            {
+                app.Use(async (context, next) =>
+                {
+                    try
+                    {
+                        await next(context).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (context.Request.Path == FoldersServerModule.ProcessRoute
+                        && context.RequestAborted.IsCancellationRequested)
+                    {
+                        callbackCanceledBeforeResponse.TrySetResult(!context.Response.HasStarted);
+                        throw;
+                    }
+                });
+            }
             app.UseFoldersServerPipeline();
             await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
 
@@ -2315,14 +2504,20 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
 
         public int Calls { get; set; }
 
-        public Task<FolderPermissionEvidenceResult> GetEvidenceAsync(
+        public Func<bool>? HasProcessorScope { get; set; }
+
+        public Func<CancellationToken, Task>? BeforeProcessorRead { get; set; }
+
+        public async Task<FolderPermissionEvidenceResult> GetEvidenceAsync(
             FolderPermissionEvidenceRequest request,
             CancellationToken cancellationToken = default)
         {
             Calls++;
-            return Task.FromResult(Mode == FolderPermissionEvidenceStatus.Allowed
+            if (BeforeProcessorRead is { } beforeRead && HasProcessorScope?.Invoke() == true)
+                await beforeRead(cancellationToken).ConfigureAwait(false);
+            return Mode == FolderPermissionEvidenceStatus.Allowed
                 ? FolderPermissionEvidenceResult.Allowed("perm_watermark_v1", organizationId: TenantId)
-                : FolderPermissionEvidenceResult.FromStatus(Mode, Mode == FolderPermissionEvidenceStatus.Denied ? "perm_watermark_v1" : null));
+                : FolderPermissionEvidenceResult.FromStatus(Mode, Mode == FolderPermissionEvidenceStatus.Denied ? "perm_watermark_v1" : null);
         }
     }
 
@@ -2366,12 +2561,16 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             => Task.FromResult(ReadyResult(request));
     }
 
-    private sealed class ReadyBranchRefPolicyValidator : IBranchRefPolicyReadinessValidator
+    private sealed class ReadyBranchRefPolicyValidator(Func<CancellationToken, Task>? beforeRead = null) : IBranchRefPolicyReadinessValidator
     {
-        public Task<ProviderReadinessValidationResult> ValidateAsync(
+        public async Task<ProviderReadinessValidationResult> ValidateAsync(
             ProviderReadinessValidationRequest request,
             CancellationToken cancellationToken = default)
-            => Task.FromResult(ReadyResult(request));
+        {
+            if (beforeRead is not null)
+                await beforeRead(cancellationToken).ConfigureAwait(false);
+            return ReadyResult(request);
+        }
     }
 
     private sealed class ReadyWorkspacePreparationValidator : IWorkspacePreparationReadinessValidator
@@ -2415,11 +2614,14 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
     {
         public List<WorkspaceCommitExecutionRequest> Requests { get; } = [];
 
+        public CancellationToken ExecutionToken { get; private set; }
+
         public Task<WorkspaceCommitExecutionResult> CommitAsync(
             WorkspaceCommitExecutionRequest request,
             CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
+            ExecutionToken = cancellationToken;
             return Task.FromResult(WorkspaceCommitExecutionResult.Succeeded(
                 "commitref_0123456789abcdef",
                 "provider_corr_0123456789"));

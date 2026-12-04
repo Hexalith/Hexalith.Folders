@@ -106,7 +106,8 @@ public sealed class WorkspaceLockAcquisitionService(
             streamName,
             command.IdempotencyKey,
             validation.IdempotencyFingerprint!,
-            aggregateResult.Events);
+            aggregateResult.Events,
+            cancellationToken);
 
         return outcome switch
         {

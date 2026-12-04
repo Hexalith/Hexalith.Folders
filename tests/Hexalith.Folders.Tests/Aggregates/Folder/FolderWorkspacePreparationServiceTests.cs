@@ -135,6 +135,38 @@ public sealed class FolderWorkspacePreparationServiceTests
             .ShouldBe(FolderWorkspaceLifecycleState.Preparing);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellationAtFinalAllowedPolicyPreventsPreparationAppend(bool unknownOutcome)
+    {
+        RecordingFolderRepository repository = ConfiguredPreparingRepository();
+        RecordingWorkspaceReadinessValidator readiness = new(unknownOutcome
+            ? ReadinessFailed(ProviderFailureCategory.UnknownProviderOutcome)
+            : ReadinessReady());
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        int policyReads = 0;
+        RecordingDaprPolicyEvidenceProvider policy = new(token =>
+        {
+            token.ShouldBe(request.Token);
+            if (++policyReads == 2)
+            {
+                // Return allowed from the last evidence layer even though the request has just canceled.
+                request.Cancel();
+            }
+        });
+        WorkspacePreparationService service = Service(repository, readiness, policy: policy);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => service.PrepareAsync(Request(), request.Token));
+
+        policyReads.ShouldBe(2);
+        readiness.Calls.ShouldBe(1);
+        repository.AppendsAttempted.ShouldBe(0);
+        repository.LastAppendedEvents.ShouldBeEmpty();
+        repository.Load(FolderStreamName.Create("tenant-a", "folder-a"))
+            .WorkspaceLifecycleState.ShouldBe(FolderWorkspaceLifecycleState.Preparing);
+    }
+
     [Fact]
     public async Task ReadinessUnknownOutcomeShouldRejectWithoutAppendingIntent()
     {
@@ -186,8 +218,9 @@ public sealed class FolderWorkspacePreparationServiceTests
     private static WorkspacePreparationService Service(
         IFolderRepository repository,
         IWorkspacePreparationReadinessValidator readiness,
-        IFolderPermissionEvidenceProvider? folderPermissionEvidenceProvider = null)
-        => new(AuthorizationService(folderPermissionEvidenceProvider), readiness, repository, new FixedTimeProvider(Now));
+        IFolderPermissionEvidenceProvider? folderPermissionEvidenceProvider = null,
+        IDaprPolicyEvidenceProvider? policy = null)
+        => new(AuthorizationService(folderPermissionEvidenceProvider, policy), readiness, repository, new FixedTimeProvider(Now));
 
     private static WorkspacePreparationRequest Request(
         string? authoritativeTenantId = "tenant-a",
@@ -301,7 +334,8 @@ public sealed class FolderWorkspacePreparationServiceTests
             category.ToCategoryCode());
 
     private static LayeredFolderAuthorizationService AuthorizationService(
-        IFolderPermissionEvidenceProvider? folderPermissionEvidenceProvider = null)
+        IFolderPermissionEvidenceProvider? folderPermissionEvidenceProvider,
+        IDaprPolicyEvidenceProvider? policy)
         => new(
             new TenantAccessAuthorizer(
                 TenantStore(),
@@ -313,7 +347,7 @@ public sealed class FolderWorkspacePreparationServiceTests
                 }),
             folderPermissionEvidenceProvider ?? new RecordingFolderPermissionEvidenceProvider(),
             new RecordingEventStoreAuthorizationValidator(),
-            new RecordingDaprPolicyEvidenceProvider(),
+            policy ?? new RecordingDaprPolicyEvidenceProvider(),
             new FixedUtcClock(Now));
 
     private static IFolderTenantAccessProjectionStore TenantStore()
@@ -369,12 +403,15 @@ public sealed class FolderWorkspacePreparationServiceTests
             => Task.FromResult(EventStoreAuthorizationValidationResult.Allowed("validator-a"));
     }
 
-    private sealed class RecordingDaprPolicyEvidenceProvider : IDaprPolicyEvidenceProvider
+    private sealed class RecordingDaprPolicyEvidenceProvider(Action<CancellationToken>? beforeAllowed = null) : IDaprPolicyEvidenceProvider
     {
         public Task<DaprPolicyEvidenceResult> GetEvidenceAsync(
             DaprPolicyEvidenceRequest request,
             CancellationToken cancellationToken = default)
-            => Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1"));
+        {
+            beforeAllowed?.Invoke(cancellationToken);
+            return Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1"));
+        }
     }
 
 }

@@ -1,8 +1,10 @@
 #if CHATBOT_NATIVE_FOLDERS_OWNER_ALIAS
 extern alias FoldersOwner;
 using FoldersOwner::Hexalith.Folders.Server.Authentication;
+using FoldersOwner::Hexalith.Folders.Server.Authorization;
 #else
 using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Server.Authorization;
 #endif
 
 using System.Security.Claims;
@@ -15,6 +17,7 @@ internal sealed class NativeContentAuthority(IHttpContextAccessor http) : ITenan
 {
     internal readonly HashSet<string> Denied = new(StringComparer.Ordinal);
     internal Func<FolderPermissionEvidenceRequest, Task>? BeforePermission = null;
+    internal Func<CancellationToken, Task>? BeforeProcessorPermission { get; set; }
     internal List<string> ObservedIdentities { get; } = [];
     internal string Folder = "folder-a";
     public string? AuthoritativeTenantId => http.HttpContext?.User.FindFirstValue("eventstore:tenant");
@@ -27,6 +30,12 @@ internal sealed class NativeContentAuthority(IHttpContextAccessor http) : ITenan
     public async Task<FolderPermissionEvidenceResult> GetEvidenceAsync(FolderPermissionEvidenceRequest request, CancellationToken cancellationToken = default)
     {
         if (BeforePermission is { } before) await before(request).ConfigureAwait(true);
+        if (BeforeProcessorPermission is { } beforeProcessor
+            && http.HttpContext?.RequestServices.GetService(typeof(ILayeredFolderAuthorizationResultAccessor))
+                is ILayeredFolderAuthorizationResultAccessor { Current: not null })
+        {
+            await beforeProcessor(cancellationToken).ConfigureAwait(true);
+        }
         return request.ManagedTenantId == "tenant-a" && request.OperationScope == Folder && !Denied.Contains(request.ActionToken)
             ? FolderPermissionEvidenceResult.Allowed("permission_watermark_v1", organizationId: "tenant-a")
             : FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Denied, null);

@@ -37,6 +37,7 @@ internal sealed class NativeContentGateway(NativeContentFixture fixture) : IEven
     internal string? LastDecision { get; private set; }
     internal Func<SubmitCommandRequest, Task>? AfterAppend = null;
     internal Func<SubmitCommandRequest, Task<bool>>? QueueOnly = null;
+    internal CancellationToken? CallbackCancellation { get; set; }
     internal readonly List<SubmitCommandRequest> Submissions = [];
     internal Task<List<StreamReadEvent>> EventsAsync() => ReadEventsAsync();
     private async Task<List<StreamReadEvent>> ReadEventsAsync()
@@ -100,7 +101,7 @@ internal sealed class NativeContentGateway(NativeContentFixture fixture) : IEven
                 http.Items.Remove("Folders:WorkspaceContentTask"); http.Items.Remove("Folders:WorkspaceContentAction");
                 var processed = await scope.ServiceProvider.GetRequiredService<FoldersDomainServiceRequestHandler>()
                     .ProcessAsync(new DomainServiceRequest(command, new DomainServiceCurrentState(null, envelopes, 0, events.Count))
-                    { HumanAuthorityReceipt = signed }, cancellationToken).ConfigureAwait(true);
+                    { HumanAuthorityReceipt = signed }, CallbackCancellation ?? cancellationToken).ConfigureAwait(true);
                 if (processed is not IValueHttpResult { Value: DomainServiceWireResult result })
                     throw new InvalidOperationException("Real process authorization rejected native command: " + JsonSerializer.Serialize((processed as IValueHttpResult)?.Value));
                 LastDecision = LastDecision + "\n" + (result.ResultPayload ?? string.Join("; ", result.Events.Select(item => JsonSerializer.Serialize(item))));

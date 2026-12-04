@@ -32,6 +32,8 @@ The Folders `/process` request handler uses EventStore's `IAsyncDomainProcessor`
 
 The original two-argument `IDomainProcessor` entry point remains available for callers of that contract.
 
+The current async callback also forwards cancellation through ACL and policy evidence for folder creation, access changes, provider binding, branch policy, and workspace commands. Once Git commit execution or a recovery-capable SDK operation starts, the callback token no longer interrupts that operation or its local finalization. Native finalization still checks fresh authority and policy. Completing local work does not guarantee delivery of the callback reply or an EventStore append.
+
 ## Layered Authorization Evidence Handoff
 
 `FoldersDomainServiceRequestHandler` stores the approved `LayeredFolderAuthorizationResult` in a scoped accessor immediately before invoking the domain processor and clears it in a `finally` block. Evidence providers consume this accessor and never rerun JWT validation or claim-transform checks inside the processor. Sequential requests in the same host must not observe stale authorization evidence.

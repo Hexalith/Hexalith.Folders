@@ -13,7 +13,7 @@ namespace Hexalith.Folders.Server;
 
 public sealed partial class FolderDomainProcessor
 {
-    private async Task<DomainResult> ProcessNativeTaskAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessNativeTaskAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         var http = httpContextAccessor?.HttpContext;
         if (http is null || _actorFolderRepository is not ActorFoldedFolderRepository || authoritativeContent is null)
@@ -29,10 +29,10 @@ public sealed partial class FolderDomainProcessor
             WorkspaceNativeEndpoints.ValidateLease(request);
             var scope = new ContentScope(envelope.TenantId, "folders", envelope.AggregateId, command.WorkspaceId);
             var evidence = http.RequestServices.GetRequiredService<WorkspaceOperationEvidence>();
-            await evidence.AuthorizeAsync(scope, command.TaskId, CancellationToken.None, "lock_workspace").ConfigureAwait(false);
-            await evidence.AuthorizeAsync(scope, command.TaskId, CancellationToken.None).ConfigureAwait(false);
+            await evidence.AuthorizeAsync(scope, command.TaskId, cancellationToken, "lock_workspace").ConfigureAwait(false);
+            await evidence.AuthorizeAsync(scope, command.TaskId, cancellationToken).ConfigureAwait(false);
             var source = http.RequestServices.GetRequiredService<WorkspaceContentStateReader>();
-            var current = await source.ReadAsync(scope, CancellationToken.None).ConfigureAwait(false);
+            var current = await source.ReadAsync(scope, cancellationToken).ConfigureAwait(false);
             var state = current.State;
             WorkspaceOperationEvidence.RequireScope(state, scope);
             var policySource = http.RequestServices.GetRequiredService<IWorkspaceFilePolicySource>();
@@ -46,13 +46,15 @@ public sealed partial class FolderDomainProcessor
                     && value.WorkspaceId == scope.WorkspaceId && value.OperationId == request.OperationId).ToArray();
                 if (matches.Length != 1) throw new ContentConflictException();
                 publication = matches[0];
-                var visible = await authoritativeContent.ListAsync(http.User, scope, CancellationToken.None).ConfigureAwait(false);
+                // Listing can reconcile pending publications through SDK CAS.
+                cancellationToken = BeginNativeTaskFinalization(cancellationToken);
+                var visible = await authoritativeContent.ListAsync(http.User, scope, cancellationToken).ConfigureAwait(false);
                 var confirmed = visible.SingleOrDefault(item => item.Change.FileId == publication.FileId
                     && item.Change.Version == publication.Version && item.Receipt.Id == publication.ReceiptId) ?? throw new ContentConflictException();
                 var path = WorkspaceContentAuthority.MetadataPath(confirmed.Change.ResourceMetadata ?? throw new ContentConflictException());
                 _ = await evidence.ReadAsync(scope, command.TaskId, new("accepted", publication.OperationId, publication.AcceptedSdkKey ?? string.Empty,
-                    path, publication.ContentHashReference!, publication.ByteLength!.Value, publication.MediaType!), CancellationToken.None).ConfigureAwait(false);
-                await evidence.AuthorizeAsync(scope, command.TaskId, CancellationToken.None, "lock_workspace").ConfigureAwait(false);
+                    path, publication.ContentHashReference!, publication.ByteLength!.Value, publication.MediaType!), cancellationToken).ConfigureAwait(false);
+                await evidence.AuthorizeAsync(scope, command.TaskId, cancellationToken, "lock_workspace").ConfigureAwait(false);
                 if (!policySource.IsCurrent(policy)) throw new ContentConflictException();
                 if (publication.AcceptedSdkKey is null || publication.AcceptedSdkKey != request.AcceptedKey
                     || publication.LockFence != request.LockFence
@@ -67,6 +69,7 @@ public sealed partial class FolderDomainProcessor
                 && state.NativeReleasedLeaseFences.GetValueOrDefault(FolderState.TaskBindingKey(command.TaskId, releasedLock), 0) == request.LockFence)
             {
                 if (!HasRetainedNativeDecision(current, scope, command.TaskId, request)) throw new ContentConflictException();
+                cancellationToken.ThrowIfCancellationRequested();
                 return new DomainResult([]);
             }
             if (!current.ActorOwned || current.Head != command.ExpectedHead || state.IsTaskClosed(scope.WorkspaceId, command.TaskId))
@@ -83,8 +86,10 @@ public sealed partial class FolderDomainProcessor
                     // A lost acquire response does not transfer ownership. Recover only this task's
                     // exact clean expired native lease; the SDK fence seal rejects staged/racing work.
                     if (state.WorkspaceNativeProviderWork || state.ContentPublications.Values.Any(item => item.TaskId == command.TaskId)
-                        || state.WorkspaceLifecycleState != FolderWorkspaceLifecycleState.Locked && !IsRecordedNativeExpiry(state, now)
-                        || !await authoritativeContent.TryQuiesceTaskLeaseAsync(http.User, scope, command.TaskId, state.WorkspaceLockFence, CancellationToken.None).ConfigureAwait(false))
+                        || state.WorkspaceLifecycleState != FolderWorkspaceLifecycleState.Locked && !IsRecordedNativeExpiry(state, now))
+                        throw new ContentConflictException();
+                    cancellationToken = BeginNativeTaskFinalization(cancellationToken);
+                    if (!await authoritativeContent.TryQuiesceTaskLeaseAsync(http.User, scope, command.TaskId, state.WorkspaceLockFence, cancellationToken).ConfigureAwait(false))
                         throw new ContentConflictException();
                     var released = new WorkspaceNativeTaskChanged(scope.TenantId, state.OrganizationId!, scope.AggregateId, scope.WorkspaceId,
                         "release", state.WorkspaceLockId!, state.WorkspaceLockFence, request.RequestedLeaseSeconds, now, now,
@@ -111,22 +116,24 @@ public sealed partial class FolderDomainProcessor
                     var owned = state.ContentPublications.Values.Where(value => value.TaskId == command.TaskId && value.LockFence == fence).ToArray();
                     if (request.Operation == "release" && owned.Length != 0 || request.Operation == "complete" && (owned.Length != 1
                         || owned.Any(value => value.AcceptedSdkKey is null || value.ReceiptId is null))) throw new ContentConflictException();
+                    cancellationToken = BeginNativeTaskFinalization(cancellationToken);
                     foreach (var binding in owned)
                     {
-                        if (await authoritativeContent.RecoverAsync(http.User, scope, binding.CommandId, CancellationToken.None).ConfigureAwait(false) != ContentPublicationOutcome.Accepted)
+                        if (await authoritativeContent.RecoverAsync(http.User, scope, binding.CommandId, cancellationToken).ConfigureAwait(false) != ContentPublicationOutcome.Accepted)
                             throw new ContentConflictException();
                     }
                     // This SDK CAS seal shares admission with Upload/Prepare and prevents racing staged work.
                     bool sealedTask = request.Operation == "complete"
-                        ? await authoritativeContent.TrySealTaskForCompletionAsync(http.User, scope, command.TaskId, fence, CancellationToken.None).ConfigureAwait(false)
-                        : await authoritativeContent.TryQuiesceTaskLeaseAsync(http.User, scope, command.TaskId, fence, CancellationToken.None).ConfigureAwait(false);
+                        ? await authoritativeContent.TrySealTaskForCompletionAsync(http.User, scope, command.TaskId, fence, cancellationToken).ConfigureAwait(false)
+                        : await authoritativeContent.TryQuiesceTaskLeaseAsync(http.User, scope, command.TaskId, fence, cancellationToken).ConfigureAwait(false);
                     if (!sealedTask) throw new ContentConflictException();
                 }
                 else throw new ContentConflictException();
             }
-            await evidence.AuthorizeAsync(scope, command.TaskId, CancellationToken.None, "lock_workspace").ConfigureAwait(false);
-            await evidence.AuthorizeAsync(scope, command.TaskId, CancellationToken.None).ConfigureAwait(false);
-            var final = await source.ReadAsync(scope, CancellationToken.None).ConfigureAwait(false);
+            await evidence.AuthorizeAsync(scope, command.TaskId, cancellationToken, "lock_workspace").ConfigureAwait(false);
+            await evidence.AuthorizeAsync(scope, command.TaskId, cancellationToken).ConfigureAwait(false);
+            var final = await source.ReadAsync(scope, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (final.Head != current.Head || !policySource.IsCurrent(policy)) throw new ContentConflictException();
             if (request.Operation == "renew") WorkspaceOperationEvidence.RequireLiveLease(final.State, scope, command.TaskId, fence,
                 http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow());
@@ -139,11 +146,21 @@ public sealed partial class FolderDomainProcessor
             decisions.Add(changed);
             return new DomainResult([.. decisions]);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (UnauthorizedAccessException) { return Rejection(envelope, FolderResultCode.TenantMismatch, null); }
         catch (WorkspaceNativeConflictException conflict) { return Rejection(envelope, conflict.Code == "idempotency_conflict" ? FolderResultCode.IdempotencyConflict : FolderResultCode.AppendConflict, null); }
         catch (ContentConflictException) { return Rejection(envelope, FolderResultCode.AppendConflict, null); }
         catch (Exception) { return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null); }
     }
+
+    private static CancellationToken BeginNativeTaskFinalization(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        // After SDK recovery or a fence change starts, finish reauthorization and the decision
+        // without the callback token so cancellation cannot strand the durable SDK mutation.
+        return CancellationToken.None;
+    }
+
     private static bool HasRetainedNativeDecision(WorkspaceContentState current, ContentScope scope, string task, WorkspaceNativeLeaseRequest request)
         => request.OwnershipProof == WorkspaceNativeTaskService.OwnershipProof(scope.TenantId, scope.AggregateId,
                 scope.WorkspaceId, task, request.LockId!, request.LockFence)

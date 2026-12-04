@@ -138,7 +138,8 @@ public sealed class RepositoryBackedFolderCreationService(
             streamName,
             command.IdempotencyKey,
             validation.IdempotencyFingerprint!,
-            result.Events);
+            result.Events,
+            cancellationToken);
 
         return outcome switch
         {

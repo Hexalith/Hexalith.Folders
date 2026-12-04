@@ -164,22 +164,22 @@ public sealed partial class FolderDomainProcessor(
 
         if (string.Equals(command.CommandType, FoldersServerModule.CreateFolderCommandType, StringComparison.Ordinal))
         {
-            return await ProcessCreateFolderAsync(command).ConfigureAwait(false);
+            return await ProcessCreateFolderAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.GrantFolderAccessCommandType, StringComparison.Ordinal))
         {
-            return await ProcessFolderAccessAsync(command, FolderAccessOperationIntent.Grant).ConfigureAwait(false);
+            return await ProcessFolderAccessAsync(command, FolderAccessOperationIntent.Grant, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.RevokeFolderAccessCommandType, StringComparison.Ordinal))
         {
-            return await ProcessFolderAccessAsync(command, FolderAccessOperationIntent.Revoke).ConfigureAwait(false);
+            return await ProcessFolderAccessAsync(command, FolderAccessOperationIntent.Revoke, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.ConfigureProviderBindingCommandType, StringComparison.Ordinal))
         {
-            return await ProcessConfigureProviderBindingAsync(command).ConfigureAwait(false);
+            return await ProcessConfigureProviderBindingAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (IsOrganizationAclCommand(command.CommandType))
@@ -194,7 +194,7 @@ public sealed partial class FolderDomainProcessor(
 
         if (string.Equals(command.CommandType, FoldersServerModule.CreateRepositoryBackedFolderCommandType, StringComparison.Ordinal))
         {
-            return await ProcessCreateRepositoryBackedFolderAsync(command).ConfigureAwait(false);
+            return await ProcessCreateRepositoryBackedFolderAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.BindRepositoryCommandType, StringComparison.Ordinal))
@@ -204,26 +204,26 @@ public sealed partial class FolderDomainProcessor(
 
         if (string.Equals(command.CommandType, FoldersServerModule.ConfigureBranchRefPolicyCommandType, StringComparison.Ordinal))
         {
-            return await ProcessConfigureBranchRefPolicyAsync(command).ConfigureAwait(false);
+            return await ProcessConfigureBranchRefPolicyAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.PrepareWorkspaceCommandType, StringComparison.Ordinal))
         {
-            return await ProcessPrepareWorkspaceAsync(command).ConfigureAwait(false);
+            return await ProcessPrepareWorkspaceAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.LockWorkspaceCommandType, StringComparison.Ordinal))
         {
-            return await ProcessLockWorkspaceAsync(command).ConfigureAwait(false);
+            return await ProcessLockWorkspaceAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.Equals(command.CommandType, FoldersServerModule.ReleaseWorkspaceLockCommandType, StringComparison.Ordinal))
         {
-            return await ProcessReleaseWorkspaceLockAsync(command).ConfigureAwait(false);
+            return await ProcessReleaseWorkspaceLockAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         if (command.CommandType == FoldersServerModule.NativeTaskCommandType)
-            return await ProcessNativeTaskAsync(command).ConfigureAwait(false);
+            return await ProcessNativeTaskAsync(command, cancellationToken).ConfigureAwait(false);
 
         if (command.CommandType == FoldersServerModule.AuthorizeContentErasureCommandType)
             return ProcessContentErasure(command);
@@ -236,7 +236,7 @@ public sealed partial class FolderDomainProcessor(
 
         if (string.Equals(command.CommandType, FoldersServerModule.CommitWorkspaceCommandType, StringComparison.Ordinal))
         {
-            return await ProcessCommitWorkspaceAsync(command).ConfigureAwait(false);
+            return await ProcessCommitWorkspaceAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         return Rejection(command, FolderResultCode.UnsupportedCommandType, null);
@@ -432,7 +432,7 @@ public sealed partial class FolderDomainProcessor(
         return FolderResultCode.ValidationFailed;
     }
 
-    private async Task<DomainResult> ProcessCreateFolderAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessCreateFolderAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         CreateFolderPayload? payload;
         if (GatewayCommandPayloadTranslator.IsDecoratedV2Payload(envelope.Payload))
@@ -506,7 +506,7 @@ public sealed partial class FolderDomainProcessor(
         FolderResult result;
         try
         {
-            result = await _folderCreationService.CreateAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _folderCreationService.CreateAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -516,7 +516,7 @@ public sealed partial class FolderDomainProcessor(
         return ToDomainResult(envelope, result);
     }
 
-    private async Task<DomainResult> ProcessFolderAccessAsync(CommandEnvelope envelope, FolderAccessOperationIntent intent)
+    private async Task<DomainResult> ProcessFolderAccessAsync(CommandEnvelope envelope, FolderAccessOperationIntent intent, CancellationToken cancellationToken)
     {
         FolderAccessMutationPayload? payload;
         if (GatewayCommandPayloadTranslator.IsDecoratedV2FolderAccessPayload(envelope.Payload))
@@ -595,7 +595,7 @@ public sealed partial class FolderDomainProcessor(
         FolderResult result;
         try
         {
-            result = await _folderAccessMutationService.MutateAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _folderAccessMutationService.MutateAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -605,7 +605,7 @@ public sealed partial class FolderDomainProcessor(
         return ToDomainResult(envelope, result);
     }
 
-    private async Task<DomainResult> ProcessConfigureProviderBindingAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessConfigureProviderBindingAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         ConfigureProviderBindingPayload? payload;
         if (GatewayCommandPayloadTranslator.IsDecoratedV2Payload(envelope.Payload))
@@ -677,7 +677,7 @@ public sealed partial class FolderDomainProcessor(
         OrganizationProviderBindingResult result;
         try
         {
-            result = await _configureProviderBindingService.ConfigureAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _configureProviderBindingService.ConfigureAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -906,7 +906,7 @@ public sealed partial class FolderDomainProcessor(
         return ToDomainResult(envelope, result);
     }
 
-    private async Task<DomainResult> ProcessCreateRepositoryBackedFolderAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessCreateRepositoryBackedFolderAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         CreateRepositoryBackedFolderPayload? payload;
         if (GatewayCommandPayloadTranslator.IsDecoratedV2Payload(envelope.Payload))
@@ -988,7 +988,7 @@ public sealed partial class FolderDomainProcessor(
         FolderResult result;
         try
         {
-            result = await _repositoryBackedCreationService.CreateAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _repositoryBackedCreationService.CreateAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1166,7 +1166,7 @@ public sealed partial class FolderDomainProcessor(
                 validation.IdempotencyFingerprint));
     }
 
-    private async Task<DomainResult> ProcessConfigureBranchRefPolicyAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessConfigureBranchRefPolicyAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         BranchRefPolicyPayload? payload;
         if (GatewayCommandPayloadTranslator.IsDecoratedV2Payload(envelope.Payload))
@@ -1239,7 +1239,7 @@ public sealed partial class FolderDomainProcessor(
         FolderResult result;
         try
         {
-            result = await _branchRefPolicyConfigurationService.ConfigureAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _branchRefPolicyConfigurationService.ConfigureAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1249,7 +1249,7 @@ public sealed partial class FolderDomainProcessor(
         return ToDomainResult(envelope, result);
     }
 
-    private async Task<DomainResult> ProcessPrepareWorkspaceAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessPrepareWorkspaceAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         string taskId = ReadRequiredTaskId(envelope);
         PrepareWorkspacePayload? payload;
@@ -1324,7 +1324,7 @@ public sealed partial class FolderDomainProcessor(
         FolderResult result;
         try
         {
-            result = await _workspacePreparationService.PrepareAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _workspacePreparationService.PrepareAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1334,7 +1334,7 @@ public sealed partial class FolderDomainProcessor(
         return ToDomainResult(envelope, result);
     }
 
-    private async Task<DomainResult> ProcessLockWorkspaceAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessLockWorkspaceAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         string taskId = ReadRequiredTaskId(envelope);
         LockWorkspacePayload? payload;
@@ -1405,7 +1405,7 @@ public sealed partial class FolderDomainProcessor(
         FolderResult result;
         try
         {
-            result = await _workspaceLockAcquisitionService.AcquireAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _workspaceLockAcquisitionService.AcquireAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1415,7 +1415,7 @@ public sealed partial class FolderDomainProcessor(
         return ToDomainResult(envelope, result);
     }
 
-    private async Task<DomainResult> ProcessReleaseWorkspaceLockAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessReleaseWorkspaceLockAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         string taskId = ReadRequiredTaskId(envelope);
         ReleaseWorkspaceLockPayload? payload;
@@ -1489,7 +1489,7 @@ public sealed partial class FolderDomainProcessor(
         FolderResult result;
         try
         {
-            result = await _workspaceLockReleaseService.ReleaseAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _workspaceLockReleaseService.ReleaseAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1645,7 +1645,7 @@ public sealed partial class FolderDomainProcessor(
         return new PayloadDomainResult("{\"status\":\"accepted\"}", [accepted]);
     }
 
-    private async Task<DomainResult> ProcessCommitWorkspaceAsync(CommandEnvelope envelope)
+    private async Task<DomainResult> ProcessCommitWorkspaceAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
     {
         string taskId = ReadRequiredTaskId(envelope);
         CommitWorkspacePayload? payload;
@@ -1728,7 +1728,7 @@ public sealed partial class FolderDomainProcessor(
         FolderResult result;
         try
         {
-            result = await _workspaceCommitService.CommitAsync(request, CancellationToken.None).ConfigureAwait(false);
+            result = await _workspaceCommitService.CommitAsync(request, cancellationToken, executionCancellationToken: CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
