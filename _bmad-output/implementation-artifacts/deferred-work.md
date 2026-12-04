@@ -3661,6 +3661,9 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-mcpcli-6-1-folders-discovery-boundary.md`
   summary: Keep valid raw file-command receipt qualification separate from the direct non-UI refusal and supported file transport results.
   evidence: The live direct request was denied before admission. Authorized receipt and body persistence was proved through the existing legacy and native HTTP intake, not through a free-standing raw command recipe.
+  status: done 2026-12-04
+  resolution: The [upstream handoff](../../docs/operations/mcpcli-folders-upstream-handoff.md#k12-file-receipt-evidence) distinguishes the two supported receipt-backed HTTP file adds from direct non-UI refusal before admission and the unqualified valid direct raw command. The existing receipt-path requirements and standalone client qualification remain separate.
+  verification_note: Debug/source Contracts test build passed with zero warnings or errors. All 34 consumer-doc cases and seven frozen evidence checksums passed. A local check verified three evidence links and matched the cited result fields to the retained fixture assertions for denial and both receipt-backed file adds. No new live run was performed.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-align-adapter-parity-documentation.md`
   summary: Verify the full HTTP-to-legacy-adapter fallback for the disabled v2 readiness problem.

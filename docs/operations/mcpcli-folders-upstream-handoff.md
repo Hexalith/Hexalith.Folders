@@ -46,7 +46,24 @@ Folders and EventStore/Gateway owners to approve a producer-side catalog or
 topology that omits those rows from agent discovery while preserving approved
 legacy/UI intake. Also require denial of direct and chained attempts with no
 persisted effects at that boundary. No McpCli filter or inventory amendment was
-used. No claim is made about direct raw Gateway invocation.
+used in the recheck.
+
+### K12 file receipt evidence
+
+The separate [isolated K12 source candidate](../../verification-folders-k12-candidate/README.md)
+ran with issuer-signed credentials and an active schema-v3 catalog. Its
+[retained live result](../../verification-folders-k12-candidate/live-boundary-result.json)
+applies to that source tuple, not the current-pin loopback recheck or the
+Gateway to be selected for enrollment.
+
+| Path | What the isolated run established |
+| --- | --- |
+| Supported legacy v1 and native HTTP file adds with a signed confidential UI credential | Each route persisted a file mutation event and its receipt-backed body. The fixture read the body using the receipt from each event and compared the exact bytes with the upload. The result records `authorizedUi.legacyAndNativeFileEventsPersisted` and `authorizedUi.exactBodySha256`. |
+| Direct Gateway file-command attempts with non-UI credentials | The granted agent and service callers received HTTP 403 before admission. The `denial` result records no command status, admission change, stream append, or SDK receipt/body change across the direct and chained refusal checks. |
+| Valid direct raw file command with a receipt | Not qualified. Neither the pre-admission refusal nor the supported HTTP successes show that a valid raw command carrying a receipt can be submitted directly and persist its effects. The [existing C10 receipt-path requirements](../contract/mcpcli-folders-operation-declarations.md#c10-content-receipts) remain open for the retained surface. |
+
+The run did not exercise a standalone legacy client or its token acquisition.
+It does not qualify v2, a deployed environment, enrollment, or retirement.
 
 ## Inventory reconciliation
 
