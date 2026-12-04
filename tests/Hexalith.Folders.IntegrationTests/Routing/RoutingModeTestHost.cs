@@ -20,6 +20,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -119,10 +120,19 @@ internal sealed class RoutingModeTestHost : IAsyncDisposable
     /// <see langword="true"/> keeps the real claims-based tenant and evidence accessors;
     /// <see langword="false"/> substitutes a fixed domain identity. Both authenticate signed fixture Bearer credentials.
     /// </param>
+    /// <param name="logProvider">An optional observer of the host's structured logs.</param>
     /// <returns>The started host.</returns>
-    public static async Task<RoutingModeTestHost> StartAsync(string? mode, bool claimsIdentity = false)
+    public static async Task<RoutingModeTestHost> StartAsync(
+        string? mode,
+        bool claimsIdentity = false,
+        ILoggerProvider? logProvider = null)
     {
         WebApplicationBuilder builder = CreateBuilder(mode);
+        if (logProvider is not null)
+        {
+            builder.Logging.AddProvider(logProvider);
+        }
+
         builder.Configuration["Folders:Authentication:Authority"] = Issuer;
         builder.Configuration["Folders:Authentication:ValidIssuer"] = Issuer;
         builder.Configuration["Folders:Authentication:Audience"] = "folders";

@@ -2762,6 +2762,9 @@ archived: 2026-11-30
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-1-17-authorized-v2-closure-preparation.md`
   summary: Folders emits no API-version or consumer-attributed route telemetry, and retired-v1 404s are not audited, although the migration entry and exit checks depend on route attribution.
   evidence: Neither Pd10HistoricalRouteRetirement nor the seam tags version or consumer. Migration package entry check 3 lists this as open. It was not part of the Story 1.17 preparation intent.
+  status: done 2026-12-04
+  resolution: The existing route metrics provide bounded API version and consumer attribution. Retired external v1 requests now also emit one structured observation with just the version, bounded consumer label, and 404 status. Internal v2 dispatch and ordinary 404s do not emit it, and the canonical response is unchanged.
+  verification_note: Debug/source IntegrationTests build passed with no warnings or errors. All 21 routing tests and all 21 candidate conformance tests passed. Two generations of the pending receipt matched byte-for-byte; historical evidence was unchanged.
 
 - source_spec: `/home/administrator/projects/hexalith/folders/_bmad-output/implementation-artifacts/spec-fix-test-and-ci-failures-before-release.md`
   summary: Extend the existing console DOM tests with a server-handled interaction after a real Blazor circuit connects.

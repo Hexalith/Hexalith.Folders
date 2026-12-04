@@ -67,7 +67,10 @@ public static class FoldersApiRouteTelemetry
             : path.StartsWithSegments("/api/v2", StringComparison.OrdinalIgnoreCase) ? "v2"
             : null;
 
-    private static string Consumer(ClaimsPrincipal principal)
+    /// <summary>Classifies an authenticated API caller into a bounded telemetry label.</summary>
+    /// <param name="principal">The request principal.</param>
+    /// <returns>The bounded consumer label, never the raw client identifier.</returns>
+    internal static string Consumer(ClaimsPrincipal principal)
     {
         if (principal.Identity?.IsAuthenticated != true)
         {

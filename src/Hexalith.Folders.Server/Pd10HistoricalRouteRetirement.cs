@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Hexalith.Folders.Server;
 
 /// <summary>Retires the external historical v1 API while the PD10 v2 seam keeps its internal v1 dispatch.</summary>
-public static class Pd10HistoricalRouteRetirement
+public static partial class Pd10HistoricalRouteRetirement
 {
     private const string HistoricalRoutePrefix = "api/v1";
 
@@ -19,10 +21,13 @@ public static class Pd10HistoricalRouteRetirement
     public static IApplicationBuilder UsePd10HistoricalRouteRetirement(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
+        ILogger logger = app.ApplicationServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger(typeof(Pd10HistoricalRouteRetirement).FullName!);
         return app.Use(async (context, next) =>
         {
             if (IsHistoricalRequest(context) && !Pd10V2CandidateCompatibilitySeam.IsHistoricalDispatch(context))
             {
+                RetiredRouteDenied(logger, "v1", FoldersApiRouteTelemetry.Consumer(context.User), StatusCodes.Status404NotFound);
                 await Pd10V2CandidateCompatibilitySeam.WriteRetiredHistoricalRouteAsync(context).ConfigureAwait(false);
                 return;
             }
@@ -30,6 +35,12 @@ public static class Pd10HistoricalRouteRetirement
             await next(context).ConfigureAwait(false);
         });
     }
+
+    [LoggerMessage(
+        EventId = 1019,
+        Level = LogLevel.Information,
+        Message = "Folders retired API route denied api_version={ApiVersion} consumer={Consumer} status={StatusCode}")]
+    private static partial void RetiredRouteDenied(ILogger logger, string apiVersion, string consumer, int statusCode);
 
     // Routing matches case-insensitively, so compare both the request path and the selected endpoint's
     // pattern case-insensitively.

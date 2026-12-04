@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 
+using Hexalith.Folders.IntegrationTests.EndToEnd;
 using Hexalith.Folders.Server;
 
 using Microsoft.AspNetCore.Builder;
@@ -269,6 +270,46 @@ public sealed class FoldersApiRoutingModeTests
         retired.Content.Headers.ContentType?.ToString().ShouldBe(undeclared.Content.Headers.ContentType?.ToString());
         (await retired.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken).ConfigureAwait(true))
             .ShouldBe(await undeclared.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RetirementAuditsOnlyExternalHistoricalRequestsWithBoundedAttribution()
+    {
+        using RecordingPd10LoggerProvider logs = new();
+        RoutingModeTestHost host = await RoutingModeTestHost.StartAsync(
+            "V2Only",
+            claimsIdentity: true,
+            logProvider: logs).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable hostScope = host.ConfigureAwait(true);
+        using HttpClient anonymousClient = host.App.GetTestClient();
+
+        using HttpResponseMessage retired = await GetAsync(host, V1LifecyclePath).ConfigureAwait(true);
+        await AssertCanonicalSafeDenialAsync(retired).ConfigureAwait(true);
+        using HttpResponseMessage anonymousRetired = await anonymousClient
+            .GetAsync(V1LifecyclePath, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        anonymousRetired.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using HttpResponseMessage undeclaredV2 = await GetAsync(host, "/api/v2/not-declared").ConfigureAwait(true);
+        undeclaredV2.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using HttpResponseMessage activeV2 = await GetAsync(host, V2LifecyclePath).ConfigureAwait(true);
+        activeV2.StatusCode.ShouldBe(HttpStatusCode.OK, "the internal historical dispatch must not count as retirement");
+
+        logs.Entries.Where(entry => entry.EventId.Id == 1019).Select(entry => entry.Message).ShouldBe(
+        [
+            "Folders retired API route denied api_version=v1 consumer=projects status=404",
+            "Folders retired API route denied api_version=v1 consumer=unattributed status=404",
+        ]);
+    }
+
+    [Fact]
+    public async Task OrdinaryHistoricalNotFoundDoesNotEmitRetirementAudit()
+    {
+        using RecordingPd10LoggerProvider logs = new();
+        RoutingModeTestHost host = await RoutingModeTestHost.StartAsync("V1Only", logProvider: logs).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable hostScope = host.ConfigureAwait(true);
+
+        using HttpResponseMessage missing = await GetAsync(host, "/api/v1/not-declared").ConfigureAwait(true);
+        missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        logs.Entries.Where(entry => entry.EventId.Id == 1019).ShouldBeEmpty();
     }
 
     [Theory]

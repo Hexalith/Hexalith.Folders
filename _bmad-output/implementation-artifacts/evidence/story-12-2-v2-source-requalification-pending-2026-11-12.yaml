@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: c30dbe217400eaaf736cf0ce715e0766584318f7f8c28a9ad58044acd290582f
+candidate_set_sha256: 7e8d627624e19b78c8f753660094241212e07ec05b2f8e16f948de7143ba7e2e
 artifact_count: 1786
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -1382,8 +1382,8 @@ artifacts:
     sha256: fa562e0b75f0c5b1a35127b9144b4a352e366d681289e299d058ca511a7aee9c
   - path: "src/Hexalith.Folders.Server/FoldersApiRouteTelemetry.cs"
     kind: file
-    bytes: 3225
-    sha256: 52d5588cd38c2d5ae0c3815fa0226eb4594ddc91475977d86cff6a9534294737
+    bytes: 3475
+    sha256: 1350bfa7cf41809866ddde36e47f1066e7c749b6a2a47294e30c6ec41f77a458
   - path: "src/Hexalith.Folders.Server/FoldersApiRouting.cs"
     kind: file
     bytes: 1608
@@ -1474,8 +1474,8 @@ artifacts:
     sha256: aef68acb82f51216e51b0e30847f68fcaf2fb3e51910d5d168cfec09c8a86475
   - path: "src/Hexalith.Folders.Server/Pd10HistoricalRouteRetirement.cs"
     kind: file
-    bytes: 2051
-    sha256: 12c85e937bf12f8ff90bb98aff4d04393033ef1e0cdd55e185e6631d32ce7706
+    bytes: 2758
+    sha256: d07a907ae3dad0dbc19a69a43a3204b480d133045790ce0f2c5861198049954c
   - path: "src/Hexalith.Folders.Server/Pd10V2CandidateCompatibilitySeam.cs"
     kind: file
     bytes: 86262
@@ -5302,16 +5302,16 @@ artifacts:
     sha256: 677012fa6675a15033b40b5eee307939064e27b6c48bcbea63f39b332f7ca973
   - path: "tests/Hexalith.Folders.IntegrationTests/Routing/FoldersApiRoutingModeTests.cs"
     kind: file
-    bytes: 15906
-    sha256: 338302f5a9b01792c6b4156f9006449903267fe6877cbb1825901248f68c5614
+    bytes: 18234
+    sha256: e7ceb540b1d24f0e298ea513c930d33c7641bf63076c52cc448d3d785921fafd
   - path: "tests/Hexalith.Folders.IntegrationTests/Routing/RecordingRoutingAuditSink.cs"
     kind: file
     bytes: 944
     sha256: 46a71948a91cde67c251211c2f066d1eebe814047bfc666630d951a58b106de6
   - path: "tests/Hexalith.Folders.IntegrationTests/Routing/RoutingModeTestHost.cs"
     kind: file
-    bytes: 11928
-    sha256: 237e4e5aa889e3926b1ea85831ba5cb75bff7103df12984cd68fe9d4ccf4eac3
+    bytes: 12232
+    sha256: 6da324b215fdfeacaef85d7864be36265f9eb32d24e237b44059f6aab321fa80
   - path: "tests/Hexalith.Folders.IntegrationTests/V2CandidateTestClient.cs"
     kind: file
     bytes: 440
