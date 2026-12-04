@@ -188,52 +188,143 @@ public sealed class ScaffoldContractTests
     [Fact]
     public void ProjectReferencesFollowAllowedDependencyDirection()
     {
-        string root = RepositoryRoot();
-        Dictionary<string, string[]> references = BuildProjectReferenceMap(root);
+        ScaffoldProjectReferencePolicy.VerifyRepository(RepositoryRoot());
+    }
 
-        AssertReferences(references, "Hexalith.Folders.Contracts", ["Hexalith.EventStore.Contracts", "Hexalith.McpCli.Abstractions"]);
-        AssertReferences(references, "Hexalith.Folders", ["Hexalith.EventStore.Client", "Hexalith.Folders.Contracts"]);
-        AssertReferences(references, "Hexalith.Folders.Server", ["Hexalith.Commons.UniqueIds", "Hexalith.EventStore.Client", "Hexalith.EventStore.Contracts", "Hexalith.EventStore.DomainService", "Hexalith.Folders", "Hexalith.Folders.Contracts", "Hexalith.Folders.EventStoreExtensions", "Hexalith.Folders.ServiceDefaults", "Hexalith.Memories.Client.Rest", "Hexalith.Memories.Contracts", "Hexalith.Tenants.Client", "Hexalith.Tenants.Contracts"]);
-        AssertReferences(references, "Hexalith.Folders.Client", ["Hexalith.Folders.Contracts"]);
-        AssertReferences(references, "Hexalith.Folders.Cli", ["Hexalith.Folders.Client"]);
-        AssertReferences(references, "Hexalith.Folders.Mcp", ["Hexalith.Folders.Client"]);
-        AssertReferences(references, "Hexalith.Folders.UI", ["Hexalith.Folders.Client", "Hexalith.FrontComposer.Shell"]);
-        AssertReferences(references, "Hexalith.Folders.Workers", ["Hexalith.EventStore.DomainService", "Hexalith.Folders", "Hexalith.Folders.Contracts", "Hexalith.Folders.ServiceDefaults", "Hexalith.Memories.Contracts", "Hexalith.Tenants.Client", "Hexalith.Tenants.Contracts"]);
-        AssertReferences(references, "Hexalith.Folders.AppHost", ["Hexalith.Builds.Tooling", "Hexalith.EventStore.Aspire", "Hexalith.Folders.Aspire", "Hexalith.Folders.EventStore", "Hexalith.Folders.Server", "Hexalith.Folders.UI", "Hexalith.Folders.Workers", "Hexalith.Memories.Aspire", "Hexalith.Tenants.Aspire"]);
-        AssertReferences(references, "Hexalith.Folders.Aspire", []);
-        AssertReferences(references, "Hexalith.Folders.ServiceDefaults", ["Hexalith.EventStore.ServiceDefaults"]);
-        AssertReferences(references, "Hexalith.Folders.Testing", ["Hexalith.EventStore.ServiceDefaults", "Hexalith.Folders", "Hexalith.Folders.Contracts"]);
-        AssertReferences(references, "Hexalith.Folders.Sample", ["Hexalith.Folders.Client"]);
-        AssertReferences(references, "Hexalith.Folders.Sample.Tests", ["Hexalith.Folders.Sample"]);
-        AssertReferences(references, "Hexalith.Folders.Contracts.Tests", ["Hexalith.Folders.Aspire", "Hexalith.Folders.Contracts", "Hexalith.Folders.Testing"]);
-        AssertReferences(references, "Hexalith.Folders.EventStoreExtensions", ["Hexalith.EventStore.DomainService", "Hexalith.Folders.Contracts"]);
-        AssertReferences(references, "Hexalith.Folders.EventStore", ["Hexalith.EventStore.DomainService", "Hexalith.EventStore.Gateway", "Hexalith.EventStore.Testing", "Hexalith.Folders.EventStoreExtensions"]);
-        // Raw XML includes the private source proof edge; keep it restricted to the exact Debug opt-in.
-        XDocument eventStoreProject = XDocument.Load(Path.Combine(root, "src", "Hexalith.Folders.EventStore", "Hexalith.Folders.EventStore.csproj"));
-        XElement privateTestingReference = DescendantsByLocalName(eventStoreProject, "ProjectReference")
-            .Single(reference => Path.GetFileNameWithoutExtension(Normalize((string?)reference.Attribute("Include") ?? string.Empty)) == "Hexalith.EventStore.Testing");
-        XElement privateProofGroup = privateTestingReference.Parent.ShouldNotBeNull();
-        privateProofGroup.Name.LocalName.ShouldBe("ItemGroup");
-        ((string?)privateProofGroup.Attribute("Condition")).ShouldBe("'$(Configuration)' == 'Debug' and '$(EnablePrivateCatalogInvocationProof)' == 'true' and '$(HexalithEventStoreFromSource)' == 'true'");
-        AssertReferences(references, "Hexalith.Folders.EventStore.Tests", ["Hexalith.Folders.EventStore", "Hexalith.Folders.Server"]);
-        AssertReferences(references, "Hexalith.Folders.Tests", ["Hexalith.EventStore.Testing", "Hexalith.Folders", "Hexalith.Folders.Client", "Hexalith.Folders.Server", "Hexalith.Folders.Testing", "Hexalith.Folders.UI"]);
-        AssertReferences(references, "Hexalith.Folders.Server.Tests", ["Hexalith.Commons.UniqueIds", "Hexalith.EventStore.Testing", "Hexalith.Folders.Client", "Hexalith.Folders.Server", "Hexalith.Folders.Testing", "Task36FoldObserver"]);
-        AssertReferences(references, "Hexalith.Folders.Client.Tests", ["Hexalith.Folders.Client", "Hexalith.Folders.Client.Generation.Shared", "Hexalith.Folders.Testing"]);
-        AssertReferences(references, "Hexalith.Folders.Cli.Tests", ["Hexalith.Folders.Cli", "Hexalith.Folders.Testing"]);
-        AssertReferences(references, "Hexalith.Folders.Mcp.Tests", ["Hexalith.Folders.Mcp", "Hexalith.Folders.Testing"]);
-        AssertReferences(references, "Hexalith.Folders.UI.E2E.Tests", ["Hexalith.Folders.Testing", "Hexalith.Folders.UI"]);
-        AssertReferences(references, "Hexalith.Folders.UI.Tests", ["Hexalith.Folders.UI", "Hexalith.Folders.Testing", "Hexalith.FrontComposer.Testing"]);
-        AssertReferences(references, "Hexalith.Folders.Workers.Tests", ["Hexalith.EventStore.Testing", "Hexalith.Folders.Server", "Hexalith.Folders.Workers", "Hexalith.Folders.Testing"]);
-        AssertReferences(references, "Hexalith.Folders.Testing.Tests", ["Hexalith.Folders", "Hexalith.Folders.Testing"]);
-        AssertReferences(references, "Hexalith.Folders.IntegrationTests", ["Hexalith.EventStore.Aspire", "Hexalith.Folders.Aspire", "Hexalith.Folders.Cli", "Hexalith.Folders.Client", "Hexalith.Folders.Mcp", "Hexalith.Folders.Server", "Hexalith.Folders.Testing", "Hexalith.Memories.Aspire"]);
-        // Story 10.4 AC9: the Tier-3 harness references the worker project to seed/verify the live folders-index
-        // round-trip by publishing real SearchIndexEntryChanged/Removed CloudEvents through the worker's pub/sub
-        // component (and to reuse FoldersSemanticIndexingDefaults). Memories.Contracts flows in transitively; this is
-        // a test project, so it is not subject to the production Memories-isolation rule (see ForbiddenReferencesAreNotIntroduced).
-        // The build-only Tenants reference supplies the selected owner assemblies for the catalog composition test.
-        AssertReferences(references, "Hexalith.Folders.AppHost.Tests", ["Hexalith.EventStore.Testing", "Hexalith.Folders.AppHost", "Hexalith.Folders.Aspire", "Hexalith.Folders.Client", "Hexalith.Folders.Workers", "Hexalith.Tenants", "Task36FoldObserver"]);
-        AssertReferences(references, "Hexalith.Folders.LoadTests.Tests", ["Hexalith.Folders.LoadTests"]);
-        AssertReferences(references, "Hexalith.Folders.PatternExamples", ["Hexalith.Folders.Client", "Hexalith.Folders.Contracts"]);
+    [Fact]
+    public void PrivateEventStoreProofReferenceRequiresDebugSourceAndOptIn()
+    {
+        XElement reference = FindUniqueProjectReference(
+            "src/Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj",
+            "Hexalith.EventStore.Testing");
+
+        XElement group = reference.Parent.ShouldNotBeNull();
+        group.Name.LocalName.ShouldBe("ItemGroup");
+        ((string?)group.Attribute("Condition")).ShouldBe(
+            "'$(Configuration)' == 'Debug' and '$(EnablePrivateCatalogInvocationProof)' == 'true' and '$(HexalithEventStoreFromSource)' == 'true'");
+    }
+
+    [Fact]
+    public void AppHostTestsTenantsReferenceIsBuildOnly()
+    {
+        XElement reference = FindUniqueProjectReference(
+            "tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj",
+            "Hexalith.Tenants");
+
+        ((string?)reference.Attribute("ReferenceOutputAssembly")).ShouldBe("false");
+        ((string?)reference.Attribute("IsAspireProjectResource")).ShouldBe("false");
+        ((string?)reference.Attribute("SetConfiguration")).ShouldBe("Configuration=$(Configuration)");
+        foreach (string name in new[] { "ReferenceOutputAssembly", "IsAspireProjectResource", "SetConfiguration" })
+        {
+            DescendantsByLocalName(reference, name).ShouldBeEmpty($"The build-only edge must not redefine {name} via child metadata.");
+        }
+    }
+
+    [Fact]
+    public void ProjectReferencePolicyDiscoversNonstandardProjectsAndPrunesBuildOutput()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"folders-reference-policy-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "samples"));
+            WriteProjectFile("tests/fixtures/scaffold-project-references.xml", """
+                <projectReferences>
+                    <project path="src/tools/nested/DeveloperHelper.csproj" />
+                </projectReferences>
+                """);
+            WriteProjectFile("src/tools/nested/DeveloperHelper.csproj", "<Project />");
+            WriteProjectFile("src/tools/Bin/nested/Generated.csproj", "not a project");
+            WriteProjectFile("tests/oBj/nested/Generated.csproj", "not a project");
+
+            ScaffoldProjectReferencePolicy.VerifyRepository(root);
+
+            WriteProjectFile("src/tools/nested/UnlistedHelper.csproj", "<Project />");
+            Should.Throw<ShouldAssertException>(() => ScaffoldProjectReferencePolicy.VerifyRepository(root))
+                .Message.ShouldContain("UnlistedHelper.csproj");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+
+        void WriteProjectFile(string path, string content)
+        {
+            string fullPath = Path.Combine(root, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+            File.WriteAllText(fullPath, content);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ProjectReferencePolicyRejectsUnlistedOrMissingProjects(bool addUnlisted, bool omitRequired)
+    {
+        var projects = new Dictionary<string, XDocument>(StringComparer.Ordinal)
+        {
+            ["src/A.csproj"] = XDocument.Parse("<Project />"),
+        };
+        if (addUnlisted)
+        {
+            projects.Add("tests/B.csproj", XDocument.Parse("<Project />"));
+        }
+
+        if (omitRequired)
+        {
+            projects.Remove("src/A.csproj");
+        }
+
+        XDocument policy = XDocument.Parse("""<projectReferences><project path="src/A.csproj" /></projectReferences>""");
+        Should.Throw<ShouldAssertException>(() => ScaffoldProjectReferencePolicy.Verify(policy, projects))
+            .Message.ShouldContain("project inventory differs");
+    }
+
+    [Fact]
+    public void ProjectReferencePolicyRejectsDuplicateProjectEntriesInFixture()
+    {
+        XDocument policy = XDocument.Parse("""
+            <projectReferences>
+                <project path="src/A.csproj" />
+                <project path="src/A.csproj" />
+            </projectReferences>
+            """);
+        var projects = new Dictionary<string, XDocument>(StringComparer.Ordinal)
+        {
+            ["src/A.csproj"] = XDocument.Parse("<Project />"),
+        };
+
+        Should.Throw<ShouldAssertException>(() => ScaffoldProjectReferencePolicy.Verify(policy, projects))
+            .Message.ShouldContain("Duplicate project in scaffold reference policy");
+    }
+
+    [Theory]
+    [InlineData("", "references drifted")]
+    [InlineData("""<ItemGroup Condition="debug"><ProjectReference Include="../B.csproj" Condition="source" /><ProjectReference Include="../C.csproj" /></ItemGroup>""", "references drifted")]
+    [InlineData("""<ItemGroup Condition="debug"><ProjectReference Include="../B.csproj" Condition="source" /><projectreference Include="../C.csproj" /></ItemGroup>""", "references drifted")]
+    [InlineData("""<ItemGroup Condition="debug"><ProjectReference Include="../B.csproj" Condition="source" /><ProjectReference Include="../B.csproj" Condition="source" /></ItemGroup>""", "Duplicate project reference")]
+    [InlineData("""<ItemGroup Condition="debug"><ProjectReference Include="elsewhere/B.csproj" Condition="source" /></ItemGroup>""", "references drifted")]
+    [InlineData("""<ItemGroup><ProjectReference Include="../B.csproj" Condition="source" /></ItemGroup>""", "references drifted")]
+    [InlineData("""<ItemGroup Condition="debug"><ProjectReference Include="../B.csproj" /></ItemGroup>""", "references drifted")]
+    [InlineData("""<ItemGroup Condition="debug"><ProjectReference Include="../B.csproj" Condition="source" Exclude="../B.csproj" /></ItemGroup>""", "unsupported Exclude")]
+    public void ProjectReferencePolicyRejectsChangedMissingOrDuplicateEdges(string projectItems, string diagnostic)
+    {
+        XDocument policy = XDocument.Parse("""
+            <projectReferences>
+                <project path="src/A.csproj">
+                    <reference include="../B.csproj" groupCondition="debug" condition="source" />
+                </project>
+            </projectReferences>
+            """);
+        var projects = new Dictionary<string, XDocument>(StringComparer.Ordinal)
+        {
+            ["src/A.csproj"] = XDocument.Parse($"<Project>{projectItems}</Project>"),
+        };
+
+        Should.Throw<ShouldAssertException>(() => ScaffoldProjectReferencePolicy.Verify(policy, projects))
+            .Message.ShouldContain(diagnostic);
     }
 
     [Fact]
@@ -840,16 +931,6 @@ public sealed class ScaffoldContractTests
             project => ReadProjectReferenceNames(Path.Combine(root, project.Replace('/', Path.DirectorySeparatorChar))),
             StringComparer.Ordinal);
 
-    private static void AssertReferences(Dictionary<string, string[]> references, string project, string[] expected)
-    {
-        if (!references.TryGetValue(project, out string[]? actual))
-        {
-            actual.ShouldNotBeNull($"Project '{project}' is missing from the expected scaffold project list; update ExpectedRootPolicyProjects.");
-            return;
-        }
-        actual.ShouldBe(expected, ignoreOrder: true, customMessage: $"{project} references drifted from policy.");
-    }
-
     private static HashSet<string> RequireReferences(Dictionary<string, HashSet<string>> references, string project)
     {
         if (!references.TryGetValue(project, out HashSet<string>? refs))
@@ -887,6 +968,16 @@ public sealed class ScaffoldContractTests
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Order(StringComparer.Ordinal)
             .ToArray();
+    }
+
+    private static XElement FindUniqueProjectReference(string projectPath, string target)
+    {
+        XDocument project = XDocument.Load(Path.Combine(RepositoryRoot(), projectPath));
+        return DescendantsByLocalName(project, "ProjectReference")
+            .Single(reference => string.Equals(
+                Path.GetFileNameWithoutExtension(Normalize((string?)reference.Attribute("Include") ?? string.Empty)),
+                target,
+                StringComparison.Ordinal));
     }
 
     private static bool ProjectHasPackageReferenceVersion(string projectPath)

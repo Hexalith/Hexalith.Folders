@@ -76,6 +76,7 @@ For integration failures, prefer inspecting the failing request, headers, correl
 
 - `tests/Hexalith.Folders.*.Tests` mirrors the production project boundaries.
 - `tests/fixtures` stores normative cross-project data such as parity, idempotency, and redaction corpora.
+- `tests/fixtures/scaffold-project-references.xml` records approved direct project references for projects under `samples/`, `src/`, and `tests/`. Update the fixture explicitly when approving a project, reference, or reference condition change. When adding or removing a project, also update the applicable solution and root-policy inventories. The scaffold test discovers projects independently and does not regenerate the reference policy from project files.
 - `src/Hexalith.Folders.Testing/Factories` provides override-based data factories for tenant, folder, task, correlation, idempotency, and authorization contexts.
 - `src/Hexalith.Folders.Testing/Http` centralizes test request headers for correlation, idempotency, and task context.
 - `src/Hexalith.Folders.Testing/Polling` provides bounded polling for eventual consistency without hard waits.

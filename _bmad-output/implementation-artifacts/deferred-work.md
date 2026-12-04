@@ -697,7 +697,9 @@ archived: 2026-11-24
 origin: migrated from legacy ledger ("Deferred from: code review of 1-12-wire-nswag-sdk-generation-with-idempotency-helpers round 4 (2026-05-16)"), 2026-08-24
 location: tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs:114
 reason: `ScaffoldContractTests` hardcoded expected-reference list (`tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs:114`). Pre-existing pattern.
-status: open
+status: done 2026-12-04
+resolution: Moved the expected project references into an independent XML policy covering 36 projects and 107 direct declarations. The tests still pin the private Debug/source/opt-in and build-only Tenants references, and reject missing, extra, malformed, or duplicate projects and edges.
+verification_note: Debug/source Testing.Tests build passed with zero warnings and errors. All 36 scaffold tests and all 197 Testing.Tests cases passed.
 
 ### DW-104: Generator csproj relies on MSBuild item-ordering to exclude `Shared/**/*.cs` (`src/Hexalith.Folders.Client/Generation/Hexalith.Folders.Client.Generation.csproj:5-7`).
 

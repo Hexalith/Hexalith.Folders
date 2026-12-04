@@ -1,0 +1,182 @@
+<!-- Approved direct ProjectReference declarations for Folders-owned projects.
+     Update explicitly with an intentional architecture change. Do not generate during tests. -->
+<projectReferences>
+    <project path="samples/Hexalith.Folders.Sample/Hexalith.Folders.Sample.csproj">
+        <reference include="../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+    </project>
+    <project path="samples/Hexalith.Folders.Sample.Tests/Hexalith.Folders.Sample.Tests.csproj">
+        <reference include="../Hexalith.Folders.Sample/Hexalith.Folders.Sample.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders/Hexalith.Folders.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Client/Hexalith.EventStore.Client.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="../Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj">
+        <reference include="$(HexalithBuildsRoot)/src/libraries/Hexalith.Builds.Tooling/Hexalith.Builds.Tooling.csproj" />
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Aspire/Hexalith.EventStore.Aspire.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="$(HexalithMemoriesRoot)/src/Hexalith.Memories.Aspire/Hexalith.Memories.Aspire.csproj" condition="'$(HexalithMemoriesFromSource)' == 'true'" />
+        <reference include="$(HexalithTenantsRoot)/src/Hexalith.Tenants.Aspire/Hexalith.Tenants.Aspire.csproj" condition="'$(HexalithTenantsFromSource)' == 'true'" />
+        <reference include="../Hexalith.Folders.Aspire/Hexalith.Folders.Aspire.csproj" />
+        <reference include="../Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj" />
+        <reference include="../Hexalith.Folders.Server/Hexalith.Folders.Server.csproj" />
+        <reference include="../Hexalith.Folders.UI/Hexalith.Folders.UI.csproj" />
+        <reference include="../Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.Aspire/Hexalith.Folders.Aspire.csproj" />
+    <project path="src/Hexalith.Folders.Cli/Hexalith.Folders.Cli.csproj">
+        <reference include="../Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.Client/Generation/Hexalith.Folders.Client.Generation.csproj">
+        <reference include="Shared/Hexalith.Folders.Client.Generation.Shared.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.Client/Generation/Shared/Hexalith.Folders.Client.Generation.Shared.csproj" />
+    <project path="src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj">
+        <reference include="../Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Contracts/Hexalith.EventStore.Contracts.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="$(HexalithMcpCliRoot)/src/Hexalith.McpCli.Abstractions/Hexalith.McpCli.Abstractions.csproj" condition="'$(HexalithMcpCliFromSource)' == 'true'" />
+    </project>
+    <project path="src/Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.DomainService/Hexalith.EventStore.DomainService.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Gateway/Hexalith.EventStore.Gateway.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <!-- Private source invocation proof must remain Debug-only and opt-in. -->
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Testing/Hexalith.EventStore.Testing.csproj" groupCondition="'$(Configuration)' == 'Debug' and '$(EnablePrivateCatalogInvocationProof)' == 'true' and '$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="../Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.DomainService/Hexalith.EventStore.DomainService.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="../Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj">
+        <reference include="../Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj">
+        <reference include="$(HexalithCommonsRoot)/src/libraries/Hexalith.Commons.UniqueIds/Hexalith.Commons.UniqueIds.csproj" condition="'$(HexalithCommonsFromSource)' == 'true'" />
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Client/Hexalith.EventStore.Client.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Contracts/Hexalith.EventStore.Contracts.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.DomainService/Hexalith.EventStore.DomainService.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="$(HexalithMemoriesRoot)/src/Hexalith.Memories.Client.Rest/Hexalith.Memories.Client.Rest.csproj" condition="'$(HexalithMemoriesFromSource)' == 'true'" />
+        <reference include="$(HexalithMemoriesRoot)/src/Hexalith.Memories.Contracts/Hexalith.Memories.Contracts.csproj" condition="'$(HexalithMemoriesFromSource)' == 'true'" />
+        <reference include="$(HexalithTenantsRoot)/src/Hexalith.Tenants.Client/Hexalith.Tenants.Client.csproj" condition="'$(HexalithTenantsFromSource)' == 'true'" />
+        <reference include="$(HexalithTenantsRoot)/src/Hexalith.Tenants.Contracts/Hexalith.Tenants.Contracts.csproj" condition="'$(HexalithTenantsFromSource)' == 'true'" />
+        <reference include="../Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj" />
+        <reference include="../Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj" />
+        <reference include="../Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj" />
+        <reference include="../Hexalith.Folders/Hexalith.Folders.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.ServiceDefaults/Hexalith.EventStore.ServiceDefaults.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+    </project>
+    <project path="src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.ServiceDefaults/Hexalith.EventStore.ServiceDefaults.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="../Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj" />
+        <reference include="../Hexalith.Folders/Hexalith.Folders.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj">
+        <reference include="$(HexalithFrontComposerRoot)/src/Hexalith.FrontComposer.Shell/Hexalith.FrontComposer.Shell.csproj" condition="'$(HexalithFrontComposerFromSource)' == 'true'" />
+        <reference include="../Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+    </project>
+    <project path="src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.DomainService/Hexalith.EventStore.DomainService.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="$(HexalithMemoriesRoot)/src/Hexalith.Memories.Contracts/Hexalith.Memories.Contracts.csproj" condition="'$(HexalithMemoriesFromSource)' == 'true'" />
+        <reference include="$(HexalithTenantsRoot)/src/Hexalith.Tenants.Client/Hexalith.Tenants.Client.csproj" condition="'$(HexalithTenantsFromSource)' == 'true'" />
+        <reference include="$(HexalithTenantsRoot)/src/Hexalith.Tenants.Contracts/Hexalith.Tenants.Contracts.csproj" condition="'$(HexalithTenantsFromSource)' == 'true'" />
+        <reference include="../Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj" />
+        <reference include="../Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj" />
+        <reference include="../Hexalith.Folders/Hexalith.Folders.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Testing/Hexalith.EventStore.Testing.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <!-- Build-only edge supplies selected owner assemblies to the catalog composition tests. -->
+        <reference include="$(HexalithTenantsRoot)/src/Hexalith.Tenants/Hexalith.Tenants.csproj" condition="'$(HexalithTenantsRoot)' != '' and '$(_UseTenantsCatalogPackageBuild)' != 'true'" />
+        <reference include="../../src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj" />
+        <reference include="../../src/Hexalith.Folders.Aspire/Hexalith.Folders.Aspire.csproj" />
+        <reference include="../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+        <reference include="../../src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj" />
+        <reference include="../tools/Task36FoldObserver/Task36FoldObserver.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.Cli.Tests/Hexalith.Folders.Cli.Tests.csproj">
+        <reference include="../../src/Hexalith.Folders.Cli/Hexalith.Folders.Cli.csproj" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.Client.Tests/Hexalith.Folders.Client.Tests.csproj">
+        <reference include="../../src/Hexalith.Folders.Client/Generation/Shared/Hexalith.Folders.Client.Generation.Shared.csproj" />
+        <reference include="../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj">
+        <reference include="../../src/Hexalith.Folders.Aspire/Hexalith.Folders.Aspire.csproj" />
+        <reference include="../../src/Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.EventStore.Tests/Hexalith.Folders.EventStore.Tests.csproj">
+        <reference include="../../src/Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj" />
+        <reference include="../../src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.IntegrationTests/Hexalith.Folders.IntegrationTests.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Aspire/Hexalith.EventStore.Aspire.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="$(HexalithMemoriesRoot)/src/Hexalith.Memories.Aspire/Hexalith.Memories.Aspire.csproj" condition="'$(HexalithMemoriesFromSource)' == 'true'" />
+        <reference include="../../src/Hexalith.Folders.Aspire/Hexalith.Folders.Aspire.csproj" />
+        <reference include="../../src/Hexalith.Folders.Cli/Hexalith.Folders.Cli.csproj" />
+        <reference include="../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+        <reference include="../../src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj" />
+        <reference include="../../src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.LoadTests.Tests/Hexalith.Folders.LoadTests.Tests.csproj">
+        <reference include="../../tests/load/Hexalith.Folders.LoadTests.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.Mcp.Tests/Hexalith.Folders.Mcp.Tests.csproj">
+        <reference include="../../src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.Server.Tests/Hexalith.Folders.Server.Tests.csproj">
+        <reference include="$(HexalithCommonsRoot)/src/libraries/Hexalith.Commons.UniqueIds/Hexalith.Commons.UniqueIds.csproj" groupCondition="'$(UseHexalithProjectReferences)' == 'true'" />
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Testing/Hexalith.EventStore.Testing.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+        <reference include="../../src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+        <reference include="../tools/Task36FoldObserver/Task36FoldObserver.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.Testing.Tests/Hexalith.Folders.Testing.Tests.csproj">
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+        <reference include="../../src/Hexalith.Folders/Hexalith.Folders.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Testing/Hexalith.EventStore.Testing.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+        <reference include="../../src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+        <reference include="../../src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj" />
+        <reference include="../../src/Hexalith.Folders/Hexalith.Folders.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.UI.E2E.Tests/Hexalith.Folders.UI.E2E.Tests.csproj">
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+        <reference include="../../src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.UI.Tests/Hexalith.Folders.UI.Tests.csproj">
+        <reference include="$(HexalithFrontComposerRoot)/src/Hexalith.FrontComposer.Testing/Hexalith.FrontComposer.Testing.csproj" condition="'$(HexalithFrontComposerTestingFromSource)' == 'true'" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+        <reference include="../../src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj" />
+    </project>
+    <project path="tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.Testing/Hexalith.EventStore.Testing.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="../../src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj" />
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+        <reference include="../../src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj" />
+    </project>
+    <project path="tests/load/Hexalith.Folders.LoadTests.csproj">
+        <reference include="../../src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
+        <reference include="../../src/Hexalith.Folders/Hexalith.Folders.csproj" />
+    </project>
+    <project path="tests/tools/Task36FoldObserver/Task36FoldObserver.csproj">
+        <reference include="$(HexalithEventStoreRoot)/src/Hexalith.EventStore.DomainService/Hexalith.EventStore.DomainService.csproj" condition="'$(HexalithEventStoreFromSource)' == 'true'" />
+        <reference include="../../../src/Hexalith.Folders/Hexalith.Folders.csproj" />
+    </project>
+    <project path="tests/tools/parity-oracle-generator/Hexalith.Folders.ParityOracleGenerator.csproj" />
+    <project path="tests/tools/pattern-examples/Hexalith.Folders.PatternExamples.csproj">
+        <reference include="../../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj" />
+        <reference include="../../../src/Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj" />
+    </project>
+</projectReferences>
