@@ -3651,6 +3651,9 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-align-adapter-parity-documentation.md`
   summary: Verify the full HTTP-to-legacy-adapter fallback for the disabled v2 readiness problem.
   evidence: The new parity tests cover enum inventory and direct projection only. Drive a synthetic 422 through the generated SDK in both adapters to distinguish typed fallback from untyped rejection and verify the resulting code and correlation.
+  status: done 2026-12-04
+  resolution: Both legacy adapters now have HTTP-level tests for a typed candidate 422 that the SDK declines to project and a bare JSON-null 422. Both render their existing internal-error fallback with caller correlation and without raw response text. A declared 429 control preserves its typed error and server correlation. No adapter, SDK projection, or route changed.
+  verification_note: The Debug source Integration build passed with zero warnings and errors. All 590 cross-adapter cases passed, including the three new readiness rows. The pending PD10 derivative regenerates byte-for-byte.
 
 ## Deferred from: code review of spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md (2026-12-03)
 

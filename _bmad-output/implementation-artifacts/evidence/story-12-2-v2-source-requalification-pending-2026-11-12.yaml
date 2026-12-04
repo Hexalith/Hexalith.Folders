@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 3de8d86aed1b55952c994a432da172878b85a334677fd2255e8b0b0ef32b93b2
+candidate_set_sha256: ab3238489b9b965ffd9ed9d1d411aaaa74b3794872f380f6f82a2e60107d55ca
 artifact_count: 1787
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -5230,8 +5230,8 @@ artifacts:
     sha256: 9cdb458d1c8b114df9379963e3853314b34cce56454ea6a919fbb09298fea6a5
   - path: "tests/Hexalith.Folders.IntegrationTests/AdapterParity/CrossAdapterBehavioralParityTests.cs"
     kind: file
-    bytes: 54092
-    sha256: 45e5866005b06972481cc6c5c4fd08afd4e84acfd7648102ccf37a69e7f825c0
+    bytes: 60661
+    sha256: 95ab3f74863c210ddb5b890b55a673d4c6b035d7e458c7cc0255ff3eccc51ac3
   - path: "tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs"
     kind: file
     bytes: 81372

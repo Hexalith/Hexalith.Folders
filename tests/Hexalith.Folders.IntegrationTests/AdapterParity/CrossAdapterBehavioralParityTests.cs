@@ -16,6 +16,8 @@ using Hexalith.Folders.Mcp.Tooling;
 using Hexalith.Folders.Mcp.Tools;
 using Hexalith.Folders.Parity.Testing;
 
+using Newtonsoft.Json.Linq;
+
 using NSubstitute;
 
 using Shouldly;
@@ -630,6 +632,123 @@ public sealed class CrossAdapterBehavioralParityTests
 
         TestSupport.Kind(mcpResult).ShouldBe("internal_error");
         TestSupport.CorrelationId(mcpResult).ShouldBe("client_correlation_mcp"); // bare-exception path uses caller correlation.
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.UnprocessableEntity, "endpoint_destination_prohibited", "problem_shape_mismatch")]
+    [InlineData(HttpStatusCode.UnprocessableEntity, null, "unsupported_problem_result_type")]
+    [InlineData(HttpStatusCode.TooManyRequests, "provider_rate_limited", null)]
+    public async Task ReadinessProblemPreservesTheLegacyAdapterBoundary(
+        HttpStatusCode status,
+        string? wireCategory,
+        string? projectionDiagnostic)
+    {
+        const string requestJson = """{"providerBindingRef":"provider_binding_0001","requestedCapability":"repository_creation"}""";
+        const string readinessPath = "/api/v2/provider-readiness/validations";
+        const string rawOnly = "synthetic-raw-readiness-detail";
+        const string genericMessage = "An unexpected server response was received.";
+        bool projected = status == HttpStatusCode.TooManyRequests;
+        string responseJson = "null";
+        if (wireCategory is not null)
+        {
+            JObject wire = TestSupport.Parse(BuildProblemJson(
+                wireCategory, (int)status, ServerCorrelation, projected, projected ? "retry" : "contact_operator"));
+            wire["details"] = new JObject { ["visibility"] = "metadata_only" };
+            wire["detail"] = rawOnly;
+            responseJson = wire.ToString();
+        }
+
+        // The candidate response has a typed SDK result, but only the rate-limit control projects
+        // to the Problem Details the legacy adapters consume. A JSON-null 422 is genuinely bare.
+        using HttpClient sdkHttp = new(new TestSupport.CapturingHandler(status, responseJson, "application/problem+json"))
+        {
+            BaseAddress = new Uri(CliBaseAddress),
+        };
+        IClient sdk = new Hexalith.Folders.Client.Generated.Client(sdkHttp);
+        HexalithFoldersApiException sdkException = await Should.ThrowAsync<HexalithFoldersApiException>(() =>
+            sdk.ValidateProviderReadinessAsync(
+                ExplicitCorrelation,
+                null,
+                new ValidateProviderReadinessRequest
+                {
+                    ProviderBindingRef = "provider_binding_0001",
+                    RequestedCapability = ProviderCapabilityName.Repository_creation,
+                },
+                TestContext.Current.CancellationToken));
+        if (wireCategory is null)
+        {
+            sdkException.ShouldBeOfType<HexalithFoldersApiException>();
+        }
+        else
+        {
+            ProblemDetails result = sdkException.ShouldBeOfType<HexalithFoldersApiException<ProblemDetails>>().Result;
+            result.Category.ShouldBe(projected
+                ? CanonicalErrorCategory.Provider_rate_limited : CanonicalErrorCategory.Endpoint_destination_prohibited);
+            result.Code.ShouldBe(projected
+                ? CanonicalErrorCode.Provider_rate_limited : CanonicalErrorCode.Endpoint_destination_prohibited);
+            result.CorrelationId.ShouldBe(ServerCorrelation);
+        }
+
+        sdkException.StatusCode.ShouldBe((int)status);
+        sdkException.ProblemDetailsParseDiagnostic.ShouldBe(projectionDiagnostic);
+        if (projected)
+        {
+            sdkException.ProblemDetails.ShouldNotBeNull().CorrelationId.ShouldBe(ServerCorrelation);
+        }
+        else
+        {
+            sdkException.ProblemDetails.ShouldBeNull();
+        }
+
+        CliTestHarness cliHarness = new();
+        CapturingHttpHandler cliHandler = cliHarness.UseRealClient(status, responseJson);
+        int cliExit = await cliHarness.RunAsync(
+            "provider", "validate-readiness",
+            "--base-address", CliBaseAddress,
+            "--token", CliToken,
+            "--correlation-id", ExplicitCorrelation,
+            "--output", "json",
+            "--request", requestJson);
+
+        cliExit.ShouldBe(projected ? 70 : 1);
+        cliHandler.SendCount.ShouldBe(1);
+        HttpRequestMessage cliRequest = cliHandler.Request.ShouldNotBeNull();
+        cliRequest.Method.ShouldBe(HttpMethod.Post);
+        cliRequest.RequestUri.ShouldNotBeNull().AbsolutePath.ShouldBe(readinessPath);
+        cliHandler.Header("X-Correlation-Id").ShouldBe(ExplicitCorrelation);
+        cliHarness.Console.StdOut.ShouldBeEmpty();
+        cliHarness.Console.StdErr.ShouldNotContain(rawOnly, Case.Sensitive);
+        string[] cliError = cliHarness.Console.StdErr.Split(Environment.NewLine, 2, StringSplitOptions.None);
+        cliError.Length.ShouldBe(2);
+        cliError[0].ShouldBe($"correlation-id: {ExplicitCorrelation}");
+        JObject cliJson = TestSupport.Parse(cliError[1]);
+        cliJson.Value<string>("category").ShouldBe(projected ? "Provider_rate_limited" : "internal_error");
+        cliJson.Value<string>("code").ShouldBe(projected ? "provider_rate_limited" : null);
+        cliJson.Value<bool?>("retryable").ShouldBe(projected ? true : null);
+        cliJson.Value<string>("clientAction").ShouldBe(projected ? "Retry" : null);
+        cliJson.Value<string>("message").ShouldBe(projected ? "Synthetic problem" : genericMessage);
+        cliJson.Value<string>("correlationId").ShouldBe(projected ? ServerCorrelation : ExplicitCorrelation);
+
+        TestSupport.CapturingHandler mcpHandler = new(status, responseJson, "application/problem+json");
+        string mcpResult = await ProviderTools.ValidateProviderReadiness(
+            TestSupport.Pipeline(TestSupport.RealClient(mcpHandler)),
+            correlationId: ExplicitCorrelation,
+            requestJson: requestJson,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        TestSupport.CapturedRequest mcpRequest = mcpHandler.Requests.ShouldHaveSingleItem();
+        mcpRequest.Method.ShouldBe("POST");
+        mcpRequest.Uri.ShouldNotBeNull().AbsolutePath.ShouldBe(readinessPath);
+        mcpRequest.CorrelationId.ShouldBe(ExplicitCorrelation);
+        mcpResult.ShouldNotContain(rawOnly, Case.Sensitive);
+        JObject mcpJson = TestSupport.Parse(mcpResult);
+        string mcpKind = projected ? "provider_rate_limited" : "internal_error";
+        mcpJson.Value<string>("kind").ShouldBe(mcpKind);
+        mcpJson.Value<string>("code").ShouldBe(mcpKind);
+        mcpJson.Value<bool>("retryable").ShouldBe(projected);
+        mcpJson.Value<string>("clientAction").ShouldBe(projected ? "retry" : "contact_operator");
+        mcpJson.Value<string>("message").ShouldBe(projected ? "Synthetic problem" : genericMessage);
+        mcpJson.Value<string>("correlationId").ShouldBe(projected ? ServerCorrelation : ExplicitCorrelation);
     }
 
     [Fact]
