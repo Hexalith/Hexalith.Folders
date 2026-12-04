@@ -18,10 +18,13 @@ internal sealed class OperationalStatusTestStore : IReadModelStore, IReadModelBa
     public ReadModelBatchOptions BatchOptions => Inner.BatchOptions;
     public Func<ReadModelBatchPhase, int, CancellationToken, Task>? BatchFaultHook { get => Inner.BatchFaultHook; set => Inner.BatchFaultHook = value; }
     public Action? ConcurrentWriteBeforeTrySave { get => Inner.ConcurrentWriteBeforeTrySave; set => Inner.ConcurrentWriteBeforeTrySave = value; }
-    public string PhysicalKey(string key)
+    public string PhysicalKey(string key) => PhysicalKey(key, "tenant-a");
+
+    /// <summary>Finds the selected physical key in the specified tenant's projection scope.</summary>
+    public string PhysicalKey(string key, string tenantId)
     {
         if (!key.StartsWith("projection:folders:operational-status:", StringComparison.Ordinal)) return key;
-        var scope = OperationalStatusGeneration.Scope("tenant-a");
+        var scope = OperationalStatusGeneration.Scope(tenantId);
         JsonObject? state = Inner.Snapshot<JsonObject>("statestore", "shared-epoch:" + scope.ComputeHash());
         long generation = state?["activeGeneration"]?.GetValue<long>() ?? 0;
         return "shared-generation:" + scope.ComputeHash() + ":" + generation + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));

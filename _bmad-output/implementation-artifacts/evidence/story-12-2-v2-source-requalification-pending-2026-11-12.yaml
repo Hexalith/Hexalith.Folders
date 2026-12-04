@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: d7489f29d154dfbb2d4ab119726d510d013ba4cd798a0867965470ce815db6c7
-artifact_count: 1791
+candidate_set_sha256: 58837b3a5b84329d632a635d93fb21ff4cc711140314e1b4bbb610b56c84c92b
+artifact_count: 1792
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 129100
-    sha256: d02c43e270581659ff112f5590d3cf20e6250a12ff02aaff0d2ab1cfc196ec5c
+    bytes: 129181
+    sha256: ba80b199c98e53f6a580b12bb031d0da84b4aa32f37f030fe430e637bbaf8c8d
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -864,10 +864,6 @@ artifacts:
     kind: file
     bytes: 1157797
     sha256: 30be9a66ac92593d1c9e529c467c4f4bc546f6a971de844e2ba79771807eff0c
-  - path: "src/Hexalith.Folders.EventStore/FoldersDomainServiceSafeDenialExceptionHandler.cs"
-    kind: file
-    bytes: 2738
-    sha256: 8dc606ba92050018e35adf90c17d9d9a920db7736f398799bb47f8f6c9059511
   - path: "src/Hexalith.Folders.EventStore/FoldersIdempotencyIntentAdapterServiceCollectionExtensions.cs"
     kind: file
     bytes: 1053
@@ -878,8 +874,8 @@ artifacts:
     sha256: 32b55b3f2be5be615d5226b460176f0fd065aff295ae5a44eb318648f15e36b1
   - path: "src/Hexalith.Folders.EventStore/Program.cs"
     kind: file
-    bytes: 4765
-    sha256: aafada20a02edf23283e4485fa827ceb181948bfdf39500eb25405d0f35432f8
+    bytes: 4855
+    sha256: 64e8645c5b5ba21ae479740dd5eb4986bed92d36202a923f38af4120ac322d81
   - path: "src/Hexalith.Folders.EventStoreExtensions/ArchiveFolderIdempotencyIntentAdapter.cs"
     kind: file
     bytes: 2113
@@ -2998,8 +2994,8 @@ artifacts:
     sha256: 5e46b8f7240633adbd00f2a0d175c3cef176cfd47be9452f7dd138915c1a9dac
   - path: "src/Hexalith.Folders/Projections/OperationalStatus/OperationalStatusFold.cs"
     kind: file
-    bytes: 24617
-    sha256: 8c7a60e814895e1ac7ed7847b4a56cb5bcb934e01935a806dcba480a09c87dca
+    bytes: 24581
+    sha256: 30c70152036d9e67142ee832ee5e8e036d3dd6599eaac01ba7060ec7ef8bd744
   - path: "src/Hexalith.Folders/Projections/OperationalStatus/OperationalStatusFoldResult.cs"
     kind: file
     bytes: 905
@@ -3010,8 +3006,8 @@ artifacts:
     sha256: 69b36ead5185e596f2587c6ced27d1bbad7b0c6e7e5878f65ac5ff86185771ea
   - path: "src/Hexalith.Folders/Projections/OperationalStatus/OperationalStatusIntegrity.cs"
     kind: file
-    bytes: 1985
-    sha256: 7775c375c8d3df1c992b891945a780f0b5ccef1c36f2fecbda92dae729ca55c5
+    bytes: 5384
+    sha256: 768ac7ebcd92f9cd4504400e286a85f06cf91f1b3efdd112384157c2efd6f70b
   - path: "src/Hexalith.Folders/Projections/OperationalStatus/OperationalStatusKeys.cs"
     kind: file
     bytes: 2939
@@ -6502,8 +6498,8 @@ artifacts:
     sha256: 47c292a830a5deceb6d223332235fb806b10cbcbe0f1c608aac22bb5af047e76
   - path: "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj"
     kind: file
-    bytes: 1734
-    sha256: 992061c243885ff7401bb6344b93a57097fe57cc33426afd241abddb69687ed6
+    bytes: 1877
+    sha256: 10207303e42cdbf97fb54f9d504b0ccd9c460960d128f8e5d4cc3fc9949f7461
   - path: "tests/Hexalith.Folders.Tests/Observability/FolderAuditObservationTests.cs"
     kind: file
     bytes: 17312
@@ -6560,6 +6556,10 @@ artifacts:
     kind: file
     bytes: 10516
     sha256: 69296e5dbb15fd4ce1bf73ad201acfc5752ef728ab66e1505a04e03e90549546
+  - path: "tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusLegacyCheckpointTests.cs"
+    kind: file
+    bytes: 10332
+    sha256: 21fca2a4c94810532eb36299fb3106d344aee7dd90a5f403413a0ff8af15083c
   - path: "tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusNativeSourceAuthorityTests.cs"
     kind: file
     bytes: 29335
@@ -6976,6 +6976,10 @@ artifacts:
     kind: file
     bytes: 36833
     sha256: 514186e248c949559a6ef84f8cf1c9489d6501dc40206d4f4ce1946907d72872
+  - path: "tests/fixtures/operational-status-checkpoint-v2-20261022.json"
+    kind: file
+    bytes: 3003
+    sha256: efcaa897688e5f6822836ea88f54139372d282a6077b842252a9449ae11b752e
   - path: "tests/fixtures/parity-contract.schema.json"
     kind: file
     bytes: 12093
@@ -7066,8 +7070,8 @@ artifacts:
     sha256: ef2ce7374019b203c1f63be60b620aa74335547026e0ad4f506f286f127a13e1
   - path: "tests/shared/OperationalStatus/OperationalStatusTestStore.cs"
     kind: file
-    bytes: 3906
-    sha256: ea9e6cbb2c17c67ec2c2c2be887571c5ecbbf7548203be090a2845deb77ad58d
+    bytes: 4100
+    sha256: 73d5770465a753784622c9a38cda9b9a60d598db7702cef2cca5450b1a6712e2
   - path: "tests/shared/Parity/GoldenLifecycle.cs"
     kind: file
     bytes: 4572

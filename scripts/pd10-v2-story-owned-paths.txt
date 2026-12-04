@@ -209,7 +209,6 @@ src/Hexalith.Folders.Contracts/Routing/FoldersRuntimeCatalogDeclarations.cs
 src/Hexalith.Folders.Contracts/Routing/Payloads/FoldersCommandPayloads.cs
 src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml
 src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml
-src/Hexalith.Folders.EventStore/FoldersDomainServiceSafeDenialExceptionHandler.cs
 src/Hexalith.Folders.EventStore/FoldersIdempotencyIntentAdapterServiceCollectionExtensions.cs
 src/Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj
 src/Hexalith.Folders.EventStore/Program.cs
@@ -1633,6 +1632,7 @@ tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusCloc
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusCorrectionTests.cs
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusFixture.cs
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusFoldTests.cs
+tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusLegacyCheckpointTests.cs
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusNativeSourceAuthorityTests.cs
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusPersistenceTests.cs
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusReadInterleavingStore.cs
@@ -1737,6 +1737,7 @@ tests/Hexalith.Folders.UI.Tests/ProviderSupportPageTests.cs
 tests/Hexalith.Folders.UI.Tests/UiOperationFreshnessConformanceTests.cs
 tests/Hexalith.Folders.UI.Tests/WorkspacePageTests.cs
 tests/Hexalith.Folders.Workers.Tests/SemanticIndexingWorkerRegistrationTests.cs
+tests/fixtures/operational-status-checkpoint-v2-20261022.json
 tests/fixtures/parity-contract.schema.json
 tests/fixtures/parity-contract.yaml
 tests/fixtures/pattern-example-manifest.yaml

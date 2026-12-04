@@ -3259,6 +3259,9 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: Adding `FolderState` members (content publications, grants, references, lock fence) changes the operational checkpoint integrity digest, so checkpoints written before a deploy fail as "Malformed operational checkpoint; complete source rebuild required".
   evidence: `OperationalStatusIntegrity.cs:10-24` hashes the full serialized `FolderState`, and `OperationalStatusProjectionWriter.cs:123-124` throws. The design predates this story; any `FolderState` addition does this. Deferred to checkpoint schema versioning in Story 12.2 durable projections. No production checkpoints exist yet.
+  status: done 2026-12-04
+  resolution: Schema 1 and 2 verify exact historical digests only when omitted state members have their default semantics. Current digests are unchanged and the existing complete-source rebuild is still required before live delivery can resume from an older checkpoint.
+  verification_note: All 10 legacy checkpoint cases passed, including a frozen raw SDK row and rejection of changed or nonhistorical shapes. The Debug/source Core build passed with zero warnings and errors.
 
 ## Deferred from: code review of spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md (2026-11-10)
 

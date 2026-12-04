@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../shared/AuditLeakage/*.cs" Link="AuditLeakage/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../fixtures/operational-status-checkpoint-v2-20261022.json" LogicalName="OperationalStatusCheckpointV2.json" />
   </ItemGroup>
 
   <ItemGroup>

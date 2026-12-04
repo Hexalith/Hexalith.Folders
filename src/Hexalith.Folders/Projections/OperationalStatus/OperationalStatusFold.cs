@@ -131,7 +131,7 @@ public static class OperationalStatusFold
                     ? value.WorkspaceEvidence is { Count: 0 } && value.TaskEvidence is { Count: 0 }
                     : ValidCurrentEvidence(value.WorkspaceEvidence, value.State.WorkspaceLifecycleState is null ? null : value.State.WorkspaceId)
                         && ValidCurrentEvidence(value.TaskEvidence, value.State.WorkspaceLifecycleState is null ? null : value.State.WorkspaceTaskId))
-                && value.IntegrityDigest == OperationalStatusIntegrity.Checkpoint(value);
+                && OperationalStatusIntegrity.MatchesCheckpoint(value);
         if (value is null || value.SchemaVersion != 1 || value.ManagedTenantId != tenantId || value.FolderId != folderId
             || value.Sequence < 1 || value.SourceDigest is not { Length: 64 } || value.EventDigests is null
             || value.EventDigests.Count != value.Sequence || value.ObservedAt == default || value.TaskClosedSequences is null
@@ -155,7 +155,7 @@ public static class OperationalStatusFold
             if (!value.EventDigests.TryGetValue(sequence, out string? item) || item is not { Length: 64 } || !value.MessageIds.ContainsKey(sequence)) return false;
             digest = OperationalStatusKeys.Digest(digest, item);
         }
-        return digest == value.SourceDigest && value.IntegrityDigest == OperationalStatusIntegrity.Checkpoint(value);
+        return digest == value.SourceDigest && OperationalStatusIntegrity.MatchesCheckpoint(value);
     }
 
     private static bool ValidCurrentEvidence(IReadOnlyDictionary<string, string>? evidence, string? id)
