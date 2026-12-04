@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 3ac21eeafd5a9932d60b245276146af0c35bdac4d2630df0f15ab7dce4395ef5
-artifact_count: 1787
+candidate_set_sha256: 53ae86b636195942c167e96137c72b05e5b0894fa3acd2ab33f019d38ffd2ad2
+artifact_count: 1788
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 128779
-    sha256: 7181116871c20d0d7e34d8fc5683087748c9e43841f796244724bb1c67926b80
+    bytes: 128848
+    sha256: 578a4c4f8ff814f6375db5ded6d275ac63445a98494e1355727005f9c0e5e9ed
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -5916,6 +5916,10 @@ artifacts:
     kind: file
     bytes: 968
     sha256: c93e5c97954f2fa6964dbf1046b391bf11c318112ccd2a14c3e8bd294448439c
+  - path: "tests/Hexalith.Folders.Server.Tests/PublicV2CallbackBoundaryTests.cs"
+    kind: file
+    bytes: 4606
+    sha256: ffecb7bc6f90a8d741ebd2769a8104a37c0a8ca1c234eda75d394f332b1158bf
   - path: "tests/Hexalith.Folders.Server.Tests/RecordingDiagnosticSeamSpy.cs"
     kind: file
     bytes: 11326

@@ -1472,6 +1472,7 @@ tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationPresen
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationStreams.cs
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationTests.cs
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningUnavailableDispatchProbe.cs
+tests/Hexalith.Folders.Server.Tests/PublicV2CallbackBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/RecordingDiagnosticSeamSpy.cs
 tests/Hexalith.Folders.Server.Tests/RecordingServerOrganizationAclRepository.cs
 tests/Hexalith.Folders.Server.Tests/RepositoryBackedFolderEndpointTests.cs

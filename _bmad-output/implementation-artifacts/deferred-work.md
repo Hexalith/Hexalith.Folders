@@ -2995,6 +2995,8 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: ACL commands, /query and /admin/operational-index-metadata absent from OpenAPI v2 (unverified).
   evidence: confirm with Contract Spine owner whether DomainService-internal routes are in scope.
+  status: done 2026-12-04
+  resolution: Confirmed public v2 already declares the two folder ACL operations. Organization ACL commands remain catalog declarations, while the two callback POSTs are absent from the public spine and retain distinct EventStore workload policies in production. Added executable boundary checks and [evidence](evidence/public-v2-eventstore-callback-boundary-2026-12-04.md).
 - source_spec: `spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: `/process` and `/project` workload authorization and receipt check are skipped when `HumanAuthorityReceiptVerifier` is not registered (non-production composition only; `FoldersServerHostComposition` always registers it).
   evidence: FoldersDomainServiceEndpoints.cs:113,153; FoldersDomainServiceRequestHandler.cs:23,35. Making it mandatory breaks 5 handler unit-test constructions and all `AddFoldersServer()` test hosts; add a hosting startup assertion instead.
