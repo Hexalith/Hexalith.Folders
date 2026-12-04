@@ -3684,6 +3684,8 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
   summary: Define replacement semantics for indexed provider port overrides across layered configuration sources.
   evidence: The binder merges indexed children across sources. A shorter higher-priority `AllowedPorts` list can retain additional entries supplied by a lower-priority source. This predates the private-approval shape fix.
+  status: done 2026-12-04
+  resolution: The highest-priority source declaring AllowedPorts owns the whole list, including in chained roots. Lower port values do not bind, absent settings retain 443, and malformed, null, empty or unverifiable winning lists fail closed. Private approvals and named children retain their behavior.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
   summary: Evaluate rejecting nonindexed child keys in provider destination collections.

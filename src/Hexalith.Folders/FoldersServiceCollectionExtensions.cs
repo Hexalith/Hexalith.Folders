@@ -308,6 +308,8 @@ public static class FoldersServiceCollectionExtensions
 
                 IConfigurationSection section = configuration.GetSection(FoldersProviderDestinationOptions.SectionName);
                 IConfigurationSection[] children = section.GetChildren().ToArray();
+                IConfigurationSection? allowedPorts = children.FirstOrDefault(static child => string.Equals(
+                    child.Key, nameof(FoldersProviderDestinationOptions.AllowedPorts), StringComparison.OrdinalIgnoreCase));
                 IConfigurationSection? privateDestinations = children.FirstOrDefault(static child => string.Equals(
                     child.Key, nameof(FoldersProviderDestinationOptions.PrivateDestinations), StringComparison.OrdinalIgnoreCase));
                 // The JSON provider represents an empty array as an empty string, while a present null key has no contents.
@@ -319,16 +321,25 @@ public static class FoldersServiceCollectionExtensions
                     throw InvalidSettings();
                 }
 
-                if (children.Any(static child => string.Equals(
-                    child.Key, nameof(FoldersProviderDestinationOptions.AllowedPorts), StringComparison.OrdinalIgnoreCase)))
-                {
-                    // A configured key, including null, replaces the HTTPS default.
-                    options.AllowedPorts = [];
-                }
-
                 try
                 {
-                    section.Bind(options, static binder => binder.ErrorOnUnknownConfiguration = true);
+                    if (allowedPorts is null)
+                    {
+                        section.Bind(options, static binder => binder.ErrorOnUnknownConfiguration = true);
+                    }
+                    else
+                    {
+                        // Bind all other fields normally, but never let the binder merge port entries
+                        // across providers or append them to the HTTPS default.
+                        options.AllowedPorts = [];
+                        using ConfigurationManager destination = new();
+                        destination.AddInMemoryCollection(section.AsEnumerable(makePathsRelative: true)
+                            .Where(entry => !string.Equals(entry.Key, allowedPorts.Key, StringComparison.OrdinalIgnoreCase)
+                                && !entry.Key.StartsWith(allowedPorts.Key + ConfigurationPath.KeyDelimiter, StringComparison.OrdinalIgnoreCase))
+                            .Concat(WinningPortValues(configuration, allowedPorts)));
+                        destination.Bind(options, static binder => binder.ErrorOnUnknownConfiguration = true);
+                    }
+
                     if (hasDirectValue && privateDestinationsValue is "")
                     {
                         // Configuration children can survive an empty array from a higher-priority provider.
@@ -344,6 +355,75 @@ public static class FoldersServiceCollectionExtensions
                 static OptionsValidationException InvalidSettings()
                     => new(Options.DefaultName, typeof(FoldersProviderDestinationOptions),
                         [ProviderDestinationOptionsValidator.InvalidSettingsMessage]);
+
+                static IEnumerable<KeyValuePair<string, string?>> WinningPortValues(
+                    IConfiguration configuration, IConfigurationSection collection)
+                {
+                    if (configuration is IConfigurationRoot root)
+                    {
+                        foreach (IConfigurationProvider source in PortProvidersByPriority(root))
+                        {
+                            // An opaque chain can collapse a winning null into absence, even
+                            // while its parent enumeration still lists the configured key.
+                            if (source is ChainedConfigurationProvider
+                                && source.GetChildKeys([], ConfigurationPath.GetParentPath(collection.Path))
+                                    .Contains(collection.Key, StringComparer.OrdinalIgnoreCase))
+                            {
+                                throw InvalidSettings();
+                            }
+
+                            if (source.TryGet(collection.Path, out _))
+                            {
+                                // Port permissions cannot be an empty array, null, or a scalar.
+                                throw InvalidSettings();
+                            }
+
+                            string[] childKeys = source.GetChildKeys([], collection.Path)
+                                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                            if (childKeys.Length == 0)
+                            {
+                                continue;
+                            }
+
+                            foreach (string key in childKeys)
+                            {
+                                if (!source.TryGet(ConfigurationPath.Combine(collection.Path, key), out string? value)
+                                    || value is null)
+                                {
+                                    throw InvalidSettings();
+                                }
+
+                                yield return new(ConfigurationPath.Combine(collection.Key, key), value);
+                            }
+
+                            yield break;
+                        }
+                    }
+                    // A standalone section or custom IConfiguration does not prove which
+                    // source owns a declared permission list. Do not bind its merged values.
+                    throw InvalidSettings();
+                }
+
+                static IEnumerable<IConfigurationProvider> PortProvidersByPriority(IConfigurationRoot root)
+                {
+                    foreach (IConfigurationProvider source in root.Providers.Reverse())
+                    {
+                        // Ordinary AddConfiguration(root) layers have independent providers.
+                        // Preserve the chain's position relative to the surrounding sources.
+                        if (source is ChainedConfigurationProvider { Configuration: IConfigurationRoot chainedRoot })
+                        {
+                            foreach (IConfigurationProvider chainedSource in PortProvidersByPriority(chainedRoot))
+                            {
+                                yield return chainedSource;
+                            }
+                        }
+                        else
+                        {
+                            // Keep opaque chains in order so an explicitly declared list can be rejected.
+                            yield return source;
+                        }
+                    }
+                }
 
                 static bool TryGetEffectiveCollectionValue(IConfiguration configuration, IConfigurationSection collection, out string? value)
                 {

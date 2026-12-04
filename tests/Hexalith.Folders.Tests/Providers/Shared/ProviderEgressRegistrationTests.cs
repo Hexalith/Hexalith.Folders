@@ -55,10 +55,130 @@ public sealed class ProviderEgressRegistrationTests
     }
 
     [Theory]
+    [InlineData("9443", false, false)]
+    [InlineData("synthetic-obsolete-port", false, false)]
+    [InlineData("9443", true, false)]
+    [InlineData("synthetic-obsolete-port", true, false)]
+    [InlineData("9443", true, true)]
+    public void RegisteredDestinationPortListUsesOnlyTheWinningSource(
+        string lowerPriorityPort, bool chained, bool outerWins)
+    {
+        const string section = "Folders:Providers:Destination:";
+        using ConfigurationManager inner = new();
+        using ConfigurationManager intermediate = new();
+        using ConfigurationManager configuration = new();
+        configuration.AddInMemoryCollection(DestinationApprovalSettings());
+        (chained ? inner : configuration).AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [section + "AllowedPorts:0"] = "443",
+            [section + "AllowedPorts:1"] = lowerPriorityPort,
+        })
+            .AddInMemoryCollection(new Dictionary<string, string?> { [section + "AllowedPorts:0"] = "8443" });
+        if (chained)
+        {
+            ((IConfigurationBuilder)intermediate).AddConfiguration(inner);
+            ((IConfigurationBuilder)configuration).AddConfiguration(intermediate);
+        }
+
+        configuration.AddInMemoryCollection(new Dictionary<string, string?> { [section + "DeploymentName"] = "current" });
+        if (outerWins)
+        {
+            configuration.AddInMemoryCollection(new Dictionary<string, string?> { [section + "AllowedPorts:0"] = "10443" });
+        }
+
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddFoldersProviderReadiness();
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        FoldersProviderDestinationOptions options = provider.GetRequiredService<IOptions<FoldersProviderDestinationOptions>>().Value;
+        options.AllowedPorts.ShouldBe([outerWins ? 10443 : 8443]);
+        options.PrivateDestinations.ShouldHaveSingleItem();
+        ProviderDestinationPolicy policy = provider.GetRequiredService<ProviderDestinationPolicy>();
+        policy.TryCanonicalize(new Uri("https://forgejo.example.test:8443/"), out _).ShouldBe(!outerWins);
+        policy.TryCanonicalize(new Uri("https://forgejo.example.test:10443/"), out _).ShouldBe(outerWins);
+        policy.TryCanonicalize(new Uri("https://forgejo.example.test:9443/"), out _).ShouldBeFalse();
+        policy.TryCanonicalize(new Uri("https://forgejo.example.test/"), out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RegisteredDestinationPortsRejectAWinningChainedNullOverLowerEntries()
+    {
+        const string section = "Folders:Providers:Destination:AllowedPorts";
+        using ConfigurationManager inner = new();
+        inner.AddInMemoryCollection(new Dictionary<string, string?> { [section + ":0"] = "8443" });
+        using MemoryStream nullOverlay = new(Encoding.UTF8.GetBytes("""{"Folders":{"Providers":{"Destination":{"AllowedPorts":null}}}}"""));
+        inner.AddJsonStream(nullOverlay);
+        using ConfigurationManager configuration = new();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?> { [section + ":0"] = "443" });
+        ((IConfigurationBuilder)configuration).AddConfiguration(inner);
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddFoldersProviderReadiness();
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        OptionsValidationException failure = Should.Throw<OptionsValidationException>(
+            () => provider.GetRequiredService<ProviderDestinationPolicy>());
+        failure.Failures.ShouldBe(["Provider destination settings are malformed."]);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public void RegisteredDestinationPortsRequireVisibleWinningProvider(
+        bool hasBuriedPort, bool explicitOverride, bool opaqueTopLevel)
+    {
+        const string prefix = "Deployment";
+        const string key = "Folders:Providers:Destination:AllowedPorts:0";
+        using ConfigurationManager inner = new();
+        if (hasBuriedPort)
+        {
+            inner.AddInMemoryCollection(new Dictionary<string, string?> { [prefix + ":" + key] = "9443" });
+        }
+
+        using MemoryStream clear = new(Encoding.UTF8.GetBytes("""{"Deployment":{"Folders":{"Providers":{"Destination":{"AllowedPorts":null}}}}}"""));
+        inner.AddJsonStream(clear);
+        using ConfigurationManager outer = new();
+        outer.AddInMemoryCollection(new Dictionary<string, string?> { [key] = "443" });
+        IConfigurationSection section = inner.GetSection(prefix);
+        ((IConfigurationBuilder)outer).AddConfiguration(section);
+        if (explicitOverride)
+        {
+            outer.AddInMemoryCollection(new Dictionary<string, string?> { [key] = "8443" });
+        }
+
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(opaqueTopLevel ? section : outer);
+        services.AddFoldersProviderReadiness();
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        if (explicitOverride)
+        {
+            ProviderDestinationPolicy policy = provider.GetRequiredService<ProviderDestinationPolicy>();
+            policy.TryCanonicalize(new Uri("https://forgejo.example.test:8443/"), out _).ShouldBeTrue();
+            policy.TryCanonicalize(new Uri("https://forgejo.example.test:9443/"), out _).ShouldBeFalse();
+            policy.TryCanonicalize(new Uri("https://forgejo.example.test/"), out _).ShouldBeFalse();
+        }
+        else
+        {
+            OptionsValidationException failure = Should.Throw<OptionsValidationException>(
+                () => provider.GetRequiredService<ProviderDestinationPolicy>());
+            failure.Failures.ShouldBe(["Provider destination settings are malformed."]);
+        }
+    }
+
+    [Theory]
     [InlineData("empty-ports")]
     [InlineData("null-ports")]
     [InlineData("invalid-ports")]
     [InlineData("unparseable-ports")]
+    [InlineData("empty-ports-overlay")]
+    [InlineData("null-ports-overlay")]
+    [InlineData("scalar-ports-overlay")]
+    [InlineData("invalid-ports-overlay")]
+    [InlineData("unparseable-ports-overlay")]
     [InlineData("invalid-approval")]
     [InlineData("scalar-destination")]
     [InlineData("scalar-private-destinations")]
@@ -67,6 +187,7 @@ public sealed class ProviderEgressRegistrationTests
     [InlineData("unknown-key")]
     public async Task RegisteredOptionsRejectMalformedSettingsAtStartupWithoutEchoingInput(string shape)
     {
+        ArgumentNullException.ThrowIfNull(shape);
         const string privateValue = "synthetic-private-configuration";
         const string section = "Folders:Providers:Destination:";
         Dictionary<string, string?> settings = new();
@@ -74,15 +195,22 @@ public sealed class ProviderEgressRegistrationTests
         switch (shape)
         {
             case "empty-ports":
+            case "empty-ports-overlay":
                 json = """{"Folders":{"Providers":{"Destination":{"AllowedPorts":[]}}}}""";
                 break;
             case "null-ports":
+            case "null-ports-overlay":
                 json = """{"Folders":{"Providers":{"Destination":{"AllowedPorts":null}}}}""";
                 break;
+            case "scalar-ports-overlay":
+                settings[section + "AllowedPorts"] = privateValue;
+                break;
             case "invalid-ports":
+            case "invalid-ports-overlay":
                 settings[section + "AllowedPorts:0"] = "65536";
                 break;
             case "unparseable-ports":
+            case "unparseable-ports-overlay":
                 settings[section + "AllowedPorts:0"] = privateValue;
                 break;
             case "invalid-approval":
@@ -107,6 +235,15 @@ public sealed class ProviderEgressRegistrationTests
         if (shape == "null-private-destinations-overlay")
         {
             builder.Configuration.AddInMemoryCollection(DestinationApprovalSettings());
+        }
+
+        if (shape.EndsWith("-ports-overlay", StringComparison.Ordinal))
+        {
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [section + "AllowedPorts:0"] = "443",
+                [section + "AllowedPorts:1"] = "8443",
+            });
         }
 
         using MemoryStream configuration = new(Encoding.UTF8.GetBytes(json));

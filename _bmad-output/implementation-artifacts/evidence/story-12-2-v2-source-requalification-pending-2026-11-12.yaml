@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 8c061d3a597208bda7ec2c7219e554b32c87469251a9aa8f3fc852b91768056c
+candidate_set_sha256: f15fceba3c46a689e97fdbcb416b8f5b2e8493a577523469890d1041e1557e0b
 artifact_count: 1790
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -66,8 +66,8 @@ artifacts:
     sha256: 1668bc8267368efc62b06319ac5e0a17b20a81b2e9e1e56e3e9dfdfa21a988da
   - path: "docs/operations/provider-integration-and-testing.md"
     kind: file
-    bytes: 32588
-    sha256: e6856793cdd7fa2213a400297fe69a7dcc8adb315bb5e397f4fa067fa390401c
+    bytes: 32974
+    sha256: 7e6156a613cb223cbfcdf7282ce5a9581911ab5304e481cd0b48989b870703d0
   - path: "docs/sdk/api-reference.md"
     kind: file
     bytes: 18910
@@ -2894,8 +2894,8 @@ artifacts:
     sha256: be7afaa3792be02bff2350bd3743333e1ccf32b0a62fe27a618f1fbd145351e1
   - path: "src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs"
     kind: file
-    bytes: 30249
-    sha256: 94e66c5f45fdbf45ad0c7ccc8ad98b14421dd86acc3f03b4e278aed2c623ccfd
+    bytes: 34741
+    sha256: ee01551fc23d7ca1e775bcdc157fe66e919832128e437d65fee6107a58167a58
   - path: "src/Hexalith.Folders/Hashing/LengthPrefixedHash.cs"
     kind: file
     bytes: 1180
@@ -6810,8 +6810,8 @@ artifacts:
     sha256: f07278ad99679e637d8079b018a3cd290d0e6fd44d668b0c0382fa449681f331
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressRegistrationTests.cs"
     kind: file
-    bytes: 35056
-    sha256: f8fb393cf9866a9d1233e6150308d0fcd01d5e7ff88ac3cc7912c284e492546c
+    bytes: 41951
+    sha256: 2a5f0b19885380bce581c688ccbff14576d11a971d4be154c7fa865fd3d67587
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestBuilderFilter.cs"
     kind: file
     bytes: 421

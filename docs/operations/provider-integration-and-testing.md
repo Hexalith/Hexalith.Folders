@@ -420,7 +420,11 @@ Both production HTTP registrations enforce the shared S-9 policy for credentials
 GitHub registration pins the public API origin for Octokit and the raw REST path. Forgejo admits the
 owner-configured HTTPS authority only after tenant and binding authorization. Port 443 is the default.
 Configure a replacement port list under `Folders:Providers:Destination:AllowedPorts` when the deployment
-requires a different HTTPS port.
+requires a different HTTPS port. The highest-priority source that sets the list owns all its ports.
+Omitting the setting everywhere keeps port 443. An empty, null, malformed, or unverifiable winning
+list fails startup. Add the configuration provider directly or chain its full configuration root.
+A chained section or custom wrapper that hides the source of the winning list cannot establish
+which ports were replaced.
 
 The clients do not use system proxies, cookie jars, automatic redirects, or host-wide HTTP discovery
 and retry handlers. Each new socket uses one of
