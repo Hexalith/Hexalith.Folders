@@ -117,6 +117,51 @@ public sealed class VerifiedReceiptEventStoreAuthorizationValidatorTests
         }
     }
 
+    [Theory]
+    [InlineData(FoldersServerModule.CreateFolderCommandType, FoldersServerModule.CreateFolderCommandType, true)]
+    [InlineData(FoldersServerModule.CreateFolderCommandType, "Hexalith.Folders.Commands.createfolder", false)]
+    [InlineData(FoldersServerModule.CreateFolderCommandType, "read_metadata", false)]
+    [InlineData("Hexalith.Folders.Commands.ArchiveFolder", FoldersServerModule.CreateFolderCommandType, false)]
+    public async Task CreateFolderWirePermissionIsLocalToTheExactVerifiedCommand(
+        string commandType, string signedPermission, bool allowed)
+    {
+        string key = Convert.ToBase64String(Enumerable.Repeat((byte)42, 32).ToArray());
+        var command = new CommandEnvelope("message-a", "tenant-a", "folders", "folder-a", commandType,
+            Encoding.UTF8.GetBytes("{}"), "correlation-a", "message-a", "user-a", null);
+        string signed = HumanAuthorityReceiptCodec.Issue(command, "tenant-a", "user-a",
+            [signedPermission], key, DateTimeOffset.UtcNow);
+        var context = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(EventStoreWorkloadAuthenticationDefaults.WorkloadClaimType, "eventstore")],
+                "EventStoreWorkload")),
+        };
+        var accessor = new HttpContextAccessor { HttpContext = context };
+        var configuration = new ConfigurationManager();
+        configuration["Authentication:HumanAuthorityReceipt:SigningKey"] = key;
+        var verifier = new HumanAuthorityReceiptVerifier(accessor, configuration, TimeProvider.System);
+        var validator = new VerifiedReceiptEventStoreAuthorizationValidator(accessor);
+        var authority = new LayeredFolderAuthorizationAllowedContext("tenant-a", "user-a", "create_folder",
+            "folder-a", null, null, null, [])
+        { PrincipalId = "user-a" };
+
+        verifier.TryEnter(new DomainServiceRequest(command with { AggregateId = "other-folder" }, null)
+        { HumanAuthorityReceipt = signed }, out _).ShouldBeFalse();
+        verifier.TryEnter(new DomainServiceRequest(command, null) { HumanAuthorityReceipt = signed },
+            out IDisposable? scope).ShouldBeTrue();
+        using (scope)
+        {
+            context.User.HasClaim("eventstore:permission", "create_folder").ShouldBe(allowed);
+            (await validator.ValidateAsync(new(authority, "mutation"), TestContext.Current.CancellationToken))
+                .Status.ShouldBe(allowed ? EventStoreAuthorizationValidationStatus.Allowed : EventStoreAuthorizationValidationStatus.Denied);
+            (await validator.ValidateAsync(new(authority with { ActionToken = "manage_folder_access" }, "mutation"),
+                TestContext.Current.CancellationToken)).Status.ShouldBe(EventStoreAuthorizationValidationStatus.Denied);
+        }
+
+        context.User.HasClaim("eventstore:permission", "create_folder").ShouldBeFalse();
+        context.Items.ShouldNotContainKey(HumanAuthorityReceiptVerifier.VerifiedClaimsItemKey);
+    }
+
     [Fact]
     public async Task DirectReadUsesValidatedBearerClaimsWhileMutationStillNeedsReceipt()
     {

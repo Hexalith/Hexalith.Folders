@@ -2,6 +2,7 @@ using System.Security.Claims;
 
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
+using Hexalith.Folders.Aggregates.Folder;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -45,6 +46,16 @@ public sealed class HumanAuthorityReceiptVerifier(
                 out HumanAuthorityReceiptClaims? receipt))
         {
             return false;
+        }
+
+        // The gateway admits the wire permission. Only a verified receipt for that exact command
+        // may carry its equivalent Folders action into this invocation's authorization checks.
+        if (receipt is { } verified
+            && string.Equals(request.Command.CommandType, FoldersServerModule.CreateFolderCommandType, StringComparison.Ordinal)
+            && verified.Permissions.Contains(FoldersServerModule.CreateFolderCommandType, StringComparer.Ordinal)
+            && !verified.Permissions.Contains(FolderCreationService.ActionToken, StringComparer.Ordinal))
+        {
+            receipt = verified with { Permissions = [.. verified.Permissions, FolderCreationService.ActionToken] };
         }
 
         ClaimsPrincipal originalPrincipal = context.User;

@@ -875,6 +875,38 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
     }
 
     [Fact]
+    public async Task CreateFolderWirePermissionStillRequiresOrganizationAcl()
+    {
+        ProcessHarness harness = await ProcessHarness.CreateAsync().ConfigureAwait(true);
+        await using var harnessScope = harness.ConfigureAwait(true);
+        byte[] payload = SerializeDecorated(new ContractsCreateFolder(
+            new FolderMetadata("Acceptance Workspace", SensitiveMetadataTier.TenantSensitive),
+            OpaqueIdempotencyKey,
+            OpaqueFolderId));
+        CommandEnvelope command = ProcessHarness.CreateEnvelope(OpaqueFolderId, FoldersServerModule.CreateFolderCommandType,
+            payload, "01ARZ3NDEKTSV4RRFFQ69G5E01");
+        string[] wirePermission = [FoldersServerModule.CreateFolderCommandType];
+
+        harness.PermissionProvider.Mode = FolderPermissionEvidenceStatus.Denied;
+        using (HttpResponseMessage denied = await harness.PostProcessAsync(command, [], wirePermission).ConfigureAwait(true))
+        {
+            denied.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            denied.Headers.GetValues(AuthorizationDenialTransportResult.HeaderName).ShouldBe(["v1"]);
+            using JsonDocument body = JsonDocument.Parse(await denied.Content
+                .ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+            body.RootElement.GetProperty("code").GetString().ShouldBe("folder_acl_denied");
+            body.RootElement.TryGetProperty("events", out _).ShouldBeFalse();
+        }
+
+        harness.PermissionProvider.Mode = FolderPermissionEvidenceStatus.Allowed;
+        (DomainServiceWireResult accepted, List<EventEnvelope> events) = await harness.ExecuteAcceptedAsync(
+            OpaqueFolderId, FoldersServerModule.CreateFolderCommandType, payload, [], wirePermission,
+            messageId: "01ARZ3NDEKTSV4RRFFQ69G5E02").ConfigureAwait(true);
+        accepted.Events.ShouldHaveSingleItem().EventTypeName.ShouldBe(typeof(FolderCreated).FullName);
+        harness.FoldFolder(OpaqueFolderId, events).IsCreated.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task DenyBeforeAccessSafeDenialsPreventProtectedReadsAndStateMutations()
     {
         ProcessHarness harness = await ProcessHarness.CreateAsync().ConfigureAwait(true);
