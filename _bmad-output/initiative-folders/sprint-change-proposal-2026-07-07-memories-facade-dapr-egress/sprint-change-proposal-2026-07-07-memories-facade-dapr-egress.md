@@ -31,7 +31,7 @@ The Story 10.5 context-search facade reads the Memories search index over `GET /
 ### Evidence
 
 - `src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs:87-112` — direct base-address wiring + the conditional XML-doc claim.
-- `_bmad-output/planning-artifacts/architecture.md:172` — the never-satisfied caveat.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:172` — the never-satisfied caveat.
 - `10-5-…md:247` — the completion note that admits "not Dapr-invoke … operative only when that base address routes via the sidecar."
 - `references/Hexalith.Tenants.AppHost/Program.cs:141-143` — the precedent Folders copied itself does direct HTTP.
 - `deploy/dapr/production/accesscontrol.yaml:119-160` — the allow-rule that never fires for a direct-HTTP client.
@@ -125,7 +125,7 @@ else
 InvalidOperationException => true,
 ```
 
-### Edit 3 — Architecture: `_bmad-output/planning-artifacts/architecture.md:172` (§Query Facade → "Read mechanism (Option B)")
+### Edit 3 — Architecture: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:172` (§Query Facade → "Read mechanism (Option B)")
 
 Replace the final sentence.
 

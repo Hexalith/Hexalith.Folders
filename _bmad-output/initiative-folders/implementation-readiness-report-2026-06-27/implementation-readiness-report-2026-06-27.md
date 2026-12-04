@@ -56,50 +56,50 @@ created: "2026-06-27"
 ### PRD Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/prd.md` (74,419 bytes, modified 2026-06-24 00:43)
-- `_bmad-output/planning-artifacts/prd-validation-report.md` (57,462 bytes, modified 2026-06-26 17:32)
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (74,419 bytes, modified 2026-06-24 00:43)
+- `_bmad-output/initiative-folders/prd-validation-report.md` (57,462 bytes, modified 2026-06-26 17:32)
 
 **Sharded Documents:**
 - None found
 
 **Selected for assessment:**
-- `_bmad-output/planning-artifacts/prd.md`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md`
 
 **Supporting evidence:**
-- `_bmad-output/planning-artifacts/prd-validation-report.md`
+- `_bmad-output/initiative-folders/prd-validation-report.md`
 
 ### Architecture Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/architecture.md` (172,999 bytes, modified 2026-06-26 17:34)
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (172,999 bytes, modified 2026-06-26 17:34)
 
 **Sharded Documents:**
 - None found
 
 **Selected for assessment:**
-- `_bmad-output/planning-artifacts/architecture.md`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`
 
 ### Epics & Stories Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/epics.md` (144,833 bytes, modified 2026-06-26 17:32)
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` (144,833 bytes, modified 2026-06-26 17:32)
 
 **Sharded Documents:**
 - None found
 
 **Selected for assessment:**
-- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 ### UX Design Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/ux-design-specification.md` (55,126 bytes, modified 2026-05-30 09:11)
+- `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` (55,126 bytes, modified 2026-05-30 09:11)
 
 **Sharded Documents:**
 - None found
 
 **Selected for assessment:**
-- `_bmad-output/planning-artifacts/ux-design-specification.md`
+- `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md`
 
 ### Discovery Issues
 
@@ -579,7 +579,7 @@ No numbered epic FRs appear outside the PRD FR1-FR58 set. The unnumbered Epic 10
 
 Found:
 
-- Primary UX design specification: `_bmad-output/planning-artifacts/ux-design-specification.md` (whole document, 787 lines).
+- Primary UX design specification: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` (whole document, 787 lines).
 - Supporting implementation UX bridge: `docs/ux/ops-console-wireflows.md` (887 lines), referenced by Epic 6 as the reviewed contract for Stories 6.6-6.10.
 
 No sharded UX document was found under `_bmad-output/planning-artifacts/*ux*/index.md`.
@@ -600,7 +600,7 @@ UX details that go beyond the PRD are accepted as design elaboration rather than
 
 Architecture supports the UX requirements directly:
 
-- Architecture explicitly names `_bmad-output/planning-artifacts/ux-design-specification.md` as an input and says Epic 6 and FrontComposer UI stories should treat it as normative.
+- Architecture explicitly names `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` as an input and says Epic 6 and FrontComposer UI stories should treat it as normative.
 - Architecture decisions F-1 through F-3 select Blazor Server/Interactive Server, FrontComposer, SignalR, projection-backed reads, and Microsoft Fluent UI Blazor.
 - F-4 through F-6 support operator-disposition labels, redaction lock-icon affordance, and ACL-checked incident-mode event-stream fallback.
 - F-7 defines a console-specific performance budget: p95 page load under 1.5 seconds for primary diagnostic flows, p99 under 3 seconds, degraded-mode p95 up to 5 seconds, skeleton at 400 ms, and still-loading/cancel affordance at 2 seconds.
@@ -626,7 +626,7 @@ Architecture supports the UX requirements directly:
 
 ### Review Scope
 
-Validated `_bmad-output/planning-artifacts/epics.md` against create-epics-and-stories standards:
+Validated `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` against create-epics-and-stories standards:
 
 - Epics should deliver user value, not only technical milestones.
 - Epic sequencing should be independent in order: Epic N can use previous outputs, not future outputs.

@@ -2,8 +2,8 @@
 
 ## Reconciliation Scope
 
-- **Input:** `_bmad-output/planning-artifacts/product-brief-Hexalith.Folders.md`
-- **Compared with:** `_bmad-output/planning-artifacts/prd.md` (updated 2026-07-14)
+- **Input:** `_bmad-output/initiative-folders/product-brief-hexalith-folders/product-brief-hexalith-folders.md`
+- **Compared with:** `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (updated 2026-07-14)
 - **Addendum:** none present
 - **Method:** extracted product intent, differentiators, MVP promises, success signals, actors, and technical-boundary implications; implementation detail was not copied into this report.
 

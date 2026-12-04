@@ -1,8 +1,8 @@
 # Input Reconciliation — Brainstorming Session
 
-Input: `_bmad-output/brainstorming/brainstorming-session-20260505-070846.md`
+Input: `_bmad-output/initiative-folders/brainstorming-session-20260505-070846/brainstorming-session-20260505-070846.md`
 
-Compared with: `_bmad-output/planning-artifacts/prd.md` (updated 2026-07-14)
+Compared with: `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (updated 2026-07-14)
 
 Addendum: no `addendum.md` was present in the planning-artifacts workspace at reconciliation time.
 

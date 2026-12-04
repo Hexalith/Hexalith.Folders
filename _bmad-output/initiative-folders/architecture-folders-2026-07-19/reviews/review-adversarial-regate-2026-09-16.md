@@ -1,9 +1,9 @@
 # Adversarial Spine Review (re-gate, pass 2) — architecture.md amendment of 2026-09-16
 
 - **Reviewer lens:** adversarial — "construct two units one level down that each obey every stated decision to the letter yet still build incompatibly"
-- **Target (read-only):** `_bmad-output/planning-artifacts/architecture.md` at 1907 lines (pass-2 working tree), plus the co-normative `docs/exit-criteria/c6-transition-matrix-mapping.md` (73 lines) and `docs/diagrams/workspace-lifecycle.md`, which `:428` declares co-normative with them
+- **Target (read-only):** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` at 1907 lines (pass-2 working tree), plus the co-normative `docs/exit-criteria/c6-transition-matrix-mapping.md` (73 lines) and `docs/diagrams/workspace-lifecycle.md`, which `:428` declares co-normative with them
 - **Prior gate report:** `reviews/review-adversarial-update-2026-09-16.md` (FAIL — 3 critical / 7 high / 5 medium / 2 low), findings ADVU-1…ADVU-17
-- **Units one level down:** stories from `_bmad-output/implementation-artifacts/sprint-status.yaml` and `epics.md`
+- **Units one level down:** stories from `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` and `epics.md`
 - **Ratified scope of the run under review:** architecture.md + co-normative docs only
 - **Date:** 2026-09-16
 - **Verdict:** **FAIL** — 3 critical, 8 high, 5 medium, 2 low. ADVU-3 is **genuinely closed** and is the best fix in either pass. ADVU-1 and ADVU-2 are **not closed**: both were re-landed as a new *encoding rule* rather than as a marking, and the encoding rule is falsified by the very table it governs — it misclassifies two of the four pairs it names, admits a fifth pair it does not name, and shares its one channel with three non-guard annotations. The pass-1 failure shape (fix the paragraph, miss the copies) has evolved into a pass-2 shape: **invent a rule, then do not check it against the data it is supposed to describe.**

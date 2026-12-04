@@ -1,6 +1,6 @@
 # Reviewer Gate — Technology / Currency & Reality-Check Lens
 
-- **Artifact under review:** `_bmad-output/planning-artifacts/architecture.md` (2026-09-15 amendment applying §5.2 of `sprint-change-proposal-2026-09-15.md`)
+- **Artifact under review:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (2026-09-15 amendment applying §5.2 of `sprint-change-proposal-2026-09-15.md`)
 - **Diff reviewed:** `git diff -- _bmad-output/planning-artifacts/architecture.md` at working tree, branch `main`, HEAD `1621358`
 - **Reviewer lens:** Verify every committed decision was researched or reality-checked rather than asserted. In this **brownfield** repo, "reality-checked" means: checked against the actual code, the pinned package versions, the published contract artifacts, and the sibling Hexalith submodules under `references/`.
 - **Date:** 2026-09-15
@@ -26,7 +26,7 @@ I checked these because the amendment leans on them; all were **correct**:
 | S-7 kept envelope shape | line 624 | matrix L145 `safe-denial-404` → `404` / category `tenant_access_denied` / code `resource_unavailable` / retryable `false` / `no_action` / visibility `redacted`; L148 "Post-authentication 403 is retired from the canonical design" | **correct** |
 | `caller_completed` is an approved MVP release reason | line 624 | spine enum L8780; `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs:666`; `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:3290` | **correct** |
 | `previous-spine.yaml` exists | line 627 | `tests/fixtures/previous-spine.yaml` (168 lines), consumed by `tests/tools/parity-oracle-generator/Program.cs` and `tests/Hexalith.Folders.Testing.Tests/FixtureContractTests.cs:91` | **exists** (but see **F2** for what it actually covers) |
-| Story 12.6 title | line 252 | `_bmad-output/planning-artifacts/epics.md:2699` — "Story 12.6: Implement durable all-mutations idempotency and expired-key precedence"; `sprint-status.yaml:238` `12-6-…: in-progress` | **exact title match** |
+| Story 12.6 title | line 252 | `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:2699` — "Story 12.6: Implement durable all-mutations idempotency and expired-key precedence"; `sprint-status.yaml:238` `12-6-…: in-progress` | **exact title match** |
 | 12.6 "A-9 EventStore-owned admission actor and D-7 retention" | line 252 | A-9 row (line 643) does name the EventStore-owned admission actor; D-7 (line 608) is the replay/consumed-key retention decision; `docs/exit-criteria/oq8-idempotency-design.md` exists | **correct** |
 | NFR74–NFR84, OQ12/OQ13, 84-row relock | lines 261-263 | `epics.md` +NFR74…NFR84; `docs/exit-criteria/nfr-traceability.md` — 84 unique NFR ids, rows 120-130, categories at 149-150; `prd.md:1087-1088` OQ12/OQ13 wording matches the amendment verbatim | **correct** |
 | "at most five read-only checks within 15 minutes" (PD11 rule 5) | line 411 | pre-existing 2026-07-15 text, asserted by `tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDependencyGuardTests.cs:78-79` ("five read-only checks", "15-minute window") | **grounded, not invented** |
@@ -50,7 +50,7 @@ The digest/version discipline in this amendment is genuinely good: three indepen
 > "`execution_rank` in the manifest is the sole scheduling authority… **Manifest validation rejects a cycle and rejects any dependency on an equal or later rank.**"
 
 **Verified against:**
-- `_bmad-output/planning-artifacts/planning-story-manifest.yaml:3` — `generated_on: '2026-08-04'`. Its `provenance:` list stops at `sprint-change-proposal-2026-08-04.md`; the 2026-09-15 proposal is absent.
+- `_bmad-output/initiative-folders/planning-story-manifest.yaml:3` — `generated_on: '2026-08-04'`. Its `provenance:` list stops at `sprint-change-proposal-2026-08-04.md`; the 2026-09-15 proposal is absent.
 - `git status --porcelain` — the manifest is **not** modified in this working tree; `git log -1` on it points at `0e3f2a9`.
 - `grep -rn "execution_rank"` across the repo returns hits **only** in `sprint-change-proposal-2026-09-15.md` (lines 234, 301, 315), `prd.md:159`, `architecture.md:210, 253`, and the `.memlog.md`. **Zero hits in the manifest.**
 - Proposal **§5.5** lists the manifest work as a *required post-approval action*, not an accomplished one: "add `execution_waves`, `execution_rank`, and explicit prerequisite edges from Section 7.1; fail validation on a cycle or on a dependency from a story to an equal or later execution rank". Proposal §5.2 likewise says "the **regenerated** manifest" as a forward reference.

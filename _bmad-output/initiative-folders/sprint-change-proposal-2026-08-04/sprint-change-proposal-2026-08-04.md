@@ -133,7 +133,7 @@ The PRD and architecture contain July authority, `epics.md` and UX retain July 7
 
 **NEW**
 
-1. Create `_bmad-output/planning-artifacts/planning-story-manifest.yaml` with one row per story: ID, title, product/enabler/release classification, lifecycle status, authoritative definition, aliases, prerequisites, requirement clauses, and evidence posture.
+1. Create `_bmad-output/initiative-folders/planning-story-manifest.yaml` with one row per story: ID, title, product/enabler/release classification, lifecycle status, authoritative definition, aliases, prerequisites, requirement clauses, and evidence posture.
 2. Declare the current PRD as product authority, the current architecture as technical authority, reconciled `epics.md` as pre-context backlog authority, dedicated story files as execution authority after creation, and `sprint-status.yaml` as lifecycle tracking only.
 3. Add the 2026-07-14, 2026-07-15, 2026-07-19, and this 2026-08-04 decision record to provenance.
 4. Reject missing or multiple authorities, duplicate IDs, status conflicts, missing aliases, and stories present in sprint status but absent from the canonical manifest.

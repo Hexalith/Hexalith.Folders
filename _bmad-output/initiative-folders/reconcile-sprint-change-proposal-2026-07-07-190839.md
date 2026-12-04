@@ -1,8 +1,8 @@
 # Reconciliation — Sprint Change Proposal: Epic 10 Server Bridge-Read Deferral
 
-**Source:** `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-190839.md`  
+**Source:** `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-07-190839/sprint-change-proposal-2026-07-07-190839.md`  
 **Source date:** 2026-07-07 19:08:39 +02:00  
-**Compared with:** `_bmad-output/planning-artifacts/prd.md` (final, updated 2026-07-14) and `_bmad-output/planning-artifacts/.memlog.md` (updated 2026-07-14)  
+**Compared with:** `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (final, updated 2026-07-14) and `_bmad-output/initiative-folders/.memlog.md` (updated 2026-07-14)  
 **Addendum:** None exists in the bound PRD workspace.  
 **Reconciliation disposition:** **No new PRD edit. Already covered and partially superseded by FR58 plus OQ5.** Preserve the fail-safe unavailable behavior, but do not treat documentation of the limitation alone as sufficient for release acceptance.
 

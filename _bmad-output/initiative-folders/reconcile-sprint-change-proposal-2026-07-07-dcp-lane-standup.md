@@ -1,8 +1,8 @@
 # Reconciliation — Sprint Change Proposal: DCP-Capable AppHost Lane Stand-Up
 
-**Source:** `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-dcp-lane-standup.md`  
+**Source:** `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-07-dcp-lane-standup/sprint-change-proposal-2026-07-07-dcp-lane-standup.md`  
 **Source date:** 2026-07-07, with a 2026-07-08 status update  
-**Compared with:** `_bmad-output/planning-artifacts/prd.md` (final, updated 2026-07-14) and `_bmad-output/planning-artifacts/.memlog.md` (updated 2026-07-14)  
+**Compared with:** `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (final, updated 2026-07-14) and `_bmad-output/initiative-folders/.memlog.md` (updated 2026-07-14)  
 **Addendum:** None exists in the bound PRD workspace.  
 **Reconciliation disposition:** **PRD no-op; partial implementation/release evidence only.** Keep OQ5 open because topology boot passed but the live seed/search/remove/archive FR58 round trip was skipped.
 

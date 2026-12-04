@@ -1,7 +1,7 @@
 # Rubric Walker Review — architecture.md, 2026-09-16
 
 - **Reviewer lens:** Rubric Walker (good-spine checklist + dimension sweep), BMad architecture Reviewer Gate — *Validate* run
-- **Subject:** `_bmad-output/planning-artifacts/architecture.md` (1857 lines, classic architecture format; decision IDs `D-`/`A-`/`S-`/`F-`/`I-`/`C-`)
+- **Subject:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1857 lines, classic architecture format; decision IDs `D-`/`A-`/`S-`/`F-`/`I-`/`C-`)
 - **Altitude:** INITIATIVE / whole-system. Level below: EPICS (`epics.md`). Driving spec: `prd.md` (FR1–FR58, NFR1–NFR84) + `ux-design-specification.md`
 - **State reviewed:** working tree at commit `de281e7` (the 2026-09-15 amendment is now committed; no uncommitted diff on architecture.md)
 - **Prior gate:** `review-rubric-2026-09-15.md` — verdict FAIL. That review ran against the 1833-line uncommitted amendment; the file was edited again at 20:09 and several fixes landed. Fix status verified item by item in §"Prior-gate verification".

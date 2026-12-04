@@ -263,7 +263,7 @@ Adversarial validation of story claims against the implementation. Reviewed the 
 
 ### Git vs File List
 
-No discrepancies in source code. Every source file changed in `git status` is documented in the Dev Agent Record → File List. The only undocumented working-tree changes are under `_bmad-output/` (`tests/test-summary.md`, `tests/7-5-test-summary.md`, `story-automator/orchestration-*.md`), which are review-excluded automation artifacts, not source.
+No discrepancies in source code. Every source file changed in `git status` is documented in the Dev Agent Record → File List. The only undocumented working-tree changes are under `_bmad-output/` (`../../../tests/test-summary.md`, `../tests/7-5-test-summary.md`, `story-automator/orchestration-*.md`), which are review-excluded automation artifacts, not source.
 
 ### Acceptance Criteria
 

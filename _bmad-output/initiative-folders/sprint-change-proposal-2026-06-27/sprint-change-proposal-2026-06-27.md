@@ -24,8 +24,8 @@ The report is valid as a readiness trigger, but later or more specific artifacts
 
 - `docs/exit-criteria/c3-retention.md` records C3 as approved by PM on 2026-06-22 and Legal on 2026-06-24.
 - `docs/exit-criteria/c4-input-limits.md` records C4 as approved by PM on 2026-06-22.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` marks Epic 8, Epic 9, and Epic 10 as `done`.
-- `_bmad-output/implementation-artifacts/8-6-record-c3-legal-signoff-and-apply-cascade.md` marks Story 8.6 as `done`.
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` marks Epic 8, Epic 9, and Epic 10 as `done`.
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent-plan.md` marks Story 8.6 as `done`.
 - Epic 10 detailed story files `10-1` through `10-5` exist and are marked `done`; the seed-level text that remains in `epics.md` is stale planning text, not the current implementation contract.
 
 The real issue is therefore not "start Epic 10" or "wait for C3/C4 approval." The real issue is artifact synchronization and release-governance routing:
@@ -131,7 +131,7 @@ Timeline impact: 0.5 to 1 focused planning pass for artifact synchronization, pl
 
 ### Proposal A: Patch `epics.md` frontmatter counts and classification
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Section: frontmatter
 
@@ -165,7 +165,7 @@ Rationale: The document currently contains 102 `### Story` entries and sections 
 
 ### Proposal B: Add FR58 to `epics.md` requirements and coverage language
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Section: Requirements Inventory / Functional Requirements / Audit and Operations Visibility
 
@@ -189,7 +189,7 @@ Rationale: PRD and architecture already include FR58. `epics.md` must not remain
 
 ### Proposal C: Replace stale Epic 10 seed-level status
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Section: Epic 10 preface
 
@@ -209,7 +209,7 @@ Rationale: The readiness report correctly flagged stale seed text, but the curre
 
 ### Proposal D: Add UX FR58 addendum without renumbering UX-DR IDs
 
-Artifact: `_bmad-output/planning-artifacts/ux-design-specification.md`
+Artifact: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md`
 
 Section: after Stable UX Design Requirements
 
@@ -307,7 +307,7 @@ Rationale: Story 8.6 records an intentional deviation: C3/C4 can be approved in 
 
 ### Proposal G: Update architecture live-state wording
 
-Artifact: `_bmad-output/planning-artifacts/architecture.md`
+Artifact: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`
 
 Section: Memories integration implications
 
@@ -327,7 +327,7 @@ Rationale: The old statement was correct before Epic 10, but it now reads as if 
 
 ### Proposal H: Add one sprint-status action item for artifact synchronization
 
-Artifact: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+Artifact: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 Section: `action_items`
 

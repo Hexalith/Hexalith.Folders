@@ -1,6 +1,6 @@
 # Architecture Validation Report — 2026-09-16
 
-**Target:** `_bmad-output/planning-artifacts/architecture.md` (1857 lines · `status: complete` · `updated: 2026-09-15` · `reconciledTo: sprint-change-proposal-2026-09-15`)
+**Target:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1857 lines · `status: complete` · `updated: 2026-09-15` · `reconciledTo: sprint-change-proposal-2026-09-15`)
 **Intent:** Validate (standalone critique — **no edits were made to `architecture.md` or any project file**)
 **Scope ratified by Jerome:** whole document, six lenses
 **Run workspace:** `_bmad-output/planning-artifacts/architecture/architecture-folders-2026-07-19/`
@@ -202,4 +202,4 @@ All version pins (`TECH-1`–`TECH-4`, one version × N sites — and consider c
 
 Run memlog: `.memlog.md` · Prior gate: `reviews/review-*-2026-09-15.md`
 
-**No file under `src/`, `tests/`, `docs/` or `_bmad-output/planning-artifacts/architecture.md` was modified by this run.**
+**No file under `src/`, `tests/`, `docs/` or `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` was modified by this run.**

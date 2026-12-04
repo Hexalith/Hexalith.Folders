@@ -14,7 +14,7 @@ No production-code change was made by this review.
 
 - Governing inputs: the approved September 15 proposal, September 16 reconciliation, and current implementation
   readiness report.
-- Target artifacts: `_bmad-output/planning-artifacts/architecture.md`,
+- Target artifacts: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`,
   `docs/deployment/supported-mvp-profile.md`, `docs/runbooks/backup-restore.md`, and the September 17 downstream
   reconciliation.
 - As-built Folders seams: AppHost resource IDs, provider HTTP handlers, Server authorization registration and

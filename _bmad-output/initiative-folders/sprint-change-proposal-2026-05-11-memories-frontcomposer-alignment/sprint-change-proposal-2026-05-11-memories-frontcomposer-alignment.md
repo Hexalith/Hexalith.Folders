@@ -17,8 +17,8 @@ New technical research for `Hexalith.Memories` semantic indexing/RAG and `Hexali
 
 The architecture now includes these research reports as inputs:
 
-- `_bmad-output/planning-artifacts/research/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md`
-- `_bmad-output/planning-artifacts/research/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md`
+- `_bmad-output/initiative-folders/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md`
+- `_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md`
 
 The current PRD and epics already support the broad concepts of context queries, read-only operations visibility, tenant isolation, and metadata-only audit. The gap is that current story language does not yet explicitly preserve the new architecture boundaries:
 
@@ -47,10 +47,10 @@ Epic 6 remains viable but needs direct wording updates. Story 6.2 should target 
 Affected stories:
 
 - `1-9-author-file-mutation-and-context-query-contract-groups`
-- Epic backlog Story 4.8 in `_bmad-output/planning-artifacts/epics.md`
-- Epic backlog Story 6.2 in `_bmad-output/planning-artifacts/epics.md`
-- Epic backlog Story 6.5 in `_bmad-output/planning-artifacts/epics.md`
-- `_bmad-output/implementation-artifacts/deferred-work.md`
+- Epic backlog Story 4.8 in `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
+- Epic backlog Story 6.2 in `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
+- Epic backlog Story 6.5 in `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
+- `_bmad-output/initiative-folders/deferred-work.md`
 
 No existing implementation work needs rollback.
 
@@ -83,7 +83,7 @@ Scope classification: **Minor**. The proposal can be implemented through targete
 
 ### Proposal 1: Story 1.9 Context Query Contract Extension Point
 
-Artifact: `_bmad-output/implementation-artifacts/1-9-author-file-mutation-and-context-query-contract-groups.md`
+Artifact: `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-9-author-file-mutation-and-context-query-contract-groups-plan.md`
 
 Section: Acceptance Criteria + Dev Notes
 
@@ -111,7 +111,7 @@ Add under Contract Group Requirements:
 
 ### Proposal 2: Story 4.8 Runtime Context Query Boundary
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Section: `Story 4.8: Query file context with policy boundaries`
 
@@ -136,7 +136,7 @@ So that task context is useful without unbounded scans, stale derived-index auth
 
 ### Proposal 3: Story 6.2 FrontComposer-Hosted Console
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Section: `Story 6.2: Scaffold Blazor Server console with Fluent UI`
 
@@ -161,7 +161,7 @@ So that I can diagnose workspace state through a governed, tenant-aware UI.
 
 ### Proposal 4: Story 6.5 FrontComposer Wireflow Notes
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Section: `Story 6.5: Author console diagnostic wireflow notes`
 
@@ -178,7 +178,7 @@ Change:
 
 ### Proposal 5: Deferred Memories/RAG Work
 
-Artifact: `_bmad-output/implementation-artifacts/deferred-work.md`
+Artifact: `_bmad-output/initiative-folders/deferred-work.md`
 
 Section: new dated section
 

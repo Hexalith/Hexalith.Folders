@@ -1,6 +1,6 @@
 # PRD Quality Review — Hexalith.Folders
 
-*Reviewed 2026-09-15 against `.claude/skills/bmad-prd/assets/prd-validation-checklist.md`. Subject: `_bmad-output/planning-artifacts/prd.md` (status `final`, `lastEdited: 2026-09-15`), immediately after its reconciliation with the sponsor-approved `sprint-change-proposal-2026-09-15.md`. No `addendum.md` exists.*
+*Reviewed 2026-09-15 against `.claude/skills/bmad-prd/assets/prd-validation-checklist.md`. Subject: `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (status `final`, `lastEdited: 2026-09-15`), immediately after its reconciliation with the sponsor-approved `sprint-change-proposal-2026-09-15.md`. No `addendum.md` exists.*
 
 ## Overall verdict
 

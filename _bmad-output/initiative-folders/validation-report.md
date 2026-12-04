@@ -6,7 +6,7 @@ Working-tree PRD at Folders revision `4cc96fcf`. SHA-256 `dd6c722fdd5bcd36ce4e46
 
 Validated 2026-11-20T15:57:47+01:00.
 
-[PRD](../planning-artifacts/prd.md) · [BMAD rubric](../../.agents/skills/bmad-prd/assets/prd-validation-checklist.md) · [Full rubric review](../planning-artifacts/review-rubric.md)
+[PRD](prd-folders/prd-folders.md) · [BMAD rubric](../../.agents/skills/bmad-prd/assets/prd-validation-checklist.md) · [Full rubric review](review-rubric.md)
 
 ## Overall verdict
 
@@ -58,7 +58,7 @@ The reconciliation instruction says “confirmation of no remote update transiti
 
 Asha's process stops with staged work and a still-valid lock. The journey immediately calls the workspace `dirty` and offers a “new lock instance.” The lock rule returns the existing instance and ownership proof while the lease is valid. Lease expiry is the documented transition from staged to dirty in this case.
 
-**Suggested edit.** Walk the same task through restart before expiry and after expiry. Give each case its observed workspace state, fence and legal acquisition behavior. [Architecture, C6 transition matrix](../planning-artifacts/architecture.md)
+**Suggested edit.** Walk the same task through restart before expiry and after expiry. Give each case its observed workspace state, fence and legal acquisition behavior. [Architecture, C6 transition matrix](architecture-folders/architecture-folders.md)
 
 ### Medium (8)
 
@@ -66,7 +66,7 @@ Asha's process stops with staged work and a still-valid lock. The journey immedi
 
 “Confidential operations that remain deferred” includes the shared add/change/remove command and folder archive. The PRD requires the core lifecycle and tenant administration on all four surfaces, then permits a generic inventory deferral plus a C13 declaration. A reviewer needs to know whether a deferred core cell can count as a pass.
 
-**Suggested edit.** Name the affected core operations and carry forward the November 10 decision that a deferred core operation blocks MVP. Reserve diagnostic exceptions for approved cells, and route any proposed reduction in core coverage to the product owner. [November 10 decision, §4.1 E3](../planning-artifacts/sprint-change-proposal-2026-11-10.md) · [Migration inventory, Reading the rows](../../references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md)
+**Suggested edit.** Name the affected core operations and carry forward the November 10 decision that a deferred core operation blocks MVP. Reserve diagnostic exceptions for approved cells, and route any proposed reduction in core coverage to the product owner. [November 10 decision, §4.1 E3](sprint-change-proposal-2026-11-10/sprint-change-proposal-2026-11-10.md) · [Migration inventory, Reading the rows](../../references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md)
 
 **The release test lists only half the negative authorization states** · Done-ness clarity · § Actors and Contract and Quality Gates; PRD lines 570, 706, 1118
 
@@ -90,7 +90,7 @@ The list introduced by “equivalent intent means” includes delegated task sco
 
 “Functionally empty” obscures the indexed-only filtering, post-authorization availability check and indexing-status work recorded by Story 10.8. The outstanding proof runs from an authenticated public mutation to an authorized hit and removal through shipped components.
 
-**Suggested edit.** Credit the existing component evidence and describe the missing unseeded, restart-safe round trip, including refusal and removal. [Story 10.8, Completion Notes and Task 0 recheck](../implementation-artifacts/10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md)
+**Suggested edit.** Credit the existing component evidence and describe the missing unseeded, restart-safe round trip, including refusal and removal. [Story 10.8, Completion Notes and Task 0 recheck](archive-v6/implementation-artifacts/10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md)
 
 **Dirty workspaces do not all require a person** · Downstream usability · § Workspace State and Concurrency; PRD lines 652–658, 924
 
@@ -129,4 +129,4 @@ Jerome and the provider maintainer still need to choose the first disposable pro
 
 ## Reviewer file
 
-[Seven-dimension rubric review](../planning-artifacts/review-rubric.md)
+[Seven-dimension rubric review](review-rubric.md)

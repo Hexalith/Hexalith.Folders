@@ -129,7 +129,7 @@ Phase prose presents earlier C1–C5 decisions as pending and provides an altern
 
 ## Review record
 
-Reviewed the working copy of `_bmad-output/planning-artifacts/architecture.md` at parent commit `b4c6b9a4`. The five direct submodule checkouts ahead of the parent pins were Builds, FrontComposer, Memories, Projects and Tenants. The scope includes their checked-out source when cited. The evidence is local to this revision and configuration.
+Reviewed the working copy of `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` at parent commit `b4c6b9a4`. The five direct submodule checkouts ahead of the parent pins were Builds, FrontComposer, Memories, Projects and Tenants. The scope includes their checked-out source when cited. The evidence is local to this revision and configuration.
 
 Document SHA-256: `9b3ebe4eba08e8c1e1578982b9ed792ca3a213ca33fd613f02749f6fcccf721a`. Architecture line numbers refer to that digest. Findings shared by reviewers are counted once. Details and additional locations appear in the five reviews.
 

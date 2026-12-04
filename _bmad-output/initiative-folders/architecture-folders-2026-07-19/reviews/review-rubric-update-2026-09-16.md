@@ -1,7 +1,7 @@
 # Rubric Walker Review — architecture.md, 2026-09-16 UPDATE pass
 
 - **Reviewer lens:** Rubric Walker (good-architecture checklist + dimension sweep), BMad architecture Reviewer Gate — *Update* re-review
-- **Subject:** `_bmad-output/planning-artifacts/architecture.md` (1902 lines, was 1857; classic format, decision IDs `D-`/`A-`/`S-`/`F-`/`I-`/`C-`)
+- **Subject:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1902 lines, was 1857; classic format, decision IDs `D-`/`A-`/`S-`/`F-`/`I-`/`C-`)
 - **Altitude:** INITIATIVE / whole-system. Level below: EPICS (`epics.md`). Driving spec: `prd.md` (FR1–FR58, NFR1–NFR84) + `ux-design-specification.md`
 - **State reviewed:** working tree at `de281e7` + the uncommitted 2026-09-16 amendment (`architecture.md` +137/−52, `docs/exit-criteria/c6-transition-matrix-mapping.md` +25/−?)
 - **Prior gate:** `review-rubric-2026-09-16.md` — verdict FAIL, 3 critical / 9 high / 7 medium / 2 low

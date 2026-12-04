@@ -17,7 +17,7 @@ The implementation readiness assessment completed on 2026-05-11 found that the p
 
 Triggering artifact:
 
-- `_bmad-output/planning-artifacts/implementation-readiness-report-2026-05-11.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-05-11/implementation-readiness-report-2026-05-11.md`
 
 Primary issues:
 
@@ -81,7 +81,7 @@ Scope classification: Minor.
 
 ### Proposal 1: Preserve Exact PRD NFR Traceability
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Applied changes:
 
@@ -93,7 +93,7 @@ Applied changes:
 
 ### Proposal 2: Define Stable UX-DR Identifiers
 
-Artifact: `_bmad-output/planning-artifacts/ux-design-specification.md`
+Artifact: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md`
 
 Applied changes:
 
@@ -103,7 +103,7 @@ Applied changes:
 
 ### Proposal 3: Remove Story 3.2 Forward Dependency
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Applied changes:
 
@@ -112,7 +112,7 @@ Applied changes:
 
 ### Proposal 4: Strengthen Forgejo Provider Coverage
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Applied changes:
 
@@ -121,7 +121,7 @@ Applied changes:
 
 ### Proposal 5: Tighten Story 4.13 Failure Evidence Wording
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Applied changes:
 

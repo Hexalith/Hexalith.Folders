@@ -385,7 +385,7 @@ Scope of this pass: the prior fix returned the story to `review` claiming the `b
 
 **[MEDIUM — RESOLVED] Verification was over-claimed.** Prior passes marked all tasks `[x]` at `review` while `format`/`build` were red and only local (submodule-present) or in-process runs were performed. This pass verifies the actual `run-baseline-ci-gates.ps1` exits 0 with restore, build, format, lint, and all 8 allow-list unit projects (3,510 tests, 0 failures); `latest.json` now records `status: passed`.
 
-**[MEDIUM — RESOLVED] Record accuracy.** Corrected the recurring "Roslyn build-host pipe/socket denied" / "VSTest SocketException" notes in the Dev Agent Record and `tests/7-4-test-summary.md`: `dotnet format`, `dotnet format analyzers`, and `dotnet test` all run here. The "blocked" framing had masked a genuinely red gate across two prior passes.
+**[MEDIUM — RESOLVED] Record accuracy.** Corrected the recurring "Roslyn build-host pipe/socket denied" / "VSTest SocketException" notes in the Dev Agent Record and `../tests/7-4-test-summary.md`: `dotnet format`, `dotnet format analyzers`, and `dotnet test` all run here. The "blocked" framing had masked a genuinely red gate across two prior passes.
 
 **[LOW — DEFERRED to Story 7.6] `-p:NuGetAudit=false`.** `run-baseline-ci-gates.ps1` disables NuGet vulnerability auditing unconditionally (a sandbox workaround that weakens the networked-CI security signal). Left as-is because security/redaction gate ownership is explicitly Story 7.6's scope; recommend making it offline-conditional or dropping it there.
 

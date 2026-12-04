@@ -108,7 +108,7 @@ Three assertions updated from `"\"code\":\"idempotency_key_not_accepted\""` to `
 
 **Rationale:** the tests were pinning the divergent legacy string green; they now assert the canonical contract.
 
-### 4.3 Tracking — `_bmad-output/implementation-artifacts/sprint-status.yaml`
+### 4.3 Tracking — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 Epic-8 action item `status: open` → `status: done`.
 

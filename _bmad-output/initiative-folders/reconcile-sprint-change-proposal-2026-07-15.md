@@ -133,8 +133,8 @@ Avoid copying the time-bound 42/58 semantic-coverage count into the PRD; the imm
 
 Add the following to `inputDocuments`/edit history:
 
-- `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-15.md`
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-15.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-15/implementation-readiness-report-2026-07-15.md`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-15/sprint-change-proposal-2026-07-15.md`
 - the amended 2026-07-14 structural-correction proposal and trigger report if not already added.
 
 Record in the memlog that this latest proposal controls authority/delivery posture and amends the 2026-07-14 structural proposal.

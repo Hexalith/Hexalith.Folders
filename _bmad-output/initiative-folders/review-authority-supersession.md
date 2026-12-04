@@ -38,7 +38,7 @@ The applied PRD follows the delta review correctly, and `.memlog.md:94–104` re
 
 **Fix recommendation:** either:
 
-1. add `_bmad-output/planning-artifacts/reconcile-july-2026-delta-review.md` immediately after the synthesis in `inputDocuments`, set `documentCounts.reconciliations: 2`, and mention the delta adjudication in the July 15 edit-history entry; or
+1. add `_bmad-output/initiative-folders/reconcile-july-2026-delta-review.md` immediately after the synthesis in `inputDocuments`, set `documentCounts.reconciliations: 2`, and mention the delta adjudication in the July 15 edit-history entry; or
 2. amend the synthesis so its detailed patch plan consistently labels FR2/FR32/FR34–FR35, the extra NFRs, OQ5/OQ10 edits, and OQ11–OQ13 as non-applied proposals.
 
 The first option preserves the immutable synthesis and provides the clearest audit chain.

@@ -362,7 +362,7 @@ GPT-5 Codex
    - Fix: removed `UnsupportedProviderCapability` from `IsRetryableByDefault` (`ProviderFailureCategoryExtensions.cs`); corrected the `ProviderCapabilityFailureTests` theory expectation from `true` → `false`.
 
 2. **[MEDIUM] File List incomplete.**
-   `tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityDiscoveryWorkflowTests.cs` existed in git and is referenced in `tests/test-summary.md` but was missing from Dev Agent Record → File List.
+   `tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityDiscoveryWorkflowTests.cs` existed in git and is referenced in `../../../tests/test-summary.md` but was missing from Dev Agent Record → File List.
    - Fix: added the file to the File List.
 
 3. **[MEDIUM][AC6] Trivially-passing leakage test.**

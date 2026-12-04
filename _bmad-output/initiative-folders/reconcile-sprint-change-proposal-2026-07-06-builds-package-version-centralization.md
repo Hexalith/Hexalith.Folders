@@ -1,8 +1,8 @@
 # Reconciliation — Sprint Change Proposal: Builds Package Version Centralization
 
-**Source:** `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-06-builds-package-version-centralization.md`  
+**Source:** `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-06-builds-package-version-centralization/sprint-change-proposal-2026-07-06-builds-package-version-centralization.md`  
 **Source date:** 2026-07-06  
-**Compared with:** `_bmad-output/planning-artifacts/prd.md` (final, updated 2026-07-14) and `_bmad-output/planning-artifacts/.memlog.md` (updated 2026-07-14)  
+**Compared with:** `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (final, updated 2026-07-14) and `_bmad-output/initiative-folders/.memlog.md` (updated 2026-07-14)  
 **Addendum:** None exists in the bound PRD workspace.  
 **Reconciliation disposition:** **No-op for the PRD.** Retain the proposal as implementation/architecture evidence; do not add an FR, NFR, release item, or PRD addendum entry.
 

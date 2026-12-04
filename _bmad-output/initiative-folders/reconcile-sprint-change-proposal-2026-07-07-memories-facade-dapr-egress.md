@@ -1,8 +1,8 @@
 # Reconciliation — Sprint Change Proposal: Memories Read-Facade Egress Policy
 
-**Source:** `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-memories-facade-dapr-egress.md`  
+**Source:** `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-07-memories-facade-dapr-egress/sprint-change-proposal-2026-07-07-memories-facade-dapr-egress.md`  
 **Source date:** 2026-07-07 19:28 CEST  
-**Compared with:** `_bmad-output/planning-artifacts/prd.md` (final, updated 2026-07-14) and `_bmad-output/planning-artifacts/.memlog.md` (updated 2026-07-14)  
+**Compared with:** `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (final, updated 2026-07-14) and `_bmad-output/initiative-folders/.memlog.md` (updated 2026-07-14)  
 **Addendum:** None exists in the bound PRD workspace.  
 **Reconciliation disposition:** **No PRD edit. Existing internal-boundary, FR58, failure, and OQ5 requirements govern.** Retain the source as architecture/security implementation evidence, with a downstream production-override guard still needing proof.
 

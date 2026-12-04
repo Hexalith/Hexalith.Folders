@@ -2,8 +2,8 @@
 
 ## Reconciliation Scope
 
-- **Input:** `_bmad-output/planning-artifacts/research/technical-forgejo-and-github-api-research-2026-05-05.md`
-- **Compared with:** `_bmad-output/planning-artifacts/prd.md` (updated 2026-07-14)
+- **Input:** `_bmad-output/initiative-folders/technical-forgejo-and-github-api-research-2026-05-05/technical-forgejo-and-github-api-research-2026-05-05.md`
+- **Compared with:** `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (updated 2026-07-14)
 - **Addendum:** none present
 - **Method:** extracted provider facts that change product scope, configuration, readiness, user-visible capability, error/status behavior, or release acceptance. Adapter libraries, HTTP mechanics, queue topology, storage layout, and deployment recipes are separated as implementation concerns.
 

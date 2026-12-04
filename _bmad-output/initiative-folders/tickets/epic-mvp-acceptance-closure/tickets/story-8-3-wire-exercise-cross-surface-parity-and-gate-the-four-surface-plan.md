@@ -80,7 +80,7 @@ The 2026-06-22 readiness review (§5 Major #7) found Epic 5's strongest parity A
 - Proven rejection-propagating gateway (the fix pattern): `tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs` (its `InProcessEventStoreGatewayClient`, lines ~977–1067).
 - Shared scenario sources: `tests/shared/Parity/GoldenLifecycle.cs`, `tests/shared/Parity/MixedSurfaceScenario.cs`, `tests/shared/Parity/ParityScenarios.cs`.
 - Parity oracle: `tests/fixtures/parity-contract.yaml`.
-- Sprint Change Proposal: `../planning-artifacts/sprint-change-proposal-2026-06-22.md`.
+- Sprint Change Proposal: `../../../sprint-change-proposal-2026-06-22/sprint-change-proposal-2026-06-22.md`.
 
 ## Backing analysis (verified 2026-06-23; refutation-tested)
 

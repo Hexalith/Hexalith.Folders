@@ -1,7 +1,7 @@
 # Reviewer Gate — Authority Conformance and Lockstep (2026-09-16)
 
-- **Reviewed artifact:** `_bmad-output/planning-artifacts/architecture.md` (1857 lines, committed at `de281e7`; working tree == HEAD for this file)
-- **Authority under review:** `_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-15.md` (`status: approved`, sponsor Jerome 2026-09-15T16:08:21+02:00, A1–A8; `required_role_signoffs: pending`, `execution_freeze: retained`)
+- **Reviewed artifact:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1857 lines, committed at `de281e7`; working tree == HEAD for this file)
+- **Authority under review:** `_bmad-output/initiative-folders/sprint-change-proposal-2026-09-15/sprint-change-proposal-2026-09-15.md` (`status: approved`, sponsor Jerome 2026-09-15T16:08:21+02:00, A1–A8; `required_role_signoffs: pending`, `execution_freeze: retained`)
 - **Lens:** authority conformance and lockstep — is `reconciledTo:` true, and is the document consistent with every sibling artifact it must move with
 - **Reviewer:** BMad architecture Reviewer Gate (read-only; no artifact other than this report was written)
 - **Prior report:** `reviews/review-authority-conformance-2026-09-15.md` (PASS WITH FINDINGS, F1 CRITICAL)
@@ -48,7 +48,7 @@ The residue is of one kind: places where the document *over-specifies* past its 
 
   and `:146`:
   > "| `authority-unavailable-503` | 503 | `read_model_unavailable` | `projection_unavailable` | true | `retry` | `redacted` | …"
-- **Contradicting source 2 — the PRD.** `_bmad-output/planning-artifacts/prd.md:611`: "The Spine carries the safe denial today as category `tenant_access_denied` with code `resource_unavailable`". `prd.md:1156` (PD10, sponsor-approved): "one 404 `tenant_access_denied`/`resource_unavailable` safe-denial shape".
+- **Contradicting source 2 — the PRD.** `_bmad-output/initiative-folders/prd-folders/prd-folders.md:611`: "The Spine carries the safe denial today as category `tenant_access_denied` with code `resource_unavailable`". `prd.md:1156` (PD10, sponsor-approved): "one 404 `tenant_access_denied`/`resource_unavailable` safe-denial shape".
 - **Contradicting source 3 — the ratified proposal.** `sprint-change-proposal-2026-09-15.md:321–323` (§7.2 rule 1): "one 404 `tenant_access_denied/resource_unavailable` shape".
 - **Contradicting source 4 — the canonical vocabulary itself.** `tests/fixtures/parity-contract.schema.json` `$defs/canonical_error_category` enumerates 50 values and `$defs/mcp_failure_kind` 49; `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs:13324` enumerates 49. **None of them contains `authorization`, `availability`, or `authority_unavailable`.** `tenant_access_denied` and `read_model_unavailable` are *categories*; `resource_unavailable` and `projection_unavailable` are the *codes*.
 - **Why critical.** The architecture inverts the category/code pairing, invents two categories that do not exist in the closed vocabulary, and invents one code. It also contradicts itself: its own CLI exit-code table (`architecture.md:691`) maps exit 66 to **canonical category `tenant_access_denied`**, and A-8 (`:664`) declares the RFC 9457 field set. `architecture.md:645` then says "Release generation and parity gates consume **only** the corrected, reapproved matrix" — so if an implementer takes S-7's named values as the correction, the regenerated surface will not match the matrix A6b must reapprove, and `CanonicalErrorCategory` parity will break. This is the one place in the amendment where the mechanism authority contradicts the product and contract authority on a wire-visible value.

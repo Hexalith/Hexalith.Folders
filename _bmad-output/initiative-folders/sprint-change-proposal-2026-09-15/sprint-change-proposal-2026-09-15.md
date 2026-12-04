@@ -121,7 +121,7 @@ authorization correction are necessary for the existing MVP to be real and relea
 
 ## 5. Exact Artifact Edits
 
-### 5.1 `_bmad-output/planning-artifacts/prd.md`
+### 5.1 `_bmad-output/initiative-folders/prd-folders/prd-folders.md`
 
 Apply all of the following in one dated revision:
 
@@ -175,7 +175,7 @@ Apply all of the following in one dated revision:
 11. In the decision log, retain the old PD text as superseded history and add approver, date, proposal path,
     and resulting authority digest fields. Do not delete the historical questions.
 
-### 5.2 `_bmad-output/planning-artifacts/architecture.md`
+### 5.2 `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`
 
 Apply these changes:
 
@@ -191,7 +191,7 @@ Apply these changes:
 - Admit Epic 13 as the owner of the NFR74–NFR84 release-hardening evidence; do not claim that admission is
   implementation evidence.
 
-### 5.3 `_bmad-output/planning-artifacts/ux-design-specification.md`
+### 5.3 `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md`
 
 Apply only behavior-visible corrections:
 
@@ -203,7 +203,7 @@ Apply only behavior-visible corrections:
   correlation reference; and
 - update provenance to the approved proposal and resulting PRD/architecture digests.
 
-### 5.4 `_bmad-output/planning-artifacts/epics.md`
+### 5.4 `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
 
 Apply these changes in lockstep with the PRD and architecture:
 
@@ -220,7 +220,7 @@ Apply these changes in lockstep with the PRD and architecture:
 - add Epic 13/OQ12/OQ13 evidence ownership without marking those outcomes complete; and
 - retain stable epic and story IDs. Do not renumber completed history to create apparent chronological order.
 
-### 5.5 `_bmad-output/planning-artifacts/planning-story-manifest.yaml`
+### 5.5 `_bmad-output/initiative-folders/planning-story-manifest.yaml`
 
 Regenerate the file; do not hand-edit only the disputed rows. The regenerated manifest must:
 
@@ -242,7 +242,7 @@ Regenerate the file; do not hand-edit only the disputed rows. The regenerated ma
 - retain `general_execution_hold: true` until every condition in Section 9 passes. The final validated edit may
   change it to `false` and record the release timestamp and validation evidence.
 
-### 5.6 `_bmad-output/implementation-artifacts/sprint-status.yaml`
+### 5.6 `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 After approval, apply only these lifecycle changes:
 
@@ -259,7 +259,7 @@ after Section 9 validates. Until then, leave both open.
 
 - Do not rewrite frozen specifications or completed evidence to make their historical `status` fields match
   current lifecycle state.
-- Keep `_bmad-output/implementation-artifacts/10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md`
+- Keep `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md`
   at `in-progress` and preserve its completed facade, CLI, and parity increments.
 - Preserve the frozen Story 10.7 done-bar and all Story 3.10, 3.12, 11.2, 11.3, and 11.4 evidence.
 - Add a reconciliation note or manifest link rather than changing historical task checkboxes.

@@ -326,7 +326,7 @@ Claude Opus 4.8 (1M context) — `claude-opus-4-8[1m]`.
 >   state (was: HTTP 500 on an unreachable read model), mirroring the five sibling diagnostic pages.
 >
 > **Added (docs):** `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tests/6-11-test-summary.md` (+ canonical
-> `tests/test-summary.md`). `docs/ux/ops-console-accessibility-and-no-mutation-verification.md` updated (§7, §12,
+> `../../../tests/test-summary.md`). `docs/ux/ops-console-accessibility-and-no-mutation-verification.md` updated (§7, §12,
 > §13, UX-DR31 row) to reflect the now-automated responsive smoke + the fix.
 >
 > **Counts:** bUnit lane **519 → 521** (+2 regression guards); UI E2E lane **→ 40/40**. Scope guards still

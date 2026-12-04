@@ -226,7 +226,7 @@ The existing 20-fact `ProviderErrorDocsConformanceTests` suite and the `run-prov
 - Baseline Contracts.Tests filter executed 92 total, 0 failed, confirming the 20 new facts register without dropping prior facts (72 → 92).
 - CI-wiring diff is narrowly scoped: one appended `contract-spine.yml` gate step (after operations-audit-docs) and one appended baseline-filter FQN; no lanes broadened, `submodules: false` preserved.
 - Recursive-submodule scan over docs/gate/test/workflow surfaces found only documented-forbidden-pattern text, no executable recursive setup.
-- QA automation summaries written: `tests/7-15-test-summary.md` (durable) and `tests/test-summary.md` (latest pointer).
+- QA automation summaries written: `../tests/7-15-test-summary.md` (durable) and `../../../tests/test-summary.md` (latest pointer).
 
 ### Change Log
 

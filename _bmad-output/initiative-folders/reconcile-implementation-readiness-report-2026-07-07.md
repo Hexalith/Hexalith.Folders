@@ -2,9 +2,9 @@
 
 ## Source and Comparison Set
 
-- Input: `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-07.md`
-- Compared with: `_bmad-output/planning-artifacts/prd.md`
-- Decision audit: `_bmad-output/planning-artifacts/.memlog.md`
+- Input: `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-07/implementation-readiness-report-2026-07-07.md`
+- Compared with: `_bmad-output/initiative-folders/prd-folders/prd-folders.md`
+- Decision audit: `_bmad-output/initiative-folders/.memlog.md`
 - Addendum: none exists in the bound PRD workspace
 - Reconciliation date: 2026-07-15
 
@@ -12,7 +12,7 @@
 
 The input is a completed implementation-readiness assessment of the planning-artifact snapshot available on 2026-07-07. It assessed a 75,138-byte PRD together with the architecture, epics, and UX documents then current; extracted 58 functional and 70 non-functional requirements; reported 100% FR-to-epic coverage; found no UX/architecture alignment issue; and concluded `READY` with two minor process concerns.
 
-This report remains useful as historical evidence that the July 7 artifact set was internally traceable. It is not current release-readiness authority. The current PRD was materially revised through 2026-07-15, identifies `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-15.md` as its readiness source, and records `implementationReadiness: not-ready`.
+This report remains useful as historical evidence that the July 7 artifact set was internally traceable. It is not current release-readiness authority. The current PRD was materially revised through 2026-07-15, identifies `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-15/implementation-readiness-report-2026-07-15.md` as its readiness source, and records `implementationReadiness: not-ready`.
 
 ## Authority and Conflict Assessment
 
@@ -70,7 +70,7 @@ These conflicts must be surfaced, not applied.
 
 Only a provenance update is warranted from this source:
 
-- add `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-07.md` to `inputDocuments`;
+- add `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-07/implementation-readiness-report-2026-07-07.md` to `inputDocuments`;
 - recalculate `documentCounts.readinessReports` after reconciling the complete July report set;
 - retain the current `not-ready` readiness source and all current FR/NFR/OQ semantics unchanged.
 

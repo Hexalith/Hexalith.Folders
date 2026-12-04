@@ -122,7 +122,7 @@ Epic 11 (refactor) proceeds in parallel where it doesn't collide, but **Story 11
 
 See **Part II §Findings** for the full, ID'd, evidence-backed finding set and **§Roadmap** and **§File-by-file plan** for concrete proposed edits (no code written here per the read-only brief). Governance/status edits proposed:
 
-- **`_bmad-output/implementation-artifacts/sprint-status.yaml`** (apply only after approval):
+- **`_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`** (apply only after approval):
   - Add `epic-12: backlog` — *Durable Persistence & Git Round-Trip* with stories: 12-1 EventStore-backed `IFolderRepository` (retire ADR-0001 NoOp) + `/project` replay; 12-2 durable projections + task-completion pipeline; 12-3 `IWorkspaceFileContentStore` + content read source (F1/F2); 12-4 real Git commit executor + provider write path (F-provider); 12-5 at-least-once Memories egress + reconciler.
   - Add `epic-13: backlog` — *Security & Operational Hardening* with stories for `HXF-SEC-001..006`, `HXF-REL-002/003/005/006`, `HXF-OBS-001` (or fold the code-quality subset into 11.3/11.5/11.6 and keep only the security/ops-truth items here).
   - Add a `planning` action item: **"Re-scope the MVP definition (Option A control-plane vs Option B product) and correct Epic 7/8 'release readiness/acceptance' framing + FR traceability against runtime reality."**

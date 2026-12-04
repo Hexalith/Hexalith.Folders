@@ -1,6 +1,6 @@
 # Reviewer Gate — Technology / Currency & Reality-Check Lens
 
-- **Artifact under review:** `_bmad-output/planning-artifacts/architecture.md` (1857 lines, full document; decision IDs `D-`/`A-`/`C-`/`F-`/`S-`)
+- **Artifact under review:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1857 lines, full document; decision IDs `D-`/`A-`/`C-`/`F-`/`S-`)
 - **Scope:** full-document technology sweep (the 2026-09-15 predecessor review was scoped to that day's amendment diff only)
 - **Repo state:** branch `main`, HEAD `1621358`, working tree as reported at session start
 - **Date:** 2026-09-16

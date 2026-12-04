@@ -1,6 +1,6 @@
 # Reviewer Gate — Security & Authorization Lens (update review)
 
-- **Artifact under review:** `_bmad-output/planning-artifacts/architecture.md` (1902 lines, working tree, amended 2026-09-16)
+- **Artifact under review:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1902 lines, working tree, amended 2026-09-16)
 - **Baseline:** HEAD `de281e7` + the uncommitted 2026-09-16 amendment (`+125/-52` across architecture.md, `.memlog.md`, `docs/exit-criteria/c6-transition-matrix-mapping.md`)
 - **Prior report:** `review-security-2026-09-16.md` — **FAIL**, 1 critical / 8 high / 8 medium / 3 low
 - **Ratified scope acknowledged:** architecture.md + co-normative docs only. No production code, no `epics.md`. Security work that needs code is correctly recorded rather than implemented; where the *recording* is too weak for the risk, I say so and treat that as the finding.

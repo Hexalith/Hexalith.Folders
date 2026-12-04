@@ -85,7 +85,7 @@ Verified 2026-06-22 (adversarial parity workflow): the 7 diagnostics operations 
 - Verified parity result: workflow `verify-epic5-parity-gap` (2026-06-22).
 - MCP diagnostics: `src/Hexalith.Folders.Mcp/Tools/DiagnosticsTools.cs`.
 - SDK: `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs`.
-- Sprint Change Proposal: `../planning-artifacts/sprint-change-proposal-2026-06-22.md`.
+- Sprint Change Proposal: `../../../sprint-change-proposal-2026-06-22/sprint-change-proposal-2026-06-22.md`.
 
 ## Verified spine paths (full; the table above abbreviates with `.../ops-console/...`)
 

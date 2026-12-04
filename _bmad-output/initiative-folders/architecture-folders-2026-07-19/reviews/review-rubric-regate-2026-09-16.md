@@ -1,7 +1,7 @@
 # Rubric Walker Review — architecture.md, 2026-09-16 RE-GATE (pass 2)
 
 - **Reviewer lens:** Rubric Walker (good-architecture checklist + full dimension sweep), BMad architecture Reviewer Gate — *re-gate* of the second fix pass
-- **Subject:** `_bmad-output/planning-artifacts/architecture.md` (1907 lines; was 1902 at pass 1, 1857 at pass 0)
+- **Subject:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1907 lines; was 1902 at pass 1, 1857 at pass 0)
 - **Altitude:** INITIATIVE / whole-system. Level below: EPICS (`epics.md`). Driving spec: `prd.md` (FR1–FR58, NFR1–NFR84) + `ux-design-specification.md`
 - **State reviewed:** working tree at `de281e7` + the uncommitted 2026-09-16 amendment, **pass-2 state**
 - **Prior gate:** `review-rubric-update-2026-09-16.md` — FAIL, 2 critical / 6 high / 9 medium / 3 low

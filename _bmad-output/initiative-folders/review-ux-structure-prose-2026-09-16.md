@@ -1,6 +1,6 @@
 # UX Design Specification — Structure and Prose Review (2026-09-16)
 
-**Target:** `_bmad-output/planning-artifacts/ux-design-specification.md` (1017 lines; +242 / -17 uncommitted)
+**Target:** `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` (1017 lines; +242 / -17 uncommitted)
 **Lenses:** structure, prose. **Scope:** new and modified content, plus its integration with the pre-existing body.
 **Verdict:** approve with changes. No critical findings. One high-severity vocabulary contradiction and one
 high-severity stale-enumeration cluster should be fixed before this document is handed to an implementer as a

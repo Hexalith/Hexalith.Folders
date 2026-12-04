@@ -28,7 +28,7 @@ The 2026-09-27 correction (`fb551174`) added banners to the PRD, architecture an
 | Evidence | Location |
 | --- | --- |
 | Stories 5.8–5.11 are deployed-evidence work on the Folders CLI and MCP server, at ranks 42/43 | `epics.md` Stories 5.8–5.11; `planning-story-manifest.yaml` rows 5.8–5.11 |
-| A draft spec for Story 5.8 targets the frozen CLI | `_bmad-output/implementation-artifacts/spec-5-8-cli-workspace-preparation-and-lock-lifecycle.md` (`status: draft`) |
+| A draft spec for Story 5.8 targets the frozen CLI | `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-5-8-cli-workspace-preparation-and-lock-lifecycle.md` (`status: draft`) |
 | The Epic 12 action item HXF-MCP-001 asks for new features on the frozen MCP server | `sprint-status.yaml` action item "Verification honesty (Murat)" |
 | No Folders story owns the McpCli prerequisites G1–G6 (decorated Contracts, `/process` admission, Gateway authorization, query handlers, metadata-only output, provider egress) | McpCli Folders inventory 1.0.0, "Gateway prerequisites and owners" |
 | McpCli plans no Folders enrollment, parity or retirement story; only Story 5.8 (inventory re-disposition) exists | `references/Hexalith.McpCli/_bmad-output/planning-artifacts/epics.md` Epic 5 |
@@ -76,7 +76,7 @@ Risks and mitigations:
 
 ## 4. Detailed change proposals
 
-### 4.1 PRD (`_bmad-output/planning-artifacts/prd.md`) — approved
+### 4.1 PRD (`_bmad-output/initiative-folders/prd-folders/prd-folders.md`) — approved
 
 **E1 — Banner, line 123 (replace).**
 
@@ -106,7 +106,7 @@ NEW: `The McpCli heads do not consume this SDK; they dispatch decorated Folders 
 OLD: `Implementation must avoid separate business-logic paths for API, CLI, MCP, and SDK. Shared application services or generated client contracts define canonical behavior; each surface adapts transport and presentation only.`
 NEW: `Implementation must avoid separate business-logic paths for API, CLI, MCP, and SDK. Shared application services, generated client contracts, and the Folders domain service behind the EventStore Gateway define canonical behavior; authorization, idempotency, and metadata-only rules hold identically for REST requests and Gateway-dispatched McpCli operations. Each surface adapts transport and presentation only.`
 
-### 4.2 Architecture (`_bmad-output/planning-artifacts/architecture.md`) — approved
+### 4.2 Architecture (`_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`) — approved
 
 **A1 — Banner, line 51 (replace).**
 > **Approved McpCli course correction (2026-09-27, extended 2026-11-10):** `Hexalith.McpCli` is the only target Hexalith-owned CLI/MCP surface for Folders; decision A-12 defines the enrollment architecture. Any proprietary module CLI, MCP host, plug-in, or planned adapter described below is a frozen compatibility surface or historical design. That includes `Hexalith.Folders.Cli`, `Hexalith.Folders.Mcp`, `src/shared/AdapterCore`, and the CLI/MCP columns of §"Adapter Parity Contract". These receive safety and continuity fixes only and are never a template or a release-qualifying surface. Replacement or approved withdrawal plus parity evidence precede retirement (Story 5.15). External development CLIs are unaffected.
@@ -134,7 +134,7 @@ NEW: `**Hexalith.Folders.Contracts** owns the C0 Contract Spine (OpenAPI 3.1 + e
 
 The source tree, Phase 7 and bootstrap sections are covered by A1 and stay as historical text.
 
-### 4.3 Epics (`_bmad-output/planning-artifacts/epics.md`) — approved
+### 4.3 Epics (`_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`) — approved
 
 **S1 — Banner, line 24 (replace).**
 > **Approved McpCli course correction (2026-09-27, extended 2026-11-10).** Stories 5.2–5.7, 7.13, and 8.3 that name Folders CLI/MCP adapters stay done as historical compatibility evidence. Story 11.6 is safety work on the frozen adapters. Stories 5.8–5.11 are re-scoped to McpCli enrollment slices, and Stories 5.12–5.15 are added (`sprint-change-proposal-2026-11-10.md`). Preserve C13 lifecycle, authorization, idempotency, status, error, and audit behavior. McpCli owns the generic heads, the Folders inventory re-disposition, and its own enrollment gates. Folders owns the decorated Contracts, domain-service enforcement, and retirement of its legacy binaries.
@@ -344,7 +344,7 @@ The source tree, Phase 7 and bootstrap sections are covered by A1 and stay as hi
 **S11 — Story 11.6 (append after its ACs; ACs unchanged).**
 > **Frozen-adapter scope (2026-11-10).** This story is safety and continuity work on the frozen legacy adapters. The bearer-transport guard (HXF-SEC-001) and the shared adapter core landed in `4403ef17`; no further adapter-core work is planned, and McpCli carries its own transport safety. Closure stays gated on Story 1.17, as the 11.6 spec records. Story 5.15 deletes the shared adapter core together with the legacy binaries.
 
-### 4.4 Execution manifest (`_bmad-output/planning-artifacts/planning-story-manifest.yaml`) — approved
+### 4.4 Execution manifest (`_bmad-output/initiative-folders/planning-story-manifest.yaml`) — approved
 
 **M1 — Story rows.** Every row is classification `product`. New rows are `backlog`, `decision_status: not-applicable`, `execution_authorization_status: held`, `delivery_evidence_status: open`, with `authoritative_definition: reconciled-epics-anchor:_bmad-output/planning-artifacts/epics.md#Story-5.x`.
 
@@ -418,7 +418,7 @@ Story 5.10 drops 4.19: its setup operations need no workspace lifecycle. Story 5
 
 ### 4.5 Tracker and implementation artifacts — approved
 
-**T1 — `_bmad-output/implementation-artifacts/sprint-status.yaml`, Epic 5 block.** Exact line edits; `sprint_plan.py generate` is not used because it drops comments.
+**T1 — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`, Epic 5 block.** Exact line edits; `sprint_plan.py generate` is not used because it drops comments.
 
 | Old key | New key |
 | --- | --- |
@@ -437,7 +437,7 @@ All eight entries are `backlog`. `epic-5` stays `in-progress`, and the `last_upd
 OLD: `Add MCP tool annotations + typed request bodies + structured output + authorized content read-back (HXF-MCP-001);`
 NEW: `HXF-MCP-001 redirected to McpCli (2026-11-10): generic tool annotations and structured output come from McpCli, typed request bodies from Story 5.12 decorated Contracts, authorized content read-back from Story 5.14; no new work on the frozen Folders MCP server;`
 
-**T3 — `_bmad-output/implementation-artifacts/spec-5-8-cli-workspace-preparation-and-lock-lifecycle.md`.** Insert a note immediately after the frontmatter. Leave the frozen intent block and the `status` field untouched.
+**T3 — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-5-8-cli-workspace-preparation-and-lock-lifecycle.md`.** Insert a note immediately after the frontmatter. Leave the frozen intent block and the `status` field untouched.
 > **Superseded 2026-11-10** by `sprint-change-proposal-2026-11-10.md`: Story 5.8 now enrolls workspace preparation and the lock lifecycle through `Hexalith.McpCli`. This draft targets the frozen Folders CLI and must not be executed; a fresh spec is required for the re-scoped story.
 
 ## 5. Implementation handoff

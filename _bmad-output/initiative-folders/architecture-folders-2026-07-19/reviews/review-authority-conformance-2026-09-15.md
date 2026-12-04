@@ -1,7 +1,7 @@
 # Reviewer Gate — Authority Conformance and Lockstep
 
-- **Reviewed artifact:** `_bmad-output/planning-artifacts/architecture.md` (working-tree amendment, uncommitted; baseline `HEAD` = `1621358`)
-- **Authority under review:** `_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-15.md` (status `approved`, sponsor Jerome 2026-09-15T16:08:21+02:00, decisions A1–A8; `required_role_signoffs: pending`, `execution_freeze: retained`)
+- **Reviewed artifact:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (working-tree amendment, uncommitted; baseline `HEAD` = `1621358`)
+- **Authority under review:** `_bmad-output/initiative-folders/sprint-change-proposal-2026-09-15/sprint-change-proposal-2026-09-15.md` (status `approved`, sponsor Jerome 2026-09-15T16:08:21+02:00, decisions A1–A8; `required_role_signoffs: pending`, `execution_freeze: retained`)
 - **Lens:** authority conformance and lockstep — the amendment must say exactly what the approved proposal authorised, no more and no less
 - **Reviewer:** BMad architecture Reviewer Gate (read-only; no artifact other than this report was modified)
 - **Date:** 2026-09-15
@@ -195,7 +195,7 @@ Measured from the working tree at `HEAD` `1621358` (mtimes, `git status`, and co
 | `NfrTraceabilityConformanceTests.cs` | **DONE** | `NfrTotal` 73→84, two new category bands, facts renamed off the "SeventyThree"/"Nine" names |
 | `tests/tools/run-nfr-traceability-gates.ps1` | **DONE** | `nfr_total` 84, `category_total` 11, eleven new release-blocking gap rows, runner method names updated |
 | `epics.md` | **PARTIAL** — see below | |
-| `_bmad-output/planning-artifacts/.memlog.md` | **PARTIAL** | Carries the 2026-09-15 PRD decisions and correctly logs the C6 41-vs-34 failure as belonging to the architecture pass; does not yet carry the architecture supersession links or freeze-release evidence |
+| `_bmad-output/initiative-folders/.memlog.md` | **PARTIAL** | Carries the 2026-09-15 PRD decisions and correctly logs the C6 41-vs-34 failure as belonging to the architecture pass; does not yet carry the architecture supersession links or freeze-release evidence |
 
 ### `epics.md` — partial, still owed against §5.4
 
@@ -208,7 +208,7 @@ Measured from the working tree at `HEAD` `1621358` (mtimes, `git status`, and co
 | --- | --- | --- |
 | `ux-design-specification.md` | §5.3 | mtime **2026-07-07**; no "correlation token"/"correlation reference" text, no 2026-09-15 provenance. None of the four behaviour-visible corrections present |
 | `planning-story-manifest.yaml` | §5.5 | `generated_on: '2026-08-04'`; no `execution_waves` / `execution_rank` / `story_lifecycle_status` / `workflow_snapshot_status` / `decision_status` / `delivery_evidence_status`; no OQ11–OQ13 |
-| `_bmad-output/implementation-artifacts/sprint-status.yaml` | §5.6 | mtime **2026-09-12**; `10-8-…: done` (must become `in-progress`), `10-9-…: review` (must become `done` only after the retitle); no reconciliation journal; freeze and planning-recovery action unchanged (correct for now — §9 has not passed) |
+| `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` | §5.6 | mtime **2026-09-12**; `10-8-…: done` (must become `in-progress`), `10-9-…: review` (must become `done` only after the retitle); no reconciliation journal; freeze and planning-recovery action unchanged (correct for now — §9 has not passed) |
 | Story files / frozen specs | §5.7 | No reconciliation notes added to the Story 10.8 artifact |
 | `docs/contract/authorization-matrix.md`, OpenAPI spine, generated client, CLI/MCP parity fixtures, `previous-spine.yaml`, C13 inventory | §5.8 | matrix mtime **2026-09-14**; OQ3 not reapproved; the spine still carries the pre-PD10 error shapes |
 | `docs/exit-criteria/c6-transition-matrix-mapping.md` | §5.8 | mtime **2026-05-30**; state catalog still `dirty` → `awaiting-human`; 23-event vocabulary has no `LockLeaseBecameStale`; transition rows predate PD11 |
@@ -241,7 +241,7 @@ Measured from the working tree at `HEAD` `1621358` (mtimes, `git status`, and co
 
 ### F1 — CRITICAL — the amendment reddens a live CI gate, and the gate report still says "passed"
 
-- **Location:** `_bmad-output/planning-artifacts/architecture.md` §"Workspace State Transition Matrix (C6 — Enumerated)", transition table. Failing assertion: `tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs:557`.
+- **Location:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` §"Workspace State Transition Matrix (C6 — Enumerated)", transition table. Failing assertion: `tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs:557`.
 - **Proposal says:** §5.2.4 — replace the C6 transition table with the §7.3 rules. §5.8 — update "`docs/exit-criteria/c6-transition-matrix-mapping.md`, transition code, and lifecycle tests" **in the same correction set**.
 - **Architecture says:** the table alone was replaced; its seven new edges (41, up from 34) landed without the mapping doc, the diagram, the pinned constant, the code, or the tests.
 - **Observed:** `Total: 314, Errors: 0, Failed: 1` — `WorkspaceLifecycleDiagramEdgesEqualArchitectureC6Matrix`: *"matrixEdges.Count should be 34 but was 41"*. `_bmad-output/gates/consumer-docs/latest.json` still records `"status": "passed"`, so the evidence trail is now dishonest — which is precisely what the document's own planning-consistency invariant forbids.

@@ -2,9 +2,9 @@
 
 ## Source and Comparison Set
 
-- Input: `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-15-pre-rerun.md`
-- Compared with: `_bmad-output/planning-artifacts/prd.md`
-- Decision audit: `_bmad-output/planning-artifacts/.memlog.md`
+- Input: `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-15-pre-rerun/implementation-readiness-report-2026-07-15-pre-rerun.md`
+- Compared with: `_bmad-output/initiative-folders/prd-folders/prd-folders.md`
+- Decision audit: `_bmad-output/initiative-folders/.memlog.md`
 - Addendum: none exists in the bound PRD workspace
 - Reconciliation date: 2026-07-15
 
@@ -12,7 +12,7 @@
 
 The pre-rerun report assessed the planning set after the PRD's 2026-07-14 finalization but before the approved 2026-07-15 authority and delta adjudication were fully reflected. It extracted 58 FRs and 73 NFRs, found all 58 FR numbers claimed in the epics, verified only 42 as semantically aligned, classified 16 as partial, documented UX/architecture drift, and concluded `NOT READY`. It also recorded 10 open release items and extensive backlog-structure findings.
 
-The report is a useful diagnostic snapshot. It is not the current implementation-readiness authority: the current PRD identifies `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-15.md` as the canonical readiness source, and the memlog states that the approved 2026-07-15 authority governs chronology and status precedence.
+The report is a useful diagnostic snapshot. It is not the current implementation-readiness authority: the current PRD identifies `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-15/implementation-readiness-report-2026-07-15.md` as the canonical readiness source, and the memlog states that the approved 2026-07-15 authority governs chronology and status precedence.
 
 ## Authority and Status Reconciliation
 
@@ -83,9 +83,9 @@ The enduring `NOT READY` posture and safe-empty-versus-positive-capability disti
 
 Only provenance accounting is warranted from this source:
 
-- add `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-15-pre-rerun.md` to `inputDocuments`;
+- add `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-15-pre-rerun/implementation-readiness-report-2026-07-15-pre-rerun.md` to `inputDocuments`;
 - recalculate `documentCounts.readinessReports` after reconciling the complete selected July set;
-- keep `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-15.md` as `implementationReadinessSource`;
+- keep `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-15/implementation-readiness-report-2026-07-15.md` as `implementationReadinessSource`;
 - preserve current stable-ID requirements, `not-ready` posture, FR58 boundary, and OQ1–OQ10 unchanged.
 
 No addendum entry is warranted. The report's implementation mechanisms and backlog recommendations belong in architecture, UX, epics, sprint-change, or readiness artifacts, while its product-level findings are already present in the PRD.

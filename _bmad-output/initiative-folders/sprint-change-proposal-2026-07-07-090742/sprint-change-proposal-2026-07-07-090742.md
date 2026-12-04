@@ -31,14 +31,14 @@ The triggering issues are artifact consistency and story-quality problems, not a
 
 Supporting evidence loaded during this workflow:
 
-- PRD: `_bmad-output/planning-artifacts/prd.md`
-- Architecture: `_bmad-output/planning-artifacts/architecture.md`
-- Epics: `_bmad-output/planning-artifacts/epics.md`
-- UX: `_bmad-output/planning-artifacts/ux-design-specification.md`
-- Readiness report: `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-07.md`
-- Approved earlier proposal: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-081620.md`
-- Story 8.6 implementation evidence: `_bmad-output/implementation-artifacts/8-6-record-c3-legal-signoff-and-apply-cascade.md`
-- Sprint status: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- PRD: `_bmad-output/initiative-folders/prd-folders/prd-folders.md`
+- Architecture: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`
+- Epics: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`
+- UX: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md`
+- Readiness report: `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-07/implementation-readiness-report-2026-07-07.md`
+- Approved earlier proposal: `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-07-081620/sprint-change-proposal-2026-07-07-081620.md`
+- Story 8.6 implementation evidence: `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent-plan.md`
+- Sprint status: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - C3 governance evidence: `docs/exit-criteria/c3-retention.md`, `docs/exit-criteria/c0-c13-governance-evidence.yaml`, `_bmad-output/gates/retention-deletion/latest.json`
 
 ## 2. Impact Analysis

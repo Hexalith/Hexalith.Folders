@@ -1,7 +1,7 @@
 # Rubric Walker Review — Folders architecture relock, 2026-09-17
 
 - **Reviewer lens:** independent BMad good-spine rubric walker
-- **Subject:** `_bmad-output/planning-artifacts/architecture.md` plus the co-normative authorization, C3, C6, lifecycle, deployment, recovery, and downstream-reconciliation artifacts changed for the 2026-09-17 relock
+- **Subject:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` plus the co-normative authorization, C3, C6, lifecycle, deployment, recovery, and downstream-reconciliation artifacts changed for the 2026-09-17 relock
 - **Governing inputs:** `sprint-change-proposal-2026-09-15.md`, `reconcile-architecture-downstream-2026-09-16.md`, and `implementation-readiness.md`
 - **Repository state reviewed:** `16f63e6` plus the uncommitted relock as observed at approximately 2026-09-17 10:01 Europe/Paris
 - **Mode:** read-only. This review file is the only artifact written by this reviewer.

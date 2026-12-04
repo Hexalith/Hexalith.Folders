@@ -1,6 +1,6 @@
 # Post-Finalization Drift Review — Hexalith.Folders PRD
 
-Review date: 2026-09-08 (third pass, after the same-day reviewer-gate triage). Artifact under review: `_bmad-output/planning-artifacts/prd.md` (`status: final`, `finalized: 2026-07-15`, `updated/lastEdited: 2026-09-08`, uncommitted working-tree change of +346/−115 lines over `ec960aa`; the paired `.memlog.md` now ends at L140 with seven triage entries L134–L140, `updated: 2026-09-08T15:18`). Baseline for "post-finalization": every decision, approval, status change, or artifact dated after 2026-07-19, plus anything the two 2026-09-08 edits introduced. Facts taken as given: the 73 NFR bullets are hash-pinned and deferred to PD6; PD1–PD10 and A1–A20 are deliberate and are not re-raised as findings. Previous pass: `review-post-finalization-drift.md` (0C/4H/3M/4L), read in full before this overwrite.
+Review date: 2026-09-08 (third pass, after the same-day reviewer-gate triage). Artifact under review: `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (`status: final`, `finalized: 2026-07-15`, `updated/lastEdited: 2026-09-08`, uncommitted working-tree change of +346/−115 lines over `ec960aa`; the paired `.memlog.md` now ends at L140 with seven triage entries L134–L140, `updated: 2026-09-08T15:18`). Baseline for "post-finalization": every decision, approval, status change, or artifact dated after 2026-07-19, plus anything the two 2026-09-08 edits introduced. Facts taken as given: the 73 NFR bullets are hash-pinned and deferred to PD6; PD1–PD10 and A1–A20 are deliberate and are not re-raised as findings. Previous pass: `review-post-finalization-drift.md` (0C/4H/3M/4L), read in full before this overwrite.
 
 ## Verdict
 
@@ -62,16 +62,16 @@ Post-finalization decisions absent from the memlog (and therefore never adjudica
 
 ## Sources consulted
 
-- `_bmad-output/planning-artifacts/prd.md` (read fully, L1–L1099; working-tree version; `git diff --stat` +346/−115 over `ec960aa`; `git show HEAD:prd.md` for the completion-table rows, `SafeAuthorizationDenial`, `FolderPermissionLevel`, `PD10`, `releaseReason` text)
-- `_bmad-output/planning-artifacts/.memlog.md` (read fully, L1–L140; line numbers of L53, L115, L123, L134–L140 verified by grep)
-- `_bmad-output/planning-artifacts/review-post-finalization-drift.md` (previous pass, read fully before overwrite)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (header L2/L47; epic 3/10/11/12/13 rows L88–L248; action items L255–L305)
-- `_bmad-output/planning-artifacts/planning-story-manifest.yaml` (`generated_on`, `status`; rows 3.10, 3.12, 3.13, 10.7–10.9, 11.2–11.4, 12.6; OQ1–OQ10 register with `blocks` and `notes`)
-- `_bmad-output/planning-artifacts/epics.md` (programmatic diff of all `- FRn:` lines against the PRD's 58 FR bullets, and of the 73 `- NFRn:` lines against the PRD's 73 NFR bullets)
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-19.md`, `-2026-08-04.md`, `-2026-08-24.md` (frontmatter status/approval records)
-- `_bmad-output/planning-artifacts/implementation-readiness-report-2026-08-04.md` (verdict L650–L652, Epic 12 posture L532)
-- `_bmad-output/planning-artifacts/architecture.md` (C6 state catalog and transition matrix L297–L347; C7 row L260; governance status note L270–L272; A-10 and TaskId sourcing L576/L587/L791; D-8 working copy L548; S-4 authorization layering L559; error catalog rows 66/73 L601/L608; category-count prose L614; F-6 incident view L632; durable-state status L201)
-- `_bmad-output/planning-artifacts/ux-design-specification.md` (date, status, UX-DR33 count)
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (read fully, L1–L1099; working-tree version; `git diff --stat` +346/−115 over `ec960aa`; `git show HEAD:prd.md` for the completion-table rows, `SafeAuthorizationDenial`, `FolderPermissionLevel`, `PD10`, `releaseReason` text)
+- `_bmad-output/initiative-folders/.memlog.md` (read fully, L1–L140; line numbers of L53, L115, L123, L134–L140 verified by grep)
+- `_bmad-output/initiative-folders/review-post-finalization-drift.md` (previous pass, read fully before overwrite)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (header L2/L47; epic 3/10/11/12/13 rows L88–L248; action items L255–L305)
+- `_bmad-output/initiative-folders/planning-story-manifest.yaml` (`generated_on`, `status`; rows 3.10, 3.12, 3.13, 10.7–10.9, 11.2–11.4, 12.6; OQ1–OQ10 register with `blocks` and `notes`)
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` (programmatic diff of all `- FRn:` lines against the PRD's 58 FR bullets, and of the 73 `- NFRn:` lines against the PRD's 73 NFR bullets)
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-19/sprint-change-proposal-2026-07-19.md`, `-2026-08-04.md`, `-2026-08-24.md` (frontmatter status/approval records)
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-08-04/implementation-readiness-report-2026-08-04.md` (verdict L650–L652, Epic 12 posture L532)
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (C6 state catalog and transition matrix L297–L347; C7 row L260; governance status note L270–L272; A-10 and TaskId sourcing L576/L587/L791; D-8 working copy L548; S-4 authorization layering L559; error catalog rows 66/73 L601/L608; category-count prose L614; F-6 incident view L632; durable-state status L201)
+- `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` (date, status, UX-DR33 count)
 - `_bmad-output/implementation-artifacts/spec-10-7-*.md`, `spec-10-8-*.md`, `spec-10-9-*.md` (frontmatter `created`/`status`); `10-8-*.md` (status line)
 - `docs/exit-criteria/` and `docs/contract/` listings; existence check of all 19 `docs/…` paths cited by the PRD; `c0-c13-governance-evidence.yaml` (statuses: two `reference_pending`, all others `approved`; C3/C4 approval records); `c3-retention.md` (L9–L10, L16–L28, L43–L52); `c6-transition-matrix-mapping.md` (read fully); `oq8-idempotency-design.md` (L40–L75); `oq8-idempotency-evidence.yaml` (status, `approved_on`, approvers)
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml` (parsed with PyYAML: 49 operations; per-operation `x-hexalith-canonical-error-categories` and `x-hexalith-authorization.requirement`; `CanonicalErrorCategory` 48 members; `FolderPermissionLevel` L7737; `LifecycleState`/`LockState`; `releaseReasonCode` L8121–L8129; `lockOwnershipProof` L8109–L8120; `ProblemDetails` required fields; `SafeAuthorizationDenial401/403/404` responses L5411–L5437 and examples L5599–L5622; L3258 range-routing note; `taskHeader: X-Hexalith-Task-Id`; counts of `isTruncated`, `idempotency_key_expired`, old verb identifiers; presence of all 24 illustrative operation ids)

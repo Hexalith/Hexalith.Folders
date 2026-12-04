@@ -1,6 +1,6 @@
 # Reviewer Gate — Security & Authorization Lens
 
-- **Artifact under review:** `_bmad-output/planning-artifacts/architecture.md` (1857 lines, HEAD `de281e7`, working tree clean)
+- **Artifact under review:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1857 lines, HEAD `de281e7`, working tree clean)
 - **Lens:** security and authorization sign-off for a multi-tenant control plane that brokers access to customer Git repositories on behalf of AI agents
 - **Focus:** S-7 (PD10 denial envelopes), S-8 (derived scope), S-6 (PD8 confidential tokenization), F-6 (incident authorization), A-8, A-11, credential/SSRF surface, multi-tenant isolation, AuthN
 - **Mode:** read-only. No file outside this report was modified.
@@ -234,7 +234,7 @@ Three gaps, all load-bearing:
 
 Whether a given endpoint ultimately denies therefore depends entirely on each handler's downstream treatment of a null tenant. That is per-endpoint, not deny-by-default, and a newly added endpoint is unprotected until someone remembers.
 
-**This is an architecture finding, not only a code one.** S-4 (line 637) specifies the *order* of the authorization layers but never specifies the *binding mechanism* that makes the chain mandatory for every endpoint. The one place the document addresses it is Epic 13 prose (line 270, "HXF-SEC-003 (fail-safe fallback authorization policy + sidecar-only app port)") and NFR76 — and NFR76 is explicitly bound to S-7 (line 274), whose answer for absent authority is a retryable 503 (SEC-4). So the deny-by-default requirement points at a decision that does not deny, and the mechanism that would enforce it is owned by a `backlog` story (`_bmad-output/implementation-artifacts/sprint-status.yaml:241-247`, `epic-13: backlog`).
+**This is an architecture finding, not only a code one.** S-4 (line 637) specifies the *order* of the authorization layers but never specifies the *binding mechanism* that makes the chain mandatory for every endpoint. The one place the document addresses it is Epic 13 prose (line 270, "HXF-SEC-003 (fail-safe fallback authorization policy + sidecar-only app port)") and NFR76 — and NFR76 is explicitly bound to S-7 (line 274), whose answer for absent authority is a retryable 503 (SEC-4). So the deny-by-default requirement points at a decision that does not deny, and the mechanism that would enforce it is owned by a `backlog` story (`_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml:241-247`, `epic-13: backlog`).
 
 Relatedly, the two startup guards that *do* exist short-circuit to success outside production: `FoldersOidcOptionsValidator` (`src/Hexalith.Folders.Server/Authentication/FoldersAuthenticationServiceCollectionExtensions.cs:122-125`) and `FoldersAuthSchemeValidator` (`src/Hexalith.Folders.Server/Authentication/FoldersAuthSchemeValidator.cs:20-23`). With I-3's local `defaultAction: allow` (line 731), a host mis-configured as `Development` has neither JWT enforcement nor Dapr access control. The document has no decision requiring that the environment discriminator itself be a protected, verified input.
 

@@ -1,6 +1,6 @@
 # Reviewer Gate — Code-Reality / Brownfield Lens (RE-GATE, pass 2)
 
-**Target:** `_bmad-output/planning-artifacts/architecture.md` (1907 lines; pass-2 state, uncommitted, `+180/-73` vs HEAD across both passes)
+**Target:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1907 lines; pass-2 state, uncommitted, `+180/-73` vs HEAD across both passes)
 **Prior reviews:** `reviews/review-code-reality-2026-09-16.md` (FAIL — 4C/4H/4M/2L) → `reviews/review-code-reality-update-2026-09-16.md` (FAIL — 2C/5H/7M/2L)
 **Repo HEAD:** `de281e7` (`main`) · **Date:** 2026-09-16 · **Run:** VALIDATE (no edits applied)
 **Live verification run this pass:** `Hexalith.Folders.Contracts.Tests` — **314/314 pass, 0 failed, 0 skipped** (7.1s, xUnit v3 in-process runner)
@@ -105,7 +105,7 @@ Line 438 is false at HEAD. `git show HEAD:` on the three doc-side artifacts:
 
 - `docs/diagrams/workspace-lifecycle.md` — **3 occurrences at HEAD**, and the file is *unmodified in this working tree*
 - `docs/exit-criteria/c6-transition-matrix-mapping.md` — 1 at HEAD
-- `_bmad-output/planning-artifacts/architecture.md` — 5 at HEAD
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` — 5 at HEAD
 
 The event was already in the approved vocabulary and the shipped lifecycle diagram before this update touched anything. What is genuinely absent is the **code enum** (`FolderWorkspaceLifecycleEvent.cs` — 23 members, `LockLeaseExpired` at `:21` is the only lease event) and the **OpenAPI spine** (`grep` → 0 occurrences in `hexalith.folders.v1.yaml` and in the generated client).
 
@@ -129,7 +129,7 @@ All three were edited in this same working tree, in this same pass. `git diff` c
 
 `git grep oasdiff` over tracked files outside `references/` and `_bmad-output/` now returns **zero hits**. The architecture asserts a remediation debt that its own commit discharged.
 
-Meanwhile the debt that *does* remain is not named: **`_bmad-output/planning-artifacts/epics.md:327`** — *"Nightly oasdiff schema-diff job classifies additive (warn) vs breaking (fail)"* — inside `AR-PROVIDER-04`, i.e. an acceptance-requirement line in the planning authority this document is required to stay in lockstep with. Three story files carry it too (`3-4-…md`, `7-8-…md`, `7-17-…md`).
+Meanwhile the debt that *does* remain is not named: **`_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:327`** — *"Nightly oasdiff schema-diff job classifies additive (warn) vs breaking (fail)"* — inside `AR-PROVIDER-04`, i.e. an acceptance-requirement line in the planning authority this document is required to stay in lockstep with. Three story files carry it too (`3-4-…md`, `7-8-…md`, `7-17-…md`).
 
 The first clause ("no build, test, or tooling artifact") is now correct and verified ✓, as is the as-built substitution (`run-nightly-drift-gates.ps1` + `tests/tools/forgejo-drift/` both present ✓). I also confirmed **no test pins the replaced phrasing**, so the three doc edits are gate-safe — `grep` for `oasdiff` and for the substituted phrases across `tests/**/*.cs` returns nothing, and Contracts.Tests is 314/314 green.
 

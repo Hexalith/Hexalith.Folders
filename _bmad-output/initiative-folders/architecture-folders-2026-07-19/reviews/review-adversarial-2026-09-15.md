@@ -1,7 +1,7 @@
 # Adversarial Spine Review — architecture.md amendment 2026-09-15
 
 - **Reviewer lens:** adversarial ("construct two units one level down that each obey every AD to the letter yet still build incompatibly")
-- **Target:** `_bmad-output/planning-artifacts/architecture.md` (working-tree amendment applying §5.2 of the approved `sprint-change-proposal-2026-09-15.md`)
+- **Target:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (working-tree amendment applying §5.2 of the approved `sprint-change-proposal-2026-09-15.md`)
 - **Baseline compared:** `git diff -- _bmad-output/planning-artifacts/architecture.md` against `HEAD` (`1621358`)
 - **Date:** 2026-09-15
 - **Verdict:** **FAIL** — 3 critical, 6 high, 7 medium, 2 low. Three of the newly added decisions (S-6 token derivation, S-6 vs. the canonical serializing identity, the PD11 double-defined `(state, event)` pairs) cannot be implemented twice and arrive at the same system.
@@ -304,7 +304,7 @@ Add a `visibility_value_set` column to the C13 oracle and its schema, and reconc
 
 ### F7 — No unit owns the PD10 Contract Spine correction, and Epic 13 Story 13.2 will build a second, differently-shaped deny-by-default path
 
-**Verified facts.** `_bmad-output/planning-artifacts/epics.md` contains **zero** occurrences of "PD8", "PD10",
+**Verified facts.** `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` contains **zero** occurrences of "PD8", "PD10",
 or "PD11". `docs/exit-criteria/nfr-traceability.md` assigns NFR76 ("deny by default when authority is absent,
 stale, malformed, or unavailable") to story `13-2` and NFR84 to `13-6`. `architecture.md:261` says the opposite:
 "NFR76 and NFR84 exercise the S-7 safe-denial envelopes; the contract that produces them is owned here in
@@ -354,7 +354,7 @@ sole scheduling authority", an unranked prerequisite makes the constraint undeci
 ("already in a terminal accepted state") does not apply — 11.15 is the DCP lane, which is explicitly not
 complete.
 
-**Manifest reality check.** `_bmad-output/planning-artifacts/planning-story-manifest.yaml` is unmodified in the
+**Manifest reality check.** `_bmad-output/initiative-folders/planning-story-manifest.yaml` is unmodified in the
 working tree, carries `generated_on: '2026-08-04'`, and contains **zero** occurrences of `execution_rank`,
 `story_lifecycle_status`, `OQ11`, `OQ12`, or `OQ13`. It uses `lifecycle_status`, not `story_lifecycle_status`.
 The architecture describes it as "(regenerated 2026-09-15)" and as the owner of fields it does not have.

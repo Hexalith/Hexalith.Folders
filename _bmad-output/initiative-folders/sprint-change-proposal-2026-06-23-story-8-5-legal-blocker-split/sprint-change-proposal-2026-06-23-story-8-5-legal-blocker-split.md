@@ -69,8 +69,8 @@ Extract AC1 into a dedicated turnkey successor story (8.6), credit 8.5's complet
 - **Success criteria:** 8.5 `done`; 8.6 tracked as the single, owner-assigned MVP-release blocker; no fabricated approval; C3 cascade unchanged until Legal signs.
 
 **Files changed by this proposal:**
-- `_bmad-output/implementation-artifacts/8-6-record-c3-legal-signoff-and-apply-cascade.md` (new)
-- `_bmad-output/implementation-artifacts/8-5-close-c3-legal-signoff-and-residual-reds.md` (status + change log)
-- `_bmad-output/planning-artifacts/epics.md` (8.5 rescope + 8.6 add + Epic 8 note)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (8-5 → done; 8-6 → backlog; Epic 8 note)
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split.md` (this document)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent-plan.md` (new)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-5-drive-the-residual-test-baseline-honestly-green-plan.md` (status + change log)
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` (8.5 rescope + 8.6 add + Epic 8 note)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (8-5 → done; 8-6 → backlog; Epic 8 note)
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split/sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split.md` (this document)

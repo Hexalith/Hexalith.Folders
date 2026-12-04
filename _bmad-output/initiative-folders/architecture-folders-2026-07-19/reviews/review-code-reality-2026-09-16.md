@@ -1,6 +1,6 @@
 # Reviewer Gate — Code-Reality / Brownfield Lens
 
-**Target:** `_bmad-output/planning-artifacts/architecture.md` (1857 lines, classic architecture doc)
+**Target:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1857 lines, classic architecture doc)
 **Repo HEAD:** `de281e7` (`main`, working tree clean at session start)
 **Date:** 2026-09-16 · **Run:** VALIDATE (no edits applied to architecture.md or any project file)
 

@@ -1,9 +1,9 @@
 # Adversarial Spine Review (update pass) — architecture.md amendment of 2026-09-16
 
 - **Reviewer lens:** adversarial — "construct two units one level down that each obey every stated decision to the letter yet still build incompatibly"
-- **Target (read-only):** `_bmad-output/planning-artifacts/architecture.md` at 1902 lines (amended 2026-09-16, working tree), plus the co-normative `docs/exit-criteria/c6-transition-matrix-mapping.md` amended in the same change set
+- **Target (read-only):** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` at 1902 lines (amended 2026-09-16, working tree), plus the co-normative `docs/exit-criteria/c6-transition-matrix-mapping.md` amended in the same change set
 - **Prior gate report:** `reviews/review-adversarial-2026-09-16.md` (FAIL — 3 critical / 5 high / 4 medium), findings ADV-1…ADV-12 and the F1–F18 prior-run table
-- **Units one level down:** epics/stories from `_bmad-output/planning-artifacts/epics.md` and the live inventory in `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- **Units one level down:** epics/stories from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` and the live inventory in `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - **Ratified scope of the run under review:** architecture.md + co-normative docs only; no production code, no `epics.md` edits
 - **Date:** 2026-09-16
 - **Verdict:** **FAIL** — 3 critical, 7 high, 5 medium, 2 low. Real progress (ADV-3 genuinely closed; ADV-4's vocabulary now exists; ADV-2's missing durable fields now declared), but the dominant failure shape from the previous pass **repeated**: the fix landed in one paragraph and the contradiction survives elsewhere — this time including in the *same table* the fix describes, and in the co-normative artifact the same commit edited.

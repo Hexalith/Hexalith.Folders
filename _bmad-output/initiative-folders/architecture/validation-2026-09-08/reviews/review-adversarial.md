@@ -2,7 +2,7 @@
 
 Verdict: changes required. The architecture contains incompatible normative rules for file transport and Memories access, and its total lifecycle matrix does not preserve the phase needed to reconcile interrupted provisioning safely. The separate, already recorded PD11 completion-model conflicts remain blocking and are not new discoveries.
 
-Reviewed 2026-09-08 against `_bmad-output/planning-artifacts/architecture.md` (legacy document intentionally retained), current `_bmad-output/planning-artifacts/prd.md` (1,103 lines), the Contract Spine, C6/C3/OQ8 records, selected production configuration, and the transition implementation. This is static architecture validation: scenarios below demonstrate incompatible contracts or modeled outcomes, not successful production exploits. No input artifact, implementation, or approval record was changed.
+Reviewed 2026-09-08 against `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (legacy document intentionally retained), current `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (1,103 lines), the Contract Spine, C6/C3/OQ8 records, selected production configuration, and the transition implementation. This is static architecture validation: scenarios below demonstrate incompatible contracts or modeled outcomes, not successful production exploits. No input artifact, implementation, or approval record was changed.
 
 ## ADV-1 — High — Reconciliation drops the originating provisioning phase
 
@@ -10,10 +10,10 @@ Classification: new concrete C6 design gap; discuss with Architecture and add to
 
 Evidence:
 
-- `_bmad-output/planning-artifacts/architecture.md:324` sends a normal successful repository binding to `preparing`, dispatching workspace preparation. Line 327 permits `ready` only after `WorkspacePrepared` on that normal path.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:324` sends a normal successful repository binding to `preparing`, dispatching workspace preparation. Line 327 permits `ready` only after `WorkspacePrepared` on that normal path.
 - The same document at lines 326 and 329 sends both binding and preparation ambiguity to `unknown_provider_outcome`. Lines 348–354 permit reconciliation exits to `ready`, `committed`, `failed`, or escalation, but never to the interrupted binding/preparation phase. The default at line 299 rejects every unlisted pair.
 - `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs:47` accepts only current state, event, and optional commit-oriented dirty resolution; lines 60–67 erase whether the ambiguity arose during binding or preparation. Lines 108–119 implement clean reconciliation directly to `Ready` and dirty reconciliation to commit outcomes.
-- `_bmad-output/planning-artifacts/prd.md:423` says an unbound logical folder cannot prepare a workspace; line 425 requires an actually prepared workspace for context access. Its line 489 requires confirmed outcomes to follow the corresponding known outcome. PD11 at line 1103 records other C6 disagreements but does not identify this loss of provisioning phase.
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md:423` says an unbound logical folder cannot prepare a workspace; line 425 requires an actually prepared workspace for context access. Its line 489 requires confirmed outcomes to follow the corresponding known outcome. PD11 at line 1103 records other C6 disagreements but does not identify this loss of provisioning phase.
 
 Concrete failure scenario: repository creation times out before a repository is created; bounded read-only reconciliation proves that no mutations occurred. A reconciler following line 348 emits `ReconciliationCompletedClean`, and the matrix reports `ready`, although no repository binding or prepared workspace exists. Alternatively, a reconciler that confirms successful creation tries to emit `RepositoryBound` so preparation can begin; the total matrix rejects `(unknown_provider_outcome, RepositoryBound)`. An independently built provisioner and lifecycle reducer therefore cannot both follow the documented normal pipeline and reconciliation pipeline.
 
@@ -25,10 +25,10 @@ Classification: architecture-to-contract contradiction; reconcile to the existin
 
 Evidence:
 
-- `_bmad-output/planning-artifacts/architecture.md:549` requires two distinct operations and two generated SDK methods, explicitly rejects base64, rejects a single-operation `oneOf` design, and names response header `x-hexalith-retry-as: stream`.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:549` requires two distinct operations and two generated SDK methods, explicitly rejects base64, rejects a single-operation `oneOf` design, and names response header `x-hexalith-retry-as: stream`.
 - The same document at line 567 makes OpenAPI the single Contract Spine, and line 792 instead requires `X-Hexalith-Retry-Transport` for stream substitution while reserving `X-Hexalith-Retry-As` for caller/operator allocation.
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml:2032` and line 2200 name the actual operations `AddFile` and `ChangeFile`. Lines 8368–8453 place `PutFileInline` and `PutFileStream` inside the request's discriminated `oneOf` transport shape. Lines 8486–8490 require base64 `contentBytes`. Lines 2087–2089 publish `X-Hexalith-Retry-Transport` on 413.
-- `_bmad-output/planning-artifacts/prd.md:140` assigns operation names and wire schemas to the Contract Spine; generated surfaces cannot override either normative source.
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md:140` assigns operation names and wire schemas to the Contract Spine; generated surfaces cannot override either normative source.
 
 Concrete incompatible pair: an SDK author follows D-9 and generates/exposes separate inline/stream methods with non-base64 JSON; a server author implements the frozen AddFile/ChangeFile schema with base64 content and a transport discriminator. The first request cannot satisfy the second schema. Even if the body is repaired, an adapter following D-9's old header name will miss the server's documented stream hint or confuse it with retry allocation.
 
@@ -40,9 +40,9 @@ Classification: known open decision PD11/OQ1/OQ7, not a newly discovered product
 
 Evidence:
 
-- `_bmad-output/planning-artifacts/architecture.md:336` handles authorization revocation while `locked`, but no `changes_staged` revocation row exists; its default rejection at line 299 therefore rejects that event after the first file mutation.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:336` handles authorization revocation while `locked`, but no `changes_staged` revocation row exists; its default rejection at line 299 therefore rejects that event after the first file mutation.
 - Lines 339, 346–347, and 352 bind commit failure/restoration to `failed` or unconditional `ready`. Lines 343–354 expose operator repair transitions despite the explicit no-user-repair MVP rules at lines 892–893.
-- `_bmad-output/planning-artifacts/prd.md:1103` explicitly identifies originating-task resume, retryable commit failure, staged revocation, restoration, dirty/stale cleanup, dispositions, and operator repair as C6 disagreements needing re-approval. PD2 at line 1094 explicitly accepts the default no-discard posture pending a PM decision. Assumption A18 at line 1082 expects restored authority to preserve staged changes.
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md:1103` explicitly identifies originating-task resume, retryable commit failure, staged revocation, restoration, dirty/stale cleanup, dispositions, and operator repair as C6 disagreements needing re-approval. PD2 at line 1094 explicitly accepts the default no-discard posture pending a PM decision. Assumption A18 at line 1082 expects restored authority to preserve staged changes.
 
 Concrete incompatible pair: the authorization worker follows the architecture's requirement to revoke held work within the freshness budget and emits `AuthRevocationDetected` after staging. A reducer generated exactly from the total matrix rejects the event and preserves `changes_staged`. Separately, a restoration implementation following the matrix reports `ready` while one following the current PRD reports `dirty` with staged work retained. These are real contract disagreements, but they are already in the PM decision inventory. There is no claim that per-call authorization checks are bypassed in the running product.
 
@@ -54,7 +54,7 @@ Classification: internal architecture contradiction with a clear current impleme
 
 Evidence:
 
-- `_bmad-output/planning-artifacts/architecture.md:641` explicitly says both `folders` and `folders-workers` may invoke `memories`.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:641` explicitly says both `folders` and `folders-workers` may invoke `memories`.
 - The same document at lines 174 and 179 explicitly restricts workers to publication over pub/sub with no invoke rule; only the Server facade may invoke `GET /api/search`.
 - `deploy/dapr/production/accesscontrol.yaml:132` documents this same boundary, and lines 134–141 grant only `folders` the GET search operation. There is no workers invoke entry in the Memories target policy.
 

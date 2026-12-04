@@ -56,12 +56,12 @@ Rationale: the enforcement already exists and is green; the only real gap is tha
 
 ## Section 4 — Detailed Change Proposals (all applied)
 
-**Story 11.1 governance pin map** (`_bmad-output/implementation-artifacts/11-1-establish-refactor-baseline-and-governance-pin-map.md`)
+**Story 11.1 governance pin map** (`_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-1-establish-refactor-baseline-and-governance-pin-map-plan.md`)
 1. **"Workflow / gate wiring" row** — now enumerates all five CI-workflow conformance classes (`Baseline`, `ContractParity`, `SecurityRedaction`, `E2e`, `Accessibility`) + the new `HonestGreenGateBaselineConformanceTests`, notes the two blocking `ci.yml` gate jobs, and adds *"No CI change may drop a gate job, weaken an assertion, or delete a conformance class."*
 2. **"E2E lane" row → recast as "UI E2E + accessibility honest-green gate baseline"** — names the two pinning conformance classes and both must-hold invariants: **(a) no-filter** and **(b) forbidden-substring (AD7)**, with the concrete forbidden set.
 3. **§10 handoff constraints** — new bullet binding the baseline to 11.3/11.7/11.11/11.13: gates may be re-homed but never weakened or masked.
 
-**Epic 11 acceptance criteria** (`_bmad-output/planning-artifacts/epics.md`)
+**Epic 11 acceptance criteria** (`_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`)
 4. **Story 11.3** — AC: honest-green baseline preserved when CI changes (both jobs present+blocking, full-63 un-narrowed, AD7 absent, conformance classes green); explicitly closes this Epic 8 action item.
 5. **Story 11.7** — AC: test-helper moves don't weaken the baseline; any conformance-class / `UI.E2E.Tests` rename moves its FQN pins in the same commit.
 6. **Story 11.11** — AC: UI hardening below the shell doesn't shrink accessibility/E2E coverage (all 63 cases, no `--filter`, no skipped Accessibility cases).
@@ -70,7 +70,7 @@ Rationale: the enforcement already exists and is green; the only real gap is tha
 **New consolidated guard test** (`tests/Hexalith.Folders.Contracts.Tests/Deployment/HonestGreenGateBaselineConformanceTests.cs`)
 8. Four `[Fact]`s: (1) both `e2e-gates` + `accessibility-gates` jobs present and blocking (no `continue-on-error: true`; both gate scripts invoked); (2) the E2E gate script never narrows the full lane; (3) `ci.yml` + both gate scripts free of the AD7 set + `--recursive`; (4) compile-time `typeof` references to all five sibling conformance classes (deletion → build break) + reflective assertions that the two UI classes keep their defining `[Fact]` methods. **Verified GREEN** (0 warnings; 4/4; 42/42 across CI-workflow conformance classes).
 
-**Sprint status** (`_bmad-output/implementation-artifacts/sprint-status.yaml`)
+**Sprint status** (`_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`)
 9. Epic 8 action item flipped `open → done` with a resolution note; `last_updated` header appended.
 
 ---

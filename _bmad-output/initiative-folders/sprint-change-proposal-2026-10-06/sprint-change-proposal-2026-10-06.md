@@ -7,7 +7,7 @@ created: "2026-10-06"
 # Sprint Change Proposal — Story 4.19 prerequisites (2026-10-06)
 
 **Status:** Accepted 2026-10-07 by Jerome (E1–E14; O1 not accepted) and applied. Decision note: `_bmad-output/implementation-artifacts/story-4-19-prerequisites-decision-2026-10-07.md`.
-**Trigger:** Story 4.19 spec, frozen decisions 2 and 3 (`_bmad-output/implementation-artifacts/spec-4-19-prove-durable-workspace-prepare-and-lock-lifecycle.md`).
+**Trigger:** Story 4.19 spec, frozen decisions 2 and 3 (`_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-4-19-prove-durable-workspace-prepare-and-lock-lifecycle.md`).
 **Mode:** Batch. **Scope class:** Moderate (new backlog story plus dependency edges; no production code).
 
 ## 1. Issue summary

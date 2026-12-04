@@ -2,7 +2,7 @@
 
 Verdict: **Needs update before serving as the current implementation contract.** The selected ecosystem and major safety boundaries have concrete repository evidence, but several mandatory instructions contradict the current topology, generated wire contract, build modes, or validation machinery. The existing NOT READY production posture remains supported; this review does not establish production readiness.
 
-Scope: the full 1,766-line `_bmad-output/planning-artifacts/architecture.md`, current source/configuration at root HEAD `9038e04`, and the explicitly retained legacy document format. The July 19 memlog requires update-in-place with stable D-/S-/A-/F-/I-/C- identifiers; there is no AD-format or migration penalty here. References below are repository-relative `file:line` locations.
+Scope: the full 1,766-line `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`, current source/configuration at root HEAD `9038e04`, and the explicitly retained legacy document format. The July 19 memlog requires update-in-place with stable D-/S-/A-/F-/I-/C- identifiers; there is no AD-format or migration penalty here. References below are repository-relative `file:line` locations.
 
 Method: read-only inspection of repository instructions, build imports and pins, AppHost and host registrations, public contract, deployment policies, policy runner, and relevant implementation seams. One external lifecycle claim was checked against Microsoft documentation on September 8. No build, test suite, Aspire boot, live provider probe, or deployment was run. Source and test-runner inspection proves structure and configured behavior only, not that a lane passed.
 

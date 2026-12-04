@@ -57,7 +57,7 @@ its cited NFR rows; a lingering `reference-pending` NFR row never reopens the cr
   pin map already §12-annotates `NFR57`; this codification complements it — see optional follow-up.)
 - **Story impact:** None. No story added, removed, or re-scoped.
 - **Artifact conflicts / updates (all documentation):**
-  - `_bmad-output/planning-artifacts/architecture.md` — the C0–C13 governance section had no statement of the
+  - `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` — the C0–C13 governance section had no statement of the
     decoupling principle.
   - `docs/exit-criteria/nfr-traceability.md` — the `reference-pending` status legend described "not converted
     by narrative" but not the governance-approval decoupling.
@@ -80,7 +80,7 @@ removes the trap with zero behavior change and zero test risk.
 
 ## Section 4 — Detailed Change Proposals
 
-### 4.1 `_bmad-output/planning-artifacts/architecture.md` (Architecture Exit Criteria section)
+### 4.1 `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (Architecture Exit Criteria section)
 
 Added a new blockquote immediately after the "Status reconciliation (2026-06-22)" note:
 

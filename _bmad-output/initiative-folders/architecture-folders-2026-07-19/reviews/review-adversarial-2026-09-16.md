@@ -1,8 +1,8 @@
 # Adversarial Spine Review — architecture.md (2026-09-16)
 
 - **Reviewer lens:** adversarial — "construct two units one level down that each obey every AD to the letter yet still build incompatibly"
-- **Target (read-only):** `_bmad-output/planning-artifacts/architecture.md` (1857 lines, `D-`/`A-`/`C-`/`F-`/`S-` decision IDs)
-- **Units one level down:** epics/stories from `_bmad-output/planning-artifacts/epics.md` and the live inventory in `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- **Target (read-only):** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1857 lines, `D-`/`A-`/`C-`/`F-`/`S-` decision IDs)
+- **Units one level down:** epics/stories from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` and the live inventory in `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - **Prior gate report:** `review-adversarial-2026-09-15.md` (3 critical / 6 high / 7 medium / 2 low) — verified item by item in §"Prior-run verification"
 - **Date:** 2026-09-16
 - **Verdict:** **FAIL** — 3 critical, 5 high, 4 medium.

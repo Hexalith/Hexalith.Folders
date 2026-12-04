@@ -33,7 +33,7 @@ This is not a PRD scope pivot. It is a technical course correction to reduce dup
 
 ### Epic Impact
 
-Existing Epics 1-10 are all marked `done` in `_bmad-output/implementation-artifacts/sprint-status.yaml`. Reopening those completed epics would blur release evidence and historical traceability. The recommended change is to add a new non-product epic:
+Existing Epics 1-10 are all marked `done` in `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`. Reopening those completed epics would blur release evidence and historical traceability. The recommended change is to add a new non-product epic:
 
 `Epic 11: Domain-Focus Platform Refactoring And Governance Closure`
 

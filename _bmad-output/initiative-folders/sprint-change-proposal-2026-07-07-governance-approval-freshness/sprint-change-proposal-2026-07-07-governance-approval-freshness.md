@@ -86,7 +86,7 @@ the C3-specific retention conformance test and the cache-key-exception freshness
 | `docs/exit-criteria/c0-c13-governance-evidence.yaml` | Add a top-level `approval_policy` block (`max_age_days`, `generic_approver_tokens`) and an additive `approval` block to the two approval-backed rows (C3, C4). |
 | `tests/Hexalith.Folders.Contracts.Tests/OpenApi/GovernanceCompletenessGateTests.cs` | Add generic freshness + exact-approval enforcement (positive over the real YAML + fail-closed negative controls), a pinned `ApprovalBackedCriteria` set, and doc-lockstep assertions. |
 | `docs/contract/governance-and-completeness-ci-gates.md` | Document the six new diagnostic categories and an "Approval Records" section (kept in lockstep with the test's `ShouldContain` assertions). |
-| `_bmad-output/planning-artifacts/epics.md` | Story 11.3 AC (above). |
+| `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` | Story 11.3 AC (above). |
 | `run-governance-completeness-gates.ps1` | **No change** — the new facts run under the script's existing `FullyQualifiedName~…GovernanceCompletenessGateTests` filter. |
 | OpenAPI / SDK / Client / CLI / MCP / UI / fixtures / `.slnx` / route + package inventories | **No change.** No wire-contract, parity-oracle, generated-artifact, or pinned-inventory impact. |
 

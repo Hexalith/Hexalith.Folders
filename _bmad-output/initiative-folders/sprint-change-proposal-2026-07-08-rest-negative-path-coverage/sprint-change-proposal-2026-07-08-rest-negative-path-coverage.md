@@ -8,7 +8,7 @@ created: "2026-07-08"
 
 - **Date:** 2026-07-08
 - **Author / Facilitator:** Jerome (via `bmad-correct-course`)
-- **Trigger:** Sprint-status action item `_bmad-output/implementation-artifacts/sprint-status.yaml:385` (Epic 8; owner *Murat / Amelia*; priority *medium*; status *open*)
+- **Trigger:** Sprint-status action item `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml:385` (Epic 8; owner *Murat / Amelia*; priority *medium*; status *open*)
 - **Scope classification:** **Minor** (test-only; Direct Adjustment)
 - **Mode:** Incremental review · all four proposals approved as drafted · execution deferred (proposal only)
 

@@ -319,7 +319,7 @@ $bmad-create-epics-and-stories
 ```
 
 Use this proposal and `planning-story-manifest-v2-relock-input.yaml` as governing correction inputs; do not
-regenerate `_bmad-output/implementation-artifacts/sprint-status.yaml`.
+regenerate `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`.
 
 ## Change Navigation Checklist Record
 

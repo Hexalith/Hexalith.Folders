@@ -34,8 +34,8 @@ and the manifest must validate before A8 can remove the hold.
 
 Evidence:
 
-- `_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-17.md:3-23`
-- `_bmad-output/planning-artifacts/architecture.md:1910-1912`
+- `_bmad-output/initiative-folders/reconcile-architecture-downstream-2026-09-17.md:3-23`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:1910-1912`
 
 ## Findings
 
@@ -50,8 +50,8 @@ Evidence:
 
 - `_bmad-output/planning-artifacts/prd.md:88,161-169`
 - `_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-15.md:389-411,465-489`
-- `_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-17.md:264-295`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml:47-53`
+- `_bmad-output/initiative-folders/reconcile-architecture-downstream-2026-09-17.md:264-295`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml:47-53`
 
 Remediation: use `bmad-correct-course` to apply the approved relock package, collect exact-digest role
 attestations, run the Section 9 checks, and record the A8 freeze decision.
@@ -65,9 +65,9 @@ Delivery to add it without renumbering completed history. None of the four story
 
 Evidence:
 
-- `_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-17.md:27-121`
+- `_bmad-output/initiative-folders/reconcile-architecture-downstream-2026-09-17.md:27-121`
 - `_bmad-output/planning-artifacts/architecture.md:1693-1695,1829-1839`
-- `_bmad-output/planning-artifacts/epics.md` contains no `### Story 1.17`, `4.22`, `12.7`, or `13.7` definition
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` contains no `### Story 1.17`, `4.22`, `12.7`, or `13.7` definition
 
 Remediation: use `bmad-correct-course` to propagate the cross-artifact authority changes, then
 `bmad-create-epics-and-stories` to add the four approved definitions and their amendments without altering
@@ -83,9 +83,9 @@ and accepted-terminal exemptions, the scheduler has no executable dependency aut
 
 Evidence:
 
-- `_bmad-output/planning-artifacts/prd.md:165-167`
-- `_bmad-output/planning-artifacts/planning-story-manifest.yaml:1-3`
-- `_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-17.md:122-271`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md:165-167`
+- `_bmad-output/initiative-folders/planning-story-manifest.yaml:1-3`
+- `_bmad-output/initiative-folders/reconcile-architecture-downstream-2026-09-17.md:122-271`
 
 Remediation: use `bmad-create-epics-and-stories` to regenerate and validate the complete manifest after the
 canonical epics are amended. Regenerate the whole file; do not patch disputed rows only.
@@ -117,7 +117,7 @@ digest, evidence paths, and acceptance statuses remain unresolved escalation fie
 Evidence:
 
 - `_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-17.md:243-248,291-295`
-- `_bmad-output/planning-artifacts/architecture.md:1910-1912`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:1910-1912`
 
 Remediation: use `bmad-correct-course` to assign the external owners and evidence identifiers and to record the
 accepted EventStore release boundaries before dependent stories become eligible.
@@ -131,9 +131,9 @@ the completed authority package, not hand-edited in isolation.
 
 Evidence:
 
-- `_bmad-output/planning-artifacts/planning-story-manifest.yaml:1-3`
+- `_bmad-output/initiative-folders/planning-story-manifest.yaml:1-3`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml:47-53,196-205`
-- `_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-17.md:224-271`
+- `_bmad-output/initiative-folders/reconcile-architecture-downstream-2026-09-17.md:224-271`
 
 Remediation: after the epics, approvals, external nodes, and version-2 manifest are complete, rerun
 `bmad-sprint-planning` so the deterministic generator reconciles statuses and preserves truthful lifecycle

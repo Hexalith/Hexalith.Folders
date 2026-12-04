@@ -1,7 +1,7 @@
 # Rubric Walker Review — architecture.md amendment 2026-09-15
 
 - **Reviewer role:** Rubric Walker, BMad architecture Reviewer Gate
-- **Subject:** `_bmad-output/planning-artifacts/architecture.md` (1833 lines), uncommitted amendment `+85 / -19`
+- **Subject:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1833 lines), uncommitted amendment `+85 / -19`
 - **Baseline for the diff:** `git diff -- _bmad-output/planning-artifacts/architecture.md` at HEAD `1621358`
 - **Review date:** 2026-09-15
 - **Mode:** read-only; no file outside this report was modified
@@ -133,7 +133,7 @@ And the one migration mechanism it names is factually wrong. Line 627: *"the rem
 
 Line 229 names `planning-story-manifest.yaml` "(regenerated 2026-09-15)" as authority for `story_lifecycle_status`, `execution_rank`, execution waves and prerequisite edges. Line 231: *"This document does not assign story status and does not schedule work."* Line 233: *"`execution_rank` in the manifest is the sole scheduling authority."*
 
-The manifest is at `_bmad-output/planning-artifacts/planning-story-manifest.yaml`, is **unmodified in the working tree**, carries `generated_on: '2026-08-04'`, uses the older field name `lifecycle_status`, and contains **zero** occurrences of `execution_rank`, `execution_waves`, or `story_lifecycle_status`. §5.5 of the approved proposal mandates the regeneration; it has not been applied.
+The manifest is at `_bmad-output/initiative-folders/planning-story-manifest.yaml`, is **unmodified in the working tree**, carries `generated_on: '2026-08-04'`, uses the older field name `lifecycle_status`, and contains **zero** occurrences of `execution_rank`, `execution_waves`, or `story_lifecycle_status`. §5.5 of the approved proposal mandates the regeneration; it has not been applied.
 
 Consequences, all of them divergence-enabling:
 

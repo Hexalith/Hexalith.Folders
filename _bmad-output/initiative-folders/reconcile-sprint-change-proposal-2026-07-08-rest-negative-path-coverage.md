@@ -1,8 +1,8 @@
 # Reconciliation — Sprint Change Proposal: REST Negative-Path Coverage Extension
 
-**Source:** `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-08-rest-negative-path-coverage.md`  
+**Source:** `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-08-rest-negative-path-coverage/sprint-change-proposal-2026-07-08-rest-negative-path-coverage.md`  
 **Source date:** 2026-07-08  
-**Compared with:** `_bmad-output/planning-artifacts/prd.md` (final, updated 2026-07-14) and `_bmad-output/planning-artifacts/.memlog.md` (updated 2026-07-14)  
+**Compared with:** `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (final, updated 2026-07-14) and `_bmad-output/initiative-folders/.memlog.md` (updated 2026-07-14)  
 **Addendum:** None exists in the bound PRD workspace.  
 **Reconciliation disposition:** **No PRD edit; test-hardening input under existing FRs and OQ3.** Confirm the canonical safe-denial status/envelope matrix before implementing the proposal's exact 403/404 assertions.
 

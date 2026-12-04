@@ -30,7 +30,7 @@ Epic 2 remains valid and does not need product, PRD, architecture, or UX redesig
 
 Affected artifact:
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 No source code, tests, PRD, architecture, or UX specification changes are required.
 
@@ -49,7 +49,7 @@ Rationale:
 
 ## 4. Detailed Change Proposal
 
-Artifact: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+Artifact: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 OLD:
 

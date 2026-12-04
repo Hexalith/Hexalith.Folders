@@ -2370,63 +2370,63 @@ archived: 2026-09-18
 
 status: done 2026-11-24
 origin: bmad-build review of Story 3.11 live-evidence path C waiver, 2026-09-06
-source_spec: `_bmad-output/implementation-artifacts/spec-3-11-live-github-evidence-operator-action.md`
+source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-3-11-live-github-evidence-operator-action.md`
 archived: 2026-11-30
 
 ### DW-350: ForgejoProvider has an extra closing brace that blocks Release rebuild of Hexalith.Folders
 
 status: done 2026-09-06
 origin: bmad-build review of Story 3.11 live-evidence path C waiver, 2026-09-06
-source_spec: `_bmad-output/implementation-artifacts/spec-3-11-live-github-evidence-operator-action.md`
+source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-3-11-live-github-evidence-operator-action.md`
 archived: 2026-09-18
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-11-github-file-mutation-commit-status-and-failure-behavior-2.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-11-github-file-mutation-commit-status-and-failure-behavior-plan.md`
   summary: Three IForgejoApiClient test doubles needed no-op DisposeAsync so Hexalith.Folders.Tests could compile after IForgejoApiClient became IAsyncDisposable.
   evidence: Pre-existing on baseline; this story added ValueTask DisposeAsync() => ValueTask.CompletedTask on ForgejoDependencyGuardTests, ForgejoProviderReadinessValidationServiceTests, and ForgejoProviderTests doubles. No Forgejo execution path changed.
   status: done 2026-12-04
   resolution: All three named test doubles implement `DisposeAsync`. The prior full Core build and runnable tests passed.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-11-github-file-mutation-commit-status-and-failure-behavior-2.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-11-github-file-mutation-commit-status-and-failure-behavior-plan.md`
   summary: Create/bind Success equivalent-replay fixtures still omit PriorCanonicalRepositoryId, so ReplaysEquivalentRepositoryCreationWithoutProviderAccess and ReplaysEquivalentRepositoryBindingWithoutProviderAccess fail github_replay_evidence_malformed before ReplayOrReject.
   evidence: Admission() in GitHubProviderTests.cs never sets PriorCanonicalRepositoryId; IsReplayEvidenceWellFormed Success requires SafeCanonicalRepositoryId. Pre-existing; this story did not change that fixture. FreshRepositoryCreationCarryingPriorEvidenceStillExecutesInsteadOfReplaying also fails github_mutation_intent_malformed because Fresh cannot carry prior fields.
   status: done 2026-12-04
   resolution: Covered by DW-343. The equivalent create/bind fixtures supply the canonical repository ID, and the fresh-with-prior case now expects denial before provider access.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-11-github-file-mutation-commit-status-and-failure-behavior-2.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-11-github-file-mutation-commit-status-and-failure-behavior-plan.md`
   summary: DW-298 uppercase Git SHA operation tests that called CommitSha.ToUpperInvariant() and asserted no ref movement are still missing from this tree.
   evidence: ExplicitCommitRejectsMalformedCreatedCommitBeforeRefMovement(uppercase-sha) and MutationStatusRejectsEqualOrNonCanonicalExpectedShasWithoutObservation are absent. This story covers ToUpperInvariant vacuity via fingerprint rejection and constant-difference tests only.
   status: done 2026-11-24
   resolution: The GitHub client accepts only lowercase object ids, as the Story 3.11 acceptance criteria require. Uppercase request SHAs, including the target expected head, fail validation before any GitHub request, and an uppercase created-commit SHA is never recorded or used for a ref update. `OctokitGitHubApiClientTests` restores the uppercase status and commit rows.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-11-github-file-mutation-commit-status-and-failure-behavior-2.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-11-github-file-mutation-commit-status-and-failure-behavior-plan.md`
   summary: Octokit may wrap SerializationException as InnerException, which IsMalformedJsonException would miss.
   evidence: Unverified (maybe-false, would be medium). Settle by inspecting Octokit 14.0.0 SimpleJson throw sites; if the thrown exception is never a direct SerializationException, status mapping would report UnexpectedTransportFailure instead of MalformedResponse.
   status: done 2026-11-24
   resolution: Settled as false. Against the pinned Octokit, a malformed body raises `SerializationException` directly. The binding validation read and the existing-repository reconciliation read both report `MalformedResponse` in `OctokitGitHubApiClientTests`, which send the body through the real deserializer. The operation-status read parses with System.Text.Json instead and has its own malformed-body test.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: EventStore DomainService adapter seam and Folders trusted IIdempotencyIntentAdapter registrations for every mutation command type.
   evidence: Split from Story 12.6 this session. Adapters must run in the EventStore command host, not Folders.Server DI; DomainService does not expose the interface; sending IdempotencyKey without them fail-closes mutations with 503.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Split SubmitCommandRequest MessageId from the opaque IdempotencyKey (ULID execution identity plus key field).
   evidence: Split from Story 12.6 this session. Changing MessageId without admission drops EventStore duplicate detection; populating IdempotencyKey without adapters 503s every keyed mutation.
   status: done 2026-12-04
   resolution: The live submission path generates its own canonical execution message ID and carries the caller idempotency key separately. DW-354 records the independent identity regression.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Produce ProviderIdempotencyAdmission from durable EventStore decisions and stop defaulting Fresh (DW-295/DW-296).
   evidence: Split from Story 12.6 this session. GitHub/Forgejo already enforce a carried-in admission; production callers cannot stop hard-coding Fresh until EventStore actually admits Folders commands.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Reorder mutation services so readiness, path policy, provider, and Git work run only after durable admission.
   evidence: Split from Story 12.6 this session. Ordering is meaningless until EventStore admission is on the Folders submit path.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Generated OQ8 mutation/read matrix with TimeProvider expiry bounds, concurrency, restart, and persisted tombstone assertions.
   evidence: Split from Story 12.6 this session. In-memory folder ledgers and missing adapters cannot close OQ8; Story 12.1 remains the durable-repository prerequisite.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Unrelated dirty tree mixed into the Story 12.6 review diff, including `.bmad-loop/policy.toml` flipping `scm.isolation` from `worktree` to `none`.
   evidence: Working tree also rewrites `epic-3-context.md` and adds untracked `bmad-build-auto-result-3-13-forgejo-file-mutation-commit-status-and-failure-behavior-2.md`. Isolation `none` would make later loop runs mutate the checked-out branch. None of this implements expired-key mapping.
 
@@ -2434,14 +2434,14 @@ archived: 2026-09-18
 
 status: done 2026-11-24
 origin: attended bmad-build deferred work
-source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
 archived: 2026-11-30
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Expand `docs/contract/idempotency-and-parity-rules.md` from its stale mutation subset to the complete generated inventory, including `UpdateFolderAclEntry`, `ConfigureProviderBinding`, and `ConfigureBranchRefPolicy`.
   evidence: This slice appended `idempotency_key_expired` only onto existing inventory rows. The story subtask to rewrite the table remains open; frozen split left full inventory expansion out of this mapping work.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence.md`
   summary: Add a generator fail-closed rule when a mutation omits expired-key categories or matrix evidence, and update `tests/fixtures/previous-spine.yaml` with the live spine.
   evidence: Remaining Story 12.6 contract-completeness tasks. Frozen split deferred completeness gates and the durable OQ8 matrix; `parity-contract.yaml` already lists the new category from the oracle generator.
 
@@ -2449,7 +2449,7 @@ archived: 2026-11-30
 
 - “Python YAML/schema assertions” have no schema or script in the File List. Maybe-false (would be medium). Settle from the 2026-07-14 Task 1 command/script; if none existed, `verification_runs` overclaims.
   status: done 2026-12-04
-  resolution: Qualified the unreproducible historical schema claim and recorded the exact-revision replay in [the dated addendum](evidence/story-11-2-task-1-manifest-replay-2026-12-04.md). It checks verified-row shape and resolves all listed type paths against the recorded Git pins, covering 13 rows and 30 paths in the July commit and 13 rows and 31 paths in the review commit. The frozen Story 11.2 definition is unchanged.
+  resolution: Qualified the unreproducible historical schema claim and recorded the exact-revision replay in [the dated addendum](../implementation-artifacts/evidence/story-11-2-task-1-manifest-replay-2026-12-04.md). It checks verified-row shape and resolves all listed type paths against the recorded Git pins, covering 13 rows and 30 paths in the July commit and 13 rows and 31 paths in the review commit. The frozen Story 11.2 definition is unchanged.
 
 - source_spec: none
   summary: Remaining contract-completeness leftovers from the Story 12.6 expired-key mapping slice, including the full mutation inventory in docs/contract/idempotency-and-parity-rules.md, generator fail-closed / previous-spine.yaml, and the SafeProblem HTTP 409 title.
@@ -2459,27 +2459,27 @@ archived: 2026-11-30
   summary: Generated OQ8 production evidence matrix with TimeProvider expiry bounds, concurrency, restart, and persisted tombstone assertions.
   evidence: Split from Story 12.6 this session. Independently reviewable, but Story 12.1 still blocks closing OQ8; keeping it in this spec would couple admission wiring to a blocked proof gate.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-wire-durable-eventstore-admission.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-wire-durable-eventstore-admission.md`
   summary: RepositoryProvisioningProcessManager has no production HandleAsync caller, so worker admission still cannot be populated from EventStore Execute.
   evidence: Pre-existing; this slice removed the Fresh fallback and fail-closes on null/non-Execute admission, but Folders.Workers still only registers the manager.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-wire-durable-eventstore-admission.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-wire-durable-eventstore-admission.md`
   summary: Admitted mutation services still run readiness/path/Git then AppendIfFingerprintAbsent, so a residual in-memory fingerprint can disagree after EventStore Execute.
   evidence: TryGetIdempotencyFingerprint was removed; append-time fingerprint remains as a pre-existing dual check. EventStore Replay is what skips a second /process.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-6-wire-durable-eventstore-admission.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-6-wire-durable-eventstore-admission.md`
   summary: OrganizationAclTenantGate still uses TryGetIdempotencyFingerprint.
   evidence: Organization ACL is not one of the 13 admitted Folders command types in this slice.
   status: done 2026-12-01
   resolution: Removed the pre-append TryGetIdempotencyFingerprint short-circuit from OrganizationAclTenantGate while retaining atomic AppendIfFingerprintAbsent enforcement and verified zero pre-append lookups across accepted, replay, conflict, and append-race paths (commit 9b8bc964; review tightening a908b8c4).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-13-forgejo-file-mutation-commit-status-and-failure-behavior.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-13-forgejo-file-mutation-commit-status-and-failure-behavior-plan.md`
   summary: Story 12.6 EventStore intent adapters omit credential-reference scope from their canonical fingerprints.
   evidence: Commands that differ only by credential reference can receive the same durable admission identity even though they authorize different provider access; this code belongs to the separate Story 12.6 admission work.
   status: done 2026-12-01
   resolution: Wired server-derived credentialScope via FoldersCanonicalIntentBuilder.ReadCredentialScope across PrepareWorkspace, MutateFiles (legacy single, legacy items[], and decorated changes[] batches), CommitWorkspace, and ConfigureBranchRefPolicy, declared credential scope in FoldersCommandCatalog, rejected unmapped/case-variant caller-supplied credentialScopeClass, and updated canonical intent fixtures and adapter suites (commits 09cf15c8, a908b8c4). Dynamic binding-resolved credential-reference rotation remains tracked separately below.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-13-forgejo-file-mutation-commit-status-and-failure-behavior.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-13-forgejo-file-mutation-commit-status-and-failure-behavior-plan.md`
   summary: Story 12.6's EventStore host duplicates admission bootstrap composition instead of consuming one shared registration source.
   evidence: The copied registration paths can drift as adapter construction changes; the host and admission composition were introduced by Story 12.6 and are outside the Forgejo transport intent.
   status: done 2026-12-04
@@ -2489,17 +2489,17 @@ archived: 2026-11-30
 
 status: done 2026-11-24
 origin: attended bmad-build deferred work
-source_spec: `_bmad-output/implementation-artifacts/spec-3-13-forgejo-file-mutation-commit-status-and-failure-behavior.md`
+source_spec: `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-13-forgejo-file-mutation-commit-status-and-failure-behavior-plan.md`
 archived: 2026-11-30
 
 ### DW-352: Folder-scoped archive/commit apply updates every loaded folder-index key without the ListFolderAsync tenant/folder identity filter.
 
 status: done 2026-11-24
 origin: attended bmad-build deferred work
-source_spec: `_bmad-output/implementation-artifacts/spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
+source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-7-eventstore-backed-search-bridge-and-deployed-server-registra-plan.md`
 archived: 2026-11-30
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-7-eventstore-backed-search-bridge-and-deployed-server-registra-plan.md`
   summary: Tombstoned and removed file-version keys remain in the folder index, so ListFolderAsync keeps doing N+1 loads over a monotonically growing key set.
   evidence: Pre-existing AddToFolderIndexAsync-only index; remove/archive never prune keys. Not introduced by Server read registration.
   status: done 2026-12-01
@@ -2509,23 +2509,23 @@ archived: 2026-11-30
 
 status: done 2026-11-24
 origin: attended bmad-build deferred work
-source_spec: `_bmad-output/implementation-artifacts/spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
+source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-7-eventstore-backed-search-bridge-and-deployed-server-registra-plan.md`
 archived: 2026-11-30
 
 ### DW-355: A deserialized SemanticIndexingBridgeFolderIndex with null EntryKeys would NullReferenceException in ListFolderAsync and folder-scoped apply.
 
 status: done 2026-11-24
 origin: attended bmad-build deferred work
-source_spec: `_bmad-output/implementation-artifacts/spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
+source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-7-eventstore-backed-search-bridge-and-deployed-server-registra-plan.md`
 archived: 2026-11-30
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-8-real-produce-index-authorize-hydrate-redact-search-round-tri-plan.md`
   summary: DW-281 still describes GetFolderIndexingStatus as rest/sdk/mcp-only with no CLI subcommand after OpenAPI cli parity and the indexing-status command landed.
   evidence: Ledger text is stale relative to hexalith.folders.v1.yaml transportParity and ContextCommand indexing-status; runtime behavior is updated.
   status: done 2026-11-24
   resolution: DW-281 carries a 2026-11-24 amendment. It records that both spines and the CLI now cover indexing status and narrows the open defect to the hard-coded adapter list in the parity-oracle generator.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-8-real-produce-index-authorize-hydrate-redact-search-round-tri-plan.md`
   summary: Context search still returns one item per duplicate source hit for the same file-version identity.
   evidence: Pre-existing handler loop; this story only changed Indexed-only IsVisible and the post-auth IsAvailable gate. DuplicateSourceHitsForOneIdentityShouldNotDiscloseRawCandidateCounts asserts no raw counts, not a single item.
   status: done 2026-11-24
@@ -2535,20 +2535,20 @@ archived: 2026-11-30
 
 status: done 2026-11-24
 origin: attended bmad-build deferred work
-source_spec: `_bmad-output/implementation-artifacts/spec-10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md`
+source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-8-real-produce-index-authorize-hydrate-redact-search-round-tri-plan.md`
 archived: 2026-11-30
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-8-real-produce-index-authorize-hydrate-redact-search-round-tri-plan.md`
   summary: Live file-remove and folder-archive pruning is not proven by a public mutation round trip.
   evidence: Task 0 still blocks EventStore accepted-event emission, ACL population, and DCP. Hermetic tests drop Tombstoned and simulate archive with an empty source.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-8-real-produce-index-authorize-hydrate-redact-search-round-trip.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-8-real-produce-index-authorize-hydrate-redact-search-round-tri-plan.md`
   summary: Epic 11 context rewrite, untracked spec-11-3, and Builds/FrontComposer gitlink moves are in the same working tree as Story 10.8.
   evidence: Concurrent workspace dirt; not required by the 10.8 frozen intent and not listed in the 10.8 File List.
 
 ## Deferred from: code review of spec-11-3-apply-wire-preserving-repository-hygiene.md (2026-09-08)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-3-apply-wire-preserving-repository-hygiene.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-3-apply-wire-preserving-repository-hygiene-plan.md`
   summary: Pre-existing dirty Builds gitlink moves EventStore 3.102.0 to 3.103.0 with no PR package-mode compile of Hexalith.Folders.EventStore.
   evidence: Working-tree gitlink 071ef99→35c3d1e predates Story 11.3; tests/ never read HexalithEventStoreVersion; PR baseline package-mode builds only UI.Tests. Settle by a package-mode restore+build of Hexalith.Folders.EventStore against the new pin, or by committing the gitlink on its own story.
 
@@ -2582,31 +2582,31 @@ archived: 2026-11-30
   status: resolved 2026-10-23
   resolution: Verified by the Story 11.4 code review (2026-10-23) and fixed. `ToArchiveGatewayProblem` now matches only explicit `FolderCanonicalErrorMapper.TryGetStatus` rows. `folder_acl_denied` → 403 is an explicit row, and `StatusFor` values are unchanged. A gateway 403 carrying `commit_failed` / `provider_failure_known` collapses to `denied_safe` again. `ArchiveFolderEndpointShouldSurfaceKnownFinalOutcomesOnlyAtTheirOwnStatus` pins the 422 and 403 rows.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
   summary: Story 11.4 spec status, sprint-status, and the in-progress-only task disagree (`done` vs `review`).
   evidence: Concurrent 11.4 bookkeeping in the same baseline window as 10.9; not required by the 10.9 frozen intent.
   status: done 2026-12-04
   resolution: The Story 11.4 spec and sprint-status now both say done, and the earlier transition task is checked off as historical work.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
   summary: FolderCanonicalErrorMapper.ForDomain is unused on live ToHttpResult and ToArchiveGatewayProblem paths.
   evidence: 11.4 extract leftover; production still passes raw status/category/code into FolderProblemDetailsFactory.
   status: done 2026-12-04
   resolution: Live domain Problem Details responses use `ForDomain`. The archive Gateway response path uses the same canonical table through `TryGetStatus` while retaining its safe fallback.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
   summary: Gateway 403 plus commit_failed or provider_failure_known now echoes those codes instead of denied_safe.
   evidence: ToArchiveGatewayProblem matches StatusFor (default 403) before the 422 arms. CLI maps Tenant_access_denied to exit 66 and Commit_failed to 70. Caused by 11.4, not 10.9.
   status: resolved 2026-10-23
   resolution: Verified by the Story 11.4 code review (2026-10-23) and fixed. `ToArchiveGatewayProblem` now matches only explicit `FolderCanonicalErrorMapper.TryGetStatus` rows. `folder_acl_denied` → 403 is an explicit row, and `StatusFor` values are unchanged. A gateway 403 carrying `commit_failed` / `provider_failure_known` collapses to `denied_safe` again. `ArchiveFolderEndpointShouldSurfaceKnownFinalOutcomesOnlyAtTheirOwnStatus` pins the 422 and 403 rows.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
   summary: FolderCanonicalIdentifierTests omit IsSafeDiagnosticId and SanitizeCorrelationId.
   evidence: 11.4 added the helpers; unit tests never call them except indirectly in a few OpsConsole HTTP cases.
   status: done 2026-11-25
   resolution: `FolderCanonicalIdentifierTests` now calls both `FolderCanonicalPathIdentifier` helpers directly. `IsSafeDiagnosticId` accepts non-sensitive path identifiers and rejects null, blank, malformed, over-long and secret-looking values. `SanitizeCorrelationId` echoes safe values. Null, blank, padded, malformed, header-injection, over-long and secret-looking values each get a fresh `correlation_{32 hex}` stand-in, and the stand-in itself is echoed unchanged.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-10-9-authorized-body-content-materialization-c9-gated.md`
   summary: ClientTenantIds and ClientPrincipalIds remain copy-pasted across Audit, Domain, Provider, and OpsConsole endpoint files.
   evidence: 11.4 consolidation left the identity-header maps as four independent implementations.
   status: done 2026-11-25
@@ -2615,19 +2615,19 @@ archived: 2026-11-30
 
 ## Deferred from: code review of spec-11-3-apply-wire-preserving-repository-hygiene.md (2026-09-12)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-3-apply-wire-preserving-repository-hygiene.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-3-apply-wire-preserving-repository-hygiene-plan.md`
   summary: Doc/pin and doc/count literals have no derivation or lockstep guard, so the drift this story swept by hand will recur silently.
   evidence: `docs/sdk/mcp-reference.md:5` states `ModelContextProtocol 2.2.0` but no test asserts it; `ConsumerDocsConformanceTests.cs:417` pins only `docs/sdk/cli-reference.md:127`, not the same version at `:18`; nothing derives either literal from `references/Hexalith.Builds/Props/Directory.Packages.props`. The 63/23/28/8/4 E2E counts are now hardcoded in `docs/operations/e2e-ci-gates.md`, `tests/README.md`, and `tests/Hexalith.Folders.UI.E2E.Tests/README.md` with no gate. Owned by Story 11.16; frozen intent here forbids redesigning the gate.
   status: done 2026-12-01
   resolution: Updated drifted `ModelContextProtocol` (`2.4.0`), `System.CommandLine` (`3.0.0`), and non-accessibility E2E count (`41`) literals across `docs/sdk/mcp-reference.md`, `docs/sdk/cli-reference.md`, and `docs/operations/e2e-ci-gates.md`; added central-package and UI E2E source-derived lockstep conformance tests with fail-closed MSBuild/C# parsing and negative controls in `ConsumerDocsConformanceTests` (commits `d3e43205`, `aba6c975`).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-3-apply-wire-preserving-repository-hygiene.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-3-apply-wire-preserving-repository-hygiene-plan.md`
   summary: No conformance guard stops untracked litter from re-accreting after this one-shot sweep.
   evidence: `.gitignore:434` already carried `*.lscache` and 22 files were tracked anyway, because ignore rules do not apply to already-tracked paths. The AC's `git ls-files '*.lscache' '_tmp*' '_bmad/*.bak'` check is manual and one-shot. `ScaffoldContractTests` is the existing repo-hygiene conformance home; a tracked-inventory assertion there is new gate work owned by Story 11.16.
   status: done 2026-12-01
   resolution: Added `TrackedRepositoryInventoryContainsNoForbiddenLitter` (`git ls-files -z` with isolated git env vars and timeout stream draining) and synthetic negative controls in `ScaffoldContractTests` guarding `*.lscache`, `_tmp*` segments, and `_bmad/**/*.bak` (commits `37da8675`, `aba6c975`).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-3-apply-wire-preserving-repository-hygiene.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-3-apply-wire-preserving-repository-hygiene-plan.md`
   summary: `_bmad-output/project-context.md:99` still instructs agents to keep skipped E2E placeholders until Epic 6 story 6-2.
   evidence: That bullet now contradicts both READMEs this story rewrote, so agents reading project-context may re-add the placeholders just retired. Frozen Decisions explicitly keep that surface, and it is an agent-context file. Settle by sweeping the E2E bullet when Story 11.13 synchronizes planning/maintenance documents.
   status: done 2026-11-25
@@ -2723,11 +2723,11 @@ archived: 2026-11-30
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-oq4-publish-canonical-provider-compatibility-catalog.md`
   summary: NFR34 is recorded `covered` while the newly approved OQ4 catalog publishes gaps PG1 and PG2 stating that GitHub pins no adapter-level per-call REST timeout and that no retry-limit or backoff-cap ceiling has a referent.
-  evidence: `docs/exit-criteria/nfr-traceability.md:80` carries NFR34 as `covered` with hash `17a95286cc6f`; `_bmad-output/planning-artifacts/epics.md:184` states "Provider calls must use explicit timeout budgets, retry limits, and backoff caps." The approved catalog is direct counter-evidence. The inaccuracy pre-dates this change, and correcting the row touches the 73 hash-pinned NFR bullets that PD6 (`prd.md:1104`) reserves for one lockstep relock of prd.md, epics.md NFR1-NFR73 and the nfr-traceability hashes.
+  evidence: `docs/exit-criteria/nfr-traceability.md:80` carries NFR34 as `covered` with hash `17a95286cc6f`; `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:184` states "Provider calls must use explicit timeout budgets, retry limits, and backoff caps." The approved catalog is direct counter-evidence. The inaccuracy pre-dates this change, and correcting the row touches the 73 hash-pinned NFR bullets that PD6 (`prd.md:1104`) reserves for one lockstep relock of prd.md, epics.md NFR1-NFR73 and the nfr-traceability hashes.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-oq4-publish-canonical-provider-compatibility-catalog.md`
   summary: NFR49's residual credentialed-live-provider debt names consuming story `7-8`, which is already `done`, leaving the sole remaining release-blocking provider gap with no live owner.
-  evidence: `docs/exit-criteria/nfr-traceability.md:95` and `:181` both name `7-8`; `_bmad-output/implementation-artifacts/sprint-status.yaml:168` records `7-8-wire-scheduled-drift-and-policy-conformance-workflows: done`. C12's `open_policy_placeholders` block was the last structured record of that ownership and was cleared by this change. The NFR49 row is hash-pinned (`897e345f0e61`), so reassigning the consuming story belongs to the same PD6 lockstep relock.
+  evidence: `docs/exit-criteria/nfr-traceability.md:95` and `:181` both name `7-8`; `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml:168` records `7-8-wire-scheduled-drift-and-policy-conformance-workflows: done`. C12's `open_policy_placeholders` block was the last structured record of that ownership and was cleared by this change. The NFR49 row is hash-pinned (`897e345f0e61`), so reassigning the consuming story belongs to the same PD6 lockstep relock.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-oq4-publish-canonical-provider-compatibility-catalog.md`
   summary: The catalog's product/instance identity table omits GitHub's `capability_profile_schema` value `v1`, which the GitHub readiness mapper actually emits, while printing it for forgejo.
@@ -2735,7 +2735,7 @@ archived: 2026-11-30
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-oq4-publish-canonical-provider-compatibility-catalog.md`
   summary: PD6's reserved lockstep relock now partially overlaps shipped work — provider timeout/retry/backoff ceilings were published into PRD FR prose outside the relock.
-  evidence: `_bmad-output/planning-artifacts/prd.md:1104` reserves "add provider timeout/retry/backoff ceilings" for one lockstep change of `prd.md`, `epics.md` NFR1-NFR73 and the `docs/exit-criteria/nfr-traceability.md` hashes. This change published those ceilings as `CC1`-`CC12` into `prd.md:612` while touching none of the 73 hash-pinned NFR bullets, so the relock's remaining scope has shrunk and should be restated before it is executed.
+  evidence: `_bmad-output/initiative-folders/prd-folders/prd-folders.md:1104` reserves "add provider timeout/retry/backoff ceilings" for one lockstep change of `prd.md`, `epics.md` NFR1-NFR73 and the `docs/exit-criteria/nfr-traceability.md` hashes. This change published those ceilings as `CC1`-`CC12` into `prd.md:612` while touching none of the 73 hash-pinned NFR bullets, so the relock's remaining scope has shrunk and should be restated before it is executed.
 
 ## Deferred from: code review of spec-folders-ci-cd-reference-alignment.md (2026-09-18)
 
@@ -2761,13 +2761,13 @@ archived: 2026-11-30
   status: done 2026-12-04
   resolution: The scaffold reference-policy fixture was aligned in `d0068ec7`. The latest full Testing.Tests run passed 197 cases with the current SDK, solution inventory and AppHost references.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
   summary: Bind rolling baseline-CI gate evidence to its source state so a stale `passed` report invalidates automatically.
   evidence: `_bmad-output/gates/baseline-ci/latest.json` has no source digest or automatic invalidation and can continue to report `passed` after the checked source or suites change; this rolling-report behavior predates the PD10 candidate.
   status: done 2026-12-01
   resolution: `tests/tools/run-baseline-ci-gates.ps1` now binds deterministic SHA-256 `source_state` over checked baseline inputs (including `src/`, `tests/`, `samples/`, `.github/`, `docs/`, `deploy/`, `scripts/`, solution/build/CPM files), fails closed on symlinks/mid-run mutation/dirty-tree/overflow/invalid flags, and exposes `-VerifyReportFreshness` and `-InvalidateStaleReport`; pinned by end-to-end `pwsh` fixture tests in `BaselineCiWorkflowConformanceTests` (commits `9e4ece54`, `aba6c975`). Follow-up CI wiring and clean `latest.json` refresh tracked separately below.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-1-17-generate-pd10-v2-relock-milestone.md`
   summary: Independently confirm that every live runtime Problem Details field is represented by the generated closed PD10 vocabulary.
   evidence: Review found no concrete missing field, but a source-independent runtime-output inventory would settle whether example-derived code/detail generation can omit a live server value; this remains an unverified medium-severity possibility.
   status: done 2026-12-01
@@ -2850,43 +2850,43 @@ archived: 2026-11-30
   status: done 2026-11-25
   resolution: Validate and canonicalize object IDs on exact REST ref reads. Successful and reconciled commit confirmation compare lowercase IDs ordinally. Status returns lowercase evidence and recognizes legacy uppercase expected-head and intended-commit IDs. The Forgejo HTTP client tests cover both completion paths and both status outcomes.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: EventStore shared-source projection installation lacks a Production installation-coverage authority registration.
   evidence: `SharedProjectionSourceRosterActor.InstallAsync` refuses a null `IInstallationCoverageAuthority`; the existing shared-source path is separate from Folders actor `/project`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: EventStore shared-source writes can leave a zero-event owner when the first append fails.
   evidence: `SharedProjectionSourceRosterActor.BeginWriteAsync` saves the owner before event append, while shared capture requires a nonempty owner stream; Folders 12.1 does not use that path.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: EventStore shared-source roster retains erased owners against its 10,000-owner cap.
   evidence: The existing roster increments `OwnerCount` for new owners and has no removal on erasure; Folders actor `/project` does not use it.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: EventStore shared-source capture cannot rebuild an owner stream above sequence 10,000.
   evidence: The existing capture path caps owner heads at 10,000 while append does not; this carried Loop 3 Blind 12 and does not affect Folders actor `/project`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: EventStore named-projection activation can be cleared after route catalog refresh fails.
   evidence: `ProjectionUpdateOrchestrator` ignores false `TryDispatchAsync` before marking activation durable; Folders registers no named projection.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: EventStore named-projection dispatch can clear activation for a blank head message ID without retry work.
   evidence: `NamedProjectionDispatchCoordinator.TryDispatchCoreAsync` returns true in that branch before scheduling; Folders uses actor `/project`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Tenant-access events delivered out of order can permanently omit an earlier grant or revoke.
   evidence: The pre-existing `FolderTenantAccessHandler` discards a previously unseen event whose sequence is at or below its watermark; Story 12.1 changes the projection store, not this ordering rule.
   status: done 2026-12-01
   resolution: Added per-entity sequence tracking (`LifecycleSequenceNumber`, `PrincipalSequenceNumbers`, `ConfigurationKeySequenceNumbers`) and O(1) sequence-conflict indexing on `FolderTenantAccessProjection`, replacing the coarse `SequenceNumber <= Watermark` drop in `FolderTenantAccessHandler` with deterministic per-entity last-write-wins evaluation that preserves legacy principal-removal and disabled-lifecycle floors across migration. Implementation: c344777f26741f9f842e36e33dbc6aa62706d61c; review follow-up: ebf61e7448285ba2ec508d83ea866207cdc4996f.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Measure whether the persisted tenant-access projection's unbounded processed-message map can exceed deployed state-store limits.
   evidence: The pre-existing projection retains every message and the new store serializes the full row per update; backend value limits and realistic tenant-event volume have not been established.
   status: done 2026-11-25
   resolution: A disposable Dapr 1.19.1 sidecar with `statestore` backed by `state.in-memory` exercised the production `EventStoreFolderTenantAccessProjectionStore` through `DaprReadModelStore`. The synthetic row used tenant `example-capacity-tenant`, one `example-admin` principal, fixed UTC time `2026-11-25T00:00:00Z`, and `UserRoleChanged` evidence with sequential zero-padded 26-character message IDs and a 64-character fingerprint. Conditional saves and readbacks succeeded at 10,000 and 14,300 messages with 2,929,258 and 4,193,458 JSON bytes. The 15,000-message write sent a 4,399,382-byte request and failed with `ResourceExhausted` at the default 4,194,304-byte limit. Readback still held 14,300 messages at version 2. This establishes the default transport limit for the synthetic row. Deployment-specific ceilings and volumes have their own follow-up. [Dapr body-size configuration](https://docs.dapr.io/reference/arguments-annotations-overview/)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay-2.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay-2.md`
   summary: Record copyable Worker build and direct xUnit verification commands in the Story 12.1 completion-reconciliation spec.
   evidence: Independent review found that the notes report the 59 Server and 3 Worker passes and name their selected classes, but omit the full Worker build and direct assembly invocation commands; the one-shot workflow routes spec-only improvements to deferred work.
   status: done 2026-11-25
@@ -2903,17 +2903,17 @@ archived: 2026-11-30
 
 - Human-authority receipt verification has no clock-skew tolerance. `HumanAuthorityReceiptCodec.TryVerify` (EventStore `src/Hexalith.EventStore.ServiceDefaults/Authentication/HumanAuthorityReceiptCodec.cs:94`) rejects `IssuedAtUnixSeconds > now` at second granularity, and `HumanAuthorityReceiptVerifier` passes the Folders host clock unchanged. When the EventStore clock runs ahead of the Folders clock by more than the invocation latency across a second boundary, a legitimate mutation gets a non-retryable 401. Owner: EventStore platform codec (bounded issued-at skew window); pre-existing to Story 12.1's Folders change.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Expose a trusted cached-replay disposition from the EventStore gateway so Folders can suppress repeat REST mutation audit observations for cached successes and failures.
   evidence: `SubmitCommandHandler.CreateReplayResult` returns the original result payload and `SubmitCommandResponse` has no separate replay flag; an initially false `idempotentReplay` remains false on cached replay. Folders cannot safely infer replay from that unchanged payload. This also affects the pre-existing cached-success and deterministic-failure paths; fix the platform response contract and its consumer together rather than inventing replay authority in Folders.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay-3.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay-3.md`
   summary: Document the fresh-checkout restore prerequisite for the completed Story 12.1 Server/Workers verification commands.
   evidence: Review found that the recorded successful Debug/source-reference builds use --no-restore and therefore assume existing restored assets. Adding an explicit prerequisite would improve reproduction; the one-shot workflow routes spec-only improvements to deferred work.
   status: done 2026-11-25
   resolution: Documented the historical checkout and Debug source-graph restore before the recorded no-restore builds.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay-3.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay-3.md`
   summary: Add explicit dependency comparison commands to the Story 12.1 current-head verification record.
   evidence: The record identifies baseline 27d5446960a08f4c8669de20d85ab9a9ba68507d and current pins but omits comparison commands against previous Platform pin 2594b89cb2efed226e6f24e5e3a7cdf4d993b5a8 and Tenants pin 7ad54431996f9f1f0d277005eb2a73b67b55fea6. The baseline commit preserves these ranges; explicit commands would make the chosen scope easier to audit. This spec-only improvement is deferred by the one-shot workflow.
   status: done 2026-11-25
@@ -2952,19 +2952,19 @@ archived: 2026-11-30
   resolution: The folder mutation evidence path retries when only the organization baseline is stale. The regression projects a revocation after the first stale read and verifies the fresh denial and persisted revocation.
 
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Remove pre-existing quadratic allocation from full folder-state replay without weakening immutable state or event-order guards.
   evidence: `FolderStateApply.RecordIdempotency` copies and freezes all preceding fingerprints per event at both original baseline `09c964353c1d7c15244b3a1c5f4066c361ada994` and current source. The independent harness at `/tmp/folders-review-blind-harness/` measured approximately 80 MB for 1000 events, 273 MB for 2000 and 1042 MB for 4000. A replay accumulator and large-folder allocation/end-state regression should address the original fold algorithm separately.
   status: done 2026-11-25
   resolution: Folder actor and projection replay build the fingerprint map once per batch and freeze it at the fold boundary. A 2,500-event snapshot and projection regression verifies end-state parity and fails the old fold at 861,606,616 allocated bytes against a 64 MiB ceiling.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Make the existing Claude hook executable and project-root paths portable across checkouts.
   evidence: `.claude/settings.json` invokes `/home/administrator/.local/bin/bmad-loop` and another absolute workspace path. These predate this continuation and fail on other machines; the correction belongs to agent configuration, which this workflow defers.
   status: done 2026-11-25
   resolution: Claude invokes the tracked BMAD relay through its quoted project directory. All five events passed a disposable test from a different working directory and a checkout path containing spaces. The deleted story-automator hook was removed.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay-4.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-durable-repository-backed-round-trip/tickets/story-12-1-eventstore-backed-folder-repository-retire-noop-and-implemen-plan.md`
   summary: Include the pre-existing dirty central package configuration in the Story 12.1 verification environment record.
   evidence: `Directory.Packages.props` imports `references/Hexalith.Builds/Props/Directory.Packages.props`, whose preserved user edit changes `HexalithEventStoreVersion` from `3.120.0` to `3.121.0` at Builds revision `9f0121c77e3f085c58f5c926057606db8e6511a7`. The executed Debug lane explicitly selects EventStore source projects, so the passing source checks do not establish packaged Release compatibility. The one-shot workflow defers spec-only reproducibility improvements; no dependency edit or failing consumer check resulted.
   status: done 2026-11-25
@@ -2980,17 +2980,17 @@ archived: 2026-11-30
   summary: Qualify Builds package seed configured and declarative projection subscriptions before staging use.
   evidence: Two GatewaySeedSubscriptionTests cases fail against Builds 728174f506d56204657e0c52e98a4453aef79f6a: dynamic metadata uses pubsub instead of configured-seed-events, and declarative mode returns 200 from /dapr/subscribe instead of 404. Platform seed cases and writer-protocol cases pass. Do not weaken expectations.
   status: done 2026-12-04
-  resolution: The source-host fixes passed all six unchanged seed/writer checks in `evidence/story-1-17-platform-admission-2026-10-16.json`. Package release acceptance and staging remain separately tracked.
+  resolution: The source-host fixes passed all six unchanged seed/writer checks in `../implementation-artifacts/evidence/story-1-17-platform-admission-2026-10-16.json`. Package release acceptance and staging remain separately tracked.
 
 
 - source_spec: `spec-1-17-platform-admission-prerequisite.md`
   summary: Include configured/declarative package-seed HTTP regression in Builds-owned packaged-tool qualification before publishing or accepting the corrected tool.
   evidence: Review BH3/BH4 confirms the six current seed/writer assertions run from Platform and reference the source seed project. They pass, but do not verify the seed copied into a future distributable Builds tool. Current released 4.31.2 lacks this correction; preserve this exact-artifact publication/acceptance prerequisite and existing expectations.
 
-Resolution of the earlier `spec-story-1-17-platform-host-bootstrap.md` package-seed subscription entry: source-host correction is verified by six passing unchanged seed/writer checks in `evidence/story-1-17-platform-admission-2026-10-16.json`. Both originally failing Builds cases now pass. The original failure record is retained; packaged-tool qualification remains the separate deferred item above.
+Resolution of the earlier `spec-story-1-17-platform-host-bootstrap.md` package-seed subscription entry: source-host correction is verified by six passing unchanged seed/writer checks in `../implementation-artifacts/evidence/story-1-17-platform-admission-2026-10-16.json`. Both originally failing Builds cases now pass. The original failure record is retained; packaged-tool qualification remains the separate deferred item above.
 
 
-Follow-up to the `spec-1-17-platform-admission-prerequisite.md` packaged-tool regression entry: Builds-owned HTTP and receiver-metadata checks are now implemented and verified against a local distributable module-tool archive in `evidence/story-1-17-builds-package-qualification-2026-10-16.json`. Source-host tests do not satisfy this gate. The signed published 4.31.2 negative control fails both modes. This resolves local regression implementation/diagnostic preparation only; the existing publication/acceptance prerequisite remains open until full clean-source qualification and a real accepted release exist.
+Follow-up to the `spec-1-17-platform-admission-prerequisite.md` packaged-tool regression entry: Builds-owned HTTP and receiver-metadata checks are now implemented and verified against a local distributable module-tool archive in `../implementation-artifacts/evidence/story-1-17-builds-package-qualification-2026-10-16.json`. Source-host tests do not satisfy this gate. The signed published 4.31.2 negative control fails both modes. This resolves local regression implementation/diagnostic preparation only; the existing publication/acceptance prerequisite remains open until full clean-source qualification and a real accepted release exist.
 
 - source_spec: `spec-1-17-builds-packaged-seed-qualification.md`
   summary: Reconcile the Builds G-4 synthetic P0 corpus with the current authoritative pins before clean-source release qualification.
@@ -3050,7 +3050,7 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   summary: ACL commands, /query and /admin/operational-index-metadata absent from OpenAPI v2 (unverified).
   evidence: confirm with Contract Spine owner whether DomainService-internal routes are in scope.
   status: done 2026-12-04
-  resolution: Confirmed public v2 already declares the two folder ACL operations. Organization ACL commands remain catalog declarations, while the two callback POSTs are absent from the public spine and retain distinct EventStore workload policies in production. Added executable boundary checks and [evidence](evidence/public-v2-eventstore-callback-boundary-2026-12-04.md).
+  resolution: Confirmed public v2 already declares the two folder ACL operations. Organization ACL commands remain catalog declarations, while the two callback POSTs are absent from the public spine and retain distinct EventStore workload policies in production. Added executable boundary checks and [evidence](../implementation-artifacts/evidence/public-v2-eventstore-callback-boundary-2026-12-04.md).
 - source_spec: `spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: `/process` and `/project` workload authorization and receipt check are skipped when `HumanAuthorityReceiptVerifier` is not registered (non-production composition only; `FoldersServerHostComposition` always registers it).
   evidence: FoldersDomainServiceEndpoints.cs:113,153; FoldersDomainServiceRequestHandler.cs:23,35. Making it mandatory breaks 5 handler unit-test constructions and all `AddFoldersServer()` test hosts; add a hosting startup assertion instead.
@@ -3126,25 +3126,25 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 ## Deferred from: code review of spec-11-4-consolidate-server-transport-envelope-and-route-helper-duplication.md (2026-10-23)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-4-consolidate-server-transport-envelope-and-route-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-4-consolidate-server-transport-envelope-and-route-helper-dupli-plan.md`
   summary: Domain ProblemDetails title 410 `lock_expired` and 429 `provider_rate_limited` as "Authorization denied.", and Provider titles 404 `not_found` the same way.
   evidence: Pre-existing. The titles were copied verbatim into `FolderProblemDetailsFactory.DomainTitleFor` (`src/Hexalith.Folders.Server/FolderProblemDetailsFactory.cs:235`) and the Provider title switch. Callers that read `title` instead of `category` see a denial label. Changing a title is a REST wire change. The sibling 409 "Idempotency conflict." row from the Story 12.6 review covers the conflict titles.
   status: done 2026-11-25
   resolution: Domain lock expiry and provider rate limiting and Provider safe absence now return accurate titles and messages. Factory and HTTP tests pin the affected response fields.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-4-consolidate-server-transport-envelope-and-route-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-4-consolidate-server-transport-envelope-and-route-helper-dupli-plan.md`
   summary: The `idempotency_key_not_allowed` rejection on read endpoints echoes the raw correlation and task headers before canonical validation, and the factory writes `extensions.taskId` without validating it.
   evidence: Pre-existing. In `ValidateEvidenceQueryEnvelope` and the inline read handlers (`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:350`, `:421`, ...), the Idempotency-Key check runs before the canonical-ID check and passes `correlationId` / `taskId` unchanged. `FolderProblemDetailsFactory.ForDomain` validates `details.taskId` but not `extensions.taskId`. The values are free of control characters and go back only to the caller that sent them.
   status: done 2026-11-25
   resolution: Read-key rejections only echo safe correlation and task identifiers. Domain and Audit omit invalid task identifiers from both response locations. Generated v1 and v2 route tests verify early rejection and metadata handling.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-4-consolidate-server-transport-envelope-and-route-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-4-consolidate-server-transport-envelope-and-route-helper-dupli-plan.md`
   summary: The shared detector misses fine-grained GitHub PATs (`github_pat_…`) and GitLab `glpat-…` tokens.
   evidence: Pre-existing Provider HTTP filter (`src/Hexalith.Folders.Server/FolderSensitiveDiagnosticDetector.cs:15`). `github_pat_` tokens match `^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$`, so Provider and OpsConsole would accept such a value as a correlation ID and echo it. Story 11.4 required the shared detector to equal the Provider filter, and widening it changes Provider wire behaviour.
   status: done 2026-11-25
   resolution: HTTP diagnostics, provider readiness, and audit use the shared provider credential pattern. Synthetic fine-grained GitHub and GitLab values are removed before response or observation.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-4-consolidate-server-transport-envelope-and-route-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-4-consolidate-server-transport-envelope-and-route-helper-dupli-plan.md`
   summary: Server validation duplication remains beyond the 11.4 extraction list: the correlation-header readers and the inline read-envelope checks.
   evidence: Pre-existing. OpsConsole `TryReadCorrelation` (`OpsConsoleDiagnosticsEndpoints.cs:436`) and Provider `TryReadSupportEvidenceCorrelation` (`ProviderReadinessEndpoints.cs:595`) differ only in name. About ten Domain read handlers, plus the Audit, Provider and OpsConsole envelopes, inline the Idempotency-Key, canonical-ID and freshness checks. The `ClientTenantIds` / `ClientPrincipalIds` copies are tracked by the 10.9 review row. This is a candidate for Story 11.13 cleanup.
   status: done 2026-11-25
@@ -3152,25 +3152,25 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 ## Deferred from: code review of spec-11-5-consolidate-domain-and-provider-helper-duplication.md (2026-10-23, chunk 1 domain)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-5-consolidate-domain-and-provider-helper-duplication-plan.md`
   summary: Server `FolderDomainProcessor.MapLayeredAuthorization` is an identical copy of `FolderAuthorizationResultMapper.Map`, and no story owns it.
   evidence: Pre-existing. `src/Hexalith.Folders.Server/FolderDomainProcessor.cs:754` has the same 11 arms and the same `TenantAccessDenied` default, and the archive path calls it at line 733. Server can already reach the internal mapper through `InternalsVisibleTo`. Story 11.4 excluded the file ("Do not touch `FolderDomainProcessor`"), and 11.5's code map lists only `src/Hexalith.Folders`. The next edit to the Folder map would silently diverge the archive rejection codes. The fix is a one-line rewire plus deleting the copy. Candidate for Story 11.13. The file is hash-bound in the PD10 v2 candidate set, so coordinate with the v2 requalification.
   status: done 2026-11-25
   resolution: The archive callback uses FolderAuthorizationResultMapper for final authorization. Integration tests verify denied and stale final evidence yields the mapped code and no append.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-5-consolidate-domain-and-provider-helper-duplication-plan.md`
   summary: Both command validators keep their own copies of the stream-segment grammar instead of delegating to `StreamNameSegment.IsValid`.
   evidence: Pre-existing. Both `FolderCommandValidator.IsValidIdentifier` (`src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs:254`) and `OrganizationAclCommandValidator.IsValidIdentifier` (`src/Hexalith.Folders/Aggregates/Organization/OrganizationAclCommandValidator.cs:104`) repeat the blank check, the length limit, `\A[a-z0-9._-]+\z` and the opaque fallback. The Organization `MaxIdentifierLength` is a bare `256`, not tied to `StreamNameSegment.MaxLength`. If either limit changes, the validator and the stream name stop agreeing. Story 11.5 deliberately shared only the two stream records.
   status: done 2026-11-25
   resolution: Folder and organization command validators use StreamNameSegment.IsValid and its length limit. Boundary tests cover canonical and opaque forms, invalid segments and maximum length.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-5-consolidate-domain-and-provider-helper-duplication-plan.md`
   summary: Unverified (medium if real). Readiness mapping turns a provider rate limit into `ProviderUnavailable` for branch-ref-policy configuration and repository-backed creation, but into `ProviderRateLimited` for repository binding, commit and workspace preparation.
   evidence: Identical at baseline 591194c7. `BranchRefPolicyConfigurationService.cs:182` and `RepositoryBackedFolderCreationService.cs:189` fold `ProviderFailureCategory.ProviderRateLimited` into the unavailable arm. `RepositoryBindingService.cs:474/490`, `WorkspaceCommitService.cs:206` and `WorkspacePreparationService.cs:248` map it to `FolderResultCode.ProviderRateLimited`. To settle it, check whether the parity oracle or the canonical error catalog expects `provider_rate_limited` (retry-after guidance) on the first two operations.
   status: done 2026-12-01
   resolution: Mapped `ProviderFailureCategory.ProviderRateLimited` to `FolderResultCode.ProviderRateLimited` in `BranchRefPolicyConfigurationService` and `RepositoryBackedFolderCreationService`, aligning all five readiness-gated services and OpenAPI v2 `429` (`provider_rate_limited`) semantics, with full readiness failure matrix tests. Implementation: 22866cecd561cfb8fe6fb98d61ea30986c2346a8; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-5-consolidate-domain-and-provider-helper-duplication-plan.md`
   summary: The PD10 v2 hash manifest has 11 more stale digests after 11.5, and the three extracted helper files are outside its hash-bound coverage.
   evidence: `_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending.yaml` binds 229 artifacts by SHA-256. 15 digests were stale at baseline 591194c7 and 26 are stale at b79223a0. The 11 new mismatches are `src/Hexalith.Folders/Aggregates/Folder/{BranchRefPolicyConfigurationService,FolderAccessMutationService,FolderCreationService,RepositoryBackedFolderCreationService,RepositoryBindingService,WorkspaceCommitService,WorkspaceFileMutationService,WorkspaceLockAcquisitionService,WorkspaceLockReleaseService,WorkspacePreparationService}.cs` and `src/Hexalith.Folders/Aggregates/Organization/ConfigureProviderBindingService.cs`. `Pd10ConformanceSetTests.ManifestBindsEveryListedCandidateArtifactAndOrderedSetDigest` and `GeneratorReproducesTheCommittedManifestByteForByte` (Contracts.Tests) fail on them. The requalification must also add `src/Hexalith.Folders/Aggregates/Folder/FolderAuthorizationResultMapper.cs`, `src/Hexalith.Folders/Authorization/ClientTenantValues.cs` and `src/Hexalith.Folders/Aggregates/StreamNameSegment.cs` to `scripts/pd10-v2-story-owned-paths.txt`. Otherwise the Folder authorization mapping and the stream-segment grammar fall outside the candidate's hash-bound set. Chunk 2 of the 11.5 review (legacy hashing and providers) may add more entries. CI does not reach the gate today, because the contract-spine build fails on CS0234 (EventStore `Content` namespace).
   deferral_reason: The manifest is requalification evidence still awaiting A6b approval. Regenerate it once, at the Story 12.2/1.17 requalification, not from an 11.5 refactor, which would also absorb 15 unrelated stale entries.
@@ -3179,14 +3179,14 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 ## Deferred from: code review of spec-11-5-consolidate-domain-and-provider-helper-duplication.md (2026-10-23, chunk 2 hashing and providers)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-5-consolidate-domain-and-provider-helper-duplication-plan.md`
   summary: `src/Hexalith.Folders/Hashing/LengthPrefixedHash.cs` now holds the encoding behind `FolderCommandValidator`'s PD10-bound idempotency fingerprints and persisted IDs, but it is outside the PD10 v2 hash-bound set.
   evidence: `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs` is listed in `scripts/pd10-v2-story-owned-paths.txt` and bound in `_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending.yaml`. Story 11.5 moved all 131 of its encoding calls (idempotency and decision fingerprints, `repository_binding_*`, `workspace_lock_*`, `lock_proof_*`, `reconcile_*`) to `LengthPrefixedHash`, which is not listed. Chunk 2 adds no new stale digest: the validator's digest was already stale at baseline 591194c7 (manifest `865c2c54…`, baseline `81930495…`), and no other chunk-2 file is an owned path. The requalification must add this path alongside the three chunk-1 helpers (`FolderAuthorizationResultMapper.cs`, `ClientTenantValues.cs`, `StreamNameSegment.cs`).
   deferral_reason: Same root cause and decision as the chunk-1 PD10 entry. Regenerate the manifest once, at the Story 12.2/1.17 requalification.
   status: done 2026-12-04
   resolution: `LengthPrefixedHash.cs` is in the story-owned path list and byte-bound by the active pending source-requalification manifest. Historical approval evidence was not rewritten.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-5-consolidate-domain-and-provider-helper-duplication-plan.md`
   summary: Unverified (medium if real). Both providers now share identical guards, but they apply different guards to the same contract fields, so equal inputs can pass one provider and fail the other.
   evidence: Pre-existing and preserved byte-for-byte by 11.5, as its spec requires. GitHub checks operation `IdempotencyKey` with `ProviderAdapterGuards.IsSafeOpaqueValue` (≤512 chars, broad charset; `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.Operations.cs:975,1026`), while Forgejo uses `IsSafeOperationReference` (≤128 chars, `[A-Za-z0-9-_.:]`; `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.Operations.cs:764,828`). Within Forgejo, the repository admission checks `PriorOperationReference`/`PriorReconciliationReference` with `IsSafeOpaqueValue` (`src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs:914,929`), while its operations partial and both GitHub partials use `IsSafeOperationReference`. No production code builds `ProviderFileMutationRequest`/`ProviderCommitRequest` today (only `src/Hexalith.Folders.Testing`), so this is unreachable until the data plane is wired (Epic 12). To settle it, check whether the key handed to providers is the domain `IdempotencyKey` (`FolderCommandValidator.IsSafeEvidenceIdentifier`, up to 256 chars). If so, keys of 129–256 chars pass GitHub and fail Forgejo with `forgejo_change_set_malformed` (and `forgejo_commit_intent_malformed` on commit). Owner: provider correctness, not a helper-consolidation story.
   status: done 2026-12-01
@@ -3194,13 +3194,13 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 ## Deferred from: code review of spec-11-5-consolidate-domain-and-provider-helper-duplication.md (2026-10-23, chunk 3 tests)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-5-consolidate-domain-and-provider-helper-duplication-plan.md`
   summary: The GitHub canonical domain vectors lack `hxf-github:v1:created-commit`, a domain GitHub uses in production.
   evidence: Pre-existing. `tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubCanonicalEvidenceTests.cs:26-46` pins 19 purposes, while `src/Hexalith.Folders/Providers/GitHub` uses 20 distinct `hxf-github:v1:*` domains; `created-commit` is the only one missing. 11.5 left the suite untouched ("keep GitHub vectors"). The fix is one `InlineData` row whose digest is computed against the baseline encoder. The Forgejo suite copied this list, which is how it lost the domain too (an 11.5 chunk-3 patch item).
   status: done 2026-11-25
   resolution: Added a created-commit golden vector derived from the established ASCII domain and canonical field encoding.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-consolidate-domain-and-provider-helper-duplication.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-5-consolidate-domain-and-provider-helper-duplication-plan.md`
   summary: `Hexalith.Folders.Tests` never runs in CI, so the 11.5 golden vectors, boundary rows and dependency guards protect only local source-reference runs.
   evidence: Pre-existing. `.github/workflows/ci.yml:35-37` lists `tests/Hexalith.Folders.Tests` under `unit-test-projects`, and `tests/tools/run-baseline-ci-gates.ps1:26` runs it in `folders-specialized-gates`. Both jobs fail at `Build` with CS0234 ("'Content' does not exist in the namespace 'Hexalith.EventStore.DomainService'") plus CS0246 in `src/Hexalith.Folders.Server/Content/*.cs`, `FolderDomainProcessor*.cs` and `Foldersd*.cs`. Observed at baseline 591194c7, at 2d0e1b83 (run 39947243029: "Tier 1 Microsoft.Testing.Platform did not report a failure count", no `.trx` uploaded) and at b1a25ea8. A regression in `LengthPrefixedHash`, the canonical writers or the provider guards therefore produces no new CI signal. Distinct from HXF-OPS-001, the submodule-init red.
   deferral_reason: Fixing it needs the EventStore dependency/pin that provides the `Content` namespace, and the 11.5 spec forbids dependency and pin changes. Owner: the CI/EventStore package-pin work. No story in sprint-status or epics names this CS0234 today, so it needs an owner.
@@ -3209,12 +3209,12 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 ## Deferred from: code review of spec-11-5-complete-review-regressions.md (2026-10-23, follow-up chunk-3 patch completion)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-5-complete-review-regressions.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-11-5-complete-review-regressions.md`
   summary: `MutateWorkspaceFile` appends its optional fields without presence markers, so different commands can share an idempotency fingerprint (medium).
   evidence: Pre-existing; identical at baseline 591194c7 (`src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs:527-530`). `ExpectedLockFence` and `ExpectedFileVersion` are both appended as bare invariant integers only when present, so `{fence: 7, version: null}` and `{fence: null, version: 7}` fingerprint identically. An idempotency-key retry that changes which concurrency expectation it carries is treated as a replay instead of a conflict. The new golden vector (`tests/Hexalith.Folders.Tests/Helpers/LegacyFingerprintCompatibilityTests.cs:92`) sets all four optional fields, so it neither shows nor pins this.
   deferral_reason: 11.5 forbids changing fingerprint bytes, and any fix changes persisted fingerprints, so it needs a versioned-fingerprint decision (owner: the story that next versions `FolderCommandValidator` fingerprints, e.g. 11.8 or 11.12). Prerequisite for any fix: first pin golden vectors for the absent-optional, `add` (owner skipped) and `remove` (content hash skipped) branches, which the follow-up's R5/R6 rejection left unpinned.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-11-6-consolidate-cli-mcp-adapter-core-and-secure-bearer-transport.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-11-6-consolidate-cli-mcp-adapter-core-and-secure-bearer-transport.md`
   summary: Investigate metadata-only serialization of dictionary and JToken entries in legacy adapter results.
   evidence: Story 11.6 review reproduced contentBytes/inlineContent dictionary keys surviving both the original reflected-property filters and the shared resolver. This inherited representation gap needs reachable-result analysis and an explicit compatibility decision before broadening filtering; no serializer policy is changed by the extraction.
   status: done 2026-11-25
@@ -3226,7 +3226,7 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   status: done 2026-11-25
   resolution: The compiled Epic 1 context requires zero-diff SDK regeneration, records CLI exits 73 and 77 with their MCP failure kinds, and applies metadata-only exclusions to verification evidence.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-1-17-complete-pd10-v2-migration-and-closure.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-1-17-complete-pd10-v2-migration-and-closure.md`
   summary: Measure production namespace-read latency after per-entry fresh authority checks (medium impact, unverified).
   evidence: Each eligible namespace binding now requires a fresh authority round trip within the existing two-second request deadline. No representative namespace-size and dependency-latency measurement is available; validate with the qualified hosted dependency graph before claiming operational performance readiness. Keep the security fence intact; no measured timeout regression is claimed.
 
@@ -3279,23 +3279,23 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   status: done 2026-11-22
   resolution: Invalid Unicode escapes produce the bounded `yaml-malformed` diagnostic. File-backed regressions cover an out-of-range code point and an isolated surrogate. See spec-five-deferred-governance-prerequisites.md.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-1-17-qualify-platform-hosted-reference-graph.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-1-17-qualify-platform-hosted-reference-graph.md`
   summary: Restore package-only CI evaluation for the concurrent Folders AppHost.Tests Tenants project reference.
   evidence: Review confirmed the new Tenants ProjectReference remains present with Configuration=Release and UseNuGetDeps=true. This change was made by concurrent Story 12.2 work, not Story 1.17, and requires that owner to restore the CI dependency boundary.
   status: done 2026-12-04
   resolution: Release package-mode MSBuild evaluation confirms the direct Tenants `ProjectReference` is absent. The catalog fixture builds the selected Tenants host separately using its own package graph.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-1-17-qualify-platform-hosted-reference-graph.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-1-17-qualify-platform-hosted-reference-graph.md`
   summary: Bind an immutable Platform candidate before release or operational acceptance.
   evidence: The local approval pins Platform HEAD and records a SHA-256 of its working diff, but uncommitted working bytes are mutable after the local probe. The release handoff must identify a stable candidate and requalify if those bytes change.
 
 ## Deferred from: Story 1.17 and 12.2 merged-main qualification (2026-11-02)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-1-17-qualify-platform-hosted-reference-graph.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-1-17-qualify-platform-hosted-reference-graph.md`
   summary: Align the Folders package catalog with the merged Tenants owner before treating the AppHost catalog model as qualified.
   evidence: `_bmad-output/implementation-artifacts/evidence/story-1-17-merged-main-2026-11-02.json` records the final Release AppHost test-project build failing CS0246 because merged Tenants source uses `RouteCatalogInvocationScope`, which is absent from Folders' package-mode EventStore selection. A temporary source-bound diagnostic target built with zero errors and its app-channel tests passed 3/3, but the combined catalog model was 3/4: `SelectedOwnerCatalogBindsFinalAppIdsAndKeepsAllIntentPolicies` could not read the complete compiled declaration inventory. That target adjustment was removed before merge. The Folders Builds catalog selects EventStore.Aspire 3.132.2, while current Tenants Contracts require the coordinated EventStore 4.0.0 and McpCli 2.0.0 cohort. An ad hoc 4.0.0 override was rejected by the authoritative Builds catalog. Resolve this as a coherent, reviewed dependency migration; keep V1Only, unset T0, and null activation authority.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-durable-repository-backed-round-trip/tickets/story-12-2-durable-projections-and-task-completion-pipeline-plan.md`
   summary: Reconcile the remaining Tenants bootstrap regressions against the merged EventStore and Tenants main commits.
   evidence: `_bmad-output/implementation-artifacts/evidence/story-1-17-merged-main-2026-11-02.json` records the focused Tenants authority suite at 25/25 and the broader bootstrap class at 203/205. The delegated credential claim and configured bootstrap tenant assertions fail. The corresponding tests also fail on the isolated current-main Tenants baseline, with timeouts rather than the merged assertion failures, so the broader class cannot be claimed as qualified.
 
@@ -3305,22 +3305,22 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 ## Deferred from: code review of spec-12-3-durable-workspace-file-content-store-and-content-read-source.md (2026-11-04, chunk 1 src)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: A redelivered `MutateFiles` batch whose items all replay is rejected as AppendConflict, unlike single-item replay (unverified medium).
   evidence: `FolderDomainProcessor.ContentBatch.cs:69-74,111-112` at `d6fda13a`. Replayed items return no adapter changes, so `WorkspaceContentBatch.Complete()` throws `ContentConflictException`. This matters only if EventStore re-dispatches an already-appended command id to the processor. Confirm against the Story 12.6 admission and redelivery semantics.
   status: done 2026-12-01
   resolution: Updated `FolderDomainProcessor.ProcessContentBatchAsync` to recognize verified `IsNoOp` idempotent item replays, return a clean empty-event `PayloadDomainResult` when all batch items replay without invoking `contentBatch.Complete()`, enforce 1:1 fresh-item parity on mixed batches, and guard `Enum.IsDefined` on rejection parsing, with regression tests covering all-replay, mixed (both orders), `change`/`remove`, and conflict paths. Implementation: a47038bf5b727420788896b18bd46d2fe0e31cb6; review follow-up: 37585afdfbf856ff0918228515b46eac7dd50591.
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: An erasure grant on an uncreated folder aggregate could append a `WorkspaceContentErasureAuthorized` event with a null organization id, which would break `OperationalStatusFold` (unverified medium).
   evidence: `FolderDomainProcessor.cs:1317-1339` at `d6fda13a` has no `IsCreated` guard and passes `state.OrganizationId!`. At head 0 with no task and no reference, every other guard passes. Check whether layered authorization admits `manage_folder_access` for a nonexistent folder on a gateway-direct submit.
   status: done 2026-11-25
   resolution: The processor returns a safe FolderNotFound rejection when replay yields no created folder or organization. A zero-head regression checks that no grant is emitted, and the created-folder control checks the organization and the resulting folded grant.
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: Authoritative context reads replay the full folder stream three times per query with no snapshot, and each fold rebuilds the `ContentPublications` FrozenDictionary per event (O(n²)), all within the 2 s deadline.
   evidence: `AuthoritativeWorkspaceFileContextSource.cs:41,91/100,138` and `FolderStateApply.cs:421-423` at `d6fda13a`. Large folders will degrade to `Timeout`. Deferred because the remedy needs snapshot-aware reads or head-only rechecks through the platform head/stream-metadata seam, which the Story 12.1 review (2026-10-14) decided to request from EventStore under Model B. The per-event rebuild pattern (`RecordIdempotency`) predates this story.
   status: done 2026-12-01
   resolution: Completed alongside commit `c3b10792` (single stream read + head-only `MatchesHeadAsync` rechecks) by introducing `FolderStateBatchAccumulator` and shared `FolderFileIdentityState.ApplyInto` across `FolderStateApply.ApplyBatch` (including accumulator-backed `FolderStateTransitionView` observation for `WorkspaceContentStateReader` / `WorkspaceContentErasure`), eliminating O(n²) per-event `ContentPublications` and `FileIdentities` `FrozenDictionary` rebuilds and linear max-version scans. Implementation: 4820bd6a3c87624745fd9207687b604e2e8443f0; review follow-up: ebf61e7448285ba2ec508d83ea866207cdc4996f.
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-3-durable-workspace-file-content-store-and-content-read-source.md`
   summary: Adding `FolderState` members (content publications, grants, references, lock fence) changes the operational checkpoint integrity digest, so checkpoints written before a deploy fail as "Malformed operational checkpoint; complete source rebuild required".
   evidence: `OperationalStatusIntegrity.cs:10-24` hashes the full serialized `FolderState`, and `OperationalStatusProjectionWriter.cs:123-124` throws. The design predates this story; any `FolderState` addition does this. Deferred to checkpoint schema versioning in Story 12.2 durable projections. No production checkpoints exist yet.
   status: done 2026-12-04
@@ -3329,36 +3329,36 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 ## Deferred from: code review of spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md (2026-11-10)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-12-declare-folders-operations-in-decorated-mcpcli-contracts-plan.md`
   summary: No automated path runs the McpCli catalog builder, `SchemaDeriver` or `DescriptionLinter` over Folders.Contracts, so an operation that McpCli drops at runtime (for example through `invalid_example` or `invalid_schema`) leaves every Folders gate green.
   evidence: Folders tests only reproduce the catalog rules by reflection, and `grep CatalogBuilder|SchemaDeriver` over Folders `tests/`/`src/` finds no caller. The "41 operations, zero diagnostics" claim rests on the one-off `/tmp/folders-5-12-review-real-core-probe.log`. Deferred because McpCli Core is not a consumable package, and the 5.12 Design Notes assign runtime catalog gates to McpCli enrollment (Story 6.1). Enrollment should also cover the 8 expected `payload_paging_member` lint findings.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-12-declare-folders-operations-in-decorated-mcpcli-contracts-plan.md`
   summary: Spine `x-hexalith-sensitive-metadata-tier: tenant_sensitive` request annotations (for example `defaultRef`, branch-pattern items, `displayName`, `commitMessageClassification`) cannot be carried by the decorated declarations (unverified medium).
   evidence: `Hexalith.McpCli.Abstractions` (`HexalithCommand`, `HexalithQuery`, `HexalithIdentifier`, `HexalithModule`) has no sensitivity or redaction marker, and the drift gate never compares `x-hexalith-*` annotations. To settle it, check whether McpCli heads echo or log request payload members in CLI output, MCP results or telemetry. If they do, request a generic McpCli redaction capability. Folders cannot fix this locally.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-12-declare-folders-operations-in-decorated-mcpcli-contracts-plan.md`
   summary: Runtime acceptance of all 41 Folders operations remains a McpCli enrollment check, including invalid-example rejection and exact approved lint findings.
   evidence: Fresh verification-gap review found no Core caller in Folders src/tests or Folders Contracts enrollment tests in McpCli. A declaration Example of {} leaves local reflected-shape tests unchanged but CatalogBuilder rejects the missing required fields and drops that operation. This supplements the existing runtime-catalog deferral; its owner and scope remain McpCli enrollment (Story 6.1), not local admission or a Core package dependency.
 
 ## Deferred from: code review of spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md (2026-11-11)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-12-declare-folders-operations-in-decorated-mcpcli-contracts-plan.md`
   summary: The new Story 5.13/5.14 handoff obligations recorded by 5.12 are not in those stories' acceptance criteria.
-  evidence: `_bmad-output/planning-artifacts/epics.md:2258` (Story 5.13) does not name the translation of all 13 Command payloads (`docs/contract/mcpcli-folders-operation-declarations.md` command-payload-translation table), wire-type `effect` derivation (E2), discriminator supply or `auditMetadataKeys` uniqueness. `epics.md:2285` (Story 5.14) does not name the Q13/Q35 reserved-actor derivation or the ReadFileRange `endOffset` window. Neither story cites the decision record. Deferred because the fix edits other planning specs; carry these items into the 5.13/5.14 specs when they are created (both are backlog).
+  evidence: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:2258` (Story 5.13) does not name the translation of all 13 Command payloads (`docs/contract/mcpcli-folders-operation-declarations.md` command-payload-translation table), wire-type `effect` derivation (E2), discriminator supply or `auditMetadataKeys` uniqueness. `epics.md:2285` (Story 5.14) does not name the Q13/Q35 reserved-actor derivation or the ReadFileRange `endOffset` window. Neither story cites the decision record. Deferred because the fix edits other planning specs; carry these items into the 5.13/5.14 specs when they are created (both are backlog).
   status: done 2026-12-02
-  resolution: Updated Stories 5.13 and 5.14 in `_bmad-output/planning-artifacts/epics.md` to cite `docs/contract/mcpcli-folders-operation-declarations.md` and record Given/When/Then acceptance criteria for all 13 command payload translations, schema discriminators, `auditMetadataKeys` uniqueness, `C08`/`C13` wire-type `effect` derivation, `C10` decoded inline byte limit (`<= 262144`), explicit JSON `null` rejection on non-`byteLength` optional properties, `Q13`/`Q35` reserved-actor derivation, and `Q32` `ReadFileRange` `endOffset` window validation without touching NFR1–NFR73. Implementation: 68cb1aca4acfe0e360eade7a88f46c9be3b28bbe; review follow-up: b8c7ada9181f46a406b95f2ad76092130a667dae.
+  resolution: Updated Stories 5.13 and 5.14 in `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` to cite `docs/contract/mcpcli-folders-operation-declarations.md` and record Given/When/Then acceptance criteria for all 13 command payload translations, schema discriminators, `auditMetadataKeys` uniqueness, `C08`/`C13` wire-type `effect` derivation, `C10` decoded inline byte limit (`<= 262144`), explicit JSON `null` rejection on non-`byteLength` optional properties, `Q13`/`Q35` reserved-actor derivation, and `Q32` `ReadFileRange` `endOffset` window validation without touching NFR1–NFR73. Implementation: 68cb1aca4acfe0e360eade7a88f46c9be3b28bbe; review follow-up: b8c7ada9181f46a406b95f2ad76092130a667dae.
 
 ## Deferred from: code review of spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md (2026-11-11, follow-up build review of b80c5c00)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-12-declare-folders-operations-in-decorated-mcpcli-contracts-plan.md`
   summary: Four handoff obligations added by the 5.12 follow-up build are not in any downstream story's acceptance criteria; this supplements the 2026-11-11 entry above.
   evidence: `docs/contract/mcpcli-folders-operation-declarations.md` now assigns (1) `task-extension-profile` to McpCli 5.8/6.1 vectors and Folders 5.10/5.11 parity setup (caller profile allowlists `taskId` for all 13 Commands; the setter replaces the whole list); (2) payload `TaskId`/`extensions["taskId"]` equality and task-value grammar validation on C03, C09, C10, C11 and C12 to Story 5.13; (3) `tenant-wide-query-aggregate` (Q16 envelope `aggregateId` selection and validation) to Story 5.14; (4) `task-extension-trailing-double-hyphen` to Story 5.13 and the EventStore/Gateway maintainers, with no EventStore story or issue yet. Deferred because carrying them in edits other planning specs; add them when the 5.10/5.11/5.13/5.14 specs are created, and open an EventStore issue for the `--\s*$` extension filter.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-12-declare-folders-operations-in-decorated-mcpcli-contracts-plan.md`
   summary: Five decorated queries describe `limit` only as "The limit." while their `Range(1, 1000)` never reaches the McpCli-exported schema, so agents cannot see the maximum.
   evidence: `src/Hexalith.Folders.Contracts/Queries/GetProviderSupportEvidence.cs:18`, `ListAuditTrail.cs:22`, `ListFolderAclEntries.cs:22`, `ListFolderFiles.cs:27` and `ListOperationTimeline.cs:22` (Q16, Q28, Q29, Q30, Q31). McpCli `SchemaDeriver` ignores DataAnnotations; the same rationale drove the `SearchFolderIndexedFiles.Limit` fix in `b80c5c00`. Pre-existing since `b6338623`; a low, description-only correction for the next Contracts touch.
   status: done 2026-11-25
   resolution: The five Limit descriptions state the inclusive 1–1000 range. The catalog conformance test pairs each exported description with its existing Range attribute.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-12-declare-folders-operations-in-decorated-mcpcli-contracts-plan.md`
   summary: The "Run contract spine gates" step in `.github/workflows/contract-spine.yml:43` has no `timeout-minutes`, and the job has no job-level timeout, so a hung gate script runs to the 360-minute default.
   evidence: The step dates from `1efdb19c` (2026-05-17) and predates Story 5.12; every later gate step sets `timeout-minutes: 15`. The workflow is PD10 SHA-bound, so add the one-line timeout with the 12.2/1.17 reseal.
   status: done 2026-12-01
@@ -3434,7 +3434,7 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   status: done 2026-11-27
   resolution: The v2 seam uses the existing mutation comparison collector. Eight integration cases verify repeated identities across folder- and tenant-scoped operations.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Compare production tenant-access projection sizes and event growth with the deployed Dapr and state-store limits.
   evidence: The disposable capacity probe confirmed that a 15,000-message synthetic row exceeds the default 4 MiB transport ceiling and preserves the previous state. Deployment-specific limits and aggregate tenant event volumes are needed to estimate operational headroom.
 
@@ -3444,23 +3444,23 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
   status: done 2026-11-27
   resolution: A competing writer completes the pending rejection between the first writer’s checkpoint and lifecycle reads. The test verifies an indeterminate result, successful same-dispatch redelivery, an empty journal and one durable checkpoint advance.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-durable-repository-backed-round-trip/tickets/story-12-2-durable-projections-and-task-completion-pipeline-plan.md`
   summary: Translate Polly `TimeoutRejectedException` from the bounded gateway client into the documented 503 `gateway-timeout` `EventStoreGatewayException`.
   evidence: `EventStoreGatewayClient.SendTranslatingAsync` catches only `HttpRequestException` and `TaskCanceledException`. A command still running when the 30 s total budget ends raises a raw Polly exception, as the inherited pipeline already did. Live candidate-1 hit this twice on a single attempt of about 28 s.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-durable-repository-backed-round-trip/tickets/story-12-2-durable-projections-and-task-completion-pipeline-plan.md`
   summary: Decide how the gateway client's 30 s single-attempt budget relates to the gateway's own command budget.
   evidence: A gateway command slower than 30 s is abandoned while it keeps running, and a caller retry with the same key can then meet the duplicate Pending 202. Domain queries size their pipeline from `InvocationTimeoutSeconds`; gateway commands have no equivalent. Unverified medium; settle it by measuring the server-side command bound and choosing the client budget against it.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-durable-repository-backed-round-trip/tickets/story-12-2-durable-projections-and-task-completion-pipeline-plan.md`
   summary: Stop transport retries of gateway command POSTs after an ambiguous post-send connection failure.
   evidence: The standard retry handles `HttpRequestException` whether or not the body reached the gateway. A connection reset during execution resubmits the same idempotency key, which can meet Pending (202). This is pre-existing and unchanged by the bounded policy; settle it with a retry predicate limited to pre-send connection errors, while still retrying early 503s.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-durable-repository-backed-round-trip/tickets/story-12-2-durable-projections-and-task-completion-pipeline-plan.md`
   summary: Cap or ignore a `Retry-After` that consumes the whole gateway client budget.
   evidence: The gateway's sidecar-unavailable 503 sends `Retry-After: 30`, equal to the 30 s total budget, so the retry never runs and the caller gets a total timeout instead of the 503. The inherited pipeline behaved the same.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-durable-repository-backed-round-trip/tickets/story-12-2-durable-projections-and-task-completion-pipeline-plan.md`
   summary: Apply the single-attempt gateway command policy to hosts that register `AddEventStoreGatewayClient` without `AddEventStoreDomainService`.
   evidence: Only domain-service hosts receive the bounded gateway policy. The EventStore samples keep the inherited 10 s attempt and retries. They send no idempotency key today, so the Pending 202 cannot arise there, but resubmission remains possible.
 
@@ -3515,23 +3515,23 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 
 ## Deferred from Story 5.14 Gateway query review corrections
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-14-serve-folders-reads-through-gateway-query-handlers-plan.md`
   summary: Bound initial Gateway context-search hydration to the same budget as continuation probing.
   evidence: The original `ContextSearchQueryHandler.HandleCoreAsync` uses the request token for first-page hydration. A slow first-page bridge can outlast the context-search budget before the continuation deadline is evaluated.
   status: done 2026-11-30
   resolution: Initial search, hydration, and continuation share one bounded Gateway search. The review follow-up 713de55f48425d76d4c9d1874b093210429d21aa adds monotonic budget checks and a stalled-source regression. Implementation: 4a5e3add580eff6a0623c3d097dae980f27ee89f. Ledger reference: L3483 at 7db7dbc5a0f48a8e209bab76683971cd4329a14b.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-14-serve-folders-reads-through-gateway-query-handlers-plan.md`
   summary: Measure Q34 byte limits against its final serialized callback payload.
   evidence: The original `EstimateResponseBytes` measures the core shape before Gateway JSON omission and redaction. Near the one-megabyte boundary the reported size and rejection threshold can differ from the emitted wire shape.
   status: done 2026-11-30
   resolution: Q34 reports its final redacted UTF-8 byte count and rejects payloads above 1,048,576 bytes. The signed boundary and the review follow-up 713de55f48425d76d4c9d1874b093210429d21aa verify final-size and redaction ordering. Implementation: 7b7066c14d80afe62a667ed36641e4603ab47118. Ledger reference: L3486 at 7db7dbc5a0f48a8e209bab76683971cd4329a14b.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-14-serve-folders-reads-through-gateway-query-handlers-plan.md`
   summary: Define how Q02 represents retained legacy Git refs under the v2 branch-policy contract.
   evidence: The existing branch policy projection retains raw Git refs and the Gateway mapper emits them. The v2 schema describes the affected values with `branch_ref_` identifier patterns.
   status: done 2026-12-03
   resolution: Q02 preserves canonical branch-ref values and omits empty or absent protected patterns. It returns safe unavailable if a retained branch ref is outside the v2 vocabulary or would be removed by Gateway redaction. V1 and retained state are unchanged.
   verification_note: Ten focused signed Server cases and 21 PD10 manifest conformance cases passed in the qualified Debug/source builds. The three raw-ref regression cases failed as expected before the fix.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
+- source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-14-serve-folders-reads-through-gateway-query-handlers-plan.md`
   summary: Sanitize transport failure logs in the production Memories search source.
   evidence: The pre-existing `MemoriesFolderSearchSource` submits the full remote exception object to its warning logger before the query handler receives a closed unavailable result.
   status: done 2026-11-30
@@ -3571,7 +3571,7 @@ archived: 2026-11-30
 
 status: done 2026-11-30
 origin: numbered from the Gateway query review ledger, 2026-11-30
-source_spec: `_bmad-output/implementation-artifacts/spec-5-14-gateway-query-review-corrections.md`
+source_spec: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-14-serve-folders-reads-through-gateway-query-handlers-plan.md`
 archived: 2026-11-30
 
 ### DW-360: Map the separate indexing-status query to the typed bridge status
@@ -3694,7 +3694,7 @@ archived: 2026-12-01
   summary: Evaluate preserving distinct `DuplicateConflict` (`DuplicateEntry`) and `UnsupportedProviderKind` (`UnsupportedProviderCapability`) mappings in `FolderDomainProcessor.MapOrganizationResultCode`.
   evidence: Pre-existing mappings in `src/Hexalith.Folders.Server/FolderDomainProcessor.cs:744-752` outside L3551's seven-code scope; verify REST/SDK and OpenAPI error expectations before changing `409 idempotency_conflict` / `400 validation_error` wire behavior for those two codes.
   status: done 2026-12-04
-  resolution: Retained C05's declared 409 idempotency_conflict and 400 validation_error mappings. The two alternatives fail the operation’s SDK tuple contract, and the 422 alternative adds an undeclared status. REST regressions distinguish both classified results from the generic EventStore rejection's safe fallback. See [evaluation](evidence/c05-provider-binding-result-mapping-evaluation-2026-12-04.md).
+  resolution: Retained C05's declared 409 idempotency_conflict and 400 validation_error mappings. The two alternatives fail the operation’s SDK tuple contract, and the 422 alternative adds an undeclared status. REST regressions distinguish both classified results from the generic EventStore rejection's safe fallback. See [evaluation](../implementation-artifacts/evidence/c05-provider-binding-result-mapping-evaluation-2026-12-04.md).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Re-resolve missing legacy tombstone sequences against the fresh index state on optimistic-concurrency retries in `EventStoreSemanticIndexingBridgeStore.UpdateFolderIndexTombstonesAsync`.
@@ -3715,7 +3715,7 @@ archived: 2026-12-01
   summary: Evaluate the placement of confidential audience refusal in the opt-in v2 compatibility pipeline.
   evidence: The v2 seam can validate envelope data or audit an ACL allow before dispatch reaches the guarded v1 handler. Keep this rehearsal separate from the live supported v1 intake proof.
   status: done 2026-12-04
-  resolution: Evaluated isolated v2 archive/add/change/remove with known- and unknown-length requests. An ACL-authorized non-UI request records an allow before the historical guard's 403 becomes v2 safe 404, while an invalid discriminator gets 400 without dispatch. The [evaluation](evidence/v2-confidential-refusal-order-2026-12-04.md) recommends one authenticated audience denial before buffering, ACL or envelope work in a separately qualified v2 revision.
+  resolution: Evaluated isolated v2 archive/add/change/remove with known- and unknown-length requests. An ACL-authorized non-UI request records an allow before the historical guard's 403 becomes v2 safe 404, while an invalid discriminator gets 400 without dispatch. The [evaluation](../implementation-artifacts/evidence/v2-confidential-refusal-order-2026-12-04.md) recommends one authenticated audience denial before buffering, ACL or envelope work in a separately qualified v2 revision.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-mcpcli-6-1-folders-discovery-boundary.md`
   summary: Qualify a named standalone legacy Folders client with the approved issuer if its binary-level behavior is required for rollout.
@@ -3751,21 +3751,21 @@ archived: 2026-12-01
 
 ## Deferred from: code review of spec-13-1-provider-egress-review-corrections.md (2026-12-03)
 
-- Reconcile the pre-final verification count in `_bmad-output/implementation-artifacts/spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md:120` (`3,180 Core` from `f71d6878`) with the final post-review verification receipt in `spec-13-1-provider-egress-review-corrections.md:72` (`3,193 Core` on `f92a8744`) when the remaining Story 13.1 review chunks close.
+- Reconcile the pre-final verification count in `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md:120` (`3,180 Core` from `f71d6878`) with the final post-review verification receipt in `spec-13-1-provider-egress-review-corrections.md:72` (`3,193 Core` on `f92a8744`) when the remaining Story 13.1 review chunks close.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
   summary: Define replacement semantics for indexed provider port overrides across layered configuration sources.
   evidence: The binder merges indexed children across sources. A shorter higher-priority `AllowedPorts` list can retain additional entries supplied by a lower-priority source. This predates the private-approval shape fix.
   status: done 2026-12-04
   resolution: The highest-priority source declaring AllowedPorts owns the whole list, including in chained roots. Lower port values do not bind, absent settings retain 443, and malformed, null, empty or unverifiable winning lists fail closed. Private approvals and named children retain their behavior.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
   summary: Evaluate rejecting nonindexed child keys in provider destination collections.
   evidence: The configuration binder accepts named children as array entries. The existing validators still enforce valid ports and fully specified private approvals. Tightening accepted key shapes needs a compatibility decision for deployed configuration sources.
   status: done 2026-12-04
   resolution: Named JSON children and indexed arrays bind the same admitted ports and approval values. Both forms reject malformed ports and approval addresses without disclosing keys or values. The runbook recommends indexed authoring and records the compatibility break a stricter startup rule would introduce. No runtime shape or value validation changed.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
+- source_spec: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-13-1-provider-egress-follow-up.md`
   summary: Evaluate whether explicitly registered HTTP client post-configurers should be able to override Forgejo client properties.
   evidence: A host can add `IPostConfigureOptions<HttpClientFactoryOptions>` after Folders registration and change properties such as timeout. The Forgejo filter still owns the transport and the adapter clears default request headers. Removing the remaining client property override channel is broader than handler and header isolation.
   status: done 2026-12-04

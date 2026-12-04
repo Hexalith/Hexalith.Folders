@@ -1,7 +1,7 @@
 # Authority Conformance + Closure Verification — Update Run, 2026-09-16
 
 **Lens:** Authority conformance / closure verification
-**Target:** `_bmad-output/planning-artifacts/architecture.md` (working tree, `updated: '2026-09-16'`, 1902 lines; +91/−46 against `de281e7`)
+**Target:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (working tree, `updated: '2026-09-16'`, 1902 lines; +91/−46 against `de281e7`)
 **Verifying closure against:** `validation-report-2026-09-16.md` (gate **FAIL**, 96 findings: 12 critical / 37 high / 34 medium / 13 low)
 **Also in the change set:** `docs/exit-criteria/c6-transition-matrix-mapping.md` (co-normative artifact, modified), `.memlog.md`
 **Method:** every claim re-derived from the repository at the working tree. Two test suites executed. No file was modified by this run.
@@ -404,7 +404,7 @@ With those two applied, the Tier-1 item is fully closed and the authority-confor
 ## Run record
 
 - Target read in full; diff against `de281e7` read in full (137 changed lines).
-- Authority artifacts re-derived: `docs/contract/authorization-matrix.md`, `tests/fixtures/parity-contract.schema.json`, `tests/fixtures/parity-contract.yaml` (46 outcome mappings extracted programmatically), `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs`, `src/Hexalith.Folders.Contracts/openapi/`, `references/Hexalith.Builds/Props/Directory.Packages.props`, `docs/exit-criteria/c6-transition-matrix-mapping.md`, `.github/workflows/policy-conformance.yml`, `_bmad-output/planning-artifacts/epics.md`.
+- Authority artifacts re-derived: `docs/contract/authorization-matrix.md`, `tests/fixtures/parity-contract.schema.json`, `tests/fixtures/parity-contract.yaml` (46 outcome mappings extracted programmatically), `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs`, `src/Hexalith.Folders.Contracts/openapi/`, `references/Hexalith.Builds/Props/Directory.Packages.props`, `docs/exit-criteria/c6-transition-matrix-mapping.md`, `.github/workflows/policy-conformance.yml`, `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`.
 - Code anchors re-derived: `FoldersServerServiceCollectionExtensions.cs`, `FolderWorkspaceDirtyResolution.cs`, `OctokitGitHubApiClient.cs`, `src/Hexalith.Folders.EventStore/`, absence of `src/Hexalith.Folders/Caching/`, `RateLimiting/`, `tests/tools/oasdiff/`, and `stagedBy*` in `src/`.
 - Tests executed: `Hexalith.Folders.Contracts.Tests` (**314/314 green**), `Hexalith.Folders.Testing.Tests` (68, 3 red — pre-existing `ScaffoldContractTests`).
-- **No file under `src/`, `tests/`, `docs/`, or `_bmad-output/planning-artifacts/architecture.md` was modified by this run.**
+- **No file under `src/`, `tests/`, `docs/`, or `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` was modified by this run.**

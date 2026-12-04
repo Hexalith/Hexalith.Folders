@@ -1,9 +1,9 @@
 # Reconciliation — Sprint Change Proposal and Production-Readiness Audit (2026-07-14)
 
-**Source:** `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-14.md`  
+**Source:** `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-14/sprint-change-proposal-2026-07-14.md`  
 **Source date:** 2026-07-14  
 **Audit snapshot:** HEAD `4ed58e1`, with 60 pre-existing uncommitted files reported by the source  
-**Compared with:** `_bmad-output/planning-artifacts/prd.md` (final, updated 2026-07-14) and `_bmad-output/planning-artifacts/.memlog.md` (updated 2026-07-14)  
+**Compared with:** `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (final, updated 2026-07-14) and `_bmad-output/initiative-folders/.memlog.md` (updated 2026-07-14)  
 **Addendum:** None exists in the bound PRD workspace.  
 **Reconciliation disposition:** **Apply targeted PRD readiness/evidence edits and add release-blocking open items; preserve the existing product MVP and stable FR numbering.** Do not copy the audit's implementation inventory into the PRD.
 

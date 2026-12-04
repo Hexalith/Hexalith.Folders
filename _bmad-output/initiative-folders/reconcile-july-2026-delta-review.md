@@ -90,7 +90,7 @@ Add to `inputDocuments`:
   - "_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction.md"
 ```
 
-If any July 14 audit recommendations below are approved, also add `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-14.md`.
+If any July 14 audit recommendations below are approved, also add `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-14/sprint-change-proposal-2026-07-14.md`.
 
 Add an edit-history entry dated 2026-07-15 stating that the latest authority/readiness proposal amended the July 14 structural correction, updated UJ2/FR56/OQ8, preserved metadata-only FR58, and separated PRD finality from implementation readiness.
 

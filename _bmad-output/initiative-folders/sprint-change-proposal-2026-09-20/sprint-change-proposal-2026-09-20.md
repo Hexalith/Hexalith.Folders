@@ -87,9 +87,9 @@ scope does not change.
 
 **Artifacts:**
 
-- `_bmad-output/implementation-artifacts/spec-3-14-complete-asynchronous-repository-creation-and-binding.md`
-- `_bmad-output/implementation-artifacts/spec-3-14-complete-asynchronous-repository-creation-and-binding-2.md`
-- `_bmad-output/planning-artifacts/story-3-14-lifecycle-reconciliation-2026-09-20.yaml`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-3-14-complete-asynchronous-repository-creation-and-binding.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-3-14-complete-asynchronous-repository-creation-and-binding-2.md`
+- `_bmad-output/initiative-folders/story-3-14-lifecycle-reconciliation-2026-09-20.yaml`
 
 **OLD:**
 
@@ -114,7 +114,7 @@ human-owned intent snapshots.
 
 ### 4.2 A6b/OQ3 replacement package — explicitly approved
 
-**Artifact:** `_bmad-output/planning-artifacts/planning-authority-relock-approval-register.yaml`
+**Artifact:** `_bmad-output/initiative-folders/planning-authority-relock-approval-register.yaml`
 
 **OLD:**
 
@@ -157,7 +157,7 @@ effect and authorizes no tracker regeneration, hold removal, ordinary story exec
 
 ### 4.3 RELOCK-SECTION9 result — passing pre-A8
 
-**Artifact:** `_bmad-output/planning-artifacts/relock-section9-result-2026-09-17.yaml`
+**Artifact:** `_bmad-output/initiative-folders/relock-section9-result-2026-09-17.yaml`
 
 **OLD:** required artifact absent.
 
@@ -179,13 +179,13 @@ build, focused-test validation, and explicit A6b approval all pass. A8 remains a
 
 **Artifacts:**
 
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-15.md` Section 9 (historical authority,
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-09-15/sprint-change-proposal-2026-09-15.md` Section 9 (historical authority,
   unchanged);
-- `_bmad-output/planning-artifacts/authority-relock/2026-09-17/A8-FREEZE.md` (pending target, unchanged);
-- `_bmad-output/planning-artifacts/authority-relock/2026-09-17/A8-PROTOCOL-APPROVAL-2026-09-20.yaml`
+- `_bmad-output/initiative-folders/authority-relock/2026-09-17/A8-FREEZE.md` (pending target, unchanged);
+- `_bmad-output/initiative-folders/authority-relock/2026-09-17/A8-PROTOCOL-APPROVAL-2026-09-20.yaml`
   (approved ordering record, SHA-256
   `fe803cfa6a8b4c005a229e5ed4096ffa60148964ecab0598c62e3c14b8ff3750`);
-- `_bmad-output/planning-artifacts/authority-relock/2026-09-17/A8-FREEZE-PREPARATION-2026-09-20.yaml`
+- `_bmad-output/initiative-folders/authority-relock/2026-09-17/A8-FREEZE-PREPARATION-2026-09-20.yaml`
   (ready but unapproved preparation package, SHA-256
   `05c7d590783e0507399c74fc96aa760fa994b0aa10acd9e24d2ad3addd70d973`).
 
@@ -211,7 +211,7 @@ resolves ordering only; it does not supply Product, Architecture, or Delivery si
 
 ### 4.5 Exact post-A8 tracker changes — proposed, not executed
 
-**Artifact:** `_bmad-output/implementation-artifacts/sprint-status.yaml`
+**Artifact:** `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 **Current SHA-256:** `98e779e58c2e5ebea18cd669c4913ffb410b1977a832f4b34cf4948523b7dc7e`.
 
@@ -229,7 +229,7 @@ prohibited regeneration.
 
 ### 4.6 Manifest and approval overlays — proposed after explicit approvals
 
-**Artifact:** `_bmad-output/planning-artifacts/planning-story-manifest.yaml`
+**Artifact:** `_bmad-output/initiative-folders/planning-story-manifest.yaml`
 
 **OLD:** immutable generation snapshot embeds the September 17 register digest and A2b/A3/A6b/A8 pending.
 
@@ -341,7 +341,7 @@ Jerome explicitly approved A6b for Product, Architecture, and Security against t
 
 - `docs/contract/authorization-matrix.md` — SHA-256
   `d5daa48323c3a117cb3e700b3ef3876ef29566bd6c4fa81a3edeec4d94c4d420`
-- `_bmad-output/planning-artifacts/generated-v2-conformance-set-2026-09-17.yaml` — SHA-256
+- `_bmad-output/initiative-folders/generated-v2-conformance-set-2026-09-17.yaml` — SHA-256
   `ef01adde04ad15a6218cf8d5d8163af7fcebcb86e5bd4d3972eb7107600772e5`
 
 The conformance set declares candidate-set SHA-256

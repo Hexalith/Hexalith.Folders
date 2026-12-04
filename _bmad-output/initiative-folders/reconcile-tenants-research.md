@@ -1,8 +1,8 @@
 # Input Reconciliation — Hexalith.Tenants Integration Research
 
-Input: `_bmad-output/planning-artifacts/research/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md`
+Input: `_bmad-output/initiative-folders/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md`
 
-Compared with: `_bmad-output/planning-artifacts/prd.md` (updated 2026-07-14)
+Compared with: `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (updated 2026-07-14)
 
 Addendum: no `addendum.md` was present in the planning-artifacts workspace at reconciliation time.
 

@@ -61,12 +61,12 @@ remains Contracts, Release Readiness, and Security respectively.
 
 ### Artifact conflicts
 
-- `_bmad-output/planning-artifacts/prd.md`: authoritative and already correct at 73 bullets; no requirement
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md`: authoritative and already correct at 73 bullets; no requirement
   text change.
-- `_bmad-output/planning-artifacts/epics.md`: already identical to the PRD NFR inventory; no requirement text
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`: already identical to the PRD NFR inventory; no requirement text
   change.
-- `_bmad-output/planning-artifacts/architecture.md`: no architectural decision change.
-- `_bmad-output/planning-artifacts/ux-design-specification.md`: no UX change.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`: no architectural decision change.
+- `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md`: no UX change.
 - `docs/exit-criteria/nfr-traceability.md`: migrate all row numbers, hashes, category ranges, ownership, and
   source-authority prose to the current 73-row inventory.
 - `NfrTraceabilityConformanceTests.cs`: retain exact-cardinality, exact-text, stable-hash, evidence,

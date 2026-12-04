@@ -570,7 +570,7 @@ It is correctly labeled as no-new-FR release evidence work. Do not report it as 
 2. Keep Story 6.5 as a gating predecessor for Epic 6 diagnostic-page work.
 3. Treat Workstream 7 as release-readiness and hardening work, not product feature velocity.
 4. Optionally rewrite the most mechanism-heavy story titles into outcome language before assigning stories.
-5. Ensure `_bmad-output/implementation-artifacts/sprint-status.yaml` is synchronized with the revised `epics.md` before story execution begins.
+5. Ensure `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` is synchronized with the revised `epics.md` before story execution begins.
 
 ### Final Note
 

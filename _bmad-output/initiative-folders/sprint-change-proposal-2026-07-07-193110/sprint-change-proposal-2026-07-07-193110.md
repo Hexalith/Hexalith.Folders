@@ -115,7 +115,7 @@ An **allowlist source-scan guard** (robust; mirrors `ScaffoldContractTests`) rat
 
 ### Change 4.1 — `epics.md`, Story 11.7 (applied on approval)
 
-**File:** `_bmad-output/planning-artifacts/epics.md` (Story 11.7 Acceptance Criteria)
+**File:** `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` (Story 11.7 Acceptance Criteria)
 
 **OLD:**
 ```
@@ -145,7 +145,7 @@ An **allowlist source-scan guard** (robust; mirrors `ScaffoldContractTests`) rat
 
 ### Change 4.2 — `sprint-status.yaml`, Epic 8 action item (applied on approval)
 
-**File:** `_bmad-output/implementation-artifacts/sprint-status.yaml`
+**File:** `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 **OLD:**
 ```

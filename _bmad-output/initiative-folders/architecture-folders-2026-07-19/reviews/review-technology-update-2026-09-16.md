@@ -1,6 +1,6 @@
 # Reviewer Gate — Technology / Currency & Reality-Check Lens (Update Re-Review)
 
-- **Artifact under review:** `_bmad-output/planning-artifacts/architecture.md` (1902 lines, amended 2026-09-16; `updated: '2026-09-16'`, `validationRemediation: 'validation-report-2026-09-16 …'`)
+- **Artifact under review:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1902 lines, amended 2026-09-16; `updated: '2026-09-16'`, `validationRemediation: 'validation-report-2026-09-16 …'`)
 - **Prior review:** `reviews/review-technology-2026-09-16.md` — verdict **FAIL**, 6 HIGH / 6 MEDIUM / 3 LOW (TECH-1 … TECH-15)
 - **Repo state:** branch `main`, HEAD `de281e7`; architecture.md is uncommitted (`git diff` = +91 / −46)
 - **Date:** 2026-09-16
@@ -108,7 +108,7 @@ The correction is accurate, honestly labelled, and keeps the provenance ("named 
 
 **Two residuals:**
 
-- **Downstream lockstep was not done and was not noted.** The prior review explicitly asked for it. Still asserting oasdiff: `docs/adrs/0003-provider-abstraction-and-capability-model.md:23` (a **published ADR**, i.e. a decision record), `docs/runbooks/provider-drift.md:3`, `docs/runbooks/index.md:13`, plus a fourth site the prior review missed — `_bmad-output/planning-artifacts/epics.md:327` (`AR-PROVIDER-04`). → **TECH-U6 (MEDIUM)**.
+- **Downstream lockstep was not done and was not noted.** The prior review explicitly asked for it. Still asserting oasdiff: `docs/adrs/0003-provider-abstraction-and-capability-model.md:23` (a **published ADR**, i.e. a decision record), `docs/runbooks/provider-drift.md:3`, `docs/runbooks/index.md:13`, plus a fourth site the prior review missed — `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:327` (`AR-PROVIDER-04`). → **TECH-U6 (MEDIUM)**.
 - **The classifier's *input* is still overstated.** `:691` says the job "*runs against each pinned upstream tag plus a weekly `HEAD` poll*" and `:331` says the suite runs in "*hermetic-PR-gate mode AND live-nightly-drift mode*". The as-built lane runs `-ProviderProfile 'pinned-snapshots'` (`ValidateSet` at `run-nightly-drift-gates.ps1:7-8` offers only `pinned-snapshots` / `latest-supported` — no live poll), and the script deliberately records `Add-Result -Category 'credentialed-live-provider-evidence' -Status 'not_run' -Severity 'informational'` (`:682`) with the comment "*Credentialed live provider evidence is reported as explicitly not run, never as a hardcoded placeholder status standing in for real hermetic drift coverage.*" The amendment fixed the classifier's **name** but left its **input** asserted at a fidelity the tool itself declines to claim. → **TECH-U5 (MEDIUM)**.
 
 ### TECH-4 — dual-mode package management: claim **VERIFIED REAL**, description **not quite accurate** ⚠️
@@ -221,7 +221,7 @@ Still naming oasdiff as the live mechanism:
 - `docs/adrs/0003-provider-abstraction-and-capability-model.md:23` — "*`C12`: nightly **oasdiff** drift classifies provider schema changes as additive, breaking, or unknown*". An ADR is a decision record; leaving it wrong means the corrected architecture and the published ADR now disagree.
 - `docs/runbooks/provider-drift.md:3` — "*detected by the nightly **oasdiff** lane*". This is the **operator-facing** runbook, so an operator responding to a drift alert is sent to a tool that does not exist.
 - `docs/runbooks/index.md:13` — same claim in the runbook index.
-- `_bmad-output/planning-artifacts/epics.md:327` (`AR-PROVIDER-04`) — "*Nightly **oasdiff** schema-diff job classifies additive (warn) vs breaking (fail)*". **Not flagged by the prior review**; epics.md is co-normative with architecture.md, so this is a fourth live site.
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:327` (`AR-PROVIDER-04`) — "*Nightly **oasdiff** schema-diff job classifies additive (warn) vs breaking (fail)*". **Not flagged by the prior review**; epics.md is co-normative with architecture.md, so this is a fourth live site.
 
 The prior review asked for exactly this lockstep, and the amendment neither did it nor recorded it as owed.
 

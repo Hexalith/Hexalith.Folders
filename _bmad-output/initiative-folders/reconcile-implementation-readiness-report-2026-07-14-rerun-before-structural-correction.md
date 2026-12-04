@@ -12,9 +12,9 @@ disposition: historical-input-mostly-resolved-or-explicitly-tracked
 
 ## Scope and authority
 
-This extract compares `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-14-rerun-before-structural-correction.md` with the current `prd.md` and `.memlog.md`. No `addendum.md` exists.
+This extract compares `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-14-rerun-before-structural-correction/implementation-readiness-report-2026-07-14-rerun-before-structural-correction.md` with the current `prd.md` and `.memlog.md`. No `addendum.md` exists.
 
-The input is a historical implementation-readiness snapshot. It assessed a 75,633-byte PRD and the pre-correction epic structure on 2026-07-14. The current PRD is materially newer, names `_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-15.md` as its governing readiness source, and records `implementationReadiness: not-ready`. The memlog further records that the approved 2026-07-15 authority governs chronology and status precedence. Consequently, the input remains useful as evidence of the defects that triggered correction, but its old inventory, local NFR numbering, and pre-correction delivery ownership must not overwrite the current contract.
+The input is a historical implementation-readiness snapshot. It assessed a 75,633-byte PRD and the pre-correction epic structure on 2026-07-14. The current PRD is materially newer, names `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-15/implementation-readiness-report-2026-07-15.md` as its governing readiness source, and records `implementationReadiness: not-ready`. The memlog further records that the approved 2026-07-15 authority governs chronology and status precedence. Consequently, the input remains useful as evidence of the defects that triggered correction, but its old inventory, local NFR numbering, and pre-correction delivery ownership must not overwrite the current contract.
 
 ## Update-relevant gaps still present
 

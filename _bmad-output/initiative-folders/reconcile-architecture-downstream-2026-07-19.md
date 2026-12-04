@@ -12,7 +12,7 @@ Blazor Web App / `FrontComposerShell` hosting terminology, production read-model
 relocation (Story 11.10 → Epics 4/6/10), FR58/UI structure mapping, plus the Epic 12/13
 charters, control-plane delivery-posture reframe, durable-state status, and the NOT READY
 readiness supersession. Run memlog:
-`_bmad-output/planning-artifacts/architecture/architecture-folders-2026-07-19/.memlog.md`.
+`_bmad-output/initiative-folders/architecture-folders-2026-07-19/.memlog.md`.
 
 ## Already aligned (no action)
 

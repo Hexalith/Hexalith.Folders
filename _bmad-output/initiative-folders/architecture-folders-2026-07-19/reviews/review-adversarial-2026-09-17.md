@@ -4,17 +4,17 @@ Reviewer lens: configured `bmad-architecture` adversarial divergence.
 
 Artifacts reviewed:
 
-- `_bmad-output/planning-artifacts/architecture.md`
-- `_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-17.md`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`
+- `_bmad-output/initiative-folders/reconcile-architecture-downstream-2026-09-17.md`
 - `docs/contract/authorization-matrix.md`
 - `docs/exit-criteria/c3-retention.md`
 - `docs/exit-criteria/c6-transition-matrix-mapping.md`
 - `docs/diagrams/workspace-lifecycle.md`
 - `docs/deployment/supported-mvp-profile.md`
 - `docs/runbooks/backup-restore.md`
-- governing `_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-15.md`
-- prior `_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-16.md`
-- `_bmad-output/planning-artifacts/implementation-readiness.md`
+- governing `_bmad-output/initiative-folders/sprint-change-proposal-2026-09-15/sprint-change-proposal-2026-09-15.md`
+- prior `_bmad-output/initiative-folders/reconcile-architecture-downstream-2026-09-16.md`
+- `_bmad-output/initiative-folders/implementation-readiness/implementation-readiness.md`
 
 ## Gate verdict
 

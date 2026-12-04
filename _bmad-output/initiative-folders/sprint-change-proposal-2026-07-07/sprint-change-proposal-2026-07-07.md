@@ -69,7 +69,7 @@ by construction; there is no reconciliation step that would "protect" it, becaus
 
 ### Corroborating governance evidence
 
-- **Story 11.1 baseline** (`_bmad-output/implementation-artifacts/11-1-establish-refactor-baseline-and-governance-pin-map.md`):
+- **Story 11.1 baseline** (`_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-1-establish-refactor-baseline-and-governance-pin-map-plan.md`):
   - §2: *"`ScaffoldContractTests` `.slnx`-inventory: **GREEN** at HEAD … reconciling the older
     project-memory note of a pre-existing red."*
   - §7 gate #5: `dotnet test … ~ScaffoldContractTests` → **10 passed / 0 failed / 0 skipped**.

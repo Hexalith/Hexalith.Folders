@@ -169,10 +169,10 @@ Approved by Jerome on 2026-11-13 ("apply recommended") and applied the same day.
 
 | File | Before | After |
 | --- | --- | --- |
-| `_bmad-output/implementation-artifacts/spec-12-2-external-workload-authority.md` | `6d2fc5b76059f7d2097289c4a98f2cda247c80e79561469e073f1c6a986d9415` | `63066c3305d99433bfb2d2657948187239d24a7570942364952ba5a6d183dac2` |
+| `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-2-external-workload-authority.md` | `6d2fc5b76059f7d2097289c4a98f2cda247c80e79561469e073f1c6a986d9415` | `63066c3305d99433bfb2d2657948187239d24a7570942364952ba5a6d183dac2` |
 | … its frozen block | `69e8a7beff20c976a844e19fc6cd4646c543d7d083909849f849b75d71092840` | `baf299675fe11e5807e0792ad53feb8a8c3837bba5a29735b805ac410ff8b433` |
-| `_bmad-output/implementation-artifacts/spec-12-2-durable-projections-and-task-completion-pipeline.md` | `4b12ddf16aa8603d197fe58dd1146e03bdb2d4a6264ab56587441ae5ae229c5e` | `5bbe94f91dcd0ef7c6d0499eeffc69cddfac694382c722bbc0d9545f1ed5a6b4` (frozen block unchanged: `497cba1a5e7c3670502f2c49e396ac77fbfa66a337ae199aafaeab6313226422`) |
-| `_bmad-output/implementation-artifacts/sprint-status.yaml` | `e2c90705a2436a47cd9fad521871637b520c8a1e5f1f6b2db58ccc2e6f722967` | `7ff67766f11d7a7eb44e5d6c5f782c6151deb2f82de65f972af6b1faed076842` |
-| `_bmad-output/planning-artifacts/planning-story-manifest.yaml` | `1d8c6be38d22fce84c3775afe4dfc3ad1d71ac49e465536542c9bf3c008bffd9` | `4fd23cd1252b356ab24048f52150aec6b991d5a129a13c2890e159f7c5c2636d` |
+| `_bmad-output/initiative-folders/tickets/epic-durable-repository-backed-round-trip/tickets/story-12-2-durable-projections-and-task-completion-pipeline-plan.md` | `4b12ddf16aa8603d197fe58dd1146e03bdb2d4a6264ab56587441ae5ae229c5e` | `5bbe94f91dcd0ef7c6d0499eeffc69cddfac694382c722bbc0d9545f1ed5a6b4` (frozen block unchanged: `497cba1a5e7c3670502f2c49e396ac77fbfa66a337ae199aafaeab6313226422`) |
+| `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` | `e2c90705a2436a47cd9fad521871637b520c8a1e5f1f6b2db58ccc2e6f722967` | `7ff67766f11d7a7eb44e5d6c5f782c6151deb2f82de65f972af6b1faed076842` |
+| `_bmad-output/initiative-folders/planning-story-manifest.yaml` | `1d8c6be38d22fce84c3775afe4dfc3ad1d71ac49e465536542c9bf3c008bffd9` | `4fd23cd1252b356ab24048f52150aec6b991d5a129a13c2890e159f7c5c2636d` |
 | `references/Hexalith.Platform/_bmad-output/planning-artifacts/epics.md` | `a1b5679dd7b7c02d94a5864c74d88f6b7bde010e38d8b514d6aef3d76b52acc7` | `0f25afd6f400330275d40c047e87b554c15b1b188ff09f1847b201b8cb7ff1e3` |
 | `references/Hexalith.Platform/_bmad-output/implementation-artifacts/sprint-status.yaml` | `857a938b2f7930dbb6ea59348bf90d77f671af2e43463044e30a0fe9e2318912` | `e33bc5e4c5921077ae39adf207eeb783d3f7baceb4ee514677d5e3c48fb0aa43` |

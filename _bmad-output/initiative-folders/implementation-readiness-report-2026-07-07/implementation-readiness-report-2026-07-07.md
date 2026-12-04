@@ -58,8 +58,8 @@ created: "2026-07-07"
 ### PRD Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/prd.md` (75,138 bytes, modified 2026-07-07 09:25) - selected
-- `_bmad-output/planning-artifacts/prd-validation-report.md` (57,462 bytes, modified 2026-06-26 17:32) - excluded from primary PRD input
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (75,138 bytes, modified 2026-07-07 09:25) - selected
+- `_bmad-output/initiative-folders/prd-validation-report.md` (57,462 bytes, modified 2026-06-26 17:32) - excluded from primary PRD input
 
 **Sharded Documents:**
 - None found
@@ -67,7 +67,7 @@ created: "2026-07-07"
 ### Architecture Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/architecture.md` (173,811 bytes, modified 2026-07-07 09:25) - selected
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (173,811 bytes, modified 2026-07-07 09:25) - selected
 
 **Sharded Documents:**
 - None found
@@ -75,7 +75,7 @@ created: "2026-07-07"
 ### Epics & Stories Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/epics.md` (158,623 bytes, modified 2026-07-07 09:26) - selected
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` (158,623 bytes, modified 2026-07-07 09:26) - selected
 
 **Sharded Documents:**
 - None found
@@ -83,15 +83,15 @@ created: "2026-07-07"
 ### UX Design Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/ux-design-specification.md` (55,660 bytes, modified 2026-07-07 09:25) - selected
+- `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` (55,660 bytes, modified 2026-07-07 09:25) - selected
 
 **Sharded Documents:**
 - None found
 
 ### Supporting Context Noted
 
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-081620.md` (31,466 bytes, modified 2026-07-07 08:25)
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-090742.md` (29,940 bytes, modified 2026-07-07 09:25)
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-07-081620/sprint-change-proposal-2026-07-07-081620.md` (31,466 bytes, modified 2026-07-07 08:25)
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-07-090742/sprint-change-proposal-2026-07-07-090742.md` (29,940 bytes, modified 2026-07-07 09:25)
 
 ### Discovery Resolution
 
@@ -104,7 +104,7 @@ created: "2026-07-07"
 
 ### PRD Source
 
-- Analyzed `_bmad-output/planning-artifacts/prd.md`.
+- Analyzed `_bmad-output/initiative-folders/prd-folders/prd-folders.md`.
 - Extracted 58 functional requirements.
 - Extracted 70 non-functional requirements.
 - FR58 is explicitly current PRD scope and is implemented through Epic 10's worker-side search-index producer, bridge projection, and authorized Folders query facade.
@@ -395,7 +395,7 @@ No missing FR coverage found.
 
 ### UX Document Status
 
-Found: `_bmad-output/planning-artifacts/ux-design-specification.md`.
+Found: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md`.
 
 The UX document defines 32 stable UX design requirements (`UX-DR1` through `UX-DR32`) for the read-only operations console, plus an FR58 addendum that limits Memories search-index UX impact to authorized backend discovery without adding content preview surfaces or bypassing Folders authorization.
 
@@ -435,7 +435,7 @@ No UX documentation warning. UX documentation exists and is reflected in PRD, ar
 
 ### Review Scope
 
-Reviewed `_bmad-output/planning-artifacts/epics.md` against create-epics-and-stories standards for user value, epic independence, forward dependencies, story sizing, story format, and acceptance-criteria testability.
+Reviewed `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` against create-epics-and-stories standards for user value, epic independence, forward dependencies, story sizing, story format, and acceptance-criteria testability.
 
 ### Structure Checks
 

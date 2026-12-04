@@ -1,6 +1,6 @@
 # Reviewer Gate — Technology / Currency & Reality-Check Lens (Pass-2 Re-Gate)
 
-- **Artifact under review:** `_bmad-output/planning-artifacts/architecture.md` (1907 lines, pass-2 state, uncommitted; `git diff` = +115 / −65 vs `de281e7`)
+- **Artifact under review:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1907 lines, pass-2 state, uncommitted; `git diff` = +115 / −65 vs `de281e7`)
 - **Prior reviews:** `reviews/review-technology-2026-09-16.md` (FAIL, 6 H / 6 M / 3 L) → `reviews/review-technology-update-2026-09-16.md` (FAIL, 3 H / 6 M / 3 L, TECH-U1…U12)
 - **Repo state:** branch `main`, HEAD `de281e7`
 - **Date:** 2026-09-16
@@ -131,9 +131,9 @@ This correction is more accurate than the props file's own comment, which says o
 **Why it matters beyond a stale sentence.** It is a decision record stating, in the present tense, that three named published documents disagree with it — when they agree. The next maintainer either re-edits already-correct files or concludes the document is not trustworthy on lockstep claims, which is the one thing this paragraph exists to assert. It is also the third instance in three reviews of the same shape: a claim corrected in one place while its copy goes stale — here inverted, with the *copy* corrected and the *claim* going stale.
 
 **And the debt that is actually open is now hidden by it.** `oasdiff` still stands in four `_bmad-output` artifacts:
-- `_bmad-output/planning-artifacts/epics.md:327` (`AR-PROVIDER-04`) — **co-normative with architecture.md**
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:327` (`AR-PROVIDER-04`) — **co-normative with architecture.md**
 - `_bmad-output/test-artifacts/test-design/test-design-epic-2.md:48`
-- `_bmad-output/implementation-artifacts/3-4-implement-forgejo-provider-adapter-and-drift-detection.md:83` ("*the architecture-approved oasdiff classifier policy*")
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-4-forgejo-capability-discovery-safe-readiness-and-contract-dri-plan.md:83` ("*the architecture-approved oasdiff classifier policy*")
 - `_bmad-output/implementation-artifacts/7-17-publish-adr-set-and-maintenance-runbooks.md:141, 155`
 
 **The brief's premise that `epics.md:327` "is recorded as owed in the reconciliation note" does not hold.** `reconcile-architecture-downstream-2026-09-16.md` §2 ("Owed lockstep — NOT applied") has two `epics.md` entries: **§2.1** (PD8/PD10/PD11 story admission) and **§2.6** (the `X-Hexalith-Retry-Transport` header-name collision). Neither mentions `oasdiff`, `AR-PROVIDER-04`, or the drift classifier; `grep -n "oasdiff\|AR-PROVIDER"` over the note returns nothing. The note's §5 ratified scope explicitly says **"no `epics.md` edits"**, so the edit was correctly not made — but the debt was never written down anywhere.

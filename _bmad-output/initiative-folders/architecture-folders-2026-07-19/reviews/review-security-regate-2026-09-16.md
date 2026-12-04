@@ -1,6 +1,6 @@
 # Reviewer Gate — Security & Authorization Lens (re-gate, pass 2)
 
-- **Artifact under review:** `_bmad-output/planning-artifacts/architecture.md` (1907 lines, working tree, pass-2 state)
+- **Artifact under review:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1907 lines, working tree, pass-2 state)
 - **Baseline:** HEAD `de281e7` + the uncommitted pass-2 amendment (`+115/-65` on architecture.md)
 - **Prior reports:** `review-security-2026-09-16.md` (FAIL, 1C/8H/8M/3L) → `review-security-update-2026-09-16.md` (FAIL, 0C/5H/8M/3L)
 - **Mode:** read-only apart from this report. **Every pass-2 assertion cited below was re-verified against the working tree with file:line**, per the instruction that pass 1 introduced eight false claims. Where pass 2 asserts something about the repo, I re-ran the check rather than accepting the sentence.

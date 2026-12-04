@@ -1,6 +1,6 @@
 # Reviewer Gate — Code-Reality / Brownfield Lens (UPDATE pass)
 
-**Target:** `_bmad-output/planning-artifacts/architecture.md` (1902 lines; amended 2026-09-16, `+91/-46`, uncommitted in the working tree)
+**Target:** `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (1902 lines; amended 2026-09-16, `+91/-46`, uncommitted in the working tree)
 **Prior review:** `reviews/review-code-reality-2026-09-16.md` (FAIL — 4 critical / 4 high / 4 medium / 2 low)
 **Repo HEAD:** `de281e7` (`main`) · **Date:** 2026-09-16 · **Run:** VALIDATE (no edits applied to architecture.md or any project file)
 
@@ -75,7 +75,7 @@ architecture.md line 283 (new):
 > **`NFR74` is credited to Epic 13 but no Epic 13 story owns it** (`nfr-traceability.md` assigns 74 and 76 to 13-2, 75 to 13-1, 77 to 13-3, 78 and 84 to 13-6, 81 to 13-4, 82 to 13-5 …)
 
 - `docs/exit-criteria/nfr-traceability.md:120` — `| NFR74 | Edge Security & Deployment Hardening | 28d62bb85938 | reference-pending | `13-2` | — | … |`. The row assigns it.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml:243` — `13-2-fail-safe-fallback-authorization-policy-and-sidecar-only-app: backlog`. The story exists.
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml:243` — `13-2-fail-safe-fallback-authorization-policy-and-sidecar-only-app: backlog`. The story exists.
 - architecture.md line 275, five lines earlier and unchanged: *"As recorded there: Epic 13 owns NFR74 and NFR76 (`13-2`)…"* — and that paragraph declares the traceability table authoritative over prose.
 
 The claim's own parenthetical states the assignment it denies. Two adjacent paragraphs in the same section now say opposite things about the same row, and a reader has no way to tell which the amendment meant. Whatever the intended point was (possibly that `13-2`'s scope as written in `epics.md` does not visibly cover NFR74's HTTPS-or-loopback obligation), that is a different claim and needs to be made as one.
@@ -203,7 +203,7 @@ A-9 — the decision this bullet claims to implement — is written in Contract 
 
 I-3, line 759. `kind`/`daprd` appear in tracked Folders files:
 
-- `_bmad-output/implementation-artifacts/7-1-deploy-production-dapr-deny-by-default-access-control.md:115` — *"Architecture requires a Dapr policy conformance CI job that runs `daprd` in a kind cluster… If the immediate PR gate cannot run kind/daprd reliably, create a deterministic static conformance gate now and document the live kind/daprd gate as a promotion/scheduled gate for Story 7.8. **Do not silently drop the live-gate requirement.**"* (also `:56`, `:166`)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-1-deploy-production-dapr-deny-by-default-access-control-plan.md:115` — *"Architecture requires a Dapr policy conformance CI job that runs `daprd` in a kind cluster… If the immediate PR gate cannot run kind/daprd reliably, create a deterministic static conformance gate now and document the live kind/daprd gate as a promotion/scheduled gate for Story 7.8. **Do not silently drop the live-gate requirement.**"* (also `:56`, `:166`)
 - `tests/Hexalith.Folders.AppHost.Tests/FoldersTopologyCrossProcessTests.cs:295` and `src/Hexalith.Folders.AppHost/DaprComponents/statestore.yaml:23` — incidental `daprd` references.
 
 The absolute is both false and weaker than the fact: I-3's target is not unowned by oversight, it is a **recorded deferral with a named successor story and an explicit instruction not to lose it** — which is the citation an architect should be given, and which the architecture nowhere carries. Story 7.8's disposition against that deferral is the open question the I-3 row should be asking.

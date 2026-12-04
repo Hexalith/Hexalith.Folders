@@ -10,7 +10,7 @@ This note is the record of what the architecture now asserts and **what lockstep
 
 ## 1. What changed in this run
 
-### Applied to `_bmad-output/planning-artifacts/architecture.md`
+### Applied to `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`
 
 | Tier | Change |
 | --- | --- |

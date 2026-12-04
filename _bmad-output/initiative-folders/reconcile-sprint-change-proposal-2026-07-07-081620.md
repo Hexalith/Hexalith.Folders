@@ -56,7 +56,7 @@ The current PRD is newer (`updated` and `finalized` 2026-07-14). Its product bod
 
 ### 1. Source provenance is missing
 
-The current PRD body contains the proposal's two requested edits, but its `inputDocuments` frontmatter does not list `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-081620.md`, and `editHistory` does not attribute those platform-alignment changes to the approved 2026-07-07 proposal.
+The current PRD body contains the proposal's two requested edits, but its `inputDocuments` frontmatter does not list `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-07-081620/sprint-change-proposal-2026-07-07-081620.md`, and `editHistory` does not attribute those platform-alignment changes to the approved 2026-07-07 proposal.
 
 Recommended correction:
 
