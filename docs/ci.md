@@ -2,8 +2,9 @@
 
 The shared Release build prepares the .NET test outputs once. The preparation
 script also builds Platform's Keycloak workload-binding provider before hooks.
-`tests/tools/run-complete-project-tests.ps1` delegates the complete prebuilt
-Server assembly to Platform's `verify_component.py --complete-assembly` once.
+`tests/tools/run_complete_project_tests.py` delegates the complete prebuilt
+Server assembly to Platform's `verify_component.py --sdk-assembly` (and the
+AppHost assembly to `--apphost-assembly`) once.
 It enables all eleven real-issuer cases inside that fixture lifetime and uses
 no class or method filter. Other project execution is unchanged.
 

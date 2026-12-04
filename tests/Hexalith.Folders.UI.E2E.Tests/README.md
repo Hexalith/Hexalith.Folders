@@ -138,4 +138,4 @@ Do not create empty placeholder folders; add a directory when the first real tes
 
 - BMAD TEA fragments: `selector-resilience`, `network-first`, `playwright-config`, `visual-debugging`, `webhook-testing-fundamentals` (for any future asynchronous event-driven panels), `test-quality`, `risk-governance`, `confidence-gate`.
 - Microsoft Learn: Playwright for .NET documentation (current).
-- Project context: `_bmad-output/project-context.md` — operations console is read-only in MVP; redacted fields must be visibly distinct from unknown/missing fields; never assert on sensitive payloads.
+- Project context: `AGENTS.md` (`<!-- bmad:context -->`) — operations console is read-only in MVP; redacted fields must be visibly distinct from unknown/missing fields; never assert on sensitive payloads.
