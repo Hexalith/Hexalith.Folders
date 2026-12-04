@@ -1435,6 +1435,66 @@ Endpoint_destination_prohibited=53
     }
 
     [Theory]
+    [InlineData(HttpStatusCode.BadRequest, "validation_error", "revise_request", true, null)]
+    [InlineData(HttpStatusCode.Conflict, "idempotency_conflict", "revise_request", true, null)]
+    [InlineData(HttpStatusCode.Conflict, "duplicate_binding", "revise_request", true, "problem_shape_mismatch")]
+    [InlineData(HttpStatusCode.UnprocessableEntity, "unsupported_provider_capability", "contact_operator", false, "unsupported_problem_result_type")]
+    public async Task ConfigureProviderBindingProjectsOnlyItsDeclaredProblemTuplesAsync(
+        HttpStatusCode status,
+        string code,
+        string clientAction,
+        bool typed,
+        string? diagnostic)
+    {
+        const string CorrelationId = "opaque_01HZY7Z6N7J4Q2X8Y9V0A1B2C3";
+        string json = JsonConvert.SerializeObject(new
+        {
+            type = "about:blank",
+            title = "Candidate request or downstream outcome",
+            status = (int)status,
+            category = code,
+            code,
+            message = "The request could not be completed.",
+            correlationId = CorrelationId,
+            retryable = false,
+            clientAction,
+            details = new { visibility = "metadata_only" },
+        });
+        var handler = new StaticResponseHandler(status, json, "application/problem+json");
+        using var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://folders.test/") };
+        var client = new Hexalith.Folders.Client.Generated.Client(httpClient);
+        var request = new ConfigureProviderBindingRequest
+        {
+            RequestSchemaVersion = ConfigureProviderBindingRequestRequestSchemaVersion.V2,
+            ProviderFamilyRef = "provider_family_0001",
+            CapabilityProfileRef = "capability_profile_0001",
+            NonSecretCredentialReference = "credential_reference_0001",
+        };
+
+        HexalithFoldersApiException exception = await Should.ThrowAsync<HexalithFoldersApiException>(() =>
+            client.ConfigureProviderBindingAsync(
+                "provider_binding_0001", "idem_0001", "correlation_0001", "task_0001", request,
+                TestContext.Current.CancellationToken));
+
+        HttpRequestMessage sent = handler.Request.ShouldNotBeNull();
+        sent.Method.ShouldBe(HttpMethod.Put);
+        sent.RequestUri.ShouldNotBeNull().AbsolutePath.ShouldBe("/api/v2/provider-bindings/provider_binding_0001");
+        exception.StatusCode.ShouldBe((int)status);
+        (exception is HexalithFoldersApiException<ProblemDetails>).ShouldBe(typed);
+        exception.ProblemDetailsParseDiagnostic.ShouldBe(diagnostic);
+        if (diagnostic is null)
+        {
+            ProblemDetails problem = exception.ProblemDetails.ShouldNotBeNull();
+            CanonicalErrorCodeProjection.WireValue(problem.Code).ShouldBe(code);
+            problem.CorrelationId.ShouldBe(CorrelationId);
+        }
+        else
+        {
+            exception.ProblemDetails.ShouldBeNull();
+        }
+    }
+
+    [Theory]
     [InlineData("api/v2/folders/folder_000000001/repository-bindings")]
     [InlineData("api/v2/folders/repository-backed")]
     public void RepositoryReconciliationConflictWithFinalStateIsAcceptedForItsOperation(string path)
@@ -2656,7 +2716,7 @@ Endpoint_destination_prohibited=53
 
     private sealed record ProcessResult(int ExitCode, string Output);
 
-    private sealed class StaticResponseHandler(HttpStatusCode statusCode, string json) : HttpMessageHandler
+    private sealed class StaticResponseHandler(HttpStatusCode statusCode, string json, string mediaType = "application/json") : HttpMessageHandler
     {
         public HttpRequestMessage? Request { get; private set; }
 
@@ -2670,7 +2730,7 @@ Endpoint_destination_prohibited=53
                 : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             return new HttpResponseMessage(statusCode)
             {
-                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+                Content = new StringContent(json, Encoding.UTF8, mediaType),
                 RequestMessage = request,
             };
         }

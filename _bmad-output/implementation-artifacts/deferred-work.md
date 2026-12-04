@@ -3624,6 +3624,8 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Evaluate preserving distinct `DuplicateConflict` (`DuplicateEntry`) and `UnsupportedProviderKind` (`UnsupportedProviderCapability`) mappings in `FolderDomainProcessor.MapOrganizationResultCode`.
   evidence: Pre-existing mappings in `src/Hexalith.Folders.Server/FolderDomainProcessor.cs:744-752` outside L3551's seven-code scope; verify REST/SDK and OpenAPI error expectations before changing `409 idempotency_conflict` / `400 validation_error` wire behavior for those two codes.
+  status: done 2026-12-04
+  resolution: Retained C05's declared 409 idempotency_conflict and 400 validation_error mappings. The two alternatives fail the operation’s SDK tuple contract, and the 422 alternative adds an undeclared status. REST regressions distinguish both classified results from the generic EventStore rejection's safe fallback. See [evaluation](evidence/c05-provider-binding-result-mapping-evaluation-2026-12-04.md).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Re-resolve missing legacy tombstone sequences against the fresh index state on optimistic-concurrency retries in `EventStoreSemanticIndexingBridgeStore.UpdateFolderIndexTombstonesAsync`.

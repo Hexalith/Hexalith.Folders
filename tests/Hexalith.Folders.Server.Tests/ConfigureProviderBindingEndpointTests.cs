@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
@@ -182,6 +183,53 @@ public sealed class ConfigureProviderBindingEndpointTests
         json.ShouldNotContain("credential-ref-a", Case.Sensitive);
     }
 
+    /// <summary>
+    /// Pins the declared conflict and validation projections separately from the safe fallback
+    /// for the generic rejection-event type returned by EventStore.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, "idempotency_conflict", HttpStatusCode.Conflict, "idempotency_conflict", "idempotency_conflict")]
+    [InlineData(HttpStatusCode.BadRequest, "validation_error", HttpStatusCode.BadRequest, "validation_error", "validation_error")]
+    [InlineData(HttpStatusCode.UnprocessableEntity, "folder-command-rejected", HttpStatusCode.Forbidden, "tenant_access_denied", "denied_safe")]
+    public async Task ConfigureProviderBindingShouldProjectGatewayRejectionsToSafeProblemDetailsAsync(
+        HttpStatusCode gatewayStatus,
+        string gatewayReason,
+        HttpStatusCode status,
+        string category,
+        string code)
+    {
+        RecordingEventStoreGatewayClient gateway = new()
+        {
+            Exception = new EventStoreGatewayException(
+                (int)gatewayStatus,
+                "Gateway rejection",
+                detail: "internal-gateway-detail",
+                correlationId: "correlation-gateway",
+                reasonCode: gatewayReason),
+        };
+        await using WebApplication app = BuildApp(gateway);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        using HttpClient client = app.GetTestClient();
+        using HttpRequestMessage request = CreateValidRequest();
+        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        string json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement problem = document.RootElement;
+
+        gateway.Requests.ShouldHaveSingleItem().CommandType.ShouldBe(FoldersServerModule.ConfigureProviderBindingCommandType);
+        response.StatusCode.ShouldBe(status);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        problem.GetProperty("status").GetInt32().ShouldBe((int)status);
+        problem.GetProperty("category").GetString().ShouldBe(category);
+        problem.GetProperty("code").GetString().ShouldBe(code);
+        problem.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+        problem.GetProperty("correlationId").GetString().ShouldBe("correlation-gateway");
+        problem.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+        json.ShouldNotContain("internal-gateway-detail", Case.Sensitive);
+        json.ShouldNotContain("credential-ref-a", Case.Sensitive);
+    }
+
     private static HttpRequestMessage CreateValidRequest(string requestSchemaVersion = "v1",
         string providerBindingRef = "binding-a")
     {
@@ -259,12 +307,16 @@ public sealed class ConfigureProviderBindingEndpointTests
     {
         public List<SubmitCommandRequest> Requests { get; } = [];
 
+        public EventStoreGatewayException? Exception { get; init; }
+
         public Task<SubmitCommandResponse> SubmitCommandAsync(
             SubmitCommandRequest request,
             CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
-            return Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId));
+            return Exception is null
+                ? Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId))
+                : Task.FromException<SubmitCommandResponse>(Exception);
         }
 
         public Task<EventStoreQueryResult> SubmitQueryAsync(
