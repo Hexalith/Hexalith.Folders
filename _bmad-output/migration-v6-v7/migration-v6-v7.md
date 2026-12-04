@@ -1,7 +1,7 @@
 ---
 type: migration
 title: Folders Method v6 to v7 migration
-status: in-progress
+status: done
 created: 2026-12-04
 ---
 
@@ -9,7 +9,19 @@ created: 2026-12-04
 
 **Owner decision recorded 2026-12-04.** Jerome approved this migration plan after directing that the active work carry into v7. The approval includes the scoped local Git checkpoints and legacy-path compatibility. It does not start work, change project authority or approve release or deployment.
 
-## Scope to approve
+## Result
+
+Method v7 is active for this workspace. The default `tickets.py status` selects `initiative-folders` and reports 13 epics and 163 stories: 115 done, 40 planned, 7 in progress and 1 in review. `tickets.py next` reports no ticket newly ready to start. Existing execution authorization and delivery evidence were not changed.
+
+The move checkpoint preserved Git history for 467 paths (23 exact renames and 444 exact copy pairs where required compatibility originals remain). The source inventory still accounts for all 12,234 files. All 344 focused checks passed both before and after the move. No test was skipped in those runs. Local commits used the Builds-pinned Conventional Commit validator, which reported no warnings or errors. No changes were pushed.
+
+**BMad Loop is not cut over.** `bmad-loop validate --project "$PWD" --json` still reports v6/sprint mode because the approved migration intentionally retains the legacy source keys and leaves the runner policy alone. It exits 1 on the same pre-existing ungranted `hexalith-submodules` plugin as before. Explicit tickets-mode resolution already finds the v7 tree and its deferred-work ledger. One v6 run was listed as paused. Do not resume that run or use the legacy sprint writer against the compatibility tracker. Switching the runner and its trust setting is separate work outside this migration.
+
+The initiative keeps v6 display order. BMad reports eight cross-epic display-order warnings because exact story prerequisites cross that order. All 64 cross-epic dependency edges are declared and no dependency was expanded into a blanket epic gate. The source manifest governs execution order and authority. The draft Story 1.17 companion uses a `companion-` prefix so the legacy spec-fold detector will not mistake it for an adoptable ticket spec. Its content, memlog and draft status were carried forward without granting authority.
+
+The byte-verified backup remains local and ignored. Keep it until satisfied with the migration, then it is yours to delete. Use Sofia (Product Owner) to inspect the v7 board, with normal project decision gates before starting work.
+
+## Approved scope
 
 - Use `_bmad-output/planning-artifacts` and `_bmad-output/implementation-artifacts` as configured. Keep `_bmad-output` in this repository. No shared workspace, new repository, branch, dependency changes, or push. No additional source folder was supplied.
 - Use one initiative, `initiative-folders`, with the 13 canonical epics and 163 canonical stories. Keep all draft, dated, and numbered planning documents as separate copies. Do not select or archive an older version as superseded unless its own decision says so.
@@ -77,23 +89,117 @@ The Done when source is each epic's existing goal, acceptance criteria, classifi
 
 ## Verification
 
-Pre-move focused product results: all 344 selected tests passed from the existing Debug test assemblies. Authorization matrix 7, ADR/runbooks 8, consumer docs 34, governance completeness 257, PD10 21, and console wireflow 17. Post-move checks are **pending**.
-- Pending — Every file from the v6 source folders is under an initiative (its `archive-v6/` included), `backlog/`, or `archive/`, or the plan and report list it as left in place, with the reason.
-- Pending — Every moved document folder kept its v6 name and every file in it, and holds a main file named after the folder or a router. `initiative-<slug>/`, `backlog/`, and `archive/` exist, each with a `.gitkeep` when otherwise empty.
-- Pending — Dated or numbered versions of one document are all present under their own names, unless the user chose to archive the older ones, as the plan records.
-- Pending — `uv run <project-root>/_bmad/method/scripts/tickets.py --project-root <project-root> status <initiative folder>` exits 0 for every initiative; story counts match the archived tracking sources, excluding epic and retrospective keys, with backlog counted separately.
-- Pending — Every classic or spec story is one entry, every story's build records one plan (or, when folded, its entry plus archived files), and no epic story files were written. `find` returns each expected plan, joined by id in an epic and by file stem in backlog.
-- Pending — Every plan has a build type and a mapped status; done stays done, review stays in-review, nothing is relabeled built, supported baselines are kept, and missing ones are disclosed. Retrospectives sit directly in their epic with `epic`, only an evidenced verdict, and no ticket or leaf type.
-- Pending — Every epic `covers` id is a line in the initiative's Requirements, every entry `covers` id one in its epic's Requirements, and every requirement in the PRD's coverage map has at least one entry.
-- Pending — No `spec-<slug>/` folder holding `spec-<slug>.md` remains under the output folder; each ticket it folded into holds the spec's lines in Requirements and Constraints, its companions beside it as References lines, and one `.memlog.md` with the spec's entries in order, and no `CAP-` id remains outside `archive-v6/`, `archive/`, a Requirements line's parentheses or `.memlog.md`.
-- Pending — Every live path in `inputDocuments:`, `sources:`, `companions:`, References sections, and prose links resolves to a file from the folder that holds it now; archived files and files left in place keep their original paths. A path already dead in v6 is listed apart and does not fail the item; one the migration broke does.
-- Pending — `_bmad/custom/config.user.toml` names the active initiative under `[core]`, and `core.output_folder` resolves to the store.
-- Pending — Every module config key whose folder moved with the renamed planning folder names its new location.
-- Pending — The store is under git as the user answered, no file is tracked by two repositories, and in a new workspace `bmad status` at its root reports the installation current.
-- Pending — `.v6-v7-migration-backup-<datetime>/` holds every file the source folders held before the migration, and no commit includes it.
-- Pending — The plan records every question, its answer and reason, the backup's path, every file the user identified, and each item's result.
-- Pending — compare affected contract and governance check results before and after the migration, verify the historical artifact bytes and paths, and check that no credentials, deployment, release, or execution authority changed.
-- Pending — rerun the later Method migration detection after this one. The proposed nested layout should already satisfy it.
+Pre-move focused product results: all 344 selected tests passed from the existing Debug test assemblies. Authorization matrix 7, ADR/runbooks 8, consumer docs 34, governance completeness 257, PD10 21, and console wireflow 17. The same 344 checks passed after the move. Planned checks and remaining scope are recorded below.
+- Pass — every one of the 12,234 original output files resolved through the migration map or remained in place. All unchanged, archived, and compatibility bytes matched the verified backup.
+- Pass — known planning document runs preserved; the older architecture run has a router, and the draft Story 1.17 companion was prefixed to avoid false legacy-fold detection. Initiative, archive and backlog folders exist, the latter two with .gitkeep.
+- Pass — original dated and numbered versions retained; no dated version was dropped or selected for removal.
+- Pass — Method status returned 13 epics and all 163 canonical stories, with no orphan, invalid-status or undeclared-dependency errors. Backlog was counted separately.
+- Pass — find resolved all 163 entries and joined exactly 123 plans. The 40 planned entries have no plan and no epic story leaves were created; the historical 2.8b alias was archived and not counted again.
+- Pass — 123 plans have valid build types and expected statuses, and 89 verified baseline revisions. The 34 absent reliable baselines are listed below. All eight historical retrospectives are directly beside their epic and evidence was not promoted.
+- Pass — the native Method trace check is clean. All initiative and epic coverage IDs resolve and all FRs have matching entries.
+- Not applicable to folds — no same-name pre-release spec folders remain and the fold did not run. CAP labels in the two retained draft documents were not represented as active requirements. No newer ticket was created from either draft.
+- Pass for migration-introduced links — live path checks found no new unresolved literal references. Inherited source references, including historical examples, are listed separately below; old exact-path consumers are served by compatibility copies. Byte-bound approvals and archives were not rewritten.
+- Pass — the actual merged config and a default Method status invocation both select initiative-folders. The output store remains _bmad-output.
+- Pass — no applicable module or custom paths moved. The existing legacy config is intentionally preserved; the only edit in _bmad is the ignored personal active-initiative override.
+- Pass — one existing Git store, no new repository, branch, dependency pin or duplicate repository ownership. No workspace preflight applies. The separate BMad Loop default remains on v6 as reported above.
+- Pass — the verified backup contains the original output tree and BMad setup files. Its own ignore rule is present, and no tracked or committed file is in the backup.
+- Pass — this record captures the selection, accepted scope, source inventory, backup, preservation decisions, and verification outcomes.
+- Pass — 344 focused tests passed after the move, matching baseline. No credentials, deployment, release, or execution authority changed.
+- Pass — the later Method layout detector finds no live initiative or epic with a top-level breakdown, and the legacy spec detector finds no fold candidate.
+
+
+## Inherited reference and baseline notes
+
+No baseline revision was inferred. The following plans carry their original lifecycle without a verified dedicated source baseline.
+
+`1.1`, `1.2`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`, `1.8`, `1.9`, `1.10`, `1.11`, `1.12`, `1.13`, `1.14`, `1.15`, `1.16`, `2.1`, `2.2`, `2.3`, `2.4`, `2.5`, `2.6`, `2.7`, `2.8`, `2.9`, `3.1`, `3.2`, `3.3`, `3.4`, `3.8`, `4.2`, `6.4`, `11.1`, `12.1`.
+
+98 inherited unresolved literal references or examples were found. They were not changed speculatively. No migration-introduced unresolved links remained in the scan.
+
+<details>
+<summary>Inherited references by migrated file</summary>
+
+- `_bmad-output/initiative-folders/architecture-folders-2026-07-19/reviews/review-authority-conformance-regate-2026-09-16.md` — `docs/.../safety-invariant-ci-gates.md`
+- `_bmad-output/initiative-folders/architecture-folders-2026-07-19/reviews/review-code-reality-2026-09-16.md` — `docs/contract-terms.md`, `tests/contracts/github/14.0.0/openapi-snapshot.json`
+- `_bmad-output/initiative-folders/architecture-folders-2026-07-19/reviews/review-code-reality-regate-2026-09-16.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/architecture-folders-2026-07-19/reviews/review-code-reality-update-2026-09-16.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/architecture-folders-2026-07-19/reviews/review-rubric-regate-2026-09-16.md` — `docs/.../safety-invariant-ci-gates.md`
+- `_bmad-output/initiative-folders/architecture-folders-2026-07-19/reviews/review-security-regate-2026-09-16.md` — `docs/.../safety-invariant-ci-gates.md`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/architecture/validation-2026-09-08/reviews/review-mechanical.md` — `../../architecture.md`
+- `_bmad-output/initiative-folders/deferred-work.md` — `_bmad-output/project-context.md`, `docs/Exit-Criteria/C3-Retention.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-05-10/implementation-readiness-report-2026-05-10.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-05-11/implementation-readiness-report-2026-05-11.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-05-12/implementation-readiness-report-2026-05-12.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-07/implementation-readiness-report-2026-07-07.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-14-rerun-before-structural-correction/implementation-readiness-report-2026-07-14-rerun-before-structural-correction.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-15/implementation-readiness-report-2026-07-15.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-07-19/implementation-readiness-report-2026-07-19.md` — `docs/exit-criteria/release-calibration-plan.md`
+- `_bmad-output/initiative-folders/implementation-readiness-report-2026-08-04/implementation-readiness-report-2026-08-04.md` — `docs/contract-terms.md`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md` — `"_bmad-output/project-context.md"`, `docs/exit-criteria/console-projection-evidence.md`, `docs/exit-criteria/fr58-search-evidence.md`, `docs/exit-criteria/incident-access-evidence.md`, `docs/exit-criteria/oq11-durable-vertical-slice-evidence.md`, `docs/exit-criteria/oq12-security-hardening-evidence.md`, `docs/exit-criteria/oq13-performance-capacity-envelope.md`, `docs/exit-criteria/release-calibration-plan.md`
+- `_bmad-output/initiative-folders/reconcile-july-2026-delta-review.md` — `docs/exit-criteria/durable-product-round-trip.md`, `docs/exit-criteria/edge-security-evidence.md`, `docs/exit-criteria/production-operational-readiness.md`
+- `_bmad-output/initiative-folders/reconcile-sprint-change-proposal-2026-07-07-090742.md` — `docs/exit-criteria/fr58-search-evidence.md`
+- `_bmad-output/initiative-folders/reconcile-sprint-change-proposal-2026-07-07-190839.md` — `docs/exit-criteria/fr58-search-evidence.md`
+- `_bmad-output/initiative-folders/reconcile-sprint-change-proposal-2026-07-07-content-materializer.md` — `docs/exit-criteria/fr58-search-evidence.md`
+- `_bmad-output/initiative-folders/reconcile-sprint-change-proposal-2026-07-14.md` — `docs/exit-criteria/durable-product-round-trip.md`, `docs/exit-criteria/edge-security-evidence.md`, `docs/exit-criteria/production-operational-readiness.md`
+- `_bmad-output/initiative-folders/reconcile-validation-fixes.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-07-idempotency-key-canonicalization/sprint-change-proposal-2026-07-07-idempotency-key-canonicalization.md` — `tests/8-1-test-summary.md`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-09-17/sprint-change-proposal-2026-09-17.md` — `references/Hexalith.EventStore/_bmad-output/implementation-artifacts/ext-es-event-evolution-v1.yaml`, `references/Hexalith.EventStore/_bmad-output/implementation-artifacts/ext-es-recovery-v1.yaml`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-10-06/sprint-change-proposal-2026-10-06.md` — `references/Hexalith.EventStore/_bmad-output/implementation-artifacts/ext-es-event-evolution-v1.yaml`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-11-13/sprint-change-proposal-2026-11-13.md` — `docs/security/workload-binding-authority.md`
+- `_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md` — `D:/Hexalith.Folders/Hexalith.FrontComposer/_bmad-output/project-context.md`, `D:/Hexalith.Folders/_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md` — `docs/quickstart.md`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-5-expose-an-authorized-folders-query-facade-over-memories-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-8-real-produce-index-authorize-hydrate-redact-search-round-tri-plan.md` — `docs/exit-criteria/fr58-search-evidence.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-10-author-commit-and-workspace-status-contract-groups-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-11-author-audit-and-ops-console-query-contract-groups-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-12-wire-nswag-sdk-generation-with-idempotency-helpers-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-13-generate-the-c13-parity-oracle-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-14-wire-contract-spine-drift-and-generated-client-ci-gates-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-15-wire-safety-invariant-ci-gates-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-16-wire-exit-criteria-and-parity-completeness-gates-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-4-author-phase-0-5-pre-spine-workshop-deliverables-plan.md` — `_bmad-output/project-context.md`, `docs/Exit-Criteria/C3-Retention.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-5-finalize-idempotency-equivalence-and-adapter-parity-rules-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-6-author-contract-spine-foundation-and-shared-extension-vocabu-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-7-author-tenant-folder-provider-and-repository-binding-contrac-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-8-author-workspace-and-lock-contract-groups-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-9-author-file-mutation-and-context-query-contract-groups-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-1-ship-sdk-convenience-helpers-samples-and-quickstart-plan.md` — `docs/contract/sdk-quickstart.md`
+- `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-4-consume-parity-oracle-in-cli-and-mcp-tests-plan.md` — `_bmad-output/.../test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-5-validate-golden-lifecycle-parity-across-rest-and-sdk-plan.md` — `_bmad-output/story-automator/orchestration-5-20260527-181847.md`
+- `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-1-establish-refactor-baseline-and-governance-pin-map-plan.md` — `tests/fixtures/parity-contract.json`
+- `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-11-2-inventory-assign-and-pin-platform-prerequisites-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-4-stand-up-an-automated-axe-wcag-2-2-aa-ci-gate-for-the-operat-plan.md` — `tests/.../UI.E2E.Tests/README.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-1-deploy-production-dapr-deny-by-default-access-control-plan.md` — `docs/contract/dapr-policy-conformance-gates.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-12-wire-production-observability-and-alerts-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-13-publish-api-sdk-cli-and-mcp-consumer-references-plan.md` — `_bmad-output/project-context.md`, `docs/api/openapi-reference.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-14-publish-operations-and-audit-documentation-plan.md` — `_bmad-output/implementation-artifacts/6-1-...md`, `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-5-consolidate-contract-and-parity-ci-gates-plan.md` — `docs/operations/contract-parity-ci-gates.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-9-publish-traceable-nuget-release-packages-plan.md` — `docs/operations/release-packages.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-8-define-branch-and-ref-policy-plan.md` — `_bmad-output/project-context.md`, `_bmad-output/story-automator/orchestration-3-20260526-203745.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-9-inspect-tenant-and-per-provider-readiness-evidence-plan.md` — `_bmad-output/story-automator/orchestration-3-20260526-203745.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-1-implement-folder-aggregate-state-machine-with-c6-transition-plan.md` — `_bmad-output/story-automator/orchestration-3-20260526-203745.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-11-propagate-idempotency-keys-correlation-and-task-ids-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-12-commit-workspace-changes-with-unknown-outcome-reconciliation-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-13-surface-canonical-errors-and-operational-evidence-after-fail-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-14-emit-metadata-only-audit-and-observability-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-15-validate-lifecycle-replay-and-projection-determinism-plan.md` — `_bmad-output/story-automator/orchestration-3-20260526-203745.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-16-validate-lifecycle-security-boundaries-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-17-seed-lifecycle-capacity-test-harness-plan.md` — `_bmad-output/project-context.md`, `_bmad-output/story-automator/orchestration-3-20260526-203745.md`, `tests/load/reports/lifecycle-capacity-evidence.json`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-3-acquire-task-scoped-workspace-lock-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-4-inspect-lock-state-and-release-the-workspace-lock-plan.md` — `_bmad-output/project-context.md`, `_bmad-output/story-automator/orchestration-3-20260526-203745.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-5-enforce-workspace-path-policy-before-file-mutations-plan.md` — `_bmad-output/project-context.md`, `_bmad-output/story-automator/orchestration-3-20260526-203745.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-6-add-and-change-files-with-inline-and-streamed-content-transp-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-7-remove-files-with-metadata-only-events-and-provider-safe-ord-plan.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/epic-tenant-scoped-folder-access-and-lifecycle-retrospective.md` — `_bmad-output/project-context.md`
+- `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` — `"_bmad-output/project-context.md"`
+
+</details>
+
+## Compatibility notes
+
+Evidence and unrelated standalone spec lanes stay in place as inventoried. The migration does not relocate unrecognized reports. If a BMad module emitted an unrecognized file, its migration owner can select it separately. The original signed inputs, approval records, and historical receipt paths remain unchanged.
 
 ## Canonical story-by-story mapping
 
@@ -12662,10 +12768,10 @@ Every file backed up from the output store is listed once by original path and p
 - `spec-folders-file-identity-and-project-links/acceptance-tests.md` — stay: distinct File-identity design and Projects handoff, not part of Story 6.4
 - `spec-folders-file-identity-and-project-links/contracts.md` — stay: distinct File-identity design and Projects handoff, not part of Story 6.4
 - `spec-folders-file-identity-and-project-links/delivery-plan.md` — stay: distinct File-identity design and Projects handoff, not part of Story 6.4
-- `spec-story-1-17-apphost-distribution-and-ordinary-execution/.memlog.md` — move as document → _bmad-output/initiative-folders/spec-story-1-17-apphost-distribution-and-ordinary-execution/.memlog.md
-- `spec-story-1-17-apphost-distribution-and-ordinary-execution/SPEC.md` — move as document → _bmad-output/initiative-folders/spec-story-1-17-apphost-distribution-and-ordinary-execution/spec-story-1-17-apphost-distribution-and-ordinary-execution.md
-- `spec-story-1-17-apphost-distribution-and-ordinary-execution/apphost-distribution.md` — move as document → _bmad-output/initiative-folders/spec-story-1-17-apphost-distribution-and-ordinary-execution/apphost-distribution.md
-- `spec-story-1-17-apphost-distribution-and-ordinary-execution/qualification.md` — move as document → _bmad-output/initiative-folders/spec-story-1-17-apphost-distribution-and-ordinary-execution/qualification.md
+- `spec-story-1-17-apphost-distribution-and-ordinary-execution/.memlog.md` — move as document → _bmad-output/initiative-folders/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution/.memlog.md
+- `spec-story-1-17-apphost-distribution-and-ordinary-execution/SPEC.md` — move as document → _bmad-output/initiative-folders/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution.md
+- `spec-story-1-17-apphost-distribution-and-ordinary-execution/apphost-distribution.md` — move as document → _bmad-output/initiative-folders/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution/apphost-distribution.md
+- `spec-story-1-17-apphost-distribution-and-ordinary-execution/qualification.md` — move as document → _bmad-output/initiative-folders/companion-spec-story-1-17-apphost-distribution-and-ordinary-execution/qualification.md
 
 ### `_bmad-output/story-1-2-diff.patch`
 
