@@ -706,8 +706,11 @@ tracking:
     note: "No tracker issue opened in Story 11.2. Required before Story 11.8 can package-consume Commons.TenantAccess."
 verification_runs:
   - scope: "Task 1 manifest"
-    command: "Python YAML/schema assertions plus git cat-file -e for each recorded SHA:path"
-    result: "passed: 13 availability rows and 30 type paths"
+    command: "Historical record: git cat-file -e for each recorded SHA:path. The original YAML assertion command and schema were not retained."
+    result: "Originally reported: 13 availability rows and 30 type paths. The original schema assertion is unverified."
+  - scope: "Task 1 manifest replay (2026-12-04)"
+    command: "Run the exact-revision Task 1 manifest replay in evidence/story-11-2-task-1-manifest-replay-2026-12-04.md."
+    result: "Passed selected manifest shape and pinned Git blob checks: 13 verified rows and 30 type paths in the original revision, and 13 verified rows and 31 type paths in the reviewed manifest."
   - scope: "Release build"
     command: "dotnet restore Hexalith.Folders.slnx --property Configuration=Release -m:1 -p:NuGetAudit=false; dotnet build Hexalith.Folders.slnx --configuration Release --no-restore -m:1 -p:NuGetAudit=false"
     result: "passed: 0 warnings, 0 errors"

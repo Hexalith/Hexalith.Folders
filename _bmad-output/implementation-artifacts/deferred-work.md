@@ -2426,6 +2426,8 @@ archived: 2026-11-30
 ## Deferred from: code review of 11-2-land-platform-prerequisite-apis-in-shared-modules.md (2026-09-06)
 
 - “Python YAML/schema assertions” have no schema or script in the File List. Maybe-false (would be medium). Settle from the 2026-07-14 Task 1 command/script; if none existed, `verification_runs` overclaims.
+  status: done 2026-12-04
+  resolution: Qualified the unreproducible historical schema claim and recorded the exact-revision replay in [the dated addendum](evidence/story-11-2-task-1-manifest-replay-2026-12-04.md). It checks verified-row shape and resolves all listed type paths against the recorded Git pins, covering 13 rows and 30 paths in the July commit and 13 rows and 31 paths in the review commit. The frozen Story 11.2 definition is unchanged.
 
 - source_spec: none
   summary: Remaining contract-completeness leftovers from the Story 12.6 expired-key mapping slice, including the full mutation inventory in docs/contract/idempotency-and-parity-rules.md, generator fail-closed / previous-spine.yaml, and the SafeProblem HTTP 409 title.
