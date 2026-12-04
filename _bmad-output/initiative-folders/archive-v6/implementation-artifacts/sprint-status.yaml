@@ -1,0 +1,671 @@
+# generated: 2026-05-12T07:11:18+02:00
+# historical_reconciliation: 2026-09-21 A8-approved deterministic tracker delta applied under the continuing general execution hold; Story 10.8 done -> in-progress, Story 10.9 review -> done, Stories 1.17/4.22/12.7/13.7 added as backlog, Story 3.14 and all epic statuses unchanged. Approval record: authority-relock/2026-09-17/A8-FREEZE-APPROVAL-2026-09-21.yaml.
+# last_updated: 2026-12-04 (Story 13.1 Chunk 1 follow-up: seven accepted findings fixed, independently reviewed and verified locally -> review. Original review chunks 2 and 3 and deployed qualification remain pending.)
+# previous_update_2026_12_03_follow_up_review: 2026-12-03 (Story 13.1 Chunk 1 review corrections code review via bmad-code-review [4 layers, none failed; diff 98d86f36..de48cf81, 47 files; 23 raw findings verified against ForgejoSmartHttpGitTransport, ForgejoPinnedGitStream, ForgejoCommitDispatchState, ForgejoProvider, ForgejoProvider.Operations, ForgejoHttpMessageHandlerBuilderFilter, ForgejoHttpClientOptionsPostConfigure, FoldersServiceCollectionExtensions, ProviderDestinationPolicy, ProviderDestinationHttpHandler, GitHubResponseBufferingHandler, ConfigureProviderBindingService, and LayeredFolderAuthorizationService] -> in-progress. 0 decisions, 7 patch action items left in spec-13-1-provider-egress-review-corrections.md; 1 defer [original spec pre-final Core count receipt] appended to deferred-work.md; 10 rejected. Original Story 13.1 review chunks 2 [tests + 13.1 ops docs] and 3 [artifacts + bundled McpCli/k12] and deployed qualification remain pending. Spec frontmatter status left as-is [spec-kernel owned].)
+# previous_update_2026_12_03_corrections: 2026-12-03 (Story 13.1 Chunk 1 corrections implemented, independently reviewed, and moved to review. All 30 action items are verified. Original review chunks 2 and 3 and deployed qualification remain pending.)
+# previous_update_2026_12_03_review: 2026-12-03 (Story 13.1 code review chunk 1 of 3 [src/ + scripts/] via bmad-code-review [4 layers, none failed; diff 5dfd1aa6..1db7f560 -- src scripts, 46 files; 35 raw findings verified against Octokit.dll, System.Net.Http.dll, ProviderDestinationPolicy, ProviderDestinationHttpHandler, ForgejoPinnedGitStream, GitHubProvider.Operations, FoldersServerHostComposition, and spec-align-adapter-parity-documentation.md] -> in-progress. 3 decisions resolved by Jerome [UI-only bare-403 deferred to McpCli 6.1, legacy CLI/MCP fallback rejected per spec-align-adapter-parity-documentation.md, FoldersProviderDestinationOptions ValidateOnStart converted to patch] + 29 patches = 30 patch action items left in spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md; 1 defer in deferred-work.md; 5 rejected. Chunks 2 [tests + 13.1 ops docs] and 3 [artifacts + bundled McpCli/k12] pending. Spec frontmatter status left as-is [spec-kernel owned].)
+# previous_update_2026_11_29: 2026-11-29 (Story 12.2: EventStore 5.7+ confirmed-no-effect tenant-event retryability and mixed-version RouteCatalogAuthority compatibility implemented, independently reviewed, and verified locally; child spec spec-12-2-external-workload-authority.md reconciled to done; Platform owner accepted EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY on 2026-11-29.)
+# previous_update_2026_11_28: 2026-11-28 (Story 5.14 review corrections code review via bmad-code-review [4 layers, none failed; diff 65a0291b..b2e41ee4, 38 files; 23 raw findings verified against FolderSensitiveDiagnosticDetector, GatewayQueryExecutionSupport, GatewayQueryHandler, EventStoreOperationalStatusReadModel, ContextSearchQueryHandler, sibling Core handlers, SharedProjectionEpochCoordinator, and v2 Contract Spine] -> in-progress. 0 decisions, 10 patch action items left in spec-5-14-gateway-query-review-corrections.md; 1 pre-existing defer [sibling operational handler clock-skew tolerance] appended to deferred-work.md; 6 rejected. Original Story 5.14 test and artifact review chunks remain pending. Spec frontmatter status left as-is [spec-kernel owned].)
+# previous_update_2026_11_27_corrections: 2026-11-27 (Story 5.14 review corrections moved to review. All 20 source-review action items were verified. Independent review fixes passed, five pre-existing findings were deferred, and the original test and artifact review chunks are pending.)
+# previous_update_2026_11_26: 2026-11-26 (Story 12.2 Platform prerequisite accepted for disposable source qualification)
+# previous_update_2026_11_21: release repairs, SDK isolation, preserved story keys and Forgejo selection in ../planning-artifacts/sprint-change-proposal-2026-11-21.md
+# previous_update_2026_11_20: repository audit applied to existing stories and open maintenance items; see sprint-change-proposal-2026-11-20.md
+# previous_update_2026_11_13: 2026-11-13 (correct-course sprint-change-proposal-2026-11-13: Story 12.2's strict fixture can never match a pre-provisioned owner workload enrollment because it draws a random run identity each run. Its enrollment now comes from a Platform run-owned workload-binding authority (Platform Story 2.12, backlog); owner enrollment proof moves to Platform Story 10.1. New pending external node EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY gates 12.2; 12.2 stays in-progress.)
+# previous_story_5_12_followup_build: 2026-11-11 (Story 5.12 follow-up build completed -> review; all ten approved patches plus four independent-review corrections implemented. McpCli 46/46; full Contracts 677/682 with exactly the five approved PD10 failures; Release solution 0 warnings/errors; all three review layers completed and every finding triaged. No new deferrals; existing AppHost source/package collision and PD10 reseal remain with their owners.)
+# previous_story_5_12_followup_review: 2026-11-11 (Story 5.12 follow-up code review via bmad-code-review [4 layers, none failed; diff a9c77c85..976be351, 49 files; 32 raw findings verified against McpCli ExtensionValidator/SettingsResolver/SchemaDeriver, FolderCommandValidator, FolderDomainProcessor, the Pd10 v2 seam and the workflow] -> in-progress. 1 decision resolved by Jerome [E6: keep extensions[taskId], correct the record: domain already requires the taskId extension on every /process Command, McpCli profile allowlist is a prerequisite for all 13 Commands, `--`-suffix values are a platform-wide Gateway limit] + 9 patches = 10 action items left in the spec; 1 defer in deferred-work.md; 13 rejected. Previous: 2026-11-11 (Story 5.12 approved review fixes completed via bmad-build -> review; 16 patches plus C10 allOf correction; McpCli 44/44, CI wiring 6/6, client generation 75/75, full Contracts 675/680 with the five approved PD10 failures; Release solution build 0 warnings/errors. Independent review completed; runtime catalog enrollment deferral retained; AppHost source/package collision remains blocked.))
+# previous_story_5_12_review: 2026-11-10 (Story 5.12 code review via bmad-code-review [4 layers, none failed; diff c5c8c194..a9c77c85, 82 files; 59 raw findings verified against McpCli Core source, the v2 spine and FolderDomainProcessor] -> in-progress. 3 decisions resolved by Jerome [drop fixed ACL effect member, route optional non-task task association via McpCli extensions[taskId] + derive header fields from spine, separate contract-spine CI step for the McpCli selector] + 13 patches = 16 action items left in the spec; 2 defers in deferred-work.md; 21 rejected. Previous: 2026-11-10 (bmad-correct-course sprint-change-proposal-2026-11-10: Hexalith.McpCli replaces the Folders-specific CLI/MCP. Epic 5 keys 5-8..5-11 renamed to their re-scoped McpCli enrollment stories [old keys 5-8-cli-workspace-preparation-and-lock-lifecycle, 5-9-cli-file-context-commit-status-error-and-audit-behavior, 5-10-mcp-workspace-preparation-and-lock-lifecycle, 5-11-mcp-file-context-commit-status-error-and-audit-behavior]; 5-12..5-15 added as backlog; HXF-MCP-001 action item redirected to McpCli. Previous: 2026-11-04 (Story 12.3 code review chunk 1 of 3 [src] via bmad-code-review [4 layers, none failed; frozen diff 28513763..d6fda13a -- src/, 72 files; 82 raw findings verified at d6fda13a and rechecked on main 46214293] -> in-progress. 7 decisions resolved by Jerome [terminal-status Pending resolution, extend v1 spine, retire JSON PutFileStream, receipt-relevant erasure generation, per-workspace+task operationId replay, digest operational content bookkeeping, breaking-change notice for 1.3.2+] + 33 patches = 40 action items left in the spec; 4 defers in deferred-work.md; 31 rejected; 3 already fixed on main [21d9c38e, 9a818bb6, c901c8be]. Chunks 2 [tests] and 3 [docs/scripts] pending. Spec frontmatter status left as-is [spec-kernel owned].)))
+# previous_last_updated: 2026-10-23 (Story 11.5 follow-up code review of the chunk-3 patch completion via bmad-code-review [4 layers, none failed; diff 5b6b5dee..7959bae0; 32 raw findings] -> done. 5 test-only patches applied: Validate-path canonical tag and access-operation fingerprints [incl. FingerprintReflectsPostDedupOperations], archive Zeta and per-provider discovery vectors, ExternalRepositoryRefFingerprint(BindRepository) wrapper vector, opaque-identifier near-miss rows, FixedTimeEquals malformed-expected rows; 6 new digests from 591194c7 baseline probes [3 also cross-checked in Python]; 7 temporary production mutations each caught, then restored byte-identical; focused 122/122, full 2,366 [2,364 passed, 2 configured skips, 0 failures], Debug source build 0W/0E. 1 defer [MutateWorkspaceFile optional-field fingerprint ambiguity, pre-existing] in deferred-work.md, 21 rejected. Existing Aspire CS1704, CI CS0234 and PD10 deferrals preserved.) Prior: 2026-10-23 (Story 11.5 approved chunk-3 patches completed via bmad-build -> review; all 10 action items checked, 27 baseline-source golden cases, 113 focused tests, final core suite 2355 passed / 2 configured skips / 0 failures, Debug source build 0W/0E, formatting and nine Hashing dependency negative controls passed; independent review completed, four fixture corrections applied, no new deferrals. Existing Aspire CS1704 and CI/PD10 deferrals preserved.)
+# project: Hexalith.Folders
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: {project-root}/_bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+
+generated: '05-12-2026 07:11'
+last_updated: '12-04-2026 00:39'
+closure_update: '2026-08-24 (Story 10.6 planning/NFR traceability blocker reconciled
+  to the authoritative 73-row PRD/epics inventory; focused NFR gate 16/16 and complete
+  Contracts.Tests 284/284 green; Story 10.6 closed without runtime or wire changes.)'
+project: Hexalith.Folders
+project_key: NOKEY
+tracking_system: file-system
+story_location: "{project-root}/_bmad-output/implementation-artifacts"
+reconciliation_journal:
+  - recorded_on: '2026-09-21'
+    reason: A8-approved deterministic lifecycle and provenance reconciliation under the continuing general execution hold.
+    approval_record: _bmad-output/planning-artifacts/authority-relock/2026-09-17/A8-FREEZE-APPROVAL-2026-09-21.yaml
+    approval_record_sha256: 471fb9d2d4ecf1dc837928787a24cb2c810334ef54920795ff10105d340ad972
+    pre_a8_section9_result: _bmad-output/planning-artifacts/relock-section9-result-2026-09-17.yaml
+    pre_a8_section9_sha256: 247b197c772df185af9710257c1042714ddb2d04a6836ed43ba4a0e3745c92bc
+    input_sha256: 98e779e58c2e5ebea18cd669c4913ffb410b1977a832f4b34cf4948523b7dc7e
+    lifecycle_changes:
+      - story_id: '10.8'
+        old: done
+        new: in-progress
+      - story_id: '10.9'
+        old: review
+        new: done
+    backlog_rows_added: ['1.17', '4.22', '12.7', '13.7']
+    unchanged_reconciled_row:
+      story_id: '3.14'
+      lifecycle: backlog
+    epic_status_changes: none
+    general_execution_hold_during_reconciliation: true
+
+# EXECUTION CONTROL — approved 2026-08-04 via
+# sprint-change-proposal-2026-08-04.md. Until the canonical planning manifest,
+# epics, UX, statuses, and active contexts are reconciled, do not create or start
+# additional stories from the stale epics.md. Preserve the existing narrow
+# allowance: Story 12.6 may finish in-progress work; Story 10.8 remains gated by
+# its dedicated hard prerequisites. Story 3.10 is held pending status/authority
+# reconciliation. Preserve completed evidence and truthful lifecycle history.
+
+development_status:
+  # Epic 1: Bootstrap Canonical Contract For Consumers And Adapters
+  epic-1: done
+  1-1-establish-a-consumer-buildable-module-scaffold: done
+  1-2-establish-root-configuration-and-submodule-policy: done
+  1-3-seed-minimally-valid-normative-fixtures: done
+  1-4-author-phase-0-5-pre-spine-workshop-deliverables: done
+  1-5-finalize-idempotency-equivalence-and-adapter-parity-rules: done
+  1-6-author-contract-spine-foundation-and-shared-extension-vocabu: done
+  1-7-author-tenant-folder-provider-and-repository-binding-contrac: done
+  1-8-author-workspace-and-lock-contract-groups: done
+  1-9-author-file-mutation-and-context-query-contract-groups: done
+  1-10-author-commit-and-workspace-status-contract-groups: done
+  1-11-author-audit-and-ops-console-query-contract-groups: done
+  1-12-wire-nswag-sdk-generation-with-idempotency-helpers: done
+  1-13-generate-the-c13-parity-oracle: done
+  1-14-wire-contract-spine-drift-and-generated-client-ci-gates: done
+  1-15-wire-safety-invariant-ci-gates: done
+  1-16-wire-exit-criteria-and-parity-completeness-gates: done
+  1-17-publish-the-pd10-v2-authorization-contract-spine: backlog
+  # needs Platform epic 2-6 and stories 10-1/3
+  epic-1-retrospective: done
+
+  epic-2: done
+  2-1-stand-up-domain-service-host-with-tenants-integration: done
+  2-2-implement-organization-aggregate-acl-baseline: done
+  2-3-create-folders-within-a-tenant: done
+  2-4-grant-and-revoke-folder-access: done
+  2-5-inspect-effective-permissions: done
+  2-6-enforce-layered-authorization-with-safe-denials: done
+  2-7-inspect-folder-lifecycle-and-binding-status: done
+  2-8-archive-folders-with-audit-preservation: done
+  2-9-react-to-tenants-events-through-worker-handlers: done
+  epic-2-retrospective: done
+
+  epic-3: in-progress
+  3-1-configure-provider-binding-and-credential-reference: done
+  3-2-define-igitprovider-port-and-capability-model: done
+  3-3-github-capability-discovery-and-safe-readiness: done
+  3-4-forgejo-capability-discovery-safe-readiness-and-contract-dri: done
+  3-5-validate-provider-readiness-with-safe-diagnostics: done
+  3-6-request-asynchronous-creation-of-a-repository-backed-folder: done
+  3-7-bind-an-existing-repository-to-a-folder: done
+  3-8-define-branch-and-ref-policy: done
+  3-9-inspect-tenant-and-per-provider-readiness-evidence: done
+  3-10-github-repository-provisioning-binding-and-branch-ref-behavi: done
+  3-11-github-file-mutation-commit-status-and-failure-behavior: done
+  3-12-forgejo-repository-provisioning-binding-and-branch-ref-behav: done
+  3-13-forgejo-file-mutation-commit-status-and-failure-behavior: done
+  3-14-complete-asynchronous-repository-creation-and-binding: backlog
+  # prerequisite 12.1 .. 12.7
+  epic-3-retrospective: optional
+
+  epic-4: in-progress
+  4-1-implement-folder-aggregate-state-machine-with-c6-transition: done
+  4-2-prepare-workspace-from-a-ready-repository-backed-folder: done
+  4-3-acquire-task-scoped-workspace-lock: done
+  4-4-inspect-lock-state-and-release-the-workspace-lock: done
+  4-5-enforce-workspace-path-policy-before-file-mutations: done
+  4-6-add-and-change-files-with-inline-and-streamed-content-transp: done
+  4-7-remove-files-with-metadata-only-events-and-provider-safe-ord: done
+  4-8-query-file-context-with-policy-boundaries: done
+  4-9-inspect-workspace-and-projection-currency: done
+  4-10-surface-workspace-cleanup-status-without-repair-automation: done
+  4-11-propagate-idempotency-keys-correlation-and-task-ids: done
+  4-12-commit-workspace-changes-with-unknown-outcome-reconciliation: done
+  4-13-surface-canonical-errors-and-operational-evidence-after-fail: done
+  4-14-emit-metadata-only-audit-and-observability: done
+  4-15-validate-lifecycle-replay-and-projection-determinism: done
+  4-16-validate-lifecycle-security-boundaries: done
+  4-17-seed-lifecycle-capacity-test-harness: done
+  4-18-eventstore-backed-workspace-transition-evidence-projection: backlog
+  # 4.22 and 11.15 lack accepted delivery.
+  # 12.2 passed newer qualification tests, but performance, release, and governance gates remain open.
+  4-19-prove-durable-workspace-prepare-and-lock-lifecycle: backlog
+  4-20-prove-durable-file-mutation-and-bounded-context-lifecycle: backlog
+  4-21-prove-real-commit-retry-conflict-and-unknown-outcome-reconci: backlog
+  4-22-implement-the-pd11-guard-discriminated-lifecycle: backlog
+  # needs 1.17
+  4-23-enforce-canonical-lock-identity-and-c7-lock-timing: backlog
+  epic-4-retrospective: optional
+
+  epic-5: in-progress
+  5-1-ship-sdk-convenience-helpers-samples-and-quickstart: done
+  5-2-cli-tenant-folder-provider-readiness-and-binding-commands: done
+  5-3-mcp-tenant-folder-provider-readiness-and-binding-tools-resou: done
+  5-4-consume-parity-oracle-in-cli-and-mcp-tests: done
+  5-5-validate-golden-lifecycle-parity-across-rest-and-sdk: done
+  5-6-validate-behavioral-parity-across-cli-and-mcp: done
+  5-7-validate-mixed-surface-handoff-scenario: done
+  5-8-enroll-workspace-preparation-and-lock-lifecycle-through-mcpcli: in-progress
+  # blocked by 4.19, 5.13–5.14, and McpCli Folders enrollment.
+  5-9-enroll-file-context-commit-status-error-and-audit-operations: backlog
+  5-10-enroll-tenant-folder-acl-provider-readiness-and-binding-op: backlog
+  5-11-prove-four-surface-parity-and-mixed-surface-handoff-through: backlog
+  5-12-declare-folders-operations-in-decorated-mcpcli-contracts: done
+  5-13-admit-and-authorize-gateway-dispatched-folders-commands: in-progress
+  5-14-serve-folders-reads-through-gateway-query-handlers: in-progress
+  5-15-retire-hexalith-folders-cli-and-hexalith-folders-mcp: backlog
+  epic-5-retrospective: done
+
+  epic-6: in-progress
+  6-1-audit-and-operation-timeline-query-endpoints: done
+  6-2-scaffold-frontcomposer-hosted-read-only-operations-console: done
+  6-3-render-operator-disposition-labels-as-primary-visual: done
+  6-4-implement-sensitive-metadata-redaction-affordance: done
+  6-5-author-console-diagnostic-wireflow-notes: done
+  6-6-build-folder-and-workspace-diagnostic-pages: done
+  6-7-build-provider-readiness-and-support-diagnostic-pages: done
+  6-8-build-audit-and-operation-timeline-diagnostic-pages: done
+  6-9-implement-incident-mode-last-resort-read-path: done
+  6-10-enforce-console-performance-and-perceived-wait-ux: done
+  6-11-verify-no-mutation-enforcement-and-accessibility: done
+  6-12-populate-readiness-lock-dirty-state-and-failed-operation-pro: backlog
+  # blocked by unimplemented 4.22 lifecycle rules and unfinished 12.2 acceptance gates
+  6-13-populate-provider-status-sync-status-and-projection-freshnes: backlog
+  6-14-prove-populated-deployed-host-diagnostic-and-transition-evid: backlog
+  epic-6-retrospective: done
+
+  epic-7: done
+  7-1-deploy-production-dapr-deny-by-default-access-control: done
+  7-2-configure-production-oidc-and-secret-store-integration: done
+  7-3-build-container-images-with-stable-dapr-app-ids: done
+  7-4-consolidate-baseline-build-and-unit-ci-gates: done
+  7-5-consolidate-contract-and-parity-ci-gates: done
+  7-6-consolidate-security-and-redaction-ci-gates: done
+  7-7-add-capacity-smoke-ci-gate: done
+  7-8-wire-scheduled-drift-and-policy-conformance-workflows: done
+  7-9-publish-traceable-nuget-release-packages: done
+  7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets: done
+  7-11-enforce-c3-retention-and-tenant-deletion-behavior: done
+  7-12-wire-production-observability-and-alerts: done
+  7-13-publish-api-sdk-cli-and-mcp-consumer-references: done
+  7-14-publish-operations-and-audit-documentation: done
+  7-15-publish-provider-and-error-documentation: done
+  7-16-publish-nfr-traceability-bridge: done
+  7-17-publish-adr-set-and-maintenance-runbooks: done
+  7-18-restore-shared-test-host-composition-baseline: done
+  epic-7-retrospective: done
+
+  epic-8: done
+  8-1-implement-the-8-missing-bucket-a-canonical-rest-server-route: done
+  8-2-implement-the-7-ops-console-diagnostics-rest-server-routes-b: done
+  8-3-wire-exercise-cross-surface-parity-and-gate-the-four-surface: done
+  8-4-stand-up-an-automated-axe-wcag-2-2-aa-ci-gate-for-the-operat: done
+  8-5-drive-the-residual-test-baseline-honestly-green: done
+  8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent: done
+  epic-8-retrospective: done
+
+  epic-9: done
+  9-1-adopt-the-eventstore-and-tenants-platform-aspire-helpers: done
+  9-2-add-the-memories-search-index-server-to-the-apphost-topology: done
+  9-3-apply-folders-memories-routing-config-and-synchronize-artifa: done
+  epic-9-retrospective: done
+
+  epic-10: in-progress
+  10-1-define-the-worker-side-semantic-indexing-port-and-memories-d: done
+  10-2-build-the-folders-owned-indexing-bridge-projection: done
+  10-3-author-authorized-asynchronous-indexing-on-file-write-and-co: done
+  10-4-emit-searchindexentryremoved-on-removal-archive-and-prove-en: done
+  10-5-expose-an-authorized-folders-query-facade-over-memories: done
+  10-6-replace-the-fail-closed-content-materializer-with-a-metadata: done
+  10-7-eventstore-backed-search-bridge-and-deployed-server-registra: done
+  10-8-real-produce-index-authorize-hydrate-redact-search-round-tri: in-progress
+  # Prerequisites :
+  # 12.3: durable workspace content storage.
+  # 12.5: indexing retry and reconciliation.
+  # 12.2, 4.20, 11.15: completed prerequisite acceptance.
+  
+  10-9-authorized-body-content-materialization-c9-gated: done
+  epic-10-retrospective: done
+
+  epic-11: in-progress
+  11-1-establish-refactor-baseline-and-governance-pin-map: done
+  11-2-inventory-assign-and-pin-platform-prerequisites: done
+  11-3-apply-wire-preserving-repository-hygiene: done
+  11-4-consolidate-server-transport-envelope-and-route-helper-dupli: done
+  11-5-consolidate-domain-and-provider-helper-duplication: done
+  11-6-consolidate-cli-mcp-adapter-core-and-secure-bearer-transport: backlog
+  11-7-consolidate-deterministic-time-context-and-path-test-helpers: backlog
+  11-8-adopt-commons-eventstore-primitives-in-the-folders-domain: backlog
+  11-9-delete-hexalith-folders-servicedefaults-and-consume-commons: backlog
+  11-10-adopt-eventstore-admission-and-subscription-mapping-seams: backlog
+  11-11-adopt-frontcomposer-user-context-token-oidc-and-shared-shell: backlog
+  11-12-modernize-the-generated-client-and-shared-idempotency-ulid-h: backlog
+  11-13-delete-obsolete-local-code-and-synchronize-planning-maintena: backlog
+  11-14-adopt-memories-publication-and-search-client-seams: backlog
+  11-15-maintain-the-dcp-capable-cross-repository-verification-lane: backlog
+  11-16-replace-brittle-governance-and-ci-pins-with-behavioral-gates: backlog
+  11-17-consolidate-eventstore-gateway-doubles-and-rejection-conform: backlog
+  11-18-consolidate-provider-and-repository-fakes-in-folders-testing: backlog
+  11-19-adopt-fluent-ui-tables-controls-icons-loading-and-layout-pri: backlog
+  11-20-record-apphost-servicedefaults-query-handler-and-tenant-sema: backlog
+  11-21-run-final-boundary-package-test-e2e-accessibility-and-govern: backlog
+  epic-11-retrospective: optional
+
+  epic-12: in-progress
+  12-1-eventstore-backed-folder-repository-retire-noop-and-implemen: done
+  # needs Stories 4.22 and 11.15
+  # 2026-11-13: 12.2 also needs Platform Story 2.12 (run-owned workload authority, EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY)
+  # 2026-11-21: Platform 2.12 is done. All three Folders strict cases passed on the reviewed November 15 inputs. Selected-gitlink qualification, SM4, release and governance gates remain open.
+  # 2026-11-26: All three strict cases passed on the selected gitlinks. The Platform owner accepted disposable source qualification. SM4, publication, staging, deployed-consumer evidence, PD10/A6b and independent whole-story acceptance remain open.
+  # 2026-11-29: All three strict cases plus quiet-load SM4 budgets (ack p95 499.52 ms, status p95 149.02 ms, workers p95 931.69 ms) passed on Folders cc0b3039 / EventStore e305c56d2 / Platform 2fb644bf, and the Platform owner accepted EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY for disposable source qualification on the current pins. Publication (including EventStore 5.7+ tenant-event retryability), mixed-version authority compatibility, staging, deployed-consumer evidence, PD10/A6b and independent whole-story acceptance remain open.
+  12-2-durable-projections-and-task-completion-pipeline: in-progress
+  # Platform Story 10.1
+  12-3-durable-workspace-file-content-store-and-content-read-source: in-progress
+  12-4-real-git-commit-executor-and-provider-write-path: backlog
+  12-5-at-least-once-memories-egress-and-reconciler: backlog
+  12-6-implement-durable-all-mutations-idempotency-and-expired-key: in-progress
+  12-7-protect-confidential-operational-values: backlog
+  epic-12-retrospective: optional
+
+  epic-13: in-progress
+  13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips: review
+  13-2-fail-safe-fallback-authorization-policy-and-sidecar-only-app: backlog
+  13-3-credential-file-0600-permissions: backlog
+  13-4-real-readiness-snapshot-source-and-ui-health-endpoints: backlog
+  13-5-wire-alert-instruments-and-production-dapr-state-store-and-r: backlog
+  13-6-rate-limiting-timeouts-body-caps-and-sensitive-value-filter: backlog
+  13-7-deliver-the-supported-production-profile-and-recovery-drill: backlog
+  epic-13-retrospective: optional
+action_items:
+  - epic: 7
+    action: >-
+      Record passing push CI and contract-spine gates for the commit containing the synchronized submodule
+      revisions and the Release fixes. Run 44873203413 on 73ca79b4 had 12 failing Contracts cases and one
+      packaged AppHost case. The local repairs align the Dapr package and workflow expectations, refresh
+      the pending PD10 inventory and resolve the EventStore.Contracts mismatch in the packaged owner catalog.
+      See ../planning-artifacts/sprint-change-proposal-2026-11-21.md for reproduction and verification.
+    owner: "Release maintainer / Builds / Folders AppHost"
+    priority: high
+    status: open
+  - epic: 11
+    action: >-
+      Isolate both client generation outputs in the existing regression test. Verify parity with the committed
+      bytes and a stable tracked-client hash during normal, concurrent-read and interrupted runs. Carry that
+      requirement into Story 11.12 when modernizing the SDK. Fix isolation before the final candidate regeneration.
+    # Verified byte parity and zero writes to the tracked client during normal and interrupted generation with concurrent readers.
+    owner: "SDK maintainer"
+    priority: high
+    status: done
+  - epic: 5
+    action: >-
+      Correct the SDK quickstart and lifecycle sample. Document a runnable supported v1 request and the
+      identity/configuration required for the v2 candidate. Exercise lock acquisition, release and reacquisition
+      using the applied fence on an authorized host. Identify the .NET and PowerShell prerequisites, source-build
+      flags and direct-only submodule setup in the onboarding instructions. Cross-link ADR 0001 to the current
+      actor-backed write path. This is a documentation and sample correction to the completed Story 5.1.
+    owner: "SDK maintainer / developer documentation"
+    priority: medium
+    status: open
+  - epic: 7
+    action: >-
+      Route the two mutable reusable workflow references (Dependency Review and CodeQL) to the CiCd owner for
+      review and revision pinning. Verify resolved commits and the shared update process before adoption.
+    owner: "CiCd maintainer / Folders release maintainer"
+    priority: medium
+    status: open
+  - epic: planning
+    action: "Apply the 2026-06-27 correct-course artifact synchronization: epics.md
+      counts/classification/FR58 coverage, UX FR58 addendum, wireflow FR58 note, C3/C4
+      NFR traceability clarification, and architecture live-state wording."
+    owner: "Paige / Winston / Amelia"
+    priority: high
+    status: done
+  - epic: planning
+    # Approved 2026-07-14 and recovered/re-approved 2026-08-04 via
+    # sprint-change-proposal-2026-08-04.md after the non-propagated correction
+    # caused a repeat NOT READY implementation-readiness result.
+    action: "Execute the approved Major planning-authority recovery: create the canonical
+      story manifest; reconcile epics.md requirements, classifications, ratified story
+      inventory, ownership, dependencies, acceptance floors, and generated counts;
+      reconcile UX vocabulary, authorized search, incident authorization, and MVP
+      component phasing; reconcile lifecycle statuses and active contexts from evidence;
+      add planning-consistency validation; then rerun implementation readiness into
+      a non-overwriting report. Preserve the Story 12.6/10.8 allowance and hold new
+      story starts plus Story 3.10 until authority reconciliation completes."
+    owner: "John / Winston / Product Owner / Sally / Amelia / Murat / Security"
+    priority: high
+    status: open
+  - epic: 10
+    action: "Stand up and run the DCP-capable AppHost lane for Epic 10 live evidence:
+      topology boot, folders-index auto-provisioning, SearchIndexEntryChanged, SearchIndexEntryRemoved,
+      archived status filtering, and query-facade search/hydration."
+    owner: "Jerome / Platform"
+    priority: high
+    status: open
+  - epic: 10
+    # The 2026-07-07 record-limitation branch remains valid historical evidence. The approved
+    # 2026-07-14 structural correction supersedes its ownership deferral: production wiring is
+    # now Epic 10 Story 10.7, not Workstream 11 Story 11.10.
+    action: "Implement the Server-side EventStore-backed search bridge read model
+      and deployed registration for query-facade hydration and indexing-status paths
+      under Story 10.7."
+    owner: "Amelia / Winston"
+    priority: high
+    status: done
+  - epic: 10
+    action: "Replace or extend the fail-closed content materializer so real folder
+      mutation evidence can populate the search index under C4/C9 policy."
+    owner: "Amelia / Murat"
+    priority: high
+    status: done   # 2026-07-14 Story 10.6 delivered metadata-derived materialization; authorized real-content remains the separate C9-gated follow-up below.
+  - epic: 10
+    # 2026-07-14 follow-up recorded from bmad-correct-course provenance:
+    # sprint-change-proposal-2026-07-07-content-materializer.md section 5; Story 10.6 AC9.
+    action: "Authorize and implement real-content (body-text) materialization only
+      after explicit C9 content-exposure sign-off; metadata-derived materialization
+      remains the safe default until Security and PM approve the exposure contract."
+    owner: "Security / PM / Amelia"
+    priority: high
+    status: open
+  - epic: 10
+    # 2026-08-05 recorded via bmad-build review of Story 10.6. This drift is NOT a Story 10.6
+    # defect and 10.6 is explicitly forbidden from touching planning prose, but it is the SOLE
+    # remaining reason 10.6 cannot satisfy AC11 and close. It has now silently re-blocked the
+    # story across four sessions (2026-07-15 twice, 2026-08-04, 2026-08-05), each time reproducing
+    # the identical two failures, so it is promoted out of 10.6's debug log into an owned item.
+    # Resolved 2026-08-24 by sprint-change-proposal-2026-08-24.md. The net +3 was five independently
+    # owned requirements minus two consolidations, not three tail bullets. PRD and epics remain unchanged
+    # at 73; the Story 7.16 table/tests/gate/report now relock all 73 current hashes and owned evidence gaps.
+    # Verification: focused NFR gate 16/16; complete Contracts.Tests 284/284.
+    action: "Reconciled the PRD/NFR traceability bridge to the authoritative 73-row
+      PRD/epics inventory, including current hashes, category ranges, ownership, and
+      exact-cardinality conformance. Story 10.6 AC11 is green."
+    owner: "John / Murat"
+    priority: high
+    status: done
+  - epic: 10
+    # Resolved 2026-07-07 via bmad-correct-course (sprint-change-proposal-2026-07-07-memories-facade-dapr-egress):
+    # "route through the Dapr sidecar invoke" branch taken (make the enforcement real, not weaken the claim).
+    # The Server facade composes Memories:BaseAddress as the sidecar service-invocation endpoint
+    # ({DAPR_HTTP_ENDPOINT}/v1.0/invoke/memories/method/), so the search egress traverses Dapr and the
+    # production folders->memories GET /api/search invoke allow-rule + mTLS are the operative network-layer
+    # control (architecture I-3/S-4/Query Facade aligned; over-claim caveat removed). No client-code change
+    # (MemoriesClient composes BaseAddress + api/search); explicit absolute Memories:BaseAddress stays a
+    # direct-URL override for hermetic tests. New hermetic FoldersContextSearchFacadeRegistrationTests pins
+    # the composed endpoint; existing DaprPolicyConformanceTests now validate a path the live client exercises.
+    # Live aspire-run proof remains BLOCKED-PENDING the DCP lane (carried Epic 9 residual, not new).
+    action: "Resolve the Memories read-facade egress policy: route Memories:BaseAddress
+      through Dapr sidecar invoke or revise policy evidence so it does not over-claim
+      Dapr enforcement. RESOLVED (route-through-sidecar branch)."
+    owner: "Winston / Platform"
+    priority: medium
+    status: done
+  - epic: 10
+    action: "Reconcile .slnx canonical inventory drift in ScaffoldContractTests.SolutionContainsOnlyCanonicalBuildableProjects
+      while preserving intentional submodule project entries."
+    owner: "Amelia"
+    priority: medium
+    status: open
+  - epic: 10
+    action: "Resolve SemanticIndexing versus SearchIndexing naming drift by renaming
+      safely or adding a clear ADR explaining the retained term and its limits."
+    owner: "Paige / Winston / Amelia"
+    priority: low
+    status: open
+  - epic: 9
+    action: "Stand up a DCP-capable `aspire run` boot lane (CI or local) — or `aspire
+      update` to align CLI 13.4.5 to DCP/Hosting 13.4.6 — and record live-boot evidence
+      (all 6 services healthy, no eventstore-admin*, folders-index auto-provisioned).
+      Closes the live-boot half of AC6/AC7 owed across 9.1/9.2/9.3."
+    owner: "Jerome / Platform"
+    priority: high
+    status: open
+  - epic: 9
+    action: "Reconcile the three-way Aspire version drift: update architecture.md,
+      epics.md AR-INFRA-01, and project-context.md to the authoritative Directory.Packages.props
+      pins (Aspire 13.4.6 + CommunityToolkit.Aspire.Hosting.Dapr 13.4.0-preview.1.260602-0230)."
+    owner: "Winston"
+    priority: medium
+    status: done
+  - epic: 9
+    action: "Resolve the inert resiliency.yaml in gateway-only mode (9.1 LOW-1): enhance
+      Hexalith.EventStore.Aspire to load resiliency for gateway-only sidecars, or
+      remove the dead file with documented rationale."
+    owner: "Amelia"
+    priority: medium
+    status: open
+  - epic: 9
+    action: "REVISED 2026-06-23 (sprint-change-proposal-2026-06-23-story-10-3-searchindexentrychanged-mechanism):
+      the producer PUBLISHES SearchIndexEntryChanged via Dapr pub/sub, so a folders/folders-workers
+      -> memories SERVICE-INVOKE authorization is NOT required and was never the right
+      model. Production Dapr access-control already models this correctly (deny-by-default;
+      folders-workers publishes to memories-events via the pubsub component; memories
+      subscribes). Remaining work lands in Story 10.3: update tests/Hexalith.Folders.Contracts.Tests/OpenApi/DaprPolicyConformanceTests.cs
+      expectations (assert publish/subscribe scopes for memories-events; drop the
+      'deferred to Epic 10' framing), keeping the conformance closed-sets in lockstep."
+    owner: "Murat / Amelia"
+    priority: high
+    status: done
+  - epic: 9
+    action: "Run create-story for Epic 10 stubs 10.1-10.5 and confirm C4 (large-file)
+      + C9 (path-exposure) gating readiness before Epic 10 kickoff."
+    owner: "John"
+    priority: high
+    status: done
+  - epic: 9
+    action: "Document and proactively align the cross-repo CommunityToolkit.Aspire.Hosting.Dapr
+      / Aspire version coupling between Folders and the platform .Aspire submodules
+      to prevent NU1605 recurrence."
+    owner: "Amelia"
+    priority: medium
+    status: in-progress
+  - epic: 9
+    action: "Reconcile dev-record test counts at story close (not only at review)
+      — minor under-counts recurred in 9.2/9.3."
+    owner: "Amelia"
+    priority: low
+    status: done
+  - epic: 8
+    # Re-homed 2026-07-07 via bmad-correct-course (sprint-change-proposal-2026-07-07-193110): scheduled into
+    # Epic 11 Story 11.7 (test-helper consolidation) with two added acceptance criteria — (1) consolidate the
+    # rejection-propagating InProcessRejectionPropagatingGatewayClient onto the shared Hexalith.Folders.Testing
+    # surface as the single canonical acceptance-path double + dedup the nine RecordingEventStoreGatewayClient
+    # flattening copies in Server.Tests into one documented request-recording double; (2) add the
+    # EventStoreGatewayDoubleConformanceTests allowlist guard (ScaffoldContractTests source-scan idiom) that
+    # rejects new ad-hoc IEventStoreGatewayClient doubles + a positive test proving canonical FolderResultCode
+    # rejection propagation. Completion signal (no flattening copies exist; shared propagating helper is the
+    # approved pattern) is delivered when Story 11.7 reaches done.
+    action: "Add or extend a guard that rejects new in-process EventStore gateway
+      test doubles which do not propagate DomainServiceWireResult rejections with
+      canonical reason codes. RE-HOMED to Epic 11 Story 11.7 (two ACs added)."
+    owner: "Amelia / Murat"
+    priority: high
+    status: in-progress
+  - epic: 8
+    action: "Reconcile the remaining Epic 5 provider-readiness idempotency_key_not_accepted
+      strings to canonical idempotency_key_not_allowed, or document a deliberate exception
+      in contract/parity evidence."
+    owner: "Amelia"
+    priority: medium
+    status: done
+  - epic: 8
+    # Scoped 2026-07-08 via bmad-correct-course (sprint-change-proposal-2026-07-08-rest-negative-path-coverage.md):
+    # Minor/Direct-Adjustment, test-only. Four route-level Server.Tests additions approved as drafted —
+    # (1) ListFolderAclEntries 200 entry-shape/aclEntryId round-trip; (2) authenticated 403 denied_safe via
+    # tenant-mismatch for ACL-list + retry-eligibility reads (no new denying-double needed);
+    # (3) op7 GetWorkspaceRetryEligibility 404 (unknown workspace) + 503 (throwing read model);
+    # (4) op3 UpdateFolderAclEntry route-level 404 via faulting-gateway double. No src/spine/parity change.
+    # Stays open pending implementation (recommended: focused bmad-dev-story). Owner Amelia impl / Murat verify.
+    action: "Extend Story 8.1 REST negative-path coverage for authenticated 403 safe
+      denial, selected 404/503 read legs, and route-level ListFolderAclEntries 200
+      shape."
+    owner: "Murat / Amelia"
+    priority: medium
+    status: open
+  - epic: 8
+    action: "Generalize governance gate freshness and exact approval-record checks
+      so approval-backed criteria cannot pass with stale reports or generic Legal-approved
+      text."
+    owner: "Murat"
+    priority: high
+    status: open
+  - epic: 8
+    action: "Codify the C3/C4 precedent that governance-approved criteria may still
+      have separately owned reference-pending NFR traceability rows."
+    owner: "Paige / Winston"
+    priority: medium
+    status: open
+  - epic: 8
+    # Resolved 2026-07-07 via bmad-correct-course (sprint-change-proposal-2026-07-07-honest-green-gate-baseline.md):
+    # the four existing CI-workflow conformance tests (E2e/Accessibility/ContractParity/SecurityRedaction +
+    # Baseline) already enforce the full-63 UI.E2E lane, axe/WCAG 2.2 AA, the no-filter (no --filter/-namespace/
+    # FullyQualifiedName narrowing) and AD7 forbidden-substring invariants. The gap was governance-register
+    # coverage, now closed: (1) Story 11.1 pin map names the two E2E/accessibility conformance classes + the new
+    # guard + both invariants and adds a §10 honest-green-baseline handoff constraint; (2) explicit "preserve gates
+    # when CI changes" ACs added to Epic 11 Stories 11.3/11.7/11.11/11.13; (3) new consolidated belt-and-suspenders
+    # guard tests/Hexalith.Folders.Contracts.Tests/Deployment/HonestGreenGateBaselineConformanceTests.cs (both gate
+    # jobs present+blocking, no-filter, AD7 absent, five sibling conformance classes referenced) — authored + GREEN
+    # (build 0 warnings; 4/4 pass; 42/42 across the CI-workflow conformance classes).
+    action: "Preserve full UI E2E and accessibility gates as part of the honest-green
+      baseline; keep no-filter and forbidden-substring conformance checks intact when
+      CI changes. RESOLVED: pinned in Story 11.1 register + Epic 11 ACs (11.3/11.7/11.11/11.13)
+      + new HonestGreenGateBaselineConformanceTests guard (green)."
+    owner: "Murat / Amelia"
+    priority: high
+    status: done
+  - epic: 8
+    # Resolved 2026-07-07 via bmad-correct-course (sprint-change-proposal-2026-07-07-seed-backed-read-models):
+    # "record-limitation branch" taken (mirrors the same-day Memories query-facade bridge resolution at line 296).
+    # The ops-console diagnostics (IOpsConsoleDiagnosticsReadModel, 7 views) and workspace transition-evidence
+    # (IWorkspaceTransitionEvidenceReadModel) read models stay seed-backed InMemory TryAddSingleton defaults for
+    # MVP; production returns safe NotFoundSafe (metadata-only, no leak). Unlike the six replay-projected read
+    # models (lifecycle/branch-ref/lock/status/cleanup/task, deterministic via InMemoryFolderRepository + Story
+    # 4.15/NFR52), these two have NO projection anywhere -> Story 11.10 must author AND wire the EventStore-backed
+    # projections. Drift reconciled: architecture.md line 155 wording + new section "Ops Console & Transition-
+    # Evidence Read Models (MVP limitation)"; epics.md Epic 6/Epic 4 notes; Story 11.10 gained an AC; deferred-
+    # work.md dated section. NFR51/NFR52 remain honestly covered (nfr-traceability.md untouched; optional gate-
+    # lockstep follow-up owned by Murat). Wiring re-homed to Epic 11 Story 11.10.
+    action: "Decide whether seed-backed MVP diagnostics and transition-evidence read
+      models become projection-backed production implementations or remain explicitly
+      owned limitations. RESOLVED (record-limitation branch): owned limitation for
+      MVP; drift reconciled in architecture.md/epics.md/deferred-work.md; production-projection
+      wiring re-homed to Epic 11 Story 11.10 (AC added)."
+    owner: "Winston / Amelia"
+    priority: medium
+    status: done
+
+  # ---- 2026-07-14 correct-course production-readiness audit (sprint-change-proposal-2026-07-14.md) ----
+  # 6-agent read-only audit at HEAD 4ed58e1. Verdict: NO-GO for production LLM/agent use. Root finding:
+  # contract-complete control-plane shell over a non-functional data plane (durable persistence absent
+  # everywhere; content discarded on upload; tasks never complete; Git write path stubbed; Prod won't boot).
+  - epic: planning
+    # RATIFIED 2026-07-14 (Jerome, "do recommended"): OPTION B — build the durable data plane via new
+    # Epic 12; the durable IFolderRepository home is new Epic 12 (NOT an expansion of Story 11.10). Epic 12
+    # gating on Stories 10.6/11.10 stands. Consequence: the current MVP is honestly a CONTROL-PLANE MVP
+    # (contract + governance + gates), NOT a product MVP — Epics 7/8 close-out is annotated accordingly
+    # (below), and the product MVP is not complete until Epic 12 delivers a restart-surviving real-Git
+    # round-trip. Sub-decision STILL OPEN (low priority, code-local): FolderStreamName vs
+    # OrganizationStreamName reserved-tenant semantics (HXF-LOW-001, not exploitable) — recommendation is
+    # the strict ordinal/no-trim anti-disclosure variant; apply with test-pin lockstep whenever Epic 13
+    # touches the stream-name code.
+    action: "RATIFY the MVP definition against runtime reality: Option A (control-plane
+      MVP) vs Option B (build the durable data plane via new Epic 12). RESOLVED (Option
+      B): Epic 12 owns durable persistence + Git round-trip; MVP reframed as control-plane;
+      Epic 7/8 annotated; FR traceability reconciliation carried in the claims-correction
+      item below. Governance risk HXF-GOV-001."
+    owner: "John / Winston"
+    priority: high
+    status: done
+  - epic: planning
+    action: "Correct over-advertised claims once A/B is decided: architecture.md diverged/aspirational
+      lines (working-copy D-8 path + WorkingCopyManager.cs/IdempotencyRecordStore.cs
+      that do not exist; 'preparing (clone, materialize)'; ADR-0004 idempotency-TTL
+      that has no impl); docs/sdk golden-lifecycle (passes fake-backed only) + nonexistent
+      staging-API upload instructions + op count 47->49. HXF-INFO-002."
+    owner: "Paige / Winston"
+    priority: medium
+    status: open
+  - epic: 13
+    action: "CI IS RED ON main (HXF-OPS-001): the AGENTS.md/CLAUDE.md/README.md/tests/README.md
+      instruction-file refactor (4c8f16a/ba433ab/fcd8606) dropped the canonical submodule-init
+      command -> ScaffoldContractTests.SubmodulePolicyIsDiscoverableAndForbidsRecursiveDefaultSetup
+      fails baseline-ci on every push; contract-spine.yml has no submodule-init step
+      at all; accessibility-gates fails a Contracts.deps.json build race. NOTE: a
+      ~60-file uncommitted working-tree fix already re-adds the init command + adds
+      Hexalith.PolymorphicSerializations to ci.yml init (why local gates pass but
+      CI is red) — commit it, add non-recursive root init to contract-spine.yml, serialize
+      the deps.json provisioning race."
+    owner: "Amelia / Jerome"
+    priority: high
+    status: open
+  - epic: 12
+    action: "Deliver durable persistence + Git round-trip (Epic 12): EventStore-backed
+      IFolderRepository retiring the ADR-0001 NoOp + /project replay (HXF-CORE-001,
+      HXF-REL-001); durable projections + task-completion pipeline (HXF-CORE-005);
+      real IWorkspaceFileContentStore + content read source + hash verify (HXF-CORE-002/003);
+      real Git commit executor + provider write path + provisioning trigger (HXF-CORE-004);
+      at-least-once Memories egress + reconciler + commit-then-append (HXF-REL-003/004).
+      ACs must assert restart-surviving, real-Git round-trip behavior (NOT fake-backed).
+      GATES Stories 10.6 and 11.10."
+    owner: "Amelia / Winston / Murat"
+    priority: high
+    status: open
+  - epic: 13
+    action: "Phase-0 security/ops hardening (Epic 13, mostly independent of Epic 12):
+      Forgejo SSRF egress guard (HXF-SEC-002); fail-safe fallback authorization policy
+      + sidecar-only app port (HXF-SEC-003); credential-file 0600 (HXF-SEC-004); real
+      IReadinessSnapshotSource + UI health endpoints (HXF-REL-002); wire the 5 declared-only
+      alert instruments + production Dapr statestore/resiliency components (HXF-OBS-001/HXF-REL-005);
+      rate-limiting/timeouts/body-caps + converge the 4 IsSensitiveDiagnosticValue
+      copies onto the superset (HXF-SEC-005/006). ELEVATE Story 11.6 (CLI/MCP plaintext-bearer
+      guard HXF-SEC-001) priority."
+    owner: "Amelia / Murat"
+    priority: high
+    status: open
+  - epic: 12
+    action: "Verification honesty (Murat): add real lanes the suite lacks — restart-survival,
+      real-Git commit round-trip, parallel-mutation concurrency (Task.WhenAll through
+      /process, exactly-one-winner), property/fuzz over paths/refs/cursors, and an
+      ENABLED Tier-3 real-infra job; label the ~25/31 prose/source-text conformance
+      gates as documentation checks (not behavior). HXF-VER-001. HXF-MCP-001 redirected to McpCli
+      (2026-11-10): generic tool annotations and structured output come from McpCli, typed
+      request bodies from Story 5.12 decorated Contracts, authorized content read-back from
+      Story 5.14; no new work on the frozen Folders MCP server;
+      provenance pins/hash/media-type + fileVersionReference->path resolver (HXF-PROV-001);
+      untrusted-content contract language (HXF-INFO-001)."
+    owner: "Murat / Amelia"
+    priority: medium
+    status: open
