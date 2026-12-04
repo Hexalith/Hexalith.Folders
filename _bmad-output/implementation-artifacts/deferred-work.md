@@ -3624,6 +3624,9 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Re-resolve missing legacy tombstone sequences against the fresh index state on optimistic-concurrency retries in `EventStoreSemanticIndexingBridgeStore.UpdateFolderIndexTombstonesAsync`.
   evidence: `EventStoreSemanticIndexingBridgeStore.cs:719-744` resolves missing legacy sequences once from `knownIndex` before calling synchronous `ReadModelWritePolicy.UpdateAsync`; resolving newly introduced legacy keys on CAS retry requires either an async `ReadModelWritePolicy` update overload in EventStore or a dedicated pre-load retry wrapper.
+  status: done 2026-12-04
+  resolution: An operation-local adapter prepares each fresh folder-index snapshot before the SDK conditional write, preserving its ETag and read metadata. Retrying resolves newly evicted legacy sequences from the correct tenant and folder without rewriting mismatched snapshots or creating phantom tombstones on redelivery.
+  verification_note: The regression reproduced a null eviction cutoff before the fix. The final Debug/source Worker build passed without warnings or errors, all 30 focused store tests passed, and the regenerated pending PD10 receipt reproduced byte-for-byte and passed all 21 conformance tests.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Surface `FolderListItem.ParentFolderId` and `FolderListItem.MetadataClass` through public folder list query handlers and read contracts when exposed by a governed schema update.

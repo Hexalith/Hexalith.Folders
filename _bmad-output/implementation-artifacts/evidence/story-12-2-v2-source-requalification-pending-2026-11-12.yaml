@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: cd66cf31e2864d4942f11b2b752f4aba6ea71521a4e8f204c6a9ee99dfae5eb4
-artifact_count: 1786
+candidate_set_sha256: 3de8d86aed1b55952c994a432da172878b85a334677fd2255e8b0b0ef32b93b2
+artifact_count: 1787
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 128688
-    sha256: a30ff329f4684cac96f511442323695b4d3f065f78a0fff40669d2bb9628c0c8
+    bytes: 128779
+    sha256: 7181116871c20d0d7e34d8fc5683087748c9e43841f796244724bb1c67926b80
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -3066,8 +3066,8 @@ artifacts:
     sha256: 950f79c8e05232da8ee261ef0f753603aa10647b64ad3b96afe42fa93141192d
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/EventStoreSemanticIndexingBridgeStore.cs"
     kind: file
-    bytes: 55532
-    sha256: 3e9bbd3859335f72e12b260a9fb84d1c274d9330cea6d901a007fbd8022b67d5
+    bytes: 56193
+    sha256: f9282aefb44fe3e5197b402300d57a62474489c9015e55e992e20c5071cc9560
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/FoldersSemanticIndexingAttributes.cs"
     kind: file
     bytes: 3504
@@ -3120,6 +3120,10 @@ artifacts:
     kind: file
     bytes: 4070
     sha256: a5a5ec061b64fa7cef95ae4a74c3192f5c09fb25141e010b69c85d89ad2b869d
+  - path: "src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingFolderIndexWriteStore.cs"
+    kind: file
+    bytes: 2702
+    sha256: 67d536f65cd4ff2571681c552e0ce1a55d531a8848374bec2f0832bee1259d02
   - path: "src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingProjectionFreshness.cs"
     kind: file
     bytes: 357

@@ -285,7 +285,6 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                             legacyCompletedKeys: [],
                             pendingRemovalKeys: [key],
                             EmptyKeySequences,
-                            index.Value,
                             update.CorrelationId,
                             cancellationToken).ConfigureAwait(false);
                     }
@@ -299,7 +298,6 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                         legacyCompletedKeys: [],
                         pendingRemovalKeys: [],
                         new Dictionary<string, long>(StringComparer.Ordinal) { [key] = updated.Freshness.Watermark },
-                        index.Value,
                         update.CorrelationId,
                         cancellationToken).ConfigureAwait(false);
                 }
@@ -557,7 +555,6 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 legacyCompletedKeys: legacyTombstonedKeys,
                 pendingRemovalKeys: legacyPendingRemovalKeys,
                 completedKeySequences,
-                index.Value,
                 accepted.CorrelationId,
                 cancellationToken).ConfigureAwait(false);
         }
@@ -691,7 +688,6 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 legacyCompletedKeys: legacyTombstonedKeys,
                 pendingRemovalKeys: legacyPendingRemovalKeys,
                 completedKeySequences,
-                index.Value,
                 indexCorrelationId ?? envelope.Event.CorrelationId,
                 cancellationToken).ConfigureAwait(false);
         }
@@ -732,7 +728,6 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
                 legacyCompletedKeys: entry.Retryable ? [] : [entry.Identity.ReadModelKey],
                 pendingRemovalKeys: entry.Retryable ? [entry.Identity.ReadModelKey] : [],
                 completedKeySequences,
-                index.Value,
                 entry.CorrelationId,
                 cancellationToken).ConfigureAwait(false);
         }
@@ -753,42 +748,57 @@ public sealed class EventStoreSemanticIndexingBridgeStore : ISemanticIndexingBri
             _logger,
             cancellationToken: cancellationToken);
 
-    private async Task<SemanticIndexingBridgeFolderIndex> UpdateFolderIndexTombstonesAsync(
+    private Task<SemanticIndexingBridgeFolderIndex> UpdateFolderIndexTombstonesAsync(
         string managedTenantId,
         string folderId,
         IReadOnlyCollection<string> recentCompletedKeys,
         IReadOnlyCollection<string> legacyCompletedKeys,
         IReadOnlyCollection<string> pendingRemovalKeys,
         IReadOnlyDictionary<string, long> completedKeySequences,
-        SemanticIndexingBridgeFolderIndex? knownIndex,
         string correlationId,
         CancellationToken cancellationToken)
     {
-        IReadOnlyDictionary<string, long> effectiveSequences = await ResolveMissingEvictedLegacySequencesAsync(
-            knownIndex,
-            recentCompletedKeys,
-            legacyCompletedKeys,
-            pendingRemovalKeys,
-            completedKeySequences,
-            cancellationToken).ConfigureAwait(false);
-
-        return await ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeFolderIndex>(
+        string indexKey = FolderIndexKey(managedTenantId, folderId);
+        SemanticIndexingFolderIndexWriteStore<SemanticIndexingBridgeFolderIndex> writeStore = new(
             _store,
             StateStoreName,
-            FolderIndexKey(managedTenantId, folderId),
-            current => (current ?? new SemanticIndexingBridgeFolderIndex(managedTenantId, folderId, []))
-                .RecordTombstoned(
+            indexKey,
+            async (current, attemptToken) =>
+            {
+                if (current is not null
+                    && (!string.Equals(current.ManagedTenantId, managedTenantId, StringComparison.Ordinal)
+                        || !string.Equals(current.FolderId, folderId, StringComparison.Ordinal)))
+                {
+                    throw new InvalidOperationException("The semantic indexing bridge folder index changed scope before the write.");
+                }
+
+                IReadOnlyDictionary<string, long> effectiveSequences = await ResolveMissingEvictedLegacySequencesAsync(
+                    current,
                     recentCompletedKeys,
                     legacyCompletedKeys,
                     pendingRemovalKeys,
-                    effectiveSequences,
-                    MaxRetainedTombstoneKeys),
+                    completedKeySequences,
+                    attemptToken).ConfigureAwait(false);
+                return (current ?? new SemanticIndexingBridgeFolderIndex(managedTenantId, folderId, []))
+                    .RecordTombstoned(
+                        recentCompletedKeys,
+                        legacyCompletedKeys,
+                        pendingRemovalKeys,
+                        effectiveSequences,
+                        MaxRetainedTombstoneKeys);
+            });
+
+        return ReadModelWritePolicy.UpdateAsync<SemanticIndexingBridgeFolderIndex>(
+            writeStore,
+            StateStoreName,
+            indexKey,
+            static prepared => prepared ?? throw new InvalidOperationException("The semantic indexing bridge folder index was not prepared."),
             new ReadModelWriteContext(
                 "folders semantic indexing bridge folder index",
                 nameof(SemanticIndexingBridgeFolderIndex),
                 correlationId),
             _logger,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken);
     }
 
     private async Task<IReadOnlyDictionary<string, long>> ResolveMissingEvictedLegacySequencesAsync(

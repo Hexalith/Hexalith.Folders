@@ -1269,6 +1269,104 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
             .ShouldBe(tombstonesBeforeOverflowReplay);
     }
 
+    [Fact]
+    public async Task TombstoneRetryShouldResolveLegacySequenceFromCompetingIndexSnapshot()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        const long legacySequence = 90;
+        const long newSequence = 200;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+        await readModelStore.SaveAsync<object>(StoreName, FolderIndexKey, EmptyFolderIndex(), cancellationToken).ConfigureAwait(true);
+
+        List<string> competingKeys = [];
+        for (int i = 0; i < EventStoreSemanticIndexingBridgeStore.MaxRetainedTombstoneKeys; i++)
+        {
+            WorkspaceFileMutationAccepted add = MutationForPath($"concurrent-legacy-{i}", $"op-concurrent-add-{i}");
+            SemanticIndexingFileVersionIdentity identity = SemanticIndexingFileVersionIdentity.From(add);
+            competingKeys.Add(identity.ReadModelKey);
+            await readModelStore.SaveAsync(
+                StoreName,
+                identity.ReadModelKey,
+                new SemanticIndexingBridgeEntry(
+                    identity,
+                    SemanticIndexingBridgeStatus.Tombstoned,
+                    "folder_file_removed",
+                    retryable: false,
+                    $"corr-concurrent-{i}",
+                    $"task-concurrent-{i}",
+                    OccurredAt,
+                    freshness: new SemanticIndexingProjectionFreshness(
+                        legacySequence + i, nameof(WorkspaceFileMutationAccepted), $"fp-concurrent-{i}", OccurredAt)),
+                cancellationToken).ConfigureAwait(true);
+        }
+
+        readModelStore.CompetingFolderIndexWrite = JsonSerializer.SerializeToElement(new
+        {
+            managedTenantId = "tenant-a",
+            folderId = "folder-a",
+            entryKeys = Array.Empty<string>(),
+            tombstonedEntryKeys = competingKeys,
+        });
+
+        WorkspaceFileMutationAccepted newRemove = MutationForPath(
+            "concurrent-new", "op-concurrent-new-remove", contentHashReference: null, fileOperationKind: "remove");
+        SemanticIndexingBridgeEntry written = (await bridgeStore.ApplyFolderEventsAsync(
+            [new FolderProjectionEnvelope("tenant-a", newSequence, newRemove)], cancellationToken).ConfigureAwait(true))
+            .ShouldHaveSingleItem();
+
+        readModelStore.CompetingFolderIndexWrite.ShouldBeNull();
+        JsonElement persisted = readModelStore.ReadRawJson(StoreName, FolderIndexKey);
+        persisted.GetProperty("hasEvictedTombstones").GetBoolean().ShouldBeTrue();
+        persisted.GetProperty("maxEvictedTombstoneSequence").GetInt64().ShouldBe(legacySequence);
+        ReadStringArray(persisted, "tombstonedEntryKeys")
+            .ShouldBe(competingKeys.Skip(1).Append(written.Identity.ReadModelKey).ToArray());
+        string? mergedETag = (await readModelStore.GetAsync<object>(StoreName, FolderIndexKey, cancellationToken).ConfigureAwait(true)).ETag;
+
+        WorkspaceFileMutationAccepted redelivery = MutationForPath(
+            "concurrent-legacy-0", "op-concurrent-legacy-remove", contentHashReference: null, fileOperationKind: "remove");
+        string phantomKey = SemanticIndexingFileVersionIdentity.From(redelivery).ReadModelKey;
+        phantomKey.ShouldNotBe(competingKeys[0]);
+        (await bridgeStore.ApplyFolderEventsAsync(
+            [new FolderProjectionEnvelope("tenant-a", legacySequence, redelivery)], cancellationToken).ConfigureAwait(true))
+            .ShouldBeEmpty();
+
+        readModelStore.Keys.ShouldNotContain($"{StoreName}:{phantomKey}");
+        (await readModelStore.GetAsync<object>(StoreName, FolderIndexKey, cancellationToken).ConfigureAwait(true)).ETag
+            .ShouldBe(mergedETag);
+        readModelStore.ReadRawJson(StoreName, FolderIndexKey).GetRawText().ShouldBe(persisted.GetRawText());
+    }
+
+    [Theory]
+    [InlineData("tenant-b", "folder-a")]
+    [InlineData("tenant-a", "folder-b")]
+    public async Task TombstoneRetryShouldNotOverwriteCompetingIndexFromAnotherScope(string tenantId, string folderId)
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStoreDouble readModelStore = new();
+        EventStoreSemanticIndexingBridgeStore bridgeStore = new(readModelStore);
+        await readModelStore.SaveAsync<object>(StoreName, FolderIndexKey, EmptyFolderIndex(), cancellationToken).ConfigureAwait(true);
+        JsonElement competingIndex = EmptyFolderIndex(tenantId, folderId);
+        readModelStore.CompetingFolderIndexWrite = competingIndex;
+
+        WorkspaceFileMutationAccepted remove = MutationForPath(
+            "concurrent-new", "op-concurrent-new-remove", contentHashReference: null, fileOperationKind: "remove");
+        InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>(() => bridgeStore.ApplyFolderEventsAsync(
+            [new FolderProjectionEnvelope("tenant-a", 200, remove)], cancellationToken)).ConfigureAwait(true);
+
+        error.Message.ShouldBe("The semantic indexing bridge folder index changed scope before the write.");
+        readModelStore.CompetingFolderIndexWrite.ShouldBeNull();
+        readModelStore.ReadRawJson(StoreName, FolderIndexKey).GetRawText().ShouldBe(competingIndex.GetRawText());
+    }
+
+    private static JsonElement EmptyFolderIndex(string tenantId = "tenant-a", string folderId = "folder-a")
+        => JsonSerializer.SerializeToElement(new
+        {
+            managedTenantId = tenantId,
+            folderId,
+            entryKeys = Array.Empty<string>(),
+        });
+
     private static string[] ReadStringArray(JsonElement root, string propertyName)
         => root.GetProperty(propertyName)
             .EnumerateArray()
@@ -1405,6 +1503,8 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
 
         public int GetCallCount => Volatile.Read(ref _getCallCount);
 
+        public JsonElement? CompetingFolderIndexWrite { get; set; }
+
         public void ResetGetCallCount() => Interlocked.Exchange(ref _getCallCount, 0);
 
         public JsonElement ReadRawJson(string storeName, string key)
@@ -1473,6 +1573,12 @@ public sealed class EventStoreSemanticIndexingBridgeStoreTests
             cancellationToken.ThrowIfCancellationRequested();
 
             string composite = Compose(storeName, key);
+            if (storeName == StoreName && key == FolderIndexKey && CompetingFolderIndexWrite is { } competingIndex)
+            {
+                CompetingFolderIndexWrite = null;
+                _entries[composite] = new Entry(competingIndex, NextETag());
+            }
+
             bool exists = _entries.TryGetValue(composite, out Entry? current);
             bool matches = exists
                 ? string.Equals(current!.ETag, etag, StringComparison.Ordinal)

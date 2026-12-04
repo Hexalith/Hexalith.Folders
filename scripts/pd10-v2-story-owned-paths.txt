@@ -773,6 +773,7 @@ src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingBridgeValidati
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingCommitEvidence.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingEvidence.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingFileVersionIdentity.cs
+src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingFolderIndexWriteStore.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingProjectionFreshness.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingRemovalEvidenceUpdate.cs
 src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingResultUpdate.cs
