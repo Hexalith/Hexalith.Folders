@@ -63,6 +63,9 @@ model = "opus"
 # [adapter.triage]
 # model = "opus"
 
+[stories]
+source = "tickets"
+
 [sweep]
 # Deferred-work sweep: triage + execute open deferred-work.md entries.
 auto = "never"               # never | per-epic | run-end (auto-triggered sweeps never prompt)
