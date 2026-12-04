@@ -71,6 +71,32 @@ public sealed class FolderRepositoryBackedCreationGateTests
     }
 
     [Fact]
+    public async Task ForeignOrganizationEvidenceShouldRejectBeforeFolderOrReadinessObservation()
+    {
+        const string foreignOrganizationId = "organization-a";
+        RecordingFolderRepository repository = SeededRepository();
+        RecordingFolderPermissionEvidenceProvider permissions = new(organizationId: foreignOrganizationId);
+        RecordingRepositoryCreationReadinessValidator readiness = new(ReadinessReady());
+        RepositoryBackedFolderCreationService service = Service(repository, readiness, permissions);
+
+        FolderResult result = await service.CreateAsync(Request(), TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(FolderResultCode.TenantMismatch);
+        result.Events.ShouldBeEmpty();
+        permissions.Requests.ShouldHaveSingleItem().ManagedTenantId.ShouldBe("tenant-a");
+        repository.StreamNamesConstructed.ShouldBe(0);
+        repository.StreamsLoaded.ShouldBe(0);
+        repository.IdempotencyLookups.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
+        readiness.Calls.ShouldBe(0);
+
+        FolderState unchanged = repository.Load(FolderStreamName.Create("tenant-a", "folder-a"));
+        unchanged.OrganizationId.ShouldBe("tenant-a");
+        unchanged.RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.Unbound);
+        repository.Load(FolderStreamName.Create(foreignOrganizationId, "folder-a")).IsCreated.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task FailedReadinessShouldRejectBeforeIdempotencyOrAppend()
     {
         RecordingFolderRepository repository = SeededRepository();
@@ -370,7 +396,8 @@ public sealed class FolderRepositoryBackedCreationGateTests
         }
     }
 
-    private sealed class RecordingFolderPermissionEvidenceProvider(bool revokeAfterFirstRead = false) : IFolderPermissionEvidenceProvider
+    private sealed class RecordingFolderPermissionEvidenceProvider(bool revokeAfterFirstRead = false, string organizationId = "tenant-a")
+        : IFolderPermissionEvidenceProvider
     {
         public int Calls { get; private set; }
 
@@ -384,7 +411,7 @@ public sealed class FolderRepositoryBackedCreationGateTests
             Requests.Add(request);
             return Task.FromResult(revokeAfterFirstRead && Calls > 1
                 ? FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Denied, "folder-a:8")
-                : FolderPermissionEvidenceResult.Allowed("folder-a:7", organizationId: "tenant-a"));
+                : FolderPermissionEvidenceResult.Allowed("folder-a:7", organizationId: organizationId));
         }
     }
 

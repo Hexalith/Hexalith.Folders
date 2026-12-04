@@ -737,7 +737,7 @@ public sealed class GoldenLifecycleParityTests
             SeedTenant(host.TenantStore, "tenant-a", "user-a");
             host.ProviderBindings.Save(new OrganizationProviderBinding(
                 ManagedTenantId: "tenant-a",
-                OrganizationId: "organization-a",
+                OrganizationId: "tenant-a",
                 ProviderBindingRef: "provider_binding_0001",
                 ProviderKind: "github",
                 CredentialReferenceId: "credential_reference_0001",
@@ -1057,7 +1057,7 @@ public sealed class GoldenLifecycleParityTests
         try
         {
             SeedTenant(host.TenantStore, "tenant-a", "user-a");
-            SeedPermissions(host.Permissions, "tenant-a", "org-a", CandidateFolderA, "user-a");
+            SeedPermissions(host.Permissions, "tenant-a", "tenant-a", CandidateFolderA, "user-a");
             using HttpRequestMessage request = new(HttpMethod.Post, $"/api/v2/folders/{CandidateFolderA}/archive")
             {
                 Content = new StringContent(
@@ -1258,7 +1258,7 @@ public sealed class GoldenLifecycleParityTests
         try
         {
             SeedTenant(host.TenantStore, "tenant-a", "user-a");
-            SeedPermissions(host.Permissions, "tenant-a", "org-a", CandidateFolderA, "user-a");
+            SeedPermissions(host.Permissions, "tenant-a", "tenant-a", CandidateFolderA, "user-a");
 
             HexalithFoldersApiException exception = await CallRepositoryMutationForF16Async(host, operationId, correlation).ConfigureAwait(true);
             exception.StatusCode.ShouldBe(StatusCodes.Status422UnprocessableEntity, exception.Response);
@@ -1292,7 +1292,7 @@ public sealed class GoldenLifecycleParityTests
         try
         {
             SeedTenant(host.TenantStore, "tenant-a", "user-a");
-            SeedPermissions(host.Permissions, "tenant-a", "org-a", CandidateFolderA, "user-a");
+            SeedPermissions(host.Permissions, "tenant-a", "tenant-a", CandidateFolderA, "user-a");
 
             HexalithFoldersApiException exception = await CallRepositoryMutationForF16Async(
                 host, "CreateRepositoryBackedFolder", correlation).ConfigureAwait(true);
@@ -1571,7 +1571,7 @@ public sealed class GoldenLifecycleParityTests
         try
         {
             SeedTenant(host.TenantStore, "tenant-a", "user-a");
-            SeedPermissionsForAction(host.Permissions, "tenant-a", "org-a", CandidateFolderA, "user-a", "mutate_files");
+            SeedPermissionsForAction(host.Permissions, "tenant-a", "tenant-a", CandidateFolderA, "user-a", "mutate_files");
             using HttpRequestMessage request = new(
                 HttpMethod.Put,
                 $"/api/v2/folders/{CandidateFolderA}/workspaces/{CandidateWorkspace}/files/change")
@@ -3206,6 +3206,11 @@ public sealed class GoldenLifecycleParityTests
                     .SendAsync(providerReadinessRequest, TestContext.Current.CancellationToken).ConfigureAwait(true);
                 response.StatusCode.ShouldBe(HttpStatusCode.OK, "Step 1 ValidateProviderReadiness must reach 'projected' (200).");
                 response.Headers.GetValues("X-Correlation-Id").Single().ShouldBe("corr-provider-readiness");
+                ProviderReadinessEvidenceRecord evidence = host.Services.GetRequiredService<InMemoryProviderReadinessEvidenceStore>()
+                    .Records.Where(static record => record.CorrelationId == "corr-provider-readiness").ShouldHaveSingleItem();
+                evidence.ManagedTenantId.ShouldBe("tenant-a");
+                evidence.OrganizationId.ShouldBe("tenant-a");
+                evidence.ProviderBindingRef.ShouldBe("binding-a");
                 reachedTerminalClass.Add("provider_readiness");
             }
 
@@ -4026,8 +4031,8 @@ public sealed class GoldenLifecycleParityTests
             Func<HttpClient>? eventStoreClientFactory = null;
             InProcessRejectionPropagatingGatewayClient gateway = new(() => eventStoreClientFactory!(), () => context.PrincipalId);
 
-            // Provider-readiness capability stack seeded to authorize and report all golden operations as
-            // supported — the proven composition from ProviderReadinessEndpointTests (FakeGitProvider rows).
+            // Match the durable provider-binding reader's same-tenant organization invariant.
+            // The fake provider reports all golden operations as supported.
             SeedableProviderReadinessBindingReader bindingReader = new(new OrganizationProviderBinding(
                 ManagedTenantId: "tenant-a",
                 OrganizationId: "tenant-a",

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
@@ -113,6 +114,38 @@ public sealed class DurableProviderBindingTests
             "gap-5", 5, "gap", null, TestContext.Current.CancellationToken));
         head.Head = 4;
         await Should.ThrowAsync<InvalidOperationException>(() => restarted.GetAsync(new("tenant-a", "binding-a", "corr-a"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ForeignOrganizationConfigurationLeavesTheCurrentBindingAndETagUnchanged()
+    {
+        const string tenant = "tenant-a";
+        const string bindingRef = "binding-a";
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        InMemoryReadModelStore store = new();
+        OperationalStatusSequenceReader head = new() { Head = 1 };
+        string actor = ProviderBindingActorId.Create(bindingRef);
+        string key = EventStoreProviderReadinessBindingReadModel.Key(tenant, actor);
+        string storeName = EventStoreProviderReadinessBindingReadModel.StoreName;
+        EventStoreProviderReadinessBindingReadModel reader = new(store, head);
+        ProviderBindingConfigured current = Configured();
+        await reader.ApplyAsync(tenant, actor, "configured-1", 1, "digest-1", current, cancellationToken);
+        ReadModelEntry<ProviderBindingProjection> before = await store.GetAsync<ProviderBindingProjection>(storeName, key, cancellationToken);
+        before.ETag.ShouldNotBeNullOrWhiteSpace();
+        string beforeSnapshot = JsonSerializer.Serialize(before.Value.ShouldNotBeNull());
+
+        ProviderBindingConfigured foreign = WithFingerprint(current with { OrganizationId = "organization-b" });
+        InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>(() =>
+            reader.ApplyAsync(tenant, actor, "configured-2", 2, "digest-2", foreign, cancellationToken));
+
+        error.Message.ShouldBe("Provider configuration source identity is invalid.");
+        ReadModelEntry<ProviderBindingProjection> after = await store.GetAsync<ProviderBindingProjection>(storeName, key, cancellationToken);
+        after.ETag.ShouldBe(before.ETag);
+        JsonSerializer.Serialize(after.Value.ShouldNotBeNull()).ShouldBe(beforeSnapshot);
+        OrganizationProviderBinding binding = (await reader.GetAsync(new(tenant, bindingRef, "corr-a"), cancellationToken)).ShouldNotBeNull();
+        binding.ManagedTenantId.ShouldBe(tenant);
+        binding.OrganizationId.ShouldBe(tenant);
+        binding.ProviderBindingRef.ShouldBe(bindingRef);
     }
 
     [Fact]

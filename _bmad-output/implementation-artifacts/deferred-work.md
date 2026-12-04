@@ -3038,6 +3038,9 @@ Follow-up to the Story 1.17 Builds packaged-seed publication/acceptance prerequi
 - source_spec: `spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: Test data uses OrganizationId == ManagedTenantId everywhere; tenant/organization swap bugs are undetectable; stray org-a seeds remain.
   evidence: GoldenLifecycleParityTests.cs, FolderCommandFactory defaults.
+  status: done 2026-12-04
+  resolution: Positive Golden lifecycle fixtures now respect the same-tenant organization invariant and assert the stored readiness identity and distinct binding reference. The repository creation gate rejects foreign organization evidence before repository or readiness work and leaves both streams unchanged. A validly fingerprinted foreign organization configuration also fails at the durable projection's source identity check without altering its saved snapshot or ETag.
+  verification_note: Debug source builds passed with zero warnings and errors. Focused Core coverage passed 76/76, including durable provider binding, and the two affected Golden lifecycle integration cases passed 2/2. The pending PD10 derivative regenerates byte-for-byte.
 - source_spec: `spec-12-1-eventstore-backed-folder-repository-and-replay.md`
   summary: AppHost durability acceptance is a single opt-in Fact; split phases, pin per-path denial codes.
   evidence: FolderDurabilityAcceptanceTests.cs.
