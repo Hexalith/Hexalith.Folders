@@ -477,7 +477,8 @@ Hexalith.Folders/
 │   ├── Hexalith.Folders.Mcp                ← retained compatibility MCP wrapping SDK; historical reference only
 │   ├── Hexalith.Folders.UI                 ← read-only ops console (Blazor) (REFERENCE: EventStore.Admin.UI)
 │   ├── Hexalith.Folders.Workers            ← Git/workspace process managers reacting to events (NEW; per EventStore aggregate research)
-│   ├── Hexalith.Folders.EventStore         ← AS-BUILT: deployable EventStore host (container `eventstore`); A-9 idempotency intent adapters
+│   ├── Hexalith.Folders.EventStore         ← local, non-publishable EventStore development host
+│   ├── Hexalith.Folders.EventStoreExtensions ← A-9 idempotency intent adapters for Platform composition
 │   ├── Hexalith.Folders.Aspire             ← thin Folders-specific Aspire constants/helpers only; no duplicated platform Dapr topology
 │   ├── Hexalith.Folders.AppHost            ← .NET Aspire AppHost used for local/test topology; sanctioned module-test exception
 │   └── Hexalith.Folders.Testing            ← in-memory fakes + builders + conformance assertions (REFERENCE: Tenants.Testing)
@@ -1388,12 +1389,13 @@ Hexalith.Folders/
 │   │       ├── FoldersClientFacade.cs          # wraps Hexalith.Folders.Client SDK
 │   │       └── DispositionLabelMapper.cs       # state → operator-disposition label
 │   │
-│   ├── Hexalith.Folders.EventStore/            # AS-BUILT: deployable EventStore host, ContainerRepository=eventstore
+│   ├── Hexalith.Folders.EventStore/            # local, non-publishable EventStore development host
 │   │   ├── Hexalith.Folders.EventStore.csproj  # composes Hexalith.EventStore.Gateway + .DomainService
 │   │   ├── Program.cs
+│   ├── Hexalith.Folders.EventStoreExtensions/  # packable EventStore extension, no Folders domain dependency
 │   │   ├── FoldersCanonicalIntentBuilder.cs    # A-9 canonicalization
-│   │   ├── FoldersIdempotencyIntentAdapterCatalog.cs
-│   │   └── *IdempotencyIntentAdapter.cs        # one per mutating command (D-7 equivalence field list)
+│   │   ├── FoldersCatalogAdapters.cs
+│   │   └── *IdempotencyIntentAdapter.cs        # registered policies for supported mutating commands (D-7 equivalence field list)
 │   ├── Hexalith.Folders.Workers/               # process managers / reconcilers
 │   │   ├── Hexalith.Folders.Workers.csproj
 │   │   ├── Program.cs
@@ -1516,13 +1518,14 @@ Hexalith.Folders/
 - **`Hexalith.Folders.Server`** is the REST transport host + EventStore domain-service host. References core domain.
 - **`Hexalith.Folders.Client`** is the canonical SDK + tenant-event subscription wiring. References Contracts only (consumed by Server, CLI, MCP, UI).
 - **`Hexalith.Folders.Workers`** owns process managers / reconcilers / rate-limit buckets / tenant-event handlers. References core domain.
-- **`Hexalith.Folders.EventStore`** (**as-built**) is the deployable EventStore host for this module: an ASP.NET Core web project (`ContainerRepository=eventstore`) composing `Hexalith.EventStore.Gateway` + `Hexalith.EventStore.DomainService`, and the home of the **A-9 idempotency intent adapters** — `*IdempotencyIntentAdapter` types keyed on the domain command (13 today, which is not one-per-spine-operation), plus `FoldersCanonicalIntentBuilder` and `FoldersIdempotencyIntentAdapterCatalog`. It is where the D-7 / A-9 canonicalization contract is actually implemented, so a change to the idempotency equivalence field list lands here.
+- **`Hexalith.Folders.EventStore`** is the local, non-publishable ASP.NET Core host used by the Folders AppHost. It composes `Hexalith.EventStore.Gateway` and `Hexalith.EventStore.DomainService` and registers the shared Folders adapters. It does not reference the full Folders domain.
+- **`Hexalith.Folders.EventStoreExtensions`** owns the **A-9 idempotency intent adapters**, `FoldersCanonicalIntentBuilder`, and `FoldersCatalogAdapters`. Changes to the D-7 / A-9 intent-equivalence field list land here. Its only Folders project dependency is Contracts, which supplies the declarations and organization ACL command grammar. The EventStore host supplies the extension SDK at runtime.
 - **`Hexalith.Folders.UI`** is the read-only ops console. References Client only.
 - **Provider adapters** (`Hexalith.Folders.Providers.{GitHub,Forgejo}`) implement `IGitProvider` port and may not be referenced from outside the core domain — capability-discoverable, swappable.
 
 **Service Boundaries (Dapr app IDs):**
 
-- `eventstore` — `Hexalith.Folders.EventStore` (**as-built**): the Folders-owned deployable host composing the sibling `Hexalith.EventStore` gateway + domain service, carrying this module's A-9 idempotency intent adapters
+- `eventstore` — Platform owns the deployed gateway composition. It loads the Folders extension from the Folders module manifest when configured for that module. The local Folders AppHost uses the same app ID for its development host. See the [EventStore host boundary](../../docs/operations/container-images-and-dapr-app-ids.md#eventstore-host-boundary).
 - `tenants` — sibling Hexalith.Tenants (existing)
 - `memories` — sibling Hexalith.Memories (external indexing/search dependency)
 - `folders` — `Hexalith.Folders.Server` (REST + EventStore domain-service host)
@@ -1664,7 +1667,7 @@ flowchart TD
 
 **Deployment structure:**
 
-- The build declares image repositories `eventstore`, `hexalith-folders-server`, `hexalith-folders-workers` and `hexalith-folders-ui`. Release evidence must identify the immutable image digests deployed for that release.
+- The Folders build declares image repositories `hexalith-folders-server`, `hexalith-folders-workers` and `hexalith-folders-ui`. Platform supplies the separately composed EventStore image. Release evidence must identify the immutable image digests deployed for that release.
 - Each image deploys with a Dapr sidecar container; app IDs preserved across environments per I-4
 - The supported profile is single-region Kubernetes with the I-10 replica floors, HA PostgreSQL transactional actor state, and a separate Redis Streams-compatible broker; `docs/deployment/supported-mvp-profile.md` is co-normative
 - Backup/restore follows I-11 and `docs/runbooks/backup-restore.md`; projections and broker state are never restore authority

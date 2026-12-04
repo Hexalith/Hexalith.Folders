@@ -12,6 +12,12 @@ Hexalith.Folders publishes one .NET SDK container image per deployable service. 
 
 The server image repository intentionally differs from the Dapr app ID. `hexalith-folders-server` is the container image name used by deployment tooling, while `folders` remains the stable service identity used by Dapr access control.
 
+## EventStore Host Boundary
+
+The `eventstore` app ID is a dependency of Folders, not a Folders image. Platform owns the deployment composition and loads `Hexalith.Folders.EventStoreExtensions` for Folders from the [module manifest](../../module/hexalith.module-manifest.v2.json). The extension holds the Folders intent adapters and references Contracts, not the full Folders domain or its provider clients. The host supplies the EventStore extension SDK.
+
+The Folders AppHost uses the same app ID for the local `Hexalith.Folders.EventStore` development project, which registers the same adapter source without referencing the domain project. That development host is not publishable. The Folders-owned sidecar bindings below describe integration settings for the deployed EventStore dependency, not an image built by this repository.
+
 ## Container Metadata
 
 Container metadata is centralized in `Directory.Build.targets` for projects that set `EnableContainer=true`. Service projects declare their stable `ContainerRepository` and `HexalithContainerServiceName`.
