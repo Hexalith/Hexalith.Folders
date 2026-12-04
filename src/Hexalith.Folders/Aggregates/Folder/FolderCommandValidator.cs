@@ -922,6 +922,11 @@ public static partial class FolderCommandValidator
             return FolderResultCode.MalformedEvidence;
         }
 
+        if (FolderAccessAction.ContainsDisallowedControlOrFormatCharacters(operation.Action))
+        {
+            return FolderResultCode.MalformedEvidence;
+        }
+
         if (!FolderAccessAction.IsSupported(operation.Action))
         {
             return FolderResultCode.UnsupportedAction;

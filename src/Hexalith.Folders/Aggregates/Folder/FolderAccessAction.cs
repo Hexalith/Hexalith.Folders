@@ -1,3 +1,5 @@
+using Hexalith.Folders.Aggregates.Organization;
+
 namespace Hexalith.Folders.Aggregates.Folder;
 
 public static class FolderAccessAction
@@ -30,4 +32,10 @@ public static class FolderAccessAction
         => !string.IsNullOrWhiteSpace(value)
             && string.Equals(value, value.Trim(), StringComparison.Ordinal)
             && SupportedValues.Contains(value);
+
+    /// <summary>Checks an action for malformed Unicode using the same rules as organization ACLs.</summary>
+    /// <param name="value">The candidate action token.</param>
+    /// <returns>Whether the token contains controls, invisible formatting, unpaired surrogates, or non-ASCII separators.</returns>
+    internal static bool ContainsDisallowedControlOrFormatCharacters(string? value)
+        => OrganizationAclAction.ContainsDisallowedControlOrFormatCharacters(value);
 }

@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 9435192790c1b20f2af8cd7115e864071717fa8ad261b565b80d574719775248
+candidate_set_sha256: cd66cf31e2864d4942f11b2b752f4aba6ea71521a4e8f204c6a9ee99dfae5eb4
 artifact_count: 1786
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -1950,8 +1950,8 @@ artifacts:
     sha256: 252f7889c7d8d2dc517565190e917af19e37269530c41d8bde4ad5f9a55d32c5
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderAccessAction.cs"
     kind: file
-    bytes: 1021
-    sha256: f5ce48218b3f3a03bc1ac2a072f9ee2c70e8464f37181583668b89fcf0c517b4
+    bytes: 1545
+    sha256: 3e6b314779aef7a3de131f4f217273e467c63ed4bae4d8c050f13003a4e32784
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderAccessEntryKey.cs"
     kind: file
     bytes: 1464
@@ -2058,8 +2058,8 @@ artifacts:
     sha256: a0c9c4a8961b5c5e3255a9b9848ff7ce4aa4f86e0ef6d349cffae8200afb05ef
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs"
     kind: file
-    bytes: 47899
-    sha256: 63422d3a36ee2f1e2b67b3f838ef442d4b63399d769651e64c0ab21db0571862
+    bytes: 48069
+    sha256: 0ab3d363a0eb69f3d17ead3ab024e4c031222ac5c1a3df2f7e6862246e0cf48a
   - path: "src/Hexalith.Folders/Aggregates/Folder/FolderCreateAclEvidence.cs"
     kind: file
     bytes: 761
@@ -6086,8 +6086,8 @@ artifacts:
     sha256: db29ba6640353bb03b456065c40288ad1b808093209cfedfc66db4d6fbdce849
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessCommandValidationTests.cs"
     kind: file
-    bytes: 15651
-    sha256: f3dfd650f0985676c9a26468eee5f1a84f405960228f01e227e1a9b6990a1ec2
+    bytes: 17592
+    sha256: 947233e06fa3e2c713741d8a267b061e36a70a1e912ef2a074e8200059cc8b1b
   - path: "tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderAccessIdempotencyTests.cs"
     kind: file
     bytes: 10643

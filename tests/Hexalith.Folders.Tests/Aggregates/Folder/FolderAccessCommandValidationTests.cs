@@ -89,6 +89,8 @@ public sealed class FolderAccessCommandValidationTests
     [InlineData("read-metadata", FolderResultCode.UnsupportedAction)]
     [InlineData(" read_metadata", FolderResultCode.UnsupportedAction)]
     [InlineData("read_metadata ", FolderResultCode.UnsupportedAction)]
+    [InlineData("future_action_v2", FolderResultCode.UnsupportedAction)]
+    [InlineData("read_metadata\U0001F600", FolderResultCode.UnsupportedAction)]
     [InlineData("principal@example.com", FolderResultCode.InvalidPrincipal)]
     [InlineData("delegated service", FolderResultCode.InvalidPrincipal)]
     public void UnsupportedActionOrInvalidPrincipalShouldRejectWithoutEvents(string value, FolderResultCode expectedCode)
@@ -101,6 +103,29 @@ public sealed class FolderAccessCommandValidationTests
 
         result.Code.ShouldBe(expectedCode);
         result.Events.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("read\0_metadata")]
+    [InlineData("\tread_metadata")]
+    [InlineData("read_metadata\r\n")]
+    [InlineData("read_metadata\u0085")]
+    [InlineData("read\u200B_metadata")]
+    [InlineData("read_metadata\u200C")]
+    [InlineData("read_metadata\u200D")]
+    [InlineData("\uFEFFread_metadata")]
+    [InlineData("read_metadata\U000E0001")]
+    [InlineData("read_metadata\u00A0")]
+    [InlineData("read_metadata\u2028")]
+    [InlineData("read_metadata\u2029")]
+    public void GrantAndRevokeRejectActionsWithDisallowedUnicodeAsMalformedEvidence(string action)
+        => AssertMalformedAction(action);
+
+    [Fact]
+    public void GrantAndRevokeRejectActionsWithUnpairedSurrogatesAsMalformedEvidence()
+    {
+        AssertMalformedAction("read_metadata" + (char)0xD800);
+        AssertMalformedAction("read_metadata" + (char)0xDC00);
     }
 
     [Fact]
@@ -314,6 +339,29 @@ public sealed class FolderAccessCommandValidationTests
         FolderCommandValidator.IsSafeEvidenceIdentifier("display-prod").ShouldBeFalse();
         FolderCommandValidator.IsSafeEvidenceIdentifier("acme.email.svc").ShouldBeFalse();
         FolderCommandValidator.IsSafeEvidenceIdentifier("system_branch_a").ShouldBeFalse();
+    }
+
+    private static void AssertMalformedAction(string action)
+    {
+        IFolderAccessCommand[] commands =
+        [
+            FolderCommandFactory.GrantAccess(action: action),
+            FolderCommandFactory.RevokeAccess(action: action),
+        ];
+
+        foreach (IFolderAccessCommand command in commands)
+        {
+            FolderCommandValidationResult validation = FolderCommandValidator.Validate(command);
+            validation.IsAccepted.ShouldBeFalse();
+            validation.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+            validation.IdempotencyFingerprint.ShouldBeNull();
+            validation.AccessOperations.ShouldBeEmpty();
+
+            FolderResult result = FolderAggregate.Handle(CreatedState(), command);
+            result.Code.ShouldBe(FolderResultCode.MalformedEvidence);
+            result.Action.ShouldBeNull();
+            result.Events.ShouldBeEmpty();
+        }
     }
 
     private static FolderState CreatedState()

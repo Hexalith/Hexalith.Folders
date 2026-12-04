@@ -3613,6 +3613,9 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Add a matching Unicode control, format, surrogate, and non-ASCII separator character guard to `FolderAccessAction` and `FolderCommandValidator`.
   evidence: Pre-existing in untouched `src/Hexalith.Folders/Aggregates/Folder/FolderAccessAction.cs:29-32` and `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs:925-928` outside DW-263's `OrganizationAclAction` scope.
+  status: done 2026-12-04
+  resolution: Folder ACL grant and revoke validation reuse the organization ACL Unicode classifier. Disallowed characters and malformed UTF-16 now return MalformedEvidence without exposing the action or producing a fingerprint or event. Other unsupported tokens remain UnsupportedAction, and accepted actions retain their former fingerprints.
+  verification_note: All 13 new malformed cases reproduced the old classification. Debug/source builds passed with zero warnings or errors, followed by 39 folder ACL, 33 organization ACL, and 21 pending PD10 conformance tests. A second generation matched the pending receipt byte-for-byte.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-next-ten-deferred-work-items-2026-12-01.md`
   summary: Evaluate preserving distinct `DuplicateConflict` (`DuplicateEntry`) and `UnsupportedProviderKind` (`UnsupportedProviderCapability`) mappings in `FolderDomainProcessor.MapOrganizationResultCode`.
