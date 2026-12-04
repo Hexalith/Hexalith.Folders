@@ -3645,6 +3645,8 @@ archived: 2026-12-01
 - source_spec: `_bmad-output/implementation-artifacts/spec-mcpcli-6-1-folders-discovery-boundary.md`
   summary: Evaluate the placement of confidential audience refusal in the opt-in v2 compatibility pipeline.
   evidence: The v2 seam can validate envelope data or audit an ACL allow before dispatch reaches the guarded v1 handler. Keep this rehearsal separate from the live supported v1 intake proof.
+  status: done 2026-12-04
+  resolution: Evaluated isolated v2 archive/add/change/remove with known- and unknown-length requests. An ACL-authorized non-UI request records an allow before the historical guard's 403 becomes v2 safe 404, while an invalid discriminator gets 400 without dispatch. The [evaluation](evidence/v2-confidential-refusal-order-2026-12-04.md) recommends one authenticated audience denial before buffering, ACL or envelope work in a separately qualified v2 revision.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-mcpcli-6-1-folders-discovery-boundary.md`
   summary: Qualify a named standalone legacy Folders client with the approved issuer if its binary-level behavior is required for rollout.

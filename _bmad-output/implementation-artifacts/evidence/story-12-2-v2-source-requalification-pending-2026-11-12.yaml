@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: b2b043e0773147915192fc12f004f6445f1fe1731fd12e50a77d41d53b3bc241
-artifact_count: 1788
+candidate_set_sha256: 6727f3b5f62cbdfdf4870adc6f332f825f53f1d5cb3b1146d434cf736b763d74
+artifact_count: 1790
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 128848
-    sha256: 578a4c4f8ff814f6375db5ded6d275ac63445a98494e1355727005f9c0e5e9ed
+    bytes: 129000
+    sha256: 035a3631c290631142df382dbb7a9fcc20e65024e81f144398adbaa93279b3d7
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -5836,6 +5836,14 @@ artifacts:
     kind: file
     bytes: 111207
     sha256: cf11f386b87bded2b8d269e154ec40d89dda6190eee5742e657e56d1e70b7170
+  - path: "tests/Hexalith.Folders.Server.Tests/Pd10V2ConfidentialRefusalAuditSink.cs"
+    kind: file
+    bytes: 438
+    sha256: edad74278a76adbf5c466d87e40f10d5d8b7aec7af76e4989afe1bc9f1b7006f
+  - path: "tests/Hexalith.Folders.Server.Tests/Pd10V2ConfidentialRefusalOrderingTests.cs"
+    kind: file
+    bytes: 10928
+    sha256: 37381d7d5389a1dd1e273232f39504c2efff5251b0064a581a2801c97a9096db
   - path: "tests/Hexalith.Folders.Server.Tests/Pd10V2ReadKeyPrecedenceTests.cs"
     kind: file
     bytes: 3038
