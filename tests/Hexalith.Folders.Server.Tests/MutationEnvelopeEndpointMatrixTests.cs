@@ -62,13 +62,76 @@ public sealed class MutationEnvelopeEndpointMatrixTests
         await app.StartAsync(token).ConfigureAwait(true);
         using HttpClient client = app.GetTestClient();
         var dapr = (Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient)app.Services.GetRequiredService<Dapr.Client.DaprClient>();
+        const string safeCorrelation = "opaque_CorrelationExample";
+        (string[] Values, string? Expected)[] correlations =
+        [
+            ([safeCorrelation], safeCorrelation),
+            ([], null),
+            (["correlation-a"], null),
+            (["unsafe.correlation"], null),
+            (["synthetic_secret_sentinel"], null),
+            ([new string('a', 129)], null),
+            ([safeCorrelation, "opaque_SecondCorrelation"], null),
+        ];
 
         foreach (string route in new[] { "archive_folder", "add_workspace_file", "change_workspace_file", "remove_workspace_file", "native_add_workspace_file" })
         {
-            using HttpRequestMessage request = CreateValidRequest(route);
-            request.Headers.Add("X-EventStore-Surface", "ui");
-            using HttpResponseMessage response = await client.SendAsync(request, token).ConfigureAwait(true);
-            response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, route);
+            foreach ((string[] values, string? expected) in correlations)
+            {
+                using HttpRequestMessage request = CreateValidRequest(route);
+                request.Headers.Add("X-EventStore-Surface", "ui");
+                request.Headers.Remove("X-Correlation-Id");
+                if (values.Length > 0)
+                {
+                    request.Headers.Add("X-Correlation-Id", values);
+                }
+
+                if (expected is null)
+                {
+                    request.Headers.Remove("Idempotency-Key");
+                    request.Content?.Dispose();
+                    request.Content = new StringContent("{ \"unparsed_body_sentinel\":", Encoding.UTF8, "application/json");
+                }
+
+                using HttpResponseMessage response = await client.SendAsync(request, token).ConfigureAwait(true);
+                string json = await response.Content.ReadAsStringAsync(token).ConfigureAwait(true);
+                response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, route);
+                response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+                response.Headers.Contains("X-Correlation-Id").ShouldBeFalse();
+
+                using JsonDocument document = JsonDocument.Parse(json);
+                JsonElement problem = document.RootElement;
+                problem.GetProperty("type").GetString().ShouldBe("https://hexalith.dev/errors/folders/resource_unavailable");
+                problem.GetProperty("status").GetInt32().ShouldBe(403);
+                problem.GetProperty("category").GetString().ShouldBe("tenant_access_denied");
+                problem.GetProperty("code").GetString().ShouldBe("resource_unavailable");
+                problem.GetProperty("message").GetString().ShouldBe("The requested resource is unavailable.");
+                problem.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+                problem.GetProperty("clientAction").GetString().ShouldBe("no_action");
+                problem.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+                problem.TryGetProperty("taskId", out _).ShouldBeFalse();
+                problem.TryGetProperty("instance", out _).ShouldBeFalse();
+
+                string correlationId = problem.GetProperty("correlationId").GetString().ShouldNotBeNull();
+                if (expected is null)
+                {
+                    correlationId.ShouldMatch("^[0-7][0-9a-hjkmnp-tv-z]{25}$");
+                    foreach (string value in values)
+                    {
+                        json.ShouldNotContain(value);
+                    }
+                }
+                else
+                {
+                    correlationId.ShouldBe(expected);
+                }
+
+                foreach (string value in new[] { "folder-a", "workspace-a", "task-a", "docs/readme.md", "unparsed_body_sentinel" })
+                {
+                    json.ShouldNotContain(value);
+                }
+            }
+
             gateway.Requests.ShouldBeEmpty();
             dapr.TrySaveByteOperations.ShouldBeEmpty();
             dapr.SaveByteStateCallCount.ShouldBe(0);

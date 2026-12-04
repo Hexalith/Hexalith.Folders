@@ -1307,6 +1307,30 @@ public static partial class FoldersDomainServiceEndpoints
     private static bool IsConfidentialMutationSurface(HttpContext httpContext)
         => RouteCatalogSurfacePolicy.Surface(httpContext.User) == "ui";
 
+    private static IResult ConfidentialMutationDenial(HttpContext httpContext)
+    {
+        // The opt-in v2 rehearsal owns its response and correlation normalization.
+        if (Pd10V2CandidateCompatibilitySeam.IsHistoricalDispatch(httpContext))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var correlations = httpContext.Request.Headers["X-Correlation-Id"];
+        string? candidate = correlations.Count == 1 ? correlations[0] : null;
+        string? correlationId = PreauthorizedRequestContext.IsCandidateOpaqueIdentifier(candidate)
+            ? FolderProblemDetailsFactory.SafeSegmentId(candidate, redactSensitive: true)
+            : null;
+
+        return FolderProblemDetailsFactory.ForDomain(
+            StatusCodes.Status403Forbidden,
+            category: "tenant_access_denied",
+            code: "resource_unavailable",
+            retryable: false,
+            correlationId: correlationId ?? GenerateCanonicalMessageId(),
+            taskId: null,
+            message: "The requested resource is unavailable.");
+    }
+
     private static async Task<IResult> ArchiveFolderAsync(
         string folderId,
         HttpContext httpContext,
@@ -1322,7 +1346,7 @@ public static partial class FoldersDomainServiceEndpoints
 
         if (!IsConfidentialMutationSurface(httpContext))
         {
-            return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return ConfidentialMutationDenial(httpContext);
         }
 
         IResult? envelopeFailure = ValidateMutationEnvelope(
@@ -3013,7 +3037,7 @@ public static partial class FoldersDomainServiceEndpoints
         // Content and its upload receipt can be persisted before the Gateway is called.
         if (!IsConfidentialMutationSurface(httpContext))
         {
-            return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return ConfidentialMutationDenial(httpContext);
         }
 
         IResult? envelopeFailure = ValidateMutationEnvelope(

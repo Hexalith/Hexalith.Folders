@@ -3666,6 +3666,8 @@ archived: 2026-12-01
 ## Deferred from: code review of spec-13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips.md (2026-12-03)
 
 - Convert bare `Results.StatusCode(StatusCodes.Status403Forbidden)` returns in the `"UI-only"` confidential-surface gate (`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:1323,3014` and `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs:15`) to canonical metadata-only RFC 9457 Problem Details responses (`FolderProblemDetailsFactory.ForDomain`). Deferred from Story 13.1 Chunk 1 review: belongs to McpCli Story 6.1 (already qualified/reviewed in `db35e089`/`5637a1c2`, bundled in `9ea21051`); outside Story 13.1 S-9 scope.
+  status: done 2026-12-04
+  resolution: Supported v1 and native routes preserve early 403 with metadata-only resource_unavailable Problem Details, preserve safely validated opaque correlation or generate one, suppress scope and body metadata, and leave disabled v2 normalization unchanged.
 
 
 - source_spec: _bmad-output/implementation-artifacts/spec-13-1-provider-egress-review-corrections.md

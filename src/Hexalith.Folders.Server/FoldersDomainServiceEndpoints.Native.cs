@@ -14,7 +14,7 @@ public static partial class FoldersDomainServiceEndpoints
     {
         if (!IsConfidentialMutationSurface(httpContext))
         {
-            return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return ConfidentialMutationDenial(httpContext);
         }
 
         folderId = WorkspaceNativeAddress.Resolve(folderId, "folder"); workspaceId = WorkspaceNativeAddress.Resolve(workspaceId, "workspace");

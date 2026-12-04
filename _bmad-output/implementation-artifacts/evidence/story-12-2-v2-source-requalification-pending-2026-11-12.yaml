@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 6727f3b5f62cbdfdf4870adc6f332f825f53f1d5cb3b1146d434cf736b763d74
+candidate_set_sha256: 8c061d3a597208bda7ec2c7219e554b32c87469251a9aa8f3fc852b91768056c
 artifact_count: 1790
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -1406,12 +1406,12 @@ artifacts:
     sha256: c51b247f4012fa22cd872143a79cd275dcffa79c13cffae89548612c3d3a8bb8
   - path: "src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.Native.cs"
     kind: file
-    bytes: 2066
-    sha256: 16baf02f2ab33f681101015f94e683c9ce6f51e0fb1e4e0e9903927fa72e54dd
+    bytes: 2055
+    sha256: bf59f6303f6c355fb9e7f489d12cdf435167095e8d953c408f23ea06fa8a7c31
   - path: "src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs"
     kind: file
-    bytes: 279018
-    sha256: 3cad03efafac2f53f5d8f0399d84960c1ecfa284ab4228ceb16a188f17914f8a
+    bytes: 280088
+    sha256: d85f0246d2d84360d6cd1b96e6968ec6f56b0581349bbe3d5d5f086e9bebbe83
   - path: "src/Hexalith.Folders.Server/FoldersDomainServiceRequestHandler.cs"
     kind: file
     bytes: 16214
@@ -5746,8 +5746,8 @@ artifacts:
     sha256: a835dae701624417c646b8f6ca3eeb3450642019c9207e75a75776907cef07a3
   - path: "tests/Hexalith.Folders.Server.Tests/MutationEnvelopeEndpointMatrixTests.cs"
     kind: file
-    bytes: 33073
-    sha256: 17327cf96b436caa03aa122005d7b869eb9d7d24b0e35f6084e63d7048f50d43
+    bytes: 36253
+    sha256: ab1851916673faf819a89a802514709726e026433cff698de717ca61b12cde7e
   - path: "tests/Hexalith.Folders.Server.Tests/MutationSubmitEnvelopeAssertions.cs"
     kind: file
     bytes: 683
