@@ -1,6 +1,39 @@
 ---
-baseline_commit: 4d9cd21
+ticket: 4
+status: "done"
+type: "feature"
+baseline_revision: "4d9cd217b279fe47860b86b122b7f0aacb5535d0"
 ---
+
+# Story 10.4 · Emit SearchIndexEntryRemoved on removal/archive and prove end-to-end routing
+
+## Intent
+
+Removed, archived, and tombstoned units to update the Memories search index correctly.
+
+## Canonical acceptance criteria
+
+**Given** Story 10.3 publishes `SearchIndexEntryChanged` on file-write/commit into `folders-index`
+**When** the worker emits `SearchIndexEntryRemoved` CloudEvents (source `hexalith-folders`) for removed/archived/tombstoned units and the `folders-index` round-trip is exercised live against the Epic 9 routing
+**Then** removed units leave no stale searchable entry, a syntactic/BM25 query returns exactly one hit per live indexed unit, and routing is proven live end-to-end.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR31) — see the canonical criteria and original evidence below.
+- R2 (FR46) — see the canonical criteria and original evidence below.
+- R3 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `10-4-emit-search-index-entry-changed-cloudevents-from-workers.md`
+- Historical build record status: `not recorded`
 
 # Story 10.4: Emit search-index removal & archive CloudEvents (hybrid hard + soft delete) and prove the live folders-index round-trip
 
@@ -203,11 +236,11 @@ The content materializer is `FailClosedSemanticIndexingContentMaterializer`, whi
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md` — Epic 10 + Story 10.4 (`SearchIndexEntryRemoved` on removal/archive + prove end-to-end routing) and the 2026-06-23 mechanism correction note.
-- `_bmad-output/implementation-artifacts/10-3-author-authorized-async-indexing-on-file-write-and-commit.md` — the upsert publish pattern, the per-file-version `AggregateId`, the bridge/projection vocabulary, the D1 closure changelog, and the fail-closed-materializer caveat.
-- `_bmad-output/implementation-artifacts/10-5-expose-authorized-folders-query-facade-over-memories.md` — the read facade that depends on 10.4 and consumes `folders.status`.
-- `_bmad-output/planning-artifacts/memories-search-index-handoff-2026-06-23.md` — §4 (Memories ingestion recognizes `SearchIndexEntryChanged`/`SearchIndexEntryRemoved`, upserts/deletes by `(TenantId, AggregateId)`) and §6 (verification checklist).
-- `_bmad-output/planning-artifacts/architecture.md` §130–156 / §401 — Memories integration track, `SearchIndexEntryChanged`/`SearchIndexEntryRemoved` over pub/sub, dormant-until-Epic-10 routing.
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` — Epic 10 + Story 10.4 (`SearchIndexEntryRemoved` on removal/archive + prove end-to-end routing) and the 2026-06-23 mechanism correction note.
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-3-author-authorized-asynchronous-indexing-on-file-write-and-co-plan.md` — the upsert publish pattern, the per-file-version `AggregateId`, the bridge/projection vocabulary, the D1 closure changelog, and the fail-closed-materializer caveat.
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-5-expose-an-authorized-folders-query-facade-over-memories-plan.md` — the read facade that depends on 10.4 and consumes `folders.status`.
+- `_bmad-output/initiative-folders/memories-search-index-handoff-2026-06-23.md` — §4 (Memories ingestion recognizes `SearchIndexEntryChanged`/`SearchIndexEntryRemoved`, upserts/deletes by `(TenantId, AggregateId)`) and §6 (verification checklist).
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` §130–156 / §401 — Memories integration track, `SearchIndexEntryChanged`/`SearchIndexEntryRemoved` over pub/sub, dormant-until-Epic-10 routing.
 - `Hexalith.Tenants/samples/Hexalith.Tenants.Sample/Handlers/MemoriesSearchIndexEventPublisher.cs` (+ its test) — the canonical publish precedent (soft-delete via `status`; never `IngestAsync`).
 - `Hexalith.Memories/src/Hexalith.Memories.Contracts/V1/SearchIndexEntryChanged.cs`, `SearchIndexEntryRemoved.cs`; `…/Hexalith.Memories.EventStore/{CuratedSearchIndexEventTypes,ISearchIndexMaintenance}.cs`; `…/Hexalith.Memories.Server/EventStoreIntegration/RedisSearchIndexMaintenanceAdapter.cs`; `…/Search/SyntacticSearchService.cs`; `…/Contracts/V1/{SearchResult,ScoredResult}.cs` — the Memories ingestion/search side.
 - `src/Hexalith.Folders.Workers/SemanticIndexing/*` and `src/Hexalith.Folders/Projections/SemanticIndexing/*` — current worker/bridge code.
@@ -276,7 +309,7 @@ Tests:
 - `tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs` (AppHost.Tests dependency-direction pin reconciled for the Workers ref)
 
 Sprint tracking:
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (10-4 → in-progress → review)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (10-4 → in-progress → review)
 
 ## Change Log
 

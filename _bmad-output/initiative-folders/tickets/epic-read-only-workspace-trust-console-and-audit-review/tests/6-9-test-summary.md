@@ -1,7 +1,7 @@
 # Test Automation Summary — Story 6.9 (Incident-mode last-resort read path)
 
 **Workflow:** `bmad-qa-generate-e2e-tests` · **Role:** QA automation engineer (test generation only — no code review / story validation).
-**Story:** `_bmad-output/implementation-artifacts/6-9-implement-incident-mode-last-resort-read-path.md` (Status: review)
+**Story:** `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-9-implement-incident-mode-last-resort-read-path-plan.md` (Status: review)
 **Feature under test:** F-6 incident-mode last-resort read path — `IncidentStream` page + `DegradedModeBanner` + `CorrelationCopyButton`.
 **Date:** 2026-05-29 · **SDK:** Windows `/mnt/c/Program Files/dotnet/dotnet.exe` (per `global.json` 10.0.300 pin).
 

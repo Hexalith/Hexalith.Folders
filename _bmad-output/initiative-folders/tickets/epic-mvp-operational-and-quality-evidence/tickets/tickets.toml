@@ -1,0 +1,251 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Deploy production Dapr deny-by-default access control"
+description = "Production Dapr access control to default deny with mTLS and negative-test conformance."
+verify = "Demonstrate that unauthorized source app, target app, and operation triples are denied while approved service invocation and pub/sub paths succeed under mTLS."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-1-deploy-production-dapr-deny-by-default-access-control"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Configure production OIDC and secret store integration"
+description = "Pluggable production OIDC and Dapr secret-store integration configured."
+verify = "Demonstrate that JWT validation uses frozen S-2 parameters and secret access uses references only."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-2-configure-production-oidc-and-secret-store-integration"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Build container images with stable Dapr app IDs"
+description = "One container image per service with stable Dapr app IDs."
+verify = "Demonstrate that image metadata and app IDs are stable for local, staging, and production."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-3-build-container-images-with-stable-dapr-app-ids"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Consolidate baseline build and unit CI gates"
+description = "Baseline build, format, lint, and unit gates consolidated in PR CI."
+verify = "Demonstrate that restore, build, format, lint, and unit-test gates execute with stable caching and clear failure categories."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-4-consolidate-baseline-build-and-unit-ci-gates"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Consolidate contract and parity CI gates"
+description = "Contract and parity gates consolidated in PR CI."
+verify = "Demonstrate that server-vs-spine validation, generated-client consistency, parity-oracle schema validation, and cross-surface parity checks execute."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-5-consolidate-contract-and-parity-ci-gates"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Consolidate security and redaction CI gates"
+description = "Sentinel, redaction, forbidden-field, and tenant cache-key gates consolidated in PR CI."
+verify = "Demonstrate that sentinel-corpus, redaction, forbidden-field, and tenant-prefixed cache-key checks execute."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-6-consolidate-security-and-redaction-ci-gates"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Add capacity-smoke CI gate"
+description = "A lightweight capacity-smoke gate in PR CI."
+verify = "Demonstrate that smoke scenarios for prepare, lock, mutate, commit, and status paths execute with non-production thresholds."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-7-add-capacity-smoke-ci-gate"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Wire scheduled drift and policy-conformance workflows"
+description = "Scheduled drift and policy-conformance workflows separate from PR CI."
+verify = "Demonstrate that nightly drift and policy-conformance results are reported with clear failure categories."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-8-wire-scheduled-drift-and-policy-conformance-workflows"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 9
+type = "story"
+title = "Publish traceable NuGet release packages"
+description = "Versioned release packages published only after release gates pass."
+verify = "Demonstrate that Contracts, Client, Aspire, and Testing packages are published to the configured feed."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-9-publish-traceable-nuget-release-packages"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 10
+type = "story"
+title = "Calibrate capacity tests and pin C1/C2/C5 targets"
+description = "Capacity and status-freshness targets calibrated with evidence."
+verify = "Demonstrate that C1, C2, C5, and OQ13 artifacts record workload population, exclusions, supported-profile hardware, methodology, results, and rationale."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 11
+type = "story"
+title = "Enforce C3 retention and tenant-deletion behavior"
+description = "Retention, cleanup observability, and tenant-deletion behavior enforced."
+verify = "Demonstrate that audit metadata, workspace status, provider correlation IDs, projections, temporary files, and cleanup records follow policy."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-11-enforce-c3-retention-and-tenant-deletion-behavior"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 12
+type = "story"
+title = "Wire production observability and alerts"
+description = "Production observability exporters, health checks, monitored snapshots, and alerts wired."
+verify = "Demonstrate that traces, metrics, logs, health, projection lag, dead-letter depth, provider failures, stale locks, and cleanup failures are exported or alerted."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-12-wire-production-observability-and-alerts"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 13
+type = "story"
+title = "Publish API, SDK, CLI, and MCP consumer references"
+description = "API, SDK, CLI, and MCP references published."
+verify = "Demonstrate that rendered OpenAPI reference, SDK quickstart, CLI reference, MCP tool/resource reference, examples, auth guidance, and lifecycle diagrams are published."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-13-publish-api-sdk-cli-and-mcp-consumer-references"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 14
+type = "story"
+title = "Publish operations and audit documentation"
+description = "Operations-console and metadata-only audit documentation published."
+verify = "Demonstrate that console workflows, metadata-only audit fields, redaction behavior, incident-mode use, alerting handoff, and backup/recovery expectations are documented."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-14-publish-operations-and-audit-documentation"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 15
+type = "story"
+title = "Publish provider and error documentation"
+description = "Provider integration, retryability, and canonical error documentation published."
+verify = "Demonstrate that provider integration/testing, supported versions, drift handling, error catalog, retryability, retry-after behavior, and client action guidance are documented."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-15-publish-provider-and-error-documentation"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 16
+type = "story"
+title = "Publish NFR traceability bridge"
+description = "Every PRD NFR bullet mapped to implementation evidence."
+verify = "Demonstrate that every one of the 84 PRD NFR bullets maps to story IDs, architecture exit criteria, automated gates, manual validation evidence, or release artifacts."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35", "R36", "R37", "R38", "R39", "R40", "R41", "R42", "R43", "R44", "R45", "R46", "R47", "R48", "R49", "R50", "R51", "R52", "R53", "R54", "R55", "R56", "R57", "R58", "R59", "R60", "R61", "R62", "R63", "R64", "R65", "R66", "R67", "R68", "R69", "R70", "R71", "R72", "R73", "R74", "R75", "R76", "R77", "R78", "R79", "R80", "R81", "R82", "R83", "R84", "R85", "R86"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-16-publish-nfr-traceability-bridge"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 17
+type = "story"
+title = "Publish ADR set and maintenance runbooks"
+description = "ADRs and lifecycle runbooks published."
+verify = "Demonstrate that ADRs cover major contract, provider, idempotency, security, observability, and deployment decisions."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-17-publish-adr-set-and-maintenance-runbooks"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 18
+type = "story"
+title = "Restore shared test-host composition baseline"
+description = "Every in-process test host that mounts the Folders server surface to compose the same auth-scheme and health-check primitives the production surface now requires."
+verify = "Demonstrate that `Hexalith.Folders.Server.Tests` reports Total 433 / Failed 0, and the `IntegrationTests` (Golden/MixedSurface) and `Folders.Tests` (Epic 3 provider-boundary) composition reds clear."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "7-18-restore-shared-test-host-composition-baseline"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]

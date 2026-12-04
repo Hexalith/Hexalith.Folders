@@ -1,14 +1,39 @@
 ---
-baseline_commit: d93f1fd
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context: _bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-5-consolidate-contract-and-parity-ci-gates.md
+ticket: 6
+status: "done"
+type: "feature"
+baseline_revision: "d93f1fdcb28e373bab039dc95180e18e56c20c4d"
 ---
+
+# Story 7.6 · Consolidate security and redaction CI gates
+
+## Intent
+
+Sentinel, redaction, forbidden-field, and tenant cache-key gates consolidated in PR CI.
+
+## Canonical acceptance criteria
+
+**Given** security fixtures and redaction pipelines exist
+**When** `.github/workflows/ci.yml` runs
+**Then** sentinel-corpus, redaction, forbidden-field, and tenant-prefixed cache-key checks execute
+**And** failures identify the emitting channel without exposing sensitive payloads.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-6-consolidate-security-and-redaction-ci-gates.md`
+- Historical build record status: `not recorded`
 
 # Story 7.6: Consolidate security and redaction CI gates
 
@@ -24,7 +49,7 @@ so that leaks of file contents, secrets, provider tokens, credential material, o
 
 ## Acceptance Criteria
 
-> Epic 7.6 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.6 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given security fixtures and redaction pipelines exist
 > When `.github/workflows/ci.yml` runs
 > Then sentinel-corpus, redaction, forbidden-field, and tenant-prefixed cache-key checks execute
@@ -146,14 +171,14 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.6`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Contract-and-Quality-Gates`] - MVP gates require zero leakage and sentinel redaction tests across logs, traces, metrics labels, events, audit records, console views, provider diagnostics, error responses, and generated artifacts.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Security-and-Tenant-Isolation`] - Cross-tenant leaks and sensitive payload disclosure are zero-tolerance defects; CI must include sanitizer tests and forbidden-field scanning.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Build-process-structure`] - Standard build/CI gate structure and Contract Spine gate expectations.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Non-Functional-Requirements-Coverage`] - Security and tenant isolation are bound to S-6 classification, layered authorization, cache-key tenant-prefix lint, Dapr policy, and sentinel redaction gates.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.6`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract-and-Quality-Gates`] - MVP gates require zero leakage and sentinel redaction tests across logs, traces, metrics labels, events, audit records, console views, provider diagnostics, error responses, and generated artifacts.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security-and-Tenant-Isolation`] - Cross-tenant leaks and sensitive payload disclosure are zero-tolerance defects; CI must include sanitizer tests and forbidden-field scanning.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Build-process-structure`] - Standard build/CI gate structure and Contract Spine gate expectations.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Non-Functional-Requirements-Coverage`] - Security and tenant isolation are bound to S-6 classification, layered authorization, cache-key tenant-prefix lint, Dapr policy, and sentinel redaction gates.
 - [Source: `_bmad-output/project-context.md#Testing-Rules`] - Shared fixtures, safety invariant tests, metadata-only diagnostics, and hermetic gate expectations.
 - [Source: `_bmad-output/project-context.md#Development-Workflow-Rules`] - Root-level submodules only; no recursive submodule initialization; standard restore/build/test verification.
-- [Source: `_bmad-output/implementation-artifacts/7-5-consolidate-contract-and-parity-ci-gates.md#Previous-Story-Intelligence`] - Stable PR job, metadata-only report, exact allow-list, and transitional `contract-spine.yml` lessons.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-5-consolidate-contract-and-parity-ci-gates-plan.md#Previous-Story-Intelligence`] - Stable PR job, metadata-only report, exact allow-list, and transitional `contract-spine.yml` lessons.
 - [Source: `.github/workflows/ci.yml`] - Existing Story 7.4 and 7.5 PR CI structure to extend.
 - [Source: `.github/workflows/contract-spine.yml`] - Existing safety/governance/Dapr workflow that must not be weakened accidentally.
 - [Source: `tests/tools/run-safety-invariant-gates.ps1`] - Existing safety gate invocation and prerequisite checks.
@@ -206,8 +231,8 @@ Codex GPT-5
 
 - `.github/workflows/ci.yml`
 - `_bmad-output/gates/security-redaction-ci/latest.json`
-- `_bmad-output/implementation-artifacts/7-6-consolidate-security-and-redaction-ci-gates.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-6-consolidate-security-and-redaction-ci-gates-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/contract/security-redaction-ci-gates.md`
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/SecurityRedactionCiWorkflowConformanceTests.cs`
 - `tests/tools/run-security-redaction-ci-gates.ps1`

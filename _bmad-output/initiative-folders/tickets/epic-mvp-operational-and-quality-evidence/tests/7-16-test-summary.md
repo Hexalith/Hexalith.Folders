@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Durable per-story copy for Story 7.16. Canonical latest-run summary: [`test-summary.md`](./test-summary.md).
+> Durable per-story copy for Story 7.16. Canonical latest-run summary: [`test-summary.md`](../../../tests/test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-16-publish-nfr-traceability-bridge.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-16-publish-nfr-traceability-bridge-plan.md`
 **Feature under test:** The NFR traceability bridge — `docs/exit-criteria/nfr-traceability.md` (70-row PRD↔epics
 NFR1–NFR70 trace table, nine-category rollup, six-class BDD evidence rollup, owned reference-pending gaps),
 its focused gate (`tests/tools/run-nfr-traceability-gates.ps1` + `_bmad-output/gates/nfr-traceability/latest.json`),

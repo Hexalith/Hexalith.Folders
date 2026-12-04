@@ -1,24 +1,39 @@
 ---
-baseline_commit: 5637857
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  previous_story: _bmad-output/implementation-artifacts/7-14-publish-operations-and-audit-documentation.md
-  authoritative_sources:
-    - src/Hexalith.Folders/Providers/Abstractions/*.cs
-    - src/Hexalith.Folders/Providers/GitHub/*.cs
-    - src/Hexalith.Folders/Providers/Forgejo/*.cs
-    - src/Hexalith.Folders/Queries/ProviderReadiness/*.cs
-    - src/Hexalith.Folders.Server/FolderCanonicalErrorMapper.cs
-    - src/Hexalith.Folders.Cli/FoldersExitCodes.cs
-    - src/Hexalith.Folders.Cli/Errors/ErrorProjection.cs
-    - src/Hexalith.Folders.Mcp/Errors/FailureKindProjection.cs
-    - src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs
-    - tests/fixtures/parity-contract.yaml
-    - tests/contracts/forgejo/*/swagger.v1.json
+ticket: 15
+status: "done"
+type: "feature"
+baseline_revision: "563785752856bb4d3ea392daf7f954ff86719d4c"
 ---
+
+# Story 7.15 · Publish provider and error documentation
+
+## Intent
+
+Provider integration, retryability, and canonical error documentation published.
+
+## Canonical acceptance criteria
+
+**Given** provider contracts and canonical error taxonomy exist
+**When** provider and error documentation is published
+**Then** provider integration/testing, supported versions, drift handling, error catalog, retryability, retry-after behavior, and client action guidance are documented
+**And** GitHub and Forgejo capability differences are explicit.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-15-publish-provider-and-error-documentation.md`
+- Historical build record status: `not recorded`
 
 # Story 7.15: Publish provider and error documentation
 
@@ -34,7 +49,7 @@ so that provider failures and client actions are diagnosable without reading imp
 
 ## Acceptance Criteria
 
-Epic 7.15 BDD from `_bmad-output/planning-artifacts/epics.md`:
+Epic 7.15 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 
 Given provider contracts and canonical error taxonomy exist
 When provider and error documentation is published
@@ -135,15 +150,15 @@ Decomposed acceptance criteria:
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.15`] - Story statement and BDD acceptance criteria; Epic 7 documentation cluster boundaries.
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR15-FR23`] - Provider binding/readiness/capability requirements.
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR43-FR46`] - Canonical error taxonomy, retryability, and failure evidence requirements.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#AR-PROVIDER-01`] - Provider port and N-provider capability model.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#AR-PROVIDER-02`] - GitHub adapter and Octokit implementation note.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#AR-PROVIDER-03`] - Forgejo typed HTTP adapter and pinned snapshots.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#AR-PROVIDER-05`] - Known vs unknown provider failure handling and no silent retry.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#AR-DOC-03`] - Provider integration and provider contract testing guide deliverable.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#AR-DOC-04`] - Error catalog deliverable.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.15`] - Story statement and BDD acceptance criteria; Epic 7 documentation cluster boundaries.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#FR15-FR23`] - Provider binding/readiness/capability requirements.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#FR43-FR46`] - Canonical error taxonomy, retryability, and failure evidence requirements.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#AR-PROVIDER-01`] - Provider port and N-provider capability model.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#AR-PROVIDER-02`] - GitHub adapter and Octokit implementation note.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#AR-PROVIDER-03`] - Forgejo typed HTTP adapter and pinned snapshots.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#AR-PROVIDER-05`] - Known vs unknown provider failure handling and no silent retry.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#AR-DOC-03`] - Provider integration and provider contract testing guide deliverable.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#AR-DOC-04`] - Error catalog deliverable.
 - [Source: `src/Hexalith.Folders/Providers/Abstractions/IGitProvider.cs`] - Provider port.
 - [Source: `src/Hexalith.Folders/Providers/Abstractions/ProviderCapability*.cs`] - Capability discovery/profile/evidence model.
 - [Source: `src/Hexalith.Folders/Providers/Abstractions/ProviderCredentialMode.cs`] - Credential mode inventory.
@@ -161,8 +176,8 @@ Decomposed acceptance criteria:
 - [Source: `src/Hexalith.Folders.Mcp/Errors/FailureKindProjection.cs`] - MCP failure-kind behavior.
 - [Source: `tests/Hexalith.Folders.IntegrationTests/AdapterParity/CrossAdapterBehavioralParityTests.cs`] - Cross-surface canonical error parity and fallback assertions.
 - [Source: `docs/sdk/api-reference.md`, `docs/sdk/cli-reference.md`, `docs/sdk/mcp-reference.md`] - Existing consumer references to cross-link, not duplicate.
-- [Source: `_bmad-output/implementation-artifacts/7-13-publish-api-sdk-cli-and-mcp-consumer-references.md`] - Consumer-docs gate pattern.
-- [Source: `_bmad-output/implementation-artifacts/7-14-publish-operations-and-audit-documentation.md`] - Operations/audit-docs gate pattern and review learning about scanner-backed negative controls.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-13-publish-api-sdk-cli-and-mcp-consumer-references-plan.md`] - Consumer-docs gate pattern.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-14-publish-operations-and-audit-documentation-plan.md`] - Operations/audit-docs gate pattern and review learning about scanner-backed negative controls.
 
 ## Dev Agent Record
 
@@ -185,7 +200,7 @@ Claude Opus 4.8 create-story fallback was terminated after a stalled background 
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/7-15-publish-provider-and-error-documentation.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-15-publish-provider-and-error-documentation-plan.md`
 - `docs/operations/provider-integration-and-testing.md`
 - `docs/operations/canonical-error-catalog.md`
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/ProviderErrorDocsConformanceTests.cs`
@@ -194,9 +209,9 @@ Claude Opus 4.8 create-story fallback was terminated after a stalled background 
 - `.github/workflows/contract-spine.yml`
 - `tests/tools/run-baseline-ci-gates.ps1`
 - `_bmad-output/gates/baseline-ci/latest.json` (modified - baseline Contracts.Tests filter re-run now includes `ProviderErrorDocsConformanceTests`)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/tests/7-15-test-summary.md` (new - durable QA automation summary)
-- `_bmad-output/implementation-artifacts/tests/test-summary.md` (modified - latest QA automation summary points to Story 7.15)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-15-test-summary.md` (new - durable QA automation summary)
+- `_bmad-output/initiative-folders/tests/test-summary.md` (modified - latest QA automation summary points to Story 7.15)
 
 ### QA Automation Results
 

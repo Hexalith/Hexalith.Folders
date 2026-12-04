@@ -1,7 +1,7 @@
 # Test Automation Summary — Story 8.1 (Bucket-A REST server routes)
 
 _Workflow:_ `bmad-qa-generate-e2e-tests` · _QA engineer:_ Claude (for Jerome) · _Date:_ 2026-06-23
-_Story:_ `_bmad-output/implementation-artifacts/8-1-implement-bucket-a-missing-rest-server-routes.md`
+_Story:_ `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-1-implement-the-8-missing-bucket-a-canonical-rest-server-route-plan.md`
 
 ## Framework detected
 

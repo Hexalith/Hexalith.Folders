@@ -1,6 +1,46 @@
 ---
-baseline_commit: 8f64ef341d812b6db5c9afc9479b2133514e32e4
+ticket: 1
+status: "done"
+type: "feature"
+baseline_revision: "8f64ef341d812b6db5c9afc9479b2133514e32e4"
 ---
+
+# Story 5.1 · Ship SDK convenience helpers, samples, and quickstart
+
+## Intent
+
+Ergonomic helpers, samples, and quickstart material.
+
+## Canonical acceptance criteria
+
+**Given** the v2 generated SDK methods exist
+**When** helpers and samples are added
+**Then** upload convenience, idempotency guidance, correlation/task ID handling, and a local AppHost sample are documented
+**And** helpers do not introduce lifecycle semantics absent from the v2 Contract Spine or target historical v1.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR41) — see the canonical criteria and original evidence below.
+- R2 (FR42) — see the canonical criteria and original evidence below.
+- R3 (FR43) — see the canonical criteria and original evidence below.
+- R4 (FR44) — see the canonical criteria and original evidence below.
+- R5 (FR47) — see the canonical criteria and original evidence below.
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+- R8 (FR50) — see the canonical criteria and original evidence below.
+- R9 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `5-1-ship-sdk-convenience-helpers-samples-and-quickstart.md`
+- Historical build record status: `not recorded`
 
 # Story 5.1: Ship SDK convenience helpers, samples, and quickstart
 
@@ -208,8 +248,8 @@ Modified:
 - `samples/Hexalith.Folders.Sample/Program.cs` (scaffold → runnable lifecycle entry point)
 - `samples/Hexalith.Folders.Sample/Hexalith.Folders.Sample.csproj` (AspNetCore framework reference; `InternalsVisibleTo` for the test project)
 - `docs/contract/sdk-generation-and-idempotency-helpers.md` (Downstream Ownership note)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (5-1 status)
-- `_bmad-output/implementation-artifacts/5-1-ship-sdk-convenience-helpers-samples-and-quickstart.md` (this story: baseline_commit, checkboxes, Dev Agent Record, Change Log, Status)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (5-1 status)
+- `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-1-ship-sdk-convenience-helpers-samples-and-quickstart-plan.md` (this story: baseline_commit, checkboxes, Dev Agent Record, Change Log, Status)
 
 ## Senior Developer Review (AI)
 

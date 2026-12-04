@@ -1,7 +1,7 @@
 # Test Automation Summary
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-3-build-container-images-with-stable-dapr-app-ids.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-3-build-container-images-with-stable-dapr-app-ids-plan.md`
 **Feature under test:** SDK container image metadata, stable Dapr app IDs, production service-image binding
 evidence, local Aspire sidecar topology, and the focused container image gate.
 

@@ -1,6 +1,39 @@
 ---
-baseline_commit: 3209d8e
+ticket: 3
+status: "done"
+type: "feature"
+baseline_revision: "3209d8e50c10d5b67a8c12736df77ab0b7e7dacc"
 ---
+
+# Story 10.3 · Author authorized asynchronous indexing on file-write and commit
+
+## Intent
+
+Authorized file-write and commit events to publish curated search-index updates asynchronously.
+
+## Canonical acceptance criteria
+
+**Given** a file-write/commit event
+**When**, after authorization (tenant → ACL → path policy → sensitivity → size/type limits), the worker publishes one curated `SearchIndexEntryChanged` CloudEvent per indexed unit (source `hexalith-folders`, pub/sub `pubsub` / topic `memories-events`, stable CloudEvent id and idempotency key)
+**Then** a Memories/pub-sub outage surfaces as retryable indexing status and never rolls back a durable Folders file operation.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR31) — see the canonical criteria and original evidence below.
+- R2 (FR46) — see the canonical criteria and original evidence below.
+- R3 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `10-3-author-authorized-async-indexing-on-file-write-and-commit.md`
+- Historical build record status: `not recorded`
 
 # Story 10.3: Author authorized asynchronous indexing on file-write and commit
 
@@ -203,12 +236,12 @@ await _daprClient.PublishEventAsync(
 
 ### Source facts
 
-- Epic 10 goal: authorized file changes are asynchronously indexed into Memories via a worker-side producer and Folders-owned bridge projection, activating Epic 9 routing and later exposing an authorized, security-trimmed query facade. [Source: `_bmad-output/planning-artifacts/epics.md` "Epic 10"]
-- Story 10.3 seed AC: file-write/commit events trigger indexing after tenant -> ACL -> path policy -> sensitivity -> size/type -> Memories gates, using stable source URIs and idempotency keys; Memories outages become retryable status and do not roll back durable Folders file operations. [Source: `_bmad-output/planning-artifacts/epics.md` "Story 10.3"]
-- Architecture says Memories is a separate derived semantic index, not Folders truth. File content may be read by workers after authorization and sent to Memories, but must not be embedded in Folders events, projections, logs, traces, metrics, audit records, or errors. [Source: `_bmad-output/planning-artifacts/architecture.md` "Hexalith.Memories integration implications"]
-- AppHost routing already sets `hexalith-folders -> folders-index` on the standalone `memories` resource and auto-provisions `folders-index`; end-to-end flow is dormant until Epic 10 producer work lands. [Source: `_bmad-output/planning-artifacts/memories-search-index-handoff-2026-06-23.md`]
+- Epic 10 goal: authorized file changes are asynchronously indexed into Memories via a worker-side producer and Folders-owned bridge projection, activating Epic 9 routing and later exposing an authorized, security-trimmed query facade. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` "Epic 10"]
+- Story 10.3 seed AC: file-write/commit events trigger indexing after tenant -> ACL -> path policy -> sensitivity -> size/type -> Memories gates, using stable source URIs and idempotency keys; Memories outages become retryable status and do not roll back durable Folders file operations. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` "Story 10.3"]
+- Architecture says Memories is a separate derived semantic index, not Folders truth. File content may be read by workers after authorization and sent to Memories, but must not be embedded in Folders events, projections, logs, traces, metrics, audit records, or errors. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` "Hexalith.Memories integration implications"]
+- AppHost routing already sets `hexalith-folders -> folders-index` on the standalone `memories` resource and auto-provisions `folders-index`; end-to-end flow is dormant until Epic 10 producer work lands. [Source: `_bmad-output/initiative-folders/memories-search-index-handoff-2026-06-23.md`]
 - C4 input limits are approved. Relevant bounds include 262144 bytes for a single bounded range, 1048576 aggregate response bytes, and no raw query/file content in audit visibility. [Source: `docs/exit-criteria/c4-input-limits.md`]
-- C9/S-6 classifies paths, repository names, branch names, and commit messages as tenant-sensitive by default; per-tenant confidential upgrade hashes at projection write time. [Source: `_bmad-output/planning-artifacts/architecture.md` "S-6"; `docs/operations/audit-and-redaction.md` "Sensitive-metadata tiers"]
+- C9/S-6 classifies paths, repository names, branch names, and commit messages as tenant-sensitive by default; per-tenant confidential upgrade hashes at projection write time. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` "S-6"; `docs/operations/audit-and-redaction.md` "Sensitive-metadata tiers"]
 
 ### Current code state to preserve
 
@@ -249,14 +282,14 @@ await _daprClient.PublishEventAsync(
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md` - Epic 10 and Story 10.3.
-- `_bmad-output/planning-artifacts/architecture.md` - Memories integration, AppHost composition, Dapr access-control decision I-3, S-6/C9 sensitive metadata.
-- `_bmad-output/planning-artifacts/memories-search-index-handoff-2026-06-23.md` - exact Epic 9 routing handoff and Epic 10 activation checklist.
-- `_bmad-output/planning-artifacts/research/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md` - Memories ingestion/search research, inline ingestion constraints, and worker-side port recommendation.
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` - Epic 10 and Story 10.3.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` - Memories integration, AppHost composition, Dapr access-control decision I-3, S-6/C9 sensitive metadata.
+- `_bmad-output/initiative-folders/memories-search-index-handoff-2026-06-23.md` - exact Epic 9 routing handoff and Epic 10 activation checklist.
+- `_bmad-output/initiative-folders/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md` - Memories ingestion/search research, inline ingestion constraints, and worker-side port recommendation.
 - `docs/exit-criteria/c4-input-limits.md` - approved C4 bounds and metadata-only audit visibility.
 - `docs/operations/audit-and-redaction.md` - real S-6/C9 redaction sources and blocklist guidance.
-- `_bmad-output/implementation-artifacts/10-1-define-worker-side-semantic-indexing-port-and-memories-dependency.md` - worker port and dependency boundary context.
-- `_bmad-output/implementation-artifacts/10-2-build-folders-owned-indexing-bridge-projection.md` - bridge projection/read model context and review learnings.
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-1-define-the-worker-side-semantic-indexing-port-and-memories-d-plan.md` - worker port and dependency boundary context.
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-2-build-the-folders-owned-indexing-bridge-projection-plan.md` - bridge projection/read model context and review learnings.
 - `src/Hexalith.Folders.Workers/SemanticIndexing/` - current worker semantic-indexing port, adapter, defaults, and EventStore bridge store.
 - `src/Hexalith.Folders/Projections/SemanticIndexing/` - bridge model/projection/read interfaces.
 - `src/Hexalith.Folders.Workers/FoldersWorkersModule.cs` - worker registration and subscription configuration.
@@ -310,8 +343,8 @@ discipline. See "Review Follow-ups (AI)" above for the per-item summary.
 - `tests/Hexalith.Folders.AppHost.Tests/AspireFoldersAppHostFixture.cs` (new)
 - `tests/Hexalith.Folders.AppHost.Tests/FoldersTopologyCrossProcessTests.cs` (new)
 - `tests/Hexalith.Folders.AppHost.Tests/README.md` (new)
-- `_bmad-output/implementation-artifacts/10-3-author-authorized-async-indexing-on-file-write-and-commit.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-3-author-authorized-asynchronous-indexing-on-file-write-and-co-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Rework Dev Record (2026-06-23 — SearchIndexEntryChanged publish; supersedes the IngestAsync record below)
 
@@ -356,8 +389,8 @@ discipline. See "Review Follow-ups (AI)" above for the per-item summary.
 - `tests/Hexalith.Folders.Tests/Projections/SemanticIndexing/SemanticIndexingBridgeProjectionTests.cs`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/DaprPolicyConformanceTests.cs`
 - `tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs`
-- `_bmad-output/implementation-artifacts/10-3-author-authorized-async-indexing-on-file-write-and-commit.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-3-author-authorized-asynchronous-indexing-on-file-write-and-co-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Agent Model Used (superseded — original IngestAsync impl)
 
@@ -400,8 +433,8 @@ GPT-5 Codex
 - `src/Hexalith.Folders/Projections/SemanticIndexing/SemanticIndexingEvidence.cs`
 - `tests/Hexalith.Folders.Workers.Tests/SemanticIndexingProcessManagerTests.cs`
 - `tests/Hexalith.Folders.Workers.Tests/SemanticIndexingWorkerRegistrationTests.cs`
-- `_bmad-output/implementation-artifacts/10-3-author-authorized-async-indexing-on-file-write-and-commit.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-3-author-authorized-asynchronous-indexing-on-file-write-and-co-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ## Change Log
 

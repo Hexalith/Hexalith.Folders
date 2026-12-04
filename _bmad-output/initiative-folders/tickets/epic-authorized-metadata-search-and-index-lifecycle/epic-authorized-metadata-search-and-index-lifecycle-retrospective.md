@@ -1,12 +1,12 @@
 ---
-project_name: Hexalith.Folders
-user_name: Jerome
-date: 2026-06-27
-workflow: bmad-retrospective
-epic: 10
-status: complete
-mode: autonomous-artifact-review
+type: "retrospective"
+epic: "epic-authorized-metadata-search-and-index-lifecycle"
 ---
+
+# Authorized Metadata Search and Index Lifecycle retrospective
+
+## Original retrospective from epic-10-retro-2026-06-27
+
 
 # Epic 10 Retrospective: Folders Worker-Side Semantic-Indexing Producer And Bridge Projection
 

@@ -1,12 +1,12 @@
 ---
-project_name: Hexalith.Folders
-user_name: Jerome
-date: 2026-06-23
-workflow: bmad-retrospective
-epic: 9
-status: complete
-mode: autonomous-yolo
+type: "retrospective"
+epic: "epic-apphost-and-search-index-topology"
 ---
+
+# AppHost and Search-Index Topology retrospective
+
+## Original retrospective from epic-9-retro-2026-06-23
+
 
 # Epic 9 Retrospective: AppHost Platform Alignment And Memories Search-Index Topology
 

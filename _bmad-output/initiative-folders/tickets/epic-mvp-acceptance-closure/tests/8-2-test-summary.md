@@ -1,7 +1,7 @@
 # Test Automation Summary — Story 8.2 (Ops-Console Diagnostics REST Routes, Bucket B)
 
 **Workflow:** `bmad-qa-generate-e2e-tests` · **Date:** 2026-06-23 · **Engineer:** QA automation (for Jerome)
-**Story:** `_bmad-output/implementation-artifacts/8-2-implement-ops-console-diagnostics-rest-routes.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-2-implement-the-7-ops-console-diagnostics-rest-server-routes-b-plan.md`
 **Feature under test:** the 7 read-only ops-console diagnostics REST routes (`src/Hexalith.Folders.Server/OpsConsoleDiagnosticsEndpoints.cs`).
 **Framework:** xUnit + `Microsoft.AspNetCore.TestHost` (`WebApplication` + `GetTestClient`) — the project's existing API-conformance pattern. No new framework introduced.
 
@@ -54,8 +54,8 @@ Spine status codes for the 7 diagnostics: `200 / 401 / 403 / 404 / 409 / 503`.
 ## Files Changed
 
 - `tests/Hexalith.Folders.Server.Tests/OpsConsoleDiagnosticsEndpointTests.cs` (gap tests added; `BuildApp` now accepts `IOpsConsoleDiagnosticsReadModel`; added `ThrowingOpsConsoleDiagnosticsReadModel` fake)
-- `_bmad-output/implementation-artifacts/tests/8-2-test-summary.md` (this file)
-- `_bmad-output/implementation-artifacts/tests/test-summary.md` (canonical latest-run pointer)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tests/8-2-test-summary.md` (this file)
+- `_bmad-output/initiative-folders/tests/test-summary.md` (canonical latest-run pointer)
 
 ## Next Steps
 

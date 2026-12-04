@@ -1,3 +1,57 @@
+---
+ticket: 6
+status: "done"
+type: "feature"
+---
+
+# Story 2.6 · Enforce layered authorization with safe denials
+
+## Intent
+
+Layered authorization to run before resource access.
+
+## Canonical acceptance criteria
+
+**Given** a request targets a folder resource
+**When** authorization runs
+**Then** authentication, authority availability, fresh tenant authority, folder ACL/derived scope, EventStore validation, and Dapr deny-by-default policy execute in that order before protected access
+**And** raw provider, repository, ref, folder, workspace, or task locators never confer authority.
+
+**Given** fresh authority establishes absent, cross-tenant, hidden, revoked, disabled, or insufficient access
+**When** the request is denied
+**Then** the caller receives the byte-equivalent v2 safe-denial `404` with no existence signal
+**And** harness counters prove zero protected-resource reads, counts, filters, provider calls, content reads, audit reads, or search egress.
+
+**Given** an allow or deny authorization decision
+**When** the operation completes its authorization boundary
+**Then** exactly one metadata-only audit record contains actor, tenant, operation, operation family, result, and correlation ID
+**And** it contains no protected decision reasoning or hidden-resource detail.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR5) — see the canonical criteria and original evidence below.
+- R3 (FR6) — see the canonical criteria and original evidence below.
+- R4 (FR8) — see the canonical criteria and original evidence below.
+- R5 (FR9) — see the canonical criteria and original evidence below.
+- R6 (FR10) — see the canonical criteria and original evidence below.
+- R7 (FR11) — see the canonical criteria and original evidence below.
+- R8 (FR12) — see the canonical criteria and original evidence below.
+- R9 (FR13) — see the canonical criteria and original evidence below.
+- R10 (FR14) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `2-6-enforce-layered-authorization-with-safe-denials.md`
+- Historical build record status: `not recorded`
+
 # Story 2.6: Enforce layered authorization with safe denials
 
 Status: done
@@ -128,10 +182,10 @@ All denial responses, audit entries, logs, traces, metrics, generated-client exc
 
 ### Source Context
 
-- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
-- Story 2.6 foundation: layered authorization must run before resource access, and denied requests must return safe error shapes and metadata-only denial evidence. [Source: `_bmad-output/planning-artifacts/epics.md#Story 2.6`]
-- PRD FR8 requires every operation to evaluate tenant, principal, delegated actor, provider, repository, folder, workspace, and task scope; FR9 requires denial before exposing protected resources; FR10 requires authorization evidence without unauthorized resource details. [Source: `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`]
-- Architecture AR-AUTHZ-01 defines the layered order: JWT validation, EventStore claim transform, local fail-closed tenant-access projection, folder ACL, EventStore validators, and production Dapr deny-by-default policies plus mTLS. [Source: `_bmad-output/planning-artifacts/architecture.md#Authorization & Tenant Integration`]
+- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
+- Story 2.6 foundation: layered authorization must run before resource access, and denied requests must return safe error shapes and metadata-only denial evidence. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.6`]
+- PRD FR8 requires every operation to evaluate tenant, principal, delegated actor, provider, repository, folder, workspace, and task scope; FR9 requires denial before exposing protected resources; FR10 requires authorization evidence without unauthorized resource details. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`]
+- Architecture AR-AUTHZ-01 defines the layered order: JWT validation, EventStore claim transform, local fail-closed tenant-access projection, folder ACL, EventStore validators, and production Dapr deny-by-default policies plus mTLS. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authorization & Tenant Integration`]
 - Project context defines zero cross-tenant leakage as the top safety invariant and requires metadata-only events, logs, traces, metrics, projections, audit records, console responses, provider diagnostics, and errors. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 - The Contract Spine uses safe authorization responses across folder operations and defines `SafeAuthorizationDenial`, RFC 9457-style `ProblemDetails`, `EffectivePermissions`, and `FreshnessMetadata`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`]
 
@@ -216,18 +270,18 @@ All denial responses, audit entries, logs, traces, metrics, generated-client exc
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 2.6`
-- `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`
-- `_bmad-output/planning-artifacts/prd.md#Contract and Quality Gates`
-- `_bmad-output/planning-artifacts/architecture.md#Authorization & Tenant Integration`
-- `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.6`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract and Quality Gates`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authorization & Tenant Integration`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
-- `_bmad-output/implementation-artifacts/2-1-stand-up-domain-service-host-with-tenants-integration.md`
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
-- `_bmad-output/implementation-artifacts/2-3-create-folders-within-a-tenant.md`
-- `_bmad-output/implementation-artifacts/2-4-grant-and-revoke-folder-access.md`
-- `_bmad-output/implementation-artifacts/2-5-inspect-effective-permissions.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-1-stand-up-domain-service-host-with-tenants-integration-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-3-create-folders-within-a-tenant-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-4-grant-and-revoke-folder-access-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-5-inspect-effective-permissions-plan.md`
 - `src/Hexalith.Folders/Authorization/TenantAccessAuthorizer.cs`
 - `tests/Hexalith.Folders.Tests/Authorization/TenantAccessAuthorizerTests.cs`
 
@@ -310,8 +364,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-6-enforce-layered-authorization-with-safe-denials.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-6-enforce-layered-authorization-with-safe-denials-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Authorization/AllowingEventStoreAuthorizationValidator.cs`
 - `src/Hexalith.Folders/Authorization/AuthorizationLayer.cs`
 - `src/Hexalith.Folders/Authorization/AuthorizationOrder.cs`

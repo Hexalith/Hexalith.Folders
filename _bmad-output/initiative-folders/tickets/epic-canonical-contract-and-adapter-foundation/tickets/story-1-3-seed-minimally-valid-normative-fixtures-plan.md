@@ -1,3 +1,55 @@
+---
+ticket: 3
+status: "done"
+type: "feature"
+---
+
+# Story 1.3 · Seed Minimally Valid Normative Fixtures
+
+## Intent
+
+Parseable normative fixtures and governance templates.
+
+## Canonical acceptance criteria
+
+**Given** the contract scaffold
+**When** the normative fixture set is created
+**Then** `audit-leakage-corpus.json`, `parity-contract.schema.json`, `previous-spine.yaml`, and `idempotency-encoding-corpus.json` exist under `tests/fixtures`
+**And** each file parses under its declared format and carries a version or schema marker.
+
+**Given** a fixture intentionally awaiting generated or approved content
+**When** validation runs
+**Then** its incompleteness is represented by explicit metadata or a failing/pending assertion
+**And** it cannot be mistaken for passing release evidence.
+
+**Given** the supporting scaffold
+**When** repository structure is inspected
+**Then** the load-test project, parity-oracle generator, exit-criteria template, and ADR template exist at the architecture-declared locations
+**And** each names its owner and later validation consumer.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-3-seed-minimally-valid-normative-fixtures.md`
+- Historical build record status: `not recorded`
+
 # Story 1.3: Seed minimally valid normative fixtures
 
 Status: done
@@ -118,16 +170,16 @@ Story 1.2 defines root reproducibility and submodule policy. Keep the same guard
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.3: Seed minimally valid normative fixtures`
-- `_bmad-output/planning-artifacts/epics.md#Solution Scaffolding (Phase 0 - sibling-module starter pattern)`
-- `_bmad-output/planning-artifacts/epics.md#Pre-Spine Workshop (Phase 0.5 - exit criteria deliverables)`
-- `_bmad-output/planning-artifacts/architecture.md#Architecture Exit Criteria - Targets to Resolve`
-- `_bmad-output/planning-artifacts/architecture.md#File Organization Patterns`
-- `_bmad-output/planning-artifacts/architecture.md#Implementation Handoff`
-- `_bmad-output/planning-artifacts/prd.md#Security and Tenant Isolation`
-- `_bmad-output/planning-artifacts/prd.md#Integration and Contract Compatibility`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/1-2-establish-root-configuration-and-submodule-policy.md`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.3: Seed minimally valid normative fixtures`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Solution Scaffolding (Phase 0 - sibling-module starter pattern)`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Pre-Spine Workshop (Phase 0.5 - exit criteria deliverables)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Exit Criteria - Targets to Resolve`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#File Organization Patterns`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation Handoff`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security and Tenant Isolation`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Integration and Contract Compatibility`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-2-establish-root-configuration-and-submodule-policy-plan.md`
 - `AGENTS.md#Git Submodules`
 - `CLAUDE.md#Git Submodules`
 
@@ -168,8 +220,8 @@ GPT-5
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-3-seed-minimally-valid-normative-fixtures.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-3-seed-minimally-valid-normative-fixtures-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/adrs/0000-template.md`
 - `docs/exit-criteria/_template.md`
 - `tests/Hexalith.Folders.Testing.Tests/FixtureContractTests.cs`

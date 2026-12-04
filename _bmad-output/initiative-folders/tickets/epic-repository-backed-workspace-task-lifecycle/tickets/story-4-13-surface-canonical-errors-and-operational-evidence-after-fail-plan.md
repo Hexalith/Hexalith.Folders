@@ -1,21 +1,58 @@
 ---
-discovery:
-  generated_at: 2026-05-27T13:05:39+02:00
-  story_key: 4-13-surface-canonical-errors-and-operational-evidence-after-failure
-  loaded_inputs:
-    - _bmad-output/planning-artifacts/epics.md
-    - _bmad-output/planning-artifacts/prd.md
-    - _bmad-output/planning-artifacts/architecture.md
-    - _bmad-output/planning-artifacts/ux-design-specification.md
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - _bmad-output/implementation-artifacts/4-12-commit-workspace-changes-with-unknown-outcome-reconciliation.md
-baseline_commit: 12a2b44588ba9ad3184cdf612a88eb1cf4837ca4
+ticket: 13
+status: "done"
+type: "feature"
+baseline_revision: "12a2b44588ba9ad3184cdf612a88eb1cf4837ca4"
 ---
+
+# Story 4.13 · Surface canonical errors and operational evidence after failure
+
+## Intent
+
+Failures reported through the canonical error taxonomy and workspace states.
+
+## Canonical acceptance criteria
+
+**Given** provider readiness, repository binding, workspace preparation, lock acquisition or release, file mutation, context query, commit, cleanup-status, read-model freshness, or authorization evaluation returns a failure
+**When** the response is produced
+**Then** it includes final state per C6, retry eligibility, retry-after hint when known, correlation ID, operation ID where available, task ID where applicable, sanitized reason category, client action, and metadata-only supporting details
+**And** audit/projection consumers receive the required evidence fields without changing the canonical error shape.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-13-surface-canonical-errors-and-operational-evidence-after-failure.md`
+- Historical build record status: `not recorded`
 
 # Story 4.13: Surface canonical errors and operational evidence after failure
 
@@ -82,13 +119,13 @@ so that final state, retry eligibility, and client action are explainable.
 
 ### Source Context
 
-- Epic 4 owns the repository-backed workspace task lifecycle and specifically requires deterministic failure/status/idempotency/redaction behavior across prepare, lock, file mutation, context query, commit, cleanup, and status inspection. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.13 requires failures from provider readiness, repository binding, preparation, lock, file mutation, context query, commit, cleanup-status, read-model freshness, and authorization evaluation to report final C6 state, retry eligibility, correlation/task/operation IDs, sanitized reason category, client action, and metadata-only supporting details. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.13: Surface canonical errors and operational evidence after failure`]
-- PRD FR40-FR46 require stable failed/incomplete/duplicate/retried/conflicting operation reporting, idempotent lifecycle retry identity, canonical error taxonomy, canonical workspace/task states, and explainable final state/retry/evidence after lifecycle failures. [Source: `_bmad-output/planning-artifacts/prd.md#Commit, Evidence, and Idempotency`; `_bmad-output/planning-artifacts/prd.md#Error, Status, and Diagnostics Contract`]
-- PRD error requirements include provider readiness failed, credential invalid, permission insufficient, provider unavailable/rate-limited, repository conflict, workspace/lock/path/commit failures, unknown provider outcome, reconciliation required, idempotency conflict, unsupported capability, read-model unavailable, and audit access denied. [Source: `_bmad-output/planning-artifacts/prd.md#Error Codes`]
-- Architecture A-8 defines the canonical RFC 9457 Problem Details extension fields: `category`, `code`, `message`, `correlationId`, `retryable`, `clientAction`, and `details`. [Source: `_bmad-output/planning-artifacts/architecture.md#Architecture Decisions`]
-- Architecture C6 is the source of truth for final/intermediate states and invalid transition behavior. Unlisted `(state, event)` pairs reject with `state_transition_invalid` and leave state unchanged. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
-- UX requires stable failure summaries with reason category, affected scope, correlation/task metadata, retry or escalation posture, last known safe state, freshness labels, and no raw log/file/provider payload dependency. This story prepares the server/read-model evidence Epic 6 will consume. [Source: `_bmad-output/planning-artifacts/ux-design-specification.md#User Needs`; `_bmad-output/planning-artifacts/ux-design-specification.md#Component Design Guidance`]
+- Epic 4 owns the repository-backed workspace task lifecycle and specifically requires deterministic failure/status/idempotency/redaction behavior across prepare, lock, file mutation, context query, commit, cleanup, and status inspection. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.13 requires failures from provider readiness, repository binding, preparation, lock, file mutation, context query, commit, cleanup-status, read-model freshness, and authorization evaluation to report final C6 state, retry eligibility, correlation/task/operation IDs, sanitized reason category, client action, and metadata-only supporting details. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.13: Surface canonical errors and operational evidence after failure`]
+- PRD FR40-FR46 require stable failed/incomplete/duplicate/retried/conflicting operation reporting, idempotent lifecycle retry identity, canonical error taxonomy, canonical workspace/task states, and explainable final state/retry/evidence after lifecycle failures. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Commit, Evidence, and Idempotency`; `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error, Status, and Diagnostics Contract`]
+- PRD error requirements include provider readiness failed, credential invalid, permission insufficient, provider unavailable/rate-limited, repository conflict, workspace/lock/path/commit failures, unknown provider outcome, reconciliation required, idempotency conflict, unsupported capability, read-model unavailable, and audit access denied. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error Codes`]
+- Architecture A-8 defines the canonical RFC 9457 Problem Details extension fields: `category`, `code`, `message`, `correlationId`, `retryable`, `clientAction`, and `details`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Decisions`]
+- Architecture C6 is the source of truth for final/intermediate states and invalid transition behavior. Unlisted `(state, event)` pairs reject with `state_transition_invalid` and leave state unchanged. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
+- UX requires stable failure summaries with reason category, affected scope, correlation/task metadata, retry or escalation posture, last known safe state, freshness labels, and no raw log/file/provider payload dependency. This story prepares the server/read-model evidence Epic 6 will consume. [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#User Needs`; `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Component Design Guidance`]
 
 ### Previous Story Intelligence
 
@@ -215,8 +252,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-13-surface-canonical-errors-and-operational-evidence-after-failure.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-13-surface-canonical-errors-and-operational-evidence-after-fail-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders.Server/FolderAuthorizationDenialMapper.cs`
 - `src/Hexalith.Folders.Server/FolderCanonicalErrorMapper.cs`
 - `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs`

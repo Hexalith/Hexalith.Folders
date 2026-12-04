@@ -1,6 +1,49 @@
 ---
-baseline_commit: 681b31df6e2bcbfe6b4dc8771bdcdc5c925824d5
+ticket: 1
+status: "done"
+type: "feature"
+baseline_revision: "681b31df6e2bcbfe6b4dc8771bdcdc5c925824d5"
 ---
+
+# Story 8.1 · Implement the 8 missing Bucket-A canonical REST server routes
+
+## Intent
+
+Every canonical operation the SDK/CLI/MCP already wrap to have a working REST server route.
+
+## Canonical acceptance criteria
+
+**Given** the spine declares and SDK/CLI/MCP wrap `CreateFolder`, `ListFolderAclEntries`, `UpdateFolderAclEntry`, `ConfigureProviderBinding`, `GetProviderBinding`, `GetRepositoryBinding`, `GetWorkspaceRetryEligibility`, `GetWorkspaceTransitionEvidence`
+**When** each server route is implemented against existing aggregates/query handlers (no spine change)
+**Then** all 8 respond on REST with canonical envelopes, problem categories, and idempotency behavior matching the spine, mutating ops proven by a no-mock `IEventStoreGatewayClient` integration test
+**And** REST coverage reaches 40/47 (Bucket A closed).
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR43) — see the canonical criteria and original evidence below.
+- R2 (FR44) — see the canonical criteria and original evidence below.
+- R3 (FR47) — see the canonical criteria and original evidence below.
+- R4 (FR48) — see the canonical criteria and original evidence below.
+- R5 (FR49) — see the canonical criteria and original evidence below.
+- R6 (FR50) — see the canonical criteria and original evidence below.
+- R7 (FR51) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `8-1-implement-bucket-a-missing-rest-server-routes.md`
+- Historical build record status: `not recorded`
 
 # Story 8.1: Implement the 8 missing Bucket-A canonical REST server routes
 
@@ -126,7 +169,7 @@ Verified 2026-06-22 by adversarial parity + backing-audit workflows (refutation-
 - Spine: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml` (op lines in table above).
 - SDK DTOs: `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs` (`CreateFolderRequest`, `FolderAclEntry(List)`, `UpdateFolderAclEntryRequest`, `ConfigureProviderBindingRequest`, `ProviderBinding`, `RepositoryBinding`, `WorkspaceRetryEligibility`, `WorkspaceTransitionEvidence`, `AcceptedCommand`, enums).
 - Domain: `src/Hexalith.Folders/Aggregates/Folder/{CreateFolder,GrantFolderAccess,RevokeFolderAccess,FolderAccessOperation,FolderAccessEntryKey,FolderAccessOverride,FolderState,RepositoryBackedFolderCreationService,FolderCommandValidator,FolderAggregate}.cs`; `src/Hexalith.Folders/Aggregates/Organization/{ConfigureProviderBinding,OrganizationAggregate,OrganizationState,OrganizationProviderBinding(Result),OrganizationProviderBindingCommandValidator}.cs`; `src/Hexalith.Folders/Queries/ProviderReadiness/IProviderReadinessBindingReader.cs`; `src/Hexalith.Folders/Queries/Folders/WorkspaceLockStatusQueryHandler.cs`; `src/Hexalith.Folders/Projections/FolderAccess/FolderAccessProjection.cs`.
-- Sprint Change Proposal: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-06-22.md`. Epic: `_bmad-output/planning-artifacts/epics.md` (Epic 8 / Story 8.1, ln 1750).
+- Sprint Change Proposal: `_bmad-output/initiative-folders/sprint-change-proposal-2026-06-22/sprint-change-proposal-2026-06-22.md`. Epic: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` (Epic 8 / Story 8.1, ln 1750).
 
 ## Dev Agent Record
 
@@ -177,7 +220,7 @@ All 8 Bucket-A operations now respond on REST; REST coverage 32 → **40/47** (B
 - `Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs` (no-mock `/process` integration tests for CreateFolder, UpdateFolderAclEntry+list, ConfigureProviderBinding; host org-repo wiring)
 
 **Modified — tracking**
-- `_bmad-output/implementation-artifacts/8-1-implement-bucket-a-missing-rest-server-routes.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-1-implement-the-8-missing-bucket-a-canonical-rest-server-route-plan.md`, `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 

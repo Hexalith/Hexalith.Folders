@@ -1,6 +1,58 @@
 ---
-baseline_commit: fcf31ec
+ticket: 6
+status: "done"
+type: "feature"
+baseline_revision: "fcf31ecd831b07692e9c6b43611b91b357934b7b"
 ---
+
+# Story 4.6 · Add and change files with inline and streamed content transport
+
+## Intent
+
+To add or change files through bounded inline and streamed transports.
+
+## Canonical acceptance criteria
+
+**Given** path policy passes and the caller owns the lock
+**When** add or change is submitted through inline or multipart transport
+**Then** size, binary, and media limits are enforced before provider writes
+**And** events record content hash, byte length, media type, task, operation, and correlation metadata without file contents.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-6-add-and-change-files-with-inline-and-streamed-content-transport.md`
+- Historical build record status: `not recorded`
 
 # Story 4.6: Add and change files with inline and streamed content transport
 
@@ -88,14 +140,14 @@ so that writes are deterministic, retry-safe, and aligned with D-9.
 
 ### Source Context
 
-- Epic 4 owns the repository-backed workspace task lifecycle: prepare, lock, mutate files safely, query bounded context, commit, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.6 requires add/change through bounded inline and streamed transports, with size, binary, and media limits enforced before provider writes and events recording content hash, byte length, media type, task, operation, and correlation metadata without file contents. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.6: Add and change files with inline and streamed content transport`]
-- PRD FR32-FR33 require authorized file add/change/remove operations in prepared and locked workspaces, with rejection for workspace boundary, path, branch/ref, lock, tenant, provider, or folder policy violations. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- PRD NFR14 requires idempotency keys for file mutation, and NFR21/NFR25 require accepted lifecycle commands to acknowledge quickly while longer provider/workspace work remains inspectable. [Source: `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`]
-- Architecture D-9 resolves C11 as a bimodal file-content transport: inline for content at or below 256KB, streamed transport for larger content, with SDK convenience behavior layered on top. [Source: `_bmad-output/planning-artifacts/architecture.md#Decision Log`]
-- Architecture JSON/event rules require bytes/blobs never to be inline in event payloads; content is referenced by `contentHash`, `byteLength`, and `mediaType`. [Source: `_bmad-output/planning-artifacts/architecture.md#Format Patterns`]
-- C6 allows `locked -> changes_staged` on first `FileMutated` and `changes_staged -> changes_staged` on additional `FileMutated`; unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
-- AR-WORKER-02 places working-copy storage under configurable ephemeral work roots such as `/var/lib/hexalith-folders/work/{tenantId}/{folderId}/{taskId}`; checkouts are disposable, never authoritative. [Source: `_bmad-output/planning-artifacts/architecture.md#Architecture Requirements`]
+- Epic 4 owns the repository-backed workspace task lifecycle: prepare, lock, mutate files safely, query bounded context, commit, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.6 requires add/change through bounded inline and streamed transports, with size, binary, and media limits enforced before provider writes and events recording content hash, byte length, media type, task, operation, and correlation metadata without file contents. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.6: Add and change files with inline and streamed content transport`]
+- PRD FR32-FR33 require authorized file add/change/remove operations in prepared and locked workspaces, with rejection for workspace boundary, path, branch/ref, lock, tenant, provider, or folder policy violations. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- PRD NFR14 requires idempotency keys for file mutation, and NFR21/NFR25 require accepted lifecycle commands to acknowledge quickly while longer provider/workspace work remains inspectable. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`]
+- Architecture D-9 resolves C11 as a bimodal file-content transport: inline for content at or below 256KB, streamed transport for larger content, with SDK convenience behavior layered on top. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision Log`]
+- Architecture JSON/event rules require bytes/blobs never to be inline in event payloads; content is referenced by `contentHash`, `byteLength`, and `mediaType`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Format Patterns`]
+- C6 allows `locked -> changes_staged` on first `FileMutated` and `changes_staged -> changes_staged` on additional `FileMutated`; unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
+- AR-WORKER-02 places working-copy storage under configurable ephemeral work roots such as `/var/lib/hexalith-folders/work/{tenantId}/{folderId}/{taskId}`; checkouts are disposable, never authoritative. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Requirements`]
 - The current Contract Spine already declares AddFile/ChangeFile/RemoveFile, `FileMutationRequest`, `PutFileInline`, `PutFileStream`, the 262144/262145 boundary, content hash reference, media type fields, and `X-Hexalith-Retry-Transport`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#FileMutationRequest`]
 - Contract notes state that request-side `X-Hexalith-Retry-As` and response-side `X-Hexalith-Retry-Transport` are deliberately distinct. [Source: `docs/contract/file-context-contract-groups.md#D-9 transport headers`]
 
@@ -190,12 +242,12 @@ so that writes are deterministic, retry-safe, and aligned with D-9.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 4.6: Add and change files with inline and streamed content transport`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Functional Requirements`
-- `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`
-- `_bmad-output/planning-artifacts/architecture.md#Decision Log`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.6: Add and change files with inline and streamed content transport`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision Log`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`
 - `_bmad-output/project-context.md`
 - `Hexalith.EventStore/_bmad-output/project-context.md`
 - `Hexalith.Tenants/_bmad-output/project-context.md`
@@ -208,7 +260,7 @@ so that writes are deterministic, retry-safe, and aligned with D-9.
 - `src/Hexalith.Folders/Aggregates/Folder/WorkspaceFileMutationService.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/FileContextContractGroupTests.cs`
-- `_bmad-output/implementation-artifacts/4-5-enforce-workspace-path-policy-before-file-mutations.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-5-enforce-workspace-path-policy-before-file-mutations-plan.md`
 
 ## Dev Agent Record
 

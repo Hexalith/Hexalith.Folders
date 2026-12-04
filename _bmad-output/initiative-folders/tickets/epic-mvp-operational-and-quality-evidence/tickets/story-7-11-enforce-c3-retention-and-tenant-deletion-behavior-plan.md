@@ -1,28 +1,44 @@
 ---
-baseline_commit: 3b9fa9f
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context:
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets.md
-  latest_technical_sources:
-    - https://learn.microsoft.com/dotnet/core/tools/dotnet-test-vstest
-    - https://learn.microsoft.com/dotnet/core/testing/selective-unit-tests
-    - https://learn.microsoft.com/powershell/module/microsoft.powershell.core/set-strictmode
-    - https://learn.microsoft.com/powershell/module/microsoft.powershell.management/set-content
-    - https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
-    - https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
-    - https://docs.github.com/en/actions/tutorials/store-and-share-data
+ticket: 11
+status: "done"
+type: "feature"
+baseline_revision: "3b9fa9fd6fac25acc3119a81c96b15cce635fd20"
 ---
+
+# Story 7.11 · Enforce C3 retention and tenant-deletion behavior
+
+## Intent
+
+Retention, cleanup observability, and tenant-deletion behavior enforced.
+
+## Canonical acceptance criteria
+
+**Given** C3 retention policy exists
+**When** retention and deletion validation runs
+**Then** audit metadata, workspace status, provider correlation IDs, projections, temporary files, and cleanup records follow policy
+**And** tenant-deletion handling documents deleted, tombstoned, retained, anonymized, legal-hold, and expired-marker behavior.
+
+**Given** the C3 staged-working-file trigger is superseded pending A7b reapproval
+**When** release evidence is evaluated
+**Then** no stale digest is accepted as current authority
+**And** tests prove recovery deadlines cannot authorize deletion and terminal closure starts a separate P7D cleanup window.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-11-enforce-c3-retention-and-tenant-deletion-behavior.md`
+- Historical build record status: `not recorded`
 
 # Story 7.11: Enforce C3 retention and tenant-deletion behavior
 
@@ -38,7 +54,7 @@ so that lifecycle evidence is retained or removed according to policy.
 
 ## Acceptance Criteria
 
-> Epic 7.11 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.11 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given C3 retention policy exists
 > When retention and deletion validation runs
 > Then audit metadata, workspace status, provider correlation IDs, projections, temporary files, and cleanup records follow policy
@@ -216,10 +232,10 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.11`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Data-Retention-And-Cleanup`] - Required retention data classes, tenant-deletion semantics, cleanup visibility, and no audit-evidence erasure.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Exit-Criteria-Operations-Plan`] - C3 owner, authority, artifact location, and phase-blocking status.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`] - D-7 commit TTL inherits C3; D-10 audit projection retention follows C3.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.11`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Data-Retention-And-Cleanup`] - Required retention data classes, tenant-deletion semantics, cleanup visibility, and no audit-evidence erasure.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Exit-Criteria-Operations-Plan`] - C3 owner, authority, artifact location, and phase-blocking status.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Data-Architecture`] - D-7 commit TTL inherits C3; D-10 audit projection retention follows C3.
 - [Source: `_bmad-output/project-context.md#Critical-Dont-Miss-Rules`] - Zero cross-tenant leakage and metadata-only diagnostics are top safety invariants.
 - [Source: `_bmad-output/project-context.md#Development-Workflow-Rules`] - Focused gate scripts are CI contracts; root-level submodules only.
 - [Source: `docs/exit-criteria/c3-retention.md`] - Current C3 concrete rows and pending approval state.
@@ -227,7 +243,7 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 - [Source: `tests/Hexalith.Folders.Testing.Tests/ExitCriteriaDecisionArtifactTests.cs`] - Existing C3 artifact shape and mandated-class guard.
 - [Source: `src/Hexalith.Folders/Queries/Audit/AuditTrailQueryHandler.cs`] - Current audit retention class token.
 - [Source: `src/Hexalith.Folders/Queries/Audit/OperationTimelineQueryHandler.cs`] - Current operation timeline retention class token.
-- [Source: `_bmad-output/implementation-artifacts/7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets.md#Previous-Story-Intelligence`] - Same-run release evidence and Epic 7 gate pattern.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets-plan.md#Previous-Story-Intelligence`] - Same-run release evidence and Epic 7 gate pattern.
 - [Source: Microsoft Learn, `dotnet test`, checked 2026-05-30] - `--filter` and `--no-build` behavior. https://learn.microsoft.com/dotnet/core/tools/dotnet-test-vstest
 - [Source: Microsoft Learn, selective unit tests, checked 2026-05-30] - Filter expression syntax. https://learn.microsoft.com/dotnet/core/testing/selective-unit-tests
 - [Source: Microsoft Learn, `Set-StrictMode`, checked 2026-05-30] - Strict mode scope behavior. https://learn.microsoft.com/powershell/module/microsoft.powershell.core/set-strictmode
@@ -274,10 +290,10 @@ Codex GPT-5
 - `_bmad-output/gates/release-packages/latest.json`
 - `_bmad-output/gates/retention-deletion/latest.json`
 - `_bmad-output/gates/safety-invariants/latest.json`
-- `_bmad-output/implementation-artifacts/7-11-enforce-c3-retention-and-tenant-deletion-behavior.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
-- `_bmad-output/implementation-artifacts/tests/7-11-test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-11-enforce-c3-retention-and-tenant-deletion-behavior-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-11-test-summary.md`
 - `_bmad-output/story-automator/orchestration-7-20260530-075630.md`
 - `deploy/nuget/release-packages.yaml`
 - `docs/exit-criteria/c0-c13-governance-evidence.yaml`

@@ -1,6 +1,55 @@
 ---
-baseline_commit: aba57e2
+ticket: 7
+status: "done"
+type: "feature"
+baseline_revision: "aba57e21597fcc572e7ee39199204fe9dfa69419"
 ---
+
+# Story 6.7 · Build provider readiness and support diagnostic pages
+
+## Intent
+
+Provider readiness and support diagnostic pages.
+
+## Canonical acceptance criteria
+
+**Given** projection endpoints, provider support evidence, and console wireflow notes exist
+**When** provider diagnostic pages render
+**Then** pages show authorized provider binding, credential-reference identifier/status, readiness reason, retryability, remediation category, capability, sync, and failure metadata
+**And** provider tokens, credential values, embedded credential URLs, and unauthorized repository existence are never displayed.
+
+**Given** Epic 13 hardening evidence exists
+**When** the provider view renders its hardening section
+**Then** it presents the release-hardening signals as metadata-only evidence with freshness and availability
+**And** it exposes no configuration, repair, credential-reveal, or mutation affordance.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-7-build-provider-readiness-and-support-diagnostic-pages.md`
+- Historical build record status: `not recorded`
 
 # Story 6.7: Build provider readiness and support diagnostic pages
 
@@ -207,11 +256,11 @@ Verify against the prior-story baseline, not from zero. The 6.6 UI lane finished
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-6.7` (lines 1397-1408) — story statement + AC]; [Epic 6 scope + console guardrails (496-505, 1305-1311); siblings 6.6/6.8-6.11 (1384-1462); FR57 provider support evidence (468)]
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-6.7` (lines 1397-1408) — story statement + AC]; [Epic 6 scope + console guardrails (496-505, 1305-1311); siblings 6.6/6.8-6.11 (1384-1462); FR57 provider support evidence (468)]
 - [Source: `docs/ux/ops-console-wireflows.md` §1.2 navigation incl. provider row (106-131), §1.4 data path (158-186), §2 taxonomy + §2.3 distinctions (212-279), **§3.3 Provider view (353-379)**, §3.6-§3.9 redaction/loading/empty/error (440-536), §4/§4.1 accessibility (540-598), §7 pending inputs (765-776)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md` F-1..F-7 (545-551); C6 dispositions + mapper (218-279); concern #11 read-only/metadata-only console (110), #12 tenant provenance (111), #17 sensitive metadata (116), #19 read consistency (118); GitHub/Forgejo capability-tested boundary; FR52 mapping (1364); UI source tree (1173-1202)]
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification.md` UX-DR table (103-140; line 105 preserve-IDs mandate) — UX-DR4 scope-visible (112), UX-DR9 Trust Matrix provider dimension (117), UX-DR11 read-only boundary (119), UX-DR14 non-color-only (226), UX-DR18 workspace sections incl. provider readiness (126), UX-DR25 loading labels (133), UX-DR27 safe-copy identifiers incl. credential reference (135); provider readiness in core experience (59, 208-216, 282, 312)]
-- [Source: `_bmad-output/planning-artifacts/prd.md` FR52-FR57 (677-682), FR57 provider support evidence; status-query 500ms p95 (715); metadata-only/no-secrets (86, 691, 750); read consistency (118); sensitive-metadata classification (751-752)]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` F-1..F-7 (545-551); C6 dispositions + mapper (218-279); concern #11 read-only/metadata-only console (110), #12 tenant provenance (111), #17 sensitive metadata (116), #19 read consistency (118); GitHub/Forgejo capability-tested boundary; FR52 mapping (1364); UI source tree (1173-1202)]
+- [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` UX-DR table (103-140; line 105 preserve-IDs mandate) — UX-DR4 scope-visible (112), UX-DR9 Trust Matrix provider dimension (117), UX-DR11 read-only boundary (119), UX-DR14 non-color-only (226), UX-DR18 workspace sections incl. provider readiness (126), UX-DR25 loading labels (133), UX-DR27 safe-copy identifiers incl. credential reference (135); provider readiness in core experience (59, 208-216, 282, 312)]
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md` FR52-FR57 (677-682), FR57 provider support evidence; status-query 500ms p95 (715); metadata-only/no-secrets (86, 691, 750); read consistency (118); sensitive-metadata classification (751-752)]
 - [Source: `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs` — read methods (`GetProviderStatusDiagnosticsAsync` 1259, `GetProviderBindingAsync` 205, `GetRepositoryBindingAsync` 313, `GetProviderSupportEvidenceAsync` 246, `GetReadinessDiagnosticsAsync` 1146, `GetSyncStatusDiagnosticsAsync` 1287, `GetProviderOutcomeAsync` 963, `GetFolderLifecycleStatusAsync` 65); DTOs `ProviderStatusDiagnostics` (12008), `ProviderBinding` (10070), `RepositoryBinding` (10455), `ProviderSupportEvidenceList`/`ProviderSupportEvidence` (10322/10338), `ReadinessDiagnostics` (11956), `SyncStatusDiagnostics` (12020), `ProviderOutcome` (11411), `ProviderCapabilityEvidence` (10180), `DiagnosticBase`/`DiagnosticTrustEvidence` (11930/11908), `RedactableDiagnosticIdentifier` (11576); enums `ProviderCapabilityName` (10105), `ProviderCapabilityState` (10135), `ProviderFailureBehavior` (10153), `ProviderReadinessStatus` (10214), `ProviderReadinessOperatorRemediationCategory` (12745), `ProviderReadinessConsumerRetryHint` (12721), `RepositoryBindingBindingState` (12805), `ProviderBindingRedaction` (12703), `SensitiveMetadataTier` (9872), `ProviderOutcomeState` (11440), `DiagnosticFieldClassification` (11808), `ProjectionAvailability` (11826); `ConfigureProviderBindingAsync`/`ValidateProviderReadinessAsync` are the do-NOT-call methods (183/225); `HexalithFoldersApiException`]
 - [Source: OpenAPI spine `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml` — provider-bindings (510), provider-readiness/validations (662, active probe: snapshot_per_task, 429/503), provider-readiness/support-evidence (748), repository-bindings (915, 1022), ops-console/provider-status-diagnostics (4670), ProviderReadiness operator discriminator (7617)]
 - [Source: `src/Hexalith.Folders.UI/CompositionRoot.cs:150-158` (AddFoldersClient + BearerTokenDelegatingHandler), `:88-91` (FoldersUserContextAccessor Services.Replace), `:65-67` (FrontComposer quickstart, no AddHexalithDomain)]
@@ -287,8 +336,8 @@ Claude Opus 4.8 (1M context) — `claude-opus-4-8[1m]`
 
 **Modified — story tracking (not code):**
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — `6-7-…` ready-for-dev → in-progress → review.
-- `_bmad-output/implementation-artifacts/6-7-build-provider-readiness-and-support-diagnostic-pages.md` — checkboxes, Dev Agent Record, File List, Change Log, Status.
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` — `6-7-…` ready-for-dev → in-progress → review.
+- `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-7-build-provider-readiness-and-support-diagnostic-pages-plan.md` — checkboxes, Dev Agent Record, File List, Change Log, Status.
 
 ## Senior Developer Review (AI)
 

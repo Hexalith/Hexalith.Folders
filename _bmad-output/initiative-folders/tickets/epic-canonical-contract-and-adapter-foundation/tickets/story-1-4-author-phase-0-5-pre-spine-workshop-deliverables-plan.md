@@ -1,3 +1,55 @@
+---
+ticket: 4
+status: "done"
+type: "feature"
+---
+
+# Story 1.4 · Author Phase 0.5 Pre-Spine Workshop Deliverables
+
+## Intent
+
+The historical pre-spine decisions recorded with their current authority status.
+
+## Canonical acceptance criteria
+
+**Given** the Phase 0.5 workshop evidence
+**When** its deliverables are inventoried
+**Then** C3 retention, C4 input limits, S-2 OIDC parameters, and the C6 transition mapping each have a named artifact, owner, and approval record
+**And** all values that shape schemas are machine-checkable or referenced by an exact version and digest.
+
+**Given** the 2026-09-17 architecture reconciliation
+**When** the workshop status is reported
+**Then** C4 and S-2 retain their approved status
+**And** the C3 staged-working-file trigger and C6 transitions are marked superseded and approval-pending rather than silently reused.
+
+**Given** this historical batch is already complete
+**When** a new defect is discovered
+**Then** the batch is not reactivated
+**And** the defect is routed to a narrow governed follow-up with a stable owner.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-4-author-phase-0-5-pre-spine-workshop-deliverables.md`
+- Historical build record status: `not recorded`
+
 # Story 1.4: Author Phase 0.5 Pre-Spine Workshop deliverables
 
 Status: done
@@ -57,7 +109,7 @@ so that the canonical contract starts with real retention, input-limit, state, a
   - [x] Keep the artifact documentation-only; do not add authentication middleware, package configuration, runtime integration, or environment-specific configuration files.
 - [x] Document C6 transition-matrix implementation mapping. (AC: 4)
   - [x] Add the focused artifact `docs/exit-criteria/c6-transition-matrix-mapping.md`.
-  - [x] Reference `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)` as the source of truth.
+  - [x] Reference `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)` as the source of truth.
   - [x] Name the future target implementation path `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs`, state that later code must translate the architecture matrix 1:1, and do not create or modify that source file in this story.
   - [x] Document that every unlisted `(state, event)` pair must reject with `state_transition_invalid`, keep state unchanged, and remain inspectable through idempotency record behavior.
   - [x] Document that operator-disposition labels must come from the architecture state catalog and later UI mapping must be generated from or tested against that catalog.
@@ -177,7 +229,7 @@ Use these exact paths for the four decision artifacts. If an existing architectu
 
 ### C6 Mapping Content Requirements
 
-- Source of truth: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`.
+- Source of truth: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`.
 - Future implementation target: `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs`; this story references the path only and must not create or modify it.
 - State catalog has 11 states: `requested`, `preparing`, `ready`, `locked`, `changes_staged`, `dirty`, `committed`, `failed`, `inaccessible`, `unknown_provider_outcome`, and `reconciliation_required`.
 - Every unlisted `(state, event)` pair rejects with `state_transition_invalid`; CLI exit code is 74 and MCP failure kind is `state_transition_invalid`.
@@ -210,19 +262,19 @@ Use these exact paths for the four decision artifacts. If an existing architectu
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.4: Author Phase 0.5 Pre-Spine Workshop deliverables`
-- `_bmad-output/planning-artifacts/epics.md#Pre-Spine Workshop (Phase 0.5 - exit criteria deliverables)`
-- `_bmad-output/planning-artifacts/architecture.md#Architecture Exit Criteria - Targets to Resolve`
-- `_bmad-output/planning-artifacts/architecture.md#Exit Criteria Operations Plan`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`
-- `_bmad-output/planning-artifacts/architecture.md#Authentication & Security`
-- `_bmad-output/planning-artifacts/architecture.md#Implementation Handoff`
-- `_bmad-output/planning-artifacts/prd.md#Deferred Quantitative Targets - Architecture Exit Criteria`
-- `_bmad-output/planning-artifacts/prd.md#Security and Tenant Isolation`
-- `_bmad-output/planning-artifacts/prd.md#Integration and Contract Compatibility`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/1-2-establish-root-configuration-and-submodule-policy.md`
-- `_bmad-output/implementation-artifacts/1-3-seed-minimally-valid-normative-fixtures.md`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.4: Author Phase 0.5 Pre-Spine Workshop deliverables`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Pre-Spine Workshop (Phase 0.5 - exit criteria deliverables)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Exit Criteria - Targets to Resolve`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Exit Criteria Operations Plan`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authentication & Security`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation Handoff`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Deferred Quantitative Targets - Architecture Exit Criteria`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security and Tenant Isolation`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Integration and Contract Compatibility`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-2-establish-root-configuration-and-submodule-policy-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-3-seed-minimally-valid-normative-fixtures-plan.md`
 - `_bmad-output/project-context.md`
 - `AGENTS.md#Git Submodules`
 - `CLAUDE.md#Git Submodules`
@@ -329,8 +381,8 @@ Codex GPT-5
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-4-author-phase-0-5-pre-spine-workshop-deliverables.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-4-author-phase-0-5-pre-spine-workshop-deliverables-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/exit-criteria/c3-retention.md`
 - `docs/exit-criteria/c4-input-limits.md`
 - `docs/exit-criteria/s2-oidc-validation.md`

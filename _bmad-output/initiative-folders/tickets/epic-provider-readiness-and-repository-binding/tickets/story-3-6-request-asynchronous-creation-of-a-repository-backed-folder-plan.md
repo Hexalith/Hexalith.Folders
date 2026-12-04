@@ -1,6 +1,54 @@
 ---
-baseline_commit: 2c3f116d8b153dbd74c5e6879c8e0cd94931d8b7
+ticket: 6
+status: "done"
+type: "feature"
+baseline_revision: "2c3f116d8b153dbd74c5e6879c8e0cd94931d8b7"
 ---
+
+# Story 3.6 · Request asynchronous creation of a repository-backed folder
+
+## Intent
+
+To request creation of a new provider repository for an existing logical folder after readiness passes.
+
+## Canonical acceptance criteria
+
+**Given** a logical folder exists and provider readiness is green
+**When** `CreateRepositoryBackedFolder` is accepted
+**Then** repository provisioning is requested idempotently and the folder remains in the correct non-terminal C6 state
+**And** repository creation failures use stable provider and repository error categories.
+
+**Given** readiness or authorization fails before admission
+**When** repository-backed creation is requested
+**Then** no repository, binding, event, or provider side effect occurs
+**And** the response uses the canonical safe result with one metadata-only authorization audit where applicable.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-6-create-a-new-repository-backed-folder.md`
+- Historical build record status: `not recorded`
 
 # Story 3.6: Create a new repository-backed folder
 
@@ -105,12 +153,12 @@ so that a tenant folder can become repository-backed through a controlled provis
 
 ### Source Context
 
-- Epic 3 lets authorized actors configure providers, validate readiness, create repository-backed folders, bind existing repositories, define branch/ref policy, and inspect provider evidence without exposing secrets. Story 3.6 is the repository-creation path after readiness passes. [Source: `_bmad-output/planning-artifacts/epics.md#Story 3.6`]
-- The sprint split changed the former combined story into Story 3.6 for creating a new Git-backed repository and Story 3.7 for binding an existing repository. Do not merge those paths back together. [Source: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-05-10.md#Story 3.6-Create-repository-backed-folder`]
-- PRD FR16-FR18 require readiness validation before repository-backed folder creation and repository-backed folder creation only when readiness checks pass. FR21-FR23 require metadata-only provider/credential/repository/capability evidence and explicit GitHub/Forgejo differences. [Source: `_bmad-output/planning-artifacts/prd.md#Provider-Readiness-and-Repository-Binding`]
-- Architecture assigns provider bindings/readiness policy to `OrganizationAggregate` and provider abstractions, while folder lifecycle, storage mode, repository binding, workspace readiness, and ACL overrides belong to `FolderAggregate`. [Source: `_bmad-output/planning-artifacts/architecture.md#Domain-Layout`]
-- C6 defines the relevant transition vocabulary: `RepositoryBindingRequested`, `RepositoryBound`, `RepositoryBindingFailed`, and `ProviderOutcomeUnknown`; unknown provider outcomes enter reconciliation and must not silently retry. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace-State-Transition-Matrix-C6-Enumerated`]
-- AR-WORKER-01 assigns repository provisioning process-manager behavior to Workers reacting to repository-request events and being idempotent by causation/correlation ID. [Source: `_bmad-output/planning-artifacts/epics.md#Workers-Reconciliation-Rate-Limiting`]
+- Epic 3 lets authorized actors configure providers, validate readiness, create repository-backed folders, bind existing repositories, define branch/ref policy, and inspect provider evidence without exposing secrets. Story 3.6 is the repository-creation path after readiness passes. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.6`]
+- The sprint split changed the former combined story into Story 3.6 for creating a new Git-backed repository and Story 3.7 for binding an existing repository. Do not merge those paths back together. [Source: `_bmad-output/initiative-folders/sprint-change-proposal-2026-05-10/sprint-change-proposal-2026-05-10.md#Story 3.6-Create-repository-backed-folder`]
+- PRD FR16-FR18 require readiness validation before repository-backed folder creation and repository-backed folder creation only when readiness checks pass. FR21-FR23 require metadata-only provider/credential/repository/capability evidence and explicit GitHub/Forgejo differences. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider-Readiness-and-Repository-Binding`]
+- Architecture assigns provider bindings/readiness policy to `OrganizationAggregate` and provider abstractions, while folder lifecycle, storage mode, repository binding, workspace readiness, and ACL overrides belong to `FolderAggregate`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain-Layout`]
+- C6 defines the relevant transition vocabulary: `RepositoryBindingRequested`, `RepositoryBound`, `RepositoryBindingFailed`, and `ProviderOutcomeUnknown`; unknown provider outcomes enter reconciliation and must not silently retry. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace-State-Transition-Matrix-C6-Enumerated`]
+- AR-WORKER-01 assigns repository provisioning process-manager behavior to Workers reacting to repository-request events and being idempotent by causation/correlation ID. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Workers-Reconciliation-Rate-Limiting`]
 - The current OpenAPI operation is `/api/v1/folders/repository-backed` with operationId `CreateRepositoryBackedFolder`, required idempotency/correlation/task headers, and canonical error categories including provider readiness, repository conflict, unsupported capability, unknown outcome, and reconciliation required. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#CreateRepositoryBackedFolder`]
 
 ### Previous Story Intelligence
@@ -165,8 +213,8 @@ so that a tenant folder can become repository-backed through a controlled provis
 - `src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml` only if the existing-folder contract conflict must be corrected
 - `src/Hexalith.Folders.Client/Generated/*` only via regeneration
-- `_bmad-output/implementation-artifacts/3-6-create-a-new-repository-backed-folder.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-6-request-asynchronous-creation-of-a-repository-backed-folder-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `tests/fixtures/parity-contract.yaml`
 - `tests/fixtures/previous-spine.yaml` if the contract spine changes
@@ -211,20 +259,20 @@ so that a tenant folder can become repository-backed through a controlled provis
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.6`
-- `_bmad-output/planning-artifacts/epics.md#Workers-Reconciliation-Rate-Limiting`
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-05-10.md#Story 3.6-Create-repository-backed-folder`
-- `_bmad-output/planning-artifacts/prd.md#Provider-Readiness-and-Repository-Binding`
-- `_bmad-output/planning-artifacts/prd.md#Technical-Success`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace-State-Transition-Matrix-C6-Enumerated`
-- `_bmad-output/planning-artifacts/architecture.md#Domain-Layout`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements-to-Structure-Mapping`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.6`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Workers-Reconciliation-Rate-Limiting`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-05-10/sprint-change-proposal-2026-05-10.md#Story 3.6-Create-repository-backed-folder`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider-Readiness-and-Repository-Binding`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Technical-Success`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace-State-Transition-Matrix-C6-Enumerated`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain-Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements-to-Structure-Mapping`
 - `_bmad-output/project-context.md#Critical-Dont-Miss-Rules`
-- `_bmad-output/implementation-artifacts/3-1-configure-provider-binding-and-credential-reference.md`
-- `_bmad-output/implementation-artifacts/3-2-define-igitprovider-port-and-capability-model.md`
-- `_bmad-output/implementation-artifacts/3-3-implement-github-provider-adapter.md`
-- `_bmad-output/implementation-artifacts/3-4-implement-forgejo-provider-adapter-and-drift-detection.md`
-- `_bmad-output/implementation-artifacts/3-5-validate-provider-readiness-with-safe-diagnostics.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-1-configure-provider-binding-and-credential-reference-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-2-define-igitprovider-port-and-capability-model-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-3-github-capability-discovery-and-safe-readiness-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-4-forgejo-capability-discovery-safe-readiness-and-contract-dri-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-5-validate-provider-readiness-with-safe-diagnostics-plan.md`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
 - `tests/fixtures/parity-contract.yaml`
@@ -348,7 +396,7 @@ Final Status: Pass - story accepted; no critical issues remain.
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
 - `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs`

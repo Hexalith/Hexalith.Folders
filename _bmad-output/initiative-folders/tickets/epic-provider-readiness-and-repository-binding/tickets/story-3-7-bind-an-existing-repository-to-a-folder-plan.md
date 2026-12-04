@@ -1,6 +1,49 @@
 ---
-baseline_commit: e5963fdfcdbe4d075a803dcc8780794951571f9c
+ticket: 7
+status: "done"
+type: "feature"
+baseline_revision: "e5963fdfcdbe4d075a803dcc8780794951571f9c"
 ---
+
+# Story 3.7 · Bind an existing repository to a folder
+
+## Intent
+
+To bind an existing provider repository to an existing logical folder.
+
+## Canonical acceptance criteria
+
+**Given** a logical folder exists and provider readiness is green
+**When** `BindRepository` validates fresh authorization, repository access, canonical identity/alias duplication, and branch/ref compatibility
+**Then** binding metadata is recorded and projected
+**And** repository access, duplicate, and eligibility failures do not expose unauthorized repository existence or protected locators.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-7-bind-an-existing-repository-to-a-folder.md`
+- Historical build record status: `not recorded`
 
 # Story 3.7: Bind an existing repository to a folder
 
@@ -96,11 +139,11 @@ so that pre-created repositories can participate in the canonical lifecycle with
 
 ### Source Context
 
-- Epic 3 lets authorized actors configure providers, validate readiness, create repository-backed folders, bind existing repositories, define branch/ref policy, and inspect provider evidence without exposing secrets. Story 3.7 is specifically existing-repository binding. [Source: `_bmad-output/planning-artifacts/epics.md#Story 3.7`]
-- PRD FR16-FR23 require readiness before creation or binding, existing repository binding where supported, branch/ref policy metadata, provider/credential/repository/capability metadata without secrets, and GitHub/Forgejo capability evidence. [Source: `_bmad-output/planning-artifacts/prd.md#Provider-Readiness-and-Repository-Binding`]
-- PRD folder/repository lifecycle scope includes create Git-backed folder/repository, bind existing repository where supported, inspect binding metadata, and reject duplicate or cross-tenant bindings. [Source: `_bmad-output/planning-artifacts/prd.md#MVP-Scope`]
-- Architecture assigns provider bindings/readiness policy to `OrganizationAggregate` and folder lifecycle/storage/repository binding/workspace readiness/ACL overrides to `FolderAggregate`. [Source: `_bmad-output/planning-artifacts/architecture.md#Domain-Layout`]
-- C6 defines repository-binding transitions through `RepositoryBindingRequested`, `RepositoryBound`, `RepositoryBindingFailed`, and `ProviderOutcomeUnknown`; unknown outcomes enter reconciliation and must not silently retry. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace-State-Transition-Matrix-C6-Enumerated`]
+- Epic 3 lets authorized actors configure providers, validate readiness, create repository-backed folders, bind existing repositories, define branch/ref policy, and inspect provider evidence without exposing secrets. Story 3.7 is specifically existing-repository binding. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.7`]
+- PRD FR16-FR23 require readiness before creation or binding, existing repository binding where supported, branch/ref policy metadata, provider/credential/repository/capability metadata without secrets, and GitHub/Forgejo capability evidence. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider-Readiness-and-Repository-Binding`]
+- PRD folder/repository lifecycle scope includes create Git-backed folder/repository, bind existing repository where supported, inspect binding metadata, and reject duplicate or cross-tenant bindings. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#MVP-Scope`]
+- Architecture assigns provider bindings/readiness policy to `OrganizationAggregate` and folder lifecycle/storage/repository binding/workspace readiness/ACL overrides to `FolderAggregate`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain-Layout`]
+- C6 defines repository-binding transitions through `RepositoryBindingRequested`, `RepositoryBound`, `RepositoryBindingFailed`, and `ProviderOutcomeUnknown`; unknown outcomes enter reconciliation and must not silently retry. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace-State-Transition-Matrix-C6-Enumerated`]
 - Contract Spine already declares `BindRepository` at `POST /api/v1/folders/{folderId}/repository-bindings`, with required idempotency/correlation/task headers, `externalRepositoryRef`, branch/ref policy, duplicate-binding errors, canonical error categories, and parity dimensions. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#BindRepository`]
 - Idempotency docs currently define `BindRepository` as a mutating command with equivalence over branch/ref policy, credential scope, folder ID, provider binding, repository identity, and tenant. [Source: `docs/contract/idempotency-and-parity-rules.md#Mutating-Command-Equivalence`]
 
@@ -206,14 +249,14 @@ so that pre-created repositories can participate in the canonical lifecycle with
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.7`
-- `_bmad-output/planning-artifacts/prd.md#Provider-Readiness-and-Repository-Binding`
-- `_bmad-output/planning-artifacts/prd.md#Error-Status-and-Diagnostics`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace-State-Transition-Matrix-C6-Enumerated`
-- `_bmad-output/planning-artifacts/architecture.md#Domain-Layout`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.7`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider-Readiness-and-Repository-Binding`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error-Status-and-Diagnostics`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace-State-Transition-Matrix-C6-Enumerated`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain-Layout`
 - `_bmad-output/project-context.md#Critical-Dont-Miss-Rules`
-- `_bmad-output/implementation-artifacts/3-5-validate-provider-readiness-with-safe-diagnostics.md`
-- `_bmad-output/implementation-artifacts/3-6-create-a-new-repository-backed-folder.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-5-validate-provider-readiness-with-safe-diagnostics-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-6-request-asynchronous-creation-of-a-repository-backed-folder-plan.md`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
 - `tests/fixtures/parity-contract.yaml`
@@ -276,7 +319,7 @@ Codex GPT-5
 - `dotnet test tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj --no-restore --filter "FullyQualifiedName~TenantFolderProviderContractGroupTests"` failed before test discovery: compatible .NET SDK not found; requested `10.0.300`, installed `10.0.108`.
 - `dotnet test Hexalith.Folders.slnx --no-restore` failed before test discovery: compatible .NET SDK not found; requested `10.0.300`, installed `10.0.108`.
 - `'/mnt/c/Program Files/dotnet/dotnet.exe' --list-sdks` and `cmd.exe /c dotnet --list-sdks` failed with WSL interop error: `UtilBindVsockAnyPort:307: socket failed 1`.
-- `git diff --check -- _bmad-output/implementation-artifacts/3-7-bind-an-existing-repository-to-a-folder.md _bmad-output/implementation-artifacts/sprint-status.yaml docs/contract/idempotency-and-parity-rules.md src tests` completed with exit code 0; output contained only CRLF normalization warnings.
+- `git diff --check -- _bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-7-bind-an-existing-repository-to-a-folder-plan.md _bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml docs/contract/idempotency-and-parity-rules.md src tests` completed with exit code 0; output contained only CRLF normalization warnings.
 - `rg --fixed-strings "git submodule update --init --recursive" ...` completed; findings were existing policy documentation, negative-control diffs, sibling-module artifacts, and guard tests.
 - Raw provider/repository sentinel scan completed; findings were story requirements, docs vocabulary, sanitizer implementations, and expected redaction/leakage sentinel tests.
 - `dotnet --info` succeeded with Linux SDK `10.0.300` and host `10.0.8`; validation used `NUGET_PACKAGES=/mnt/c/Users/JeromePiquot/.nuget/packages`, disabled NuGet audit, disabled shared compilation, and built with MSBuild node reuse off.
@@ -343,11 +386,11 @@ Validation:
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-7-bind-an-existing-repository-to-a-folder.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-7-bind-an-existing-repository-to-a-folder-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `Directory.Packages.props`
 - `docs/contract/idempotency-and-parity-rules.md`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
 - `src/Hexalith.Folders/Aggregates/Folder/BindRepository.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/BindRepositoryRequest.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/ExistingRepositoryBindingRequested.cs`

@@ -1,6 +1,63 @@
 ---
-baseline_commit: 88cfb08
+ticket: 4
+status: "done"
+type: "feature"
+baseline_revision: "88cfb0852ff4729f40b7053f4a05354a0e00f3e9"
 ---
+
+# Story 4.4 · Inspect lock state and release the workspace lock
+
+## Intent
+
+To inspect and release a workspace lock when policy allows.
+
+## Canonical acceptance criteria
+
+**Given** a lock exists
+**When** lock state is inspected or release is requested
+**Then** permitted lock metadata is returned and valid release changes state according to C6
+**And** inspection reports only `unlocked`, `locked`, `expired`, `stale`, or `revoked`, separately from lifecycle and disposition.
+
+**Given** the originating task presents lock-ownership proof and no changes remain staged
+**When** release is retried with an unexpired equivalent idempotency key
+**Then** one logical release result is preserved
+**And** staged changes, non-owner/revoked access, or an expired key produce their canonical safe result without releasing the lock.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-4-inspect-lock-state-and-release-the-workspace-lock.md`
+- Historical build record status: `not recorded`
 
 # Story 4.4: Inspect lock state and release the workspace lock
 
@@ -78,11 +135,11 @@ so that completed or abandoned task ownership is visible and controlled.
 
 ### Source Context
 
-- Epic 4 owns the repository-backed workspace task lifecycle: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit changes, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.4 requires inspection and release of workspace locks. Permitted lock metadata must be returned, valid release must follow C6, and release after mutations must be rejected because commit is required before clean release. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.4: Inspect lock state and release the workspace lock`]
-- PRD FR26 requires authorized actors to inspect permitted lock state, owner, task, age, expiry, and retry-eligibility metadata. FR29 requires authorized release when ownership and policy allow. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- PRD NFR17-NFR19 require deterministic tenant-scoped locking, explicit lease/expiry/release behavior, and deterministic status/retry evidence for lock contention, stale locks, abandoned locks, and interrupted tasks. [Source: `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`]
-- C6 defines `locked -> ready` on `WorkspaceLockReleased`, `locked -> changes_staged` on `FileMutated`, `changes_staged -> committed` on `CommitSucceeded`, `changes_staged -> dirty` on `LockLeaseExpired`, and `committed -> ready` on `WorkspaceLockReleased`. Unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
+- Epic 4 owns the repository-backed workspace task lifecycle: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit changes, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.4 requires inspection and release of workspace locks. Permitted lock metadata must be returned, valid release must follow C6, and release after mutations must be rejected because commit is required before clean release. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.4: Inspect lock state and release the workspace lock`]
+- PRD FR26 requires authorized actors to inspect permitted lock state, owner, task, age, expiry, and retry-eligibility metadata. FR29 requires authorized release when ownership and policy allow. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- PRD NFR17-NFR19 require deterministic tenant-scoped locking, explicit lease/expiry/release behavior, and deterministic status/retry evidence for lock contention, stale locks, abandoned locks, and interrupted tasks. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`]
+- C6 defines `locked -> ready` on `WorkspaceLockReleased`, `locked -> changes_staged` on `FileMutated`, `changes_staged -> committed` on `CommitSucceeded`, `changes_staged -> dirty` on `LockLeaseExpired`, and `committed -> ready` on `WorkspaceLockReleased`. Unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
 - The Contract Spine already declares `GET /api/v1/folders/{folderId}/workspaces/{workspaceId}/lock` as `GetWorkspaceLock`, no idempotency key, `read_your_writes` freshness, safe denial, and `WorkspaceLockStatus` responses. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/api/v1/folders/{folderId}/workspaces/{workspaceId}/lock`]
 - The Contract Spine already declares `POST /api/v1/folders/{folderId}/workspaces/{workspaceId}/lock/release` as `ReleaseWorkspaceLock`, required `Idempotency-Key`, `X-Correlation-Id`, `X-Hexalith-Task-Id`, and request body `ReleaseWorkspaceLockRequest`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/api/v1/folders/{folderId}/workspaces/{workspaceId}/lock/release`]
 - `ReleaseWorkspaceLockRequest` currently contains `requestSchemaVersion`, `lockId`, `lockOwnershipProof`, and `releaseReasonCode`; release reason values are `caller_completed`, `caller_abandoned`, `operator_requested`, `authorization_revoked`, `task_cancelled`, and `lock_revoked`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#ReleaseWorkspaceLockRequest`]
@@ -178,11 +235,11 @@ so that completed or abandoned task ownership is visible and controlled.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 4.4: Inspect lock state and release the workspace lock`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Functional Requirements`
-- `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.4: Inspect lock state and release the workspace lock`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`
 - `docs/contract/workspace-lock-contract-groups.md#Operation Mapping`
 - `docs/contract/workspace-lock-contract-groups.md#Lock Ownership Proof`
 - `docs/contract/idempotency-and-parity-rules.md#Operation Inventory`
@@ -190,7 +247,7 @@ so that completed or abandoned task ownership is visible and controlled.
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#ReleaseWorkspaceLock`
 - `src/Hexalith.Folders.Client/Generated/HexalithFoldersIdempotencyHelpers.g.cs#ReleaseWorkspaceLockRequest`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/WorkspaceLockContractGroupTests.cs`
-- `_bmad-output/implementation-artifacts/4-3-acquire-task-scoped-workspace-lock.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-3-acquire-task-scoped-workspace-lock-plan.md`
 
 ## Dev Agent Record
 
@@ -220,9 +277,9 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-4-inspect-lock-state-and-release-the-workspace-lock.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-4-inspect-lock-state-and-release-the-workspace-lock-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
 - `_bmad-output/story-automator/orchestration-3-20260526-203745.md`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAccessAction.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs`

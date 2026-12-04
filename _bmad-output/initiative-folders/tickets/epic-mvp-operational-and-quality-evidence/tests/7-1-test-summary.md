@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Durable Story 7.1 copy. Canonical latest-run summary: [`test-summary.md`](./test-summary.md).
+> Durable Story 7.1 copy. Canonical latest-run summary: [`test-summary.md`](../../../tests/test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-1-deploy-production-dapr-deny-by-default-access-control.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-1-deploy-production-dapr-deny-by-default-access-control-plan.md`
 **Feature under test:** Production Dapr deny-by-default access control, mTLS evidence, and negative-test conformance.
 
 ## Generated Tests

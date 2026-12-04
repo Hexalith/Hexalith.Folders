@@ -1,0 +1,125 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Stand up domain service host with Tenants integration"
+description = "The Folders service hosted with Tenants integration and a fail-closed local tenant projection."
+verify = "Demonstrate that the service subscribes to `system.tenants.events` and builds `FolderTenantAccessProjection`."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-1-stand-up-domain-service-host-with-tenants-integration"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Implement Organization aggregate ACL baseline"
+description = "Organization-level folder access controls represented in the domain."
+verify = "Demonstrate that user, group, role, and delegated-agent grants are represented by the Spine's `read`, `write`, or `administer` level and projected to the corresponding protected operation families."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-2-implement-organization-aggregate-acl-baseline"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Create folders within a tenant"
+description = "To create logical folders inside my tenant."
+verify = "Demonstrate that a folder aggregate is created with an opaque identifier and active lifecycle state."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-3-create-folders-within-a-tenant"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Grant and revoke folder access"
+description = "To grant and revoke folder access for permitted principals."
+verify = "Demonstrate that the principal type, opaque principal identity, permission level, derived operation-family scope, actor, tenant, correlation, and result are recorded as metadata-only evidence."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-4-grant-and-revoke-folder-access"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Inspect effective permissions"
+description = "To inspect effective permissions for a folder or task context."
+verify = "Demonstrate that the response shows the caller-visible permission level, derived operation-family scope, delegation basis, and freshness metadata."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-5-inspect-effective-permissions"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Enforce layered authorization with safe denials"
+description = "Layered authorization to run before resource access."
+verify = "Demonstrate that authentication, authority availability, fresh tenant authority, folder ACL/derived scope, EventStore validation, and Dapr deny-by-default policy execute in that order before protected access."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-6-enforce-layered-authorization-with-safe-denials"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Inspect folder lifecycle and binding status"
+description = "To inspect folder lifecycle and binding status."
+verify = "Demonstrate that lifecycle, binding state, projection freshness/checkpoint, and availability metadata are returned."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-7-inspect-folder-lifecycle-and-binding-status"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Archive folders with audit preservation"
+description = "To archive folders when policy allows."
+verify = "Demonstrate that lifecycle state becomes archived and future mutating task commands are rejected."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-8-archive-folders-with-audit-preservation"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it.", "Historical 2.8b evidence is retained at _bmad-output/initiative-folders/archive-v6/implementation-artifacts/2-8b-wire-folder-domain-processor.md. It is not a second story."]
+
+[[entry]]
+id = 9
+type = "story"
+title = "React to Tenants events through Worker handlers"
+description = "Worker handlers to react to tenant lifecycle and membership events."
+verify = "Demonstrate that local tenant-access projections and folder authorization metadata are updated idempotently."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-9-react-to-tenants-events-through-worker-handlers"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]

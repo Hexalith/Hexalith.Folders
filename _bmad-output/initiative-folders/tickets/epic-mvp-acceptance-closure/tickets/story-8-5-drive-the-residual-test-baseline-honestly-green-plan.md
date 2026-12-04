@@ -1,10 +1,52 @@
 ---
-baseline_commit: caa260310880c6948a8fc8cc0bbeccfccf102192
+ticket: 5
+status: "done"
+type: "feature"
+baseline_revision: "caa260310880c6948a8fc8cc0bbeccfccf102192"
 ---
+
+# Story 8.5 · Drive the residual test baseline honestly green
+
+## Intent
+
+The residual non-composition reds resolved or explicitly accepted and the obsolete CI masks removed.
+
+## Canonical acceptance criteria
+
+**Given** the residual non-composition reds from the 2026-06-22 readiness snapshot (`Testing.Tests` ×4 governance, `Contracts.Tests` ×4 epic-1 CLI negative-scope, Epic 3 provider-boundary guards, `UI.E2E` ×40 Playwright provisioning)
+**When** each is triaged — verified-green-and-unmasked, or explicitly accepted with rationale — and the obsolete fail-open `--filter` masks in `run-baseline-ci-gates.ps1` are removed
+**Then** the union of CI gate lanes is honestly green (zero unexplained reds AND zero obsolete fail-open masks), the full 63-test UI.E2E lane runs in a Chromium-provisioned CI job, and the result is recorded as release evidence.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR43) — see the canonical criteria and original evidence below.
+- R2 (FR44) — see the canonical criteria and original evidence below.
+- R3 (FR47) — see the canonical criteria and original evidence below.
+- R4 (FR48) — see the canonical criteria and original evidence below.
+- R5 (FR49) — see the canonical criteria and original evidence below.
+- R6 (FR50) — see the canonical criteria and original evidence below.
+- R7 (FR51) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `8-5-close-c3-legal-signoff-and-residual-reds.md`
+- Historical build record status: `not recorded`
 
 # Story 8.5: Close C3 Legal sign-off and drive the residual test baseline honestly green
 
-Status: done — ACs 2–6 complete and review-approved. **AC1 (C3 Legal sign-off) split off to [Story 8.6](8-6-record-c3-legal-signoff-and-apply-cascade.md)** on 2026-06-23 (bmad-correct-course, `sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split.md`): it was externally BLOCKED-PENDING-LEGAL (a Legal decision the dev team cannot resolve) and is now tracked as a dedicated, owner-assigned (Legal via PM), turnkey successor rather than holding this story and Epic 8 in `review` indefinitely. C3 left at `reference_pending`; nothing fabricated (AD1). The complete in-lockstep edit set is preserved here and reproduced in 8.6.
+Status: done — ACs 2–6 complete and review-approved. **AC1 (C3 Legal sign-off) split off to [Story 8.6](story-8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent-plan.md)** on 2026-06-23 (bmad-correct-course, `sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split.md`): it was externally BLOCKED-PENDING-LEGAL (a Legal decision the dev team cannot resolve) and is now tracked as a dedicated, owner-assigned (Legal via PM), turnkey successor rather than holding this story and Epic 8 in `review` indefinitely. C3 left at `reference_pending`; nothing fabricated (AD1). The complete in-lockstep edit set is preserved here and reproduced in 8.6.
 
 <!-- Created 2026-06-22 via bmad-correct-course (sprint-change-proposal-2026-06-22.md). Epic 8 release-acceptance closure story (the final one). -->
 <!-- Refined 2026-06-23 via bmad-create-story (Refine-then-dev). Engineered the thin backlog stub into a context-filled dev story after exhaustive artifact + source analysis (5 verification subagents + direct source/run verification + baseline-gate filter audit). The audit re-grounded the stub against CURRENT HEAD (caa2603, post-8.1–8.4) and corrected it on FOUR material points: (1) THREE of the four "residual red" categories are ALREADY GREEN at HEAD — Testing.Tests ×4 (60/60, fixed by 174d634+103fa18), Contracts.Tests ×4 epic-1 CLI negative-scope (never reproduced; 256/256), and the Epic-3 provider-boundary guards ×2 (3/3+4/4, re-scoped by 174d634). The stub's red enumeration is the 2026-06-22 readiness SNAPSHOT (carried from the 7.18 Dev Agent Record), not current truth. The genuine residual-reds work is therefore HONEST TRIAGE + removing the obsolete fail-open `--filter` masks that still hide these now-green tests in `run-baseline-ci-gates.ps1` (the exact anti-pattern 7.18 AC6 warned against) — NOT bug-fixing. (2) Only ONE category is genuinely environmental: UI.E2E ×40 (Playwright Chromium). Story 8.4 provisioned Chromium but ONLY for the 23-test Accessibility subset (`--filter ~Accessibility`); the 40 non-accessibility E2E tests (Responsive 28 / Smoke 8 / StateLabels 4) run in NO CI gate, and a literal full-solution `dotnet test Hexalith.Folders.slnx` would still env-fail — so AC5/AC6's pre-8.4 wording over-claims and must be re-scoped. (3) C3 AC1 is gated on an EXTERNAL Legal decision — the dev MUST NOT fabricate the approval; the dev's deliverable is the in-lockstep recording + cascade + four conformance-test flips + gate-script-literal flips, applied only once Legal sign-off evidence is in hand. (4) Keep the runtime `RetentionClassToken` TODO markers (7.11 AC11 permits) to confine the C3 flip to governance/docs/lockstep-tests and avoid the OpenAPI/generated-client/parity/UI regeneration cascade. Verified ground truth, decisions, and the exact in-lockstep edit set are in Backing Analysis + Dev Notes. -->
@@ -108,7 +150,7 @@ The verified ground truth that re-scoped the stub and shapes the tasks. Every "a
 
 ### Source tree — what this story touches
 
-- **Governance/docs (modified):** `docs/exit-criteria/c0-c13-governance-evidence.yaml`, `docs/exit-criteria/c3-retention.md`, `docs/exit-criteria/nfr-traceability.md`, `docs/operations/retention-and-tenant-deletion.md`, `docs/operations/incident-alerting-and-recovery.md` (re-read first — coupled), `docs/runbooks/tenant-deletion.md`, `docs/operations/audit-and-redaction.md`, `_bmad-output/planning-artifacts/architecture.md` (`:181,195,206,595`).
+- **Governance/docs (modified):** `docs/exit-criteria/c0-c13-governance-evidence.yaml`, `docs/exit-criteria/c3-retention.md`, `docs/exit-criteria/nfr-traceability.md`, `docs/operations/retention-and-tenant-deletion.md`, `docs/operations/incident-alerting-and-recovery.md` (re-read first — coupled), `docs/runbooks/tenant-deletion.md`, `docs/operations/audit-and-redaction.md`, `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (`:181,195,206,595`).
 - **Gate scripts (modified):** `tests/tools/run-retention-deletion-gates.ps1` (C3 literals), `tests/tools/run-baseline-ci-gates.ps1` (remove L27 + L47 masks; triage L35/L55).
 - **Conformance tests (modified):** `tests/Hexalith.Folders.Contracts.Tests/Deployment/RetentionAndTenantDeletionConformanceTests.cs` (four C3 assertions), `…/Deployment/NfrTraceabilityConformanceTests.cs` cross-check (driven by the `nfr-traceability.md:98` row). Add a comment in `tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDependencyGuardTests.cs:29`.
 - **CI (modified, AC5):** `.github/workflows/ci.yml` (widen `accessibility-gates` or add `e2e-gates`), possibly `tests/tools/run-accessibility-ci-gates.ps1` / a new `run-e2e-ci-gates.ps1`, and a matching `*WorkflowConformanceTests.cs` if a new job/script lands. Option B instead touches the UI.E2E test fixtures (skip-with-reason).
@@ -136,13 +178,13 @@ This is a governance + CI-gate-hygiene closure story; it introduces no new archi
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-8.5] (`:1802-1813`) — authoritative AC.
-- [Source: _bmad-output/planning-artifacts/sprint-change-proposal-2026-06-22.md] — `:37` (8-5 scope), `:45` (C3 PM-approved/Legal-only), `:93,100,103,105` (handoff: Legal signs off → flip C3; residual reds; success criteria).
-- [Source: _bmad-output/planning-artifacts/implementation-readiness-report-2026-06-22.md] — `:339,350,426,445` (C3 reference_pending, release-blocker, governance sign-off not engineering), `:461` (the residual non-composition reds snapshot: Testing ×4 / Contracts ×4 / UI.E2E ×40; 7.18 superseded).
-- [Source: _bmad-output/implementation-artifacts/7-18-restore-test-host-composition-baseline.md] — `:52` (provider-boundary punted to 8-5), `:58` (AC6 no fail-open `--filter`), `:120,122` (full-solution residual-reds enumeration), `:86` (Contracts CLI = Murat's retro item).
-- [Source: _bmad-output/implementation-artifacts/7-11-enforce-c3-retention-and-tenant-deletion-behavior.md] — the C3 cascade already wired (machine table, gate, conformance suite, release wiring); AC11 permits keeping the TODO markers (AD3).
-- [Source: _bmad-output/implementation-artifacts/8-4-stand-up-axe-wcag-ci-gate.md] — the `accessibility-gates` Chromium provisioning (Accessibility-subset only), the AD7 forbidden-substring tripwires, and the `-SkipBrowserInstall` cache-reuse precedent (AC5/R4).
-- **C3 governance:** `docs/exit-criteria/c3-retention.md:3,30-32,17-26,40-49`; `docs/exit-criteria/c0-c13-governance-evidence.yaml:52,55,56-61`; `tests/tools/run-retention-deletion-gates.ps1:261,267,288,339-341,387-392`; `tests/Hexalith.Folders.Contracts.Tests/Deployment/RetentionAndTenantDeletionConformanceTests.cs:40,47,48,66,114,117,121-122,210,211`; `…/Deployment/NfrTraceabilityConformanceTests.cs:281-301` + `docs/exit-criteria/nfr-traceability.md:98,162`; `tests/Hexalith.Folders.Contracts.Tests/OpenApi/GovernanceCompletenessGateTests.cs:103,110-126` (no edit). Architecture: `_bmad-output/planning-artifacts/architecture.md:181,195,206,481(S-5),493(A-6),595`.
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-8.5] (`:1802-1813`) — authoritative AC.
+- [Source: _bmad-output/initiative-folders/sprint-change-proposal-2026-06-22/sprint-change-proposal-2026-06-22.md] — `:37` (8-5 scope), `:45` (C3 PM-approved/Legal-only), `:93,100,103,105` (handoff: Legal signs off → flip C3; residual reds; success criteria).
+- [Source: _bmad-output/initiative-folders/implementation-readiness-report-2026-06-22/implementation-readiness-report-2026-06-22.md] — `:339,350,426,445` (C3 reference_pending, release-blocker, governance sign-off not engineering), `:461` (the residual non-composition reds snapshot: Testing ×4 / Contracts ×4 / UI.E2E ×40; 7.18 superseded).
+- [Source: _bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-18-restore-shared-test-host-composition-baseline-plan.md] — `:52` (provider-boundary punted to 8-5), `:58` (AC6 no fail-open `--filter`), `:120,122` (full-solution residual-reds enumeration), `:86` (Contracts CLI = Murat's retro item).
+- [Source: _bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-11-enforce-c3-retention-and-tenant-deletion-behavior-plan.md] — the C3 cascade already wired (machine table, gate, conformance suite, release wiring); AC11 permits keeping the TODO markers (AD3).
+- [Source: _bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-4-stand-up-an-automated-axe-wcag-2-2-aa-ci-gate-for-the-operat-plan.md] — the `accessibility-gates` Chromium provisioning (Accessibility-subset only), the AD7 forbidden-substring tripwires, and the `-SkipBrowserInstall` cache-reuse precedent (AC5/R4).
+- **C3 governance:** `docs/exit-criteria/c3-retention.md:3,30-32,17-26,40-49`; `docs/exit-criteria/c0-c13-governance-evidence.yaml:52,55,56-61`; `tests/tools/run-retention-deletion-gates.ps1:261,267,288,339-341,387-392`; `tests/Hexalith.Folders.Contracts.Tests/Deployment/RetentionAndTenantDeletionConformanceTests.cs:40,47,48,66,114,117,121-122,210,211`; `…/Deployment/NfrTraceabilityConformanceTests.cs:281-301` + `docs/exit-criteria/nfr-traceability.md:98,162`; `tests/Hexalith.Folders.Contracts.Tests/OpenApi/GovernanceCompletenessGateTests.cs:103,110-126` (no edit). Architecture: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:181,195,206,481(S-5),493(A-6),595`.
 - **Residual reds (verified green):** `tests/tools/run-baseline-ci-gates.ps1:27,31,35,47,55`; `tests/Hexalith.Folders.Testing.Tests/{ScaffoldContractTests.cs:102,144, ExitCriteriaDecisionArtifactTests.cs:136, FixtureContractTests.cs:119}`; `tests/Hexalith.Folders.Contracts.Tests/OpenApi/{AuditOpsConsoleContractGroupTests.cs:475,490, CommitStatusContractGroupTests.cs:291, FileContextContractGroupTests.cs:262, TenantFolderProviderContractGroupTests.cs:313}`; `tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDependencyGuardTests.cs:9,29` + `…/Abstractions/ProviderCapabilityBoundaryTests.cs:119,129-147` + `src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs:191`. Fix provenance: commits `174d634` (scaffold + Dapr-credential classes + Octokit allow-list), `103fa18` (C3/C4 governance docs).
 - **UI.E2E / Playwright:** `tests/install-playwright.ps1:12,18-35`; `tests/tools/run-accessibility-ci-gates.ps1:29,53,68`; `.github/workflows/ci.yml:174-182`; `tests/Hexalith.Folders.UI.E2E.Tests/{Responsive,Smoke,StateLabels}/*`; `Hexalith.Folders.slnx:43`; host cache `~/.cache/ms-playwright/chromium-1228`.
 - [Source: _bmad-output/project-context.md] — Testing Rules (no-gateway-mock standing rule N/A here), provider-port boundary rule (`:82`), gate-script CI-contract rules.
@@ -183,8 +225,8 @@ This is the final Epic 8 closure story. **ACs 2–6 are complete; AC1 is BLOCKED
 - `.github/workflows/ci.yml` — added the `e2e-gates` job (provision Chromium → full UI.E2E lane).
 - `tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDependencyGuardTests.cs` — added the architecture A-6 rationale comment above the Octokit allow-list.
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/BaselineCiWorkflowConformanceTests.cs` — added the `BaselineGateScriptShouldNotReMaskNowGreenTestsWithFailOpenFilters` regression guard (AC2/AC4/AC6, Risk R3) that zips the gate-script `project_path`/`filter` assignments and pins each project's disposition: Folders.Tests / Testing.Tests / Workers.Tests must run with an empty filter, no filter may name a formerly-masked now-green test, and the two sanctioned non-empty filters (Contracts inclusion allow-list, Client codegen exclusion) are confirmed — so a future fail-open re-mask fails CI here. The forbidden guard names are assembled with `string.Concat` so this file (not on the Octokit-guard allow-list) never contains a contiguous `Octokit` literal that would itself trip the now-unmasked boundary guard.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — 8-5 → in-progress → review; `last_updated` 2026-06-23.
-- `_bmad-output/implementation-artifacts/8-5-close-c3-legal-signoff-and-residual-reds.md` — this story (status, task checkboxes, Dev Agent Record).
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` — 8-5 → in-progress → review; `last_updated` 2026-06-23.
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-5-drive-the-residual-test-baseline-honestly-green-plan.md` — this story (status, task checkboxes, Dev Agent Record).
 - `_bmad-output/gates/baseline-ci/latest.json` — regenerated by the masks-removed baseline gate run (status: passed).
 - `_bmad-output/gates/retention-deletion/latest.json` — regenerated at HEAD; still `release-blocked`/`reference_pending` (C3 unchanged).
 
@@ -199,7 +241,7 @@ This is the final Epic 8 closure story. **ACs 2–6 are complete; AC1 is BLOCKED
 ### Change Log
 
 - 2026-06-23 — Story 8.5 dev: ACs 2–6 implemented (residual-reds honest triage + obsolete `--filter` mask removal in `run-baseline-ci-gates.ps1`; Octokit allow-list A-6 rationale; UI.E2E Option A `e2e-gates` full-63 CI lane + gate script + operator doc + conformance test). AC1 (C3 Legal sign-off) recorded **blocked-pending-Legal** (no Legal record in hand; C3 cascade left byte-for-byte unchanged — no fabricated approval). All affected suites + the six focused gate lanes green. Status → review (AC1 blocked-pending-Legal).
-- 2026-06-23 — **Story 8.5 → done (AC1 split off to Story 8.6)** via bmad-correct-course (`sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split.md`). ACs 2–6 are complete and review-approved; AC1 (C3 Legal sign-off) was externally blocked-pending-Legal — an approval the dev team cannot produce — so it was extracted to the dedicated turnkey successor [Story 8.6](8-6-record-c3-legal-signoff-and-apply-cascade.md) (status backlog/blocked-pending-Legal) instead of holding all of 8.5 + Epic 8 in `review`. No code or governance artifact changed in the split; C3 stays `reference_pending` (no fabricated approval, AD1). Epic 8 dev scope is now complete; the sole remaining MVP-release blocker is the externally-gated 8.6.
+- 2026-06-23 — **Story 8.5 → done (AC1 split off to Story 8.6)** via bmad-correct-course (`sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split.md`). ACs 2–6 are complete and review-approved; AC1 (C3 Legal sign-off) was externally blocked-pending-Legal — an approval the dev team cannot produce — so it was extracted to the dedicated turnkey successor [Story 8.6](story-8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent-plan.md) (status backlog/blocked-pending-Legal) instead of holding all of 8.5 + Epic 8 in `review`. No code or governance artifact changed in the split; C3 stays `reference_pending` (no fabricated approval, AD1). Epic 8 dev scope is now complete; the sole remaining MVP-release blocker is the externally-gated 8.6.
 - 2026-06-23 — Story 8.5 automated code review (adversarial): ACs 2–6 independently re-verified at HEAD — Contracts.Tests Deployment conformance 44/44 (incl. the new `E2eCiWorkflowConformanceTests` + the C3 `RetentionAndTenantDeletionConformanceTests`/`NfrTraceabilityConformanceTests` staying green while C3 is unchanged), provider-boundary guards 3/3 (the new allow-list comment + the `string.Concat` Octokit split do not trip the unmasked boundary guard), build 0W/0E (warnings-as-errors), `dotnet format whitespace` clean, all three gate reports consistent metadata-only, and the full UI.E2E lane re-run 63/63 green on the cached Chromium. AC1 confirmed correctly held at `reference_pending` (retention gate still `release-blocked`; no fabrication). **One MEDIUM finding (documentation), auto-fixed:** the modified `BaselineCiWorkflowConformanceTests.cs` (the `BaselineGateScriptShouldNotReMaskNowGreenTestsWithFailOpenFilters` re-mask regression guard) was missing from the File List — added. Status stays **review** (AC1 blocked-pending-Legal; story is honestly not "done" until Legal signs).
 
 ### Senior Developer Review (AI)

@@ -1,21 +1,58 @@
 ---
-discovery:
-  generated_at: 2026-05-27T17:34:00+02:00
-  story_key: 4-17-seed-lifecycle-capacity-test-harness
-  loaded_inputs:
-    - _bmad-output/planning-artifacts/epics.md
-    - _bmad-output/planning-artifacts/prd.md
-    - _bmad-output/planning-artifacts/architecture.md
-    - _bmad-output/planning-artifacts/ux-design-specification.md
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - _bmad-output/implementation-artifacts/4-16-validate-lifecycle-security-boundaries.md
-baseline_commit: eb76922
+ticket: 17
+status: "done"
+type: "feature"
+baseline_revision: "eb76922ac6ba5475b14da6cc242dc35d6de5074a"
 ---
+
+# Story 4.17 · Seed lifecycle capacity test harness
+
+## Intent
+
+The NBomber lifecycle capacity harness seeded with prepare, lock, mutate, and commit scenarios.
+
+## Canonical acceptance criteria
+
+**Given** the lifecycle operations are available
+**When** capacity harness scaffolding runs
+**Then** parameterized scenarios exist without final production thresholds
+**And** the harness records enough dimensions for tenant, folder, workspace, task, and operation concurrency calibration.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-17-seed-lifecycle-capacity-test-harness.md`
+- Historical build record status: `not recorded`
 
 # Story 4.17: Seed lifecycle capacity test harness
 
@@ -85,12 +122,12 @@ so that lifecycle scenarios capture capacity dimensions early and provide reusab
 
 ### Source Context
 
-- Epic 4 requires the repository-backed lifecycle to support prepare, lock, mutate, commit, deterministic status/failure/idempotency/redaction behavior, and early capacity dimensions. Story 4.17 specifically seeds the NBomber harness for prepare, lock, mutate, and commit without production thresholds. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.17: Seed lifecycle capacity test harness`]
-- The PRD performance/scalability targets remain bounded but not fully calibrated: command submission p95 is 1 second, status/audit p95 is 500 ms, context query p95 is 2 seconds, and MVP capacity must avoid assuming one tenant, one repository, or one active workspace. These are not Story 4.17 thresholds; they are context for evidence shape. [Source: `_bmad-output/planning-artifacts/prd.md#Performance and Query Bounds`; `_bmad-output/planning-artifacts/prd.md#Scalability and Capacity`]
-- C1 and C5 are release-readiness capacity criteria; architecture assigns the measurement tool to an NBomber harness in `tests/load/`, with target hardware and final numbers pinned later. [Source: `_bmad-output/planning-artifacts/architecture.md#Exit Criteria Operations Plan`]
-- The architecture source tree explicitly reserves `tests/load/Hexalith.Folders.LoadTests.csproj` and `tests/load/Scenarios/` for workspace prepare to lock to mutate to commit capacity scenarios. [Source: `_bmad-output/planning-artifacts/architecture.md#Unified Project Structure`]
+- Epic 4 requires the repository-backed lifecycle to support prepare, lock, mutate, commit, deterministic status/failure/idempotency/redaction behavior, and early capacity dimensions. Story 4.17 specifically seeds the NBomber harness for prepare, lock, mutate, and commit without production thresholds. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.17: Seed lifecycle capacity test harness`]
+- The PRD performance/scalability targets remain bounded but not fully calibrated: command submission p95 is 1 second, status/audit p95 is 500 ms, context query p95 is 2 seconds, and MVP capacity must avoid assuming one tenant, one repository, or one active workspace. These are not Story 4.17 thresholds; they are context for evidence shape. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Performance and Query Bounds`; `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Scalability and Capacity`]
+- C1 and C5 are release-readiness capacity criteria; architecture assigns the measurement tool to an NBomber harness in `tests/load/`, with target hardware and final numbers pinned later. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Exit Criteria Operations Plan`]
+- The architecture source tree explicitly reserves `tests/load/Hexalith.Folders.LoadTests.csproj` and `tests/load/Scenarios/` for workspace prepare to lock to mutate to commit capacity scenarios. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Unified Project Structure`]
 - `docs/exit-criteria/c0-c13-governance-evidence.yaml` currently marks C1 and C5 as `reference_pending` and points to `tests/load/README.md`; this story should improve the harness evidence but not mark release capacity criteria approved. [Source: `docs/exit-criteria/c0-c13-governance-evidence.yaml#C1`; `docs/exit-criteria/c0-c13-governance-evidence.yaml#C5`]
-- Story 7.7 later wires a lightweight capacity-smoke PR CI gate, and Story 7.10 later calibrates C1/C2/C5 targets. Story 4.17 must leave clear handoff points for both without doing their work. [Source: `_bmad-output/planning-artifacts/epics.md#Story 7.7: Add capacity-smoke CI gate`; `_bmad-output/planning-artifacts/epics.md#Story 7.10: Calibrate capacity tests and pin C1/C2/C5 targets`]
+- Story 7.7 later wires a lightweight capacity-smoke PR CI gate, and Story 7.10 later calibrates C1/C2/C5 targets. Story 4.17 must leave clear handoff points for both without doing their work. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 7.7: Add capacity-smoke CI gate`; `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 7.10: Calibrate capacity tests and pin C1/C2/C5 targets`]
 
 ### Previous Story Intelligence
 
@@ -219,9 +256,9 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-17-seed-lifecycle-capacity-test-harness.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-17-seed-lifecycle-capacity-test-harness-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
 - `_bmad-output/story-automator/orchestration-3-20260526-203745.md`
 - `.gitignore`
 - `Directory.Packages.props`

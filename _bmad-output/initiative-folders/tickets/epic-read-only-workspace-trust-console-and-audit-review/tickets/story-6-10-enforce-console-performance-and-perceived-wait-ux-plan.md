@@ -1,6 +1,50 @@
 ---
-baseline_commit: 6dcfc2d
+ticket: 10
+status: "done"
+type: "feature"
+baseline_revision: "6dcfc2dc9ccbce11e3a8383ad58abe7551ad1e00"
 ---
+
+# Story 6.10 · Enforce console performance and perceived-wait UX
+
+## Intent
+
+Diagnostic pages to meet console performance budgets and show clear loading states.
+
+## Canonical acceptance criteria
+
+**Given** console pages call projection endpoints
+**When** pages load
+**Then** primary diagnostic flows meet p95 and p99 budgets or produce measured release evidence
+**And** skeleton state appears at 400 ms and a cancel affordance appears at 2 seconds for in-flight requests.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-10-enforce-console-performance-and-perceived-wait-ux.md`
+- Historical build record status: `not recorded`
 
 # Story 6.10: Enforce console performance and perceived-wait UX
 
@@ -170,11 +214,11 @@ The AC reads "primary diagnostic flows meet p95 and p99 budgets **or** produce m
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-6.10] (L1436–1447) — story statement + BDD ACs (perceived-wait + budget-or-evidence).
-- [Source: _bmad-output/planning-artifacts/architecture.md#F-7] (L551) — **the authoritative budget + perceived-wait contract**; F-2 (L546), F-1 (L545), F-3 (L547), F-6 (L550) console decisions; performance budgets (L109); latency-not-a-parity-dimension (L107); release-verification (L1497, L1556); NBomber=C1-only (L202, L1298); **component file locations** (L1198–1199, L1373); C2 exit criterion (L203, L180, L228).
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-6.10] (L1436–1447) — story statement + BDD ACs (perceived-wait + budget-or-evidence).
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md#F-7] (L551) — **the authoritative budget + perceived-wait contract**; F-2 (L546), F-1 (L545), F-3 (L547), F-6 (L550) console decisions; performance budgets (L109); latency-not-a-parity-dimension (L107); release-verification (L1497, L1556); NBomber=C1-only (L202, L1298); **component file locations** (L1198–1199, L1373); C2 exit criterion (L203, L180, L228).
 - [Source: docs/ux/ops-console-wireflows.md#3.7-Loading-state] (L461–484) — **the screen-level contract this story OWNS**: three timing bands, ASCII layout-stability diagram, `SkeletonState`/`StillLoadingCancel`, "Cancel returns to the prior stable view, not an error", accessibility notes. Also §3.8/§3.9 (empty/error, all pages), UX-DR25/UX-DR30 console expectations (L571, L576), traceability (L646 — 6.10 owns UX-DR25; L650 — 6.10 supports UX-DR29).
-- [Source: _bmad-output/planning-artifacts/ux-design-specification.md#UX-DR25] (L133) — layout stability + label what is loading; UX-DR30 (L138) keyboard/focus; UX-DR14 (L122, L369) status not colour-only; loading narrative (L696).
-- [Source: _bmad-output/planning-artifacts/prd.md#NFR-Performance] (L714–718) — end-user budgets (status/audit 500 ms p95, etc.); release-validation path (L778–780); cancellation-supported lifecycle note (L701, distinct from the UI cancel affordance).
+- [Source: _bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#UX-DR25] (L133) — layout stability + label what is loading; UX-DR30 (L138) keyboard/focus; UX-DR14 (L122, L369) status not colour-only; loading narrative (L696).
+- [Source: _bmad-output/initiative-folders/prd-folders/prd-folders.md#NFR-Performance] (L714–718) — end-user budgets (status/audit 500 ms p95, etc.); release-validation path (L778–780); cancellation-supported lifecycle note (L701, distinct from the UI cancel affordance).
 - **As-built code to mirror / reuse (read before coding):**
   - `src/Hexalith.Folders.UI/Components/DegradedModeBanner.razor` — dumb-component template for `SkeletonState`/`StillLoadingCancel`.
   - `src/Hexalith.Folders.UI/Components/SafeCopyId.razor` + `CorrelationCopyButton.razor` — the read-only `<button type="button">` (no-mutation) template for the Cancel control.
@@ -184,7 +228,7 @@ The AC reads "primary diagnostic flows meet p95 and p99 budgets **or** produce m
   - `tests/Hexalith.Folders.UI.Tests/DiagnosticTestContext.cs`, `BadgeRenderingFixture.cs`, `ConsoleTestAssertions.cs` — test fixtures + `ShouldHaveNoMutationAffordances()`.
   - `tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs:644` (and `tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderBranchRefPolicyConfigurationServiceTests.cs:298`) — the `FixedTimeProvider : TimeProvider` pattern to base the controllable test double on.
 - [Source: src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs] — generated SDK `IClient`; **CancellationToken overloads** at L76/L859/L1105 etc. **(read-only reference, do not edit).**
-- [Source: _bmad-output/implementation-artifacts/6-9-implement-incident-mode-last-resort-read-path.md] — **the near-exact template** (house style, AC/task shape, File-List-fidelity lesson, **455/455** baseline, environment + forbidden-touch constants, the F-7 deferral that this story resolves).
+- [Source: _bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-9-implement-incident-mode-last-resort-read-path-plan.md] — **the near-exact template** (house style, AC/task shape, File-List-fidelity lesson, **455/455** baseline, environment + forbidden-touch constants, the F-7 deferral that this story resolves).
 - [Source: _bmad-output/project-context.md] — repo-wide rules: read-only console boundary, metadata-only, Windows-SDK build, central package management, submodule policy, `.ConfigureAwait(false)`. See also [[scaffold-contract-tests-baseline-reds]], [[dotnet-windows-sdk-wsl]].
 
 ## Dev Agent Record
@@ -248,7 +292,7 @@ claude-opus-4-8 (1M context) - BMAD dev-story workflow
 - `tests/Hexalith.Folders.UI.Tests/ProviderSupportPageTests.cs`
 - `tests/Hexalith.Folders.UI.Tests/IncidentStreamPageTests.cs`
 
-**Also updated (tracking):** `_bmad-output/implementation-artifacts/sprint-status.yaml` (6-10 → review).
+**Also updated (tracking):** `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (6-10 → review).
 
 ## Senior Developer Review (AI)
 

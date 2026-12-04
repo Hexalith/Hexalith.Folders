@@ -1,32 +1,53 @@
 ---
-title: 'Story 12.2: Durable projections and task-completion pipeline'
-type: 'feature'
-created: '2026-10-18'
-status: 'in-progress'
-baseline_commit: 'c22b13137202f7bf8c60b80c095a69748435bd6e'
-route: 'dispatch'
-review_loop_iteration: 7
-approved_review_loop_iteration: 7
-enrollment_baseline_commit: '91c0b89801a114962433f6dc6efd54d308d9a548'
-context:
-  - '_bmad-output/implementation-artifacts/epic-12-context.md'
-  - 'docs/exit-criteria/c3-retention.md'
-  - '_bmad-output/implementation-artifacts/proposal-12-2-acceptance-prerequisites.md'
-  - 'docs/contract/authorization-matrix.md'
-  - '_bmad-output/implementation-artifacts/proposal-12-2-current-sdk-security-enrollment.md'
-  - '_bmad-output/implementation-artifacts/proposal-12-2-current-sdk-source-head-transport.md'
-  - '_bmad-output/implementation-artifacts/proposal-12-2-mutation-evidence-deadline.md'
-  - '_bmad-output/implementation-artifacts/proposal-12-2-live-tenant-freshness-prerequisite.md'
-  - '_bmad-output/implementation-artifacts/proposal-12-2-foreign-task-scope-proof.md'
-  - '_bmad-output/implementation-artifacts/review-12-2-round5-keep.md'
-  - '_bmad-output/implementation-artifacts/proposal-12-2-bound-source-workload-authority.md'
-  - '_bmad-output/implementation-artifacts/proposal-12-2-sdk-shutdown-stage-tracing.md'
-  - '_bmad-output/implementation-artifacts/evidence/story-12-2-sdk-shutdown-scope-approval-20261114.json'
-  - '_bmad-output/implementation-artifacts/review-12-2-round6-disposition.md'
-  - '_bmad-output/implementation-artifacts/evidence/story-12-2-review6-continuation-approval-20261114.json'
-  - '_bmad-output/implementation-artifacts/review-12-2-round7-disposition.md'
-  - '_bmad-output/implementation-artifacts/evidence/story-12-2-review7-continuation-approval-20261114.json'
+ticket: 2
+status: "in-progress"
+type: "feature"
+baseline_revision: "c22b13137202f7bf8c60b80c095a69748435bd6e"
 ---
+
+# Story 12.2 · Durable projections and task-completion pipeline
+
+## Intent
+
+Lifecycle/task projections and terminal task completion persisted durably.
+
+## Canonical acceptance criteria
+
+**Given** Story 12.1 supplies durable ordered source events
+**When** lifecycle, lock, workspace, cleanup, task, and commit-status projections consume new events or replay from an empty checkpoint
+**Then** their deterministic state, checkpoints, freshness, terminal task result, retry eligibility, and failure/recovery evidence persist across restart and duplicate delivery
+**And** tenant isolation, authorization denial, event duplication/order conflict, corrupt/unavailable state, timeout, empty stream/checkpoint, and retention boundaries produce safe canonical behavior with metadata-only evidence
+**And** transition-evidence, seven diagnostics, and search-bridge projections remain owned by Epics 4, 6, and 10; in-memory, seed, unavailable, NoOp, safe-empty, or fake-only proof cannot complete this story.
+
+**Given** `EXT-ES-EVENT-EVOLUTION` is accepted and retained history includes every governed payload generation
+**When** an empty-checkpoint rebuild runs
+**Then** it traverses every retained upcaster chain and every entry in the closed missing-version registry to produce current-semantic read models
+**And** historical event bytes are never rewritten or silently reclassified.
+
+## Lifecycle provenance
+
+- Tracker status: `in-progress`
+- Manifest lifecycle snapshot: `backlog`
+- Manifest execution authorization: `held`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR11) — see the canonical criteria and original evidence below.
+- R2 (FR18) — see the canonical criteria and original evidence below.
+- R3 (FR24) — see the canonical criteria and original evidence below.
+- R4 (FR29) — see the canonical criteria and original evidence below.
+- R5 (FR32) — see the canonical criteria and original evidence below.
+- R6 (FR37) — see the canonical criteria and original evidence below.
+- R8 (FR41) — see the canonical criteria and original evidence below.
+- R9 (FR42) — see the canonical criteria and original evidence below.
+- R10 (FR44) — see the canonical criteria and original evidence below.
+- R12 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `spec-12-2-durable-projections-and-task-completion-pipeline.md`
+- Historical build record status: `in-progress`
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -40,17 +61,17 @@ context:
 
 **Always:** Authorize before protected observation. Preserve existing routes, lifecycle vocabulary and event CLR identities. Derive task closure from source events: clean explicit release closes as `ready`, confirmed commit as `committed`; preserve failed/inaccessible evidence and approved recovery semantics. Deny subsequent non-replay writes for a closed binding using source-folded authority, never a projection. Keep unknown/reconciliation outcomes nonretryable and never infer provider success from acceptance.
 
-**Approved prerequisite exceptions (2026-10-18):** The owner authorized the bounded provider binding/readiness, additive v1 task folder hint, and minimal SDK projection-mapping qualification/consumption described in [the prerequisite proposal](proposal-12-2-acceptance-prerequisites.md). These exceptions permit the required minimal SDK dependency scope; public v2 remains disabled.
+**Approved prerequisite exceptions (2026-10-18):** The owner authorized the bounded provider binding/readiness, additive v1 task folder hint, and minimal SDK projection-mapping qualification/consumption described in [the prerequisite proposal](../../../../implementation-artifacts/proposal-12-2-acceptance-prerequisites.md). These exceptions permit the required minimal SDK dependency scope; public v2 remains disabled.
 
-**Approved SDK recovery prerequisites (2026-10-20):** The user approved [source-deadline expiry and pending scratch-fence recovery](proposal-12-2-sdk-expiry-and-scratch-recovery.md) for separate EventStore-owned implementation, qualification, and local source consumption here. These two capabilities extend the minimal SDK exception only as described in that proposal. No package or submodule pin update, publication, deployment, commit, push or public v2 exposure is authorized. The separate bounded owner-identity prerequisite retains its existing disposition.
+**Approved SDK recovery prerequisites (2026-10-20):** The user approved [source-deadline expiry and pending scratch-fence recovery](../../../../implementation-artifacts/proposal-12-2-sdk-expiry-and-scratch-recovery.md) for separate EventStore-owned implementation, qualification, and local source consumption here. These two capabilities extend the minimal SDK exception only as described in that proposal. No package or submodule pin update, publication, deployment, commit, push or public v2 exposure is authorized. The separate bounded owner-identity prerequisite retains its existing disposition.
 
-**Approved current SDK enrollment (2026-11-01):** The user approved [the bounded Folders host-security migration](proposal-12-2-current-sdk-security-enrollment.md). Explicit human/channel/canonical endpoint classification, supported SDK security/catalog registration, authenticated root and historical health aliases, anonymous exact `/health`, `/alive`, `/ready` probes, and corresponding monitoring/runbook/test changes are authorized exceptions to preserving prior route authentication/probe behavior. Preserve domain handlers, layered authorization, canonical v1 outcomes, workload/channel/catalog/replay guards and disabled public v2. The prior minimal SDK capability authorization permits any necessary bounded public-composition repair in its owning repository; it does not permit bypassing the newer SDK boundary. No deployment, publication, package/gitlink update, commit, push or performance redesign is authorized.
+**Approved current SDK enrollment (2026-11-01):** The user approved [the bounded Folders host-security migration](../../../../implementation-artifacts/proposal-12-2-current-sdk-security-enrollment.md). Explicit human/channel/canonical endpoint classification, supported SDK security/catalog registration, authenticated root and historical health aliases, anonymous exact `/health`, `/alive`, `/ready` probes, and corresponding monitoring/runbook/test changes are authorized exceptions to preserving prior route authentication/probe behavior. Preserve domain handlers, layered authorization, canonical v1 outcomes, workload/channel/catalog/replay guards and disabled public v2. The prior minimal SDK capability authorization permits any necessary bounded public-composition repair in its owning repository; it does not permit bypassing the newer SDK boundary. No deployment, publication, package/gitlink update, commit, push or performance redesign is authorized.
 
 **Approved native authority read-path performance (2026-11-02):** The user authorized performance work on the Tenants/EventStore native administrator source read path to complete Story 12.2's strict real-provider acceptance. Preserve every required source read, proof and final observation check, the existing five-second domain-service deadline, authorization and fail-closed behavior. This approval supersedes the prior performance-redesign exclusion only for that path; it does not authorize publication, dependency or gitlink updates, commit, push, public v2 exposure or weaker acceptance assertions.
 
 **Approved bootstrap-path performance (2026-11-02):** After a strict run stopped at bootstrap, the user explicitly answered “Yes, optimize bootstrap too” to a request to optimize that command path. This permits bounded bootstrap-path performance work while preserving Dapr's existing five-second attempt limit, durable/catalog/security guards and every unchanged strict assertion. It does not authorize treating a failed HTTP response as accepted, changing admission semantics, or weakening source/projection proof.
 
-**Approved bounded SDK shutdown investigation and correction (2026-11-14):** Jerome answered “approve” to [the concrete shutdown proposal](proposal-12-2-sdk-shutdown-stage-tracing.md), including its exact SDK and fixture patches. Apply and qualify the default-off SDK stage tracing, diagnose the actual stop wait, and implement the smallest internal coordination correction only after causal evidence and a failing/passing regression identify it. This supersedes the earlier generic SDK shutdown exclusion only for that bounded work. Preserve existing host-command budgets, resource restart order, retries, authorization, source proofs, exact lease/remote-call ownership and durable outcomes. General performance redesign and policy changes, publication, deployment, package/gitlink/pin changes, commits, pushes, public v2 exposure and weakened acceptance remain excluded. Prior pending-decision notes are historical; no repeated approval is needed for work inside this approved scope.
+**Approved bounded SDK shutdown investigation and correction (2026-11-14):** Jerome answered “approve” to [the concrete shutdown proposal](../../../../implementation-artifacts/proposal-12-2-sdk-shutdown-stage-tracing.md), including its exact SDK and fixture patches. Apply and qualify the default-off SDK stage tracing, diagnose the actual stop wait, and implement the smallest internal coordination correction only after causal evidence and a failing/passing regression identify it. This supersedes the earlier generic SDK shutdown exclusion only for that bounded work. Preserve existing host-command budgets, resource restart order, retries, authorization, source proofs, exact lease/remote-call ownership and durable outcomes. General performance redesign and policy changes, publication, deployment, package/gitlink/pin changes, commits, pushes, public v2 exposure and weakened acceptance remain excluded. Prior pending-decision notes are historical; no repeated approval is needed for work inside this approved scope.
 
 **Never:** Write Dapr/domain storage directly, invent provider/cleanup success, or replace retained event bytes. Exclude bodies and credentials. Keep transition evidence, diagnostics and search projections with Epics 4/6/10; content, provider commit execution, idempotency admission, confidentiality and destructive cleanup remain with 12.3–12.7/4.22. No deployment or public v2 exposure. Dependency changes are limited to the approved minimal SDK capability.
 
@@ -169,7 +190,7 @@ context:
 
 **Approved enrollment continuation:**
 
-The first five rows are complete on the current source graph, with broad contract failures recorded separately. The [current intake packet](evidence/story-12-2-latest-eventstore-20261101T122955Z/README.md) supersedes the earlier source-build and signed-command blockers. Full live qualification remains open; earlier packets retain their exact-source dispositions without claiming whole-story completion.
+The first five rows are complete on the current source graph, with broad contract failures recorded separately. The [current intake packet](../../../../implementation-artifacts/evidence/story-12-2-latest-eventstore-20261101T122955Z/README.md) supersedes the earlier source-build and signed-command blockers. Full live qualification remains open; earlier packets retain their exact-source dispositions without claiming whole-story completion.
 
 - [x] Approved current SDK enrollment: `FoldersServerHostComposition.cs`, `FoldersServerServiceCollectionExtensions.cs` and the owning EventStore public composition seams: adopt supported security/catalog registration while retaining the bespoke keyed processor and process/query/legacy projection handlers. Apply the public canonical-route convention to custom callbacks; never register internal SDK types, forge guard metadata or bypass catalog checks. If a bounded public SDK registration repair is necessary, implement/verify it in the root-declared EventStore repository under the existing approved minimal capability scope, without nested submodule or pin changes.
 - [x] Approved current SDK enrollment: explicitly classify all observed human v1/content/provider/console/audit endpoints and `/` with the SDK named bearer-only human policy, Dapr discovery/subscriptions with the actual-token channel policy, and canonical callbacks with their catalog policies. Preserve layered domain authorization, safe v1 errors and zero protected observation/effects on denial; mixed and wrong-kind credentials fail closed.
@@ -362,16 +383,16 @@ The first five rows are complete on the current source graph, with broad contrac
 - Current live acceptance stages a sealed private SDK streamed generation before promotion, changes four real host PIDs, resumes that same session and verifies ordinary authenticated replay. It claims no live mid-install kill. Two additional distinct Workers receive overlapping original retained positions in a fresh shared fixture-owned derived-state prefix; automatic pubsub is denied for those proof resources. Retained events and SDK receipts are preserved. Component tests additionally cover batch installation/commit/compaction/receipt faults.
 - Retention qualification separates a controlled clock's one-tick-before/inclusive 400-day boundary from actual selected Redis TTL observations after ordinary writes and rebuild. Live timestamp mutation checks integrity only. C3 legal-hold/destructive-cleanup ownership is unchanged. The fixture-only Forgejo transport logging filter does not qualify general production confidentiality/redaction (Story 12.7).
 - Historical PD10 v1 generator input, the dated conformance manifest and disabled v2 candidate preserve their exact bytes/hashes. Current v1 additive contract checks pass; the separate current-source inventory explicitly records pending v2 requalification and supplies no approval/exposure authority.
-- Historical stage-four component checks passed 3,877 tests, with two pre-existing optional Domain skips; source/SDK/runtime/test builds passed with zero warnings/errors. Seventeen exact SDK copies are qualified in two matching groups (eight DomainService, nine Client) by 92 mapper and 107 shared-projection cases. Uninstrumented real-provider acceptance passed 1/1 with zero failures/skips in 310.346 seconds. All 30 tasks and five frozen matrix rows have executed passing coverage. Stage four in [the evidence record](evidence/story-12-2-durability.json) records the current source, external commits, assemblies, commands and cleanup; its three historical stages remain unchanged. Review three found the corrections below; current acceptance is open until re-derivation, requalification and review finish.
+- Historical stage-four component checks passed 3,877 tests, with two pre-existing optional Domain skips; source/SDK/runtime/test builds passed with zero warnings/errors. Seventeen exact SDK copies are qualified in two matching groups (eight DomainService, nine Client) by 92 mapper and 107 shared-projection cases. Uninstrumented real-provider acceptance passed 1/1 with zero failures/skips in 310.346 seconds. All 30 tasks and five frozen matrix rows have executed passing coverage. Stage four in [the evidence record](../../../../implementation-artifacts/evidence/story-12-2-durability.json) records the current source, external commits, assemblies, commands and cleanup; its three historical stages remain unchanged. Review three found the corrections below; current acceptance is open until re-derivation, requalification and review finish.
 - Current task authority maps stale/unavailable folder evidence to canonical v1 503 without changing the original retryability decision or observing a task row. Fixture readiness observations wait for existing source/ACL/operational heads; they do not qualify a platform admission fix. Two concurrent Workers compare all permission semantics exactly while bounding processing-time ProjectedAt separately; operational original timestamps and source hashes remain exact. Failed acceptance attempts are retained as diagnostics only.
 
 - Review-three completion validation now binds every original position/message receipt to its source-folded workspace/task view identifiers and a canonical integrity digest. Missing legacy binding evidence, altered binding evidence, or missing/corrupt preserved and historical required views fail closed. Complete-current source repairs those derived rows, including a checkpoint inherited from another owner generation, while preserving original source/message identities.
 - Review-three provider validation binds each configuration to its original configured-event sequence/digest and canonical full value. Authoritative rebuild conditionally repairs corrupt derived configuration and rechecks the actual source head after saving. Forgejo preparation resolves and observes the exact authorized repository and its required permission before claiming preparation capability. The real disposable-provider test revokes and restores collaboration for the same nonadmin observer credential and private repository; the denied attempt retains ProviderPermissionInsufficient and no preparation events, using the existing safe public v1 tenant_access_denied category.
 - Review-three direct-source validation rejects missing workspace identifiers and malformed acquisition intervals before delivery completion. Confirmed reconciliation clears superseded commit failure metadata; the regression pins the nested provider outcome success category and was shown to fail when that correction alone was temporarily removed. Durable reader/public lifecycle and normal authenticated Worker route tests now assert the demonstrated outcome vocabulary and operational persistence acknowledgement gate.
-- Historical stage-five source qualification passed 3,908 component tests with two pre-existing optional Domain skips; the real provider acceptance passed 1/1, zero failures/skips, in 311.385 seconds. Current fixture helpers and changed-file whitespace/analyzer checks pass. Exact commands, final assembly/source hashes, logs, XML, independent diagnostic attempts and confirmed topology cleanup are retained in stage five of [the evidence record](evidence/story-12-2-durability.json); all four prior stages remain canonically unchanged. The private test runner is retained for review, with no active topology.
-- At stage five, Tasks 1–35 were implemented and qualified within their then-approved scope; the round-four corrections below require current-source qualification. Task 36 and full Story 12.2 acceptance remain open: ordinary growth to 10,001 succeeds, but the actual production shared dispatcher cannot complete that history because the public SDK owner-capture API rejects its exactly sized identity vector. The focused public call pins ArgumentException/capturedEventDigests independently of the generic dispatcher failure. [The proposed generic bounded owner-identity prerequisite](proposal-12-2-sdk-bounded-owner-identity.md) records the missing SDK capability without new approval, API/protocol/schema changes, relaxed limits or a domain history cap. Independent review and separately authorized SDK release/package consumption also remain open.
+- Historical stage-five source qualification passed 3,908 component tests with two pre-existing optional Domain skips; the real provider acceptance passed 1/1, zero failures/skips, in 311.385 seconds. Current fixture helpers and changed-file whitespace/analyzer checks pass. Exact commands, final assembly/source hashes, logs, XML, independent diagnostic attempts and confirmed topology cleanup are retained in stage five of [the evidence record](../../../../implementation-artifacts/evidence/story-12-2-durability.json); all four prior stages remain canonically unchanged. The private test runner is retained for review, with no active topology.
+- At stage five, Tasks 1–35 were implemented and qualified within their then-approved scope; the round-four corrections below require current-source qualification. Task 36 and full Story 12.2 acceptance remain open: ordinary growth to 10,001 succeeds, but the actual production shared dispatcher cannot complete that history because the public SDK owner-capture API rejects its exactly sized identity vector. The focused public call pins ArgumentException/capturedEventDigests independently of the generic dispatcher failure. [The proposed generic bounded owner-identity prerequisite](../../../../implementation-artifacts/proposal-12-2-sdk-bounded-owner-identity.md) records the missing SDK capability without new approval, API/protocol/schema changes, relaxed limits or a domain history cap. Independent review and separately authorized SDK release/package consumption also remain open.
 
-- Parent verification independently checked all 130 source hashes, seven test assemblies, all 17 SDK copies and runtime copies, current XML/log hashes and summaries, six TTL observations, distinct concurrent Worker PIDs, eight recorded process replacements, privacy sentinels and post-run cleanup. [The independent qualification record](evidence/story-12-2-parent-qualification.json) confirms 3,908 component passes and the 311.385-second live pass while retaining full_acceptance=false for the proposed SDK prerequisite. No additional SDK scope approval is recorded.
+- Parent verification independently checked all 130 source hashes, seven test assemblies, all 17 SDK copies and runtime copies, current XML/log hashes and summaries, six TTL observations, distinct concurrent Worker PIDs, eight recorded process replacements, privacy sentinels and post-run cleanup. [The independent qualification record](../../../../implementation-artifacts/evidence/story-12-2-parent-qualification.json) confirms 3,908 component passes and the 311.385-second live pass while retaining full_acceptance=false for the proposed SDK prerequisite. No additional SDK scope approval is recorded.
 
 - Round-four implementation uses Workers for live operational persistence and only the SDK named transport for operational rebuild/repair. Partition folding binds to SDK-sealed original positions and validates the contiguous owner prefix without a live-head query. Legacy `/project` keeps the old response and provider projection repair. Independent profile objects, strict profile test-host wiring, typed profile-drift remediation, provider rejection/race handling, stage-specific logs, five-minute local clock tolerance and a shared reader serializer are implemented.
 - Round-four retention planning writes source-deadline TTLs for views, integrity evidence and original position/message receipts, keeps the bounded checkpoint, skips expired rows and acknowledges expired duplicates without writes. A receipt remains until the latest original source time used by that position's dependent views, including a host-ahead closure; this preserves original timestamps. Paired physical row/evidence expiry is safe absence through SDK generation reads; surviving evidence without its row stays unavailable.
@@ -405,7 +426,7 @@ The first five rows are complete on the current source graph, with broad contrac
   These are bad nonfrozen implementation instructions, not new intent. Added seven actionable
   correction/qualification tasks for projection-specific bounded state, closure/expiry preservation,
   native source-shape checks, freshness ordering and surviving cancellation/observer/test patches.
-  KEEP is [recorded separately](review-12-2-round5-keep.md), with source copies/hash inventory under
+  KEEP is [recorded separately](../../../../implementation-artifacts/review-12-2-round5-keep.md), with source copies/hash inventory under
   `/tmp/story12-2-foreign-scope-20261104-s76ae741/round5-keep`. Affected production paths are already
   unchanged from preserved current HEAD, so there is no uncommitted production implementation to
   revert; re-derive the affected portions in place without reverting committed/user work or restoring
@@ -415,7 +436,7 @@ The first five rows are complete on the current source graph, with broad contrac
   moot on this loopback; the two unverified performance claims are not silently promoted to defects.
   No publication, pin, deployment, commit, push or additional capability approval is recorded.
 
-- 2026-10-18: Jerome explicitly approved [the bounded acceptance prerequisites](proposal-12-2-acceptance-prerequisites.md): production provider binding/readiness, an additive folder hint for the existing v1 task-status route, and qualification/consumption of the minimal selective SDK projection mapping capability. These three exceptions extend the original boundary; public v2, provider commit execution, content storage, idempotency admission, confidentiality and destructive cleanup remain excluded. No deployment, dependency publication, commit or push was authorized.
+- 2026-10-18: Jerome explicitly approved [the bounded acceptance prerequisites](../../../../implementation-artifacts/proposal-12-2-acceptance-prerequisites.md): production provider binding/readiness, an additive folder hint for the existing v1 task-status route, and qualification/consumption of the minimal selective SDK projection mapping capability. These three exceptions extend the original boundary; public v2, provider commit execution, content storage, idempotency admission, confidentiality and destructive cleanup remain excluded. No deployment, dependency publication, commit or push was authorized.
 
 
 - 2026-10-18 review loop 1: non-frozen implementation instructions now explicitly require complete checkpoint/view integrity, successful repair of damaged terminal rows, consistent earliest task closure selection, message-position uniqueness, and current-head complete-prefix rebuild. Existing intent/matrix already require truthful corrupt/stale/conflicting behavior; no intent or public surface change was needed. KEEP: preserve the qualified deterministic six-concern fold, original event bytes/name/version inventory, source-owned per-binding closure guards and equivalent-replay precedence, original observation times, opaque keys, SDK batch/CAS retained-manifest recovery with fresh invocation IDs, lifecycle-first/checkpoint-last anchors and all existing receipts, real private-profile/provider preparation path, layered v1 task authority, disabled v2/frozen PD10 provenance, and the existing real-provider/replica/restart/fault harness. Reference snapshot for positive preservation: `/tmp/story12-2-review-keep-psf24zv_/README.md`; implementation may reuse successful code from its `approved-working-tree` after checking it against these corrections. Never restore the snapshot's planning/evidence files over the current spec/triage. Prior acceptance remains evidence for its exact source hashes only.
@@ -427,7 +448,7 @@ The first five rows are complete on the current source graph, with broad contrac
 
 - 2026-10-19 review loop 3: all14 findings were individually verified/triaged above. Amend non-frozen instructions for preserved/historical completion validation, inherited checkpoint repair, source-bound latest provider configuration and conditional repair/head races, actual bound-target readiness, demonstrated malformed source/reconciliation metadata and default-lane assertions. The production SDK hard10,000-position identity cap is an unresolved prerequisite, not a domain product limit or a reason to disable identity evidence. KEEP all positive invariants in `/tmp/story12-2-round3-keep-hvjso36v/README.md` and all four historical exact-source evidence stages. Safe source snapshot: `/tmp/story12-2-round3-keep-hvjso36v/approved-working-tree`. Preserve external root commits `5e05e9d15f392cd4634a4718568cbc55daf8e8db` and `efb98b1e5215ad73b4591f2a2a8ff00f8b8c794a` and the original baseline; never restore snapshot planning/evidence over current artifacts. Requalification is required after changes; no new owner approval, SDK protocol/schema/public surface or release operation is recorded.
 
-- 2026-10-19 SDK prerequisite approval and review routing: Jerome approved [the bounded owner-identity prerequisite](proposal-12-2-sdk-bounded-owner-identity.md) as separate EventStore-owned work, built in an EventStore repository story and session, not from Folders. Task 36 stays open. It is blocked on that work landing, being qualified for consumption and being requalified here; no Folders-side workaround or history cap is authorized. Jerome chose to run review round 4 on the committed round-three corrections (`0fa612f1f435bb580e28230ade0d86f6df5973a8` on main) without a new implementation pass, since Tasks 1–35 have no outstanding work. The SDK changes reviewed are the unpushed local EventStore commit `d4d05f871991ec2af305267f59dcefeae3f127ed` against gitlink `84bb115a0ced2497ca4315644a677b273cb44edf`. KEEP all prior change-log constraints and evidence stages.
+- 2026-10-19 SDK prerequisite approval and review routing: Jerome approved [the bounded owner-identity prerequisite](../../../../implementation-artifacts/proposal-12-2-sdk-bounded-owner-identity.md) as separate EventStore-owned work, built in an EventStore repository story and session, not from Folders. Task 36 stays open. It is blocked on that work landing, being qualified for consumption and being requalified here; no Folders-side workaround or history cap is authorized. Jerome chose to run review round 4 on the committed round-three corrections (`0fa612f1f435bb580e28230ade0d86f6df5973a8` on main) without a new implementation pass, since Tasks 1–35 have no outstanding work. The SDK changes reviewed are the unpushed local EventStore commit `d4d05f871991ec2af305267f59dcefeae3f127ed` against gitlink `84bb115a0ced2497ca4315644a677b273cb44edf`. KEEP all prior change-log constraints and evidence stages.
 
 - 2026-10-20 review loop 4 (`review_loop_iteration: 4`):
   - **Triggers.** Two intent gaps: v1 profile references (verification-other) and the expired-view outcome (blind-3/4, edge-8/9). Both were resolved by Jerome and recorded as frozen decisions: strict profiles, and safe not-found after source-time 400-day expiry. Bad-spec findings: per-command tenant rebuild in `/project` (edge-3), a rebuild session that was never aborted (blind-12, edge-2), comparison against the live head during rebuild (edge-16), indexing gated on operational success (edge-13) and unmeasured cost (blind-22, edge-12).
@@ -443,8 +464,8 @@ The first five rows are complete on the current source graph, with broad contrac
 - 2026-11-14 review-six continuation: the user answered yes to one additional correction/review cycle beyond the five-loop guard. Iteration 6 is authorized once; preserve its counter and the original baseline. Re-derive affected functions in place under the logged KEEP constraints, without a physical rollback of approved work. The four runtime correction areas and successful-dispatch shutdown test patch are specified above; captured intent/frozen matrix stay unchanged. A further bad-spec/intent-gap loop is not implicitly authorized.
 
 - 2026-11-14 review-seven continuation: Jerome answered "approve" to the concrete request for one
-  additional correction/review cycle under [the round-seven plan](review-12-2-round7-disposition.md).
-  [The approval receipt](evidence/story-12-2-review7-continuation-approval-20261114.json) authorizes
+  additional correction/review cycle under [the round-seven plan](../../../../implementation-artifacts/review-12-2-round7-disposition.md).
+  [The approval receipt](../../../../implementation-artifacts/evidence/story-12-2-review7-continuation-approval-20261114.json) authorizes
   iteration 7 once; preserve review_loop_iteration=7 and the original c22b baseline. Seven current
   tasks above address five separate demonstrated authority/adoption defects, the three surviving
   patches and exact-source qualification. Re-derive only affected functions in place, with no
@@ -613,8 +634,8 @@ All three required layers returned. The complete preserved-baseline diff has 104
 1.79 GB; reviewers indexed it and traced selected behavior, without claiming exhaustive historical
 coverage. Parent isolated probes independently reproduce both corruption defects and the three
 source/refusal paths. Useful source, commands, outputs and binary hashes survive outside the removed
-run-with-temp scratch. [Full disposition](review-12-2-round6-disposition.md) and
-[machine-readable triage](evidence/story-12-2-review6-triage-20261114.json) retain every finding.
+run-with-temp scratch. [Full disposition](../../../../implementation-artifacts/review-12-2-round6-disposition.md) and
+[machine-readable triage](../../../../implementation-artifacts/evidence/story-12-2-review6-triage-20261114.json) retain every finding.
 
 | Round / finding | Verdict | Route | Verified evidence |
 | --- | --- | --- | --- |
@@ -795,7 +816,7 @@ Round four: operational status has one live writer (Workers) and one rebuild pat
 
 ### Review seven — 2026-11-14
 
-All three required lenses returned. Parent verified every non-gap claim against source/callers and retained isolated probes; the verification-gap claim is accepted as pre-verified. Coverage is selective across the original-baseline 1.79 GB diff. [Disposition and concrete correction plan](review-12-2-round7-disposition.md) and [machine-readable triage](evidence/story-12-2-review7-triage-20261114.json) preserve every finding.
+All three required lenses returned. Parent verified every non-gap claim against source/callers and retained isolated probes; the verification-gap claim is accepted as pre-verified. Coverage is selective across the original-baseline 1.79 GB diff. [Disposition and concrete correction plan](../../../../implementation-artifacts/review-12-2-round7-disposition.md) and [machine-readable triage](../../../../implementation-artifacts/evidence/story-12-2-review7-triage-20261114.json) preserve every finding.
 
 | Round / finding | Verdict | Route | Verified evidence |
 | --- | --- | --- | --- |
@@ -829,7 +850,7 @@ round trip preserves the absolute deadline; the bounded checkpoint stays non-exp
 regressions now require physical absence of expired rows, and named scratch retry/Abort permits a fresh
 rebuild. Historical failed diagnostics and all six earlier evidence stages remain unchanged.
 
-[Stage7 source qualification](evidence/story-12-2-approved-sdk-source-qualification-20261020/qualification.json)
+[Stage7 source qualification](../../../../implementation-artifacts/evidence/story-12-2-approved-sdk-source-qualification-20261020/qualification.json)
 binds 1,406 consumer source/config files, 62 assembly/PDB files, 4,195 component passes (two existing
 optional Domain skips) and a full opted-in Aspire/Dapr/provider pass: 1/1, zero skips, 295.344 seconds.
 The SDK packet independently records 1,736 Client passes (two existing optional skips), 1,005
@@ -861,7 +882,7 @@ Review-two SDK corrections now settle original Prepared/no-envelope scratch, res
 cleanup, preserve expired-prefix compensation and validate legacy epochs/retries. The immutable
 source deadline and Folders named partition conversion remain unchanged.
 
-[Stage8 qualification](evidence/story-12-2-approved-sdk-source-qualification-review2/qualification.json)
+[Stage8 qualification](../../../../implementation-artifacts/evidence/story-12-2-approved-sdk-source-qualification-review2/qualification.json)
 binds 1,661 consumer source/config files and 62 assembly/PDB files. A serialized
 Debug/source build completed with zero warnings/errors; 4,195 components passed with two existing
 optional Domain skips. The full opted-in Aspire/Dapr/provider durability test passed 1/1 with zero skips
@@ -902,7 +923,7 @@ registration, bulk final-value reads and bounded promoted maintenance are covere
 its internal terminal-marker identity decision; payload-free fencing metadata remains distinct from
 private payload cleanup. Folders continues to use the supported immutable source-deadline API.
 
-[Stage9 qualification](evidence/story-12-2-approved-sdk-source-qualification-review3/qualification.json)
+[Stage9 qualification](../../../../implementation-artifacts/evidence/story-12-2-approved-sdk-source-qualification-review3/qualification.json)
 binds 1,661 consumer source/config files and
 62 assembly/PDB files. Serialized Debug/source build completed with
 zero warnings/errors. 4,195 consumer components passed with two
@@ -956,7 +977,7 @@ latencies and whole-story review remain open; no release/Git/pin/dependency work
 
 ## Historical Stage10 approved SDK source and clock qualification — 2026-10-20
 
-[Stage10 qualification](evidence/story-12-2-approved-sdk-source-qualification-review4/qualification.json) binds 1,663
+[Stage10 qualification](../../../../implementation-artifacts/evidence/story-12-2-approved-sdk-source-qualification-review4/qualification.json) binds 1,663
 consumer source/config inputs and 62 assembly/PDB files. Serialized
 Debug/source restore/build passes with zero warnings/errors. All twelve owned C# files pass whitespace
 and analyzer checks. 4,201 consumer cases pass, with two unchanged
@@ -1002,7 +1023,7 @@ review remain open. No Git/release/pin/dependency/content/performance redesign i
 
 ## Stage11 approved SDK review-five source consumption — 2026-10-20
 
-[Stage11 qualification](evidence/story-12-2-approved-sdk-source-qualification-review5/qualification.json)
+[Stage11 qualification](../../../../implementation-artifacts/evidence/story-12-2-approved-sdk-source-qualification-review5/qualification.json)
 records restoration of all14 positively preserved consumer files, including the existing root/Server/manual
 clock correction, followed by current merged-source qualification. Serialized Debug/source restore/build
 passes with zero warnings/errors; all12 owned C# files pass whitespace and analyzer checks. Current
@@ -1044,7 +1065,7 @@ replacement, content cleanup or publicv2 change was performed by this task.
 
 ## Continuation verification — 2026-10-21
 
-[The continuation record](evidence/story-12-2-continuation-20261021.json) retains the exact focused
+[The continuation record](../../../../implementation-artifacts/evidence/story-12-2-continuation-20261021.json) retains the exact focused
 capacity command and raw result: one passing diagnostic, zero failures/skips, 11.147 seconds. It
 confirms the existing SDK refusal after ordinary growth to 10,001; it does not close Task36. The
 approved bounded captured-identity capability still requires a separate EventStore story/session,
@@ -1073,7 +1094,7 @@ cases and six passing process scenarios are SDK evidence; its broad regression g
 
 Before any build in this resumption, the parent verified all 3,654 source hashes, 86 binary/PDB hashes
 and 108 packet hashes with zero drift. Exact prebuild results and original inventories are preserved in
-[evidence/story-12-2-bounded-owner-consumption-20261021/sdk-prebuild-audit.json](evidence/story-12-2-bounded-owner-consumption-20261021/sdk-prebuild-audit.json).
+[evidence/story-12-2-bounded-owner-consumption-20261021/sdk-prebuild-audit.json](../../../../implementation-artifacts/evidence/story-12-2-bounded-owner-consumption-20261021/sdk-prebuild-audit.json).
 New consumer evidence belongs in that new directory; preserve every historical packet and user change.
 The starting Folders HEAD is `12ed2391955960efe696078bd0c56e79c88edf9e`; SDK HEAD is
 `ae917d3e4dbab20b8982c5222a13611c3e3faf35` plus its captured uncommitted prerequisite.
@@ -1101,7 +1122,7 @@ identity, source continuity, CAS, generation, batch, live acceptance or whole-st
 
 ## Task 36 implementation checkpoint — 2026-10-21 (qualification incomplete)
 
-The [new consumer packet](evidence/story-12-2-bounded-owner-consumption-20261021/README.md)
+The [new consumer packet](../../../../implementation-artifacts/evidence/story-12-2-bounded-owner-consumption-20261021/README.md)
 retains the bounded-part transport and durable-phase resume implementation, positive production-handler
 component cases at10,001/32,769 positions, and4,249 frozen-graph component passes with the same two
 optional Domain skips. No complete authenticated live case passed. Partial staging/recovery/Abort
@@ -1122,7 +1143,7 @@ SDK broad regressions, package/PD10, SM4 and independent scoped/whole-story revi
 
 ## Task 36 current integrated-source continuation — 2026-10-21
 
-The [continuation packet](evidence/story-12-2-bounded-owner-consumption-20261021/continuation-20261021T2310/README.md)
+The [continuation packet](../../../../implementation-artifacts/evidence/story-12-2-bounded-owner-consumption-20261021/continuation-20261021T2310/README.md)
 records a current Debug/source solution restore/build with zero warnings/errors and 4,249 consumer
 passes, zero failures and the same two optional Domain skips. Both 10,001/32,769 component cases pass.
 All 12,118 frozen source/config hashes and 546 PE/PDB hashes remain unchanged through execution;
@@ -1137,7 +1158,7 @@ after1280.421 seconds at its first historical duplicate after an independent-own
 Large staging, four actual managed-host replacements, same-session Commit/Verify and independent-owner
 promotion passed; growth/repeated rebuild and final conflict assertions were not reached.
 
-The [SDK handoff](evidence/story-12-2-bounded-owner-consumption-20261021/continuation-20261021T2310/sdk-inherited-owner-handoff.md)
+The [SDK handoff](../../../../implementation-artifacts/evidence/story-12-2-bounded-owner-consumption-20261021/continuation-20261021T2310/sdk-inherited-owner-handoff.md)
 retains tiny reproductions in distinct frozen Domain-test and actual live Server DomainService groups.
 The latter matches all five production modules to live runtime hashes; its sixth module is the test harness.
 Identical canonical bytes and an unchanged
@@ -1158,8 +1179,8 @@ independent review gates. No new complete authenticated live pass or32,769 Folde
 
 The user resumed build 12.2 after pushing the qualification work; the starting clean HEAD is
 `0a693eb48b37faed255c9f560ecbba691e3f1bf1`. The completed narrow
-[inherited-owner qualification](spec-12-2-task-36-inherited-owner-requalification.md) and its
-[handoff](evidence/story-12-2-inherited-owner-requalification-20261022T084922Z/handoff.md) supersede
+[inherited-owner qualification](../../../archive-v6/implementation-artifacts/spec-12-2-task-36-inherited-owner-requalification.md) and its
+[handoff](../../../../implementation-artifacts/evidence/story-12-2-inherited-owner-requalification-20261022T084922Z/handoff.md) supersede
 the inherited-owner failure above for their exact source and runtime identities. That packet records
 the complete authenticated 10,001-position recovery/inheritance case passing, both required consumer
 component sizes passing, and fresh SDK controls; do not repeat the expensive passing capacity lane
@@ -1182,7 +1203,7 @@ authorize a performance redesign or SDK release. Keep the original baseline and 
 
 ## Strict consumer continuation result — 2026-10-22
 
-The [continuation handoff](evidence/story-12-2-strict-continuation-20261022T100829Z/README.md)
+The [continuation handoff](../../../../implementation-artifacts/evidence/story-12-2-strict-continuation-20261022T100829Z/README.md)
 retains two unchanged strict commands, their XML, actual runtime identities, sidecar launch arguments
 and cleanup. Both failed in fixture initialization at `DaprClient.CheckHealthAsync` after the existing
 100-second HttpClient timeout: 0 passed/1 failed/0 skipped in 226.062 and 211.058 seconds respectively.
@@ -1203,7 +1224,7 @@ failure if it recurs. Package/PD10, SM4 and independent whole-story review remai
 
 ## Task 36 selected-candidate consumer qualification — 2026-10-22
 
-The [startup correction and qualification packet](evidence/story-12-2-sidecar-startup-20261022T105749Z/README.md)
+The [startup correction and qualification packet](../../../../implementation-artifacts/evidence/story-12-2-sidecar-startup-20261022T105749Z/README.md)
 identifies the earlier signal source: Dapr 1.18.7's hot-reload reconciler discovers the co-located
 `accesscontrol` configuration as CREATED and sends SIGHUP to itself. Native controls using identical
 deny-by-default configuration reproduce this after an unrelated watched-directory event; separating
@@ -1241,7 +1262,7 @@ public v2 change is included.
 
 ## Current consumer verification — 2026-11-01
 
-The [current consumer packet](evidence/story-12-2-current-consumer-20261031/README.md) records
+The [current consumer packet](../../../../implementation-artifacts/evidence/story-12-2-current-consumer-20261031/README.md) records
 zero-warning/error isolated Debug/source builds and 87 passing operational regressions, including
 both required 10,001/32,769-position histories. Initial broad Server/Workers failures are retained.
 Repo-local artifacts resolve fixture-path discovery; matching the local assembly Version to the
@@ -1266,7 +1287,7 @@ frozen intent, existing evidence, dependency pins, sprint status, public v2 and 
 
 ## Current selective enrollment boundary — 2026-11-01
 
-The [fresh reproduction](evidence/story-12-2-selective-enrollment-20261101/README.md) confirms the
+The [fresh reproduction](../../../../implementation-artifacts/evidence/story-12-2-selective-enrollment-20261101/README.md) confirms the
 same startup blocker on unchanged source/runtime: production discovery has 0 passes, 1 failure,
 0 skips in 0.334 xUnit seconds; public HTTP registration removes the missing-service exception but
 reports 58 endpoint-classification findings across 55 paths. Audits retain zero drift across the
@@ -1280,7 +1301,7 @@ prerequisite approval still permits compatible capability repair; it does not au
 newer security guards. Satisfying them changes existing Folders root, probe, framework and implicit
 human-endpoint behavior, beyond a missing-service registration correction.
 
-The [bounded enrollment proposal](proposal-12-2-current-sdk-security-enrollment.md) recommends adopting
+The [bounded enrollment proposal](../../../../implementation-artifacts/proposal-12-2-current-sdk-security-enrollment.md) recommends adopting
 the existing SDK boundary through explicit Folders classification, with the exact route groups,
 authentication/probe changes, owning files and qualification gates recorded for the owner decision.
 Product/SDK source and frozen intent remain unchanged pending that decision. All diagnostic child
@@ -1291,13 +1312,13 @@ independent whole-story review retain their separate open dispositions.
 
 ## Approved current SDK enrollment checkpoint — 2026-11-01
 
-The [enrollment packet](evidence/story-12-2-security-enrollment-20261101/README.md) records supported public SDK security/catalog registration, explicit human/channel/canonical classification, safe v1 denial envelopes, exact anonymous probes and authenticated historical aliases, and aligned monitoring/runbooks. The original one-parameter health mapping API remains available. Folders retains its bespoke processor and domain handlers; only the actual operational projection is declared in the product catalog. SDK guard internals are registered by its owning public composition seam.
+The [enrollment packet](../../../../implementation-artifacts/evidence/story-12-2-security-enrollment-20261101/README.md) records supported public SDK security/catalog registration, explicit human/channel/canonical classification, safe v1 denial envelopes, exact anonymous probes and authenticated historical aliases, and aligned monitoring/runbooks. The original one-parameter health mapping API remains available. Folders retains its bespoke processor and domain handlers; only the actual operational projection is declared in the product catalog. SDK guard internals are registered by its owning public composition seam.
 
 On the selected project-reference dependency binaries, the final Server run has 1,296 passes and one failure out of 1,297, zero infrastructure errors/skips. The unchanged signed workload/human-receipt command-positive test remains failed because its isolated host has no catalog guard dependencies. Workers passes 162/162; operational histories pass 87/87, including 10,001/32,769 positions. Actual production-pipeline JWT/channel controls and real SDK projection/query catalog lifecycle controls pass; synthetic handler-fixture authentication is explicitly separate. SDK focused security passes 17/17 and public composition passes 1/1. Focused health/observability/docs passes 26/26; isolated testing defaults passes 2/2. Full Contracts retains 11 failures: six pending PD10 candidate/inventory/generator gates and five expectations affected by an external immutable CI pin. Frozen candidates/manifests and CI pins were not changed.
 
 Current integrated-source qualification remains blocked: external commits advanced root-declared dependencies during execution, and Server/Integration/AppHost builds now fail CS0246 for Tenants' `RouteOperationContract` against the selected EventStore source. Final consumer fallback builds explicitly use already-selected project-reference dependency outputs with `BuildProjectReferences=false`; they do not qualify that current complete source graph. External commits also recorded some task changes; this task issued no Git mutation or dependency update. Exact heads, source/runtime hashes and commands are retained.
 
-No new strict authenticated real-provider durability command was run, and no topology was launched. The initial exact-target Aspire baseline failed before startup with a mixed Commons CS1704; current AppHost compilation is blocked separately. Transient ENOSPC attempts remain retained alongside later complete RAM-TMPDIR results. Accurate command/admission declaration compatibility and genuine catalog activation/propagation still require the [owning integration handoff](evidence/story-12-2-security-enrollment-20261101/command-catalog-handoff.md); no guard or admission semantics were weakened. Story 12.2 stays in-progress for those gates, SDK broad regressions, Release/package/PD10, SM4 acknowledgement and independent whole-story review. Historical Task 36 remains bound to its selected candidate, with fresh selected-dependency component capacity coverage recorded separately.
+No new strict authenticated real-provider durability command was run, and no topology was launched. The initial exact-target Aspire baseline failed before startup with a mixed Commons CS1704; current AppHost compilation is blocked separately. Transient ENOSPC attempts remain retained alongside later complete RAM-TMPDIR results. Accurate command/admission declaration compatibility and genuine catalog activation/propagation still require the [owning integration handoff](../../../../implementation-artifacts/evidence/story-12-2-security-enrollment-20261101/command-catalog-handoff.md); no guard or admission semantics were weakened. Story 12.2 stays in-progress for those gates, SDK broad regressions, Release/package/PD10, SM4 acknowledgement and independent whole-story review. Historical Task 36 remains bound to its selected candidate, with fresh selected-dependency component capacity coverage recorded separately.
 
 ## Current EventStore intake — 2026-11-01
 
@@ -1316,11 +1337,11 @@ SDK sibling/authoring/composition controls pass 38/38; SDK HTTP security passes 
 - `tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs` and `MixedSurfaceHandoff/MixedSurfaceHandoffTests.cs`: the slim hosts compose authentication before the seam and authorization after routing. Transport-terminal, correlation, state and privacy assertions are unchanged.
 - Topology needed only a corrected task-owned output depth: `.artifacts/story-12-2-latest-eventstore-20261101T122955Z-integration` matches the existing fixed-depth Memories lookup. All 14 topology cases pass; no topology, Memories or dependency-source edit was made. All 21 selected Integration Hexalith dependencies are project references.
 
-The [current intake packet](evidence/story-12-2-latest-eventstore-20261101T122955Z/README.md) retains exact commands, failure controls, source/runtime fingerprints and all final results. Current Contracts builds cleanly and its full run has 623 passes and the same 11 pending PD10/CI conformance failures; frozen candidates and CI pins are unchanged. The approved qualification tasks and remaining live/governance/release/performance dispositions stay authoritative. Full live acceptance remains a separate unexecuted lane; its current fixture still assumes conventional output paths, so an isolated build alone cannot qualify loaded live host artifacts. Story 12.2 remains in-progress.
+The [current intake packet](../../../../implementation-artifacts/evidence/story-12-2-latest-eventstore-20261101T122955Z/README.md) retains exact commands, failure controls, source/runtime fingerprints and all final results. Current Contracts builds cleanly and its full run has 623 passes and the same 11 pending PD10/CI conformance failures; frozen candidates and CI pins are unchanged. The approved qualification tasks and remaining live/governance/release/performance dispositions stay authoritative. Full live acceptance remains a separate unexecuted lane; its current fixture still assumes conventional output paths, so an isolated build alone cannot qualify loaded live host artifacts. Story 12.2 remains in-progress.
 
 ## Current-source live composition and remaining catalog prerequisite — 2026-11-01
 
-The [new live packet](evidence/story-12-2-latest-eventstore-live-20261101T132347Z/README.md) records conventional Debug/source builds with the existing SDK version applied consistently, supported gateway HTTP/security/framework composition and one SDK-generated app-channel token shared by Tenants and its own sidecar. The original strict run failed startup in 249.092 seconds; the gateway lacked HTTP enrollment and Tenants discovery reported `channel-unconfigured`. Those composition gaps are corrected without changing the strict live test, its deadlines/retries, SDK guards, domain behavior or admission semantics.
+The [new live packet](../../../../implementation-artifacts/evidence/story-12-2-latest-eventstore-live-20261101T132347Z/README.md) records conventional Debug/source builds with the existing SDK version applied consistently, supported gateway HTTP/security/framework composition and one SDK-generated app-channel token shared by Tenants and its own sidecar. The original strict run failed startup in 249.092 seconds; the gateway lacked HTTP enrollment and Tenants discovery reported `channel-unconfigured`. Those composition gaps are corrected without changing the strict live test, its deadlines/retries, SDK guards, domain behavior or admission semantics.
 
 Focused actual gateway startup/security and safe-denial checks pass 5/5, retaining both real SDK HTTP/authorization startup validators and empty public inventories. AppHost HTTP/rebuild/model checks pass 23/23. The full gateway test project remains compile-blocked at `NativeTaskAdmissionTests.cs:49`, CS7036, because its registry construction uses the obsolete public API; the current SDK additionally requires genuine catalog authority and declared admission adapters. The fixture is preserved, and the narrow fallback project's exact linked inputs are retained rather than represented as a full-suite pass.
 
@@ -1333,7 +1354,7 @@ The corrected run retains zero drift across 18,833 source/config inputs, 969 run
 
 The user explicitly authorizes bounded compatibility work to resolve the current live SDK refusal,
 “An independently bound local catalog host identity and profile are required.” Resume from this spec
-and [the current live packet](evidence/story-12-2-latest-eventstore-live-20261101T132347Z/README.md).
+and [the current live packet](../../../../implementation-artifacts/evidence/story-12-2-latest-eventstore-live-20261101T132347Z/README.md).
 This authorization is recorded before implementation and supplements the existing prerequisite scope;
 all other frozen requirements and the original baseline remain unchanged.
 
@@ -1426,7 +1447,7 @@ then the unchanged strict command on the corrected audited catalog, retaining it
 
 ## Catalog/admission compatibility qualification and owner boundary — 2026-11-01
 
-The [sealed catalog/admission packet](evidence/story-12-2-catalog-admission-20261101T141540Z/README.md)
+The [sealed catalog/admission packet](../../../../implementation-artifacts/evidence/story-12-2-catalog-admission-20261101T141540Z/README.md)
 retains the authorized public-SDK compatibility repair, all failed attempts and the final audited
 Debug/project-reference selection. All eight actual catalog hosts commit independently observed
 identity/profile and generation readbacks. All 18 adapters retain their original canonical methods;
@@ -1476,7 +1497,7 @@ commit, push, branch change, nested submodule initialization/update, publication
 
 The user answered **“approve”** to the proposed migration of fixture bootstrap to Tenants' existing
 bound workload flow with verified administrator attribution. This approval resolves the owner
-decision in [the catalog/admission packet](evidence/story-12-2-catalog-admission-20261101T141540Z/owner-decision.json)
+decision in [the catalog/admission packet](../../../../implementation-artifacts/evidence/story-12-2-catalog-admission-20261101T141540Z/owner-decision.json)
 and is recorded before implementation. It permits replacing the fixture's obsolete manual human
 `BootstrapGlobalAdmin` POST/202 expectation with the actual owner-hosted, cryptographically verified
 human-to-bound-workload bootstrap. It does not permit changing Tenants' internal ingress, grants,
@@ -1668,8 +1689,8 @@ changes and their workspace references. It supersedes the earlier no-commit/no-p
 this Git operation only; package-version pins, nested initialization, publication and deployment
 restrictions remain. The evidence describes the executed pre-commit selection, not a later merge HEAD.
 
-The [new sealed checkpoint](evidence/story-12-2-bound-bootstrap-20261101T164412Z/README.md) and its
-[resume guide](evidence/story-12-2-bound-bootstrap-20261101T164412Z/RESUME.md) retain all nine live
+The [new sealed checkpoint](../../../../implementation-artifacts/evidence/story-12-2-bound-bootstrap-20261101T164412Z/README.md) and its
+[resume guide](../../../../implementation-artifacts/evidence/story-12-2-bound-bootstrap-20261101T164412Z/RESUME.md) retain all nine live
 attempts, earlier build/test/preflight failures, exact commands, actual catalog/owner delivery evidence,
 source/PE/PDB/native/container identities and exact cleanup. All prior evidence seals remain unchanged.
 
@@ -1711,7 +1732,7 @@ complete Tenants read and revalidates local catalog facts for each exact workloa
 The supported AppHost EventStore sidecar port is configurable for disposable live runs; its default is
 unchanged. After the user's bootstrap-path continuation, EventStore also computes each declaration
 digest once per fresh local catalog observation, preserving the same exact inventory checks. Focused
-SDK, Tenants and AppHost checks passed as recorded in the [new evidence packet](evidence/story-12-2-native-read-performance-20261102/README.md).
+SDK, Tenants and AppHost checks passed as recorded in the [new evidence packet](../../../../implementation-artifacts/evidence/story-12-2-native-read-performance-20261102/README.md).
 The EventStore native stream route now groups its same ordered actor proof inspections and bounded
 range into one actor turn; the external head/page/head and final observation remain unchanged.
 
@@ -1730,7 +1751,7 @@ A fourth current-source run with the grouped actor reads passed genuine bootstra
 The first `InitializeOrganizationAclBaseline` command then exceeded the unchanged 40-second test
 client timeout. The actor completed the command; the gateway spent 16,801 ms on projection delivery
 and additional time on repeated execution-fence awaits before the client canceled. The body stopped
-before the six durability concerns and SM4 measurement. The [packet](evidence/story-12-2-native-read-performance-20261102/README.md)
+before the six durability concerns and SM4 measurement. The [packet](../../../../implementation-artifacts/evidence/story-12-2-native-read-performance-20261102/README.md)
 records source/runtime hashes, exact command outcomes and cleanup. General command/projection
 delivery optimization lies outside the approved native-read and bootstrap scopes. The strict task,
 SM4, broad SDK/Release/package/PD10 and whole-story review gates remain open; Story and sprint status
@@ -1756,7 +1777,7 @@ budget. A later run completed `CreateTenant` in 4,843.9272 ms; `AddUserToTenant`
 budget before the first organization command. Two other attempts failed during Dapr startup,
 before code acceptance could be assessed. A trial two-second projection retry interval was
 removed because its run failed during startup. The exact runs, source/runtime hashes, private
-log hashes and cleanup are in the [evidence packet](evidence/story-12-2-native-read-performance-20261102/README.md).
+log hashes and cleanup are in the [evidence packet](../../../../implementation-artifacts/evidence/story-12-2-native-read-performance-20261102/README.md).
 The shared merged checkout's targeted EventStore test build is separately blocked by 11 existing
 `CS0246 PlatformScope` errors from its pinned Tenants/EventStore graph. The unchanged strict six
 durability concerns and SM4 measurement remain unqualified; Story and sprint remain in-progress.
@@ -1845,7 +1866,7 @@ fields. Domain `/process` then returns 503 and the actor records Rejected. The r
 do not connect that refusal to the outer response ending prematurely; `ResponseEnded` remains an
 independent unresolved cause. No speculative framing, retry or timeout repair is justified.
 
-The [source-head prerequisite proposal](proposal-12-2-current-sdk-source-head-transport.md) requests
+The [source-head prerequisite proposal](../../../../implementation-artifacts/proposal-12-2-current-sdk-source-head-transport.md) requests
 an owner decision for a public independently configured read-only SDK composition, actual Folders
 workload/key/grant enrollment and authoritative-zero/absence distinctions. Existing public workload
 stream/proof components are available, but the current raw metadata registration also fails closed,
@@ -1875,18 +1896,18 @@ Release/package/PD10 and whole-story review gates.
 
 ## Parent current-source verification and owner decision — 2026-11-02
 
-The [new sealed packet](evidence/story-12-2-current-sdk-source-head-20261102T213710Z/README.md) records the codec optimization, current-issuer/canonical-scope fixture migration and platform-command validation repair. The local warm codec probe was 5.73× faster with 88.7% fewer allocations; no SM4 result follows. Current consumer runs passed 5,545 tests across Domain, Server, Workers, Integration, Gateway, Contracts and client generation, with the two existing Domain operator skips. The initial three diagnostic-inventory failures were corrected by adding the new compile inputs and regenerating only the pending source inventory; Contracts then passed 636/636. Historical conformance/spine bytes and disabled v2 exposure are preserved.
+The [new sealed packet](../../../../implementation-artifacts/evidence/story-12-2-current-sdk-source-head-20261102T213710Z/README.md) records the codec optimization, current-issuer/canonical-scope fixture migration and platform-command validation repair. The local warm codec probe was 5.73× faster with 88.7% fewer allocations; no SM4 result follows. Current consumer runs passed 5,545 tests across Domain, Server, Workers, Integration, Gateway, Contracts and client generation, with the two existing Domain operator skips. The initial three diagnostic-inventory failures were corrected by adding the new compile inputs and regenerating only the pending source inventory; Contracts then passed 636/636. Historical conformance/spine bytes and disabled v2 exposure are preserved.
 
 Four audited runs of the unchanged strict operational class are retained. The final run passed genuine bootstrap (202, Completed, all four refusals, original source and projected authority), tenant creation/enrollment and organization grants. The unknown-profile provider-binding PUT then ended with premature HTTP EOF. One structured event independently proves the organization source-head raw actor invocation was refused, followed by /process 503 and actor rejection. It does not prove the outer EOF cause. No six-concern live pass or SM4 measurement exists.
 
-The [source-head proposal](proposal-12-2-current-sdk-source-head-transport.md) remains unapproved. Its independent source-only SDK composition, own workload/key/grant enrollment and authoritative zero/absence contract exceed the approved host-enrollment exception. No such production capability or enrollment was added. The seven refusal/distinction controls pass; no null, unsupported proof, 404 or projection became source authority.
+The [source-head proposal](../../../../implementation-artifacts/proposal-12-2-current-sdk-source-head-transport.md) remains unapproved. Its independent source-only SDK composition, own workload/key/grant enrollment and authoritative zero/absence contract exceed the approved host-enrollment exception. No such production capability or enrollment was added. The seven refusal/distinction controls pass; no null, unsupported proof, 404 or projection became source authority.
 
 The required Release conformance command failed restore with NU1102 for Hexalith.Tenants.Client >= 7.0.0 (nearest published 6.0.0). Debug source fallback checks passed and the source graph was restored; no package/CI gate was weakened. The packet binds unchanged full repository heads, strict/capacity bodies, frozen intent, actual mappings and exact owned cleanup. Original acceptance rows, Story/sprint in-progress status and separate broad SDK, Release/package, live capacity identity, SM4 and independent-review gates remain open. No Git mutation, publication, deployment, dependency pin/gitlink update or public v2 exposure occurred.
 
 
 ## Approved independent source-head continuation — 2026-11-03
 
-The user replied **approve** to the [source-head prerequisite](proposal-12-2-current-sdk-source-head-transport.md). Its bounded SDK-owned read-only composition, actual Folders workload/key/grant enrollment and consumer migration are now authorized. This extends only the previously recorded SDK/host-enrollment boundary as described in that proposal. Prior sealed packets, original baseline, strict bodies and every existing guard, source/proof/final observation, deadline and excluded operation remain unchanged.
+The user replied **approve** to the [source-head prerequisite](../../../../implementation-artifacts/proposal-12-2-current-sdk-source-head-transport.md). Its bounded SDK-owned read-only composition, actual Folders workload/key/grant enrollment and consumer migration are now authorized. This extends only the previously recorded SDK/host-enrollment boundary as described in that proposal. Prior sealed packets, original baseline, strict bodies and every existing guard, source/proof/final observation, deadline and excluded operation remain unchanged.
 
 Implement this continuation over the preserved working tree; do not redo historical completed tasks. Load the newly approved proposal from frontmatter context. Establish its evidence contract before changing production code: positively proved zero/absence must remain distinct from unsupported, missing proof, erased, malformed, denied or unavailable source. If the existing authenticated metadata route cannot establish that contract within the approved no-new-persistence/no-actor-schema bounds, retain executable evidence and return the precise remaining SDK prerequisite before production implementation. Do not manufacture zero to make the legacy Task<long> seam fit.
 
@@ -2102,7 +2123,7 @@ not expire on this path. The process returned a trusted 503 normally. A complete
 metadata response is still unqualified; DI, physical target, authentication or deadlock correction
 is not established by this failure.
 
-The [bounded deadline proposal](proposal-12-2-mutation-evidence-deadline.md) requests an explicit
+The [bounded deadline proposal](../../../../implementation-artifacts/proposal-12-2-mutation-evidence-deadline.md) requests an explicit
 500 ms→two-second exception for the enabled mutation-evidence read/retry budget. Its exact one-line
 production change, affected scopes, focused controls, preserved limits and contention risk are
 reviewable. Approval was requested asynchronously; no approval or production deadline change is
@@ -2114,7 +2135,7 @@ passed 1345; the Workers selection exposed four bare-container host-environment 
 ### Approved mutation-evidence deadline continuation — 2026-11-03
 
 The user explicitly selected **Approve 2-second mutation budget (Recommended)** for the
-[deadline proposal](proposal-12-2-mutation-evidence-deadline.md). This is the sole exception to the
+[deadline proposal](../../../../implementation-artifacts/proposal-12-2-mutation-evidence-deadline.md). This is the sole exception to the
 previous deadline-preservation constraint: the whole enabled mutation-evidence read/retry budget
 changes from 500 ms to two seconds. SDK two-second, reader three-second, domain five-second,
 per-request HTTP forty-second and fixture seventy-five-second limits remain unchanged, along with
@@ -2206,14 +2227,14 @@ bytes, admission declarations, test expectations and dependency pins were preser
 Release conformance command now fails with NU1109: Tenants.Client 7.0.0 requires EventStore Client
 and Contracts >= 4.0.4 while central pins remain 4.0.0. Debug source restore subsequently passes.
 
-[The sealed continuation packet](evidence/story-12-2-source-head-and-mutation-budget-20261103T140301Z/README.md)
+[The sealed continuation packet](../../../../implementation-artifacts/evidence/story-12-2-source-head-and-mutation-budget-20261103T140301Z/README.md)
 retains safe receipts, phase source trees, source patches, actual runtime identities, source/PDB/assets
 audits, executed matrix coverage, focused handoffs, lifecycle records and all failure dispositions.
 Raw logs/XML and disposable credentials remain private. The earlier sealed packet is unchanged.
 
 The existing fixture administrator lacks `tenants:update`. The approved scope excludes grant
 expansion, and repeating an existing member addition is rejected. The
-[fixture freshness proposal](proposal-12-2-live-tenant-freshness-prerequisite.md) therefore requests one
+[fixture freshness proposal](../../../../implementation-artifacts/proposal-12-2-live-tenant-freshness-prerequisite.md) therefore requests one
 explicit fixture-only permission exception and genuine authenticated tenant metadata activity,
 with normal source/projection verification and unchanged authority semantics. No such grant,
 maintenance command, direct state write or freshness-policy change has been applied.
@@ -2229,7 +2250,7 @@ deployment or public v2 exposure occurred.
 
 ### Approved foreground fixture tenant maintenance — 2026-11-03
 
-The user approved [the exact fixture freshness proposal](proposal-12-2-live-tenant-freshness-prerequisite.md).
+The user approved [the exact fixture freshness proposal](../../../../implementation-artifacts/proposal-12-2-live-tenant-freshness-prerequisite.md).
 Implement this bounded exception without changing frozen intent. The prior sealed packet and its
 pending-decision snapshot remain immutable. Production five-minute freshness, approved two-second
 mutation evidence, all other grants/deadlines, original strict/capacity bodies and folder retained
@@ -2576,8 +2597,8 @@ missing-proof-to-zero conversion, source seeding, non-native fallback, relaxed m
 assertion was implemented to accept the failed run. The original strict hash remains
 f5743f9fa2b33803c8a3a29f9a55e5751b5bcce9a31897d1982a1ccd99316b90.
 
-A prepared [bounded test-contract proposal](proposal-12-2-foreign-task-scope-proof.md) and
-[unapplied exact patch](proposal-12-2-foreign-task-scope-proof.patch) distinguish genuine foreign
+A prepared [bounded test-contract proposal](../../../../implementation-artifacts/proposal-12-2-foreign-task-scope-proof.md) and
+[unapplied exact patch](../../../../implementation-artifacts/proposal-12-2-foreign-task-scope-proof.patch) distinguish genuine foreign
 task scope404 from unsupported physical absence503. It creates a real different folder via existing
 authenticated v1 creation and current Workers/source evidence, preserving task-key isolation and the
 404 assertion; the old literal remains as a separate503/no-protected-observation control. This is
@@ -2643,7 +2664,7 @@ packaged SDK capability and independent review/SM4 gates remain separate.
 
 ### Approved continuation closeout and pending strict-scope decision — 2026-11-03
 
-The new [portable continuation evidence](evidence/story-12-2-tenant-maintenance-20261103T211501Z/README.md) binds all closed phases,
+The new [portable continuation evidence](../../../../implementation-artifacts/evidence/story-12-2-tenant-maintenance-20261103T211501Z/README.md) binds all closed phases,
 source/module identities, owner handoffs, failed runs, focused corrections and the pending proposal.
 The real maintenance component passed separately (1pass183.007s) and executed repeatedly inside
 strict4. The catalog acquisition correction passed222owner cases (27new); final rebuilt source
@@ -2678,7 +2699,7 @@ story review are not marked complete. Prior sealed packets still verify unchange
 
 ### Approved real foreign task scope qualification — 2026-11-04
 
-The user replied **approve** to [the exact two-probe proposal](proposal-12-2-foreign-task-scope-proof.md).
+The user replied **approve** to [the exact two-probe proposal](../../../../implementation-artifacts/proposal-12-2-foreign-task-scope-proof.md).
 Apply only that explicit original-body exception: genuine different authorized folder404, separate
 never-created unsupported-source503 and canonical code. The approved patch SHA256 is
 c832f58f6c1b05516c1b62f97e2bc8a820d6ed2b4a51f6006952db28a16d7856. The strict body is still
@@ -2916,7 +2937,7 @@ redesign is made. Fresh exact Release contract-spine gate still failsCS1061 at S
 published SDK4.0.4 lacks AddEventStoreGatewayNativeSourceMetadataReader. Debug/source assets were
 restored and audited afterward. Package publication/pin changes are outside this continuation.
 
-The [new qualification packet](evidence/story-12-2-foreign-task-scope-20261104T110926Z/README.md) retains
+The [new qualification packet](../../../../implementation-artifacts/evidence/story-12-2-foreign-task-scope-20261104T110926Z/README.md) retains
 exact approval/body transitions, phase patches, commands, source/module checksums, all failed attempts,
 closed diagnoses, safe test summaries, cleanup and privacy/seal verification. All three prior sealed
 packets remain unchanged and independently verify. Raw logs/XML and parameter display payloads stay
@@ -3092,7 +3113,7 @@ source/output qualification is separate. The actual run has no source/head/runti
 no remaining owned descendants, containers or observed Dapr/fixture directories. Unrelated resources
 are untouched. Initial graph/PDB and intermediate failed test attempts remain separately recorded.
 
-The [current metadata-only qualification](evidence/story-12-2-current-qualification-20261111.json)
+The [current metadata-only qualification](../../../../implementation-artifacts/evidence/story-12-2-current-qualification-20261111.json)
 retains commands, phase results, exact source/guard bindings, matrix coverage, failure and cleanup.
 Raw logs/XML, bodies and private provider context stay under the private receipt directory named
 there. The first/third observer handoff tasks remain verified; its broader controls checkbox stays
@@ -3112,7 +3133,7 @@ exercise the actual issuer and public SDK metadata composition, refuse before to
 transport, and preserve unavailable authority rather than inventing zero. No production guard,
 issuer configuration, permission, SDK source, strict body or deadline was changed.
 
-The [precise remaining prerequisite](proposal-12-2-bound-source-workload-authority.md) separates
+The [precise remaining prerequisite](../../../../implementation-artifacts/proposal-12-2-bound-source-workload-authority.md) separates
 already-authorized local workload/key/receiver wiring from missing actual external authority and
 owner-provisioned trust/grant inputs. Shared issuer/receiver trust also affects existing unbound
 callbacks, query-authority digests and Tenants bootstrap/source calls; their separately exact grants
@@ -3130,7 +3151,7 @@ audit separately finds nine old runtime-copy generated AssemblyInfo mismatches a
 build; it supplies no new coherent-runtime/live qualification. SDK variants/project assets and all
 guards remain valid. No new strict/live run or SM4 result is claimed.
 
-[Metadata-only phase evidence](evidence/story-12-2-workload-issuer-boundary-20261111.json) and the
+[Metadata-only phase evidence](../../../../implementation-artifacts/evidence/story-12-2-workload-issuer-boundary-20261111.json) and the
 private phase patch/receipts retain commands, intermediate whitespace failure, final outcomes and
 the exact audit limit. Source/outputs are released without active build/test/topology or owned
 resource remainders. Existing local wiring remains authorized once actual owner inputs exist;
@@ -3139,14 +3160,14 @@ PD10/governance, SM4 and independent review. Every earlier packet and failed run
 
 ### External workload source prerequisite — 2026-11-11
 
-The approved [external workload authority spec](spec-12-2-external-workload-authority.md)
+The approved [external workload authority spec](../../../archive-v6/implementation-artifacts/spec-12-2-external-workload-authority.md)
 now has a Platform-owned Keycloak 26.6.4 provider, protected enrollment consumer, Folders
 AppHost/fixture integration before catalog capture and an enrollment runbook. Source work
 keeps actual activation disabled without protected owner inputs. Human authentication,
 independent RSA proofs, source authorization, strict acceptance bodies and all deadlines
 remain unchanged; Memories is outside the enrollment.
 
-[Component qualification](evidence/story-12-2-external-workload-authority-20261111/verification.json)
+[Component qualification](../../../../implementation-artifacts/evidence/story-12-2-external-workload-authority-20261111/verification.json)
 records three successful Debug/source builds, 23 Java policy tests, 11 actual-issuer SDK
 controls, five live consumer controls, eight AppHost configuration/source controls and
 23 existing Server controls, with zero failures/skips in these final selections. Fifteen
@@ -3172,12 +3193,12 @@ A recheck found the owner enrollment references still absent. Investigation show
 never match this story's strict fixture. `FolderDurabilityAcceptanceFixture` draws a random run
 identity for every run and embeds it in every caller AppId and in `TenantId`, and the Platform
 consumer refuses any manifest that doesn't name exactly that cohort and tenant. Jerome approved
-[sprint-change-proposal-2026-11-13](../planning-artifacts/sprint-change-proposal-2026-11-13.md).
+[sprint-change-proposal-2026-11-13](../../../sprint-change-proposal-2026-11-13/sprint-change-proposal-2026-11-13.md).
 Inside the disposable strict fixture, enrollment now comes from a Platform run-owned
 authority (Platform Story 2.12, backlog). It is enrolled for that run only and verified by the
 unchanged consumer. The renegotiated scope, the run-owned evidence label and the single
 authorized Platform gitlink update live in the
-[external workload authority spec](spec-12-2-external-workload-authority.md)'s frozen intent.
+[external workload authority spec](../../../archive-v6/implementation-artifacts/spec-12-2-external-workload-authority.md)'s frozen intent.
 This parent's frozen block (`frozen497c`) is intentionally unchanged.
 
 Owner enrollment remains the only activation path outside the fixture; its proof moves to
@@ -3209,7 +3230,7 @@ for 15 existing selected inputs. Its existing deterministic generator refreshes 
 failures/errors/skips. Both older immutable inventories, pending A6b/disabled exposure/false closure
 flags, strict d29, companion/capacity bodies, mutation budget and frozen497c remain unchanged.
 
-[Metadata-only focused evidence](evidence/story-12-2-latest-source-focused-20261113.json) binds commands,
+[Metadata-only focused evidence](../../../../implementation-artifacts/evidence/story-12-2-latest-source-focused-20261113.json) binds commands,
 results, source/repository guards and selected output hashes. All 22,038 captured technical inputs
 and 13 repository heads remain stable. Exact receipts, raw logs/XML and the output inventory remain
 private under the directory named in that evidence. No live topology or run-owned authority was
@@ -3252,13 +3273,13 @@ after cleanup. No provider success or source zero is inferred from the failure.
 
 An independent run-owned issuer probe accepts the configured physical gateway audience (HTTP 200)
 but refuses the native SDK's logical `eventstore` audience (HTTP 400), using the same actual caller,
-operation and binding set. The [canonical-audience proposal](proposal-12-2-canonical-workload-audience.md)
+operation and binding set. The [canonical-audience proposal](../../../../implementation-artifacts/proposal-12-2-canonical-workload-audience.md)
 contains a five-file Platform patch and required real-SDK regression/strict qualification. Its
 applicability check passes; it has not been applied. Frozen child intent requires an unchanged
 consumer, so the audience-selection correction awaits explicit approval. Platform Story 2.12 is
 still in-progress; no external prerequisite or whole-story acceptance is declared complete.
 
-[Metadata-only runtime evidence](evidence/story-12-2-latest-runtime-20261113.json) retains exact
+[Metadata-only runtime evidence](../../../../implementation-artifacts/evidence/story-12-2-latest-runtime-20261113.json) retains exact
 commands, phases, source/output identities, failures and cleanup. Root changed externally from
 `6fed61e27f316a41a63d9810de1f8936a929acea` to
 `db40bda8a107fcb03405e074810be16c0d47c85f` after live qualification; that commit changes only
@@ -3271,7 +3292,7 @@ whole-story review. No commit, push, dependency update or deployment was perform
 ### Approved audience continuation and remaining stop failure — 2026-11-14
 
 Jerome's “approve” authorized the bounded canonical gateway-audience correction in the
-[proposal](proposal-12-2-canonical-workload-audience.md). The selected latest checkouts are
+[proposal](../../../../implementation-artifacts/proposal-12-2-canonical-workload-audience.md). The selected latest checkouts are
 preserved, including root `db40bda8a107fcb03405e074810be16c0d47c85f` and Platform
 `a7f901ae79ed5fd7ad2f04f0779b21108a4cdee9`. The correction is applied in Platform's working tree:
 gateway grants and receiver expect exactly the native SDK audience `eventstore`, while actual
@@ -3280,7 +3301,7 @@ grant counts stay unchanged. The earlier pending-approval notes are historical a
 by this approval. The child frozen intent has only the approved exception; this parent frozen
 block remains SHA-256 `497cba1a5e7c3670502f2c49e396ac77fbfa66a337ae199aafaeab6313226422`.
 
-The [focused evidence](evidence/story-12-2-canonical-audience-focused-20261113.json) records
+The [focused evidence](../../../../implementation-artifacts/evidence/story-12-2-canonical-audience-focused-20261113.json) records
 passing provider/Python, native SDK issuance and physical-audience substitution refusal controls,
 including the actual run-owned authority, independent assertion validation, exact source bindings
 and existing RSA source proofs. Final counts are 23 provider, 44 Python, 36 Platform inventory/
@@ -3289,7 +3310,7 @@ SDK, five consumer, ten enrollment-model and 23 source-boundary cases. The ordin
 test-project build retains an unrelated 57-error analyzer blocker; focused selection preserves
 normal analyzers and generated/package registrations without suppression.
 
-The [current runtime evidence](evidence/story-12-2-canonical-audience-runtime-20261114.json)
+The [current runtime evidence](../../../../implementation-artifacts/evidence/story-12-2-canonical-audience-runtime-20261114.json)
 binds the full Folders and Memories Debug/source builds (zero warnings/errors), 286 unchanged
 SDK privacy cases, 21 pending-inventory cases and 82 fixture controls. It retains all earlier
 attempts with their exact source scope. The latest 99-assembly source/PDB/assets audit passes;
@@ -3410,7 +3431,7 @@ metric samples retain no exact command association or retry-delay split, so thes
 not locate the dominant time in the approved native authority/bootstrap subpaths. Record the open
 findings and preserve the existing instruction to avoid redesign.
 
-[Metadata-only qualification evidence](evidence/story-12-2-latest-checkout-stop-qualification-20261114.json)
+[Metadata-only qualification evidence](../../../../implementation-artifacts/evidence/story-12-2-latest-checkout-stop-qualification-20261114.json)
 retains commands, guards, phase distinctions, source/loaded identities, failed attempts, timing,
 privacy limits and owned cleanup. All earlier packets remain unchanged. Current consumer suites,
 required capacity evidence, full SDK and Release/package consumption gates and independent whole-story
@@ -3495,7 +3516,7 @@ container and temporary directory is absent afterward, and Aspire reports no run
 Filesystem headroom temporarily drops to 184 MiB then recovers without a deletion by this handoff;
 this attempt records no `No space left on device` line. No storage or shutdown cause is inferred.
 
-[The new metadata-only failed qualification](evidence/story-12-2-final-producer-qualification-20261114.json)
+[The new metadata-only failed qualification](../../../../implementation-artifacts/evidence/story-12-2-final-producer-qualification-20261114.json)
 binds the final producer, exact failure, partial assertions, unchanged guards, private receipts and
 owned cleanup. All earlier evidence remains preserved. Complete SM4 measurement is not reached;
 prior over-budget findings retain their exact producer scope. The full-CI ENOSPC blocker, governance,
@@ -3508,7 +3529,7 @@ by this handoff. Story/sprint remain **in-progress at step 03**.
 ### Bounded RAM-backed stop diagnosis — 2026-11-14
 
 The completed parent verification is now recorded separately in
-[evidence/story-12-2-current-consumer-sdk-package-gates-20261114.json](evidence/story-12-2-current-consumer-sdk-package-gates-20261114.json).
+[evidence/story-12-2-current-consumer-sdk-package-gates-20261114.json](../../../../implementation-artifacts/evidence/story-12-2-current-consumer-sdk-package-gates-20261114.json).
 It retains six consumer suites, four core SDK suites and the resolved same-version public-peer input
 fault, the real issuer controls, the helper framework correction and the final 500 passing focused
 Release conformance cases. Full CI solution build remains disk-blocked; narrow evidence does not
@@ -3574,7 +3595,7 @@ no command against it and attributes no external lifecycle cause. The parent sep
 its phase-created ignored Release outputs, with an independent zero-mismatch check of the selected
 Debug producer. That overlap is retained privately and changes no source/Debug file or service behavior.
 
-[The metadata-only RAM diagnostic](evidence/story-12-2-ram-stop-diagnostic-20261114.json) records the
+[The metadata-only RAM diagnostic](../../../../implementation-artifacts/evidence/story-12-2-ram-stop-diagnostic-20261114.json) records the
 failed run, exact cap behavior, analysis limit, identity/guard checks, parent cleanup overlap and owned
 cleanup. All earlier packets remain unchanged. No speculative product patch or repair proposal is
 created because no specific causal await was obtained. The parent will record any next bounded
@@ -3639,7 +3660,7 @@ Diagnostic p50/p95 milliseconds are command acknowledgment **6732.786/8135.412**
 budget), and status read **876.545/1109.949** (12 samples, 500 ms p95 budget). Command and status
 remain over budget; sampling, budgets and the existing record-without-redesign instruction remain.
 
-[The metadata-only sizing recheck](evidence/story-12-2-ram-stop-sizing-recheck-20261114.json) preserves
+[The metadata-only sizing recheck](../../../../implementation-artifacts/evidence/story-12-2-ram-stop-sizing-recheck-20261114.json) preserves
 the exact scope, preflight, unexercised capture guard, passing diagnostic, identities, timing and
 cleanup. The final-producer failed qualification, aborted 512 MiB attempt and every earlier packet
 remain unchanged. No shutdown cause or correction is established. Generic SDK shutdown/performance/
@@ -3681,9 +3702,9 @@ for parent verification before the final question. Story and sprint remain in-pr
 
 ### SDK shutdown scope proposal prepared — 2026-11-14
 
-[The concrete scope proposal](proposal-12-2-sdk-shutdown-stage-tracing.md),
-[unapplied SDK tracing patch](proposal-12-2-sdk-shutdown-stage-tracing.patch) and separate
-[unapplied Root fixture forwarding patch](proposal-12-2-sdk-shutdown-stage-tracing.fixture.patch)
+[The concrete scope proposal](../../../../implementation-artifacts/proposal-12-2-sdk-shutdown-stage-tracing.md),
+[unapplied SDK tracing patch](../../../../implementation-artifacts/proposal-12-2-sdk-shutdown-stage-tracing.patch) and separate
+[unapplied Root fixture forwarding patch](../../../../implementation-artifacts/proposal-12-2-sdk-shutdown-stage-tracing.fixture.patch)
 are released for parent verification and the human scope decision. No patch is applied to either
 actual repository. The proposal identifies the exact generic SDK shutdown/performance/policy
 exclusion and asks only for bounded shutdown investigation and a causally demonstrated internal
@@ -3711,7 +3732,7 @@ The actual SDK stays clean at `51dd68b86a690ffe9e11c565dccec49b2d401a94`. All 49
 C# files and 7142 actual SDK DLL/PDB files match their pre-preparation hashes; all 106 selected
 final-producer DLLs match the retained audit. Frozen497c and all three protected bodies match.
 The phase-owned 2593767553-byte RAM overlay is removed, retaining only private proposed output
-pairs, exact sources/patches and receipts. [The metadata-only preparation receipt](evidence/story-12-2-sdk-shutdown-tracing-proposal-20261114.json)
+pairs, exact sources/patches and receipts. [The metadata-only preparation receipt](../../../../implementation-artifacts/evidence/story-12-2-sdk-shutdown-tracing-proposal-20261114.json)
 binds the proposal, patch hashes, checks, unsuccessful CLI attempt, unchanged-input audits and
 cleanup. Earlier qualification/diagnostic packets and Platform changes remain untouched.
 
@@ -3725,7 +3746,7 @@ build/test/topology; story and sprint remain **in-progress at step 03**.
 
 Jerome's latest “approve” authorizes the concrete proposal and both prepared patches. The bounded
 exception is recorded in the frozen intent; its before/after SHA-256 and exact patch identities are
-in [the approval receipt](evidence/story-12-2-sdk-shutdown-scope-approval-20261114.json). Keep the
+in [the approval receipt](../../../../implementation-artifacts/evidence/story-12-2-sdk-shutdown-scope-approval-20261114.json). Keep the
 original baseline and every historical packet unchanged; use the new approved frozen hash for
 subsequent guards. Earlier no-SDK/pending-approval notes are superseded only within this scope.
 Do not render or dispatch the parent workflow again.
@@ -3772,8 +3793,8 @@ without inventing completion if an independent requirement cannot be fulfilled w
 ### Approved SDK shutdown implementation and current qualification — 2026-11-14
 
 The six implementation-handoff items above are complete within Jerome's approved bounded scope.
-[Current metadata-only evidence](evidence/story-12-2-sdk-shutdown-implementation-20261114.json)
-and [the current coverage matrix](evidence/story-12-2-sdk-shutdown-implementation-matrix-20261114.json)
+[Current metadata-only evidence](../../../../implementation-artifacts/evidence/story-12-2-sdk-shutdown-implementation-20261114.json)
+and [the current coverage matrix](../../../../implementation-artifacts/evidence/story-12-2-sdk-shutdown-implementation-matrix-20261114.json)
 retain the exact commands, source/producer identities, failed/canceled attempts, ownership controls,
 measurements and cleanup. Earlier packets remain immutable. The approved frozen SHA remains
 `ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f`; the selected Root,
@@ -3875,8 +3896,8 @@ code or selected output was changed during review.
 Independent review nonetheless reproduces stale coherent task rollback and forged terminal
 metadata re-attestation, plus legitimate provider/organization partition and unknown-command
 Worker refusals. These current defects prevent whole-story acceptance despite the passing existing
-suites. [The review disposition](review-12-2-round6-disposition.md) and
-[all individual verdicts](evidence/story-12-2-review6-triage-20261114.json) are authoritative for the
+suites. [The review disposition](../../../../implementation-artifacts/review-12-2-round6-disposition.md) and
+[all individual verdicts](../../../../implementation-artifacts/evidence/story-12-2-review6-triage-20261114.json) are authoritative for the
 next correction pass. A supplementary indexed source/test view is retained alongside the complete
 canonical diff, preserving the original baseline.
 
@@ -3890,8 +3911,8 @@ Story stays in-review and sprint stays in-progress; no completion, release or Gi
 ### Approved review-six correction handoff — 2026-11-14
 
 The user's latest **yes** approves the concrete additional correction/review cycle requested in
-[the review disposition](review-12-2-round6-disposition.md). The decision is recorded in
-[the continuation receipt](evidence/story-12-2-review6-continuation-approval-20261114.json).
+[the review disposition](../../../../implementation-artifacts/review-12-2-round6-disposition.md). The decision is recorded in
+[the continuation receipt](../../../../implementation-artifacts/evidence/story-12-2-review6-continuation-approval-20261114.json).
 It supersedes the last workflow-halt note only for iteration 6 and its following review. Keep
 review_loop_iteration=6 and the original c22b baseline; do not reset either, rerender the workflow,
 physically roll back approved code or treat this as release/Git/public-v2/performance authority.
@@ -3934,8 +3955,8 @@ confirmation is needed for these approved corrections within existing intent.
 ### Review-six implementation and current qualification — 2026-11-14
 
 The six approved correction tasks are implemented and qualified on the final current source.
-[The metadata-only implementation packet](evidence/story-12-2-review6-implementation-20261114.json)
-and [current five-row matrix](evidence/story-12-2-review6-implementation-matrix-20261114.json)
+[The metadata-only implementation packet](../../../../implementation-artifacts/evidence/story-12-2-review6-implementation-20261114.json)
+and [current five-row matrix](../../../../implementation-artifacts/evidence/story-12-2-review6-implementation-matrix-20261114.json)
 retain the exact commands, source/producer bindings, failures, component results and live limits.
 The review iteration remains 6 and the original c22b baseline is unchanged. Parent independent
 review remains required; story and sprint remain in-progress.
@@ -3997,13 +4018,13 @@ separately authorized SDK release consumption and whole-story acceptance remain 
 ### Approved review-seven correction handoff — 2026-11-14
 
 Jerome's latest "approve" authorizes the concrete additional correction/review cycle requested
-after review seven. The new [approval receipt](evidence/story-12-2-review7-continuation-approval-20261114.json)
+after review seven. The new [approval receipt](../../../../implementation-artifacts/evidence/story-12-2-review7-continuation-approval-20261114.json)
 and seven current Review-seven tasks in Tasks & Acceptance are authoritative. This supersedes
 earlier halt/approval-needed notes only for iteration 7 and its following independent review.
 Keep review_loop_iteration=7, approved_review_loop_iteration=7 and the original c22b baseline.
 The skill has already been rendered; do not rerender it or reset review history. Re-derive the
 demonstrated defects in place without physical rollback, preserving every KEEP constraint in
-[the disposition](review-12-2-round7-disposition.md). Earlier checked tasks/passes remain exact-source
+[the disposition](../../../../implementation-artifacts/review-12-2-round7-disposition.md). Earlier checked tasks/passes remain exact-source
 history; they do not qualify changed runtime. Story/sprint remain in-progress.
 
 The prior parent probes, source inputs, logs and assembly bindings remain useful results in
@@ -4035,21 +4056,21 @@ release sources/selected outputs for the parent's actual-diff audit and required
 
 Review-seven final notification qualification preflight (2026-11-14): the owned deadline now also joins an already-running timer notification and performs the same cleanup before preserving original-caller cancellation. New notification/caller-first controls are red6/3 and green9/9; the unchanged permission class is9/9, the unchanged72-case actual-model program has72 fully canceled/drained outcomes, and the identical controlled timer program fails against recovered historical red bytes then passes against current source. All four historical Core/ServerTests DLL/PDB hashes were recovered exactly and independently source/PDB audited. The previous71/72 final attempt and earlier strict pass remain superseded evidence, with their original bindings retained.
 
-The refreshed ordinary consumer suites pass5747 cases (Domain2461, Server1434, Workers186, Integration854, Contracts689, EventStore123), zero failures/errors, two unchanged optional Domain skips and11 default issuer NotRun. The actual issuer component separately passes11 Server plus5 AppHost cases; fixture configuration passes10, package/CI passes500, and72 unchanged SDK input files bind the prior626/30/5/22/3 capacity/native/catalog/admin-index/ABI cases. Root/Memories normal-analyzer source builds and106 producer PE/PDB/assets pairs pass. Current source still reproduces both unchecked authority defects; the [concrete owner prerequisite](proposal-12-2-historical-source-authority-prerequisite.md) records exact existing APIs, grants, bounds and safe handoff. No matrix row or whole-story completion follows from these executed positive checks. Final tracing-off strict qualification is pending at this preflight.
+The refreshed ordinary consumer suites pass5747 cases (Domain2461, Server1434, Workers186, Integration854, Contracts689, EventStore123), zero failures/errors, two unchanged optional Domain skips and11 default issuer NotRun. The actual issuer component separately passes11 Server plus5 AppHost cases; fixture configuration passes10, package/CI passes500, and72 unchanged SDK input files bind the prior626/30/5/22/3 capacity/native/catalog/admin-index/ABI cases. Root/Memories normal-analyzer source builds and106 producer PE/PDB/assets pairs pass. Current source still reproduces both unchecked authority defects; the [concrete owner prerequisite](../../../../implementation-artifacts/proposal-12-2-historical-source-authority-prerequisite.md) records exact existing APIs, grants, bounds and safe handoff. No matrix row or whole-story completion follows from these executed positive checks. Final tracing-off strict qualification is pending at this preflight.
 
 Final review-seven notification qualification — 2026-11-14: the unchanged tracing-off strict class passes1/1, zero failures/errors/skips,434.997 seconds. All106 post-live PE/PDB/assets pairs and241 scoped SDK loaded observations match the audited current producer, with no observations outside the selected scope. Source/head/runtime drift is zero, the frozen block and three protected bodies remain exact, and all task-owned descendants/containers/directories are gone. The raw cleanup snapshot also records one newly observed, unattributed SDK container; read-only inspection establishes no owner, and it is left untouched. No global-empty cleanup or external-owner claim is made. All preexisting container IDs remain present.
 
-SM4 remains open: command acknowledgment p95=9237.965ms against1000ms; status read p95=999.025ms against500ms; Workers delivery p95=222.652ms against1000ms. These are unchanged-budget record-only results. The [current implementation packet](evidence/story-12-2-review7-implementation-20261114.json) and [five-row matrix](evidence/story-12-2-review7-implementation-matrix-20261114.json) bind executed passing coverage separately from the still-reproduced historical-applicability and post-C3 MessageId authority defects. Both source-authority tasks remain unchecked, every affected acceptance row remains incomplete, and Story12.2/sprint/whole-story closure remain in progress. Prior failed/flaky attempts, the superseded71/72 claim and previous strict producer are preserved explicitly. Parent independent review, owner capability/enrollment, SM4 and the existing governance/release/exposure gates remain open.
+SM4 remains open: command acknowledgment p95=9237.965ms against1000ms; status read p95=999.025ms against500ms; Workers delivery p95=222.652ms against1000ms. These are unchanged-budget record-only results. The [current implementation packet](../../../../implementation-artifacts/evidence/story-12-2-review7-implementation-20261114.json) and [five-row matrix](../../../../implementation-artifacts/evidence/story-12-2-review7-implementation-matrix-20261114.json) bind executed passing coverage separately from the still-reproduced historical-applicability and post-C3 MessageId authority defects. Both source-authority tasks remain unchecked, every affected acceptance row remains incomplete, and Story12.2/sprint/whole-story closure remain in progress. Prior failed/flaky attempts, the superseded71/72 claim and previous strict producer are preserved explicitly. Parent independent review, owner capability/enrollment, SM4 and the existing governance/release/exposure gates remain open.
 
 ### Historical source-authority prerequisite qualified — 2026-11-15
 
-The separately authorized [source-authority prerequisite](spec-12-2-historical-source-authority.md) is complete. EventStore supplies bounded authenticated native scans; exact Folders Server/Workers grants and independent original-source checks close both remaining review-seven tasks above. Current reviewed qualification rebuilds the source graph, passes 6,489 affected tests, both retained reproductions and all three unchanged strict bodies, and verifies 290 producer copies plus 1,415 loaded observations. All confirmed independent-review and parent patch findings are fixed; no finding is deferred. Exact inputs, failures, scope inventories, source/PDB/assets identities and cleanup are retained in the [reviewed evidence](evidence/story-12-2-source-authority-reviewed-20261115.json).
+The separately authorized [source-authority prerequisite](../../../archive-v6/implementation-artifacts/spec-12-2-historical-source-authority.md) is complete. EventStore supplies bounded authenticated native scans; exact Folders Server/Workers grants and independent original-source checks close both remaining review-seven tasks above. Current reviewed qualification rebuilds the source graph, passes 6,489 affected tests, both retained reproductions and all three unchanged strict bodies, and verifies 290 producer copies plus 1,415 loaded observations. All confirmed independent-review and parent patch findings are fixed; no finding is deferred. Exact inputs, failures, scope inventories, source/PDB/assets identities and cleanup are retained in the [reviewed evidence](../../../../implementation-artifacts/evidence/story-12-2-source-authority-reviewed-20261115.json).
 
 The protected bodies and this frozen block remain exact. Capacity evidence for the explicitly selected EventStore.Testing original-primary source is identified separately from production actor evidence. SM4 record-only p95 remains above its unchanged budgets; whole Story 12.2 and its performance, release and governance gates remain in-progress. This is source-only work: no publication, deployment, package/gitlink/pin update, commit, push or public-v2 exposure.
 
 ### Platform gitlink qualification attempt — 2026-11-22
 
-Folders `d58d5d7a54f63f7223b972f22f11c58510a94119` selects Platform `0aacf13244fa6b1d9e08d627149d72cf12229167`. On these revisions the Folders and Platform live enrollment checks passed, including Platform cancellation. The provider passed 23 Java tests. System Python passed 58 of 59 checks. The UID 1001 portability check requires a supported runner with permission to switch user. [Component results, revisions and assembly hashes](evidence/story-12-2-platform-pin-qualification-20261122.json)
+Folders `d58d5d7a54f63f7223b972f22f11c58510a94119` selects Platform `0aacf13244fa6b1d9e08d627149d72cf12229167`. On these revisions the Folders and Platform live enrollment checks passed, including Platform cancellation. The provider passed 23 Java tests. System Python passed 58 of 59 checks. The UID 1001 portability check requires a supported runner with permission to switch user. [Component results, revisions and assembly hashes](../../../../implementation-artifacts/evidence/story-12-2-platform-pin-qualification-20261122.json)
 
 Bounded history, operational durability and folder durability each failed during fixture startup. Codeberg served the Forgejo 16.0.3 image index and returned HTTP 404 for its referenced Linux/AMD64 manifest. All three exited before their durability assertions, so this revision has no SM4 measurements. Platform and Folders fixture maintainers need the digest-matched image for the rerun. Story 12.2 remains in progress and the Platform prerequisite remains pending. Hosted push CI and contract-spine passed on the Folders commit. The push workflow skipped its Aspire and performance jobs. [CI](https://github.com/Hexalith/Hexalith.Folders/actions/runs/45002607113) · [Contract spine](https://github.com/Hexalith/Hexalith.Folders/actions/runs/45002606908)
 
@@ -4057,17 +4078,17 @@ Bounded history, operational durability and folder durability each failed during
 
 Folders `a2f4dbcfe5c6a98e698e8fc5b1036e2f6d86b88a` selects EventStore `943be126d81fc82761c27d856c3c8d85cbeb2c99` and Platform `3848af49f9afc91b174b4c716751fe49cb15dbba`. The recovered Forgejo 16.0.3 Linux/AMD64 manifest matches the digest recorded in the November 22 failure. The unchanged operational durability, folder durability and bounded-history tests each passed with zero failures or skips. The bounded run exercised authenticated rebuild from 10,001 through 10,002 synthetic original-primary positions, including four changed process IDs, inherited replay and conflicting delivery. All 1,299 observed assembly bindings match the 236 audited producer copies. Source and runtime hashes stayed stable, and all observed owned processes, containers and directories were removed.
 
-Six Debug/source component suites passed 6,158 tests with two existing optional Domain skips. Passing cases cover all five frozen matrix rows and the 10,001- and 32,769-position production-handler rebuilds. The 11 explicit Server issuer cases passed with five live AppHost consumer controls. The provider passed 23 Java and 59 Python cases, including the previously blocked UID 1001 portability control. The exact-cohort Folders enrollment control, eight AppHost configuration controls and 300 focused EventStore scanner and source-authorization cases also passed. [Current qualification evidence](evidence/story-12-2-current-source-qualification-20261126.json)
+Six Debug/source component suites passed 6,158 tests with two existing optional Domain skips. Passing cases cover all five frozen matrix rows and the 10,001- and 32,769-position production-handler rebuilds. The 11 explicit Server issuer cases passed with five live AppHost consumer controls. The provider passed 23 Java and 59 Python cases, including the previously blocked UID 1001 portability control. The exact-cohort Folders enrollment control, eight AppHost configuration controls and 300 focused EventStore scanner and source-authorization cases also passed. [Current qualification evidence](../../../../implementation-artifacts/evidence/story-12-2-current-source-qualification-20261126.json)
 
 The fixture lifecycle observer verification is complete on this cohort. All 43 Server observer cases and 21 PD10 conformance controls passed, including the current source inventory checks. The privacy scanner passed all 299 cases. A supplemental `run-with-temp dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -class '*FolderDurabilityObserverConfigurationTests' -noLogo` run on assembly SHA-256 `4870e64ee36a52bfbfcda8e4c7749c0889e19251c3225455b6fa3088570ef105` passed all 10 cases with zero failures or skips.
 
-The local Release build passed with zero warnings and errors. The dry run validated six package and symbol pairs and four package-only consumers. All 47 selected PD10 and authorization-matrix checks passed. [Release qualification evidence](evidence/story-12-2-release-qualification-20261126.json)
+The local Release build passed with zero warnings and errors. The dry run validated six package and symbol pairs and four package-only consumers. All 47 selected PD10 and authorization-matrix checks passed. [Release qualification evidence](../../../../implementation-artifacts/evidence/story-12-2-release-qualification-20261126.json)
 
 SM4 remains open under its approved measurement-only scope. Command acknowledgement p95 was 8,071.427 ms against 1,000 ms, and status read p95 was 1,046.687 ms against 500 ms. Workers delivery p95 was 7,907.817 ms against its 1,000 ms diagnostic budget.
 
 ### Platform owner acceptance on 2026-11-26
 
-Jerome explicitly replied “accept” to the Platform owner approval request on 2026-11-26. The decision satisfies `EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY` for disposable source qualification on Folders `a2f4dbcfe5c6a98e698e8fc5b1036e2f6d86b88a` and its Platform gitlink `3848af49f9afc91b174b4c716751fe49cb15dbba`. The receipts cover live enrollment and issuer controls, standalone Platform fresh-host adoption and cancellation, all three strict durability passes, runtime assembly bindings and observed cleanup. [Approval request](story-12-2-platform-owner-approval-request-2026-11-26.md) · [Source qualification](evidence/story-12-2-current-source-qualification-20261126.json) · [Platform control receipt](evidence/story-12-2-platform-owner-handoff-20261126.json) · [External dependency tracker](../planning-artifacts/planning-story-manifest.yaml)
+Jerome explicitly replied “accept” to the Platform owner approval request on 2026-11-26. The decision satisfies `EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY` for disposable source qualification on Folders `a2f4dbcfe5c6a98e698e8fc5b1036e2f6d86b88a` and its Platform gitlink `3848af49f9afc91b174b4c716751fe49cb15dbba`. The receipts cover live enrollment and issuer controls, standalone Platform fresh-host adoption and cancellation, all three strict durability passes, runtime assembly bindings and observed cleanup. [Approval request](../../../../implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-26.md) · [Source qualification](../../../../implementation-artifacts/evidence/story-12-2-current-source-qualification-20261126.json) · [Platform control receipt](../../../../implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261126.json) · [External dependency tracker](../../../planning-story-manifest.yaml)
 
 Story 12.2 and the sprint remain in progress. SM4, publication, staging evidence, deployed-consumer evidence, PD10/A6b governance and independent whole-story acceptance remain open.
 
@@ -4081,11 +4102,11 @@ The retained passing trace records 7,691 ms for one folder creation, including 2
 - [x] In `src/Hexalith.Folders/Queries/Folders/EventStoreOperationalStatusReadModel.cs`, reuse the SDK's ETag-guarded lifecycle, evidence and checkpoint selection. The lifecycle read validates selected state against the checkpoint and the subsequent fresh source head. Historical task and workspace reads retain their position-receipt checks. The focused regression counts the selected lifecycle and receipt reads, and the lifecycle, historical-evidence and mid-read race tests pass.
 - [x] Run the affected Debug source tests and the unchanged live operational class on audited outputs. The two regressions reproduced the redundant work before the edits. The candidate passed 73 EventStore tests and 204 Folders tests, and the full Debug build had zero warnings or errors.
 
-The first candidate run passed repository binding and lock release, then failed during restart when authenticated `UpdateTenant` returned HTTP 500 `unavailable`. The retry passed the unchanged operational class. All 623 loaded assembly observations matched the producer audit, and no observed task-owned resources remained. The baseline rerun used Folders `a878668e185f0e5d7492556b7a675da1ed33a157`. The candidate uses `b9ac1212aa2e65fe10ed50379bb4a04b3cebac77`, which landed during this work and includes task provisioning. Both runs retain their exact source and runtime identities. [SM4 remediation evidence](evidence/story-12-2-sm4-remediation-20261126.json)
+The first candidate run passed repository binding and lock release, then failed during restart when authenticated `UpdateTenant` returned HTTP 500 `unavailable`. The retry passed the unchanged operational class. All 623 loaded assembly observations matched the producer audit, and no observed task-owned resources remained. The baseline rerun used Folders `a878668e185f0e5d7492556b7a675da1ed33a157`. The candidate uses `b9ac1212aa2e65fe10ed50379bb4a04b3cebac77`, which landed during this work and includes task provisioning. Both runs retain their exact source and runtime identities. [SM4 remediation evidence](../../../../implementation-artifacts/evidence/story-12-2-sm4-remediation-20261126.json)
 
 SM4 remains open. Candidate retry p95 was 36,418.406 ms for command acknowledgement against 1,000 ms, 1,003.751 ms for status reads against 500 ms, and 7,073.676 ms for Workers delivery against the 1,000 ms diagnostic budget. The first repository-binding HTTP request spent 10,969 ms across three admission attempts and 8,166 ms routing. One 1,003 ms lifecycle response included two parallel ACL source observations of 570 and 576 ms, followed by a 322 ms source observation. These timings record the remaining cost under the existing authority and response contracts.
 
-The pending PD10 inventory now includes all 21 provisioning inputs required by its runtime and test coverage checks. The regenerated 1,714-artifact set passed all 47 selected contract and authorization checks. A6b, publication, staging evidence, deployed-consumer evidence and independent whole-story acceptance remain open. [Pending PD10 inventory](evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml)
+The pending PD10 inventory now includes all 21 provisioning inputs required by its runtime and test coverage checks. The regenerated 1,714-artifact set passed all 47 selected contract and authorization checks. A6b, publication, staging evidence, deployed-consumer evidence and independent whole-story acceptance remain open. [Pending PD10 inventory](../../../../implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml)
 
 ### Same-revision SM4 investigation — 2026-11-26
 
@@ -4104,7 +4125,7 @@ The unchanged real-provider operational test reported these nearest-rank p95 val
 
 The default baseline is the retained passing run. Its source maps, revisions and all 237 audited producer identities match the baseline verified for this comparison. Three fresh default baseline runs stopped before measurement. Two returned HTTP 500 on authenticated `CreateTenant` and one returned HTTP 500 on authenticated `UpdateTenant` during restart. Two default candidate attempts stopped when the unknown-provider denial returned 503 and 202 respectively instead of 403. The subsequent default candidate passed, including the denial, source, restart and fencing checks. Its slowest accepted command was a folder creation with two admissions and a 3,689 ms fenced actor call. All 557 loaded assembly observations matched the producer audit.
 
-The separate private comparison passed both arms in the same disposable checkout with `ScopedDecodeReuse` and `RetainValidatedCatalogBytes` explicitly enabled in both. The candidate was slower on both metrics there. These settings were confined to the test processes. The results establish the removed digest work but do not establish a reproducible end-to-end speedup. **SM4 remains open** against the 1,000 ms command and 500 ms lifecycle budgets. [Same-revision source, traces and receipts](evidence/story-12-2-sm4-same-revision-20261126.json)
+The separate private comparison passed both arms in the same disposable checkout with `ScopedDecodeReuse` and `RetainValidatedCatalogBytes` explicitly enabled in both. The candidate was slower on both metrics there. These settings were confined to the test processes. The results establish the removed digest work but do not establish a reproducible end-to-end speedup. **SM4 remains open** against the 1,000 ms command and 500 ms lifecycle budgets. [Same-revision source, traces and receipts](../../../../implementation-artifacts/evidence/story-12-2-sm4-same-revision-20261126.json)
 
 ### Gateway transport resubmission — 2026-11-26
 
@@ -4112,7 +4133,7 @@ The unknown-provider 202 came from transport, not the domain. Folders Server's `
 
 EventStore now applies its existing bounded single-attempt policy to the gateway client in `AddEventStoreDomainServiceCore`. One attempt owns the 30 s budget, early transient replies still retry, and other clients keep the inherited pipeline. `GatewayCommandTransportTests` failed on the unchanged SDK and pass with the change. DomainService.Tests (1,434 passed, 1 skipped), 264 focused Server.Tests and 26 Folders host-composition tests pass. No Folders source changed.
 
-On identical revisions (Folders `c00bad4d`), all three baseline and all three candidate default-profile runs of the unchanged operational durability test failed, so neither arm has a p95. Baselines failed on the denial (202, then 503) and on a resubmitted binding. Candidate-1 returned 403 from one attempt. Its next folder creation then needed about 28 s inside EventStore and missed the 30 s budget. Candidates 2 and 3 failed fixture bootstrap with `AddUserToTenant` 500. Concurrent sessions kept load averages at 15–71 on 14 cores, about double for the candidate runs. **SM4 remains open.** The remaining cost is per-RPC latency: about 0.3–2.8 s per execution fence and seven sequential 0.16–0.55 s source-head reads inside `/process`. Lifecycle reads keep their three independent observations. A concurrent session committed and pushed the change to EventStore main as `528696d93`. The base is now `88c8b27b7`, so live qualification must be repeated on it. Review follow-ups are uncommitted. [Transport remediation evidence](evidence/story-12-2-sm4-transport-20261126.json)
+On identical revisions (Folders `c00bad4d`), all three baseline and all three candidate default-profile runs of the unchanged operational durability test failed, so neither arm has a p95. Baselines failed on the denial (202, then 503) and on a resubmitted binding. Candidate-1 returned 403 from one attempt. Its next folder creation then needed about 28 s inside EventStore and missed the 30 s budget. Candidates 2 and 3 failed fixture bootstrap with `AddUserToTenant` 500. Concurrent sessions kept load averages at 15–71 on 14 cores, about double for the candidate runs. **SM4 remains open.** The remaining cost is per-RPC latency: about 0.3–2.8 s per execution fence and seven sequential 0.16–0.55 s source-head reads inside `/process`. Lifecycle reads keep their three independent observations. A concurrent session committed and pushed the change to EventStore main as `528696d93`. The base is now `88c8b27b7`, so live qualification must be repeated on it. Review follow-ups are uncommitted. [Transport remediation evidence](../../../../implementation-artifacts/evidence/story-12-2-sm4-transport-20261126.json)
 
 ### SM4 bounded remediation — 2026-11-28
 
@@ -4122,7 +4143,7 @@ On Folders `20a351a391670639395a513134f4b110174d111a` and EventStore `4505d0688c
 - **EventStore default-mode routing & activation:** Cached `Profile` on `ValidatedRouteCatalogEncoding` so default-mode `RouteCatalogCodec.ReadProfile` skips redundant JSON deserialization after full exact-byte and `expectedRootDigest` verification (single owned copy via `DecodeCoreOwned`); hashed `MemoryStream` buffer directly via `TryGetBuffer` in `RouteCatalogCodec.Hash<T>`; replaced `JsonNode` round-trip in `RouteCatalogActivationBinding` v2 with single-pass `JsonSerializer.SerializeToUtf8Bytes` and short-circuited `auxiliary.Count > 1`; reused and hex-validated `RouteCatalogAuthority`'s binding digest in `ObservedRouteCatalogHost.ObserveWithValidatedBindingAsync`, `CommittedRouteCatalogSnapshot`, and lifecycle methods (freezing activations before validation); replaced fixed `RetryBaseDelay` deferral in `ProjectionActivationWorker` with overflow-free integer exponential backoff clamped to `RetryMaxDelay` (preserving exact `RetryBaseDelay` at attempt 0).
 - **Step 4 independent review & verification (0 warnings, 0 errors):** All three independent layers (`blind-hunter`, `edge-case-hunter`, `verification-gap`) reported 26 findings (24 patched across 15 root groups, 1 rejected false, 0 deferred; recorded in `## Review Triage Log`). Pre-review full suites passed `Hexalith.Folders.Server.Tests` (1,625 executed / 1,625 passed / 11 explicit not run) and `Hexalith.Folders.Contracts.Tests` (789/789). Post-review verification on the refreshed 1,752-artifact PD10 manifest (`f782b4b4e83d835c9070342631f9e9bee47195a05ef3a650910e92778b2d3d0b`) passed `Hexalith.Folders.Tests` (994/994), `Hexalith.Folders.Server.Tests` (`FoldersDomainServiceRequestHandlerTests` + `FoldersServerHostCompositionTests`: 50/50), `Hexalith.Folders.Contracts.Tests` (PD10: 27/27), `Hexalith.EventStore.Contracts.Tests` (`Routing`: 234/234), and `Hexalith.EventStore.Server.Tests` (focused SM4/routing/projection/submit-command: 175/175).
 - **Live qualification (`.artifacts/sm4-remediation-20261128/`):** Two disposable `run-with-temp` runs of unchanged `OperationalStatusDurabilityAcceptanceTests` executed with zero source drift and complete teardown of owned descendants, containers, and directories. `candidate-1` (14-core loadavg 29–47) passed provider-binding rebuild, provider readiness, `CreateFolder` (15,337 ms), `lifecycle-status` (1,617 and 2,489 ms), and `BindRepository` (19,898 ms — confirming `BindRepository` `NativeSourceMetadata` calls dropped from 7 to 5 with zero transport resubmissions), then failed on authenticated `UpdateTenant` (`500 unavailable`, 5 s `DaprDomainServiceInvoker` timeout to `tenants`). `candidate-2` (loadavg 29–56) failed on provider-binding rebuild (`401 unavailable`). Neither run reached whole-test percentile emission.
-- **SM4 remains open.** Even outside `FencedActorRpc`, default-mode EventStore `RouteCatalogAuthority` and six `ExecutionFence` validations spent 10,331–11,090 ms per command under load (6–7 s on prior quiet-host runs), and `lifecycle-status` retains its three independent observations. Reaching the unchanged 1,000 ms command and 500 ms status-read p95 budgets requires a matched quiet-host rerun and an explicit platform-owner decision on default-mode `RouteCatalogAuthority` / execution-fence cardinality. Whole Story 12.2, SM4, publication, staging evidence, deployed-consumer evidence, and PD10/A6b governance remain open. [SM4 remediation evidence](evidence/story-12-2-sm4-remediation-20261128.json)
+- **SM4 remains open.** Even outside `FencedActorRpc`, default-mode EventStore `RouteCatalogAuthority` and six `ExecutionFence` validations spent 10,331–11,090 ms per command under load (6–7 s on prior quiet-host runs), and `lifecycle-status` retains its three independent observations. Reaching the unchanged 1,000 ms command and 500 ms status-read p95 budgets requires a matched quiet-host rerun and an explicit platform-owner decision on default-mode `RouteCatalogAuthority` / execution-fence cardinality. Whole Story 12.2, SM4, publication, staging evidence, deployed-consumer evidence, and PD10/A6b governance remain open. [SM4 remediation evidence](../../../../implementation-artifacts/evidence/story-12-2-sm4-remediation-20261128.json)
 
 ### Current-checkout SM4 qualification — 2026-11-28
 
@@ -4130,7 +4151,7 @@ The existing candidate on Folders `057f7c1c868ff0b26662b7a1fe0527572fbbaa9e` and
 
 The first strict run stopped at authenticated `CreateTenant` after the five-second Tenants invocation timeout. The retry on matching source passed the unchanged operational durability class with zero failures or skips. It exercised the real-provider task pipeline, process replacement, repeated rebuild, concurrent Workers, interrupted recovery, retention and safe failures. The receipts show zero observed source or runtime drift and no remaining test-owned processes, containers or directories.
 
-The passing retry measured 8,839.905 ms command acknowledgement p95 against 1,000 ms and 1,119.183 ms status-read p95 against 500 ms. Workers delivery p95 was 3,726.146 ms against its 1,000 ms diagnostic target. One repository binding spent 2,920 ms in six execution-fence checks. A 1,129 ms lifecycle read spent up to 563 ms in parallel ACL metadata calls, followed by a 372 ms fresh source observation. Story 12.2 and SM4 remain in progress. A Platform owner decision is pending on the frequency of default route-catalog and execution-fence validation. [Current-checkout qualification](evidence/story-12-2-sm4-current-checkout-20261128.json)
+The passing retry measured 8,839.905 ms command acknowledgement p95 against 1,000 ms and 1,119.183 ms status-read p95 against 500 ms. Workers delivery p95 was 3,726.146 ms against its 1,000 ms diagnostic target. One repository binding spent 2,920 ms in six execution-fence checks. A 1,129 ms lifecycle read spent up to 563 ms in parallel ACL metadata calls, followed by a 372 ms fresh source observation. Story 12.2 and SM4 remain in progress. A Platform owner decision is pending on the frequency of default route-catalog and execution-fence validation. [Current-checkout qualification](../../../../implementation-artifacts/evidence/story-12-2-sm4-current-checkout-20261128.json)
 
 ### Platform owner decision and SM4 remediation — 2026-11-28 (1A + 2A + 3A)
 
@@ -4145,7 +4166,7 @@ Jerome explicitly approved the pragmatic Platform policy package **1A + 2A + 3A*
 - [x] Implement Axis 2A / align with upstream EventStore `821b779d6` (`e1acce882` added issuer-bound `RouteCatalogAuthority.AcquireOrBorrowScopeAsync` across gateway pipeline layers, verified by `RouteCatalogLeaseBorrowingAndDefaultReuseTests` and `Sm4RouteCatalogOptimizationTests.AcquireOrBorrowScopeNeverBorrowsReadOnlyVerificationLease`).
 - [x] Implement Axis 3A in `references/Hexalith.EventStore` (`RouteCatalogAuthority.cs` `AcquireReadOnlyAsync` + `CachedSnapshot`, `RouteCatalogInvocationHandler.cs`, `TechnicalHttpRouteCatalogReceiver.cs`, `FiniteRouteCatalogReceiver.cs`, plus upstream `e1acce882` default-on `ScopedDecodeReuse` & `RetainValidatedCatalogBytes`), preserving pre-existing 2026-11-28 SM4 improvements and adding focused zero-CAS-write and pending-generation fail-closed regressions in `Sm4RouteCatalogOptimizationTests.cs`.
 - [x] Pull latest root-declared submodules non-recursively (zero nested submodules; pinned `references/Hexalith.Builds` at Folders cohort `aebabdad` because upstream `Hexalith.FrontComposer` `1df797a8` has not yet qualified EventStore `5.7.0` from Builds `1b494f9b`). Build Debug/source solutions (0 errors) and pass focused EventStore (`187/187` SM4/routing/fence, `234/234` Contracts Routing, `1,581/1,582` full Server Routing with 1 unrelated local NuGet archive SHA-256 mismatch in `PublishedTenantQuerySelectorAbiTests`) and Folders (`310/310`: Domain `233/233`, Server `50/50`, Contracts PD10 `27/27`).
-- [x] Run unchanged strict `OperationalStatusDurabilityAcceptanceTests` via disposable `run-with-temp` (`candidate-1a2a3a`, load mean 15.45): passed `1/1` in 315.041 s (test body 232.25 s), zero source/runtime drift, zero remaining owned resources. **Status read p95 dropped 65.5% (`1,119.183 ms` → `385.674 ms` ≤ `500 ms` — PASSES SM4!)** while preserving all three independent ACL + fresh-head observations. Command acknowledgement p95 dropped 65.2% (`8,839.905 ms` → `3,072.568 ms`, p50 `1,993.929 ms`) and Workers delivery p95 dropped 51.2% (`3,726.146 ms` → `1,817.041 ms`), with remaining command latency dominated by per-actor-RPC CAS lease mutations in `TechnicalHttpRouteCatalogReceiver.InvokeNativeAsync` (`186 GET + 118 POST` overlapping `BindRepository`). [1A+2A+3A qualification evidence](evidence/story-12-2-sm4-1a2a3a-20261128.json)
+- [x] Run unchanged strict `OperationalStatusDurabilityAcceptanceTests` via disposable `run-with-temp` (`candidate-1a2a3a`, load mean 15.45): passed `1/1` in 315.041 s (test body 232.25 s), zero source/runtime drift, zero remaining owned resources. **Status read p95 dropped 65.5% (`1,119.183 ms` → `385.674 ms` ≤ `500 ms` — PASSES SM4!)** while preserving all three independent ACL + fresh-head observations. Command acknowledgement p95 dropped 65.2% (`8,839.905 ms` → `3,072.568 ms`, p50 `1,993.929 ms`) and Workers delivery p95 dropped 51.2% (`3,726.146 ms` → `1,817.041 ms`), with remaining command latency dominated by per-actor-RPC CAS lease mutations in `TechnicalHttpRouteCatalogReceiver.InvokeNativeAsync` (`186 GET + 118 POST` overlapping `BindRepository`). [1A+2A+3A qualification evidence](../../../../implementation-artifacts/evidence/story-12-2-sm4-1a2a3a-20261128.json)
 
 ### Authorized Axis 3B continuation — 2026-11-28
 
@@ -4153,7 +4174,7 @@ The technical HTTP command and native actor receivers share one durable fence fo
 
 The reviewed source passed 613 focused EventStore cases and 366 focused Folders cases, including all five frozen matrix rows and the PD10 inventory checks. The unchanged strict operational durability class passed in 261.015 seconds with no failures or skips. All 236 producer copies and 633 loaded assembly observations matched. Source and runtime hashes stayed stable, and teardown removed every observed owned resource.
 
-Command acknowledgement measured 1,165.999 ms p50 and 1,631.051 ms p95 against the 1,000 ms budget. Status reads measured 249.364 ms p50 and 270.486 ms p95 against the 500 ms budget. Worker delivery measured 1,029.136 ms p50 and 1,698.679 ms p95 against the 1,000 ms diagnostic target. EventStore catalog traffic overlapping the repository binding fell from 186 GET and 118 POST starts to 109 GET and 51 POST starts, including background traffic. The runs had different host loads. SM4 command acknowledgement and Story 12.2 remain in progress. The current co-sourced cohort is qualified for this test scope, and mixed-version authority writers remain a release qualification item. [Axis 3B evidence](evidence/story-12-2-sm4-3b-20261128.json)
+Command acknowledgement measured 1,165.999 ms p50 and 1,631.051 ms p95 against the 1,000 ms budget. Status reads measured 249.364 ms p50 and 270.486 ms p95 against the 500 ms budget. Worker delivery measured 1,029.136 ms p50 and 1,698.679 ms p95 against the 1,000 ms diagnostic target. EventStore catalog traffic overlapping the repository binding fell from 186 GET and 118 POST starts to 109 GET and 51 POST starts, including background traffic. The runs had different host loads. SM4 command acknowledgement and Story 12.2 remain in progress. The current co-sourced cohort is qualified for this test scope, and mixed-version authority writers remain a release qualification item. [Axis 3B evidence](../../../../implementation-artifacts/evidence/story-12-2-sm4-3b-20261128.json)
 
 ### Current pinned-source requalification — 2026-11-28
 
@@ -4169,7 +4190,7 @@ The current Platform launcher passed operational durability, folder durability a
 
 In the current-launcher run, a 3,336 ms repository-binding response included a 2,152 ms fenced actor call and 607 ms of admission. Five sequential source-metadata calls took 1,107 ms inside the 1,419 ms domain-service invocation. The runs had different host loads. SM4 command acknowledgement remains open under the existing authority checks and budget.
 
-Story 12.2 remains in progress. The recorded Platform owner acceptance names the earlier Platform pin. Current-pin owner acceptance, package publication, mixed-version authority compatibility, staging and deployed-consumer evidence, PD10/A6b governance, and independent whole-story acceptance are open. [Current pinned-source evidence](evidence/story-12-2-current-pins-20261128.json)
+Story 12.2 remains in progress. The recorded Platform owner acceptance names the earlier Platform pin. Current-pin owner acceptance, package publication, mixed-version authority compatibility, staging and deployed-consumer evidence, PD10/A6b governance, and independent whole-story acceptance are open. [Current pinned-source evidence](../../../../implementation-artifacts/evidence/story-12-2-current-pins-20261128.json)
 
 ### SM4 command acknowledgement continuation — 2026-11-28 (current pinned 5.7.0 cohort)
 
@@ -4220,7 +4241,7 @@ Trace analysis of the pinned logs and code identified four bounded, in-scope def
      - *Guarantees preserved:* Pre-provider and post-provider/pre-persistence authorization fail-closed semantics, independent Org ACL + Folder ACL + ProviderBinding stream freshness proofs, and zero cached authorization across external provider calls.
      - *Required regressions:* `FolderRepositoryBindingGateTests`, `ProcessInitialAuthorizationScopeTests`, `FoldersDomainServiceRequestHandlerTests`, `OperationalStatusReaderAuthorizationTests`, and unchanged `OperationalStatusDurabilityAcceptanceTests` + `FolderDurabilityAcceptanceTests`.
 
-Story 12.2 remains `in-progress`. Remaining open gates: SM4 command acknowledgement p95 (`≤ 1,000 ms`, pending Platform/EventStore owner decision), current-pin Platform owner acceptance, package publication, mixed-version authority compatibility qualification, staging and deployed-consumer evidence, PD10/A6b governance, and independent whole-story acceptance. [SM4 command acknowledgement continuation evidence](evidence/story-12-2-sm4-ack-20261128.json)
+Story 12.2 remains `in-progress`. Remaining open gates: SM4 command acknowledgement p95 (`≤ 1,000 ms`, pending Platform/EventStore owner decision), current-pin Platform owner acceptance, package publication, mixed-version authority compatibility qualification, staging and deployed-consumer evidence, PD10/A6b governance, and independent whole-story acceptance. [SM4 command acknowledgement continuation evidence](../../../../implementation-artifacts/evidence/story-12-2-sm4-ack-20261128.json)
 
 ### Approved Option B + pragmatic Option A continuation — 2026-11-28 (SM4 budgets passed)
 
@@ -4238,7 +4259,7 @@ Following owner approval of the pragmatic recommendation (**Option B first, pair
 | `candidate-option-ba` (Option B+A, extreme host load 45.37) | 38.43 | 1,687.5 ms | 2,512.8 ms | 494.6 ms (pass) | 2,151 ms / 997 ms | 4 (`629 ms`) | ES `78G / 30P`, Fo `11G / 2P` |
 | **`candidate-option-ba-final` (final post-review, matched quiet load)** | **7.49** | **458.0 ms (-61.6%)** | **692.8 ms (-61.0%, PASS)** | **135.8 ms (-65.7%, PASS)** | **528 ms (-64.8%) / 267 ms (-60.1%)** | **4 (`114 ms`, -77.0%)** | **ES `48G / 12P`, Fo `11G / 2P`** |
 
-**Both SM4 latency budgets now pass on matched quiet host load** (`command_acknowledgement` p95 **`692.8 ms` ≤ `1,000 ms`** — 30.7% headroom, every single command ≤ 719 ms; `status_read` p95 **`135.8 ms` ≤ `500 ms`** — 72.8% headroom; `workers_operational_delivery` p50 `206.7 ms`, -83.5%). Story 12.2 remains `in-progress` pending its remaining non-SM4 release gates: current-pin Platform owner acceptance, package publication, mixed-version authority compatibility qualification, staging and deployed-consumer evidence, PD10/A6b governance, and independent whole-story acceptance. [SM4 command acknowledgement continuation evidence](evidence/story-12-2-sm4-ack-20261128.json)
+**Both SM4 latency budgets now pass on matched quiet host load** (`command_acknowledgement` p95 **`692.8 ms` ≤ `1,000 ms`** — 30.7% headroom, every single command ≤ 719 ms; `status_read` p95 **`135.8 ms` ≤ `500 ms`** — 72.8% headroom; `workers_operational_delivery` p50 `206.7 ms`, -83.5%). Story 12.2 remains `in-progress` pending its remaining non-SM4 release gates: current-pin Platform owner acceptance, package publication, mixed-version authority compatibility qualification, staging and deployed-consumer evidence, PD10/A6b governance, and independent whole-story acceptance. [SM4 command acknowledgement continuation evidence](../../../../implementation-artifacts/evidence/story-12-2-sm4-ack-20261128.json)
 
 ### Current-pin live qualification and Platform owner handoff — 2026-11-29
 
@@ -4253,11 +4274,11 @@ Full Debug/source live qualification and standalone Platform handoff controls co
 - **Standalone Platform `2fb644bf` handoff controls:** Built `Hexalith.Platform.Composition.Tests` against disposable sibling checkouts at the exact Folders `cc0b3039` root gitlinks (`0` errors, `10` Aspire 17 `CS0618` warnings). Passed **48/48** focused enrollment cases (`1` explicit selected separately), **1/1** live unchanged consumer and fresh-host adoption (`8` resources, `6` workloads, `0` remaining containers/paths), and **1/1** live bridge cancellation (`requestPublished`, `cancellationObserved`, `releasePublished`, `childAliveAfterCleanup` all `true`; `0` remaining containers/paths). Tracked `references/Hexalith.Platform` remained clean and the disposable workspace was removed.
 - **Known outside-scope source-mode limit retained:** In Debug/source mode against EventStore `e305c56d2` (`5.7.1+`), `Hexalith.Folders.Workers.Tests` still has 2/204 failing tenant-revocation cases (`WorkersTenantEventTests.ExhaustedConditionalWritesFailTheCallbackAndKeepTheSameRevocationRetryable`) because EventStore 5.7+ retains the subscription delivery marker after handler failure (package builds stay pinned to EventStore `5.6.0` in `Directory.Packages.props`).
 
-Story 12.2 remains `in-progress`. [Current-pin qualification](evidence/story-12-2-current-pins-20261129.json) · [Platform owner handoff](evidence/story-12-2-platform-owner-handoff-20261129.json) · [Approval request](story-12-2-platform-owner-approval-request-2026-11-29.md)
+Story 12.2 remains `in-progress`. [Current-pin qualification](../../../../implementation-artifacts/evidence/story-12-2-current-pins-20261129.json) · [Platform owner handoff](../../../../implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261129.json) · [Approval request](../../../../implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-29.md)
 
 ### Platform owner acceptance on 2026-11-29
 
-Jerome explicitly replied “accept” to the Platform owner approval request on 2026-11-29. The decision satisfies `EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY` for disposable source qualification on Folders `cc0b303953fc2cc2928d24658f98112c01bd2968`, EventStore `e305c56d2e77f535e53002e3c81468e01b630463`, and its Platform gitlink `2fb644bf583e341037d75900efb487e17e981810` (superseding the earlier 2026-11-26 acceptance on `a2f4dbcf` / `3848af49`). The receipts cover live enrollment and issuer controls, standalone Platform fresh-host adoption and bridge cancellation, all three strict durability passes plus quiet-load SM4 budget passes (`command_acknowledgement` p95 `499.52 ms` ≤ `1,000 ms`, `status_read` p95 `149.02 ms` ≤ `500 ms`, `workers_operational_delivery` p95 `931.688 ms` ≤ `1,000 ms`), 1,900 runtime assembly bindings, and zero owned cleanup remainders. [Approval request](story-12-2-platform-owner-approval-request-2026-11-29.md) · [Current-pin qualification](evidence/story-12-2-current-pins-20261129.json) · [Platform control receipt](evidence/story-12-2-platform-owner-handoff-20261129.json) · [External dependency tracker](../planning-artifacts/planning-story-manifest.yaml)
+Jerome explicitly replied “accept” to the Platform owner approval request on 2026-11-29. The decision satisfies `EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY` for disposable source qualification on Folders `cc0b303953fc2cc2928d24658f98112c01bd2968`, EventStore `e305c56d2e77f535e53002e3c81468e01b630463`, and its Platform gitlink `2fb644bf583e341037d75900efb487e17e981810` (superseding the earlier 2026-11-26 acceptance on `a2f4dbcf` / `3848af49`). The receipts cover live enrollment and issuer controls, standalone Platform fresh-host adoption and bridge cancellation, all three strict durability passes plus quiet-load SM4 budget passes (`command_acknowledgement` p95 `499.52 ms` ≤ `1,000 ms`, `status_read` p95 `149.02 ms` ≤ `500 ms`, `workers_operational_delivery` p95 `931.688 ms` ≤ `1,000 ms`), 1,900 runtime assembly bindings, and zero owned cleanup remainders. [Approval request](../../../../implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-29.md) · [Current-pin qualification](../../../../implementation-artifacts/evidence/story-12-2-current-pins-20261129.json) · [Platform control receipt](../../../../implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261129.json) · [External dependency tracker](../../../planning-story-manifest.yaml)
 
 Story 12.2 and the sprint remain in progress. Package publication (including EventStore 5.7+ tenant-event retryability), mixed-version authority compatibility qualification, staging and deployed-consumer evidence, PD10/A6b governance, and independent whole-story acceptance remain open.
 
@@ -4292,13 +4313,13 @@ Following user selection on 2026-11-29 after Platform owner acceptance of `EXT-P
 - [x] **Verification & evidence:**
   - Build Debug/source (`-p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.7.0 -p:EnablePrivateCatalogInvocationProof=true -p:VersionSuffix=story12-2-qualification`) with 0 errors and verify affected Release/package build (`Hexalith.Folders.Workers.csproj` with `-c Release -p:UseHexalithProjectReferences=false -p:UseNuGetDeps=true`) compiles with 0 errors.
   - Run individually: `Hexalith.EventStore.Client.Tests` (Subscriptions), `Hexalith.EventStore.Server.Tests` (Routing: `RouteCatalogMixedVersionWriterTests`, `RouteCatalogActiveGenerationLeaseTests`, `Sm4RouteCatalogOptimizationTests`, `RouteCatalogLeaseBorrowingAndDefaultReuseTests`, `HeldMetadataDispatchTests`), `Hexalith.EventStore.Contracts.Tests` (`Routing`), `Hexalith.Folders.Workers.Tests` (full 204+ tests), `Hexalith.Folders.Tests` (TenantAccess + OperationalStatus + frozen matrix audit), `Hexalith.Folders.Server.Tests` (tenant/operational/security), and `Hexalith.Folders.Contracts.Tests` (PD10 conformance — refresh mutable pending PD10 manifest if compile inputs changed, keeping dated PD10 immutable).
-  - Verify `<frozen-after-approval>` hashes and all three protected acceptance test bodies remain unchanged; record exact commands, counts, and outcomes in a new metadata-only evidence file under `_bmad-output/implementation-artifacts/evidence/`. [Evidence](evidence/story-12-2-retryability-mixed-version-20261129.json)
+  - Verify `<frozen-after-approval>` hashes and all three protected acceptance test bodies remain unchanged; record exact commands, counts, and outcomes in a new metadata-only evidence file under `_bmad-output/implementation-artifacts/evidence/`. [Evidence](../../../../implementation-artifacts/evidence/story-12-2-retryability-mixed-version-20261129.json)
 
 **Independent review & post-patch verification (2026-11-29):**
 
-- **Step 4 independent review:** All three lenses (`blind-hunter`: 10, `edge-case-hunter`: 2, `verification-gap`: 0 gaps + 1 other) reported 13 findings (`0` `intent_gap`, `0` `bad_spec`, `0` `defer`, `2` rejected `false`, `7` `patch` root groups applied and verified; every finding logged in `## Review Triage Log`). Patches hardened `HEXALITH_EVENTSTORE_NO_EFFECT_EXCEPTION` for future EventStore `>= 5.7.2` NuGet packages (keeping `5.6.0`/`5.7.0`/`5.7.1` safe), made `FoldersTenantEventHandler` first-handler ordering immune to pre-registered `AddHexalithTenants` in both Workers and Server, preserved `HostObservationReuseWindow` when `ShareActiveGenerationFences = false`, added safe metadata-only debug logging + real `DaprEventStoreDomainEventMarkerStore` / short-circuit / release-failure tests, expanded mixed-version compatibility tests (real legacy lifecycle interleaving, DI config binding/default, rolling-upgrade observation reuse, sealed-fence strip mid-`ReconcileAsync`, authority drift + duplicate `LeaseId` release refusals), and clarified the `2026-11-29` reconciliation scope in [spec-12-2-external-workload-authority.md](spec-12-2-external-workload-authority.md) (`status: 'done'`).
+- **Step 4 independent review:** All three lenses (`blind-hunter`: 10, `edge-case-hunter`: 2, `verification-gap`: 0 gaps + 1 other) reported 13 findings (`0` `intent_gap`, `0` `bad_spec`, `0` `defer`, `2` rejected `false`, `7` `patch` root groups applied and verified; every finding logged in `## Review Triage Log`). Patches hardened `HEXALITH_EVENTSTORE_NO_EFFECT_EXCEPTION` for future EventStore `>= 5.7.2` NuGet packages (keeping `5.6.0`/`5.7.0`/`5.7.1` safe), made `FoldersTenantEventHandler` first-handler ordering immune to pre-registered `AddHexalithTenants` in both Workers and Server, preserved `HostObservationReuseWindow` when `ShareActiveGenerationFences = false`, added safe metadata-only debug logging + real `DaprEventStoreDomainEventMarkerStore` / short-circuit / release-failure tests, expanded mixed-version compatibility tests (real legacy lifecycle interleaving, DI config binding/default, rolling-upgrade observation reuse, sealed-fence strip mid-`ReconcileAsync`, authority drift + duplicate `LeaseId` release refusals), and clarified the `2026-11-29` reconciliation scope in [spec-12-2-external-workload-authority.md](../../../archive-v6/implementation-artifacts/spec-12-2-external-workload-authority.md) (`status: 'done'`).
 - **Final post-patch verification (0 build errors, 0 test failures, 0 skips):** `Hexalith.EventStore.Client.Tests` (`Subscriptions`: `94/94`), `Hexalith.EventStore.Server.Tests` (focused mixed-version/active-generation/SM4/borrowing/held-metadata routing: `120/120`), `Hexalith.EventStore.Contracts.Tests` (`Routing`: `234/234`), `Hexalith.Folders.Workers.Tests` (full: `206/206`, including both `ExhaustedConditionalWritesFailTheCallbackAndKeepTheSameRevocationRetryable` cases and pre-registered `AddHexalithTenants`), `Hexalith.Folders.Tests` (`OperationalStatus` + `TenantAccess`, all 5 frozen matrix rows: `194/194`), `Hexalith.Folders.Server.Tests` (focused endpoint/handler/composition/tenant-store: `60/60`), and `Hexalith.Folders.Contracts.Tests` (`*Pd10*`: `46/46`, mutable pending PD10 manifest refreshed at `1,753` artifacts, `candidate_set_sha256: 4fe0c59b...`, dated immutable PD10 unchanged). Release/NuGet `5.6.0` build of `Hexalith.Folders.Workers.csproj` passed (`0` warnings, `0` errors). Both `<frozen-after-approval>` hashes (`ba0f8873...`, `a31c07d7...`) and all three protected acceptance test bodies match unchanged; `git diff --check` is clean in both repositories; no commits, pushes, pin updates, or gitlink changes were made.
-- **Remaining open Story 12.2 gates:** EventStore `5.7.2+` package publication & centrally pinned consumption, staging and deployed-consumer evidence (including persistent owner enrollment under Platform Story 10.1), PD10/A6b governance approval, and independent whole-story acceptance. [Updated evidence](evidence/story-12-2-retryability-mixed-version-20261129.json)
+- **Remaining open Story 12.2 gates:** EventStore `5.7.2+` package publication & centrally pinned consumption, staging and deployed-consumer evidence (including persistent owner enrollment under Platform Story 10.1), PD10/A6b governance approval, and independent whole-story acceptance. [Updated evidence](../../../../implementation-artifacts/evidence/story-12-2-retryability-mixed-version-20261129.json)
 
 ### Mixed retry outcomes and current checkout qualification — 2026-11-29
 
@@ -4308,7 +4329,7 @@ The exact-pin Debug solution and AppHost test project both stopped at the FrontC
 
 The final Release CI solution build passed with zero warnings and errors. Workers passed 208 source and 206 package cases, Server passed 71 focused source cases, and PD10 passed 46 cases per mode. All five frozen matrix rows had passing component coverage across 95 cases in each of the package lane and the Debug lane using EventStore source with the pinned FrontComposer package. The regenerated pending PD10 inventory binds 1,753 artifacts and remains pending A6b.
 
-Story 12.2 remains `in-progress`. Exact-pin live qualification, EventStore `5.7.2+` publication and centrally pinned consumption, staging and deployed-consumer evidence under Platform Story 10.1, PD10/A6b approval, and independent whole-story acceptance are open. [Current checkout evidence](evidence/story-12-2-current-checkout-20261129.json)
+Story 12.2 remains `in-progress`. Exact-pin live qualification, EventStore `5.7.2+` publication and centrally pinned consumption, staging and deployed-consumer evidence under Platform Story 10.1, PD10/A6b approval, and independent whole-story acceptance are open. [Current checkout evidence](../../../../implementation-artifacts/evidence/story-12-2-current-checkout-20261129.json)
 
 ### FrontComposer compatibility qualification — 2026-11-29
 
@@ -4316,7 +4337,7 @@ The disposable Debug/source graph selected FrontComposer commit `89b9b77ea23caa7
 
 All 208 Workers tests and all three live durability scenarios passed with zero skips. Operational durability took 245.344 seconds, folder durability 141.390 seconds, and bounded history 2,362.404 seconds. The bounded run recovered after four process replacements, grew from 10,001 to 10,002 synthetic original-primary positions, and verified the final checkpoint after conflicting redeliveries. All 1,330 loaded assembly observations matched the audited build. The runs recorded zero source or runtime drift and zero observed cleanup remainders.
 
-Operational p95 was 590.334 ms for command acknowledgement, 120.683 ms for status reads, and 1,059.039 ms for Worker delivery. The first two met their budgets. The Worker delivery diagnostic exceeded its 1,000 ms target. The repeat build matched all 14 revision and source inventories, and the quiet-host preflight expired without reaching the existing load threshold of 9. The checked-in FrontComposer revision still blocks exact-pin live qualification. [Compatibility qualification evidence](evidence/story-12-2-frontcomposer-owner-candidate-20261129.json)
+Operational p95 was 590.334 ms for command acknowledgement, 120.683 ms for status reads, and 1,059.039 ms for Worker delivery. The first two met their budgets. The Worker delivery diagnostic exceeded its 1,000 ms target. The repeat build matched all 14 revision and source inventories, and the quiet-host preflight expired without reaching the existing load threshold of 9. The checked-in FrontComposer revision still blocks exact-pin live qualification. [Compatibility qualification evidence](../../../../implementation-artifacts/evidence/story-12-2-frontcomposer-owner-candidate-20261129.json)
 
 ### Local EventStore package consumption — 2026-11-29
 
@@ -4324,7 +4345,7 @@ EventStore’s release packer built and validated all 14 packages from producer 
 
 A disposable Folders checkout selected `5.8.0` in package mode and resolved `5.7.1` in Debug source mode. The Release Workers build and all 208 tests passed, including five revocation, ambiguous-write and registration-order cases. The six EventStore runtime assemblies matched their decoded package bytes, and all 28 Folders restore graphs used the candidate packages. The first Workers trial exposed two repository-discovery failures caused by the output layout. The normal repository-relative build resolved both.
 
-The full Release CI solution reached the Tenants catalog guard after validating the Builds catalog. `BuildSelectedTenantsCatalogOwner` passes the Folders package version to the pinned Tenants host. Its guard refused the local `5.8.0` selection for the host, Server and Contracts. After the protected upstream release publishes the fix, qualify the actual released version with the Tenants owner, then update Folders’ package-mode selector and rerun full Release CI against the published packages. The shared source catalog has a separate FrontComposer compatibility requirement. Package publication and full consumption remain open. [Package qualification evidence](evidence/story-12-2-eventstore-package-consumption-20261129.json)
+The full Release CI solution reached the Tenants catalog guard after validating the Builds catalog. `BuildSelectedTenantsCatalogOwner` passes the Folders package version to the pinned Tenants host. Its guard refused the local `5.8.0` selection for the host, Server and Contracts. After the protected upstream release publishes the fix, qualify the actual released version with the Tenants owner, then update Folders’ package-mode selector and rerun full Release CI against the published packages. The shared source catalog has a separate FrontComposer compatibility requirement. Package publication and full consumption remain open. [Package qualification evidence](../../../../implementation-artifacts/evidence/story-12-2-eventstore-package-consumption-20261129.json)
 
 ### Published package and current checkout qualification — 2026-11-30
 
@@ -4334,7 +4355,7 @@ The exact-pin Debug AppHost build stopped at `references/Hexalith.FrontComposer/
 
 The first mixed live operational run reached the post-restart retained-stream read and timed out. A route-catalog state write began without observed completion before cancellation. One retry started after the 600-second quiet-load preflight expired at a minimum of `15.16` against the target of `9`. It passed bootstrap and timed out during admission of `InitializeOrganizationAclBaseline`. The two runs matched all 613 observed assembly bindings with zero source or runtime drift and zero owned cleanup remainders. Both stopped before recording SM4 results. This session did not run the mixed folder and bounded-history live checks. The four documented durability commands now explicitly select the opt-in tests.
 
-Story 12.2 remains `in-progress` pending exact-pin live and SM4 qualification, staging and deployed-consumer evidence under Platform Story 10.1, PD10/A6b approval, and independent whole-story acceptance. [Current checkout qualification](evidence/story-12-2-current-qualification-20261130.json)
+Story 12.2 remains `in-progress` pending exact-pin live and SM4 qualification, staging and deployed-consumer evidence under Platform Story 10.1, PD10/A6b approval, and independent whole-story acceptance. [Current checkout qualification](../../../../implementation-artifacts/evidence/story-12-2-current-qualification-20261130.json)
 
 ### Current source checkout qualification — 2026-11-30
 
@@ -4344,19 +4365,19 @@ Operational durability, folder durability, and bounded-history acceptance each p
 
 Operational acknowledgement p95 was 2,574.493 ms against the 1,000 ms budget, and status-read p95 was 608.273 ms against 500 ms. Worker delivery p95 was 4,641.974 ms against its 1,000 ms diagnostic target. The one-minute load averaged 47.51 during that run. The follow-up rebuild matched all 14 working revisions and the audited compile inputs and restore graphs. Its operational rerun started at load 8.96 and canceled during Aspire application startup before authenticated bootstrap, so it yielded no SM4 measurements. Its 55 observed assembly bindings matched and teardown removed all observed owned resources.
 
-The AppHost README now gives the Platform launcher and prerequisite build settings for the three current scenarios. The pending PD10 inventory regenerated byte for byte. Story 12.2 remains `in-progress` pending live qualification of the committed gitlinks, SM4, staging and deployed-consumer evidence under Platform Story 10.1, PD10/A6b approval, and independent whole-story acceptance. [Working source checkout evidence](evidence/story-12-2-working-source-20261130.json)
+The AppHost README now gives the Platform launcher and prerequisite build settings for the three current scenarios. The pending PD10 inventory regenerated byte for byte. Story 12.2 remains `in-progress` pending live qualification of the committed gitlinks, SM4, staging and deployed-consumer evidence under Platform Story 10.1, PD10/A6b approval, and independent whole-story acceptance. [Working source checkout evidence](../../../../implementation-artifacts/evidence/story-12-2-working-source-20261130.json)
 
 ### Quiet-host retry preflight — 2026-11-30
 
 In the preceding quiet run, Aspire lost access to six fixture containers before the application startup deadline. EventStore and Tenants were waiting for Keycloak health, and Dapr placement and scheduler connections were refused. The cause of the container loss is unresolved.
 
-The isolated retry built the Debug solution, Memories host and fold observer with zero errors and one existing Tenants Aspire warning. Its audit matched the same 14 working revisions, 236 producer copies and 16 restore graphs. The 600-second preflight recorded 41 one-minute load samples with a minimum of 12.29 against the target of 9. The wrapper exited 75 before launching Aspire and removed the disposable checkout. SM4 has no new measurements. [Startup retry evidence](evidence/story-12-2-startup-retry-20261130.json)
+The isolated retry built the Debug solution, Memories host and fold observer with zero errors and one existing Tenants Aspire warning. Its audit matched the same 14 working revisions, 236 producer copies and 16 restore graphs. The 600-second preflight recorded 41 one-minute load samples with a minimum of 12.29 against the target of 9. The wrapper exited 75 before launching Aspire and removed the disposable checkout. SM4 has no new measurements. [Startup retry evidence](../../../../implementation-artifacts/evidence/story-12-2-startup-retry-20261130.json)
 
 ### FrontComposer pin candidate — 2026-11-30
 
 The disposable candidate kept the EventStore gitlink at `93e9466e80ca3b32db8d1a81e478cf827be1418b` and selected FrontComposer `d1a6f9f79053ad552d17e27e8e58a675e79e5c16` as its sole dependency change. The Debug solution built with one existing Tenants Aspire warning and zero errors. The audit matched 236 assembly and symbol copies and 16 restore graphs against the prior working-source verification. All 96 focused matrix and tenant-access cases and nine AppHost composition and enrollment cases passed.
 
-The quiet preflight exited 75 before starting Aspire. A separate functional run passed the unchanged operational durability test in 404.733 seconds with zero skips. All 584 audited runtime observations matched. The disposable checkout was removed, with zero observed owned containers, processes, or directories remaining. One container remained unattributed. Under a mean one-minute host load of 41.009, command acknowledgement p95 was 4,708.921 ms and status-read p95 was 632.639 ms, both above their budgets. SM4 remains open. Recording the candidate gitlink in Folders requires owner approval. [FrontComposer candidate evidence](evidence/story-12-2-frontcomposer-candidate-20261130.json)
+The quiet preflight exited 75 before starting Aspire. A separate functional run passed the unchanged operational durability test in 404.733 seconds with zero skips. All 584 audited runtime observations matched. The disposable checkout was removed, with zero observed owned containers, processes, or directories remaining. One container remained unattributed. Under a mean one-minute host load of 41.009, command acknowledgement p95 was 4,708.921 ms and status-read p95 was 632.639 ms, both above their budgets. SM4 remains open. Recording the candidate gitlink in Folders requires owner approval. [FrontComposer candidate evidence](../../../../implementation-artifacts/evidence/story-12-2-frontcomposer-candidate-20261130.json)
 
 ### Committed source and SM4 qualification — 2026-11-30
 
@@ -4366,4 +4387,363 @@ The three unchanged live durability scenarios passed with zero skips. Operationa
 
 The operational run entered at a one-minute host load of 8.45 and averaged 11.24. Command acknowledgement p95 was 692.763 ms against 1,000 ms, and status-read p95 was 165.281 ms against 500 ms. Worker delivery p95 was 811.456 ms against its 1,000 ms diagnostic target. SM4 passed on the committed cohort. The pending 1,754-entry PD10 inventory regenerated byte for byte.
 
-Story 12.2 remains `in-progress` pending Platform Story 10.1 staging enrollment and deployed-consumer evidence, PD10/A6b approval for the current candidate, and independent whole-story acceptance. The recorded Platform owner decision covers the November 29 disposable cohort. [Committed-cohort qualification](evidence/story-12-2-committed-cohort-20261130.json)
+Story 12.2 remains `in-progress` pending Platform Story 10.1 staging enrollment and deployed-consumer evidence, PD10/A6b approval for the current candidate, and independent whole-story acceptance. The recorded Platform owner decision covers the November 29 disposable cohort. [Committed-cohort qualification](../../../../implementation-artifacts/evidence/story-12-2-committed-cohort-20261130.json)
+
+## Prior builds
+
+#### spec-12-2-external-workload-authority
+
+- Archived source — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-2-external-workload-authority.md`
+- Source baseline — `5107222fe6be005e800f3d8bac296b89f5310087`
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Folders source reads require exact signed tenant/domain bindings. Its ordinary Keycloak credentials cannot issue the SDK profile, so acquisition refuses before source transport.
+
+**Approach:** Extend the existing Keycloak authority through a Platform-owned provider and explicit enrollment integration. Platform AD-6 establishes realm-contract ownership; it does not establish a new standalone issuer. Implement locally against the installed 26.6.4 server without changing dependency pins. Keep activation blocked until actual protected trust and grants are supplied and verified.
+
+**Renegotiated (2026-11-13, Jerome, [sprint-change-proposal-2026-11-13](../../../sprint-change-proposal-2026-11-13/sprint-change-proposal-2026-11-13.md)):** The strict acceptance fixture draws a new run identity for every run, so a pre-provisioned owner manifest can never match its callers or tenant. Inside that disposable fixture only, verified enrollment comes from the Platform run-owned authority (Platform Story 2.12). That authority is a disposable Keycloak 26.6.4 with the same provider, enrolled for exactly that run's cohort and tenant and verified by the unchanged consumer. Persistent, staging and production enrollment stays owner-provisioned (Platform Story 10.1). Updating the Folders Platform gitlink to the commit that delivers Story 2.12 is the one authorized dependency-pin change.
+
+**Renegotiated canonical audience (2026-11-13, Jerome, “approve”, [bounded proposal](../../../../implementation-artifacts/proposal-12-2-canonical-workload-audience.md)):** The unchanged-consumer requirement has one bounded exception: correct Platform's gateway grant/receiver audience selection to the native SDK's logical `eventstore` audience. Preserve each actual run-specific caller/client ID, physical Dapr target, callback audience, exact operation/binding set, grant count and every existing cryptographic, expiry and refusal check. Update the matching producer validator, component inventory, runbook and tests, and add real SDK issuance plus physical-audience refusal controls. This does not authorize accepting both audiences, adding grants, changing strict tests/budgets/retries, changing dependency pins, committing, pushing or deploying.
+
+## Boundaries & Constraints
+
+**Always:** Validate authenticated client, server-owned caller, exact audience, operation and complete binding set. Require one current, unambiguous, nonrevoked grant with identity, positive revision and bounded validity. Preserve independent RSA proofs, human authentication, SDK guards, source authorization and metadata-only grants. Preserve callback AllowUnbound grants, query-envelope digests and Tenants bootstrap/source permissions separately. Bound tokens to 120 seconds and grant/signer expiry. Qualify TLS and actual enrollment separately from synthetic component signers. Label run-owned enrollment evidence as run-owned; it never qualifies owner enrollment.
+
+**Never:** Embed an issuer in Folders, activate the SDK fixture, infer enrollment from an option, generate or trust a signer outside the Platform run-owned authority, reuse a run-owned enrollment for another run or present it as owner enrollment, borrow another workload's identity, broaden grants, fabricate source zero, alter strict tests/deadlines/retries, deploy, publish, change dependency pins other than the approved Platform gitlink update, commit or push.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected behavior | Failure |
+|---|---|---|---|
+| Bound source | Own client; exact tenant/folders; eventstore/stream-read | Independently validated signed scope; RSA source proof still required | No transport on refusal |
+| Invalid admission | Wrong client/caller/tenant/domain/audience/operation; missing/extra bindings; stale/revoked/ambiguous grant | Refuse issuance | No fallback |
+| Existing traffic | Exact enrolled unbound callbacks/bootstrap/source; bound query digest | Preserve each separate permission | No implicit grant |
+| Invalid assertion | Malformed, expired, altered signature/scope; cancellation | SDK refuses or propagates cancellation | No source request |
+| Missing enrollment | Absent owner references (outside the fixture), or a missing or failed run-owned authority (inside it) | Remain disabled; identify missing inputs | No runtime qualification claim |
+| Run-owned enrollment | Platform producer manifest for this run's exact cohort and tenant | Consumer with the approved audience-selection correction verifies TLS, signer and every probe; profile enabled before catalog capture; evidence labeled run-owned | Foreign-run or mismatched manifest refuses; no fallback |
+| Canonical gateway audience | Actual enrolled run-specific caller; native SDK audience `eventstore`; exact bootstrap/source operation and bindings | SDK obtains an independently verified assertion; receiver expects exactly `eventstore`; physical target/caller identities stay run-specific | Physical-app-ID audience substitution and altered bindings refuse; no extra audience/grant |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `references/Hexalith.Platform/_bmad-output/planning-artifacts/architecture/architecture-platform-2026-09-27/ARCHITECTURE-SPINE.md`, AD-6: existing Keycloak; Platform realm contract; EventStore claim semantics.
+- Platform `src/Hexalith.Platform.Identity/`: admission verification, not an OAuth issuer. Do not repurpose its signer or enrollment receipts.
+- Platform `src/Hexalith.Platform.Composition/Declarations/eventstore.json`: existing `workload-issuer-client-secret` reference; no binding enrollment.
+- EventStore `src/Hexalith.EventStore.ServiceDefaults/Authentication/WorkloadAuthorizationDetails.cs`, `WorkloadAuthorityGrant.cs`, `JwtWorkloadAssertionIssuer.ResourceBindings.cs`: existing protocol and independent validation. Fixture authority and host refusal stay intact.
+- Folders `src/Hexalith.Folders.AppHost/Program.cs`, `tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs`: supported dedicated workload trust/client configuration; capture catalog only after cohort configuration.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] Platform `infrastructure/keycloak-workload-binding/pom.xml` and `src/main/java/com/hexalith/security/WorkloadBindingProtocolMapper.java`, `WorkloadBindingGrantPolicy.java`, `WorkloadBindingClientPolicyExecutor.java`: add provider and exact validation through supported Keycloak SPIs; retain Keycloak credential validation/signing. Reject oversized/duplicate fields; exclude protected values from errors/logs.
+- [x] Platform `docs/security/workload-binding-enrollment.md`: document protected enrollment, validity/revocation, reload, independent TLS/signer verification, disable/cleanup and exact grant inventory. Distinguish source implementation from enrollment authority.
+- [x] Folders AppHost/fixture above: consume supported provider enrollment and dedicated `Authentication:WorkloadJwtBearer`/`Authentication:WorkloadIssuer`; configure every affected actual receiver/caller before catalog capture. Enable the profile only with verified enrollment. Source integration and component controls are complete; actual protected activation remains blocked.
+- [x] Platform provider `src/test/java/com/hexalith/security/WorkloadBindingGrantPolicyTest.java` and Folders `tests/Hexalith.Folders.Server.Tests/EnrolledWorkloadSourceBoundaryTests.cs`: qualify the matrix with actual issuer controls; preserve existing tests. Qualification is explicitly disposable-component-only, using the actual 26.6.4 credential/signing implementation.
+- [x] Approved audience correction: Platform `src/Hexalith.Platform.Composition/PlatformWorkloadEnrollmentInventory.cs`, `PlatformWorkloadEnrollment.cs`, `infrastructure/keycloak-workload-binding/run_owned.py`, `run_owned_component.py` and `tests/Hexalith.Platform.Composition.Tests/PlatformRunOwnedWorkloadEnrollmentTests.cs`: implement the five-file proposed correction. Preserve exact verification and grants; replace the gateway audience rather than adding another.
+- [x] Approved audience regressions: the same Platform test files and Folders `tests/Hexalith.Folders.AppHost.Tests/WorkloadEnrollmentComponentTests.cs`: exercise real SDK issuance for Tenants command-submit/unbound source and Folders exact bound source against the actual owned authority; require canonical audience, independent scope checks and failure before transport for a physical-app-ID audience. Preserve existing receipt/TLS/signer/binding controls and add an executable inventory rejection for physical-audience substitution. Platform `docs/security/workload-binding-enrollment.md` documents the logical gateway audience separately from caller/transport IDs.
+- [x] Approved audience focused qualification: run relevant Python/provider and individual Debug/source Platform/Folders controls serially; bind exact source/outputs/results and release them without an active build/test/topology. Preserve earlier packets and all protected bodies. The parent then owns coherent runtime/Memories/PE/PDB/assets audit, actual loaded observations and the unchanged strict class. Current runtime results and any remaining failure must stay explicit; no whole-story completion is inferred from component passes.
+- [x] External prerequisite (not implemented here): Platform Story 2.12 delivers the run-owned workload-binding authority. Then update the Folders `references/Hexalith.Platform` gitlink to exactly that commit; no other pin changes. (Satisfied at Folders `cc0b303953fc2cc2928d24658f98112c01bd2968` with Platform gitlink `2fb644bf583e341037d75900efb487e17e981810`, accepted by Platform owner on 2026-11-29.)
+- [x] Folders `tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs`: after the final cohort, replicas and `TenantId` are selected, start the Platform run-owned authority, then call the unchanged `PlatformWorkloadEnrollment.ConfigureAsync` before catalog capture. Dispose the authority with the fixture's other owned resources. `src/Hexalith.Folders.AppHost/Program.cs` keeps owner references as its only activation path. Add a focused control showing that a missing or failed authority leaves the profile disabled.
+- [x] `_bmad-output/implementation-artifacts/evidence/`: bind coherent Debug/source runtime, focused results, unchanged strict real-provider result, source/loaded identities and owned cleanup, labeled run-owned enrollment. Keep privacy, governance and performance gates separate. (Bound on 2026-11-29 in [evidence/story-12-2-current-pins-20261129.json](../../../../implementation-artifacts/evidence/story-12-2-current-pins-20261129.json) and [evidence/story-12-2-platform-owner-handoff-20261129.json](../../../../implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261129.json) as run-owned enrollment evidence.)
+
+**Acceptance Criteria:**
+- Given verified enrollment (run-owned inside the disposable strict fixture, owner-provisioned elsewhere), when the enrolled clients acquire assertions, then source, callback, query and Tenants traffic retain their exact permissions.
+- Given the rebuilt audited runtime, when unchanged strict real-provider acceptance runs, then current source/Workers evidence and its original 403 control pass without skips or relaxed budgets.
+- Given no verified enrollment (no owner references outside the fixture, or a missing or failed run-owned authority inside it), when local qualification finishes, then the profile stays disabled, the exact activation blockers are reported and story 12.2 stays incomplete.
+- Given a run-owned enrollment, when its evidence is recorded, then it is labeled run-owned, claims no owner-enrollment qualification and is refused for any other run.
+
+## Implementation Notes
+
+- Active audience continuation: use current root `db40bda8a107fcb03405e074810be16c0d47c85f` and Platform `a7f901ae79ed5fd7ad2f04f0779b21108a4cdee9`, preserving all existing Folders changes from prior qualification. The approved patch is a starting implementation; extend its regressions as specified above. No renderer rerun, Git mutation, dependency update or competing parent build/runtime is needed. Private logging/audit helpers from prior phases may be reused only without overwriting their results. Local builds use Debug, `UseHexalithProjectReferences=true`, `UseNuGetDeps=false`, `HexalithEventStoreVersion=5.0.1`, `VersionSuffix=story12-2-qualification`; root-declared dependency paths must be supplied when a Platform source build otherwise selects nested references. Never initialize nested submodules.
+
+- Platform owns the provider and shared enrollment consumer. Folders links the consumer into its existing AppHost; no issuer, grant writer or fixture-authority activation was added to Folders. Memories remains outside this enrollment.
+- The consumer verifies protected manifest bytes against a separately configured approved SHA-256, complete exact traffic probes, normal TLS, pinned RSA SPKI and fresh independently verified assertions before enabling the dedicated SDK profile. The fixture applies this after selecting all actual caller identities and before catalog capture; its manual bootstrap/capacity assertions use the enrolled SDK configuration when active.
+- Missing `Folders:WorkloadEnrollment:ManifestPath` and `Folders:WorkloadEnrollment:ManifestSha256`, absent approved TLS/signer/grants and the outstanding current strict acceptance keep this child and story 12.2 **in-progress**. Disposable component signers and credentials establish no owner enrollment.
+- From 2026-11-13, the strict fixture's enrollment comes from the Platform run-owned authority (Platform Story 2.12), not from owner references. Until that story lands and the fixture consumes it, the profile stays disabled in the fixture. Owner references remain the only activation path outside the fixture.
+
+## Spec Change Log
+
+- 2026-11-13: Jerome approved the bounded canonical-audience proposal (“approve”). Added the frozen exception and canonical-audience matrix row, narrowed the run-owned row's unchanged-consumer wording to permit that exception, and added actionable source/regression/qualification tasks. The parent frozen block and strict bodies remain unchanged. Prior child frozen SHA-256: `baf299675fe11e5807e0792ad53feb8a8c3837bba5a29735b805ac410ff8b433`.
+
+- 2026-11-11: Implemented the approved source prerequisite and recorded component qualification; frozen intent and all strict acceptance bodies, budgets and retries remain unchanged. Actual protected activation and current strict runtime acceptance are incomplete.
+- 2026-11-13: Human renegotiation (Jerome, [sprint-change-proposal-2026-11-13](../../../sprint-change-proposal-2026-11-13/sprint-change-proposal-2026-11-13.md)). The random per-run fixture identity makes any pre-provisioned owner manifest unmatchable. Frozen intent: added the *Renegotiated* paragraph, the run-owned evidence label (Always), the scoped signer and pin rules (Never), and the *Run-owned enrollment* matrix row; the *Missing enrollment* row was widened. Added the prerequisite and fixture-wiring tasks and AC4; reworded AC1, AC3 and the evidence task. Strict bodies, deadlines, retries and budgets are unchanged. Frozen block SHA-256 before: `69e8a7beff20c976a844e19fc6cd4646c543d7d083909849f849b75d71092840`; the after-value is in the proposal's Appendix.
+
+## Review Triage Log
+
+## Verification
+
+- Build/test the provider against the installed Keycloak version; exercise real credential validation, signing, grant changes and TLS with explicit qualification labels.
+- Restore/build affected .NET projects in Debug with source references; invoke focused xUnit assemblies directly.
+- After verified enrollment and runtime audit, run unchanged `OperationalStatusDurabilityAcceptanceTests`; companion/capacity tests retain their original bodies and budgets.
+- Current metadata-only evidence: [verification.json](../../../../implementation-artifacts/evidence/story-12-2-external-workload-authority-20261111/verification.json). Maven: 23 passed. Debug/source owner Composition, AppHost and Server builds: zero warnings/errors. Direct xUnit: 11 actual-issuer SDK controls, 5 consumer live controls, 8 model/source configuration tests and 23 existing source tests passed without skips.
+- The retained strict result in `story-12-2-current-qualification-20261111.json` is an **earlier-source failure**, with the original expected 403 canceled under its unchanged 75-second policy. Its exact artifact hash and unchanged strict body hash are bound in the new evidence. No new strict run or current Folders/Workers runtime qualification is claimed.
+- The disposable component run observed zero remaining task-owned containers and temporary paths after cleanup, with private directories/files held at 0700/0600. Protected grants, credentials, tokens, keys and local absolute paths are excluded from retained evidence.
+- [Parent gate audit](../../../../implementation-artifacts/evidence/story-12-2-external-workload-authority-20261111/parent-audit.json): all five matrix rows have passing component coverage; frozen intent, source bindings, protected test bodies and source/output copies verify. A final whitespace correction was followed by an AppHost rebuild and successful reruns of the eight focused and sixteen component cases. Actual enrollment and current strict acceptance remain open at workflow step 03.
+
+### Selected latest run-owned qualification — 2026-11-13
+
+The user selected **keep latest**. Platform `a7f901ae79ed5fd7ad2f04f0779b21108a4cdee9`
+contains the producer and bridge; its Story 2.12 spec remains in-progress. Existing final-cohort
+adoption, unchanged consumer invocation, failure controls and owned disposal are implemented.
+The real Keycloak 26.6.4 consumer controls pass for eight resources/six workloads, including
+receipt, TLS, signer, scope and foreign-context refusal controls. Both real fixture runs observe
+verified run-owned enrollment and zero remaining owned resources; no owner enrollment is claimed.
+
+After correcting Folders' stale .NET 10 catalog metadata path, 82 AppHost controls and the
+99-assembly source/PDB/assets audit pass. All 24 actual SDK observations in the final strict run
+match its audited producer. The unchanged strict class nevertheless fails 1/1, zero skips,
+in 142.301 seconds during `ObserveOwnerBootstrapAsync`; its original deadline cancels before
+the scenario body or original 403 control. Source, runtime and working-tree state do not drift
+during that run. This is current failed acceptance evidence, not a completed runtime scenario.
+
+A separate run-owned authority probe observes HTTP 200 for the enrolled physical gateway
+audience and HTTP 400 for the native SDK's logical `eventstore` audience, with the same caller,
+operation and bindings. The [bounded audience proposal](../../../../implementation-artifacts/proposal-12-2-canonical-workload-audience.md)
+would correct the Platform inventory and receiver audience while preserving exact grants and
+cryptographic checks. It remains unapplied because frozen intent requires an unchanged consumer.
+The [metadata-only runtime evidence](../../../../implementation-artifacts/evidence/story-12-2-latest-runtime-20261113.json) binds all
+commands, results, runtime identities and cleanup. External-prerequisite and full acceptance
+evidence tasks remain open; the child and parent stay in-progress pending that decision and
+successful unchanged strict qualification.
+
+### Ordinary rebuild assertion freshness — 2026-11-14
+
+The approved audience correction and all focused live SDK/consumer controls pass. Current strict
+qualification now completes real bootstrap and the original provider-denial/preparation/lock/clean
+release/terminal-read workflow, then fails named-projection discovery with HTTP 401. The receiver
+records `assertion-expired`: the fixture caches its short-lived metadata assertion at bootstrap,
+but refreshes only the capacity lane. This is a fixture credential-lifecycle defect.
+
+- [x] `tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs`: reuse the existing
+  renewal helper before ordinary named discovery and each new shared-rebuild action. Keep the
+  same actual caller, scope and operation; preserve the 120-second token bound, fixed authority
+  lease, strict bodies, original HTTP/action budgets, retry rules and immutable headers within
+  each request retry. A 90-second preflight refresh window covers the existing 75-second action
+  budget without increasing it. Refusal/expired-token negative controls remain unchanged.
+- [x] Rebuild the affected Debug/source graph, run fixture/inventory controls, re-audit exact
+  source/runtime/loaded identities and execute the unchanged strict class in a fresh owned run.
+  Retain the 271.290-second failed attempt and all earlier evidence with their exact-source scope.
+
+
+### Approved audience and current strict result — 2026-11-14
+
+The audience proposal is applied in the selected Platform working tree. The earlier pending
+approval notes above describe prior phases and are superseded by the explicit approved frozen
+exception. The gateway uses exactly `eventstore`; physical caller/target IDs, callback audiences,
+operations, bindings and grant counts remain unchanged. Current source is bound in the
+[focused evidence](../../../../implementation-artifacts/evidence/story-12-2-canonical-audience-focused-20261113.json) and
+[current runtime evidence](../../../../implementation-artifacts/evidence/story-12-2-canonical-audience-runtime-20261114.json).
+
+Final focused qualification passes 23 provider, 44 Python, 36 Platform inventory/refusal,
+one Platform live SDK, one bridge-cancellation, one Folders live SDK, 11 existing actual-issuer
+SDK, five live-consumer, ten enrollment-model and 23 existing source-boundary cases. These
+live results use the actual run-owned authority and include canonical-audience issuance,
+physical-audience substitution refusal and independent scope/source-proof validation.
+The ordinary Platform test-project build still has 52 CA2007 and five CA1062 errors in
+unrelated files; the focused build retains analyzers, production references, package
+registrations, helpers and generated entry points without suppressions.
+
+The full Folders Debug/source solution and Memories runtime builds pass without warnings or
+errors. The fixture refresh passes 82 controls; pending-inventory controls pass 21/21 and the
+unchanged SDK source privacy scanner passes 286/286. All 99 selected assemblies pass the final
+source/PDB/assets audit, with one SDK variant. The final strict run's 116 observed SDK loads
+match its saved pre-run producer; source, heads, working-tree status and runtime bytes are
+stable during each run. The mutable pending inventory binds 1,615 inputs and retains
+`pending-a6b`, `candidate-awaiting-a6b`, disabled production exposure and no closure claim.
+
+The unchanged strict class was executed in three fresh owned runs:
+
+- 271.290 seconds: one failure, zero errors/skips. Real bootstrap, the original provider 403
+  control and prepare/lock/clean-release/terminal-ready assertions pass, then discovery rejects
+  the cached expired assertion. The renewal correction above addresses this fixture defect.
+- 291.099 seconds: one failure, two framework errors, zero skips. Public-status polling cancels
+  and console writes report `No space left on device`; sole causality is not established.
+  Only an owned 64 MiB write/fsync probe was created and removed; no unrelated resources,
+  caches, images or volumes were deleted.
+- 474.271 seconds: one failure, zero errors/skips and no storage error. Bootstrap and the
+  original 403 control pass. Passing sequential assertions verify retained-source/binding
+  exactness, source-time TTLs, all six concerns' integrity and shared empty-checkpoint rebuild,
+  sealed interrupted-generation recovery across changed writer PIDs, resumed promotion and
+  replay, and two concurrent Workers' overlapping-write convergence. The first complete
+  four-host restart succeeds. The second restart fails when DCP's supported EventStore stop
+  command reports `timed out waiting for process to stop`; the false command result is still
+  rejected. Later restart/fault controls and complete SM4 qualification are not reached.
+
+Every run's observed owned descendants, containers and temporary directories are absent after
+cleanup. These are run-owned results; no persistent owner-enrollment qualification is claimed.
+Read-only SDK inspection confirms the logger provider is registered. An isolated synthetic SDK
+host stops and disposes successfully, but does not reproduce the full EventStore/DCP host or
+identify the asynchronous shutdown cause. No SDK shutdown source or telemetry policy was changed.
+The parent scope explicitly excludes “generic SDK shutdown/performance repair or policy changes.”
+
+The approved child frozen SHA-256 remains
+`a31c07d7cb62a688a0ab1e0999a790800f5f9213588663215763230b5adecb03`; parent frozen497c and
+all three protected acceptance bodies remain unchanged. No further dependency update, commit,
+push or deployment was performed. Current strict acceptance, the external prerequisite disposition,
+full SDK/Release-package qualification, PD10/A6b governance, complete SM4 and independent
+whole-story review remain open. This child, parent and sprint story remain in-progress at build
+workflow step 03.
+
+### Current-pin run-owned qualification and Platform owner acceptance — 2026-11-29
+
+> **Status reconciliation note:** This section supersedes the earlier historical 2026-11-11, 2026-11-13, and 2026-11-14 `in-progress`/blocked notes preserved above. Frontmatter `status: 'done'` binds specifically to the committed workload-authority cohort (`cc0b303953fc2cc2928d24658f98112c01bd2968` / `e305c56d2e77f535e53002e3c81468e01b630463` / `2fb644bf583e341037d75900efb487e17e981810`), distinct from any subsequent parent Story 12.2 continuation edits.
+
+Qualification on committed Folders `cc0b303953fc2cc2928d24658f98112c01bd2968`, EventStore `e305c56d2e77f535e53002e3c81468e01b630463`, and Platform gitlink `2fb644bf583e341037d75900efb487e17e981810` (EventStore `5.7.0`, `EnablePrivateCatalogInvocationProof=true`, `VersionSuffix=story12-2-qualification`) satisfied all run-owned workload-authority acceptance criteria for this child spec. Jerome explicitly replied “accept” to the [Platform owner approval request](../../../../implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-29.md) on 2026-11-29, closing `EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY` for disposable source qualification on this pinned cohort (superseding the earlier 2026-11-26 acceptance on `a2f4dbcf` / `3848af49`).
+
+- **Qualification label:** Explicitly **run-owned enrollment** inside the disposable acceptance fixture (Platform Story 2.12). This evidence does **not** qualify persistent, staging, or production owner-provisioned enrollment, which remains separately owned by Platform Story 10.1 (`Folders:WorkloadEnrollment:ManifestPath` / `ManifestSha256` outside the fixture).
+- **Executed coverage & receipts:**
+  - Three unchanged strict durability acceptance classes passed with zero failures or skips: `OperationalStatusDurabilityAcceptanceTests` (`1/1` in `377.334 s` under load spike and `1/1` in `232.966 s` on matched quiet load where all three SM4 budgets passed: command ack p95 `499.52 ms` ≤ `1,000 ms`, status read p95 `149.02 ms` ≤ `500 ms`, Workers delivery p95 `931.688 ms` ≤ `1,000 ms`), `FolderDurabilityAcceptanceTests` (`1/1` in `132.050 s`), and `OperationalStatusBoundedHistoryAcceptanceTests` (`1/1` in `1,860.096 s`, `10,001 → 10,002` positions across 4 changed PIDs).
+  - Producer/runtime binding: `236` audited producer copies, `16` all-project `project.assets.json` graphs, and `1,900` total matching loaded assembly observations with zero issues, zero source/runtime drift, and zero owned cleanup remainders.
+  - Provider, enrollment, and standalone Platform `2fb644bf` controls: `65/65` Platform provider Python controls (including UID 1001 portability and 5 real-container terminal controls), `1/1` Folders run-owned enrollment (`8` resources, `6` workloads), `8/8` AppHost enrollment configuration controls, `11` Server + `5` live AppHost real-issuer controls, `48/48` standalone `Hexalith.Platform.Composition.Tests` enrollment controls, `1/1` live fresh-host adoption, and `1/1` live bridge cancellation.
+- **Immutability & evidence:** Child `<frozen-after-approval>` SHA-256 remains `a31c07d7cb62a688a0ab1e0999a790800f5f9213588663215763230b5adecb03`, parent `<frozen-after-approval>` SHA-256 remains `ba0f887340b68da1029f3c412d6d38b9a8639c20839d0cc65bee049f147f183f`, and all three protected acceptance test bodies remain unchanged. Bound evidence: [story-12-2-current-pins-20261129.json](../../../../implementation-artifacts/evidence/story-12-2-current-pins-20261129.json) · [story-12-2-platform-owner-handoff-20261129.json](../../../../implementation-artifacts/evidence/story-12-2-platform-owner-handoff-20261129.json) · [story-12-2-platform-owner-approval-request-2026-11-29.md](../../../../implementation-artifacts/story-12-2-platform-owner-approval-request-2026-11-29.md). Child spec status is now `done`; parent Story 12.2 retains its separate remaining release, governance, and whole-story acceptance gates.
+
+#### spec-12-2-historical-source-authority
+
+- Archived source — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-2-historical-source-authority.md`
+- Source baseline — `c01f3833844164a7eb2e3af4016123dbb96f3737`
+
+<frozen-after-approval reason="user explicitly authorized implementation of the prerequisite on 2026-11-15">
+
+## Intent
+
+Historical nonterminal/native-release/failed tasks can accept a rolled-back coherent derived triple; expired identity receipts cannot detect cross-position MessageId reuse. Implement and qualify bounded EventStore source authority, then consume it in Folders for both defects.
+
+The owner-selected design is an additive authenticated native streaming scan with bounded pages, contiguous digest verification and equal initial/final current observations. A fresh domain fold selects the requested historical view or candidate message disposition; only the verified result is released. Exact Server/Workers enrollment authorizes this operation without widening ordinary metadata reads.
+
+## Boundaries & Constraints
+
+Preserve frozen acceptance bodies, original source bytes/time deadlines, 400-day derived retention, original completion/earliest closure, SDK limits/CAS/generation/Abort/recovery, leases, caller cancellation and actual-call ownership. Authorize before observation. No unbounded ledger/map, self-attesting evidence copy, domain storage protocol, raw storage/actors, borrowed credentials, changed retry/deadline policy, public v2, publication, deployment, package/gitlink/pin updates or Git mutation. Preserve unrelated changes. Current source/runtime must be rebuilt and audited; historical passes alone cannot qualify it. Use run-with-temp for disposable jobs and retain useful evidence outside its TMPDIR.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input | Expected behavior |
+| --- | --- | --- |
+| Historical | Native acquire/release/task B; failed/unknown; coherent rollback | Latest applicable historical state independently verified; obsolete triple unavailable; legitimate historical reads and pure rejections lawful |
+| Identity | 401-day expiry, repeated/new MessageId | Different position reuse refused before journal/ack; new identity accepted; exact duplicates and source conflicts retain semantics |
+| Observation | Growth, generation inheritance/interleaving, missing proof, gaps, unsupported source | No unverified result or false completion; selected generation/checkpoint remain coherent; source-authorized repair restores lawful live delivery |
+| Capacity/cancellation | 10,001 and 32,769 positions plus growth; cancellation/noncooperative work | Bounded scan succeeds within existing budgets or refuses safely; canceled work never releases evidence or premature ownership |
+| Authorization | Exact caller/op/tenant/domain/resource versus altered/missing grants/proofs/human | Positive only for enrolled workloads and exact scope; other cases refused before source invocation; metadata restrictions preserved |
+
+</frozen-after-approval>
+
+## Code Map
+
+- EventStore root `references/Hexalith.EventStore` owns capability, security and transport. Read its guidance/config/tests. `Client/Streams/AuthoritativeEventStreamReader.cs` supplies algorithm; leave its 10k/16MiB limits unchanged. `AuthoritativeStreamReadDeadline.cs` owns finite deadlines/admission through actual completion.
+- New `INativeSourceScanner.ScanAsync<T>(AggregateIdentity, Func<INativeSourceScanFold<T>>, CancellationToken)` returns owner-constructed `NativeSourceScanResult<T>` with Value/Observation/ReasonCode. Fold has `TryApply(StreamReadEvent)` and `Complete()`. Use fresh fold per attempt; domain has no persistence or success-proof constructor.
+- EventStore `Controllers/StreamsController.cs`, `Client/Gateway/EventStoreGatewayClient.cs`, operation identifiers/policies, `DomainService/EventStoreGatewayWorkloadTransportExtensions.cs`, and separate scan credentials: additive exact workload operation/route and purpose/page/resource-bound proof. Native page ceiling 255 and response bound 2MiB remain. Retain MetadataOnlyCallers=true. Routing `DevelopmentRouteCatalogInputs` and `TechnicalHttpActionObservation` must audit new inputs/action.
+- Folders `Queries/Folders/EventStoreOperationalStatusReadModel.cs:ReadAsync<T>` validates selected rows but lacks independent historical applicability. Scan selected bounded source facts, compare at checkpoint head, then recheck generation/checkpoint before release.
+- `Projections/OperationalStatus/OperationalStatusProjectionWriter.cs:PrepareDeliveryAsync` must verify absent/expired MessageId evidence against source before journal; preserve replay/expiry and retained completion checks. Reuse bounded operational folds without accumulating all historical identities/views. After a remote historical-view scan, recheck its selected value/evidence/applicability and selected generation/checkpoint before duplicate acknowledgment; a mid-scan coherent rollback must refuse without durable admission.
+- `FoldersServiceCollectionExtensions.cs`, Server/Workers registration, AppHost `Program.cs`, and `FolderDurabilityAcceptanceFixture.cs` compose actual scanner credentials and exact operation grants. Do not alter the three acceptance test bodies.
+- Platform `PlatformWorkloadEnrollmentInventory.cs`, `infrastructure/keycloak-workload-binding/{run_owned.py,run_owned_component.py,verify_component.py}` and their tests own the exact issuer inventory. Each affected source caller receives the new operation beside metadata reads; callback/bootstrap grants remain unchanged.
+- Retained reproductions and qualification helpers: `.artifacts/story-12-2-review7-implementation-20261114/notification-historical-native-authority-probe/`, `notification-expired-message-authority-probe/`, `checks.py`, `build-final.py`, and evidence `story-12-2-review7-implementation-20261114.json`. Inspect scripts before adapting; retain originals/failures.
+- Parent `spec-12-2-durable-projections-and-task-completion-pipeline.md` is a historical journal: consult its frozen intent, current review-seven tasks and relevant verification entries selectively. Its entire journal is not required implementation context.
+
+- Frozen bounded-history strict supplies synthetic original histories only to callback/rebuild helpers; these were never primary native events. Preserve its body and source metadata. EventStore.Testing must own a durable synthetic ORIGINAL-primary source fixture, explicitly selected only for the bounded strict run. Add an owner-native-read seam used only by the scan route after unchanged authorization; ordinary/unselected requests use the actual AggregateActor. An explicitly selected missing/incomplete/corrupt fixture refuses without fallback. No general/public import endpoint or domain storage protocol.
+- Test source composition requires Debug, Development, private catalog/run selection, exact tenant/domain and registered synthetic resource IDs. Independently retain original envelope bytes/metadata in append-only owner pages with atomic committed head/incarnation and owner codec; maximum255 events/2MiB append/page/wire, contiguous append and exact existing-position comparison. Conflicts never replace originals; altered test callbacks still reach SDK negative assertions. Persist across EventStore process replacement. NamedDeliveryAsync/NamedProjectAsync register and commit supplied original inputs before existing callbacks only under explicit bounded-history fixture opt-in. Reuse private owner IPC hardening where appropriate. Source pages contain no derived projections/captures/read models. Qualify default-off, scope/refusal, corruption/incomplete source, exact append/duplicate/conflict, bounded capacity and restart. Clearly identify synthetic primary authority separately from production native actor qualification.
+
+## Tasks & Acceptance
+
+- [x] EventStore scanner/transport/security/catalog files above: implement bounded owner API and document its design, grants and refusal contract.
+- [x] EventStore Client/Server/DomainService tests: qualify real registration, exact authorization and refusal, prefix/final verification, capacity/growth, cancellation and actual-call ownership before consumer integration.
+- [x] Folders reader/writer, bounded source selector and actual registrations/enrollment: consume verified current facts; preserve retained semantics and authorization.
+- [x] OperationalStatus persistence/read/retention/generation tests: cover both retained reproductions and every matrix row, original completion/earliest closure, named repair and subsequent lawful delivery.
+- [x] Rebuild current Debug graph with both source flags, normal analyzers, the current catalog EventStore 5.1.0 and story12-2-qualification suffix. Audit source/assets/PDB/loaded identities; run affected owner/consumer/issuer tests individually and unchanged strict acceptance. Retain exact commands, inputs, failures, matrix coverage and cleanup in a new evidence packet.
+- [x] Complete independent review, fix confirmed findings, rerun affected qualification, and update parent unchecked tasks only when demonstrated.
+
+Given enrolled authorized source, when either correction runs, then independently verified current native source determines applicability/identity without new persistent history. Given changing, unauthorized or unsupported source, when scanned, then no false read, completion or durable admission occurs. Given current tests and unchanged strict acceptance, when qualification completes, then evidence names exact current source/binaries and all failures.
+
+## Implementation Notes
+
+No intent gaps or irreversible work. The user already authorized owner selection, implementation, exact enrollment and verification; no repeated approval is required. Trees were initially clean on main. EventStore baseline: 749d162538b321e80401a4b69a7f706ba656c9e0. Story tracker already in-progress; do not regenerate it.
+
+- Owner-first checkpoint: isolated Debug builds passed with normal analyzers and zero warnings/errors; Client 62, Server 1 (actual middleware positive/refusal matrix), DomainService 4 tests passed. All eight new production source paths positively appear in their current owner PDB documents; 42 inspected assembly copies match source/PDB identities and version 5.0.1.0. Initial ordinary-output builds and a corrected authorization-test expectation remain historical setup evidence, not qualification.
+- Parent enrollment slice adds `eventstore:stream-scan-native` only to affected source callers, preserving metadata-only restrictions, callback/bootstrap grants and all unrelated realm users/clients. Every actual caller receives a separate native scan RSA key. Issuer inventories require both exact operations per tenant/domain; omission, duplication or altered scope refuses. The real SDK consumer component now exercises scan credentials, route and proof independently.
+- Enrollment Python checks: new exact-scan inventory test passes. Full suite ran 45 tests with 44 passing and one cross-UID scratch error. The unchanged remaining control passes using its existing reliable cleanup workspace: wrapper mode0700 prevented switched UID1001 from traversing its ancestor. No production policy/private-directory permission changed. Both outcomes, exact hashes and cleanup are retained in `../../.artifacts/story-12-2-source-authority-20261115-parent/enrollment-initial-checks.json`; C# and live issuer enrollment qualification remain pending the current complete consumer graph.
+
+## Spec Change Log
+
+## Review Triage Log
+
+All three context-free layers reviewed the same retained diff `181fd2d5adab99b74dca374735311c0dc53cfb11a733708e5d54dee3dc7ff8bd` before triage. Each finding is graded individually below, before grouping. The first qualification packet is the immutable pre-review input; changed producers require fresh qualification after patches.
+
+| ID | Layer | Verdict | Evidence and route |
+| --- | --- | --- | --- |
+| B1 | Blind | high | `OperationalStatusNativeSourceFold` compares a digest that `OperationalStatusEventReader.Read` normalizes with null-to-one metadata/version and lowercase format. No later native identity guard compares those raw fields, so altered original metadata can be admitted. Direct exact metadata comparisons and conflict regressions are a patch. |
+| B2 | Blind | high | `BoundNativeSourceScanProof.Verify` subtracts two signed longs unchecked before verifying RSA. A valid signature with `IssuedAt=long.MinValue` and a future expiry passes the overflowed lifetime test; current JWT grants do not restore the required independent 30-second proof lifetime. Overflow-safe arithmetic is a patch. |
+| B3 | Blind | medium | `EventPayloadEvolutionException` derives directly from `Exception`, while the scanner's refusal filter excludes it. The real Folders selector calls the evolution registry, so an unsupported retained version escapes the documented refusal API. Add that specific safe exception to refusal handling and test the actual version path; patch. |
+| B4 | Blind | medium | Original append validates expiry before `WaitAsync`, then never checks it after gate ownership or before head publication. Valid queued work can commit after its request expires. Repeat the existing expiry guard at those demonstrated boundaries; patch. |
+| B5 | Blind | medium | `CatalogInvocationFiles.WriteAsync` creates a random temporary file before its cancelable write, without failure cleanup. A pre-canceled token leaves that file, and retries allocate different names. Cleanup only this invocation's unpublished file; patch. |
+| B6 | Blind | medium | Original append publishes an immutable page before the atomic head. Cancellation or process death in between leaves a page outside `head.Pages`; retries generate different page IDs and the 4,096-page check counts only committed entries. Retire only verified uncommitted pages using the existing bounded head index; patch, preserving every referenced original page. |
+| B7 | Blind | medium | The new original-source worker enumerates requests only, and its timeout response uses the canceled operation token. Completed/timed-out claims and crash-left working controls can therefore remain indefinitely. Recover or retire those existing private controls under their original deadline, after actual owned work ends; patch. Legacy callback-worker behavior is outside this correction. |
+| B8 | Blind | medium | Valid private source registration can open the same directory in two owners; the singleton and semaphore exclude only one process. Both can read the same head and replace it. A single held owner lease over the existing private directory is the direct patch; sequential process replacement must still reopen successfully. |
+| B9 | Blind | medium | Existing tests cancel gateway/provider work and cover source page validation, but none blocks the newly admitted selector factory, TryApply or Complete callbacks. Those callbacks have independent abandonment paths. Add cancellation/deadline and retained-slot regression cases without changing the shared deadline/admission implementation; patch. |
+| B10 | Blind | false | The capacity passes are already explicitly identified as the selected Testing original-primary source in this spec, owner documentation and qualification limitation 2. The packet makes no production AggregateActor-at-32,769 latency claim; those production large-history timings remain unqualified. Thus the review's alternative of retaining the distinction is already satisfied. Production actors are separately exercised by both other unchanged strict classes. |
+| E1 | Edge | high | Independently reproduced signed timestamp overflow and the same unchecked subtraction as B2. The invalid lifetime is accepted before the valid signature check; patch, grouped with B2 only after this separate verdict. |
+| E2 | Edge | medium | Historical scan validates original facts, then rechecks rows before its existing C3 age check. Natural TTL removal during the scan makes that recheck throw, yielding Unavailable once and NotFound on the following read. Move the existing positive age check before expired-row rechecks, preserving generation/row checks for retained views; patch. |
+| G1 | Gap | medium | Pre-verified regression gap: the new native scan clause is absent from route-alias and real-exporter privacy tests, and scan authorization tests clear providers. Removing the clause leaves checked assertions passing. Extend the existing classification/exporter cases to scan routes; patch. |
+| G2 | Gap other | medium | Confirmed both new test projects are in the CI unit lane, the shared workflow uses Release, and their success paths call a helper that unconditionally throws under `!DEBUG`. Assert Release refusal and retain Debug positive tests; patch. |
+| P1 | Parent patch check | medium | The source client consumes a response and deletes its working claim before deleting the response. A client process exit between those two operations leaves a completed response with no claim, while the revised worker enumerates only requests/working files. Such a validated completed orphan can be retired under the exclusive owner without replay or source mutation; add that direct cleanup and a regression. Patch, extending B7 cleanup only after this separate verdict. |
+| P2 | Parent patch check | high | Recovery trusts every `head.Pages` entry after `HeadAsync` validates only the last page. Corrupting a middle page ID while leaving the final page/proof intact omits the real committed page from the live set, so recovery verifies and deletes that original as an orphan. Verify every committed page/index/link/digest chain before any deletion, and prove corrupt-index refusal preserves all page bytes; direct patch to B6 recovery. |
+
+Routing after individual verdicts: B2/E1 share the timestamp arithmetic root cause. The other surviving entries are separate patches to existing comparisons, guards, private cleanup/ownership and tests; they add no public surface or new storage format. No intent gap, spec loopback or deferred finding is required. Re-engage the original implementation agent, then rebuild/audit and repeat affected qualification on the changed producers.
+
+## Verification
+
+Run affected test projects individually through run-with-temp, using Debug, UseHexalithProjectReferences=true, UseNuGetDeps=false and current coherent version/suffix inputs. Build then invoke xUnit v3 assemblies directly for focused classes. Rebuild/audit the actual strict producers before unchanged real-provider acceptance. Record limitations rather than weakening gates.
+
+- Final graph discovery: the current unchanged Builds catalog selects EventStore 5.1.0. Historical 5.0.1 qualification flags fail its controlled-selection guard. Final qualification therefore uses the existing catalog selection 5.1.0 with source references; package/pin/gitlink bytes remain unchanged. Earlier 5.0.1 component passes are input-bound preliminary evidence. The first full build also exposed missing shared independent-source links in IntegrationTests; those links/import were corrected without changing assertions, and the mutable pending compile inventory regenerated. All failed builds remain retained.
+
+- Current5.1 qualification before the synthetic-source fixture correction: consumer Domain2480, Server1434, Workers186, Integration854, Contracts689 and host123 pass (existing skips/not-run retained). Affected SDK Client103/Server257/DomainService80, isolated unchanged Platform enrollment42, AppHost177 pass. Real issuer component and full run-owned enrollment pass with exact25 probes. Unchanged operational durability and folder durability strict each pass1/1. All observed runtime libraries match rebuilt current DLL/PDB/MVID source identities (268 audited producer copies). The unchanged bounded-history strict fails at the synthetic primer because no independent native original source exists; this is a retained qualification failure, not a waived guard. SM4 record-only command/delivery/status p95 overruns remain open. Private receipts and exact inputs remain under `.artifacts/story-12-2-source-authority-20261115-parent` and the implementation packet.
+
+- Final current-source qualification on 2026-11-15: all nine selected builds pass with normal analyzers, both source flags, current catalog 5.1.0, the qualification suffix and the existing private proof build flag. The source-copy audit matches all 131,236 files. Post-runtime audit checks 290 producer copies, every changed C# compile input, all ordinary PDB documents and project asset edges; no mismatch, omitted new source or unexpected ordinary input remains. All three frozen bodies and the parent frozen block retain their original hashes.
+- Current affected tests pass: Domain 2,482; Server 1,434; Workers 186; Integration 854; Contracts 689; Folders EventStore 125; AppHost 177; SDK Client 103, Server 259, DomainService 80, Testing/IPC 21; unchanged affected Platform enrollment 42 in its isolated harness. Total 6,452 passes; original skips and explicit not-run cases are listed separately. Both retained reproduction copies pass with independently supplied original source and unchanged original event/payload/time/identity inputs. All five frozen matrix rows have executed passing cases, including the two historical duplicate mid-scan row/generation regressions.
+- Current unchanged strict bodies pass individually: bounded history 1/1 (10,001 plus growth, 1,799.996 seconds), operational durability 1/1 (531.655 seconds), folder durability 1/1 (208.822 seconds). Native owner/real HTTP scanner tests separately pass for 10,001 and 32,769 plus restart/growth. Bounded strict alone explicitly selects the durable EventStore.Testing original-primary source; the other strict runs retain production actor authority. Current real issuer and run-owned enrollment pass, including the exact 25-probe component inventory and 23-probe strict inventory. Across all five runtime jobs, 1,362 loaded library observations match rebuilt DLL/PDB/MVID identities; source/head/runtime drift is zero.
+- Failures remain input-bound evidence: the original bounded primer refusal, all setup/red failures, the 900-second launcher expiry and the first issuer Docker-start failure are retained. A fresh supported fixed 3,600-second launcher lease was selected before bounded strict; no application, source-time or frozen test phase deadline changed. The unchanged issuer retry passes. All observed owned descendants, containers and directories are gone. An unrelated container observed during issuer retry disappeared independently and was left untouched. Broad Platform composition analyzer blockers and the Python private-scratch cross-UID limitation remain explicit; no rule or permission was weakened.
+- Current SM4 record-only p95 remains over budget: command 8,923.250 ms / 1,000; worker delivery 4,296.800 / 1,000; status read 1,150.601 / 500. Whole Story 12.2 and its performance/release/governance gates remain in-progress. Source-only changes have not been published, deployed, committed, pushed or used to update package/gitlink/pin inputs or expose public v2.
+- Current metadata, exact commands and input identities, failure receipts, matrix and loaded mappings: [qualification evidence](../../../../implementation-artifacts/evidence/story-12-2-source-authority-20261115.json). The expanded private packet stays outside the disposable workspace. Independent review is the remaining prerequisite task.
+
+- Reviewed final qualification supersedes the pre-review input above. All three context-free layers completed; 16 findings received individual verdicts, 14 patch groups were fixed and checked, one capacity-claim finding was refuted against the already explicit qualification limit, and nothing was deferred. Parent patch inspection also caught and corrected consumed-response retirement and corrupt-index deletion of original pages. Exact red/green source, commands, DLL/PDB/MVID/document identities and failures remain retained.
+- A fresh source-only workspace rebuilt the complete selected graph and issuer provider with normal analyzer settings. All 131,237 copied files match; 290 post-runtime producer copies and all 89 changed C# compile inputs match current ordinary source/PDB documents and project asset edges. Current affected runs pass 6,489 tests plus both retained reproductions; focused private-source controls also pass in Debug and Release. All five matrix rows include executed passing controls for the review corrections.
+- The unchanged reviewed strict cases pass individually: bounded history 1/1, 1,891.477 seconds; operational durability 1/1, 531.406 seconds; folder durability 1/1, 211.994 seconds. Current issuer and run-owned enrollment pass. All 1,415 loaded library observations match current rebuilt DLL/PDB/MVID identities, with zero source/head/runtime drift. Exact enrollment inventories remain attached to each runtime input. Large synthetic-original-primary capacity evidence remains distinct from production actor qualification.
+- Current SM4 record-only p95 remains over budget: command 15,385.685 ms / 1,000; worker delivery 4,947.242 / 1,000; status read 1,176.431 / 500. This prerequisite is complete; whole Story 12.2 and performance/release/governance gates remain in-progress. No publication, deployment, package/gitlink/pin update, commit, push or public-v2 exposure occurred.
+- All observed owned runtime resources are gone. The interrupted old job was attributed, useful files retained, no matching process remained, and its orphaned directory was removed. The final controller stopped after iteration 49; its session was reaped with exit 0, all wrapper/controller processes exited, and run-with-temp removed its private workspace. Final metadata and private packet references: [reviewed qualification evidence](../../../../implementation-artifacts/evidence/story-12-2-source-authority-reviewed-20261115.json).
+
+#### spec-12-2-task-36-inherited-owner-requalification
+
+- Archived source — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-12-2-task-36-inherited-owner-requalification.md`
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+Requalify Task 36 against the exact EventStore source and binaries bound by the 2026-10-22 inherited-owner handoff. Use the existing Debug project-reference seam targeting `/home/administrator/projects/hexalith/eventstore`. Audit source, loaded DLL/PDB hashes, MVIDs and document bindings including the actual live DomainService image. Stage the authenticated 10,001-position original capture, replace all four managed hosts with before/after PIDs, resume and verify the same session, promote B without A and replay unchanged A as AlreadyCompleted without folding. Preserve checkpoint/reference and canonical delivery identity; include growth, altered identity, missing/corrupt referenced proof, continuity, CAS/epoch and batch bounds controls. Use real Dapr persistence and process recovery. Retain any internal actor HTTP429 lane failure separately and continue independent qualification without changing admission. Make only necessary test/qualification wiring changes and new evidence. Preserve production behavior, pins, user changes and historical evidence. Do not publish, commit or push. Return a truthful pass/fail handoff with remaining consumer, package/PD10, SM4 and whole-story gates separate.
+
+</frozen-after-approval>
+
+## Implementation Notes
+
+- Existing original-owner authenticated test and retained real-provider acceptance are the consumer lanes; generic protocol controls may explicitly reuse the handoff or re-execute on its exact bound SDK graph. No tiny reproduction substitutes for live acceptance.
+- Scope is qualification/test wiring with isolated disposable state and cleanup. No unresolved intent choices or irreversible production actions. The unrelated `.mcp.json` change is preserved under the user instruction. New evidence is in `evidence/story-12-2-inherited-owner-requalification-20261022T084922Z`.
+- Existing source-reference properties are propagated as global MSBuild properties; dependency pins are untouched. The root story and Task 36 remain open until the required outcomes are actually established.
+
+- Qualification execution completed: the full corrected inherited-owner live lane passed (1/1, no skips); strict real-provider acceptance failed separately at BranchRefPolicyConfigured with internal actor429/admission-unavailable retained. Task36 closure and whole-story acceptance remain open. See the new evidence handoff, qualification.json, review-triage.md and cleanup records. This qualification agent performed no commit/push/publication. Separate external commits during finalization are recorded in the evidence handoff; executed source/binary hashes remain unchanged.
+
+## Review Triage Log
+
+- Medium, patched: observer invocation is built and configured by the fixture.
+- High, patched: exact matching SDK dependencies and runtime manifest probes are materialized explicitly.
+- Medium, patched: required runtime graph and portable symbols are independently hash-checked.
+- Medium, patched: separate selection attempt receipts preserve earlier failures.
+- Medium, patched: mandatory frozen-hash audit complements PE/PDB/source verification.
+- Medium, patched: Redis encoding preserves raw checkpoint bytes and requires a present, bound value.
+- Medium, patched: reconstructed canonical bytes are matched to real persisted sealed identity proof and labeled accurately.
+- Medium, patched: altered identities execute after a second omission of grown A.
+- Medium, patched: proof faults require exact exception/status/reason; speculative rebuild-required suggestion was false and withdrawn.
+- Medium, patched: final conflict controls assert checkpoint/reference/lifecycle and callback preservation.
+- Medium, patched: conditional observer references preserve source/package dependency policy; both evaluations passed.
+
+The full triage and scope boundaries are retained in the evidence packet. Whole-story review and Task36 closure remain open. The workflow's commit/push and whole-story status-advance steps are superseded by the user's explicit scope and prohibitions.

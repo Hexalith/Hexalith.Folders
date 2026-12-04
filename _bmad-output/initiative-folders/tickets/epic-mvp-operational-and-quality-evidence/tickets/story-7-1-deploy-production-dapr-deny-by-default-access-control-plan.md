@@ -1,6 +1,44 @@
 ---
-baseline_commit: 3d0cc4298c09796fefc8680f78fb64ed1e4bd78b
+ticket: 1
+status: "done"
+type: "feature"
+baseline_revision: "3d0cc4298c09796fefc8680f78fb64ed1e4bd78b"
 ---
+
+# Story 7.1 · Deploy production Dapr deny-by-default access control
+
+## Intent
+
+Production Dapr access control to default deny with mTLS and negative-test conformance.
+
+## Canonical acceptance criteria
+
+**Given** production Dapr policy YAML exists
+**When** policy-conformance tests run
+**Then** unauthorized source app, target app, and operation triples are denied while approved service invocation and pub/sub paths succeed under mTLS
+**And** policy YAML changes require corresponding positive and negative-test updates with no product-resource existence leakage.
+
+**Given** policy conformance remains schedule-only
+**When** release readiness is evaluated
+**Then** the evidence is reported honestly as non-merge-blocking until Epic 13 makes the supported-profile gate enforceable
+**And** a scheduled pass alone cannot satisfy the release-blocking Dapr claim.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-1-deploy-production-dapr-deny-by-default-access-control.md`
+- Historical build record status: `not recorded`
 
 # Story 7.1: Deploy production Dapr deny-by-default access control
 
@@ -16,7 +54,7 @@ so that service invocation and pub/sub are constrained beyond local development.
 
 ## Acceptance Criteria
 
-> Epic 7.1 BDD (verbatim from `_bmad-output/planning-artifacts/epics.md`, Story 7.1):
+> Epic 7.1 BDD (verbatim from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`, Story 7.1):
 > Given production Dapr policy YAML exists
 > When policy-conformance tests run
 > Then unauthorized source app, target app, and operation triples receive 403
@@ -81,7 +119,7 @@ Decomposed acceptance criteria:
 - [x] [Review][Patch] deny-by-default sidecar configuration bindings were not proven [`deploy/dapr/production/accesscontrol.yaml:6`] — fixed by adding sanitized sidecar binding patch fragments for every stable app ID and validating each `dapr.io/config` annotation against the matching access-control configuration.
 - [x] [Review][Patch] malformed extra access-control YAML documents could be ignored [`tests/Hexalith.Folders.Contracts.Tests/OpenApi/DaprPolicyConformanceTests.cs:199`] — fixed by failing closed unless every document in `accesscontrol.yaml` is a Dapr `Configuration` with `spec.accessControl`.
 - [x] [Review][Patch] pub/sub topic constraints were not represented in the production conformance artifacts [`docs/operations/dapr-policy-conformance.md:10`] — fixed by adding sanitized pub/sub topic-scope evidence for `system.tenants.events` and validating protected-topic publishing/subscription scopes for `tenants`, `folders`, and `folders-workers`.
-- [x] [Review][Patch] story File List did not include the new review-added production artifacts [`_bmad-output/implementation-artifacts/7-1-deploy-production-dapr-deny-by-default-access-control.md:252`] — fixed by adding `pubsub.yaml`, `sidecar-config-bindings.yaml`, and the gate report path to the story artifact list.
+- [x] [Review][Patch] story File List did not include the new review-added production artifacts [`_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-1-deploy-production-dapr-deny-by-default-access-control-plan.md:252`] — fixed by adding `pubsub.yaml`, `sidecar-config-bindings.yaml`, and the gate report path to the story artifact list.
 
 ## Dev Notes
 
@@ -188,9 +226,9 @@ Do not blindly copy the snippet. Validate actual Folders invocation paths before
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.1`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/epics.md#Infrastructure-Deployment`] - AR-INFRA-01 through AR-INFRA-03: stable Dapr app IDs, production deny-by-default+mTLS, and policy conformance negative tests.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Deployment-Structure`] - Production Dapr policy maintained through ops runbook and validated by policy-conformance before promotion.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.1`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Infrastructure-Deployment`] - AR-INFRA-01 through AR-INFRA-03: stable Dapr app IDs, production deny-by-default+mTLS, and policy conformance negative tests.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Deployment-Structure`] - Production Dapr policy maintained through ops runbook and validated by policy-conformance before promotion.
 - [Source: `_bmad-output/project-context.md#Framework-Specific-Rules`] - Dapr app IDs are stable contracts; AppHost must resolve access-control config; production authorization layering includes Dapr deny-by-default evidence.
 - [Source: `src/Hexalith.Folders.AppHost/DaprComponents/accesscontrol.yaml`] - Current local-only allow policy and production warning.
 - [Source: `src/Hexalith.Folders.Aspire/FoldersAspireModule.cs`] - Stable app ID and shared component constants.
@@ -261,8 +299,8 @@ Codex GPT-5 (story context generation)
 ### File List
 
 - `.github/workflows/contract-spine.yml`
-- `_bmad-output/implementation-artifacts/7-1-deploy-production-dapr-deny-by-default-access-control.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-1-deploy-production-dapr-deny-by-default-access-control-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `deploy/dapr/production/accesscontrol.yaml`
 - `deploy/dapr/production/daprsystem.yaml`
 - `deploy/dapr/production/pubsub.yaml`

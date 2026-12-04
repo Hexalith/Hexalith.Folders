@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 7.15. Durable per-story copy: [`7-15-test-summary.md`](./7-15-test-summary.md).
+> Canonical latest-run summary for Story 7.15. Durable per-story copy: [`7-15-test-summary.md`](7-15-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-15-publish-provider-and-error-documentation.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-15-publish-provider-and-error-documentation-plan.md`
 **Feature under test:** Provider integration/testing and canonical error documentation gates — provider port/capability model, credential-reference posture, GitHub/Forgejo behavior and capability differences, provider readiness/retryability, canonical error catalog, retry-after advisory behavior, and CI/gate wiring.
 
 ## Generated Tests

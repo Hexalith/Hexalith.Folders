@@ -1,6 +1,46 @@
 ---
-baseline_commit: 014f43400908ae42d6a9cda0a65211ad0ca8c359
+ticket: 3
+status: "done"
+type: "feature"
+baseline_revision: "014f43400908ae42d6a9cda0a65211ad0ca8c359"
 ---
+
+# Story 5.3 · MCP tenant, folder, provider-readiness, and binding tools/resources
+
+## Intent
+
+Tools and resources for tenant, folder, provider readiness, repository binding, and branch/ref policy workflows.
+
+## Canonical acceptance criteria
+
+**Given** the SDK client is available
+**When** MCP control-plane tools and resources are implemented
+**Then** one tool per tenant, folder, readiness, binding, or policy command/query is available where appropriate
+**And** failures map to the v2 canonical MCP failure-kind set with correlation ID, code, visibility, retryability, and client action, with no protected `not_found` mapping.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR41) — see the canonical criteria and original evidence below.
+- R2 (FR42) — see the canonical criteria and original evidence below.
+- R3 (FR43) — see the canonical criteria and original evidence below.
+- R4 (FR44) — see the canonical criteria and original evidence below.
+- R5 (FR47) — see the canonical criteria and original evidence below.
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+- R8 (FR50) — see the canonical criteria and original evidence below.
+- R9 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `5-3-implement-mcp-tools-resources-and-failure-kinds.md`
+- Historical build record status: `not recorded`
 
 # Story 5.3: Implement MCP tools, resources, and failure kinds
 

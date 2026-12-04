@@ -1,0 +1,196 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Configure provider binding and credential reference"
+description = "To configure a provider binding and credential reference for a tenant."
+verify = "Demonstrate that provider product/instance, binding ID, credential-reference ID, repository naming/default-ref policy, accepted credential profile, and required capability policy are recorded."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-1-configure-provider-binding-and-credential-reference"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Define IGitProvider port and capability model"
+description = "An N-provider capability-discoverable Git provider port."
+verify = "Demonstrate that supported operations, branch/ref behavior, file limits, credential mode, version/capability metadata, retryability hints, and failure categories are exposed as metadata."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-2-define-igitprovider-port-and-capability-model"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "GitHub capability discovery and safe readiness"
+description = "GitHub capability discovery and safe readiness through the canonical provider port."
+verify = "Demonstrate that the adapter returns safe support, version, capability, retryability, and failure metadata without repository mutation."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-3-github-capability-discovery-and-safe-readiness"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Forgejo capability discovery, safe readiness, and contract-drift detection"
+description = "Forgejo capability discovery, safe readiness, and versioned contract-drift detection."
+verify = "Demonstrate that supported API behavior and safe failure metadata are returned without repository mutation."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-4-forgejo-capability-discovery-safe-readiness-and-contract-dri"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Validate provider readiness with safe diagnostics"
+description = "To validate provider readiness before repository-backed creation or binding."
+verify = "Demonstrate that the result includes ready/failed state, safe reason code, retryability, remediation category, provider reference, and correlation ID."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-5-validate-provider-readiness-with-safe-diagnostics"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Request asynchronous creation of a repository-backed folder"
+description = "To request creation of a new provider repository for an existing logical folder after readiness passes."
+verify = "Demonstrate that repository provisioning is requested idempotently and the folder remains in the correct non-terminal C6 state."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-6-request-asynchronous-creation-of-a-repository-backed-folder"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Bind an existing repository to a folder"
+description = "To bind an existing provider repository to an existing logical folder."
+verify = "Demonstrate that binding metadata is recorded and projected."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-7-bind-an-existing-repository-to-a-folder"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Define branch and ref policy"
+description = "To define or select branch/ref policy for repository-backed tasks."
+verify = "Demonstrate that the selected policy is stored as the active canonical serialization target and validated against provider capabilities."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-8-define-branch-and-ref-policy"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 9
+type = "story"
+title = "Inspect tenant and per-provider readiness evidence"
+description = "To inspect tenant and provider readiness evidence."
+verify = "Demonstrate that provider product, instance identity, observed version/API profile, accepted credential profile, and every required capability's supported/unsupported/unknown status are returned as safe metadata."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-9-inspect-tenant-and-per-provider-readiness-evidence"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 10
+type = "story"
+title = "GitHub repository provisioning, binding, and branch/ref behavior"
+description = "GitHub repository provisioning, existing-repository binding, and branch/ref behavior to execute through the canonical provider port."
+verify = "Demonstrate that authorization and evidence freshness are checked before credential or target resolution, exactly one eligible mutation occurs, and canonical identity plus exact branch/ref compatibility determine success, equivalent existing, or safe conflict."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-10-github-repository-provisioning-binding-and-branch-ref-behavi"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 11
+type = "story"
+title = "GitHub file mutation, commit, status, and failure behavior"
+description = "GitHub file mutation, commit, and status operations implemented through the canonical provider port."
+verify = "Demonstrate that the concrete adapter preserves operation ordering, exact ref and commit identity, canonical status/failure mapping, cancellation boundaries, and unknown-outcome reconciliation semantics."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-11-github-file-mutation-commit-status-and-failure-behavior"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 12
+type = "story"
+title = "Forgejo repository provisioning, binding, and branch/ref behavior"
+description = "Forgejo repository provisioning, existing-repository binding, and branch/ref behavior to execute through the canonical provider port."
+verify = "Demonstrate that authorization precedes protected observation, canonical repository identity and exact ref semantics decide the result, and one eligible mutation occurs without provider DTO leakage."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-12-forgejo-repository-provisioning-binding-and-branch-ref-behav"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 13
+type = "story"
+title = "Forgejo file mutation, commit, status, and failure behavior"
+description = "Forgejo file mutation, commit, and status operations implemented through the canonical provider port."
+verify = "Demonstrate that the adapter enforces path/ref/C4 policy, preserves ordering and canonical metadata, and maps version-specific responses to the shared success, conflict, failure, and unknown-outcome model."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-13-forgejo-file-mutation-commit-status-and-failure-behavior"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 14
+type = "story"
+title = "Complete asynchronous repository creation and binding"
+description = "A requested repository creation or binding to reach a durable terminal folder state.\n\nOriginal acceptance criteria\n\n**Given** Story 3.6 has emitted an authorized request, the applicable Story 3.10 or 3.12 provider behavior is accepted, and Story 12.4 supplies durable Git orchestration\n**When** the worker subscribes, executes, persists, restarts, retries, or reconciles the process\n**Then** the process advances through the canonical C6 lifecycle and records one terminal task/binding result with current retry eligibility and sanitized evidence\n**And** equivalent replay causes no duplicate repository or binding, conflicting replay is rejected, known failure is terminal as defined, and unknown provider outcome is checked automatically within the governed budget before `reconciliation_required`\n**And** deployed durable success, restart replay from an empty checkpoint, tenant isolation, denial, conflict, failure, timeout/unknown, and boundary evidence are required; no in-memory, NoOp, seed-only, unavailable, safe-empty, or fake-only proof counts as completion.\n\n**Given** the manifest is regenerated\n**When** Story 3.14 is scheduled\n**Then** its prerequisite edges include Story 12.4 and accepted-terminal Stories 3.10 and 3.12\n**And** its execution rank is strictly later than every unresolved prerequisite.\n\nFolded source spec-3-14-complete-asynchronous-repository-creation-and-binding-2.md\n\n- Given any authority or prerequisite gate is incomplete, when 3.14 is dispatched, then implementation does not begin and no prerequisite ownership is duplicated.\n- Given an authorized creation or binding request, when the production worker executes or replays it, then exactly one eligible provider effect and one durable canonical terminal result occur.\n- Given an ambiguous provider outcome, when automatic reconciliation runs, then no mutation is retried, at most five reads occur within fifteen minutes, and the result becomes confirmed or `reconciliation_required`.\n- Given an empty checkpoint after restart, when retained events replay, then the same result is reconstructed without another provider effect and no substitute path can satisfy completion.\n\n## Implementation Notes\n\n## Spec Change Log\n\n## Review Triage Log\n\n## Design Notes\n\nStory 3.14 integrates prerequisite capabilities. Story 12.4 transitively requires 12.1, 12.2, 12.3, and 12.7; the older spec omitted 12.7. Stories 3.10–3.13 remain provider-mechanics authority.\n\n## Verification\n\n**Commands:**\n- `dotnet build tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj -c Release -m:1 -p:UseHexalithProjectReferences=true -p:MinVerVersionOverride=1.0.0 -p:NuGetAudit=false` -- expected: focused worker tests build without warnings or errors.\n- `tests/Hexalith.Folders.Workers.Tests/bin/Release/net10.0/Hexalith.Folders.Workers.Tests -noLogo -noColor -class Hexalith.Folders.Workers.Tests.RepositoryProvisioningProcessManagerTests` -- expected: create/bind fencing, replay, denial, failure, and reconciliation tests pass.\n- `HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true tests/Hexalith.Folders.AppHost.Tests/bin/Release/net10.0/Hexalith.Folders.AppHost.Tests -noLogo -noColor -class Hexalith.Folders.AppHost.Tests.Story314RepositoryProvisioningE2ETests` -- expected: production-composed durable success, empty-checkpoint restart, tenant denial, ambiguity, and state-store end-state assertions pass.\n- `git diff --check` -- expected: no whitespace errors.\n\nFolded source spec-3-14-complete-asynchronous-repository-creation-and-binding-3.md\n\n- Given an unmet prerequisite, when implementation is dispatched, then it remains gated and does not duplicate prerequisite ownership.\n- Given authorized creation or binding, when production processing completes or replays, then one eligible effect yields one durable canonical outcome and current retry eligibility.\n- Given ambiguity, when reconciliation resumes after restart, then its original operation, phase, elapsed budget, and check count survive without another mutation.\n- Given retained events and an empty checkpoint, when deployed replay completes, then persisted state matches the original result without substitute evidence.\n\n## Implementation Notes\n\n## Spec Change Log\n\n## Review Triage Log\n\n## Design Notes\n\nRefreshed 2026-10-18 at the baseline. The prerequisite-scope gap was resolved by the frozen decision to keep 3.14 held. Irreversibles: none while planning. Footprint: acceptance, workers, provider port and adapters, tests.\n\nStory 12.1 landed, and the tracker marks it `done`; the manifest still records `backlog`/`authorized-scoped`/`open`, and that reconciliation needs Jerome's decision note outside this story. Only DEC-EXEC-1.17 and DEC-EXEC-12.1 exist. Story 12.6 is not on 3.14's path.\n\n## Verification\n\n**Commands:**\n- `git diff --check` -- expected: no whitespace errors; tracker and historical spec bytes unchanged.\n- `dotnet build tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj -c Debug -p:UseHexalithProjectReferences=true -m:1 -nr:false` -- expected after implementation: 0 warnings, 0 errors.\n- `dotnet tests/Hexalith.Folders.Workers.Tests/bin/Debug/net10.0/Hexalith.Folders.Workers.Tests.dll -class Hexalith.Folders.Workers.Tests.RepositoryProvisioningProcessManagerTests` -- expected after implementation: all cases pass.\n\n**Manual checks (if no CLI):**\n- A governed live-Dapr lane shows persisted create/bind end state and restart replay; component results alone do not satisfy it.\n\nFolded source spec-3-14-complete-asynchronous-repository-creation-and-binding.md\n\n- Given any declared prerequisite Story 12.1, 12.2, or 12.4, Story 12.4's Story 12.3 prerequisite, or an applicable OQ1-OQ4 decision is incomplete, when Story 3.14 is dispatched, then implementation does not begin, the story remains blocked, and none of that prerequisite ownership is absorbed, duplicated, or superseded.\n- Given an authorized Story 3.6 creation request or Story 3.7 binding request and the applicable production provider behavior, when the durable worker subscribes, executes, persists, restarts, retries, or reconciles, then the operation follows the canonical C6 lifecycle and records exactly one terminal task/binding result with current retry eligibility and sanitized evidence.\n- Given equivalent replay, when the request or event is delivered again, then no duplicate repository or binding effect occurs and the durable recorded result is returned.\n- Given conflicting replay or wrong-tenant authority, when processing begins, then the request is rejected before credential, protected target, or provider access without disclosing prior intent or existence.\n- Given a known provider failure, when the operation completes, then the failure is terminal as defined and its precise retry eligibility is preserved.\n- Given an unknown provider outcome, when automatic reconciliation runs, then no mutation is retried, no more than five read-only checks occur within fifteen minutes, and the process records the equivalent confirmed outcome or `reconciliation_required` only after exhaustion or conflicting evidence.\n- Given a deployed durable topology and an intentionally empty consumer checkpoint, when retained events and state replay after restart, then the same terminal result is reconstructed without another provider effect and no in-memory, NoOp, seed-only, unavailable, safe-empty, or fake-only path can satisfy the evidence gate.\n\n## Spec Change Log\n\n- 2026-09-12: Human resolution preserved Stories 12.1, 12.2, 12.3, and 12.4 ownership and made their completion plus applicable OQ1-OQ4 decisions an explicit entry gate; Story 3.14 remains blocked until those prerequisites land.\n\n## Review Triage Log\n\n## Design Notes\n\nThe dependency declaration and source state admit two observably different plans. The recorded plan makes Story 3.14 consume Stories 12.1, 12.2, and 12.4. Implementing now instead requires this story to absorb those separately owned epics, including the entire durable folder source, terminal projection pipeline, and real executor/wiring. That is a material scope and ownership change not authorized by the invocation. The workflow cannot select between “run prerequisites first” and “supersede their ownership here” without changing the planning contract.\n\n## Verification\n\n**Commands:**\n- `dotnet build tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj -c Release -m:1 -p:UseHexalithProjectReferences=true -p:MinVerVersionOverride=1.0.0 -p:NuGetAudit=false` -- expected: focused worker test assembly builds cleanly after implementation.\n- `tests/Hexalith.Folders.Workers.Tests/bin/Release/net10.0/Hexalith.Folders.Workers.Tests -noLogo -noColor -class Hexalith.Folders.Workers.Tests.RepositoryProvisioningProcessManagerTests` -- expected: concurrency, replay, denial, failure, and reconciliation component tests pass.\n- `HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true tests/Hexalith.Folders.AppHost.Tests/bin/Release/net10.0/Hexalith.Folders.AppHost.Tests -noLogo -noColor -class Hexalith.Folders.AppHost.Tests.Story314RepositoryProvisioningE2ETests` -- expected: production-composed durable outer acceptance lane passes against real Dapr state/pub-sub and provider adapters.\n\n## Auto Run Result\n\nStatus: blocked\nBlocking condition: prerequisite entry gate incomplete — Stories 12.1, 12.2, 12.3, and 12.4 and applicable OQ1-OQ4 decisions are not complete.\n\nNo implementation changes were made and no verification commands were run. The current source still discards accepted folder events at the EventStore boundary, performs existing-repository provider validation synchronously, registers no repository-provisioning event subscriber, and relies on the in-memory folder repository for the existing process manager. Implementing Story 3.14 in that state would absorb the durable stream, projection/task, executor, and production wiring owned by the prerequisite stories, contrary to the read-only intent contract. `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` was not modified."
+verify = "Demonstrate that the process advances through the canonical C6 lifecycle and records one terminal task/binding result with current retry eligibility and sanitized evidence."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = ["12.1", "12.2", "12.4"]
+hitl = false
+risk = "low"
+v6_key = "3-14-complete-asynchronous-repository-creation-and-binding"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 31.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, accepted:3.10, accepted:3.12."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, accepted:3.10, accepted:3.12."

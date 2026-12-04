@@ -1,6 +1,58 @@
 ---
-baseline_commit: 0562a78
+ticket: 5
+status: "done"
+type: "feature"
+baseline_revision: "0562a7891b082ce25b5ee4dbfa4545662104cea9"
 ---
+
+# Story 4.5 · Enforce workspace path policy before file mutations
+
+## Intent
+
+Every file path normalized and validated before mutation.
+
+## Canonical acceptance criteria
+
+**Given** a file mutation command is submitted
+**When** path validation runs
+**Then** traversal, absolute paths, mixed separators, reserved names, symlink escapes, Unicode ambiguity, and case collisions are rejected
+**And** denials use `path_policy_denied` without unsafe path echoing.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-5-enforce-workspace-path-policy-before-file-mutations.md`
+- Historical build record status: `not recorded`
 
 # Story 4.5: Enforce workspace path policy before file mutations
 
@@ -86,14 +138,14 @@ so that no file operation can escape the workspace or create ambiguous provider-
 
 ### Source Context
 
-- Epic 4 owns the repository-backed workspace task lifecycle: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit changes, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.5 requires normalization and validation before mutation, rejecting traversal, absolute paths, mixed separators, reserved names, symlink escapes, Unicode ambiguity, and case collisions with `path_policy_denied` and no unsafe path echoing. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.5: Enforce workspace path policy before file mutations`]
-- PRD file operations require workspace-root confinement, path canonicalization, traversal rejection, symlink policy, binary/large-file policy, encoding policy, and case-collision handling. [Source: `_bmad-output/planning-artifacts/prd.md#Endpoint Specifications`]
-- PRD FR32-FR33 require authorized add/change/remove operations in a prepared and locked workspace, and rejection of operations that violate workspace boundary, path, branch/ref, lock, tenant, provider, or folder policy. [Source: `_bmad-output/planning-artifacts/prd.md#File Operations and Context Queries`]
-- PRD FR44 requires the error taxonomy to distinguish path policy denial/path validation failure from validation, tenant, folder ACL, lock, stale workspace, file operation, and idempotency failures. [Source: `_bmad-output/planning-artifacts/prd.md#Error, Status, and Diagnostics Contract`]
-- Architecture concern 7 defines path security as workspace-root confinement, canonicalization, traversal rejection, symlink policy, binary/large-file policy, encoding/Unicode normalization, reserved-name handling, and case-collision handling. [Source: `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns`]
-- C6 defines `locked -> changes_staged` on first `FileMutated` and `changes_staged -> changes_staged` on additional `FileMutated`; unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
-- D-9 defines two REST content transports: `PutFileInline` at or below 262144 bytes and `PutFileStream` above that boundary, with SDK convenience behavior deferred to generated/helper code. Story 4.5 should not implement full content transport side effects; it may validate metadata needed before path-policy-safe acceptance. [Source: `_bmad-output/planning-artifacts/architecture.md#Decision Log`]
+- Epic 4 owns the repository-backed workspace task lifecycle: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit changes, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.5 requires normalization and validation before mutation, rejecting traversal, absolute paths, mixed separators, reserved names, symlink escapes, Unicode ambiguity, and case collisions with `path_policy_denied` and no unsafe path echoing. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.5: Enforce workspace path policy before file mutations`]
+- PRD file operations require workspace-root confinement, path canonicalization, traversal rejection, symlink policy, binary/large-file policy, encoding policy, and case-collision handling. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Endpoint Specifications`]
+- PRD FR32-FR33 require authorized add/change/remove operations in a prepared and locked workspace, and rejection of operations that violate workspace boundary, path, branch/ref, lock, tenant, provider, or folder policy. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#File Operations and Context Queries`]
+- PRD FR44 requires the error taxonomy to distinguish path policy denial/path validation failure from validation, tenant, folder ACL, lock, stale workspace, file operation, and idempotency failures. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error, Status, and Diagnostics Contract`]
+- Architecture concern 7 defines path security as workspace-root confinement, canonicalization, traversal rejection, symlink policy, binary/large-file policy, encoding/Unicode normalization, reserved-name handling, and case-collision handling. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns`]
+- C6 defines `locked -> changes_staged` on first `FileMutated` and `changes_staged -> changes_staged` on additional `FileMutated`; unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
+- D-9 defines two REST content transports: `PutFileInline` at or below 262144 bytes and `PutFileStream` above that boundary, with SDK convenience behavior deferred to generated/helper code. Story 4.5 should not implement full content transport side effects; it may validate metadata needed before path-policy-safe acceptance. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision Log`]
 - The Contract Spine already declares `AddFile`, `ChangeFile`, and `RemoveFile` routes, required idempotency/correlation/task headers, `FileMutationRequest`, D-9 transport metadata, canonical error categories, and mutation equivalence fields. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/api/v1/folders/{folderId}/workspaces/{workspaceId}/files/add`]
 - `PathMetadata` requires `normalizedPath`, `displayName`, `pathPolicyClass`, and `unicodeNormalization`; it is workspace-root-relative, forward-slash, no leading slash, NFC, and metadata-only. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#PathMetadata`]
 - Contract notes explicitly say Epic 4 owns runtime file mutation behavior, prepared-workspace checks, held-lock enforcement, path policy execution, context-query execution, provider/Git/filesystem side effects, and reconciliation. [Source: `docs/contract/file-context-contract-groups.md#Reuse Points`]
@@ -102,11 +154,11 @@ so that no file operation can escape the workspace or create ambiguous provider-
 
 ### Previous Story Intelligence
 
-- Story 4.4 implemented lock inspection and release, added release command/service/event handling, REST routes, domain processor dispatch, focused tests, and action-token mapping. Reuse its service pattern for authorization-first mutation intake. [Source: `_bmad-output/implementation-artifacts/4-4-inspect-lock-state-and-release-the-workspace-lock.md#Dev Agent Record`]
+- Story 4.4 implemented lock inspection and release, added release command/service/event handling, REST routes, domain processor dispatch, focused tests, and action-token mapping. Reuse its service pattern for authorization-first mutation intake. [Source: `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-4-inspect-lock-state-and-release-the-workspace-lock-plan.md#Dev Agent Record`]
 - Story 4.4 confirms current runtime patterns for command services: layered authorization, command validation, stream load, aggregate handling, repository idempotency lookup, atomic append, append-conflict reread, and metadata-only rejections. [Source: `src/Hexalith.Folders/Aggregates/Folder/WorkspaceLockReleaseService.cs`]
 - Story 4.4 added lock status and release routes but no file mutation routes. Story 4.5 should add only Add/Change/Remove runtime intake needed for path-policy enforcement; full content/provider mutation remains later. [Source: `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs`]
-- Story 4.4 senior review fixed reason-code normalization drift for release-specific errors. Repeat the same discipline for path-policy denials so gateway reason codes, REST Problem Details, tests, and contract categories stay aligned. [Source: `_bmad-output/implementation-artifacts/4-4-inspect-lock-state-and-release-the-workspace-lock.md#Previous Story Intelligence`]
-- Known environmental failures from prior stories: broad solution/AppHost builds can try blocked NuGet network access, and full server route tests can fail in this sandbox on Kestrel socket binding. Prefer focused project builds and in-process xUnit classes unless this story explicitly needs live hosts. [Source: `_bmad-output/implementation-artifacts/4-4-inspect-lock-state-and-release-the-workspace-lock.md#Previous Story Intelligence`]
+- Story 4.4 senior review fixed reason-code normalization drift for release-specific errors. Repeat the same discipline for path-policy denials so gateway reason codes, REST Problem Details, tests, and contract categories stay aligned. [Source: `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-4-inspect-lock-state-and-release-the-workspace-lock-plan.md#Previous Story Intelligence`]
+- Known environmental failures from prior stories: broad solution/AppHost builds can try blocked NuGet network access, and full server route tests can fail in this sandbox on Kestrel socket binding. Prefer focused project builds and in-process xUnit classes unless this story explicitly needs live hosts. [Source: `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-4-inspect-lock-state-and-release-the-workspace-lock-plan.md#Previous Story Intelligence`]
 
 ### Existing Implementation State
 
@@ -196,20 +248,20 @@ so that no file operation can escape the workspace or create ambiguous provider-
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 4.5: Enforce workspace path policy before file mutations`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Endpoint Specifications`
-- `_bmad-output/planning-artifacts/prd.md#File Operations and Context Queries`
-- `_bmad-output/planning-artifacts/prd.md#Error, Status, and Diagnostics Contract`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`
-- `_bmad-output/planning-artifacts/architecture.md#Decision Log`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.5: Enforce workspace path policy before file mutations`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Endpoint Specifications`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#File Operations and Context Queries`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error, Status, and Diagnostics Contract`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision Log`
 - `docs/contract/file-context-contract-groups.md`
 - `docs/contract/idempotency-and-parity-rules.md#Mutating Command Equivalence`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#PathMetadata`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#FileMutationRequest`
 - `src/Hexalith.Folders.Client/Generated/HexalithFoldersIdempotencyHelpers.g.cs#FileMutationRequest`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/FileContextContractGroupTests.cs`
-- `_bmad-output/implementation-artifacts/4-4-inspect-lock-state-and-release-the-workspace-lock.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-4-inspect-lock-state-and-release-the-workspace-lock-plan.md`
 
 ## Dev Agent Record
 
@@ -272,7 +324,7 @@ Evidence loaded:
 Git vs story observations:
 
 - Story File List covered the application source and tests changed for Story 4.5.
-- Extra working-tree changes existed outside the source review scope: `Hexalith.Builds`, `_bmad-output/implementation-artifacts/tests/test-summary.md`, and `_bmad-output/story-automator/orchestration-3-20260526-203745.md`. They were not reviewed as Story 4.5 application source.
+- Extra working-tree changes existed outside the source review scope: `Hexalith.Builds`, `_bmad-output/initiative-folders/tests/test-summary.md`, and `_bmad-output/story-automator/orchestration-3-20260526-203745.md`. They were not reviewed as Story 4.5 application source.
 
 Issues found and fixed:
 
@@ -291,8 +343,8 @@ Validation:
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-5-enforce-workspace-path-policy-before-file-mutations.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-5-enforce-workspace-path-policy-before-file-mutations-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderResult.cs`

@@ -1,3 +1,55 @@
+---
+ticket: 11
+status: "done"
+type: "feature"
+---
+
+# Story 1.11 · Author Audit and Ops-Console Query Contract Groups
+
+## Intent
+
+Audit and operations-console queries represented in the Contract Spine.
+
+## Canonical acceptance criteria
+
+**Given** the canonical lifecycle operation set
+**When** diagnostic query groups are validated
+**Then** audit trail, operation timeline, readiness, binding, lock, dirty-state, failure, provider, credential-reference, durable-commit, and sync-status reads have bounded schemas
+**And** each declares authorization, consistency/freshness, pagination/filtering, correlation, C9 classification, and C13 metadata.
+
+**Given** any diagnostic response
+**When** its schema is inspected
+**Then** file bodies, diffs, generated context, provider payloads or tokens, credential material, secrets, and unauthorized existence are structurally excluded
+**And** visible, redacted, withheld, unknown, and missing are distinct from read-model availability.
+
+**Given** degraded projection incident evidence
+**When** its contract is validated
+**Then** incident-admin plus fresh tenant/folder authorization is required before observation
+**And** the response remains bounded, metadata-only, persistently marked degraded, and free of mutation or repair affordances.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-11-author-audit-and-ops-console-query-contract-groups.md`
+- Historical build record status: `not recorded`
+
 # Story 1.11: Author audit and ops-console query contract groups
 
 Status: done
@@ -345,33 +397,33 @@ Do not add provider readiness commands, workspace/lock commands, file/context qu
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.11: Author audit and ops-console query contract groups`
-- `_bmad-output/planning-artifacts/epics.md#Epic 1: Bootstrap Canonical Contract For Consumers And Adapters`
-- `_bmad-output/planning-artifacts/epics.md#Epic 6: Read-Only Workspace Trust Console And Audit Review`
-- `_bmad-output/planning-artifacts/architecture.md#Operations console boundary`
-- `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns Identified`
-- `_bmad-output/planning-artifacts/architecture.md#Adapter Parity Contract`
-- `_bmad-output/planning-artifacts/architecture.md#REST endpoint naming`
-- `_bmad-output/planning-artifacts/architecture.md#HTTP headers`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`
-- `_bmad-output/planning-artifacts/prd.md#Audit and Operations Visibility`
-- `_bmad-output/planning-artifacts/prd.md#Observability, Auditability, and Replay`
-- `_bmad-output/planning-artifacts/prd.md#Operations Console Accessibility`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.11: Author audit and ops-console query contract groups`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 1: Bootstrap Canonical Contract For Consumers And Adapters`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 6: Read-Only Workspace Trust Console And Audit Review`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Operations console boundary`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns Identified`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Adapter Parity Contract`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#REST endpoint naming`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#HTTP headers`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Audit and Operations Visibility`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Observability, Auditability, and Replay`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Operations Console Accessibility`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `docs/exit-criteria/c3-retention.md`
 - `docs/exit-criteria/c4-input-limits.md`
 - `docs/exit-criteria/c6-transition-matrix-mapping.md`
 - `docs/exit-criteria/s2-oidc-validation.md`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/1-2-establish-root-configuration-and-submodule-policy.md`
-- `_bmad-output/implementation-artifacts/1-3-seed-minimally-valid-normative-fixtures.md`
-- `_bmad-output/implementation-artifacts/1-4-author-phase-0-5-pre-spine-workshop-deliverables.md`
-- `_bmad-output/implementation-artifacts/1-5-finalize-idempotency-equivalence-and-adapter-parity-rules.md`
-- `_bmad-output/implementation-artifacts/1-6-author-contract-spine-foundation-and-shared-extension-vocabulary.md`
-- `_bmad-output/implementation-artifacts/1-7-author-tenant-folder-provider-and-repository-binding-contract-groups.md`
-- `_bmad-output/implementation-artifacts/1-8-author-workspace-and-lock-contract-groups.md`
-- `_bmad-output/implementation-artifacts/1-9-author-file-mutation-and-context-query-contract-groups.md`
-- `_bmad-output/implementation-artifacts/1-10-author-commit-and-workspace-status-contract-groups.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-2-establish-root-configuration-and-submodule-policy-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-3-seed-minimally-valid-normative-fixtures-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-4-author-phase-0-5-pre-spine-workshop-deliverables-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-5-finalize-idempotency-equivalence-and-adapter-parity-rules-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-6-author-contract-spine-foundation-and-shared-extension-vocabu-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-7-author-tenant-folder-provider-and-repository-binding-contrac-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-8-author-workspace-and-lock-contract-groups-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-9-author-file-mutation-and-context-query-contract-groups-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-10-author-commit-and-workspace-status-contract-groups-plan.md`
 - `_bmad-output/project-context.md`
 - `AGENTS.md#Git Submodules`
 
@@ -472,7 +524,7 @@ GPT-5 Codex
 - Added focused OpenAPI validation for Story 1.11 and updated existing guardrails now that ops-console is an owned Contract Spine surface.
 - Resolved remaining review patch follow-ups with redaction-aware wrapper schemas, composed diagnostic strictness, required field-classification evidence, readiness summary references, cursor/audience/boundary examples, freshness consistency invariants, prefixed identifier normalization, and widened error-category propagation across earlier contract groups.
 
-- 2026-11-24 preflight follow-up. The [timestamped preflight](../process-notes/predev-preflight-2026-05-14T100203Z.json) recorded 7 dirty paths, all accounted for in this story’s file list. The sprint YAML, artifacts directory, lessons ledger, and status-to-artifact consistency checks passed. Git records the story changes in `c4a54a5b336e25d5024e36ec500a198872dc9fcd`. The failed cleanliness check records the in-progress working tree at capture time. The JSON evidence retains its original result.
+- 2026-11-24 preflight follow-up. The [timestamped preflight](../../../../process-notes/predev-preflight-2026-05-14T100203Z.json) recorded 7 dirty paths, all accounted for in this story’s file list. The sprint YAML, artifacts directory, lessons ledger, and status-to-artifact consistency checks passed. Git records the story changes in `c4a54a5b336e25d5024e36ec500a198872dc9fcd`. The failed cleanliness check records the in-progress working tree at capture time. The JSON evidence retains its original result.
 
 ### File List
 
@@ -481,6 +533,6 @@ GPT-5 Codex
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/AuditOpsConsoleContractGroupTests.cs`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/TenantFolderProviderContractGroupTests.cs`
 - `tests/Hexalith.Folders.Testing.Tests/Helpers/SpineContractAssertions.cs`
-- `_bmad-output/implementation-artifacts/deferred-work.md`
-- `_bmad-output/implementation-artifacts/1-11-author-audit-and-ops-console-query-contract-groups.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/deferred-work.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-11-author-audit-and-ops-console-query-contract-groups-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`

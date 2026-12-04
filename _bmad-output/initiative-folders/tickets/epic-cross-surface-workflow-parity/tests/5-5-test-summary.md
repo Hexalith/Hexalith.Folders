@@ -1,7 +1,7 @@
 # Story 5.5 — QA Test Automation Summary
 
 Workflow: `bmad-qa-generate-e2e-tests` (skill `.claude/skills/bmad-qa-generate-e2e-tests/SKILL.md`)
-Story file: `_bmad-output/implementation-artifacts/5-5-validate-golden-lifecycle-parity-across-rest-and-sdk.md`
+Story file: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-5-validate-golden-lifecycle-parity-across-rest-and-sdk-plan.md`
 Baseline commit: `75e9782`
 Date: 2026-05-28
 
@@ -80,6 +80,6 @@ The new tests are additive and test-only:
 
 ## Next steps
 
-- Re-run `_bmad-output/implementation-artifacts/5-5-validate-golden-lifecycle-parity-across-rest-and-sdk.md` review with the new tests in scope.
+- Re-run `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-5-validate-golden-lifecycle-parity-across-rest-and-sdk-plan.md` review with the new tests in scope.
 - When an audit-family `/api/v1` endpoint lands, the golden-lifecycle `audit_inspection` step's `RestInspectionOperationId` substitution can be removed; the parametric per-step theory will automatically pick up the new SDK/REST divergence row without further edits.
 - The pre-existing `BranchRefPolicyEndpointTests.GetBranchRefPolicyShouldUseSafeDenialEnvelopeForTenantMismatch` failure (recorded in the story Dev Notes as unrelated to 5.5) remains; not in scope for this story.

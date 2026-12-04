@@ -1,3 +1,55 @@
+---
+ticket: 15
+status: "done"
+type: "feature"
+---
+
+# Story 1.15 · Wire Safety-Invariant CI Gates
+
+## Intent
+
+Contract and runtime safety invariants enforced in CI.
+
+## Canonical acceptance criteria
+
+**Given** the sentinel leakage corpus
+**When** contract, serialization, error, log, trace, metric, projection, audit, diagnostic, and adapter tests run
+**Then** sentinel file content, diffs, generated context, tokens, credentials, provider payloads, secrets, absolute paths, and hidden identifiers are absent
+**And** any occurrence fails with the responsible channel and scenario.
+
+**Given** cross-tenant, absent, hidden, and insufficient-scope scenarios
+**When** their protected outputs are compared
+**Then** caller-visible safe-denial behavior is equivalent under the current contract authority
+**And** the tests assert zero protected-source reads before denial where instrumentation is available.
+
+**Given** a disclosure-classified field
+**When** redacted, withheld, unknown, or missing output is generated
+**Then** cleartext cannot accompany the protected state
+**And** each state remains machine-distinguishable without inventing a new vocabulary member.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-15-wire-safety-invariant-ci-gates.md`
+- Historical build record status: `not recorded`
+
 # Story 1.15: Wire safety invariant CI gates
 
 Status: done
@@ -38,7 +90,7 @@ so that implementation cannot leak secrets, file contents, or tenant data throug
 
 - [x] Confirm safety-gate prerequisites and current artifact ownership. (AC: 1, 2, 3, 4, 5, 6, 12, 13)
   - [x] Inspect `.github/workflows/`; if Story 1.14 has not created a workflow yet, create only the focused safety workflow or a narrowly named job that can later be composed with Story 1.14.
-  - [x] Inspect `tests/fixtures/audit-leakage-corpus.json`, `tests/README.md`, `_bmad-output/project-context.md`, and `_bmad-output/planning-artifacts/architecture.md` sections on sentinel redaction, sensitive metadata classification, authorization order, and enforcement guidelines.
+  - [x] Inspect `tests/fixtures/audit-leakage-corpus.json`, `tests/README.md`, `_bmad-output/project-context.md`, and `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` sections on sentinel redaction, sensitive metadata classification, authorization order, and enforcement guidelines.
   - [x] Inspect Story 1.10 through Story 1.14 artifacts before assuming implemented OpenAPI examples, generated-client paths, parity rows, or CI workflow names.
   - [x] Inspect existing test projects for the best home for safety checks, especially `tests/Hexalith.Folders.Contracts.Tests/`, `tests/Hexalith.Folders.Testing.Tests/`, `tests/Hexalith.Folders.Server.Tests/`, `tests/Hexalith.Folders.UI.Tests/`, and any generated-artifact tests created by Stories 1.12 through 1.14.
   - [x] Create or update a channel inventory or manifest that names each scanned channel, owning story, artifact or test source, prerequisite status, and safe absence diagnostic.
@@ -97,7 +149,7 @@ Code review run: 2026-05-17 against commit `3d75bbb` ("Add safety invariant CI g
 
 #### Decision-needed (commit-scope governance) — RESOLVED via additive revert commit `a3cd62f`
 
-- [x] [Review][Decision→Patch] Scope creep — Story 2.4 file committed in this commit — `_bmad-output/implementation-artifacts/2-4-grant-and-revoke-folder-access.md` (new, 196 lines) was added alongside the 1.15 changes. Preflight `_bmad-output/process-notes/predev-preflight-latest.json` already flagged this with `result: fail`, `dirty_path_count: 12`, and `expected: absent`. **Resolved by `a3cd62f`** — file removed from history additively (no force-push).
+- [x] [Review][Decision→Patch] Scope creep — Story 2.4 file committed in this commit — `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-4-grant-and-revoke-folder-access-plan.md` (new, 196 lines) was added alongside the 1.15 changes. Preflight `_bmad-output/process-notes/predev-preflight-latest.json` already flagged this with `result: fail`, `dirty_path_count: 12`, and `expected: absent`. **Resolved by `a3cd62f`** — file removed from history additively (no force-push).
 - [x] [Review][Decision→Patch] Scope creep — submodule pointer bumps for `Hexalith.EventStore` (a1790f9 → da2f2cf) and `Hexalith.Tenants` (e465880 → 3a1f4a7) are part of this commit. Story 1.15 AC 14 and File List do not authorize submodule changes; project-context pins both to `3.15.1`. **Resolved by `a3cd62f`** — pointers reset to pre-3d75bbb values.
 - [x] [Review][Decision→Patch] Scope creep — 3 preflight snapshot JSONs (`predev-preflight-2026-05-17T112005Z.json`, `T120209Z.json`, `T121342Z.json`) were committed under `_bmad-output/process-notes/`. None were in the story File List. **Resolved by `a3cd62f`** — snapshots removed from history; matches the `af6f9a5` convention of keeping preflight audit files uncommitted.
 
@@ -316,15 +368,15 @@ docs/contract/safety-invariant-ci-gates.md
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.15: Wire safety invariant CI gates`
-- `_bmad-output/planning-artifacts/architecture.md#Sentinel redaction`
-- `_bmad-output/planning-artifacts/architecture.md#Sensitive metadata classification`
-- `_bmad-output/planning-artifacts/architecture.md#Authorization order`
-- `_bmad-output/planning-artifacts/architecture.md#Enforcement Guidelines`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.15: Wire safety invariant CI gates`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Sentinel redaction`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Sensitive metadata classification`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authorization order`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Enforcement Guidelines`
 - `_bmad-output/project-context.md`
-- `_bmad-output/implementation-artifacts/1-14-wire-contract-spine-drift-and-generated-client-ci-gates.md`
-- `_bmad-output/implementation-artifacts/1-13-generate-the-c13-parity-oracle.md`
-- `_bmad-output/implementation-artifacts/1-12-wire-nswag-sdk-generation-with-idempotency-helpers.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-14-wire-contract-spine-drift-and-generated-client-ci-gates-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-13-generate-the-c13-parity-oracle-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-12-wire-nswag-sdk-generation-with-idempotency-helpers-plan.md`
 - `tests/fixtures/audit-leakage-corpus.json`
 - `tests/README.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
@@ -436,5 +488,5 @@ Codex (GPT-5)
 - `tests/fixtures/quarantine/safety-negative-controls.json`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.cs`
 - `tests/Hexalith.Folders.Testing.Tests/FixtureContractTests.cs`
-- `_bmad-output/implementation-artifacts/1-15-wire-safety-invariant-ci-gates.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-15-wire-safety-invariant-ci-gates-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`

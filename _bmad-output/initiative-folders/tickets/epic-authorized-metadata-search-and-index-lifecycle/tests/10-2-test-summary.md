@@ -1,11 +1,11 @@
 # Test Automation Summary
 
-> Durable per-story summary for Story 10.2. Canonical latest-run copy: [`test-summary.md`](./test-summary.md).
-> Previous run (Story 10.1): [`10-1-test-summary.md`](./10-1-test-summary.md).
+> Durable per-story summary for Story 10.2. Canonical latest-run copy: [`test-summary.md`](../../../tests/test-summary.md).
+> Previous run (Story 10.1): [`10-1-test-summary.md`](10-1-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
 **Date:** 2026-06-23
-**Story:** `_bmad-output/implementation-artifacts/10-2-build-folders-owned-indexing-bridge-projection.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-2-build-the-folders-owned-indexing-bridge-projection-plan.md`
 **Feature under test:** Folders-owned semantic-indexing bridge projection and EventStore-backed worker adapter.
 **Test framework:** xUnit v3 + Shouldly (existing project stack; no new framework introduced).
 **Mode:** Auto-apply all discovered gaps.

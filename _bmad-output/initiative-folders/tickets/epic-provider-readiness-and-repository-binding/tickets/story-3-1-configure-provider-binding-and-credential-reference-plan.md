@@ -1,3 +1,54 @@
+---
+ticket: 1
+status: "done"
+type: "feature"
+---
+
+# Story 3.1 · Configure provider binding and credential reference
+
+## Intent
+
+To configure a provider binding and credential reference for a tenant.
+
+## Canonical acceptance criteria
+
+**Given** the actor has provider configuration permission
+**When** a binding is configured
+**Then** provider product/instance, binding ID, credential-reference ID, repository naming/default-ref policy, accepted credential profile, and required capability policy are recorded
+**And** token material, reversible confidential values, and embedded-credential URLs are never persisted or returned.
+
+**Given** a tenant-scoped operator without tenant-administration authority
+**When** provider configuration is attempted
+**Then** the operation is denied before provider or credential-reference resolution
+**And** validation authority does not confer mutation authority.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-1-configure-provider-binding-and-credential-reference.md`
+- Historical build record status: `not recorded`
+
 # Story 3.1: Configure provider binding and credential reference
 
 Status: done
@@ -78,10 +129,10 @@ so that repository-backed folder creation can be gated by known provider configu
 
 ### Source Context
 
-- Epic 3 lets platform engineers and authorized actors configure Git providers, validate readiness, create repository-backed folders, bind existing repositories, define branch/ref policy, and inspect capability evidence without exposing secrets. Story 3.1 specifically records provider kind, binding ID, credential reference ID, naming policy, and branch policy while never storing or returning token material. [Source: `_bmad-output/planning-artifacts/epics.md#Story 3.1`]
-- PRD FR15 requires tenant-scoped organization/provider configuration and credential references; FR16 and later stories validate readiness before repository-backed creation or binding. This story is configuration, not readiness execution. [Source: `_bmad-output/planning-artifacts/prd.md#FR15`]
-- Architecture assigns `OrganizationAggregate` ownership of provider bindings, repository policy, credential refs, and ACL baseline; `FolderAggregate` owns lifecycle, storage mode, repository binding, workspace readiness, ACL overrides, and file-operation metadata. [Source: `_bmad-output/planning-artifacts/architecture.md#Domain Layout`]
-- Provider boundaries require capability-tested GitHub/Forgejo adapters behind provider ports, credential references and capability metadata only, known-vs-unknown provider failure taxonomy, and no secret material storage in Folders. [Source: `_bmad-output/planning-artifacts/architecture.md#Provider boundaries`]
+- Epic 3 lets platform engineers and authorized actors configure Git providers, validate readiness, create repository-backed folders, bind existing repositories, define branch/ref policy, and inspect capability evidence without exposing secrets. Story 3.1 specifically records provider kind, binding ID, credential reference ID, naming policy, and branch policy while never storing or returning token material. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.1`]
+- PRD FR15 requires tenant-scoped organization/provider configuration and credential references; FR16 and later stories validate readiness before repository-backed creation or binding. This story is configuration, not readiness execution. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#FR15`]
+- Architecture assigns `OrganizationAggregate` ownership of provider bindings, repository policy, credential refs, and ACL baseline; `FolderAggregate` owns lifecycle, storage mode, repository binding, workspace readiness, ACL overrides, and file-operation metadata. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain Layout`]
+- Provider boundaries require capability-tested GitHub/Forgejo adapters behind provider ports, credential references and capability metadata only, known-vs-unknown provider failure taxonomy, and no secret material storage in Folders. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Provider boundaries`]
 - The project context requires zero cross-tenant leakage, metadata-only events/logs/traces/metrics/projections/audit, tenant-prefixed durable keys, fail-closed authorization, and no recursive nested submodule initialization. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 
 ### Previous Story Intelligence
@@ -152,16 +203,16 @@ so that repository-backed folder creation can be gated by known provider configu
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.1`
-- `_bmad-output/planning-artifacts/prd.md#FR15`
-- `_bmad-output/planning-artifacts/prd.md#Security and Tenant Isolation`
-- `_bmad-output/planning-artifacts/architecture.md#Domain Layout`
-- `_bmad-output/planning-artifacts/architecture.md#Provider boundaries`
-- `_bmad-output/planning-artifacts/architecture.md#API & Communication Patterns`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.1`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#FR15`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security and Tenant Isolation`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Provider boundaries`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#API & Communication Patterns`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
-- `_bmad-output/implementation-artifacts/2-6-enforce-layered-authorization-with-safe-denials.md`
-- `_bmad-output/implementation-artifacts/2-9-react-to-tenants-events-through-worker-handlers.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-6-enforce-layered-authorization-with-safe-denials-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-9-react-to-tenants-events-through-worker-handlers-plan.md`
 - `src/Hexalith.Folders/Aggregates/Organization/OrganizationAggregate.cs`
 - `src/Hexalith.Folders/Aggregates/Organization/OrganizationState.cs`
 - `src/Hexalith.Folders/Aggregates/Organization/OrganizationAclAction.cs`
@@ -207,8 +258,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-1-configure-provider-binding-and-credential-reference.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-1-configure-provider-binding-and-credential-reference-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Organization/ConfigureProviderBinding.cs`
 - `src/Hexalith.Folders/Aggregates/Organization/IOrganizationAclEvent.cs`
 - `src/Hexalith.Folders/Aggregates/Organization/IOrganizationEvent.cs`

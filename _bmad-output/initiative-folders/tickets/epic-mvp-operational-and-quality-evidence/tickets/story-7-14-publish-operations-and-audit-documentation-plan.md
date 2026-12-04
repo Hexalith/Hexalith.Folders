@@ -1,33 +1,39 @@
 ---
-baseline_commit: 281d336
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context:
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-13-publish-api-sdk-cli-and-mcp-consumer-references.md
-  authoritative_sources:
-    - src/Hexalith.Folders.UI/Components/Pages/*.razor
-    - src/Hexalith.Folders.UI/Services/DispositionLabelMapper.cs
-    - src/Hexalith.Folders.Contracts/Projections/Audit/*.cs
-    - src/Hexalith.Folders/Observability/FolderAuditObservation.cs
-    - src/Hexalith.Folders/Observability/FolderAuditSanitizer.cs
-    - src/Hexalith.Folders/Observability/FolderTelemetryNames.cs
-    - tests/fixtures/audit-leakage-corpus.json
-    - deploy/observability/production/observability.yaml
-    - docs/ux/ops-console-wireflows.md
-    - docs/operations/production-observability.md
-    - docs/operations/retention-and-tenant-deletion.md
-    - docs/contract/audit-ops-console-contract-groups.md
+ticket: 14
+status: "done"
+type: "feature"
+baseline_revision: "281d336264d33cad2421988d4483c23e778fb0d7"
 ---
+
+# Story 7.14 · Publish operations and audit documentation
+
+## Intent
+
+Operations-console and metadata-only audit documentation published.
+
+## Canonical acceptance criteria
+
+**Given** operations console and audit surfaces exist
+**When** operations and audit documentation is published
+**Then** console workflows, metadata-only audit fields, redaction behavior, incident-mode use, alerting handoff, and backup/recovery expectations are documented
+**And** examples avoid file contents, provider tokens, credential material, secrets, and unauthorized resource details.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-14-publish-operations-and-audit-documentation.md`
+- Historical build record status: `not recorded`
 
 # Story 7.14: Publish operations and audit documentation
 
@@ -43,7 +49,7 @@ so that production diagnosis and incident reconstruction are repeatable.
 
 ## Acceptance Criteria
 
-> Epic 7.14 BDD from `_bmad-output/planning-artifacts/epics.md` (lines 1640–1651):
+> Epic 7.14 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` (lines 1640–1651):
 > Given operations console and audit surfaces exist
 > When operations and audit documentation is published
 > Then console workflows, metadata-only audit fields, redaction behavior, incident-mode use, alerting handoff, and backup/recovery expectations are documented
@@ -198,9 +204,9 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.14`] - Story statement and BDD acceptance criteria (lines 1640–1651); adjacent 7.13/7.15–7.17 scope boundaries; FR53/FR54 (line 122).
-- [Source: `_bmad-output/planning-artifacts/prd.md`] - FR53/FR54 audit requirements (lines 678–679), "Operations console and metadata-only audit guide" deliverable (line 469), read-only-console constraints (FR36/FR52), cleanup observability (lines 762–764), backup/recovery expectation (line 757) + release-validation requirement (line 780).
-- [Source: `_bmad-output/planning-artifacts/architecture.md`] - F-2 read-only console, F-4 operator-disposition, F-5 visibly-distinct redaction, F-6 incident-mode (line 550), concern #11 redaction (line 549), concern #21 operational-state durability, D-8 working-copy recovery contract (line 467), D-3 PITR escalation (line 120), Phase 9 backup/recovery validation (line 587), S-6 sensitive-metadata tiers (line 480).
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.14`] - Story statement and BDD acceptance criteria (lines 1640–1651); adjacent 7.13/7.15–7.17 scope boundaries; FR53/FR54 (line 122).
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md`] - FR53/FR54 audit requirements (lines 678–679), "Operations console and metadata-only audit guide" deliverable (line 469), read-only-console constraints (FR36/FR52), cleanup observability (lines 762–764), backup/recovery expectation (line 757) + release-validation requirement (line 780).
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`] - F-2 read-only console, F-4 operator-disposition, F-5 visibly-distinct redaction, F-6 incident-mode (line 550), concern #11 redaction (line 549), concern #21 operational-state durability, D-8 working-copy recovery contract (line 467), D-3 PITR escalation (line 120), Phase 9 backup/recovery validation (line 587), S-6 sensitive-metadata tiers (line 480).
 - [Source: `docs/ux/ops-console-wireflows.md`] - Console views §3.1–§3.6, the five trust questions and the 3 critical journeys (§6, lines 665–765), incident-mode §3.5 (lines 413–438), perceived-wait §3.7 (lines 461–484), filter-rejection (lines 405–408).
 - [Source: `docs/ux/ops-console-accessibility-and-no-mutation-verification.md`] - WCAG 2.2 AA structural conformance, the seven no-mutation prohibitions + the five-selector sweep (lines 33–58), the 3 critical journeys (lines 120–124), non-color-only indicators (lines 94–96).
 - [Source: `docs/ux/ops-console-performance-budget.md`] - Perceived-wait bands (lines 68–85) and release-validation page-load budgets (lines 20–48), no console perf CI gate (lines 87–92).
@@ -216,7 +222,7 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 - [Source: `docs/operations/production-observability.md`, `deploy/observability/production/observability.yaml`] - The five alert signals + severities + thresholds, `/health/live` + `/health/ready` + `degraded-but-serving`, `reference_pending` live firing (alerting-handoff source; reference, do not redefine).
 - [Source: `docs/operations/retention-and-tenant-deletion.md`, `docs/exit-criteria/c3-retention.md`, `docs/runbooks/tenant-deletion.md`] - Retention dispositions (`deleted`/`tombstoned`/`retained`/`anonymized`), required C3 data classes, tenant-deletion behavior, C3 `reference_pending`, the `RetentionClassToken` preservation rule (backup/recovery cross-reference).
 - [Source: `_bmad-output/implementation-artifacts/6-1-...md`, `6-2-...md`, `6-4-...md`, `6-9-...md`, `4-10-...md`, `4-12-...md`, `7-11-...md`, `7-12-...md`] - Audit endpoints, console scaffold, redaction affordance, incident-mode, cleanup-status-without-repair, unknown-outcome reconciliation, retention, observability — source intelligence.
-- [Source: `_bmad-output/implementation-artifacts/7-13-publish-api-sdk-cli-and-mcp-consumer-references.md`] - The Epic 7 doc-gate pattern to mirror (gate script + conformance test + contract-spine.yml step + baseline filter + `latest.json`); the cross-link target for consumer references.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-13-publish-api-sdk-cli-and-mcp-consumer-references-plan.md`] - The Epic 7 doc-gate pattern to mirror (gate script + conformance test + contract-spine.yml step + baseline filter + `latest.json`); the cross-link target for consumer references.
 - [Source: `tests/tools/run-consumer-docs-gates.ps1`, `tests/tools/run-production-observability-gates.ps1`] - Gate-script posture, `latest.json` schema, non-vacuous count guard, xUnit v3 in-process fallback, metadata-only assertions.
 - [Source: `tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs`, `ProductionObservabilityConformanceTests.cs`] - Conformance-test skeleton (semantic parsing, exact cardinality, `AssertDocMetadataOnly`, self-wiring Facts, negative controls), the ops-doc Fact pattern (gate command + submodule boilerplate).
 - [Source: `tests/tools/run-baseline-ci-gates.ps1`, `.github/workflows/contract-spine.yml`, `.github/workflows/ci.yml`] - Contracts.Tests filter (line 31) to append; the static-conformance lane step + minimal-permissions posture; lane separation (no new `ci.yml`/release/scheduled lane).

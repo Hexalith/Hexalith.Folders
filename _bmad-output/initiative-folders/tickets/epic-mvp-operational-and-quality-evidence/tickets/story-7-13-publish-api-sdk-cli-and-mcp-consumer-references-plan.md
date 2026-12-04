@@ -1,29 +1,39 @@
 ---
-baseline_commit: b9aa762
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context:
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-12-wire-production-observability-and-alerts.md
-  latest_technical_sources:
-    - https://spec.openapis.org/oas/v3.1.0.html
-    - https://redocly.com/docs/cli/
-    - https://mermaid.js.org/syntax/stateDiagram.html
-    - https://learn.microsoft.com/dotnet/standard/commandline/
-    - https://github.com/modelcontextprotocol/csharp-sdk
-    - https://modelcontextprotocol.io/specification
-    - https://learn.microsoft.com/dotnet/core/tools/global-tools
-    - https://learn.microsoft.com/aspnet/core/security/authentication/jwt
+ticket: 13
+status: "done"
+type: "feature"
+baseline_revision: "b9aa762e07c81c4f8662a27d50c49dc590444f0a"
 ---
+
+# Story 7.13 · Publish API, SDK, CLI, and MCP consumer references
+
+## Intent
+
+API, SDK, CLI, and MCP references published.
+
+## Canonical acceptance criteria
+
+**Given** surfaces are implemented
+**When** consumer documentation is generated
+**Then** rendered OpenAPI reference, SDK quickstart, CLI reference, MCP tool/resource reference, examples, auth guidance, and lifecycle diagrams are published
+**And** examples compile or are otherwise validated by CI.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-13-publish-api-sdk-cli-and-mcp-consumer-references.md`
+- Historical build record status: `not recorded`
 
 # Story 7.13: Publish API, SDK, CLI, and MCP consumer references
 
@@ -39,7 +49,7 @@ so that I can use the product without reading implementation code.
 
 ## Acceptance Criteria
 
-> Epic 7.13 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.13 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given surfaces are implemented
 > When consumer documentation is generated
 > Then rendered OpenAPI reference, SDK quickstart, CLI reference, MCP tool/resource reference, examples, auth guidance, and lifecycle diagrams are published
@@ -217,9 +227,9 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.13`] - Story statement and BDD acceptance criteria (lines 1627–1638); adjacent 7.14–7.17 scope boundaries.
-- [Source: `_bmad-output/planning-artifacts/prd.md#API-Documentation`] - Consumer documentation deliverable list (OpenAPI reference, auth/ACL guide, lifecycle diagrams, CLI/MCP/SDK references); provider/error catalog and ops/audit docs deferred to 7.14/7.15.
-- [Source: `_bmad-output/planning-artifacts/architecture.md`] - `docs/diagrams/` diagram location (~L1454); Adapter Parity Contract (CLI exit-code / MCP failure-kind mapping); F-4 operator-disposition vocabulary; S-2/S-3 auth; OpenAPI 3.1 in contracts.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.13`] - Story statement and BDD acceptance criteria (lines 1627–1638); adjacent 7.14–7.17 scope boundaries.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#API-Documentation`] - Consumer documentation deliverable list (OpenAPI reference, auth/ACL guide, lifecycle diagrams, CLI/MCP/SDK references); provider/error catalog and ops/audit docs deferred to 7.14/7.15.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`] - `docs/diagrams/` diagram location (~L1454); Adapter Parity Contract (CLI exit-code / MCP failure-kind mapping); F-4 operator-disposition vocabulary; S-2/S-3 auth; OpenAPI 3.1 in contracts.
 - [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`] - Contract Spine: 9 tag groups, 48 operationIds, `oidcBearer` scheme, header rules, Problem Details shape (rendered-reference source of truth).
 - [Source: `src/Hexalith.Folders.Contracts/openapi/extensions/hexalith-extension-vocabulary.yaml`] - `x-hexalith-*` extension vocabulary referenced by the reference.
 - [Source: `tests/fixtures/parity-contract.yaml`] - Authoritative `cli_exit_code` and `mcp_failure_kind` mappings per operation; the failure-kind and exit-code reference tables must equal this oracle.
@@ -238,7 +248,7 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 - [Source: `tests/tools/run-production-observability-gates.ps1`, `tests/tools/run-governance-completeness-gates.ps1`, `tests/tools/run-security-redaction-ci-gates.ps1`] - Gate-script posture, `latest.json` schema, non-vacuous count guard, xUnit v3 in-process fallback, metadata-only assertions.
 - [Source: `tests/Hexalith.Folders.Contracts.Tests/Deployment/ProductionObservabilityConformanceTests.cs`] - Conformance-test skeleton (semantic parsing, exact cardinality, forbidden-token/absolute-path/recursive-submodule scans, negative controls).
 - [Source: `.github/workflows/contract-spine.yml`, `.github/workflows/ci.yml`] - Correct static-conformance lane and minimal-permissions posture; lane separation (no new `ci.yml`/release/scheduled lane).
-- [Source: `_bmad-output/implementation-artifacts/7-12-wire-production-observability-and-alerts.md`, `7-11-...md`, `7-9-...md`, `5-1-...md`, `5-2-...md`, `5-3-...md`] - Epic 7 gate pattern + baseline-filter lesson + negative-control discipline; SDK/CLI/MCP surface authority and traps.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-12-wire-production-observability-and-alerts-plan.md`, `7-11-...md`, `7-9-...md`, `5-1-...md`, `5-2-...md`, `5-3-...md`] - Epic 7 gate pattern + baseline-filter lesson + negative-control discipline; SDK/CLI/MCP surface authority and traps.
 - [Source: `_bmad-output/project-context.md`] - Metadata-only, zero cross-tenant leakage, central package management, generated-artifact rules, root-level submodules only, docs under `docs/`.
 
 ## Dev Agent Record
@@ -290,8 +300,8 @@ Claude Opus 4.8 (1M context) with Codex parent recovery for final baseline docum
 - tests/tools/pattern-examples/ConsumerGoldenLifecycleExample.cs (new - compile-checked golden lifecycle ordering example)
 - tests/tools/run-baseline-ci-gates.ps1 (modified - Sample.Tests allow-list and ConsumerDocs filter registration)
 - tests/tools/run-consumer-docs-gates.ps1 (new - focused consumer docs release-readiness gate)
-- _bmad-output/implementation-artifacts/tests/7-13-test-summary.md (new - durable QA automation summary)
-- _bmad-output/implementation-artifacts/tests/test-summary.md (modified - latest QA automation summary points to Story 7.13)
+- _bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-13-test-summary.md (new - durable QA automation summary)
+- _bmad-output/initiative-folders/tests/test-summary.md (modified - latest QA automation summary points to Story 7.13)
 
 ### Change Log
 

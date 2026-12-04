@@ -1,6 +1,47 @@
 ---
-baseline_commit: 75e9782
+ticket: 5
+status: "done"
+type: "feature"
+baseline_revision: "75e9782baaf9bb5b91deb268e8120e739d92f4bb"
 ---
+
+# Story 5.5 · Validate golden lifecycle parity across REST and SDK
+
+## Intent
+
+The golden lifecycle scenario executed through REST and SDK.
+
+## Canonical acceptance criteria
+
+**Given** v2 REST endpoints and the v2 SDK client are available
+**When** the golden lifecycle scenario runs through both surfaces
+**Then** operation identity, authorization, errors, idempotency, audit metadata, correlation, and terminal states match oracle expectations
+**And** shared conformance fixtures cover the canonical flow of provider readiness, repository binding, prepare, lock, file change, commit, context query, status, and audit inspection
+**And** every mutation proves replay/conflict/expiry behavior, every read proves idempotency-key rejection before source access, and any transport drift fails loudly.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR41) — see the canonical criteria and original evidence below.
+- R2 (FR42) — see the canonical criteria and original evidence below.
+- R3 (FR43) — see the canonical criteria and original evidence below.
+- R4 (FR44) — see the canonical criteria and original evidence below.
+- R5 (FR47) — see the canonical criteria and original evidence below.
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+- R8 (FR50) — see the canonical criteria and original evidence below.
+- R9 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `5-5-validate-golden-lifecycle-parity-across-rest-and-sdk.md`
+- Historical build record status: `not recorded`
 
 # Story 5.5: Validate golden lifecycle parity across REST and SDK
 
@@ -200,7 +241,7 @@ Story 5.4 created `tests/shared/Parity/ParityOracle.cs` + `ParityScenarios.cs` (
 - [Source: src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml] — Contract Spine: operationId↔path identity that both surfaces and the oracle derive from.
 - [Source: tests/Hexalith.Folders.Server.Tests/{ServerEndpointRegistrationTests.cs, SafeAuthorizationDenialMappingTests.cs, FolderCanonicalErrorMapperTests.cs, WorkspaceStatusEndpointTests.cs, FolderLifecycleStatusEndpointTests.cs, FileContextEndpointTests.cs, FolderAuditEndpointFilterTests.cs}] — endpoint enumeration, denial mapping, canonical-error mapping, and per-family read-model seeding patterns to reuse.
 - [Source: tests/Hexalith.Folders.Client.Tests/{FoldersClientRegistrationTests.cs, ClientGenerationTests.cs, LifecycleStatusClientConformanceTests.cs}] — generated-surface reflection + client construction templates; the known pre-existing whitespace-only `ClientGenerationTests` red.
-- [Source: _bmad-output/implementation-artifacts/5-4-consume-parity-oracle-in-cli-and-mcp-tests.md] — the behavioral mirror: shared reader, coverage guards, snake_case→enum, drift-injection sanity, authoritative-set trap, Windows-SDK-in-WSL build note.
+- [Source: _bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-4-consume-parity-oracle-in-cli-and-mcp-tests-plan.md] — the behavioral mirror: shared reader, coverage guards, snake_case→enum, drift-injection sanity, authoritative-set trap, Windows-SDK-in-WSL build note.
 - [Source: architecture.md#C13] — "All four surface test projects consume the oracle as xUnit theory data: `*.Sdk.Tests` + `*.Rest.Tests` for transport-parity columns" (= this story); §"Adapter Parity Contract" (the 13-row summary there is **NON-authoritative** — assert against the oracle file only); FR51 → `tests/Hexalith.Folders.IntegrationTests/EndToEnd/`.
 - [Source: project-context.md] — SDK is the typed canonical client and REST is the parallel transport validated against the same OpenAPI spine; non-mutating ops must not accept `Idempotency-Key`; idempotency replay equivalence; metadata-only everywhere; safe-denial indistinguishability; generated/oracle artifacts not hand-edited; shared fixtures unforked; central package management; hermetic-gate + submodule policy.
 

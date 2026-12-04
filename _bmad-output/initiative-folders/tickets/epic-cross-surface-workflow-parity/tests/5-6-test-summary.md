@@ -1,7 +1,7 @@
 # Story 5.6 — QA Test Automation Summary
 
 Workflow: `bmad-qa-generate-e2e-tests` (skill `.claude/skills/bmad-qa-generate-e2e-tests/SKILL.md`)
-Story file: `_bmad-output/implementation-artifacts/5-6-validate-behavioral-parity-across-cli-and-mcp.md`
+Story file: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-6-validate-behavioral-parity-across-cli-and-mcp-plan.md`
 Baseline commit: `7665fbd`
 Date: 2026-05-28
 

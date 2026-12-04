@@ -1,12 +1,12 @@
 ---
-project_name: Hexalith.Folders
-user_name: Jerome
-date: 2026-05-29
-workflow: bmad-retrospective
-epic: 6
-status: complete
-mode: autonomous-after-story-automator
+type: "retrospective"
+epic: "epic-read-only-workspace-trust-console-and-audit-review"
 ---
+
+# Read-Only Workspace Trust Console and Audit Review retrospective
+
+## Original retrospective from epic-6-retro-2026-05-29
+
 
 # Epic 6 Retrospective: Read-Only Workspace Trust Console And Audit Review
 

@@ -1,15 +1,45 @@
 ---
-title: '11.3 apply wire-preserving repository hygiene'
-type: 'chore'
-created: '2026-09-08'
-status: 'done'
-baseline_commit: 'f0dfa73de9937ad23457cbf5889354987eea2f27'
-route: 'dispatch'
-review_loop_iteration: 0
-story_key: '11-3-apply-wire-preserving-repository-hygiene'
-context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-11-context.md'
+ticket: 3
+status: "done"
+type: "chore"
+baseline_revision: "f0dfa73de9937ad23457cbf5889354987eea2f27"
 ---
+
+# Story 11.3 · Apply wire-preserving repository hygiene
+
+## Intent
+
+Obsolete repository litter and stale maintenance text removed without wire changes.
+
+## Canonical acceptance criteria
+
+**Given** tracked cache files, temporary diffs, root litter, and stale maintenance text exist
+**When** hygiene fixes are applied
+**Then** only identified hygiene artifacts are removed or corrected, authoritative package/version text remains sourced from repository pins, and tracked evidence is preserved
+**And** REST/OpenAPI behavior, lifecycle status, CI/governance semantics, submodule pins, and product projections do not change; brittle gates are owned by Story 11.16.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (NFR12) — see the canonical criteria and original evidence below.
+- R2 (NFR42) — see the canonical criteria and original evidence below.
+- R3 (NFR43) — see the canonical criteria and original evidence below.
+- R4 (NFR45) — see the canonical criteria and original evidence below.
+- R5 (NFR46) — see the canonical criteria and original evidence below.
+- R6 (NFR70) — see the canonical criteria and original evidence below.
+- R7 (NFR71) — see the canonical criteria and original evidence below.
+- R8 (NFR73) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `spec-11-3-apply-wire-preserving-repository-hygiene.md`
+- Historical build record status: `done`
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -54,7 +84,7 @@ context:
 - `docs/operations/e2e-ci-gates.md` — README source of truth; do not edit.
 - `docs/sdk/cli-reference.md`, `docs/sdk/mcp-reference.md` — `2.0.8`/`1.3.0` → pins `2.0.11`/`2.2.0`.
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs` — lockstep CLI version string only.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — `11-3-*` to `in-progress` only.
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` — `11-3-*` to `in-progress` only.
 
 ## Tasks & Acceptance
 
@@ -66,7 +96,7 @@ context:
 - [x] `tests/README.md` — replace the Epic-6 E2E sentences only.
 - [x] `docs/sdk/cli-reference.md`, `docs/sdk/mcp-reference.md` — `2.0.8`→`2.0.11`; `1.3.0`→`2.2.0`.
 - [x] `tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs` — lockstep the CLI version string.
-- [x] `_bmad-output/implementation-artifacts/sprint-status.yaml` — flip `11-3-*` to `in-progress` only.
+- [x] `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` — flip `11-3-*` to `in-progress` only.
 
 **Acceptance Criteria:**
 - Given the 22 `*.lscache` files and three litter paths are tracked, when hygiene is applied, then `git ls-files '*.lscache' '_tmp*' '_bmad/*.bak'` is empty and the new ignore rules exist.
@@ -79,10 +109,10 @@ context:
 - [x] [Review][Patch] Align the three stale version comments in `src/` with the Builds pins (resolved 2026-09-12: Jerome chose to patch now, accepting the departure from the frozen Code Map) [src/Hexalith.Folders.Cli/Commands/Commit/CommitCommand.cs:26; src/Hexalith.Folders.Mcp/Resources/AuditTrailResource.cs:20; src/Hexalith.Folders.Mcp/Resources/FolderTreeResource.cs:21] — `src/Hexalith.Folders.Cli/Commands/Commit/CommitCommand.cs:26` still says "the System.CommandLine 2.0.8 token table" while `docs/sdk/cli-reference.md:127` now says 2.0.11; `src/Hexalith.Folders.Mcp/Resources/AuditTrailResource.cs:20` still says "Uses the ModelContextProtocol 1.3.0 attribute resource surface (verified against the pinned package)" and `src/Hexalith.Folders.Mcp/Resources/FolderTreeResource.cs:21` says 1.3.0, while the Builds pin is 2.2.0 and `docs/sdk/mcp-reference.md:5` now says 2.2.0. The AuditTrailResource parenthetical is now factually false. The frozen Code Map lists only `docs/sdk/**`, so extending the sweep into `src/` is a scope call, not a mechanical fix.
 - [x] [Review][Patch] `_bmad/*.bak` misses the subdirectory where BMAD customization files actually live [.gitignore:438]
 - [x] [Review][Patch] E2E README rewrite deleted still-valid contract rules beyond the authorized drop [tests/Hexalith.Folders.UI.E2E.Tests/README.md:22,95]
-- [x] [Review][Patch] deferred-work entry breaks the ledger's path and attribution conventions [_bmad-output/implementation-artifacts/deferred-work.md:2867]
+- [x] [Review][Patch] deferred-work entry breaks the ledger's path and attribution conventions [_bmad-output/initiative-folders/deferred-work.md:2867]
 - [x] [Review][Patch] "CI-equivalent local gate" block is not CI-equivalent and contradicts itself [tests/Hexalith.Folders.UI.E2E.Tests/README.md:83]
 - [x] [Review][Patch] Stale future-tense E2E claim survives in a rewritten file [tests/README.md:145]
-- [x] [Review][Patch] `# last_updated:` journal comment skips this story's lifecycle transition [_bmad-output/implementation-artifacts/sprint-status.yaml:2]
+- [x] [Review][Patch] `# last_updated:` journal comment skips this story's lifecycle transition [_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml:2]
 - [x] [Review][Defer] Doc/pin and doc/count literals have no derivation or lockstep guard [tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs:417] — deferred: Story 11.16 owns replacing brittle pins with behavioural gates; frozen intent here forbids redesigning the gate. `docs/sdk/mcp-reference.md`'s `2.2.0` is asserted nowhere; only `cli-reference.md:127` is pinned, not `:18`; the 63/23/28/8/4 counts are now hardcoded in three documents with no gate.
 - [x] [Review][Defer] No conformance guard stops untracked litter from re-accreting [.gitignore:434] — deferred: `*.lscache` was already ignored at `.gitignore:434` and 22 files were tracked anyway (ignore rules do not apply to already-tracked paths), so the AC's one-shot `git ls-files` check is the mechanism already shown to fail. A tracked-inventory assertion in `ScaffoldContractTests` is new gate work owned by Story 11.16.
 - [x] [Review][Defer] `project-context.md` still orders agents to keep skipped E2E placeholders [_bmad-output/project-context.md:99] — deferred: agent-context file, and the frozen Decisions explicitly keep that surface. Its bullet ("UI E2E is a deferred Playwright-on-.NET lane; keep skipped placeholders until Epic 6 story 6-2") now directly contradicts both rewritten READMEs.

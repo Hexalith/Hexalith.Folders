@@ -1,0 +1,100 @@
+[[entry]]
+id = 1
+type = "story"
+title = "EventStore-backed folder repository, retire NoOp, and implement projection replay"
+description = "Folder and organization state persisted through EventStore and replayed into projections."
+verify = "Demonstrate that versioned metadata-only events append durably, `IFolderRepository` and required organization state rebuild from ordered/upcast streams, `/project` consumes events rather than returning 501, the ADR-0001 `DomainResult.NoOp()` path is retired, and Production boots with a real registration."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R8", "R9", "R10", "R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "12-1-eventstore-backed-folder-repository-retire-noop-and-implemen"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: authorized-scoped. Migration does not change it.", "Manifest execution rank: 20.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-ES-EVENT-EVOLUTION, accepted:OQ1, accepted:OQ2, DEC-A6B-OQ3, accepted:OQ4."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Durable projections and task-completion pipeline"
+description = "Lifecycle/task projections and terminal task completion persisted durably."
+verify = "Demonstrate that their deterministic state, checkpoints, freshness, terminal task result, retry eligibility, and failure/recovery evidence persist across restart and duplicate delivery."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R8", "R9", "R10", "R12"]
+after = [1]
+hitl = false
+risk = "high"
+v6_key = "12-2-durable-projections-and-task-completion-pipeline"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 21.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-ES-EVENT-EVOLUTION."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Durable workspace file-content store and content-read source"
+description = "Staged and committed file content stored durably and read from one authoritative source."
+verify = "Demonstrate that content and metadata persist in the approved store, server-side hashes and byte/media metadata are verified, task/lock/version identity is enforced, deleted content is unavailable, and context reads use this authority rather than a derived index."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R8", "R9", "R10", "R12"]
+after = [1]
+hitl = false
+risk = "high"
+v6_key = "12-3-durable-workspace-file-content-store-and-content-read-source"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 21.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Real Git commit executor and provider write path"
+description = "Staged durable changes applied and committed to the bound remote/ref.\n\nOriginal acceptance criteria\n\n**Given** Stories 12.1–12.3 and 12.7 provide durable state/content plus the confidential-value boundary, Stories 3.11 and 3.13 provide production-registered provider-private mutation/commit/status adapters, and the selected provider binding/ref policy is current\n**When** the real GitHub or Forgejo write executor applies durable staged changes and commits through the selected provider seam\n**Then** `NotImplementedException`/fake workspace executors are replaced, the executor composes rather than reimplements provider-private transports, exactly one eligible provider mutation occurs, provider-confirmed commit identity is persisted, the task/projections reach the correct clean terminal state, and the provisioning process manager is wired where required\n**And** denial/wrong-tenant, lock/ref/path conflict, equivalent/conflicting replay, known provider failure, timeout/cancellation or unknown post-dispatch outcome, restart, and content/metadata boundary evidence prove no blind duplicate commit\n**And** mocks, fake Git, NoOp, in-memory, seed, unavailable, or safe-empty evidence cannot satisfy completion.\n\n**Given** a confidential target or writer identity\n**When** the executor evaluates provider capability before admission\n**Then** writer identity uses the immutable canonical Story 12.7 token and the target executes only through a capability-proven `opaque-handle-restartable` provider operation\n**And** any `cleartext-required` operation fails before admission with HTTP `422` and code `confidential_operation_not_durable`.\n\n**Audit acceptance (2026-11-20).** Persist a stable pending operation through EventStore before invoking the remote writer. Exercise the normally registered executor first on a disposable Forgejo repository with qualified transport, a real lock and staged bytes. Stop the executor after remote acceptance and before local confirmation, then resume with the same operation identity. Verify the remote ref, exact bytes, one logical commit and one terminal task result. Record which provider was exercised. Story 3.14 owns the full create/bind journey after this executor is available."
+verify = "Demonstrate that `NotImplementedException`/fake workspace executors are replaced, the executor composes rather than reimplements provider-private transports, exactly one eligible provider mutation occurs, provider-confirmed commit identity is persisted, the task/projections reach the correct clean terminal state, and the provisioning process manager is wired where required."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R8", "R9", "R10", "R12"]
+after = [1, 2, 3, 7]
+hitl = false
+risk = "high"
+v6_key = "12-4-real-git-commit-executor-and-provider-write-path"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 30.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, accepted:3.11, accepted:3.13."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, accepted:3.11, accepted:3.13."
+
+[[entry]]
+id = 5
+type = "story"
+title = "At-least-once Memories egress and reconciler"
+description = "Durable mutation/commit events delivered to Memories with recoverable at-least-once semantics.\n\nOriginal acceptance criteria\n\n**Given** Stories 12.1–12.3 and 12.7 provide durable source events/content-state metadata and the confidential-value boundary, Story 10.6 provides C9-safe documents, and the Epic 9 route is configured\n**When** commit-then-append publication, duplicate delivery, outage, restart, or reconciliation occurs\n**Then** an outbox/checkpoint or equivalent durable mechanism preserves ordered egress intent, stable CloudEvent/idempotency identity prevents duplicate logical index units, failures expose retry/reconciliation status, and committed Folders truth is never rolled back\n**And** tenant routing, authorization/policy outcome, removal/archive, duplicate/conflict, Memories failure, timeout/unknown acknowledgement, poison/boundary, empty-checkpoint replay, restart, and metadata-only C9 exclusion are proven\n**And** in-memory queues, fire-and-forget, seed, NoOp, unavailable, safe-empty, or fake-only evidence cannot satisfy completion.\n\n**Given** a mutation carries confidential operational values\n**When** the Memories egress document, broker message, bridge state, or retry evidence is built\n**Then** the Story 12.7 tokenizer supplies the immutable canonical token and cleartext never enters the outbox, broker, bridge, or retry evidence\n**And** restart and duplicate-delivery proof preserves token identity without creating a reversible copy.\n\n**Audit acceptance (2026-11-20).** Exercise both a changed entry and a removal through the normal Workers subscription. Acknowledge only once retryable work is durably recoverable, or return a retryable delivery result. After a transient publish refusal and worker restart, restore Memories. Verify that the same logical publication identity converges on one live entry or its removal, and that the pending count and oldest pending age drain."
+verify = "Demonstrate that an outbox/checkpoint or equivalent durable mechanism preserves ordered egress intent, stable CloudEvent/idempotency identity prevents duplicate logical index units, failures expose retry/reconciliation status, and committed Folders truth is never rolled back."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R8", "R9", "R10", "R12"]
+after = [1, 2, 3, 7]
+hitl = false
+risk = "high"
+v6_key = "12-5-at-least-once-memories-egress-and-reconciler"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 30.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, accepted:10.6."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, accepted:10.6."
+
+[[entry]]
+id = 6
+type = "story"
+title = "Implement durable all-mutations idempotency and expired-key precedence"
+description = "Every mutation to use durable tenant-scoped idempotency with unambiguous expiry precedence."
+verify = "Demonstrate that exactly one eligible intent executes; live equivalent returns the same logical result, live different returns canonical conflict, every expired case returns `idempotency_key_expired` before protected work regardless of intent, and reads return `idempotency_key_not_allowed`."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R8", "R9", "R10", "R12"]
+after = [1]
+hitl = false
+risk = "high"
+v6_key = "12-6-implement-durable-all-mutations-idempotency-and-expired-key"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 21.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, accepted:OQ8-DESIGN."]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Protect Confidential Operational Values"
+description = "Confidential metadata replaced by irreversible tenant-scoped correlation tokens before persistence.\n\nOriginal acceptance criteria\n\n**Given** a C9-classified confidential value is presented to an operation\n**When** the request reaches the EventStore event-write confidentiality boundary\n**Then** an approved versioned tenant-scoped HMAC tokenizer replaces it before command admission, event persistence, audit, telemetry, projection, index egress, or diagnostic emission\n**And** the same event-write tokenizer supplies the canonical token to events, evidence, lock identity, Memories egress, and exports\n**And** no EventStore record, secret store, working copy, retry record, backup, or other durable facility receives cleartext, ciphertext, an encrypted reversible form, or sufficient material to reconstruct the value.\n\n**Given** a tokenization key rotates or an input matches an older alias\n**When** correlation is evaluated during the governed overlap window\n**Then** alias-safe matching produces the approved immutable correlation identity without rewriting historical events or revealing the input\n**And** active-key aliases change atomically and an old alias retires only after live alias coverage plus every old lease and retry has closed\n**And** expiration or removal of an alias fails safely without converting withheld data into missing or visible data.\n\n**Given** a requested operation would require later recovery, unsealing, or provider use of confidential cleartext\n**When** capability validation runs\n**Then** provider operations are classified as `opaque-handle-restartable` or `cleartext-required`, and a `cleartext-required` operation fails before idempotency admission or any durable side effect with HTTP `422` and code `confidential_operation_not_durable`\n**And** product/UI text does not promise that any actor, including a tenant administrator, can reveal or recover the value.\n\n**Given** tokenized evidence is returned to an authorized diagnostic surface\n**When** disclosure state is rendered\n**Then** only the correlation reference is exposed and the state is `withheld`, distinct from visible, redacted, unknown, and `Missing`\n**And** `redacted` copy states that policy hides an otherwise durable value, while `withheld` states that no durable cleartext exists to reveal\n**And** no raw provider/repository/ref/task locator is treated as authority.\n\n**Given** held locks, staged work, restart/replay, key rotation, provider handoff, and index publication are tested\n**When** sentinel confidential values traverse the real durable path\n**Then** token identity remains stable where policy allows correlation and no sentinel cleartext or reversible form appears in events, state, logs, traces, metrics, audit, projections, files, queues, indexes, or errors\n**And** held-lock rotation, restart/replay, collision handling, transient-memory, and sentinel tests are included in the A5/C9 evidence\n**And** completion requires deployed evidence rather than fake, in-memory, seed, or source-inspection-only proof.\n\n**Given** the execution manifest is regenerated\n**When** Story 12.7 is scheduled\n**Then** it follows Story 12.1 and the approved A5/C9/PD8 decision and precedes Stories 12.4 and 12.5\n**And** every dependency uses a strictly lower rank unless it is accepted terminal with evidence.\n\n**Execution model:** Story 12.7 is the mandated PD8 acceptance aggregate. The tokenizer, durable boundary, consumers, and proof are delivered as separate focused slices under the unchanged parent identity.\n\n**Single-session slices:**\n\n- `12.7-A` — Implement the versioned tenant-scoped HMAC tokenizer and immutable token schema.\n- `12.7-B` — Implement alias-safe key rotation and correlation matching without historical rewrites.\n- `12.7-C` — Enforce fail-before-admission operation-capability classification for recoverable-cleartext requirements.\n- `12.7-D` — Integrate the token-only event-write boundary and `withheld` disclosure into durable consumers.\n- `12.7-E` — Prove sentinel, held-lock rotation, restart/replay, provider handoff, and index-egress safety."
+verify = "Demonstrate that an approved versioned tenant-scoped HMAC tokenizer replaces it before command admission, event persistence, audit, telemetry, projection, index egress, or diagnostic emission."
+covers = ["R7", "R11", "R13", "R14", "R15", "R16"]
+after = [1]
+hitl = false
+risk = "high"
+v6_key = "12-7-protect-confidential-operational-values"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 22.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, DEC-A5-C9."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, DEC-A5-C9."

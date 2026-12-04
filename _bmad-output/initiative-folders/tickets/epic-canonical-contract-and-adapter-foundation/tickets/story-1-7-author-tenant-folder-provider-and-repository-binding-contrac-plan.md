@@ -1,3 +1,55 @@
+---
+ticket: 7
+status: "done"
+type: "feature"
+---
+
+# Story 1.7 · Author Tenant, Folder, Provider, and Repository-Binding Contract Groups
+
+## Intent
+
+Tenant administration, folder lifecycle, provider readiness, and repository binding represented in the Contract Spine.
+
+## Canonical acceptance criteria
+
+**Given** the shared contract foundation
+**When** these operation groups are validated
+**Then** folder creation/status/archive, ACL grant/revoke/effective permissions, provider configuration/readiness/support, repository creation/binding, and branch/ref policy operations have bounded request and response schemas
+**And** every current operation has one stable operation identifier.
+
+**Given** any operation in these groups
+**When** its metadata is inspected
+**Then** it declares its authorization family, audit classification, correlation behavior, C9 metadata classification, canonical errors, and C13 parity dimensions
+**And** mutations declare idempotency metadata while reads declare consistency, freshness, and bounded filtering or pagination.
+
+**Given** provider or repository information is not authorized for the caller
+**When** an error response is described
+**Then** the schema exposes no secret, provider locator, repository identity, or hidden-resource existence
+**And** the response uses the governing non-enumerating envelope.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-7-author-tenant-folder-provider-and-repository-binding-contract-groups.md`
+- Historical build record status: `not recorded`
+
 # Story 1.7: Author tenant, folder, provider, and repository-binding contract groups
 
 Status: done
@@ -179,22 +231,22 @@ Use the operation names below as a starting point unless Story 1.6 or Story 1.5 
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.7: Author tenant, folder, provider, and repository-binding contract groups`
-- `_bmad-output/planning-artifacts/epics.md#Epic 1: Bootstrap Canonical Contract For Consumers And Adapters`
-- `_bmad-output/planning-artifacts/architecture.md#Provider boundaries`
-- `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns Identified`
-- `_bmad-output/planning-artifacts/architecture.md#REST endpoint naming`
-- `_bmad-output/planning-artifacts/architecture.md#HTTP headers`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`
-- `_bmad-output/planning-artifacts/prd.md#Command and Query Contract`
-- `_bmad-output/planning-artifacts/prd.md#Error Codes`
-- `_bmad-output/planning-artifacts/prd.md#Contract and Quality Gates`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/1-2-establish-root-configuration-and-submodule-policy.md`
-- `_bmad-output/implementation-artifacts/1-3-seed-minimally-valid-normative-fixtures.md`
-- `_bmad-output/implementation-artifacts/1-4-author-phase-0-5-pre-spine-workshop-deliverables.md`
-- `_bmad-output/implementation-artifacts/1-5-finalize-idempotency-equivalence-and-adapter-parity-rules.md`
-- `_bmad-output/implementation-artifacts/1-6-author-contract-spine-foundation-and-shared-extension-vocabulary.md`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.7: Author tenant, folder, provider, and repository-binding contract groups`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 1: Bootstrap Canonical Contract For Consumers And Adapters`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Provider boundaries`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns Identified`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#REST endpoint naming`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#HTTP headers`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Command and Query Contract`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error Codes`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract and Quality Gates`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-2-establish-root-configuration-and-submodule-policy-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-3-seed-minimally-valid-normative-fixtures-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-4-author-phase-0-5-pre-spine-workshop-deliverables-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-5-finalize-idempotency-equivalence-and-adapter-parity-rules-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-6-author-contract-spine-foundation-and-shared-extension-vocabu-plan.md`
 - `_bmad-output/project-context.md`
 - `AGENTS.md#Git Submodules`
 
@@ -243,7 +295,7 @@ All seven decisions were resolved using the "do best" technically-defensible opt
 - [x] [Review][Patch] `EnumerateParameters` test helper inspects only operation-level `parameters`, not path-level — refactor that hoists `Idempotency-Key` to path level silently breaks the test. Walk pathItem.parameters too. `[same test file:~2731-2742]`
 - [x] [Review][Patch] `ResolveRefs` test asserts `reference.StartsWith("#/")` for every `$ref` and never loads the extension-vocabulary file — extension-level refs in `extensions/hexalith-extension-vocabulary.yaml:451, 482` would fail the assertion if they ever appeared in the spine. Either allow `./extensions/...#/...` patterns or load and validate the extension file separately. `[same test file:~2786-2791]`
 - [x] [Review][Patch] Negative-scope test enumerates `*.yml` under `.github` but ignores `*.yaml` — bypassable by naming a workflow `.yaml`. Match both extensions. `[same test file:~2698-2707]`
-- [x] [Review][Patch] `_bmad-output/implementation-artifacts/sprint-status.yaml` `last_updated` regressed from `2026-05-12T21:00:00+02:00` to `2026-05-12T20:59:38+02:00` — bump to a later timestamp (or to current review time).
+- [x] [Review][Patch] `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` `last_updated` regressed from `2026-05-12T21:00:00+02:00` to `2026-05-12T20:59:38+02:00` — bump to a later timestamp (or to current review time).
 - [x] [Review][Patch] `ConfigureProviderBinding` declares `provider_unavailable` in canonical-error-categories but has no 5xx response declared — either add 503 → `ServiceUnavailable` or drop the unreachable category. `[hexalith.folders.v1.yaml:~992-1029]`
 - [x] [Review][Patch] `ProviderReadinessOperatorDiagnostic` example is defined but no operation references it — wire it as an operator-audience example on `ValidateProviderReadiness` or delete it. `[hexalith.folders.v1.yaml:~1620-1660 examples]`
 - [x] [Review][Patch] `ProviderCapabilityEvidence` schema omits `providerErrors` field but `ProviderCapabilityName` enum includes `provider_errors` — schema and enum closure mismatch. Add the field. `[hexalith.folders.v1.yaml:~2148-2187]`
@@ -369,13 +421,13 @@ GPT-5 Codex
 - Updated scaffold regression tests for Story 1.7 operation paths and aligned README submodule setup with the current root-level submodule inventory.
 - Validation passed: `dotnet test tests\Hexalith.Folders.Contracts.Tests\Hexalith.Folders.Contracts.Tests.csproj --no-restore`; `dotnet build Hexalith.Folders.slnx --no-restore`; `dotnet test Hexalith.Folders.slnx --no-restore`.
 
-- 2026-11-24 preflight follow-up. The [timestamped preflight](../process-notes/predev-preflight-2026-05-12T190331Z.json) recorded 11 dirty paths, all accounted for in this story’s file list. The sprint YAML, artifacts directory, lessons ledger, and status-to-artifact consistency checks passed. Git records the story changes in `50c8495a26eacfaa744370754846669306b776d7`. The failed cleanliness check records the in-progress working tree at capture time. The JSON evidence retains its original result.
+- 2026-11-24 preflight follow-up. The [timestamped preflight](../../../../process-notes/predev-preflight-2026-05-12T190331Z.json) recorded 11 dirty paths, all accounted for in this story’s file list. The sprint YAML, artifacts directory, lessons ledger, and status-to-artifact consistency checks passed. Git records the story changes in `50c8495a26eacfaa744370754846669306b776d7`. The failed cleanliness check records the in-progress working tree at capture time. The JSON evidence retains its original result.
 
 ### File List
 
 - README.md
-- _bmad-output/implementation-artifacts/1-7-author-tenant-folder-provider-and-repository-binding-contract-groups.md
-- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-7-author-tenant-folder-provider-and-repository-binding-contrac-plan.md
+- _bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml
 - docs/contract/tenant-folder-provider-repository-contract-groups.md
 - src/Hexalith.Folders.Contracts/openapi/extensions/hexalith-extension-vocabulary.yaml
 - src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml

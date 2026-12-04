@@ -1,7 +1,7 @@
 # Test Automation Summary — Story 8.4 (Automated axe/WCAG 2.2 AA CI gate)
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/8-4-stand-up-axe-wcag-ci-gate.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-4-stand-up-an-automated-axe-wcag-2-2-aa-ci-gate-for-the-operat-plan.md`
 **Date:** 2026-06-23
 **Engineer:** QA automation (Jerome)
 **Framework detected:** xUnit v3 `3.2.2` + Microsoft.Playwright `1.60.0` (.NET 10) + Shouldly `4.3.0` + `Deque.AxeCore.Playwright` `4.11.3` + NSubstitute (stub `IClient`). Used the project's existing E2E lane (`tests/Hexalith.Folders.UI.E2E.Tests/Accessibility/`). No new product API in this story (CI/test-infra closure story) → **E2E-only pass, no API tests in scope.**

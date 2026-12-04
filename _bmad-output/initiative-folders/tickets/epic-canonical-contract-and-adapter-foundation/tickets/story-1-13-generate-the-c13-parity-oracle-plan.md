@@ -1,3 +1,55 @@
+---
+ticket: 13
+status: "done"
+type: "feature"
+---
+
+# Story 1.13 · Generate the C13 Parity Oracle
+
+## Intent
+
+The C13 parity oracle generated from the Contract Spine.
+
+## Canonical acceptance criteria
+
+**Given** the Contract Spine's complete operation metadata
+**When** the parity generator runs
+**Then** `tests/fixtures/parity-contract.yaml` contains exactly one row per current operation
+**And** unsupported diagnostic adapter cells require an explicit product-approved not-applicable rationale.
+
+**Given** a generated parity row
+**When** it is schema-validated
+**Then** it contains the required transport dimensions for authorization, errors, idempotency, audit, correlation, and terminal states
+**And** it contains the behavioral dimensions for pre-SDK errors, key/correlation sourcing, CLI exit code, and MCP failure kind.
+
+**Given** an added, removed, or reclassified Contract Spine operation
+**When** generation runs
+**Then** the oracle changes deterministically or fails with a precise completeness error
+**And** no hand-authored row can silently override the Spine.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-13-generate-the-c13-parity-oracle.md`
+- Historical build record status: `not recorded`
+
 # Story 1.13: Generate the C13 parity oracle
 
 Status: done
@@ -58,7 +110,7 @@ so that cross-surface tests consume one source of truth for transport and behavi
   - [x] Derive terminal states from lifecycle metadata where available and from bounded lifecycle/status schemas only when the source is explicit.
   - [x] Compare current operations with `tests/fixtures/previous-spine.yaml`; fail removed operations unless the baseline records an approved deprecation window.
 - [x] Derive behavioral parity columns without duplicating adapter semantics. (AC: 6, 9, 10, 13)
-  - [x] Consume the Adapter Parity Contract from `_bmad-output/planning-artifacts/architecture.md` and the stable rule tables in `docs/contract/idempotency-and-parity-rules.md`.
+  - [x] Consume the Adapter Parity Contract from `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` and the stable rule tables in `docs/contract/idempotency-and-parity-rules.md`.
   - [x] Map SDK pre-call failures separately from server-returned Problem Details so pre-SDK and post-SDK errors cannot both apply to one case.
   - [x] Map CLI exit codes exactly to canonical categories: 0 success, 64 client configuration or usage, 65 credential missing, 66 tenant access denied, 67 workspace locked, 68 idempotency conflict, 69 validation error, 70 known provider failure, 71 unknown provider outcome, 72 reconciliation required, 73 not found, 74 state transition invalid, 75 redacted, 1 internal error.
   - [x] Map MCP failure kinds one-to-one to canonical categories; do not collapse categories for convenience.
@@ -303,7 +355,7 @@ Do not freeze this list in code. Tests should derive the current operation set f
 - Mutating commands are POST, PUT, PATCH, or DELETE operations that declare mutating idempotency metadata. Do not classify `ValidateProviderReadiness` as mutating only because it is POST; its existing contract marks it as a non-mutating provider readiness validation.
 - Query/status operations must not accept `Idempotency-Key`. They must declare read consistency.
 - Output and diagnostics must be repository-relative. Avoid machine-local absolute paths, timestamps, environment data, and network-derived data.
-- Behavioral parity is derived only from Contract Spine metadata, `docs/contract/idempotency-and-parity-rules.md`, `_bmad-output/planning-artifacts/architecture.md`, and Story 1.12 helper provenance artifacts. Do not inspect runtime handlers, providers, live endpoints, generated SDK implementation bodies, CLI commands, or MCP tools to infer behavior.
+- Behavioral parity is derived only from Contract Spine metadata, `docs/contract/idempotency-and-parity-rules.md`, `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`, and Story 1.12 helper provenance artifacts. Do not inspect runtime handlers, providers, live endpoints, generated SDK implementation bodies, CLI commands, or MCP tools to infer behavior.
 - The README or handoff documentation must state the local command, input files, output path, schema-validation command, deterministic-output policy, exit behavior, and what Story 1.14 should wire into CI later.
 
 ### Oracle Contract
@@ -364,10 +416,10 @@ Do not freeze this list in code. Tests should derive the current operation set f
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.13: Generate the C13 parity oracle`
-- `_bmad-output/planning-artifacts/architecture.md#Architecture Exit Criteria - Targets to Resolve`
-- `_bmad-output/planning-artifacts/architecture.md#Adapter Parity Contract`
-- `_bmad-output/planning-artifacts/architecture.md#Enforcement Guidelines`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.13: Generate the C13 parity oracle`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Exit Criteria - Targets to Resolve`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Adapter Parity Contract`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Enforcement Guidelines`
 - `_bmad-output/project-context.md`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `docs/contract/file-context-contract-groups.md`
@@ -377,7 +429,7 @@ Do not freeze this list in code. Tests should derive the current operation set f
 - `tests/fixtures/parity-contract.schema.json`
 - `tests/fixtures/previous-spine.yaml`
 - `tests/tools/parity-oracle-generator/README.md`
-- `_bmad-output/implementation-artifacts/1-12-wire-nswag-sdk-generation-with-idempotency-helpers.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-12-wire-nswag-sdk-generation-with-idempotency-helpers-plan.md`
 - `AGENTS.md#Git Submodules`
 - Context7 `/ricosuter/nswag` documentation query for C# client generation settings.
 
@@ -490,5 +542,5 @@ GPT-5 Codex
 - tests/Hexalith.Folders.Contracts.Tests/OpenApi/ParityOracleGeneratorTests.cs
 - tests/Hexalith.Folders.Testing.Tests/ContractRulesArtifactTests.cs
 - tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs
-- _bmad-output/implementation-artifacts/1-13-generate-the-c13-parity-oracle.md
-- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-13-generate-the-c13-parity-oracle-plan.md
+- _bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml

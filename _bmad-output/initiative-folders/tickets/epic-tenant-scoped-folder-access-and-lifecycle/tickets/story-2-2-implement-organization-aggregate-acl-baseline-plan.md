@@ -1,3 +1,52 @@
+---
+ticket: 2
+status: "done"
+type: "feature"
+---
+
+# Story 2.2 · Implement Organization aggregate ACL baseline
+
+## Intent
+
+Organization-level folder access controls represented in the domain.
+
+## Canonical acceptance criteria
+
+**Given** an organization aggregate exists
+**When** ACL baseline commands are processed
+**Then** user, group, role, and delegated-agent grants are represented by the Spine's `read`, `write`, or `administer` level and projected to the corresponding protected operation families
+**And** tenant-level families remain tenant-authority or operator permissions rather than folder ACL entries.
+
+**Given** ACL metadata is persisted or projected
+**When** the event and read-model payloads are inspected
+**Then** they contain only authorized metadata and stable opaque identifiers
+**And** no credential material, confidential cleartext, hidden principal, or unauthorized resource detail appears.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR5) — see the canonical criteria and original evidence below.
+- R3 (FR6) — see the canonical criteria and original evidence below.
+- R4 (FR8) — see the canonical criteria and original evidence below.
+- R5 (FR9) — see the canonical criteria and original evidence below.
+- R6 (FR10) — see the canonical criteria and original evidence below.
+- R7 (FR11) — see the canonical criteria and original evidence below.
+- R8 (FR12) — see the canonical criteria and original evidence below.
+- R9 (FR13) — see the canonical criteria and original evidence below.
+- R10 (FR14) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `2-2-implement-organization-aggregate-acl-baseline.md`
+- Historical build record status: `not recorded`
+
 # Story 2.2: Implement Organization aggregate ACL baseline
 
 Status: done
@@ -76,10 +125,10 @@ so that folder permissions can be granted consistently to users, groups, roles, 
 
 ### Source Context
 
-- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
-- Story 2.2 foundation: organization-level folder access controls must be represented in the domain so permissions can be granted consistently to users, groups, roles, and delegated service agents. [Source: `_bmad-output/planning-artifacts/epics.md#Story 2.2`]
-- PRD authorization requirements require tenant administrators to configure minimum tenant and folder access controls, authorized actors to inspect effective permissions, and the system to deny unauthorized or cross-tenant operations before exposing folder, repository, credential, lock, file, audit, provider, or context information. [Source: `_bmad-output/planning-artifacts/epics.md#Authorization and Tenant Boundary`]
-- Architecture defines two aggregate roots: `OrganizationAggregate` for provider bindings, repository policy, credential references, and ACL baseline; and `FolderAggregate` for lifecycle, storage mode, repository binding, workspace readiness, ACL overrides, and file-operation metadata. [Source: `_bmad-output/planning-artifacts/architecture.md#Domain Layout`]
+- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
+- Story 2.2 foundation: organization-level folder access controls must be represented in the domain so permissions can be granted consistently to users, groups, roles, and delegated service agents. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.2`]
+- PRD authorization requirements require tenant administrators to configure minimum tenant and folder access controls, authorized actors to inspect effective permissions, and the system to deny unauthorized or cross-tenant operations before exposing folder, repository, credential, lock, file, audit, provider, or context information. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Authorization and Tenant Boundary`]
+- Architecture defines two aggregate roots: `OrganizationAggregate` for provider bindings, repository policy, credential references, and ACL baseline; and `FolderAggregate` for lifecycle, storage mode, repository binding, workspace readiness, ACL overrides, and file-operation metadata. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain Layout`]
 - Aggregate identity must use `{managedTenantId}:organizations:{organizationId}` for organization streams and must never use the reserved `system` tenant for managed tenant folders or organizations. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 
 ### Previous Story Intelligence
@@ -168,12 +217,12 @@ so that folder permissions can be granted consistently to users, groups, roles, 
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 2.2`
-- `_bmad-output/planning-artifacts/architecture.md#Domain Layout`
-- `_bmad-output/planning-artifacts/architecture.md#Authentication & Security`
-- `_bmad-output/planning-artifacts/architecture.md#Implementation Patterns & Consistency Rules`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.2`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authentication & Security`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation Patterns & Consistency Rules`
 - `_bmad-output/project-context.md#Critical Implementation Rules`
-- `_bmad-output/implementation-artifacts/2-1-stand-up-domain-service-host-with-tenants-integration.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-1-stand-up-domain-service-host-with-tenants-integration-plan.md`
 - `src/Hexalith.Folders.Testing/Factories/TestFolderContext.cs`
 - `src/Hexalith.Folders.Testing/Factories/TestAuthorizationContext.cs`
 
@@ -281,8 +330,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Organization/GrantOrganizationAclPrincipal.cs`
 - `src/Hexalith.Folders/Aggregates/Organization/IOrganizationAclCommand.cs`
 - `src/Hexalith.Folders/Aggregates/Organization/IOrganizationAclEvent.cs`

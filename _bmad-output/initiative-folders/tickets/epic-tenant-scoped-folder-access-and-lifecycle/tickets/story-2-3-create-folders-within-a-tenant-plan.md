@@ -1,3 +1,52 @@
+---
+ticket: 3
+status: "done"
+type: "feature"
+---
+
+# Story 2.3 · Create folders within a tenant
+
+## Intent
+
+To create logical folders inside my tenant.
+
+## Canonical acceptance criteria
+
+**Given** the actor has create permission
+**When** `CreateFolder` is accepted
+**Then** a folder aggregate is created with an opaque identifier and active lifecycle state
+**And** tenant scope comes from fresh authenticated authority, not request payload authority.
+
+**Given** the actor lacks fresh create authority or the authority service is unavailable
+**When** `CreateFolder` is attempted
+**Then** no folder, event, provider call, repository, or binding side effect occurs
+**And** the result is respectively the canonical safe denial or authority-unavailable envelope with exactly one metadata-only audit decision.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR5) — see the canonical criteria and original evidence below.
+- R3 (FR6) — see the canonical criteria and original evidence below.
+- R4 (FR8) — see the canonical criteria and original evidence below.
+- R5 (FR9) — see the canonical criteria and original evidence below.
+- R6 (FR10) — see the canonical criteria and original evidence below.
+- R7 (FR11) — see the canonical criteria and original evidence below.
+- R8 (FR12) — see the canonical criteria and original evidence below.
+- R9 (FR13) — see the canonical criteria and original evidence below.
+- R10 (FR14) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `2-3-create-folders-within-a-tenant.md`
+- Historical build record status: `not recorded`
+
 # Story 2.3: Create folders within a tenant
 
 Status: done
@@ -150,10 +199,10 @@ _Code review of commit `9f14bb7` via `/bmad-code-review 2.3` (Blind Hunter + Edg
 
 ### Source Context
 
-- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
-- Story 2.3 requires `CreateFolder` to create a folder aggregate with an opaque identifier and active lifecycle state; tenant scope comes from auth context, not request payload authority. [Source: `_bmad-output/planning-artifacts/epics.md#Story 2.3`]
-- PRD FR11 requires authorized actors to create logical folders within a tenant, while FR9 and NFR2 require denial before exposing folder, repository, credential, lock, file, audit, provider, or context information across tenant boundaries. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- Architecture maps FR11-FR14 folder lifecycle work to `src/Hexalith.Folders/Aggregates/Folder/` and `src/Hexalith.Folders.Contracts/Folders/{Commands,Events,Queries}/`. This story should implement the domain creation surface first and avoid contract drift unless the existing Contract Spine already requires a change. [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`]
+- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
+- Story 2.3 requires `CreateFolder` to create a folder aggregate with an opaque identifier and active lifecycle state; tenant scope comes from auth context, not request payload authority. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.3`]
+- PRD FR11 requires authorized actors to create logical folders within a tenant, while FR9 and NFR2 require denial before exposing folder, repository, credential, lock, file, audit, provider, or context information across tenant boundaries. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- Architecture maps FR11-FR14 folder lifecycle work to `src/Hexalith.Folders/Aggregates/Folder/` and `src/Hexalith.Folders.Contracts/Folders/{Commands,Events,Queries}/`. This story should implement the domain creation surface first and avoid contract drift unless the existing Contract Spine already requires a change. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`]
 - Architecture and project context require aggregate IDs to be opaque immutable identifiers. Folder hierarchy, names, and paths are projected metadata, never aggregate identity. [Source: `_bmad-output/project-context.md#Critical Implementation Rules`]
 
 ### Previous Story Intelligence
@@ -234,14 +283,14 @@ _Code review of commit `9f14bb7` via `/bmad-code-review 2.3` (Blind Hunter + Edg
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 2.3`
-- `_bmad-output/planning-artifacts/prd.md#FR11`
-- `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`
-- `_bmad-output/planning-artifacts/architecture.md#Domain Layout`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.3`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#FR11`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`
 - `_bmad-output/project-context.md#Critical Implementation Rules`
-- `_bmad-output/implementation-artifacts/2-1-stand-up-domain-service-host-with-tenants-integration.md`
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-1-stand-up-domain-service-host-with-tenants-integration-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
 - `src/Hexalith.Folders.Testing/Factories/TestFolderContext.cs`
 - `src/Hexalith.Folders.Testing/Factories/TestAuthorizationContext.cs`
 
@@ -315,8 +364,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-3-create-folders-within-a-tenant.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-3-create-folders-within-a-tenant-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Folder/CreateFolder.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAppendOutcome.cs`

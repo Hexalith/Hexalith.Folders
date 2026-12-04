@@ -1,27 +1,39 @@
 ---
-baseline_commit: 7f29f80
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context:
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-8-wire-scheduled-drift-and-policy-conformance-workflows.md
-  latest_technical_sources:
-    - https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-pack
-    - https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-nuget-push
-    - https://learn.microsoft.com/en-us/nuget/create-packages/symbol-packages-snupkg
-    - https://docs.github.com/en/actions/use-cases-and-examples/publishing-packages/about-packaging-with-github-actions
-    - https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
-    - https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions
+ticket: 9
+status: "done"
+type: "feature"
+baseline_revision: "7f29f8072befea6ea091dc9f2711681c47dfc71e"
 ---
+
+# Story 7.9 · Publish traceable NuGet release packages
+
+## Intent
+
+Versioned release packages published only after release gates pass.
+
+## Canonical acceptance criteria
+
+**Given** a tagged release is created and gates pass
+**When** release publishing runs
+**Then** Contracts, Client, Aspire, and Testing packages are published to the configured feed
+**And** package metadata traces back to source commit, contract version, and release evidence.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-9-publish-traceable-nuget-release-packages.md`
+- Historical build record status: `not recorded`
 
 # Story 7.9: Publish traceable NuGet release packages
 
@@ -37,7 +49,7 @@ so that consumers receive traceable and semver-versioned packages.
 
 ## Acceptance Criteria
 
-> Epic 7.9 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.9 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given a tagged release is created and gates pass
 > When release publishing runs
 > Then Contracts, Client, Aspire, and Testing packages are published to the configured feed
@@ -188,7 +200,7 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
   - Potential package-scope updates in `src/Hexalith.Folders/Hexalith.Folders.csproj`, `src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj`, or `src/Hexalith.Folders.Cli/Hexalith.Folders.Cli.csproj` only after manifest-driven scope resolution.
   - `src/Hexalith.Folders.Contracts/FoldersContractMetadata.cs` if release policy requires contract version to match the package release version.
   - `docs/exit-criteria/c0-c13-governance-evidence.yaml` only to record release-package evidence paths/commands without prematurely approving unrelated criteria.
-  - `_bmad-output/implementation-artifacts/sprint-status.yaml` during workflow status changes.
+  - `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` during workflow status changes.
 - Do not update generated clients, parity oracle rows, OpenAPI operation contracts, Dapr policy YAML, provider drift fixtures, container image bindings, scheduled workflow scripts, or security/redaction fixtures unless a focused release-package conformance failure proves they are directly stale.
 
 ### Testing Requirements
@@ -202,16 +214,16 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.9`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Non-Functional-Requirements`] - Build, dependency, package, and generated SDK artifacts must be traceable to source and secret-free.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Infrastructure-And-Deployment`] - GitHub Actions gate separation and release-readiness posture.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.9`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional-Requirements`] - Build, dependency, package, and generated SDK artifacts must be traceable to source and secret-free.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Infrastructure-And-Deployment`] - GitHub Actions gate separation and release-readiness posture.
 - [Source: `_bmad-output/project-context.md#Technology-Stack-And-Versions`] - .NET SDK, package management, generated client, and test tooling versions.
 - [Source: `_bmad-output/project-context.md#Code-Quality-And-Style-Rules`] - Pack policy is opt-in and package metadata must remain metadata-only.
 - [Source: `Directory.Build.props`] - Current root package metadata and default `IsPackable=false`.
 - [Source: `Directory.Build.targets`] - Container publishing uses `SourceRevisionId`; release packages should use the same full-commit trace discipline.
 - [Source: `src/Hexalith.Folders.Contracts/FoldersContractMetadata.cs`] - Current contract version constant.
 - [Source: `nuget.config`] - Restore sources are public and credential-free.
-- [Source: `_bmad-output/implementation-artifacts/7-8-wire-scheduled-drift-and-policy-conformance-workflows.md#Previous-Story-Intelligence`] - Epic 7 workflow/script/report pattern and package-publishing exclusion.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-8-wire-scheduled-drift-and-policy-conformance-workflows-plan.md#Previous-Story-Intelligence`] - Epic 7 workflow/script/report pattern and package-publishing exclusion.
 - [Source: Microsoft Learn, `dotnet pack`, checked 2026-05-30] - `dotnet pack` creates NuGet packages and supports symbol/source package options. https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-pack
 - [Source: Microsoft Learn, `dotnet nuget push`, checked 2026-05-30] - Push publishes existing packages using configured server/credential details and explicit source options. https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-nuget-push
 - [Source: Microsoft Learn, NuGet `.snupkg`, checked 2026-05-30] - `.snupkg` is the modern NuGet symbol package format. https://learn.microsoft.com/en-us/nuget/create-packages/symbol-packages-snupkg
@@ -257,8 +269,8 @@ Committed source/config:
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/ReleasePackageConformanceTests.cs`
 - `tests/tools/run-release-package-gates.ps1`
 - `tests/tools/run-baseline-ci-gates.ps1` (review fix: wire `ReleasePackageConformanceTests` into the per-PR baseline lane)
-- `_bmad-output/implementation-artifacts/7-9-publish-traceable-nuget-release-packages.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-9-publish-traceable-nuget-release-packages-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 Generated dry-run evidence (NOT committed — `*.nupkg`/`*.snupkg` are `.gitignore`d; the report is regenerated on each gate run):
 

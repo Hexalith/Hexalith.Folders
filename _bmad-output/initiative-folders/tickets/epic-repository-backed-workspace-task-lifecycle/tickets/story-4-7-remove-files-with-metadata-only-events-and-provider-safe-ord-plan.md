@@ -1,6 +1,58 @@
 ---
-baseline_commit: 6dacc6b
+ticket: 7
+status: "done"
+type: "feature"
+baseline_revision: "6dacc6b9471dddd4ab2fcdda93facc0b655e2ddb"
 ---
+
+# Story 4.7 · Remove files with metadata-only events and provider-safe ordering
+
+## Intent
+
+To remove files through the same policy pipeline as writes.
+
+## Canonical acceptance criteria
+
+**Given** a delete request targets a permitted workspace-relative path
+**When** `RemoveFile` is accepted
+**Then** the provider-safe delete operation is ordered with the task changes
+**And** emitted events remain metadata-only and idempotent.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-7-remove-files-with-metadata-only-events-and-provider-safe-ordering.md`
+- Historical build record status: `not recorded`
 
 # Story 4.7: Remove files with metadata-only events and provider-safe ordering
 
@@ -85,21 +137,21 @@ so that deletes are auditable, idempotent, and cannot bypass workspace or tenant
 
 ### Source Context
 
-- Epic 4 owns the repository-backed workspace task lifecycle: prepare, lock, mutate files safely, query bounded context, commit, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.7 requires remove operations to run through the same policy pipeline as writes, order provider-safe delete work with task changes, and keep emitted events metadata-only and idempotent. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.7: Remove files with metadata-only events and provider-safe ordering`]
-- PRD FR32-FR33 require authorized add/change/remove operations only inside prepared and locked workspaces, with rejection for workspace boundary, path, branch/ref, lock, tenant, provider, or folder policy violations. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- PRD FR38-FR42 require task, operation, correlation, changed-path metadata, stable failed/duplicate/retried/conflicting operation evidence, idempotent retries, and duplicate intent rejection. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- PRD FR44-FR46 require canonical error taxonomy, canonical workspace/task states, final-state explanation, retry eligibility, and operational evidence after file-operation failure. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- PRD NFR14 requires idempotency keys for file mutation, NFR17 requires deterministic tenant-scoped locking, and NFR25 allows longer provider/workspace work to continue asynchronously with operation identity and status visibility. [Source: `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`]
-- Architecture C6 allows `locked -> changes_staged` on first `FileMutated` and `changes_staged -> changes_staged` on additional `FileMutated`; unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
-- Architecture process patterns require aggregate purity, idempotency equivalence via generated helpers, held lock plus auth revalidation on every mutation, unknown provider outcomes entering reconciliation, and sentinel-redaction tests for every output channel touched. [Source: `_bmad-output/planning-artifacts/architecture.md#Process Patterns`]
-- Architecture structure places file commands in `src/Hexalith.Folders/Aggregates/Folder/`, REST file endpoints under `Hexalith.Folders.Server`, and workers/process managers as the owners of Git/working-copy/provider side effects. [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`]
+- Epic 4 owns the repository-backed workspace task lifecycle: prepare, lock, mutate files safely, query bounded context, commit, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.7 requires remove operations to run through the same policy pipeline as writes, order provider-safe delete work with task changes, and keep emitted events metadata-only and idempotent. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.7: Remove files with metadata-only events and provider-safe ordering`]
+- PRD FR32-FR33 require authorized add/change/remove operations only inside prepared and locked workspaces, with rejection for workspace boundary, path, branch/ref, lock, tenant, provider, or folder policy violations. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- PRD FR38-FR42 require task, operation, correlation, changed-path metadata, stable failed/duplicate/retried/conflicting operation evidence, idempotent retries, and duplicate intent rejection. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- PRD FR44-FR46 require canonical error taxonomy, canonical workspace/task states, final-state explanation, retry eligibility, and operational evidence after file-operation failure. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- PRD NFR14 requires idempotency keys for file mutation, NFR17 requires deterministic tenant-scoped locking, and NFR25 allows longer provider/workspace work to continue asynchronously with operation identity and status visibility. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`]
+- Architecture C6 allows `locked -> changes_staged` on first `FileMutated` and `changes_staged -> changes_staged` on additional `FileMutated`; unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
+- Architecture process patterns require aggregate purity, idempotency equivalence via generated helpers, held lock plus auth revalidation on every mutation, unknown provider outcomes entering reconciliation, and sentinel-redaction tests for every output channel touched. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Process Patterns`]
+- Architecture structure places file commands in `src/Hexalith.Folders/Aggregates/Folder/`, REST file endpoints under `Hexalith.Folders.Server`, and workers/process managers as the owners of Git/working-copy/provider side effects. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`]
 - The current OpenAPI spine already declares `RemoveFile`, `metadataOnlyRemoval`, and a RemoveFile branch that forbids inline content, stream descriptor, content hash reference, and byte length. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/paths/~1api~1v1~1folders~1{folderId}~1workspaces~1{workspaceId}~1files~1remove`; `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/components/schemas/FileMutationRequest`]
 - Contract notes state RemoveFile equivalence uses file operation kind, operation ID, path metadata, path policy class, task ID, and workspace ID; removed file contents never appear and path metadata is the only file evidence. [Source: `docs/contract/idempotency-and-parity-rules.md#Operation-Level Notes`]
 
 ### Previous Story Intelligence
 
-- Story 4.6 implemented add/change content transport validation and explicitly preserved RemoveFile behavior for Story 4.7. [Source: `_bmad-output/implementation-artifacts/4-6-add-and-change-files-with-inline-and-streamed-content-transport.md#Do Not Touch`]
+- Story 4.6 implemented add/change content transport validation and explicitly preserved RemoveFile behavior for Story 4.7. [Source: `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-6-add-and-change-files-with-inline-and-streamed-content-transp-plan.md#Do Not Touch`]
 - Story 4.6 established the current ordering discipline: authorization first; syntactic path policy before expensive observation where possible; aggregate workspace/lock/idempotency precheck before path evidence or side effects; repository idempotency lookup before content staging; equivalent replay before duplicate evidence/content work. Preserve this ordering for delete work.
 - Story 4.6 senior review fixed descriptor-only stream acceptance and added a pattern for fail-closed side-effect evidence. Apply the same stance to delete ordering: metadata-only request acceptance is not enough if required delete ordering evidence is unavailable.
 - Story 4.5 implemented the shared file mutation intake path, including `MutateWorkspaceFile`, `WorkspaceFileMutationRequest`, `WorkspaceFileMutationAccepted`, `WorkspaceFileMutationService`, Add/Change/Remove REST routes, path policy validator, path evidence port, EventStore domain processor dispatch, and focused tests.
@@ -188,17 +240,17 @@ so that deletes are auditable, idempotent, and cannot bypass workspace or tenant
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 4.7: Remove files with metadata-only events and provider-safe ordering`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Functional Requirements`
-- `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`
-- `_bmad-output/planning-artifacts/architecture.md#Process Patterns`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.7: Remove files with metadata-only events and provider-safe ordering`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Process Patterns`
 - `_bmad-output/project-context.md`
 - `Hexalith.EventStore/_bmad-output/project-context.md`
 - `Hexalith.Tenants/_bmad-output/project-context.md`
-- `_bmad-output/implementation-artifacts/4-5-enforce-workspace-path-policy-before-file-mutations.md`
-- `_bmad-output/implementation-artifacts/4-6-add-and-change-files-with-inline-and-streamed-content-transport.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-5-enforce-workspace-path-policy-before-file-mutations-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-6-add-and-change-files-with-inline-and-streamed-content-transp-plan.md`
 - `docs/contract/file-context-contract-groups.md`
 - `docs/contract/idempotency-and-parity-rules.md#Operation-Level Notes`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#FileMutationRequest`

@@ -1,21 +1,58 @@
 ---
-discovery:
-  generated_at: 2026-05-27T15:14:16+02:00
-  story_key: 4-15-validate-lifecycle-replay-and-projection-determinism
-  loaded_inputs:
-    - _bmad-output/planning-artifacts/epics.md
-    - _bmad-output/planning-artifacts/prd.md
-    - _bmad-output/planning-artifacts/architecture.md
-    - _bmad-output/planning-artifacts/ux-design-specification.md
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - _bmad-output/implementation-artifacts/4-14-emit-metadata-only-audit-and-observability.md
-baseline_commit: dee7099
+ticket: 15
+status: "done"
+type: "feature"
+baseline_revision: "dee709997b73aafb9d5d1d055bc11461ce926ada"
 ---
+
+# Story 4.15 · Validate lifecycle replay and projection determinism
+
+## Intent
+
+Replay and projection determinism tests for the canonical lifecycle.
+
+## Canonical acceptance criteria
+
+**Given** canonical lifecycle event streams exist
+**When** replay and projection tests run
+**Then** aggregate state and read models rebuild to equivalent deterministic state
+**And** nondeterministic freshness fields are explicitly excluded from determinism assertions.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-15-validate-lifecycle-replay-and-projection-determinism.md`
+- Historical build record status: `not recorded`
 
 # Story 4.15: Validate lifecycle replay and projection determinism
 
@@ -79,11 +116,11 @@ so that aggregate state and read models can be rebuilt consistently from durable
 
 ### Source Context
 
-- Epic 4 requires deterministic failure, status, idempotency, and redaction behavior for the repository-backed workspace lifecycle. Story 4.15 specifically requires replay/projection tests proving aggregate state and read models rebuild deterministically, while excluding nondeterministic freshness fields from determinism assertions. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.15: Validate lifecycle replay and projection determinism`]
-- PRD NFRs require read-model determinism: rebuilding views from an empty read model must produce equivalent state from the same ordered event stream, excluding explicitly nondeterministic generated values. [Source: `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`]
-- Architecture testing rules require replay tests for every production event family and projection tests proving ordered event lists build deterministic read models, with duplicate delivery idempotent. [Source: `_bmad-output/planning-artifacts/architecture.md#Process Patterns`]
-- Architecture data boundaries make EventStore the authoritative write side, while Folders projections own workspace status, folder list, provider readiness, audit, and tenant-access local read models. Working-copy filesystem and provider state are not authoritative and must not be pulled into these tests. [Source: `_bmad-output/planning-artifacts/architecture.md#Data Boundaries`]
-- UX requirements depend on stable diagnostic/timeline/status evidence: later console views must distinguish current state, audit history, stale/unavailable read models, and safe evidence without exposing contents or secrets. Story 4.15 supplies backend proof for that trust. [Source: `_bmad-output/planning-artifacts/ux-design-specification.md#Stable UX Design Requirements`]
+- Epic 4 requires deterministic failure, status, idempotency, and redaction behavior for the repository-backed workspace lifecycle. Story 4.15 specifically requires replay/projection tests proving aggregate state and read models rebuild deterministically, while excluding nondeterministic freshness fields from determinism assertions. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.15: Validate lifecycle replay and projection determinism`]
+- PRD NFRs require read-model determinism: rebuilding views from an empty read model must produce equivalent state from the same ordered event stream, excluding explicitly nondeterministic generated values. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`]
+- Architecture testing rules require replay tests for every production event family and projection tests proving ordered event lists build deterministic read models, with duplicate delivery idempotent. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Process Patterns`]
+- Architecture data boundaries make EventStore the authoritative write side, while Folders projections own workspace status, folder list, provider readiness, audit, and tenant-access local read models. Working-copy filesystem and provider state are not authoritative and must not be pulled into these tests. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Data Boundaries`]
+- UX requirements depend on stable diagnostic/timeline/status evidence: later console views must distinguish current state, audit history, stale/unavailable read models, and safe evidence without exposing contents or secrets. Story 4.15 supplies backend proof for that trust. [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Stable UX Design Requirements`]
 
 ### Previous Story Intelligence
 
@@ -198,7 +235,7 @@ GPT-5 Codex
 - 2026-05-27: xUnit v3 in-process relevant replay/projection/audit run passed: `dotnet tests/Hexalith.Folders.Tests/bin/Debug/net10.0/Hexalith.Folders.Tests.dll -class Hexalith.Folders.Tests.Aggregates.Folder.FolderCreationProjectionReplayTests -class Hexalith.Folders.Tests.Aggregates.Folder.FolderAccessProjectionReplayTests -class Hexalith.Folders.Tests.Projections.FolderList.FolderRepositoryBindingProjectionReplayTests -class Hexalith.Folders.Tests.Aggregates.Folder.FolderStateTransitionsTests -class Hexalith.Folders.Tests.Observability.FolderAuditObservationTests` (93 total, 0 failed).
 - 2026-05-27: `git diff --check` passed after the reconciliation expectation fix; explicit `git diff --no-index --check` whitespace checks for the untracked story/test files also passed.
 - 2026-05-27: Parent validation with `DOTNET_ROOT=/home/administrator/.dotnet` passed the required repo-root focused core build, focused test project build, Story 4.15 xUnit v3 in-process tests (20 total, 0 failed), relevant replay/projection/audit xUnit v3 in-process tests (93 total, 0 failed), and `git diff --check`.
-- 2026-05-27: Automation added tenant-access projection evidence to the read-model determinism snapshot and `_bmad-output/implementation-artifacts/tests/test-summary.md`; parent revalidation passed focused core/test builds, Story 4.15 xUnit v3 in-process tests (20 total, 0 failed), relevant replay/projection/audit xUnit v3 in-process tests (93 total, 0 failed), and `git diff --check`.
+- 2026-05-27: Automation added tenant-access projection evidence to the read-model determinism snapshot and `_bmad-output/initiative-folders/tests/test-summary.md`; parent revalidation passed focused core/test builds, Story 4.15 xUnit v3 in-process tests (20 total, 0 failed), relevant replay/projection/audit xUnit v3 in-process tests (93 total, 0 failed), and `git diff --check`.
 
 ### Completion Notes List
 
@@ -248,9 +285,9 @@ Validation after fixes:
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-15-validate-lifecycle-replay-and-projection-determinism.md`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-15-validate-lifecycle-replay-and-projection-determinism-plan.md`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Folder/InMemoryFolderRepository.cs`
 - `tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderLifecycleReplayFixture.cs`
 - `tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderLifecycleReplayDeterminismTests.cs`

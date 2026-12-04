@@ -1,3 +1,65 @@
+---
+ticket: 1
+status: "done"
+type: "feature"
+---
+
+# Story 1.1 · Scaffold the Consumer-Ready Folders Module
+
+## Intent
+
+A buildable Hexalith.Folders module structured consistently with the Hexalith ecosystem.
+
+## Canonical acceptance criteria
+
+**Given** a clean checkout with the root-declared Hexalith submodules available
+**When** the solution is restored and built
+**Then** `Hexalith.Folders.slnx` contains the architecture-declared source, test, and sample projects
+**And** all projects use .NET 10, centralized package management, nullable reference types, implicit usings, and warnings-as-errors.
+
+**Given** the module's root configuration
+**When** its build and package files are inspected
+**Then** `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `nuget.config`, `.editorconfig`, `.gitattributes`, `.gitmodules`, and the `.slnx` solution are present and consistent
+**And** no legacy `.sln` file or duplicated local platform boilerplate is introduced.
+
+**Given** a default or Debug local-development build
+**When** Hexalith dependencies are resolved
+**Then** the solution uses project references to the root-level sibling modules
+**And** no nested submodule is initialized or required.
+
+**Given** a Release build or `UseNuGetDeps=true`
+**When** Hexalith dependencies are resolved
+**Then** the solution uses centrally versioned NuGet package references
+**And** both dependency modes remain buildable.
+
+**Given** the initial repository structure
+**When** contract and release scaffolding is inspected
+**Then** the normative fixture, load-test, parity-generator, exit-criteria, ADR, and workflow locations required by the architecture exist
+**And** placeholders contain no invented product behavior or false completion evidence.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-1-establish-a-consumer-buildable-module-scaffold.md`
+- Historical build record status: `not recorded`
+
 # Story 1.1: Establish a consumer-buildable module scaffold
 
 Status: done
@@ -200,14 +262,14 @@ The source, test, and sample inventories above are exact for this story. Additio
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.1: Establish a consumer-buildable module scaffold`
-- `_bmad-output/planning-artifacts/architecture.md#Selected Starter: Hexalith.Tenants Project Structure (baseline) + Hexalith.EventStore.Admin.* Surfaces (Cli/Mcp/UI)`
-- `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`
-- `_bmad-output/planning-artifacts/architecture.md#Architectural Boundaries`
-- `_bmad-output/planning-artifacts/architecture.md#File Organization Patterns`
-- `_bmad-output/planning-artifacts/architecture.md#Implementation Handoff`
-- `_bmad-output/planning-artifacts/prd.md#MVP Contract Summary`
-- `_bmad-output/planning-artifacts/prd.md#Contract and Quality Gates`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.1: Establish a consumer-buildable module scaffold`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Selected Starter: Hexalith.Tenants Project Structure (baseline) + Hexalith.EventStore.Admin.* Surfaces (Cli/Mcp/UI)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architectural Boundaries`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#File Organization Patterns`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation Handoff`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#MVP Contract Summary`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract and Quality Gates`
 - `AGENTS.md#Git Submodules`
 - `Hexalith.Tenants/Directory.Build.props`
 - `Hexalith.Tenants/Directory.Packages.props`
@@ -329,8 +391,8 @@ Implementation specifics:
 - `Directory.Build.props`
 - `Directory.Packages.props`
 - `Hexalith.Folders.slnx`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `global.json`
 - `docs/adrs/0000-template.md`
 - `docs/exit-criteria/_template.md`

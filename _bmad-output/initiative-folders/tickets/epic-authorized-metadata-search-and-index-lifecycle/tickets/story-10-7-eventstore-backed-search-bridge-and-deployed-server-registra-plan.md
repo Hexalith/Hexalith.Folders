@@ -1,16 +1,41 @@
 ---
-title: 'Story 10.7: EventStore-backed search bridge and deployed Server registration'
-type: 'feature'
-created: '2026-09-07'
-status: 'done'
-baseline_commit: 'ee80dd0d762a7d251dc80746651350bd35fa7d02'
-route: 'dispatch'
-review_loop_iteration: 0
-story_key: '10-7-eventstore-backed-search-bridge-and-deployed-server-registra'
-context:
-  - '_bmad-output/implementation-artifacts/epic-10-context.md'
-  - 'references/Hexalith.AI.Tools/hexalith-state-instructions.md'
+ticket: 7
+status: "done"
+type: "feature"
+baseline_revision: "ee80dd0d762a7d251dc80746651350bd35fa7d02"
 ---
+
+# Story 10.7 · EventStore-backed search bridge and deployed Server registration
+
+## Intent
+
+The Folders search bridge populated from durable events and registered in the deployed Server.
+
+## Canonical acceptance criteria
+
+**Given** Stories 12.1–12.3 provide durable source events and authoritative file/state hydration and Story 10.6 provides C9-safe metadata-token documents
+**When** the EventStore-backed bridge projection is placed in a Server-referenceable project, registered in `AddFoldersContextSearchFacade`, restarted, and replayed from an empty checkpoint
+**Then** it durably populates version/status/removal records, replaces the deployed `UnavailableSemanticIndexingBridgeReadModel` default, preserves current-authority hydration, and exposes honest freshness/availability
+**And** authorization precedes candidate observation; wrong-tenant/unauthorized, stale, removed, archived, conflict/corrupt, timeout/unavailable, and replay-boundary cases are safely dropped or classified with metadata-only evidence
+**And** deployed populated and restart evidence is required; NoOp, in-memory, seed, fake, unavailable, or safe-empty behavior alone cannot satisfy completion.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR31) — see the canonical criteria and original evidence below.
+- R2 (FR46) — see the canonical criteria and original evidence below.
+- R3 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `spec-10-7-eventstore-backed-search-bridge-and-deployed-server-registration.md`
+- Historical build record status: `done`
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -68,7 +93,7 @@ context:
 - [x] `tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs` — pin Folders → EventStore.Client + Contracts. No Memories on core.
 - [x] `tests/Hexalith.Folders.Workers.Tests/EventStoreSemanticIndexingBridgeStoreTests.cs` — empty-checkpoint apply; new instance reloads version/status/removal; duplicate delivery equivalent; tenant mismatch writes nothing. Update usings.
 - [x] `tests/Hexalith.Folders.Server.Tests/FoldersContextSearchFacadeRegistrationTests.cs` — facade resolves EventStore store, `IsAvailable` true, ValidateOnBuild/ValidateScopes.
-- [x] `_bmad-output/implementation-artifacts/sprint-status.yaml` — set `10-7-eventstore-backed-search-bridge-and-deployed-server-registra` in-progress then done on hermetic evidence. Do not wait for DCP or 12.1–12.3.
+- [x] `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` — set `10-7-eventstore-backed-search-bridge-and-deployed-server-registra` in-progress then done on hermetic evidence. Do not wait for DCP or 12.1–12.3.
 
 **Acceptance Criteria:**
 - Given Stories 10.2 and 10.6, when the EventStore bridge is Server-referenceable and registered in `AddFoldersContextSearchFacade`, then the deployed Server default is not Unavailable and `IsAvailable` is true.

@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Durable per-story copy for Story 7.9. Canonical latest-run summary: [`test-summary.md`](./test-summary.md).
+> Durable per-story copy for Story 7.9. Canonical latest-run summary: [`test-summary.md`](../../../tests/test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-9-publish-traceable-nuget-release-packages.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-9-publish-traceable-nuget-release-packages-plan.md`
 **Feature under test:** Release-only NuGet package publishing, manifest-driven package scope, release package gate script, metadata-only package evidence, workflow permissions, and non-release lane separation.
 
 ## Generated Tests

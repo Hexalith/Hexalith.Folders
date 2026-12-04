@@ -1,6 +1,41 @@
 ---
-baseline_commit: e612052
+ticket: 5
+status: "done"
+type: "feature"
+baseline_revision: "e6120525dd783eac730eca5b58196290ec690ef0"
 ---
+
+# Story 10.5 · Expose an authorized Folders query facade over Memories
+
+## Intent
+
+To search indexed Folders content through a Folders-owned authorized query facade.
+
+## Canonical acceptance criteria
+
+**Given** indexed metadata tokens in Memories
+**When** a Folders query facade serves search-index results
+**Then** current tenant/folder authorization runs before candidate lookup, result counting, suggestions, filters, empty-state classification, or response shaping
+**And** candidates are hydrated from current Folders authority, stale/removed/archived/unauthorized candidates are dropped, and remaining metadata-token results are C9-redacted before leaving API, SDK, CLI, or MCP
+**And** backend unavailability returns an honest safe result without treating safe-empty behavior as successful search completion.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR31) — see the canonical criteria and original evidence below.
+- R2 (FR46) — see the canonical criteria and original evidence below.
+- R3 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `10-5-expose-authorized-folders-query-facade-over-memories.md`
+- Historical build record status: `not recorded`
 
 # Story 10.5: Expose an authorized Folders query facade over Memories
 
@@ -158,7 +193,7 @@ Out of scope:
 
 ### Source facts
 
-- Story 10.5 seed AC: given indexed content in Memories, a Folders query facade serves results that are authorized, security-trimmed, and redacted by Folders policy before leaving the API/SDK/MCP boundary, with a new PRD FR + architecture query-facade section + UX "indexing status" projection added when scheduled. [Source: `_bmad-output/planning-artifacts/epics.md` "Story 10.5" #1908-1912]
+- Story 10.5 seed AC: given indexed content in Memories, a Folders query facade serves results that are authorized, security-trimmed, and redacted by Folders policy before leaving the API/SDK/MCP boundary, with a new PRD FR + architecture query-facade section + UX "indexing status" projection added when scheduled. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` "Story 10.5" #1908-1912]
 - The facade serves the **syntactic/BM25 search index** over `folders-index`; RAG/`IngestAsync` is OUT of MVP scope (the seed-AC "RAG" wording is legacy). [Source: architecture.md#156; epics.md#1882]
 - `GET /api/search` on `memories` has NO `RequireAuthorization` and NO `AllowAnonymous` — Memories will NOT reject an unauthorized caller, so 100% of authorization is enforced Folders-side before egress. [Source: references/Hexalith.Memories/src/Hexalith.Memories.Server/Program.cs#2150]
 - Dapr egress is CLOSED today: production `memories` target is `defaultAction: deny`, `policies: []`; dev AppHost `accesscontrol.yaml` does not list `memories` as an appId. A `folders → memories` invoke allow-rule + dev appId + conformance rows are NEW work in this story. [Source: deploy/dapr/production/accesscontrol.yaml#119-137; src/Hexalith.Folders.AppHost/DaprComponents/accesscontrol.yaml#9-25]
@@ -210,10 +245,10 @@ Out of scope:
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md` — Epic 10 (#1876-1912), Story 10.5 (#1908-1912), Phase-2 gating (#1880), new-FR note (#521).
-- `_bmad-output/planning-artifacts/architecture.md` — Memories integration (#130-157), query-facade forward-refs (#136, #156), authorization order (#798-808), C4 (#183, #208), C9/S-6 (#484, #213), status reconciliation (#196), console constraints (#167-169), projection list (#146).
-- `_bmad-output/planning-artifacts/memories-search-index-handoff-2026-06-23.md` — non-authoritative index (#14-16), read path (#97-99), deny-by-default unchanged (#94-96), live-boot blocker (#120-122).
-- `_bmad-output/planning-artifacts/prd.md` — FR34/FR47-FR51/FR55 (#647, #669-673, #680), tenant isolation + no generated payloads (#688-691), 2 s p95 (#716), unbounded-scan protection (#719-720); add FR58 after #682.
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` — Epic 10 (#1876-1912), Story 10.5 (#1908-1912), Phase-2 gating (#1880), new-FR note (#521).
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` — Memories integration (#130-157), query-facade forward-refs (#136, #156), authorization order (#798-808), C4 (#183, #208), C9/S-6 (#484, #213), status reconciliation (#196), console constraints (#167-169), projection list (#146).
+- `_bmad-output/initiative-folders/memories-search-index-handoff-2026-06-23.md` — non-authoritative index (#14-16), read path (#97-99), deny-by-default unchanged (#94-96), live-boot blocker (#120-122).
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md` — FR34/FR47-FR51/FR55 (#647, #669-673, #680), tenant isolation + no generated payloads (#688-691), 2 s p95 (#716), unbounded-scan protection (#719-720); add FR58 after #682.
 - `docs/exit-criteria/c0-c13-governance-evidence.yaml` (C4 #62-69, C9 #107-114, C3 #49-61); `docs/exit-criteria/c4-input-limits.md#17-22`.
 - `_bmad-output/implementation-artifacts/10-1..10-3*.md` — port/dependency boundary, bridge model/review learnings, mechanism correction + D1/D4 dev decisions.
 - `src/Hexalith.Folders/Queries/FileContext/` — query triad + source-port template; `src/Hexalith.Folders/Authorization/LayeredFolderAuthorizationService.cs`, `LayeredFolderOperationPolicy.cs`, `EffectivePermissionsActionCatalog.cs`.
@@ -224,7 +259,7 @@ Out of scope:
 - `deploy/dapr/production/accesscontrol.yaml#119-137`; `src/Hexalith.Folders.AppHost/DaprComponents/accesscontrol.yaml`; `DaprPolicyConformanceTests` + `tests/fixtures/dapr-policy-conformance.yaml`.
 - PRECEDENT (Option B): `references/Hexalith.Tenants/src/Hexalith.Tenants.UI/Services/Gateways/TenantQueryGateway.cs#28,#461-543` + `Hexalith.Tenants.UI.csproj` (references `Memories.Client.Rest`).
 - Memories read surface: `references/Hexalith.Memories/src/Hexalith.Memories.Server/Program.cs#2150`; `Hexalith.Memories.Client.Rest/MemoriesClient.cs#164` + `SearchRequest.cs`; `Hexalith.Memories.Contracts/V1/{SearchQuery,SearchResult,ScoredResult,MemoriesJsonContext}.cs`.
-- `_bmad-output/planning-artifacts/ux-design-specification.md` — UX-DR7 (#115), UX-DR10/11/22 (#118-119,#130), search workflow (#110,#308-310), allow-listed components (#420).
+- `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` — UX-DR7 (#115), UX-DR10/11/22 (#118-119,#130), search workflow (#110,#308-310), allow-listed components (#420).
 
 ## Dev Agent Record
 
@@ -326,8 +361,8 @@ Key implementation decisions (recorded per AC/Task):
 **Modified — deploy / docs / planning:**
 - `deploy/dapr/production/accesscontrol.yaml` (folders → memories invoke allow-rule)
 - `_bmad-output/project-context.md` (#82 Option-B amendment)
-- `_bmad-output/planning-artifacts/architecture.md` (#51 FR count, #134 amendment, §Query Facade)
-- `_bmad-output/planning-artifacts/prd.md` (FR58)
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (#51 FR count, #134 amendment, §Query Facade)
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md` (FR58)
 - `docs/sdk/api-reference.md`, `docs/sdk/mcp-reference.md` (new ops/tools)
 
 ## Change Log
@@ -426,7 +461,7 @@ Key implementation decisions (recorded per AC/Task):
 - [x] [Review][Defer] **Live Server facade still depends on the unavailable bridge read model** [`src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs:78`] - deferred, accepted in the story's 2026-06-24 review resolutions as the AC15 DCP-lane/live-round-trip follow-up.
 - [x] [Review][Defer] **Dapr invoke allow-rule is conditional because the facade uses a direct Memories base-address client** [`src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs:91`; `deploy/dapr/production/accesscontrol.yaml`] - deferred, accepted in the story's 2026-06-24 review resolutions and documented in architecture; revisit when egress is pinned to sidecar invocation.
 - [x] [Review][Defer] **Generated `ContextIndexSearchRequest.Limit` is non-nullable despite optional OpenAPI semantics** [`src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs:11383`] - deferred, pre-existing systemic NSwag optional-numeric pattern already recorded for 10.5; fix spine-wide rather than hand-edit generated code.
-- [x] [Review][Defer] **Required test lane still has the pre-existing `.slnx` inventory red** [`_bmad-output/implementation-artifacts/10-5-expose-authorized-folders-query-facade-over-memories.md`] - deferred, pre-existing and documented in the story completion notes; do not treat as caused by the 10.5 facade chunk.
+- [x] [Review][Defer] **Required test lane still has the pre-existing `.slnx` inventory red** [`_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-5-expose-an-authorized-folders-query-facade-over-memories-plan.md`] - deferred, pre-existing and documented in the story completion notes; do not treat as caused by the 10.5 facade chunk.
 
 #### Dismissed (7, no action)
 

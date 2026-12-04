@@ -1,20 +1,50 @@
 ---
-title: 'Story 3.12: Forgejo repository provisioning, binding, and branch/ref behavior'
-type: 'feature'
-created: '2026-08-26'
-status: 'in-review'
-baseline_revision: 'f1305dced4fd00f2ac528ec63ccb5c852121dddc'
-baseline_commit: '84243a4b1853471cd146dad062393fb70c170b73'
-review_loop_iteration: 4
-followup_review_recommended: false
-context:
-  - '_bmad-output/project-context.md'
-  - '_bmad-output/implementation-artifacts/epic-3-context.md'
-  - '_bmad-output/implementation-artifacts/spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md'
-  - 'docs/adrs/0003-provider-abstraction-and-capability-model.md'
-warnings: [oversized]
-deferred: []
+ticket: 12
+status: "done"
+type: "feature"
+baseline_revision: "f1305dced4fd00f2ac528ec63ccb5c852121dddc"
 ---
+
+# Story 3.12 · Forgejo repository provisioning, binding, and branch/ref behavior
+
+## Intent
+
+Forgejo repository provisioning, existing-repository binding, and branch/ref behavior to execute through the canonical provider port.
+
+## Canonical acceptance criteria
+
+**Given** the configured Forgejo version, tenant binding, credential reference, policy, and readiness evidence are supported and current
+**When** an authorized create or bind operation executes through the real Forgejo transport
+**Then** authorization precedes protected observation, canonical repository identity and exact ref semantics decide the result, and one eligible mutation occurs without provider DTO leakage
+**And** duplicate/alias conflict, equivalent/conflicting replay, version drift, denial, known failure, timeout/unknown outcome, and reconciliation behavior use stable provider-neutral categories
+**And** restart-safe metadata excludes credentials, endpoints, raw repository/ref values, and response bodies, and completion requires deployed positive, negative, tenant-isolation, and boundary evidence rather than fake or unavailable evidence.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `spec-3-12-forgejo-repository-provisioning-binding-and-branch-ref-behavior.md`
+- Historical build record status: `in-review`
 
 <intent-contract>
 
@@ -60,7 +90,7 @@ deferred: []
 - `src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisioningProcessManager.cs` -- keep Story 3.14 orchestration unchanged while making any boundary failure reason provider-neutral or selected-provider correct.
 - `tests/Hexalith.Folders.Tests/Providers/Forgejo/` -- existing façade/drift guards plus new concrete recording-handler transport and DI composition coverage.
 - `tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoLiveEvidenceTests.cs` and `tests/tools/run-forgejo-provider-evidence-gates.ps1` -- new opt-in, credential-gated lane that resolves the production `IGitProvider` registration and drives the real Forgejo transport; the PowerShell wrapper performs no substitute vendor implementation and never enters hermetic PR gates.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` -- orchestrator-owned read-only boundary.
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` -- orchestrator-owned read-only boundary.
 
 ## Tasks & Acceptance
 

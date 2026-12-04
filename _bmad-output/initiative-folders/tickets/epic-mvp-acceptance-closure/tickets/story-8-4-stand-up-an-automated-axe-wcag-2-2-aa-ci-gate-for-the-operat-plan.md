@@ -1,6 +1,49 @@
 ---
-baseline_commit: 647ddc9e404120b72fbe7f89f0031305cedb45de
+ticket: 4
+status: "done"
+type: "feature"
+baseline_revision: "647ddc9e404120b72fbe7f89f0031305cedb45de"
 ---
+
+# Story 8.4 · Stand up an automated axe/WCAG 2.2 AA CI gate for the operations console
+
+## Intent
+
+An automated accessibility gate against the read-only console.
+
+## Canonical acceptance criteria
+
+**Given** the read-only console routes from Story 6-2
+**When** an axe-core / WCAG 2.2 AA gate is wired into CI (registered in the gate inventory, closing the I-5 absence)
+**Then** it fails CI on AA violations across the three critical console journeys, covering keyboard navigation, visible focus, semantic structure, contrast, non-color indicators, focus management, plus zoom (125/150/200%) and dense-identifier no-clipping (UX-DR31–UX-DR32)
+**And** its green run is the recorded accessibility release-validation evidence.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR43) — see the canonical criteria and original evidence below.
+- R2 (FR44) — see the canonical criteria and original evidence below.
+- R3 (FR47) — see the canonical criteria and original evidence below.
+- R4 (FR48) — see the canonical criteria and original evidence below.
+- R5 (FR49) — see the canonical criteria and original evidence below.
+- R6 (FR50) — see the canonical criteria and original evidence below.
+- R7 (FR51) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `8-4-stand-up-axe-wcag-ci-gate.md`
+- Historical build record status: `not recorded`
 
 # Story 8.4: Stand up an automated axe/WCAG 2.2 AA CI gate for the operations console
 
@@ -17,7 +60,7 @@ So that the PRD's accessibility release-validation path (NFR62–66 / NFR-A11Y-1
 
 ## Context
 
-The 2026-06-22 readiness review found accessibility is the **most credible residual UX risk** ([implementation-readiness-report-2026-06-22.md:329,345](../planning-artifacts/implementation-readiness-report-2026-06-22.md), §6 Critical #4 at `:429`): WCAG 2.2 AA is asserted via the Fluent UI primitive choice (architecture **F-3**, `architecture.md:549`) and a manual UX test plan, but **no automated axe/WCAG conformance gate is wired into CI** — it is absent from the I-5 gate list (`architecture.md:563`). This contradicts the PRD's release-validation clause (NFR69 / NFR-VER-3, `prd.md:780`), which is "documented contradiction, not hypothetical."
+The 2026-06-22 readiness review found accessibility is the **most credible residual UX risk** ([implementation-readiness-report-2026-06-22.md:329,345](../../../implementation-readiness-report-2026-06-22/implementation-readiness-report-2026-06-22.md), §6 Critical #4 at `:429`): WCAG 2.2 AA is asserted via the Fluent UI primitive choice (architecture **F-3**, `architecture.md:549`) and a manual UX test plan, but **no automated axe/WCAG conformance gate is wired into CI** — it is absent from the I-5 gate list (`architecture.md:563`). This contradicts the PRD's release-validation clause (NFR69 / NFR-VER-3, `prd.md:780`), which is "documented contradiction, not hypothetical."
 
 The current responsive coverage (`ResponsiveViewportSmokeTests`) is a deliberately non-brittle **presence-only** smoke (one `<h1>`, no mutation affordances, page-root visible at four widths). It sets viewports but **never sets browser zoom and never asserts no-clipping or dense-identifier stress** — exactly the UX-DR31 gap the readiness review flags as a partial (`:330`, `:346`). The Playwright-on-.NET UI E2E lane exists (`tests/Hexalith.Folders.UI.E2E.Tests/`, 40/40 green locally) with stable read-only console routes/selectors from Story 6-2, but it is **not invoked by any CI workflow** and carries **no axe/Deque package**. Story 6-11 deliberately scoped accessibility as *release-validation evidence, not a CI gate*, and explicitly forbade adding `Deque.AxeCore.Playwright` / touching `Directory.Packages.props` **for that story** (`6-11-...md:29`). **Story 8.4 is the story that reverses that constraint** — it is the one genuine verification gap of Epic 8 (`sprint-change-proposal-2026-06-22.md:46`), a bounded closure task with no new product FR scope (`epics.md:1748`).
 
@@ -155,12 +198,12 @@ Aligns with the established UI E2E layout (`Fixtures/`, route contract in `Conso
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-8.4] (`epics.md:1789-1800`) — authoritative AC.
-- [Source: _bmad-output/planning-artifacts/implementation-readiness-report-2026-06-22.md] — `:329`/`:345` (a11y gap), `:330`/`:346` (responsive-smoke / UX-DR31 partial), `:429` (Critical #4), `:448` (remediation), `:212-217`/`:219-223` (NFR-A11Y-1..5 / NFR-VER-1..4), `:246` (NFR62-66 / 67-70 mapping).
-- [Source: _bmad-output/planning-artifacts/prd.md#Operations-Console-Accessibility] — `:770-774` (A11Y NFRs = NFR62-66), `:780` (release-validation evidence = NFR69 / NFR-VER-3).
-- [Source: _bmad-output/planning-artifacts/architecture.md] — `:549` (F-3 Fluent UI / WCAG 2.2 AA), `:563` (I-5 gate list — no a11y gate), `:1505` (NFR coverage summary).
-- [Source: _bmad-output/planning-artifacts/ux-design-specification.md] — `:138/139/140` (UX-DR30/31/32; `:139` = the exact zoom + dense-identifier text), `:424/445/462` (the three journey definitions). Mirror in `epics.md:408/409/410`.
-- [Source: _bmad-output/planning-artifacts/sprint-change-proposal-2026-06-22.md] — `:37,46,62,102,105` (8.4 = axe/WCAG CI gate; one genuine verification gap; closure scope).
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-8.4] (`epics.md:1789-1800`) — authoritative AC.
+- [Source: _bmad-output/initiative-folders/implementation-readiness-report-2026-06-22/implementation-readiness-report-2026-06-22.md] — `:329`/`:345` (a11y gap), `:330`/`:346` (responsive-smoke / UX-DR31 partial), `:429` (Critical #4), `:448` (remediation), `:212-217`/`:219-223` (NFR-A11Y-1..5 / NFR-VER-1..4), `:246` (NFR62-66 / 67-70 mapping).
+- [Source: _bmad-output/initiative-folders/prd-folders/prd-folders.md#Operations-Console-Accessibility] — `:770-774` (A11Y NFRs = NFR62-66), `:780` (release-validation evidence = NFR69 / NFR-VER-3).
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md] — `:549` (F-3 Fluent UI / WCAG 2.2 AA), `:563` (I-5 gate list — no a11y gate), `:1505` (NFR coverage summary).
+- [Source: _bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md] — `:138/139/140` (UX-DR30/31/32; `:139` = the exact zoom + dense-identifier text), `:424/445/462` (the three journey definitions). Mirror in `epics.md:408/409/410`.
+- [Source: _bmad-output/initiative-folders/sprint-change-proposal-2026-06-22/sprint-change-proposal-2026-06-22.md] — `:37,46,62,102,105` (8.4 = axe/WCAG CI gate; one genuine verification gap; closure scope).
 - [Source: tests/Hexalith.Folders.UI.E2E.Tests/Fixtures/AspireConsoleHostFixture.cs#InitializeAsync] (`:38-118`, esp. `:50-63`) — host composition + the dead-loopback degradation that drives AD1.
 - [Source: tests/Hexalith.Folders.UI.E2E.Tests/Responsive/ResponsiveViewportSmokeTests.cs] (`:22-32,114-151`) — the presence-only smoke + the UX-DR31 gap to close; the navigate/wait/assert pattern to mirror.
 - [Source: tests/Hexalith.Folders.UI.E2E.Tests/Routes/ConsoleRoutes.cs] — the route contract (J1/J2/J3 routes).
@@ -176,7 +219,7 @@ Aligns with the established UI E2E layout (`Fixtures/`, route contract in `Conso
 - [Source: tests/Hexalith.Folders.Contracts.Tests/Deployment/OperationsAuditDocsConformanceTests.cs#L36,L266-274] — reads `docs/operations/operations-console.md`; the "No new accessibility or performance CI gate" assertion (prose at `docs/operations/operations-console.md:169-170`) to flip (AD5).
 - [Source: tests/tools/run-nfr-traceability-gates.ps1#L79-82] + [NfrTraceabilityConformanceTests.cs#L462-478] — NFR62/63/65/66 release-blocking manual gaps (rows in `docs/exit-criteria/nfr-traceability.md:103-107`, rollups `:128`/`:144`, prose `:167`) to convert to automated coverage; NFR64 stays `covered` (`:105`).
 - [Source: tests/Hexalith.Folders.UI.E2E.Tests/README.md#L49-52] — the pre-declared `Deque.AxeCore.Playwright` intent this story fulfills.
-- [Source: _bmad-output/implementation-artifacts/6-11-verify-no-mutation-enforcement-and-accessibility.md#L29] — the 6-11-scoped "no a11y package" constraint 8.4 reverses.
+- [Source: _bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-11-verify-no-mutation-enforcement-and-accessibility-plan.md#L29] — the 6-11-scoped "no a11y package" constraint 8.4 reverses.
 - External: `Deque.AxeCore.Playwright` 4.11.3 — https://www.nuget.org/packages/Deque.AxeCore.Playwright ; API README https://github.com/dequelabs/axe-core-nuget/blob/develop/packages/playwright/README.md
 
 ## Dev Agent Record
@@ -264,7 +307,7 @@ src/tests/samples; baseline lane all unit lanes green (Folders 1312, Contracts 1
 - `.github/workflows/ci.yml` (+`accessibility-gates` job)
 - `tests/tools/run-nfr-traceability-gates.ps1` (NFR62/63/65/66 out of `$releaseBlockingGaps`)
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/OperationsAuditDocsConformanceTests.cs` (flip the "no a11y gate" assertion)
-- `_bmad-output/planning-artifacts/architecture.md` (I-5 inventory L563 + NFR-coverage summary L1505)
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (I-5 inventory L563 + NFR-coverage summary L1505)
 - `docs/operations/operations-console.md` (flip the "No new accessibility … CI gate" prose)
 - `docs/exit-criteria/nfr-traceability.md` (NFR62–66 rows + rollups + prose)
 - `docs/ux/ops-console-accessibility-and-no-mutation-verification.md` (Story 8.4 release-validation evidence)
@@ -277,7 +320,7 @@ src/tests/samples; baseline lane all unit lanes green (Folders 1312, Contracts 1
 | 2026-06-23 | Refined the thin backlog stub into a context-filled dev story via bmad-create-story (Refine-then-dev). Exhaustive artifact + source analysis (3 research subagents + direct verification + external axe/Playwright-.NET API research) established the verified ground truth: the UI E2E lane exists but is not in CI and has no axe package; the hermetic host renders degraded (needs a populated stub-`IClient` host); axe ≠ full WCAG 2.2 AA (gate = axe + Playwright keyboard/focus/zoom + bUnit not-color-alone); and two conformance guards actively forbid an a11y gate. Authored ACs 1–5, Tasks 1–10, Architectural Decisions AD1–AD7, Risks R1–R6. A fresh-context adversarial validation pass (checklist.md) then corrected the doc path for the primary landmine (`docs/operations/operations-console.md`, not the ux doc), fixed the NFR-traceability anchors, switched the stub registration to `Replace`/Scoped, and added the forbidden-substring CI tripwire (AD7), the safety-channel allow-list note (R6), and the baseline-lane compile/format note. Status → ready-for-dev. |
 | 2026-06-23 | Implemented Tasks 1–10 (bmad-dev-story). Added the axe-core toolchain (CPM), the populated stub-`IClient` host fixtures (happy + dense), the axe / WCAG 2.2 AA scan + keyboard/visible-focus + zoom/no-clipping E2E tests (17 new, UI E2E lane 57/57), the `run-accessibility-ci-gates.ps1` gate (report `passed`), the `accessibility-gates` CI job, the I-5 inventory + NFR-summary registration, the operator doc, and the new `AccessibilityCiWorkflowConformanceTests`. Flipped the conformance guards in lockstep (R1/AD5): `OperationsAuditDocsConformanceTests` + `operations-console.md`, and NFR62/63/65/66 out of release-blocking in `run-nfr-traceability-gates.ps1` + `nfr-traceability.md` (NFR63/65/66→covered, NFR62→release-validation, NFR64 unchanged), regenerating the NFR report; recorded the green gate as NFR69/NFR-VER-3 evidence in the ux doc. Two design refinements from empirical runs: axe scoped to the console page-content root (FrontComposer shell-chrome `<fluent-button>` aria false positive, AD3) and faithful viewport-reduction zoom emulation with the no-clipping invariant proven at the 200 % reflow target (AD6). Build 0W/0E; format/lint clean; baseline + Contracts (256) + bUnit UI (521) + UI E2E (57) green; AC5 verified (no src/spine/client/aggregate changes). Status → review. |
 | 2026-06-23 | Adversarial code review (bmad-story-automator-review). Validated every story claim against actual execution, not assertion: `dotnet build Hexalith.Folders.slnx` **0W/0E**; `dotnet format whitespace` + `analyzers --verify-no-changes` clean over the new E2E + Contracts files (the baseline-lane gate over them); **Contracts.Tests 256/256** (the flipped `OperationsAuditDocsConformanceTests` + new `AccessibilityCiWorkflowConformanceTests` + `NfrTraceabilityConformanceTests` all green); **UI E2E lane 63/63** incl. **Accessibility 23/23**; `run-accessibility-ci-gates.ps1 -SkipBrowserInstall` → report status `passed`, metadata-only. Independently confirmed: all 15 journey `data-testid`s exist in `src/`; the AD7 forbidden substrings (`playwright install`, `upload-artifact`, `secrets.`, `services:`, `dotnet publish`, `docker`, `--recursive`) are absent from `ci.yml`; the conformance guards are flipped in lockstep (operations-console.md ↔ assertion; NFR62/63/65/66 out of `$releaseBlockingGaps` ↔ doc rows ↔ regenerated report); CPM is clean (no inline versions; NSubstitute centrally pinned 5.3.0); File List matches git reality; **AC5 verified — zero `src/`/spine/client/aggregate changes**. No CRITICAL/HIGH/MEDIUM defects found; 0 fixes required. Status review → done; sprint-status synced. |
-| 2026-06-23 | QA E2E coverage-gap pass (bmad-qa-generate-e2e-tests). Audited ACs 1–3 across the three journeys' 8 routes and auto-applied two coverage gaps: (1) AC2 keyboard-operability / visible-focus extended 3 → **8** journey routes in `ConsoleKeyboardFocusGateTests` (added workspace, provider-support, provider, operation-timeline, incident-stream — an empirical keyboard probe confirmed each exposes ≥1 keyboard-reachable console control already showing visible focus); (2) AC3 UX-DR31 zoom/no-clip extended 6 → **7** surfaces in `ConsoleZoomReflowGateTests` (added the populated `provider` route, the only journey route omitted from the dense sweep). `folders` deliberately left out of the dense zoom sweep (unpopulated list; responsive presence already covered by `ResponsiveViewportSmokeTests`). No fixture / gate-script / CI / conformance change. Accessibility namespace 17 → **23**; full UI E2E lane 57 → **63/63**; gate report still `passed`; build 0W/0E; `dotnet format whitespace`+`analyzers` clean over the E2E project. Summary: `_bmad-output/implementation-artifacts/tests/8-4-test-summary.md`. |
+| 2026-06-23 | QA E2E coverage-gap pass (bmad-qa-generate-e2e-tests). Audited ACs 1–3 across the three journeys' 8 routes and auto-applied two coverage gaps: (1) AC2 keyboard-operability / visible-focus extended 3 → **8** journey routes in `ConsoleKeyboardFocusGateTests` (added workspace, provider-support, provider, operation-timeline, incident-stream — an empirical keyboard probe confirmed each exposes ≥1 keyboard-reachable console control already showing visible focus); (2) AC3 UX-DR31 zoom/no-clip extended 6 → **7** surfaces in `ConsoleZoomReflowGateTests` (added the populated `provider` route, the only journey route omitted from the dense sweep). `folders` deliberately left out of the dense zoom sweep (unpopulated list; responsive presence already covered by `ResponsiveViewportSmokeTests`). No fixture / gate-script / CI / conformance change. Accessibility namespace 17 → **23**; full UI E2E lane 57 → **63/63**; gate report still `passed`; build 0W/0E; `dotnet format whitespace`+`analyzers` clean over the E2E project. Summary: `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tests/8-4-test-summary.md`. |
 
 ## Senior Developer Review (AI)
 

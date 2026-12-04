@@ -1,3 +1,55 @@
+---
+ticket: 6
+status: "done"
+type: "feature"
+---
+
+# Story 1.6 · Author Contract Spine Foundation and Shared Extension Vocabulary
+
+## Intent
+
+A versioned OpenAPI 3.1 foundation with one shared Hexalith vocabulary.
+
+## Canonical acceptance criteria
+
+**Given** the approved pre-spine inputs
+**When** the Contract Spine foundation is validated
+**Then** reusable components define authentication, correlation, task identity, idempotency, pagination, freshness, lifecycle, lock state, disposition, disclosure, audit metadata, and RFC 9457 error envelopes
+**And** the glossary's normative names and state casing are used consistently.
+
+**Given** the architecture's extension inventory
+**When** the OpenAPI document is linted
+**Then** every required `x-hexalith-*` extension has a schema, applicability rule, and validation test
+**And** extensions cannot weaken product-owned safety invariants.
+
+**Given** the historical v1 foundation
+**When** current authority is reported
+**Then** v1 is identified as historical evidence only
+**And** v2 publication and generated-surface migration remain owned by Story 1.17.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-6-author-contract-spine-foundation-and-shared-extension-vocabulary.md`
+- Historical build record status: `not recorded`
+
 # Story 1.6: Author Contract Spine foundation and shared extension vocabulary
 
 Status: done
@@ -233,22 +285,22 @@ Extension documentation must include allowed placement and shape:
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.6: Author Contract Spine foundation and shared extension vocabulary`
-- `_bmad-output/planning-artifacts/epics.md#Contract Spine (Phase 1 - C0)`
-- `_bmad-output/planning-artifacts/architecture.md#Architecture Exit Criteria - Targets to Resolve`
-- `_bmad-output/planning-artifacts/architecture.md#API & Communication Patterns`
-- `_bmad-output/planning-artifacts/architecture.md#Spine Authoring Checklist`
-- `_bmad-output/planning-artifacts/architecture.md#Structure Patterns`
-- `_bmad-output/planning-artifacts/architecture.md#Enforcement Guidelines`
-- `_bmad-output/planning-artifacts/prd.md#Endpoint Specifications`
-- `_bmad-output/planning-artifacts/prd.md#Command and Query Contract`
-- `_bmad-output/planning-artifacts/prd.md#Error Codes`
-- `_bmad-output/planning-artifacts/prd.md#Contract and Quality Gates`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/1-2-establish-root-configuration-and-submodule-policy.md`
-- `_bmad-output/implementation-artifacts/1-3-seed-minimally-valid-normative-fixtures.md`
-- `_bmad-output/implementation-artifacts/1-4-author-phase-0-5-pre-spine-workshop-deliverables.md`
-- `_bmad-output/implementation-artifacts/1-5-finalize-idempotency-equivalence-and-adapter-parity-rules.md`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.6: Author Contract Spine foundation and shared extension vocabulary`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Contract Spine (Phase 1 - C0)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Exit Criteria - Targets to Resolve`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#API & Communication Patterns`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Spine Authoring Checklist`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Structure Patterns`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Enforcement Guidelines`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Endpoint Specifications`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Command and Query Contract`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error Codes`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract and Quality Gates`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-2-establish-root-configuration-and-submodule-policy-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-3-seed-minimally-valid-normative-fixtures-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-4-author-phase-0-5-pre-spine-workshop-deliverables-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-5-finalize-idempotency-equivalence-and-adapter-parity-rules-plan.md`
 - `_bmad-output/project-context.md`
 - `AGENTS.md#Git Submodules`
 
@@ -299,8 +351,8 @@ Codex (GPT-5)
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-6-author-contract-spine-foundation-and-shared-extension-vocabulary.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-6-author-contract-spine-foundation-and-shared-extension-vocabu-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/contract/contract-spine-foundation.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
 - `src/Hexalith.Folders.Contracts/openapi/extensions/hexalith-extension-vocabulary.yaml`

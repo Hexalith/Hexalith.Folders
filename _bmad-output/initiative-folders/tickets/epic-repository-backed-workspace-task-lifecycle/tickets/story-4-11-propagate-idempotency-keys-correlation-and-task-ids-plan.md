@@ -1,6 +1,58 @@
 ---
-baseline_commit: fada2697dcf749db86b306eef83bf458b29caee6
+ticket: 11
+status: "done"
+type: "feature"
+baseline_revision: "fada2697dcf749db86b306eef83bf458b29caee6"
 ---
+
+# Story 4.11 · Propagate idempotency keys, correlation, and task IDs
+
+## Intent
+
+Mutating lifecycle commands to require idempotency and propagate correlation and task IDs.
+
+## Canonical acceptance criteria
+
+**Given** a mutating lifecycle command is submitted
+**When** idempotency validation runs
+**Then** same key plus equivalent payload returns the same logical result and conflicting payload returns idempotency conflict
+**And** correlation and task IDs propagate to events, projections, audit, logs, and traces.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-11-propagate-idempotency-keys-correlation-and-task-ids.md`
+- Historical build record status: `not recorded`
 
 # Story 4.11: Propagate idempotency keys, correlation, and task IDs
 
@@ -75,13 +127,13 @@ so that retries never duplicate events, provider writes, file changes, repositor
 
 ### Source Context
 
-- Epic 4 owns the repository-backed workspace task lifecycle and explicitly includes deterministic idempotency, failure/status behavior, and redaction. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.11 requires mutating lifecycle commands to require idempotency and propagate correlation/task IDs so retries never duplicate events, provider writes, file changes, repositories, or commits. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.11: Propagate idempotency keys, correlation, and task IDs`]
-- PRD command/query contract requires mutating commands to support idempotency keys, correlation IDs, conflict-detection semantics, and stable replay without duplicate domain events, provider writes, or commits. [Source: `_bmad-output/planning-artifacts/prd.md#Command and Query Contract`]
-- Architecture cross-cutting concern #3 requires idempotency keys for workspace preparation, lock acquisition, file mutation, commit, and cleanup; replay returns the same logical result and conflicting payload returns idempotency conflict. [Source: `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns Identified`]
-- Architecture cross-cutting concern #15 requires correlation IDs and task IDs to propagate through MCP -> SDK -> REST -> EventStore -> projection -> audit, with parity tests across surfaces. [Source: `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns Identified`]
+- Epic 4 owns the repository-backed workspace task lifecycle and explicitly includes deterministic idempotency, failure/status behavior, and redaction. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.11 requires mutating lifecycle commands to require idempotency and propagate correlation/task IDs so retries never duplicate events, provider writes, file changes, repositories, or commits. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.11: Propagate idempotency keys, correlation, and task IDs`]
+- PRD command/query contract requires mutating commands to support idempotency keys, correlation IDs, conflict-detection semantics, and stable replay without duplicate domain events, provider writes, or commits. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Command and Query Contract`]
+- Architecture cross-cutting concern #3 requires idempotency keys for workspace preparation, lock acquisition, file mutation, commit, and cleanup; replay returns the same logical result and conflicting payload returns idempotency conflict. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns Identified`]
+- Architecture cross-cutting concern #15 requires correlation IDs and task IDs to propagate through MCP -> SDK -> REST -> EventStore -> projection -> audit, with parity tests across surfaces. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns Identified`]
 - Contract rules define mutating operations as requiring `Idempotency-Key`, non-mutating operations as rejecting it, replay/conflict adapter parity, and canonical correlation/task sourcing. [Source: `docs/contract/idempotency-and-parity-rules.md#Decision Record`; `docs/contract/idempotency-and-parity-rules.md#Adapter Parity Dimensions`]
-- `CommitWorkspace` is contract-declared with commit-tier idempotency, but runtime commit behavior, provider workers, and reconciliation belong to Epic 4 later work. Story 4.12 owns runtime commit behavior next. [Source: `docs/contract/commit-status-contract-groups.md#Deferred Owners`; `_bmad-output/planning-artifacts/epics.md#Story 4.12: Commit workspace changes with unknown-outcome reconciliation`]
+- `CommitWorkspace` is contract-declared with commit-tier idempotency, but runtime commit behavior, provider workers, and reconciliation belong to Epic 4 later work. Story 4.12 owns runtime commit behavior next. [Source: `docs/contract/commit-status-contract-groups.md#Deferred Owners`; `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.12: Commit workspace changes with unknown-outcome reconciliation`]
 
 ### Previous Story Intelligence
 
@@ -183,8 +235,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-11-propagate-idempotency-keys-correlation-and-task-ids.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-11-propagate-idempotency-keys-correlation-and-task-ids-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs`
 - `src/Hexalith.Folders.Server/FoldersDomainServiceRequestHandler.cs`
 - `src/Hexalith.Folders.Server/FolderDomainProcessor.cs`

@@ -1,3 +1,55 @@
+---
+ticket: 5
+status: "done"
+type: "feature"
+---
+
+# Story 1.5 · Finalize Idempotency Equivalence and Adapter Parity Rules
+
+## Intent
+
+Canonical idempotency-equivalence and adapter-parity rules.
+
+## Canonical acceptance criteria
+
+**Given** the current mutation inventory
+**When** its contract metadata is validated
+**Then** every mutation declares a lexically ordered `x-hexalith-idempotency-equivalence` field list, key rule, retention tier, and canonical target semantics
+**And** correlation, authentication tokens, clock, trace, delivery-attempt, and transport-retry metadata are excluded from intent equivalence.
+
+**Given** the current read inventory
+**When** parity metadata is validated
+**Then** every read declares its read-consistency class and rejects an idempotency key before protected source execution
+**And** no operation is missing its mutation-or-read classification.
+
+**Given** the Adapter Parity Contract
+**When** SDK, CLI, and MCP rules are inspected
+**Then** idempotency-key sourcing, correlation defaults, credential sourcing, pre-SDK errors, CLI exit codes, and MCP failure kinds are closed enumerations
+**And** each dimension maps to a generated C13 field rather than a hand-authored adapter assumption.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-5-finalize-idempotency-equivalence-and-adapter-parity-rules.md`
+- Historical build record status: `not recorded`
+
 # Story 1.5: Finalize idempotency equivalence and adapter parity rules
 
 Status: done
@@ -191,20 +243,20 @@ If implementation adds `GetEffectivePermissions`, `ArchiveFolder`, `GetFolderLif
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.5: Finalize idempotency equivalence and adapter parity rules`
-- `_bmad-output/planning-artifacts/epics.md#Pre-Spine Workshop (Phase 0.5 - exit criteria deliverables)`
-- `_bmad-output/planning-artifacts/epics.md#Story 1.6: Author Contract Spine foundation and shared extension vocabulary`
-- `_bmad-output/planning-artifacts/architecture.md#Architecture Exit Criteria - Targets to Resolve`
-- `_bmad-output/planning-artifacts/architecture.md#Adapter Parity Contract`
-- `_bmad-output/planning-artifacts/architecture.md#Spine Authoring Checklist`
-- `_bmad-output/planning-artifacts/architecture.md#Enforcement Guidelines`
-- `_bmad-output/planning-artifacts/prd.md#Command and Query Contract`
-- `_bmad-output/planning-artifacts/prd.md#Error Codes`
-- `_bmad-output/planning-artifacts/prd.md#Contract and Quality Gates`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/1-2-establish-root-configuration-and-submodule-policy.md`
-- `_bmad-output/implementation-artifacts/1-3-seed-minimally-valid-normative-fixtures.md`
-- `_bmad-output/implementation-artifacts/1-4-author-phase-0-5-pre-spine-workshop-deliverables.md`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.5: Finalize idempotency equivalence and adapter parity rules`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Pre-Spine Workshop (Phase 0.5 - exit criteria deliverables)`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.6: Author Contract Spine foundation and shared extension vocabulary`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Exit Criteria - Targets to Resolve`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Adapter Parity Contract`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Spine Authoring Checklist`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Enforcement Guidelines`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Command and Query Contract`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error Codes`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract and Quality Gates`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-2-establish-root-configuration-and-submodule-policy-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-3-seed-minimally-valid-normative-fixtures-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-4-author-phase-0-5-pre-spine-workshop-deliverables-plan.md`
 - `_bmad-output/project-context.md`
 - `AGENTS.md#Git Submodules`
 - `CLAUDE.md#Git Submodules`
@@ -276,8 +328,8 @@ GPT-5 Codex
 - tests/fixtures/parity-contract.schema.json
 - tests/fixtures/idempotency-encoding-corpus.json
 - tests/Hexalith.Folders.Testing.Tests/ContractRulesArtifactTests.cs
-- _bmad-output/implementation-artifacts/1-5-finalize-idempotency-equivalence-and-adapter-parity-rules.md
-- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-5-finalize-idempotency-equivalence-and-adapter-parity-rules-plan.md
+- _bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml
 
 ## Advanced Elicitation
 

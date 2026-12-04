@@ -1,0 +1,103 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Forgejo SSRF egress guard for private and metadata IPs"
+description = "Forgejo readiness egress blocked from private, loopback, link-local, and cloud-metadata destinations."
+verify = "Demonstrate that scheme/host/port policy and `ConnectCallback`-level IP checks reject loopback, RFC1918/private, link-local, multicast, unspecified, rebinding, redirect, and provider-metadata destinations before credentials or HTTP bytes are sent."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = ["1.17"]
+hitl = false
+risk = "high"
+v6_key = "13-1-forgejo-ssrf-egress-guard-for-private-and-metadata-ips"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 11.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Fail-safe fallback authorization policy and sidecar-only app port"
+description = "Fallback authorization to deny safely and the application port reachable only through the Dapr sidecar boundary.\n\nOriginal acceptance criteria\n\n**Given** route authorization metadata is absent/malformed or a caller attempts direct app-port access\n**When** the deployed Server evaluates policy and network exposure\n**Then** fallback policy denies, only liveness is publicly exposed, Dapr callback listeners are loopback-isolated, and authenticated/authorized sidecar traffic retains canonical behavior\n**And** missing policy, wrong app ID, direct public or pod-network access, wrong tenant, timeout/sidecar failure, startup misconfiguration, and port-boundary evidence are attached with one safe denial audit and no hidden-resource leak.\n\n**Given** a protected workload is deployed with a Dapr sidecar\n**When** app-token authentication is configured\n**Then** the same per-workload Kubernetes secret is bound to `dapr.io/app-token-secret` and application `APP_API_TOKEN`, and `dapr-api-token` is compared in constant time\n**And** absent, wrong, missing, and correct secret behavior is proven together with mTLS, app-ID, topic, public-ingress, and direct-pod denial controls.\n\n**Given** bearer credentials or authoritative authorization evidence are evaluated\n**When** transport is not HTTPS/approved loopback or authority is stale, malformed, conflicting, or unavailable\n**Then** credentials are rejected before application handling and protected work returns the v2 authority-unavailable `503` rather than treating unavailable evidence as a negative fact\n**And** a fresh negative authorization fact remains the distinct non-retryable safe-denial `404`."
+verify = "Demonstrate that fallback policy denies, only liveness is publicly exposed, Dapr callback listeners are loopback-isolated, and authenticated/authorized sidecar traffic retains canonical behavior."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = ["1.17"]
+hitl = false
+risk = "high"
+v6_key = "13-2-fail-safe-fallback-authorization-policy-and-sidecar-only-app"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 11.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 3
+type = "story"
+title = "Credential file 0600 permissions"
+description = "Credential-bearing files created with owner-only permissions.\n\nOriginal acceptance criteria\n\n**Given** CLI, MCP, development, test, or deployment tooling creates an approved credential file\n**When** the file is first written, replaced, restored, or checked at startup\n**Then** Unix mode is `0600` before secret content becomes observable, unsafe existing permissions fail closed or are repaired only under explicit policy, and logs/errors never expose the value\n**And** positive, denied owner/group/world access, symlink/race, replacement, non-Unix behavior, timeout/I/O failure, and secret-sentinel evidence are attached."
+verify = "Demonstrate that Unix mode is `0600` before secret content becomes observable, unsafe existing permissions fail closed or are repaired only under explicit policy, and logs/errors never expose the value."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "13-3-credential-file-0600-permissions"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 11.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 4
+type = "story"
+title = "Real readiness snapshot source and UI health endpoints"
+description = "Readiness and UI health to reflect real deployed dependencies.\n\nOriginal acceptance criteria\n\n**Given** Stories 12.1–12.2 and 13.2 supply durable state and the fail-safe authorization boundary, and Server, Workers, UI, EventStore, provider, Memories, state-store, and sidecar dependencies have defined readiness semantics\n**When** the production snapshot source and UI health endpoints are queried\n**Then** current dependency state, freshness, safe reason, and degraded/unavailable posture are reported without secrets, and startup/readiness gates do not substitute an in-memory or constant-success source\n**And** healthy, degraded, failed, timeout, stale, restart, wrong-tenant protected detail, and probe-boundary evidence are proven against deployed composition; fake-only or safe-success evidence cannot close the story.\n\n**Audit acceptance (2026-11-20).** Run the standard Server and Workers compositions. Make Tenants unavailable and stall a projection past the configured lag bound. Inspect `/ready` for both conditions and after recovery. A missing or old observation must have an explicit freshness or availability state. Liveness must remain independent of those dependency results."
+verify = "Demonstrate that current dependency state, freshness, safe reason, and degraded/unavailable posture are reported without secrets, and startup/readiness gates do not substitute an in-memory or constant-success source."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = ["12.1", "12.2", 2]
+hitl = false
+risk = "high"
+v6_key = "13-4-real-readiness-snapshot-source-and-ui-health-endpoints"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 30.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 5
+type = "story"
+title = "Wire alert instruments and production Dapr state store and resiliency"
+description = "Declared alerts and production Dapr persistence/resiliency components actually wired.\n\nOriginal acceptance criteria\n\n**Given** Stories 12.1–12.2 supply durable state and `EXT-ES-RECOVERY` publishes PostgreSQL v2 actor-state compatibility and recovery capability, and five alert instruments plus production `statestore`/Resiliency requirements are declared\n**When** the deployed topology starts and representative success/failure conditions execute\n**Then** each instrument emits bounded tenant-safe signals with documented thresholds/routing, authoritative state uses highly available PostgreSQL `state.postgresql` v2, pub/sub uses a separate durable replicated broker, and resiliency policies apply only approved retries, timeouts, and circuit behavior\n**And** Redis is never the authoritative state store\n**And** alert-fire/recovery, store restart, conflict, outage, timeout, retry exhaustion, tenant isolation, configuration-boundary, and sensitive-label evidence are attached without using in-memory or fake components as production proof."
+verify = "Demonstrate that each instrument emits bounded tenant-safe signals with documented thresholds/routing, authoritative state uses highly available PostgreSQL `state.postgresql` v2, pub/sub uses a separate durable replicated broker, and resiliency policies apply only approved retries, timeouts, and circuit behavior."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = ["12.1", "12.2"]
+hitl = false
+risk = "high"
+v6_key = "13-5-wire-alert-instruments-and-production-dapr-state-store-and-r"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 30.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-ES-RECOVERY."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, EXT-ES-RECOVERY."
+
+[[entry]]
+id = 6
+type = "story"
+title = "Rate limiting, timeouts, body caps, and sensitive-value filter convergence"
+description = "One enforced request-resource policy and one sensitive-value detector across hosts.\n\nOriginal acceptance criteria\n\n**Given** REST, worker callbacks, UI backend calls, CLI/MCP transport, logs, audit, diagnostics, and errors process untrusted input or metadata\n**When** production rate limits, operation timeouts, request/body caps, and the converged sensitive-value filter run\n**Then** excess work is rejected with stable safe results before expensive/provider/content effects, cancellation propagates within policy, and all output channels redact the same sentinel corpus\n**And** below/at/above-limit, burst/concurrency, slow-body, cancellation/timeout, wrong-tenant denial, filter false-positive/negative, encoding/normalization, and deployed-host evidence are attached without weakening C4 or canonical error semantics.\n\n**Given** provider calls encounter quota pressure or untrusted repository/workspace content reaches a rendering, path, command, or template boundary\n**When** rate-limit and content-neutralization controls run\n**Then** I-8 tenant and global provider token buckets enforce bounded retry/backoff behavior, a bounded synthetic 429 storm proves bounded queues and timely signaling, and content cannot control commands, escape paths, inject templates, or render active payloads\n**And** provider rate-limit chaos and the named content-neutralization policy become real gates rather than reference-only targets."
+verify = "Demonstrate that excess work is rejected with stable safe results before expensive/provider/content effects, cancellation propagates within policy, and all output channels redact the same sentinel corpus."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = ["1.17"]
+hitl = false
+risk = "high"
+v6_key = "13-6-rate-limiting-timeouts-body-caps-and-sensitive-value-filter"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 11.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 7
+type = "story"
+title = "Deliver the Supported Production Profile and Recovery Drill"
+description = "One supported production profile deployed, restored, and measured under failure.\n\nOriginal acceptance criteria\n\n**Given** Stories 13.1–13.6 and 12.1–12.2 are accepted and `EXT-ES-RECOVERY` publishes versioned, digest-bound PostgreSQL v2 actor-state, physical-backup, recovery-safety-export, and restored-backup-admission capabilities\n**When** production and preproduction profiles are rendered and the preproduction profile is deployed\n**Then** both provide stable app IDs, Dapr mTLS/default-deny policy, per-workload app-token callback-listener isolation, resource envelopes, topology spread, and disruption budgets; the deployed profile has at least two replicas each for EventStore, Server, Workers, and UI, external highly available PostgreSQL v2 transactional actor state, and a separate durable Redis Streams-compatible broker\n**And** fail-start validation rejects missing or unsafe configuration, while Dapr control plane, ingress, database endpoint/pooler, and durable broker have no unsupported singleton dependency.\n\n**Given** the supported profile starts, scales, restarts, and loses individual dependencies\n**When** readiness, convergence, and alert evidence is collected\n**Then** readiness reflects real dependency health, replicas converge on one authoritative state within the approved bound, and every release-significant metric/alert demonstrates emission, ownership, routing, and fault-path recovery\n**And** no positive claim relies on configuration, seed data, in-memory state, NoOp, fake, or safe-success substitutes.\n\n**Given** continuous WAL/PITR and encrypted daily recovery points are copied to the independent recovery region/account\n**When** a total serving-region loss drill executes\n**Then** EventStore authoritative state meets RPO ≤5 minutes and RTO ≤4 hours, including separately controlled key recovery and pre-authorized recovery capacity\n**And** recovery points are retained for 35 days; same-region-only backups or a logical export alone cannot satisfy the drill.\n\n**Given** EventStore publishes the recovery-safety export\n**When** the export is produced, transferred, monitored, or restored\n**Then** it is signed by a separately controlled KMS signer, carries a monotonic watermark, retains active-hold state, and emits an alert when lag exceeds five minutes\n**And** export gap, corruption, loss, incompatible control state, or failed key custody blocks recovery admission.\n\n**Given** committed deletion and legal-hold dispositions exist after the restored backup point\n**When** restored-backup admission evaluates the signed recovery-safety export\n**Then** it verifies the integrity chain and monotonic watermark, reapplies later dispositions idempotently, rebuilds projections, and fails closed before traffic on any gap or corruption\n**And** it restores required control state and reconciles rebuilt projections before traffic; the metadata-only export remains an evidence mechanism rather than a second domain-write API.\n\n**Given** the restored profile is available\n**When** OQ12 and OQ13 verification runs against the same commit and declared environment\n**Then** edge security covers safe denial, endpoint validation, credentials, untrusted content, real readiness, alerts, backup/restore, and regional loss\n**And** the already-approved C1/C4/C5 plus SM4/SM5 performance and capacity envelope passes without redefining it.\n\n**Given** release evidence is assembled\n**When** each artifact is classified\n**Then** every item is marked automated, operational, approval-bound, or reference-pending with a named owner and exact source/digest\n**And** Story 13.7 extends `backup-restore.md`, ADR 0007 I-10/I-11, the required runbook/ADR section inventory, and metadata-only negative controls\n**And** it produces distinct OQ12 and OQ13 evidence packages for their separate approver role sets without claiming that admission or target mechanisms alone are evidence.\n\n**Given** the execution manifest is regenerated\n**When** Story 13.7 is scheduled\n**Then** it follows Stories 13.1–13.6, Stories 12.1–12.2, and `EXT-ES-RECOVERY`\n**And** its execution rank is strictly later than every unresolved prerequisite.\n\n**Audit acceptance (2026-11-20).** Inspect the rendered EventStore, Server and Workers workloads for paired sidecar and application callback-token secret references. Verify authorized actor callbacks on the deployed profile. Use disposable provider operations and the durable services for latency, throughput and projection-lag measurements, then time the regional recovery exercise against the documented RPO and RTO.\n\n**Execution model:** Story 13.7 is a release acceptance aggregate spanning platform implementation, an operational drill, and approval evidence. No agent receives the whole parent as one development session.\n\n**Single-session slices:**\n\n- `13.7-A` — Author and validate supported-profile Kubernetes manifests, replica floors, topology spread, disruption budgets, and startup-override rejection.\n- `13.7-B` — Integrate external PostgreSQL v2 actor state and the separate durable Redis Streams-compatible broker; prove readiness and convergence.\n- `13.7-C` — Wire metric/alert ownership and fault-path emission for the supported profile.\n- `13.7-D` — Configure cross-region WAL/PITR, encrypted recovery points, independent key custody, and recovery-safety export storage.\n- `13.7-E` — Implement restored-backup admission, integrity/watermark verification, disposition replay, and fail-closed corruption behavior.\n- `13.7-F` — Execute and record the total-region-loss drill against the RPO/RTO boundary.\n- `13.7-G` — Run same-commit OQ12/OQ13 security and capacity verification and assemble classified approval evidence."
+verify = "Demonstrate that both provide stable app IDs, Dapr mTLS/default-deny policy, per-workload app-token callback-listener isolation, resource envelopes, topology spread, and disruption budgets; the deployed profile has at least two replicas each for EventStore, Server, Workers, and UI, external highly available PostgreSQL v2 transactional actor state, and a separate durable Redis Streams-compatible broker."
+covers = ["R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26"]
+after = ["12.1", "12.2", 1, 2, 3, 4, 5, 6]
+hitl = false
+risk = "high"
+v6_key = "13-7-deliver-the-supported-production-profile-and-recovery-drill"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 40.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-ES-RECOVERY."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, EXT-ES-RECOVERY."

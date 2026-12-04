@@ -1,6 +1,57 @@
 ---
-baseline_commit: 90717e4
+ticket: 9
+status: "done"
+type: "feature"
+baseline_revision: "90717e44c835ea2912c27c76b2a7574a62e55180"
 ---
+
+# Story 6.9 · Implement incident-mode last-resort read path
+
+## Intent
+
+An ACL-checked incident stream when projections are degraded.
+
+## Canonical acceptance criteria
+
+**Given** projections are degraded and the actor has incident permission
+**When** `/_admin/incident-stream` renders
+**Then** incident-admin permission and fresh tenant/folder authorization are verified before stream lookup, result counting, checkpoint access, filtering, empty-state classification, or response shaping
+**And** denial performs no protected observation, emits exactly one safe metadata-only audit record, and leaks no stream, tenant, folder, count, checkpoint, or event existence
+**And** an authorized view shows a persistent degraded-mode banner, bounded C9-redacted event metadata, disposition labels from Story 6.3, and correlation/time-window copy affordance
+**And** redacted values render through the shared redaction component from Story 6.4 with no relaxed policy or file content.
+
+**Given** a protected request is denied or authoritative tenant/folder evidence is unavailable
+**When** the incident UI renders the result
+**Then** denial is terminal and does not invite retry, while authority unavailability is transient and does invite retry
+**And** neither state reveals protected existence, tenant relationship, authorization reasoning, or anything beyond an operator-safe correlation reference.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-9-implement-incident-mode-last-resort-read-path.md`
+- Historical build record status: `not recorded`
 
 # Story 6.9: Implement incident-mode last-resort read path
 
@@ -167,12 +218,12 @@ Recent epic-6 commits (6.1→6.8) are strictly additive UI work on `src/Hexalith
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 6.9] (L1423–1434) — story statement + AC; Epic 6 context L1305–1311; AR-UI-05 console-requirements summary L320.
-- [Source: _bmad-output/planning-artifacts/architecture.md] — **F-6 incident-mode last-resort read path** (L550, the three guardrails); F-1…F-7 frontend decisions (L543–551); console boundary concern #11 (L110); read-only/projection-only UI (L143–149, F-2 L546); operator-disposition labels F-4 (L548, C6 L184); redaction F-5 (L550, §3.6); perceived-wait F-7 is 6.10 (L551); source-tree intent (L1183–1197); cross-cutting-concern map #11 (L1373).
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 6.9] (L1423–1434) — story statement + AC; Epic 6 context L1305–1311; AR-UI-05 console-requirements summary L320.
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md] — **F-6 incident-mode last-resort read path** (L550, the three guardrails); F-1…F-7 frontend decisions (L543–551); console boundary concern #11 (L110); read-only/projection-only UI (L143–149, F-2 L546); operator-disposition labels F-4 (L548, C6 L184); redaction F-5 (L550, §3.6); perceived-wait F-7 is 6.10 (L551); source-tree intent (L1183–1197); cross-cutting-concern map #11 (L1373).
 - [Source: docs/ux/ops-console-wireflows.md#§3.5 Incident-mode view] (L413–438) — purpose, the three F-6 guardrails, ASCII sketch, components (`DegradedModeBanner`/`IncidentStream`/`CorrelationCopyButton` planned), accessibility; §3.6 redaction-no-relaxation (L440–460); §1.2 route table (L121–131, "routes illustrative; owning story fixes concrete route"); §2 status taxonomy; §3.7 loading is 6.10; §3.8 empty (4 reasons); §3.9 safe error; §7 reference-pending markers (C2/C3/C4/C5).
-- [Source: _bmad-output/planning-artifacts/ux-design-specification.md] — UX-DR8 Diagnostic Timeline anatomy (L558–568); UX-DR14/DR22 distinct status states; UX-DR26 freshness honesty (L698); UX-DR21 safe denial; UX-DR4/DR6 scope-before-evidence; accessibility/keyboard (L702–787).
-- [Source: _bmad-output/implementation-artifacts/6-8-build-audit-and-operation-timeline-diagnostic-pages.md] — **the near-exact template**: `OperationTimeline` page pattern, freshness-honesty discipline, redaction reuse, disposition-pass-through, transport-resilience, NSubstitute null-filter fix, File-List-fidelity lesson, **422/422** baseline. Also 6.6/6.7 placeholder-resolution + connected-evidence pattern.
-- [Source: _bmad-output/implementation-artifacts/6-1-audit-and-operation-timeline-query-endpoints.md] — the implemented server contract for `ListOperationTimelineAsync` (the data source); confirms console rendering is assigned to Epic 6 UI stories.
+- [Source: _bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md] — UX-DR8 Diagnostic Timeline anatomy (L558–568); UX-DR14/DR22 distinct status states; UX-DR26 freshness honesty (L698); UX-DR21 safe denial; UX-DR4/DR6 scope-before-evidence; accessibility/keyboard (L702–787).
+- [Source: _bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-8-build-audit-and-operation-timeline-diagnostic-pages-plan.md] — **the near-exact template**: `OperationTimeline` page pattern, freshness-honesty discipline, redaction reuse, disposition-pass-through, transport-resilience, NSubstitute null-filter fix, File-List-fidelity lesson, **422/422** baseline. Also 6.6/6.7 placeholder-resolution + connected-evidence pattern.
+- [Source: _bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-1-audit-and-operation-timeline-query-endpoints-plan.md] — the implemented server contract for `ListOperationTimelineAsync` (the data source); confirms console rendering is assigned to Epic 6 UI stories.
 - As-built code to mirror / reuse (read before coding):
   - `src/Hexalith.Folders.UI/Components/Pages/OperationTimeline.razor` (+ `.razor.cs`) — copy the read/branch/pagination/freshness/table logic.
   - `src/Hexalith.Folders.UI/Components/Models/OperationTimelineEntryView.cs` — the row assembler to reuse.
@@ -249,5 +300,5 @@ Refuted (not defects): disposition-beside-transition ordering (co-location in on
 | Date       | Version | Description                                                                                          | Author |
 | ---------- | ------- | ---------------------------------------------------------------------------------------------------- | ------ |
 | 2026-05-29 | 1.0     | Implemented the F-6 incident-mode last-resort read path (Story 6.9): `DegradedModeBanner` + `CorrelationCopyButton` components, the `IncidentStream` page over the existing operation-timeline read, connected-evidence cross-links, and the full bUnit + E2E test set. UI lane 422 → 446 green; zero contract/package/generated-client/csproj/slnx changes. | Amelia (dev-story) |
-| 2026-05-29 | 1.1     | QA `bmad-qa-generate-e2e-tests` gap-fill: a review against the 15 ACs + the 6.8 `OperationTimeline` template surfaced 8 coverage gaps, all auto-applied. `IncidentStreamPageTests.cs` +7 (loading/`aria-busy` AC#14, stale-freshness footer & present checkpoint AC#2, multi-row no-hiding AC#10, oldest..newest copy window AC#5, blank-workspace Missing≠Redacted AC#6, swallow-denial permissions path AC#7); `CorrelationCopyButtonTests.cs` +1 (payload copied via JS only, never in DOM — AC#5/#12). UI lane **446 → 454** green; zero source/contract/package/generated-client/csproj/slnx changes. Summary: `_bmad-output/implementation-artifacts/tests/6-9-test-summary.md`. | QA (qa-generate-e2e-tests) |
+| 2026-05-29 | 1.1     | QA `bmad-qa-generate-e2e-tests` gap-fill: a review against the 15 ACs + the 6.8 `OperationTimeline` template surfaced 8 coverage gaps, all auto-applied. `IncidentStreamPageTests.cs` +7 (loading/`aria-busy` AC#14, stale-freshness footer & present checkpoint AC#2, multi-row no-hiding AC#10, oldest..newest copy window AC#5, blank-workspace Missing≠Redacted AC#6, swallow-denial permissions path AC#7); `CorrelationCopyButtonTests.cs` +1 (payload copied via JS only, never in DOM — AC#5/#12). UI lane **446 → 454** green; zero source/contract/package/generated-client/csproj/slnx changes. Summary: `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tests/6-9-test-summary.md`. | QA (qa-generate-e2e-tests) |
 | 2026-05-29 | 1.2     | Senior review (adversarial, auto-fix): 0 CRITICAL/0 HIGH. Fixed 2 MEDIUM + 1 LOW — (1) added an evidence-timestamp assertion to the full-field-set test + a new `DefaultEvidenceTimestamp_RendersUnknown_NotFabricated` test (AC#3 freshness honesty); (2) corrected the stale Dev Agent Record test count to the verified **455/+33** with an accurate per-file breakdown; (3) URL-escaped `FolderId` in the `FolderDetail` incident cross-link to match the page's own `NextPageHref`. UI lane **454 → 455** green; E2E builds clean; forbidden-touch surfaces untouched. Status → done. | Senior Review (AI) |

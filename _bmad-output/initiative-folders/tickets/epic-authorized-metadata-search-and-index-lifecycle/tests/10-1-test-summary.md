@@ -2,7 +2,7 @@
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
 **Date:** 2026-06-23
-**Story:** `_bmad-output/implementation-artifacts/10-1-define-worker-side-semantic-indexing-port-and-memories-dependency.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-1-define-the-worker-side-semantic-indexing-port-and-memories-d-plan.md`
 **Feature under test:** worker-owned semantic-indexing port and Workers-only Memories dependency boundary.
 **Test framework:** xUnit v3 + Shouldly (existing project stack; no new framework introduced).
 **Mode:** Auto-apply all discovered gaps.

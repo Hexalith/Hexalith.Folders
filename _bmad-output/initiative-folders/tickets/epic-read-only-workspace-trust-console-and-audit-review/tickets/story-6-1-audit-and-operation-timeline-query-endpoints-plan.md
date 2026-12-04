@@ -1,6 +1,50 @@
 ---
-baseline_commit: f933b11
+ticket: 1
+status: "done"
+type: "feature"
+baseline_revision: "f933b11b9ab954859558890eb380806e2cfa94bc"
 ---
+
+# Story 6.1 · Audit and operation-timeline query endpoints
+
+## Intent
+
+Query endpoints for metadata-only audit and operation timelines.
+
+## Canonical acceptance criteria
+
+**Given** audit projection data exists
+**When** audit or timeline queries run
+**Then** records are paginated, filtered, tenant-scoped, and metadata-only
+**And** sensitive metadata classification is applied consistently.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-1-audit-and-operation-timeline-query-endpoints.md`
+- Historical build record status: `not recorded`
 
 # Story 6.1: Audit and operation-timeline query endpoints
 
@@ -356,10 +400,10 @@ The WSL-native `.NET` SDK is 10.0.108 (or whatever the running WSL distro has in
 ### References
 
 - [Source: epics.md#Epic-6 / #Story-6.1] — epic objective ("audit reviewer needs metadata-only query endpoints for incident reconstruction") and the verbatim Story 6.1 acceptance criteria; epic-level guardrails ("primary job is inspect, verify, and escalate ... no mutation endpoints, no privileged backdoors, no hidden administrative bypasses, no UI-only lifecycle semantics").
-- [Source: _bmad-output/planning-artifacts/architecture.md#Decision-D-10] — "Dedicated audit projection under `Hexalith.Folders.Server` projection endpoints, derived from event streams; rebuildable from events; retention policy per C3." The endpoint side this story implements; EventStore-backed projection is future-epic.
-- [Source: _bmad-output/planning-artifacts/architecture.md#Decision-S-6] — "Default tier: paths + repo names + branch names + commit messages classified as tenant-sensitive; per-tenant override allows confidential (hashed in audit/projection storage at write time)." This story's `RedactionMetadata.visibility` enforcement.
-- [Source: _bmad-output/planning-artifacts/architecture.md#Decision-A-3] — "REST canonical transport ... ASP.NET Core Minimal APIs in `Hexalith.Folders.Server`." This story's endpoint shape.
-- [Source: _bmad-output/planning-artifacts/architecture.md#Cross-Cutting-Concerns-6-12-17] — metadata-only audit, tenant context provenance, sensitive metadata classification. The three non-negotiables this story enforces.
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision-D-10] — "Dedicated audit projection under `Hexalith.Folders.Server` projection endpoints, derived from event streams; rebuildable from events; retention policy per C3." The endpoint side this story implements; EventStore-backed projection is future-epic.
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision-S-6] — "Default tier: paths + repo names + branch names + commit messages classified as tenant-sensitive; per-tenant override allows confidential (hashed in audit/projection storage at write time)." This story's `RedactionMetadata.visibility` enforcement.
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision-A-3] — "REST canonical transport ... ASP.NET Core Minimal APIs in `Hexalith.Folders.Server`." This story's endpoint shape.
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting-Concerns-6-12-17] — metadata-only audit, tenant context provenance, sensitive metadata classification. The three non-negotiables this story enforces.
 - [Source: src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml:3908-4248] — the four audit-family operations' route shapes, request parameters, response schemas, `x-hexalith-canonical-error-categories` sets, `x-hexalith-read-consistency.class` declarations, `x-hexalith-correlation` headers, `x-hexalith-authorization.requirement`, and `x-hexalith-audit-metadata-keys`.
 - [Source: src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml:9105-9235] — `AuditTrailPage`, `AuditRecord`, `OperationTimelinePage`, `OperationTimelineEntry` schemas + `DiagnosticStateTransition`.
 - [Source: src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml:5032-5108] — `PageCursor`, `PageLimit`, `MetadataFilter`, `FolderId`, `AuditRecordId`, `TimelineEntryId` parameter schemas (with the C4-pending filter vocabulary note).
@@ -370,8 +414,8 @@ The WSL-native `.NET` SDK is 10.0.108 (or whatever the running WSL distro has in
 - [Source: src/Hexalith.Folders.Server/FoldersServerModule.cs:57-106] — `AddFoldersServer` + `MapFoldersServerEndpoints` composition; where to plug in `AddFoldersAuditQueries()` + `MapAuditEndpoints()`.
 - [Source: tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs:59 + 78-108 + 122-149] — `ImplementedRestOperationCount` constant + `KnownRestSurfaceGap` set + the both-direction guard test (this story removes 4 entries and updates the count).
 - [Source: tests/shared/Parity/GoldenLifecycle.cs:36-83] — Story 5.5's `RestInspectionOperationId` substitution slot, ready to be flipped here.
-- [Source: _bmad-output/implementation-artifacts/5-7-validate-mixed-surface-handoff-scenario.md#AC-7] — Story 5.7's audit-surrogate-via-`GetFolderLifecycleStatus` invariant; comment documents the closing substitution.
-- [Source: _bmad-output/implementation-artifacts/epic-5-retro-2026-05-28.md#Next-Epic-Preview] — "Story 6.1 (audit/timeline query endpoints) closes the largest part of the REST surface gap Epic 5 documented." The framing this story executes.
+- [Source: _bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-7-validate-mixed-surface-handoff-scenario-plan.md#AC-7] — Story 5.7's audit-surrogate-via-`GetFolderLifecycleStatus` invariant; comment documents the closing substitution.
+- [Source: _bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/epic-cross-surface-workflow-parity-retrospective.md#Next-Epic-Preview] — "Story 6.1 (audit/timeline query endpoints) closes the largest part of the REST surface gap Epic 5 documented." The framing this story executes.
 - [Source: _bmad-output/project-context.md] — same-key + equivalent payload ⇒ same logical result (mutating ops only; not this story's territory); non-mutating ops must not accept `Idempotency-Key`; metadata-only everywhere; central package management; hermetic-gate rules; submodule policy; sensitive-metadata classification rule.
 - [Source: tests/fixtures/audit-leakage-corpus.json] — the normative cross-project sentinel corpus per concern #6 + A2; iterated by `AuditEndpointsSentinelTests`.
 - [Source: tests/fixtures/safety-channel-inventory.json] — the surface inventory; add 4 entries for the new audit-family channels.
@@ -516,8 +560,8 @@ Post-fix verification: focused Server.Tests audit suite 55/55 green; focused Fol
 
 **Modified (workflow state):**
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (story 6.1 status: ready-for-dev → review)
-- `_bmad-output/implementation-artifacts/6-1-audit-and-operation-timeline-query-endpoints.md` (this file — Status, Tasks/Subtasks checkboxes, Dev Agent Record, File List, Change Log)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (story 6.1 status: ready-for-dev → review)
+- `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-1-audit-and-operation-timeline-query-endpoints-plan.md` (this file — Status, Tasks/Subtasks checkboxes, Dev Agent Record, File List, Change Log)
 
 ### Change Log
 

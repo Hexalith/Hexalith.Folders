@@ -1,0 +1,83 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Implement the 8 missing Bucket-A canonical REST server routes"
+description = "Every canonical operation the SDK/CLI/MCP already wrap to have a working REST server route."
+verify = "Demonstrate that all 8 respond on REST with canonical envelopes, problem categories, and idempotency behavior matching the spine, mutating ops proven by a no-mock `IEventStoreGatewayClient` integration test."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "8-1-implement-the-8-missing-bucket-a-canonical-rest-server-route"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Implement the 7 ops-console diagnostics REST server routes (Bucket B)"
+description = "The ops-console diagnostics operations to have working REST server routes."
+verify = "Demonstrate that all 7 respond read-only, metadata-only, projection-backed, authorization-before-observation."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "8-2-implement-the-7-ops-console-diagnostics-rest-server-routes-b"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Wire-exercise cross-surface parity and gate the four-surface claim"
+description = "Golden-lifecycle and mixed-surface parity exercised over the wire across all four surfaces."
+verify = "Demonstrate that the canonical lifecycle is driven over real REST, SDK, CLI, and MCP transports; safe denial uses the v2 non-enumerating `404`, authority unavailability uses retryable `503`, and `idempotency_conflict` uses the canonical conflict result with matching adapter projections."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "8-3-wire-exercise-cross-surface-parity-and-gate-the-four-surface"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Stand up an automated axe/WCAG 2.2 AA CI gate for the operations console"
+description = "An automated accessibility gate against the read-only console."
+verify = "Demonstrate that it fails CI on AA violations across the three critical console journeys, covering keyboard navigation, visible focus, semantic structure, contrast, non-color indicators, focus management, plus zoom (125/150/200%) and dense-identifier no-clipping (UX-DR31–UX-DR32)."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "8-4-stand-up-an-automated-axe-wcag-2-2-aa-ci-gate-for-the-operat"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Drive the residual test baseline honestly green"
+description = "The residual non-composition reds resolved or explicitly accepted and the obsolete CI masks removed."
+verify = "Demonstrate that the union of CI gate lanes is honestly green (zero unexplained reds AND zero obsolete fail-open masks), the full 63-test UI.E2E lane runs in a Chromium-provisioned CI job, and the result is recorded as release evidence."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "8-5-drive-the-residual-test-baseline-honestly-green"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Record C3 Legal sign-off and apply the in-lockstep C3 retention cascade"
+description = "C3 Legal sign-off recorded and the full in-lockstep C3 retention cascade applied in one commit."
+verify = "Demonstrate that C3 flips to `approved` (`c0-c13-governance-evidence.yaml` + `c3-retention.md`; the `release_blocking_until_legal_approval` posture clears), `run-retention-deletion-gates.ps1` reports non-blocking, and the contract-spine lane stays green."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]

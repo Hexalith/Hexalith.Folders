@@ -1,6 +1,63 @@
 ---
-baseline_commit: 52173f7
+ticket: 3
+status: "done"
+type: "feature"
+baseline_revision: "52173f78f62424dedbe4bcc696fc6876f74a1ac7"
 ---
+
+# Story 4.3 · Acquire task-scoped workspace lock
+
+## Intent
+
+To acquire a task-scoped workspace lock.
+
+## Canonical acceptance criteria
+
+**Given** a workspace is ready and no conflicting lock exists
+**When** `AcquireWorkspaceLock` is accepted
+**Then** folder state transitions `ready` to `locked`
+**And** the durable lock identity is managed tenant plus canonical provider/repository identity plus normalized target ref, so aliases collide while folder/workspace/task IDs remain metadata.
+
+**Given** a competing task targets the same serializing identity
+**When** lock acquisition or mutation is attempted
+**Then** it is deterministically denied before file, provider, repository, or commit effects
+**And** authorized callers receive safe conflict/retry metadata plus one metadata-only audit record.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-3-acquire-task-scoped-workspace-lock.md`
+- Historical build record status: `not recorded`
 
 # Story 4.3: Acquire task-scoped workspace lock
 
@@ -66,11 +123,11 @@ so that concurrent work cannot create mixed writes or lost updates.
 
 ### Source Context
 
-- Epic 4 owns the repository-backed workspace task lifecycle: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit changes, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.3 requires `AcquireWorkspaceLock` to transition folder state from `ready` to `locked` and capture owner, age/expiry basis, and retry-eligibility metadata for later projections. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.3: Acquire task-scoped workspace lock`]
-- PRD FR25 requires authorized actors to acquire a task-scoped workspace lock; FR27 requires competing operations to be denied when lock ownership or workspace state is unsafe; FR28 requires active/expired/stale/abandoned/interrupted/released lock states to become observable. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- NFR17 requires lock acquisition to be deterministic, tenant-scoped, and limited to one active write lock per tenant/repository/workspace scope. NFR18 requires conflict response, lease duration, renewal behavior, expiry behavior, cleanup after failed commit, and commit-release semantics to be defined. For Story 4.3, implement acquisition and metadata basis only; do not implement later renewal/release/cleanup semantics. [Source: `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`]
-- The C6 matrix states `ready -> locked` on `WorkspaceLocked`, and unlisted state/event pairs reject with canonical `state_transition_invalid` while state remains unchanged. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`]
+- Epic 4 owns the repository-backed workspace task lifecycle: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit changes, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.3 requires `AcquireWorkspaceLock` to transition folder state from `ready` to `locked` and capture owner, age/expiry basis, and retry-eligibility metadata for later projections. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.3: Acquire task-scoped workspace lock`]
+- PRD FR25 requires authorized actors to acquire a task-scoped workspace lock; FR27 requires competing operations to be denied when lock ownership or workspace state is unsafe; FR28 requires active/expired/stale/abandoned/interrupted/released lock states to become observable. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- NFR17 requires lock acquisition to be deterministic, tenant-scoped, and limited to one active write lock per tenant/repository/workspace scope. NFR18 requires conflict response, lease duration, renewal behavior, expiry behavior, cleanup after failed commit, and commit-release semantics to be defined. For Story 4.3, implement acquisition and metadata basis only; do not implement later renewal/release/cleanup semantics. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`]
+- The C6 matrix states `ready -> locked` on `WorkspaceLocked`, and unlisted state/event pairs reject with canonical `state_transition_invalid` while state remains unchanged. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`]
 - The Contract Spine already declares `POST /api/v1/folders/{folderId}/workspaces/{workspaceId}/lock` with operation ID `LockWorkspace`, required `Idempotency-Key`, required `X-Correlation-Id`, required `X-Hexalith-Task-Id`, and request body `LockWorkspaceRequest`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/api/v1/folders/{folderId}/workspaces/{workspaceId}/lock`]
 - `LockWorkspaceRequest` currently contains `requestSchemaVersion`, `lockIntent`, and `requestedLeaseSeconds`; the schema allows only `exclusive_write` and lease seconds from `1` to `86400`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#LockWorkspaceRequest`]
 - Contract tests require mutating workspace/lock operations to declare lexicographically ordered idempotency equivalence, include `task_id`, and require `X-Hexalith-Task-Id`. [Source: `tests/Hexalith.Folders.Contracts.Tests/OpenApi/WorkspaceLockContractGroupTests.cs#WorkspaceLockOperations_DeclareRequiredMetadataAndIdempotencyRules`]
@@ -150,18 +207,18 @@ so that concurrent work cannot create mixed writes or lost updates.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 4.3: Acquire task-scoped workspace lock`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Functional Requirements`
-- `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.3: Acquire task-scoped workspace lock`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`
 - `docs/contract/workspace-lock-contract-groups.md#Operation Mapping`
 - `docs/contract/workspace-lock-contract-groups.md#Lock Ownership Proof`
 - `docs/contract/idempotency-and-parity-rules.md#Mutating Command Equivalence`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#LockWorkspace`
 - `src/Hexalith.Folders.Client/Generated/HexalithFoldersIdempotencyHelpers.g.cs#LockWorkspaceRequest`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/WorkspaceLockContractGroupTests.cs`
-- `_bmad-output/implementation-artifacts/4-2-prepare-workspace-from-a-ready-repository-backed-folder.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-2-prepare-workspace-from-a-ready-repository-backed-folder-plan.md`
 
 ## Dev Agent Record
 
@@ -191,8 +248,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-3-acquire-task-scoped-workspace-lock.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-3-acquire-task-scoped-workspace-lock-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderResult.cs`

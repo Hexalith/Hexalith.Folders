@@ -1,6 +1,52 @@
 ---
-baseline_commit: fb3b6cd
+ticket: 11
+status: "done"
+type: "feature"
+baseline_revision: "fb3b6cd5e364b18771a259ef22466713250c324e"
 ---
+
+# Story 6.11 · Verify no-mutation enforcement and accessibility
+
+## Intent
+
+The console verified as read-only and WCAG 2.2 AA conformant.
+
+## Canonical acceptance criteria
+
+**Given** the console is feature complete
+**When** verification runs
+**Then** automated and manual checks confirm no mutation paths, credential reveal, file-content browsing, file editing, raw diff display, hidden repair action, or unrestricted filesystem browsing
+**And** responsive checks cover desktop, tablet, and mobile fallback widths with dense identifiers and long paths in tables, timelines, metadata trees, and trust summaries
+**And** browser zoom checks at 125%, 150%, and 200% confirm text, controls, tables, and key workflows remain readable and usable
+**And** accessibility validation covers automated checks, keyboard-only walkthroughs for the three critical journeys, screen reader review for summary/folder/redaction/audit flows, forced-colors or high-contrast checks where supported, color-blindness review, focus management, semantic headings, readable tables, contrast, and non-color-only indicators against WCAG 2.2 AA expectations.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-11-verify-no-mutation-enforcement-and-accessibility.md`
+- Historical build record status: `not recorded`
 
 # Story 6.11: Verify no-mutation enforcement and accessibility
 
@@ -159,11 +205,11 @@ The AC reads "automated **and** manual checks confirm…". In this repo the veri
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-6.11] (L1449–1462) — story statement + BDD ACs; Epic 6 intro (L1305–1310) — "UX-DR1–UX-DR30 implemented directly; UX-DR31 and UX-DR32 verified through Story 6.11 and release-evidenced through Workstream 7"; FRs/UX coverage (L498–L500).
-- [Source: _bmad-output/planning-artifacts/ux-design-specification.md] — UX-DR table L107–L140; **UX-DR11 L119** (read-only boundary — the seven prohibited paths), **UX-DR23 L131** (no-mutation forms), **UX-DR30 L138** (WCAG 2.2 AA enumerated), **UX-DR31 L139** (widths + 125/150/200% zoom + dense-id/long-path in tables/timelines/metadata-trees/trust-summaries), **UX-DR32 L140** (automated + keyboard journeys + screen-reader + forced-colors + color-blindness + focus); UX-DR10/UX-DR14/UX-DR22 (L118/L122/L130) redaction + non-color-only; three critical journeys L422–L482; Accessibility Strategy L740–L752 (WCAG 2.2 AA list); Testing Strategy L756–L773 (widths L758–764, zoom L763, a11y methods L766–773); breakpoints L714–L723; read-only statements L100/L119/L264/L600/L632/L690/L787; redaction-distinction L754.
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-6.11] (L1449–1462) — story statement + BDD ACs; Epic 6 intro (L1305–1310) — "UX-DR1–UX-DR30 implemented directly; UX-DR31 and UX-DR32 verified through Story 6.11 and release-evidenced through Workstream 7"; FRs/UX coverage (L498–L500).
+- [Source: _bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md] — UX-DR table L107–L140; **UX-DR11 L119** (read-only boundary — the seven prohibited paths), **UX-DR23 L131** (no-mutation forms), **UX-DR30 L138** (WCAG 2.2 AA enumerated), **UX-DR31 L139** (widths + 125/150/200% zoom + dense-id/long-path in tables/timelines/metadata-trees/trust-summaries), **UX-DR32 L140** (automated + keyboard journeys + screen-reader + forced-colors + color-blindness + focus); UX-DR10/UX-DR14/UX-DR22 (L118/L122/L130) redaction + non-color-only; three critical journeys L422–L482; Accessibility Strategy L740–L752 (WCAG 2.2 AA list); Testing Strategy L756–L773 (widths L758–764, zoom L763, a11y methods L766–773); breakpoints L714–L723; read-only statements L100/L119/L264/L600/L632/L690/L787; redaction-distinction L754.
 - [Source: docs/ux/ops-console-wireflows.md] — **§5 UX-DR→story traceability L602–L661** (6.11 verifies UX-DR11 L632 / UX-DR23 L644 / UX-DR30 L651; owns UX-DR31 L652 / UX-DR32 L653; notes L655–661); **§1.6 read-only command suppression L200–L208** (cites `Console_DoesNotRegisterAnyDomainCommandManifest`); **§6 three critical journeys L665–L763**; screen-reader flow sections — summary §3.2 L350–351, folder §3.1 L320–321, redaction §3.6 L457 + tokens L450–455, audit §3.4 L410–411; accessibility cluster §4.1 L578–L598 (keyboard L582–584, focus L585–587, non-color L588–590, zoom L591–593, responsive L594–595, redaction-vs-missing L596–598); shared status taxonomy §2 L212–L280; empty §3.8 / error §3.9 (canonical categories L530–534); French deferred to 6.11 L776; synthetic-data guarantee L36–39; `future_test_use` L18–22.
-- [Source: _bmad-output/planning-artifacts/architecture.md] — **F-1..F-7 L545–L551**; release-validation-evidence path **L55 + L1503**, Console-Accessibility NFR coverage **L1502**; no-mutation hard boundaries **L88–L92** (L91 = the seven prohibited paths superset; L90 metadata-only console responses; L92 no-silent-repair); structural enforcement F-2 L546 + component-boundary L1487; UX-spec a11y constraints L166/L168/L170; UI tree L1173–L1202 + FR52 L1364; C2 L180/L203, C9 L187/L210, exit-criteria gate L216/L1503.
-- [Source: _bmad-output/planning-artifacts/prd.md] — **accessibility NFR "Operations Console Accessibility" L768–L774** (WCAG 2.2 AA L770; keyboard L771; non-color-only L772; focus/headings/table/contrast L773; zoom/responsive L774); **Verification Expectations L776–L780** (L778 automated-or-manual; L779 automated-test set excludes a11y; **L780 accessibility + console-usability = release-validation evidence before MVP acceptance**); no-mutation L330/L260/L199/L753 + Non-Goals L564–L577 (L566 no repair, L573 no file edit/browse, L574 no raw diff, L576 no secret storage); console FRs FR31 L641, FR36 L649, FR45 L664, FR46 L665, FR52–FR57 L677–L682; redaction sentinel test method L488; secret-exclusion L86/L691/L694.
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md] — **F-1..F-7 L545–L551**; release-validation-evidence path **L55 + L1503**, Console-Accessibility NFR coverage **L1502**; no-mutation hard boundaries **L88–L92** (L91 = the seven prohibited paths superset; L90 metadata-only console responses; L92 no-silent-repair); structural enforcement F-2 L546 + component-boundary L1487; UX-spec a11y constraints L166/L168/L170; UI tree L1173–L1202 + FR52 L1364; C2 L180/L203, C9 L187/L210, exit-criteria gate L216/L1503.
+- [Source: _bmad-output/initiative-folders/prd-folders/prd-folders.md] — **accessibility NFR "Operations Console Accessibility" L768–L774** (WCAG 2.2 AA L770; keyboard L771; non-color-only L772; focus/headings/table/contrast L773; zoom/responsive L774); **Verification Expectations L776–L780** (L778 automated-or-manual; L779 automated-test set excludes a11y; **L780 accessibility + console-usability = release-validation evidence before MVP acceptance**); no-mutation L330/L260/L199/L753 + Non-Goals L564–L577 (L566 no repair, L573 no file edit/browse, L574 no raw diff, L576 no secret storage); console FRs FR31 L641, FR36 L649, FR45 L664, FR46 L665, FR52–FR57 L677–L682; redaction sentinel test method L488; secret-exclusion L86/L691/L694.
 - **As-built code to verify against (read-only references):**
   - `src/Hexalith.Folders.UI/Components/Pages/` — the **ten operator pages** (`Home`/`Tenants`/`Folders`/`FolderDetail`/`Workspace`/`AuditTrail`/`OperationTimeline`/`Provider`/`ProviderSupport`/`IncidentStream`) + the **two dev galleries** (`RedactionGallery`, `StateLabelGallery`); each page root `console-page-{name}-root`, single `<h1>`.
   - `src/Hexalith.Folders.UI/Components/` — `OperatorDispositionBadge`, `TechnicalStateMetadata`, `RedactedField` (+ tokens `.razor.cs:82–99`), `DegradedModeBanner`, `ConsoleErrorPanel`, `ConsoleEmptyState`, `SkeletonState`, `StillLoadingCancel`, `SafeCopyId`, `CorrelationCopyButton`, `MetadataOnlyFolderTree`, `TrustMatrix`, `WorkspaceTrustSummary`, `TenantScopeBanner`, `Icons/FoldersConsoleIcons.cs`.
@@ -171,7 +217,7 @@ The AC reads "automated **and** manual checks confirm…". In this repo the veri
   - `tests/Hexalith.Folders.UI.Tests/` — `ConsoleTestAssertions.cs:16–24` (five-selector guard), `NavigationContractTests.cs:32–43` (registry-empty), `DiagnosticTestContext.cs`, `BadgeRenderingFixture.cs`, `CompositionRootFactory.cs`, `RedactedFieldTests.cs`, `TrustMatrixTests.cs`, `OperatorDispositionBadgeTests.cs`, `StillLoadingCancelTests.cs`, `SkeletonStateTests.cs`.
   - `tests/Hexalith.Folders.UI.E2E.Tests/` — `Routes/ConsoleRoutes.cs`, `Fixtures/AspireConsoleHostFixture.cs`/`PlaywrightFixture.cs`/`PlaywrightCollection.cs`, `Smoke/*`, `StateLabels/StateLabelGalleryE2ETests.cs:100–123` (Playwright no-mutation DOM-count), `README.md:50–52` (the anticipated-but-unwired `Deque.AxeCore.Playwright` — **do not add**); `tests/install-playwright.ps1`.
   - `tests/Hexalith.Folders.Contracts.Tests/...OpenApi/SafetyInvariantGateTests.cs` + `tests/fixtures/audit-leakage-corpus.json` + `tests/fixtures/safety-channel-inventory.json` (contract/telemetry metadata-only backstop); `tests/tools/run-safety-invariant-gates.ps1`.
-- [Source: docs/ux/ops-console-performance-budget.md] + [Source: _bmad-output/implementation-artifacts/6-10-enforce-console-performance-and-perceived-wait-ux.md] — the **precedent**: shippable testable half + `reference_pending` documented-evidence half; the **486/486** baseline; the environment + forbidden-touch constants; AC #12/#13 deferring formal WCAG/no-mutation release verification to this story; the two optional 6.11 follow-ups.
+- [Source: docs/ux/ops-console-performance-budget.md] + [Source: _bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-10-enforce-console-performance-and-perceived-wait-ux-plan.md] — the **precedent**: shippable testable half + `reference_pending` documented-evidence half; the **486/486** baseline; the environment + forbidden-touch constants; AC #12/#13 deferring formal WCAG/no-mutation release verification to this story; the two optional 6.11 follow-ups.
 - [Source: _bmad-output/project-context.md] — repo-wide rules: read-only console boundary, metadata-only, redaction-vs-unknown distinction, Windows-SDK build, central package management, no brittle CSS/text/sleep tests, submodule policy, `.ConfigureAwait(false)`. See also [[scaffold-contract-tests-baseline-reds]], [[dotnet-windows-sdk-wsl]].
 
 ## Dev Agent Record
@@ -253,7 +299,7 @@ Claude Opus 4.8 (1M context) — `claude-opus-4-8[1m]`.
 
 **Modified (tracking, outside the story file):**
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — `6-11-…` status `ready-for-dev` → `in-progress`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` — `6-11-…` status `ready-for-dev` → `in-progress`
   → `review`; `last_updated` refreshed.
 
 > **QA automation pass (`qa-generate-e2e-tests`, 2026-05-29 — Task 3 / AC #8 gap fill).** The dev pass left the
@@ -279,7 +325,7 @@ Claude Opus 4.8 (1M context) — `claude-opus-4-8[1m]`.
 >   Both now catch `HttpRequestException`/`TaskCanceledException` → the existing `ReadModelUnavailable` empty
 >   state (was: HTTP 500 on an unreachable read model), mirroring the five sibling diagnostic pages.
 >
-> **Added (docs):** `_bmad-output/implementation-artifacts/tests/6-11-test-summary.md` (+ canonical
+> **Added (docs):** `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tests/6-11-test-summary.md` (+ canonical
 > `tests/test-summary.md`). `docs/ux/ops-console-accessibility-and-no-mutation-verification.md` updated (§7, §12,
 > §13, UX-DR31 row) to reflect the now-automated responsive smoke + the fix.
 >

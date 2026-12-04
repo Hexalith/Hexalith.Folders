@@ -1,12 +1,12 @@
 ---
-project_name: Hexalith.Folders
-user_name: Jerome
-date: 2026-06-27
-workflow: bmad-retrospective
-epic: 8
-status: complete
-mode: artifact-driven
+type: "retrospective"
+epic: "epic-mvp-acceptance-closure"
 ---
+
+# MVP Acceptance Closure retrospective
+
+## Original retrospective from epic-8-retro-2026-06-27
+
 
 # Epic 8 Retrospective: MVP Release Acceptance Closure
 

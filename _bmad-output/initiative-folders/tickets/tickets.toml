@@ -1,0 +1,90 @@
+[[epic]]
+id = 1
+slug = "epic-canonical-contract-and-adapter-foundation"
+title = "Canonical Contract and Adapter Foundation"
+covers = ["R1", "R2", "R3", "R8", "R9", "R10", "R43", "R44", "R45", "R46", "R47", "R48", "R49", "R50", "R51", "R183", "R184", "R185", "R186", "R193"]
+after = []
+
+[[epic]]
+id = 2
+slug = "epic-tenant-scoped-folder-access-and-lifecycle"
+title = "Tenant-Scoped Folder Access and Lifecycle"
+covers = ["R4", "R5", "R6", "R8", "R9", "R10", "R11", "R12", "R13", "R14"]
+after = []
+
+[[epic]]
+id = 3
+slug = "epic-provider-readiness-and-repository-binding"
+title = "Provider Readiness and Repository Binding"
+covers = ["R4", "R7", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R57"]
+after = [{ epic = 12, needs = "Story-level prerequisite edges only: 3.14 <- 12.1, 3.14 <- 12.2, 3.14 <- 12.4" }]
+
+[[epic]]
+id = 4
+slug = "epic-repository-backed-workspace-task-lifecycle"
+title = "Repository-Backed Workspace Task Lifecycle"
+covers = ["R13", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35", "R37", "R38", "R39", "R40", "R43", "R44", "R45", "R46", "R55", "R65", "R79", "R182", "R188", "R189", "R190"]
+after = [{ epic = 1, needs = "Story-level prerequisite edges only: 4.20 <- 1.17, 4.22 <- 1.17, 4.23 <- 1.17" }, { epic = 11, needs = "Story-level prerequisite edges only: 4.18 <- 11.15, 4.19 <- 11.15, 4.20 <- 11.15, 4.21 <- 11.15, 4.23 <- 11.15" }, { epic = 12, needs = "Story-level prerequisite edges only: 4.18 <- 12.1, 4.18 <- 12.2, 4.19 <- 12.1, 4.19 <- 12.2, 4.19 <- 12.3, 4.19 <- 12.6, 4.20 <- 12.1, 4.20 <- 12.2, 4.20 <- 12.3, 4.20 <- 12.6, 4.20 <- 12.7, 4.21 <- 12.4, 4.23 <- 12.1, 4.23 <- 12.2, 4.23 <- 12.6, 4.23 <- 12.7" }]
+
+[[epic]]
+id = 5
+slug = "epic-cross-surface-workflow-parity"
+title = "Cross-Surface Workflow Parity"
+covers = ["R41", "R42", "R43", "R44", "R47", "R48", "R49", "R50", "R51"]
+after = [{ epic = 1, needs = "Story-level prerequisite edges only: 5.12 <- 1.17" }, { epic = 4, needs = "Story-level prerequisite edges only: 5.8 <- 4.19, 5.9 <- 4.20, 5.9 <- 4.21" }, { epic = 11, needs = "Story-level prerequisite edges only: 5.13 <- 11.10" }, { epic = 12, needs = "Story-level prerequisite edges only: 5.9 <- 12.6, 5.10 <- 12.1, 5.13 <- 12.1, 5.13 <- 12.6, 5.14 <- 12.2, 5.14 <- 12.3" }]
+
+[[epic]]
+id = 6
+slug = "epic-read-only-workspace-trust-console-and-audit-review"
+title = "Read-Only Workspace Trust Console and Audit Review"
+covers = ["R12", "R28", "R31", "R36", "R39", "R45", "R46", "R52", "R53", "R54", "R55", "R56", "R57"]
+after = [{ epic = 3, needs = "Story-level prerequisite edges only: 6.13 <- 3.14" }, { epic = 4, needs = "Story-level prerequisite edges only: 6.12 <- 4.22, 6.14 <- 4.18, 6.14 <- 4.21" }, { epic = 12, needs = "Story-level prerequisite edges only: 6.12 <- 12.1, 6.12 <- 12.2, 6.13 <- 12.4, 6.13 <- 12.5" }]
+
+[[epic]]
+id = 7
+slug = "epic-mvp-operational-and-quality-evidence"
+title = "MVP Operational and Quality Evidence"
+covers = ["R14", "R30", "R59", "R60", "R61", "R62", "R63", "R64", "R65", "R66", "R67", "R68", "R69", "R70", "R71", "R72", "R73", "R74", "R75", "R76", "R77", "R78", "R79", "R80", "R81", "R82", "R83", "R84", "R85", "R86", "R87", "R88", "R89", "R90", "R91", "R92", "R93", "R94", "R95", "R96", "R97", "R98", "R99", "R100", "R101", "R102", "R103", "R104", "R105", "R106", "R107", "R108", "R109", "R110", "R111", "R112", "R113", "R114", "R115", "R116", "R117", "R118", "R119", "R120", "R121", "R122", "R123", "R124", "R125", "R126", "R127", "R128", "R129", "R130", "R131", "R132", "R133", "R134", "R135", "R136", "R137", "R138", "R139", "R140", "R141", "R142"]
+after = []
+
+[[epic]]
+id = 8
+slug = "epic-mvp-acceptance-closure"
+title = "MVP Acceptance Closure"
+covers = ["R43", "R44", "R47", "R48", "R49", "R50", "R51", "R52", "R53", "R54", "R55", "R56"]
+after = []
+
+[[epic]]
+id = 9
+slug = "epic-apphost-and-search-index-topology"
+title = "AppHost and Search-Index Topology"
+covers = ["R58"]
+after = []
+
+[[epic]]
+id = 10
+slug = "epic-authorized-metadata-search-and-index-lifecycle"
+title = "Authorized Metadata Search and Index Lifecycle"
+covers = ["R31", "R46", "R58"]
+after = [{ epic = 4, needs = "Story-level prerequisite edges only: 10.8 <- 4.20" }, { epic = 11, needs = "Story-level prerequisite edges only: 10.8 <- 11.15" }, { epic = 12, needs = "Story-level prerequisite edges only: 10.8 <- 12.1, 10.8 <- 12.2, 10.8 <- 12.3, 10.8 <- 12.5" }]
+
+[[epic]]
+id = 11
+slug = "epic-domain-focus-platform-alignment"
+title = "Domain-Focus Platform Alignment"
+covers = ["R70", "R100", "R101", "R103", "R104", "R128", "R129", "R131", "R143", "R144", "R145", "R146", "R147", "R148", "R149", "R150", "R151", "R152", "R153", "R154", "R155", "R156", "R157", "R158", "R159", "R160", "R161", "R162", "R163", "R164", "R165", "R166", "R167", "R168", "R169", "R170", "R171", "R172", "R173", "R174", "R175", "R176", "R177", "R178", "R179", "R180", "R181"]
+after = [{ epic = 1, needs = "Story-level prerequisite edges only: 11.4 <- 1.17, 11.6 <- 1.17, 11.12 <- 1.17" }]
+
+[[epic]]
+id = 12
+slug = "epic-durable-repository-backed-round-trip"
+title = "Durable Repository-Backed Round Trip"
+covers = ["R11", "R18", "R24", "R29", "R32", "R37", "R38", "R41", "R42", "R44", "R55", "R58", "R66", "R112", "R135", "R187"]
+after = []
+
+[[epic]]
+id = 13
+slug = "epic-security-and-operational-hardening"
+title = "Security and Operational Hardening"
+covers = ["R59", "R60", "R62", "R63", "R83", "R86", "R92", "R93", "R110", "R116", "R128", "R129", "R131", "R132", "R133", "R134", "R135", "R136", "R137", "R138", "R139", "R140", "R141", "R142", "R191", "R192"]
+after = [{ epic = 1, needs = "Story-level prerequisite edges only: 13.1 <- 1.17, 13.2 <- 1.17, 13.6 <- 1.17" }, { epic = 12, needs = "Story-level prerequisite edges only: 13.4 <- 12.1, 13.4 <- 12.2, 13.5 <- 12.1, 13.5 <- 12.2, 13.7 <- 12.1, 13.7 <- 12.2" }]

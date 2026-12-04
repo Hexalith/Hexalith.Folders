@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 7.11. Durable per-story copy: [`7-11-test-summary.md`](./7-11-test-summary.md).
+> Canonical latest-run summary for Story 7.11. Durable per-story copy: [`7-11-test-summary.md`](7-11-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-11-enforce-c3-retention-and-tenant-deletion-behavior.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-11-enforce-c3-retention-and-tenant-deletion-behavior-plan.md`
 **Feature under test:** C3 retention policy evidence, tenant-deletion disposition matrix, retention/deletion gate evidence, release-package prerequisite wiring, metadata-only diagnostics, and root-level submodule policy.
 
 ## Generated Tests

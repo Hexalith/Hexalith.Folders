@@ -1,15 +1,63 @@
 ---
-title: '5.13 Admit and authorize Gateway-dispatched Folders commands'
-type: 'feature'
-created: '2026-11-27'
-status: 'in-progress'
-route: 'dispatch'
-review_loop_iteration: 0
-baseline_commit: '4c7a1b3f70a8676b54df595e5c33edafbfb27d67'
-context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
-  - '{project-root}/docs/contract/mcpcli-folders-operation-declarations.md'
+ticket: 13
+status: "in-progress"
+type: "feature"
+baseline_revision: "4c7a1b3f70a8676b54df595e5c33edafbfb27d67"
 ---
+
+# Story 5.13 · Admit and authorize Gateway-dispatched Folders commands
+
+## Intent
+
+Commands that reach the domain service through the EventStore Gateway from McpCli to pass the same admission and authorization as REST.
+
+## Canonical acceptance criteria
+
+**Given** McpCli envelopes carrying canonical uppercase ULID message and correlation IDs
+**When** `/process` admits a decorated Folders command
+**Then** admission accepts them without lowercasing aggregate IDs or weakening McpCli rules, and keeps the caller idempotency key independent of the generated message ID
+**And** replay, changed-input conflict, expiry, and task association behave exactly as A-9 specifies, through admission and persisted effects.
+
+**Given** any of the 13 decorated Folders Commands (`C01` `ArchiveFolder` through `C13` `RevokeFolderAccess`) declared in `docs/contract/mcpcli-folders-operation-declarations.md`
+**When** admission prepares the command for `/process`
+**Then** every Command payload is translated to its target existing domain payload per the `command-payload-translation` table in `docs/contract/mcpcli-folders-operation-declarations.md` rather than forwarded unchanged under the decorated v2 shape, keeping caller idempotency and task context distinct from generated message identity and separating routing/key members
+**And** admission supplies each domain payload's required `requestSchemaVersion` schema discriminator at the domain-accepted value, including root and nested `BranchRefPolicyPayload` discriminators on `C02` and `C07` (E1), derives the reserved `ProviderBindingActorId` on `C05` while rejecting an actor equal to the tenant or any tenant/namespace alias before state access (E5), preserves `payload.FolderId == envelope.AggregateId` on `C06` (E4), resolves required root `RepositoryBindingId` and `CredentialScopeClass` on `C07`, and translates `C10` batch file mutations into `FileMutationPayload` evidence without forwarding the batch unchanged
+**And** on `C10` `MutateFiles`, admission enforces conditional inline file transport and add/change/remove combinations, duplicate path/operation detection, and the cross-field decoded byte limit (`<= 262144` bytes inline inclusive; `262145..1048576` deferred pending McpCli 5.2 staging; `> 1048576` rejected as invalid) per `docs/contract/mcpcli-folders-operation-declarations.md`
+**And** admission rejects explicit JSON `null` on optional nullable CLR properties other than `FileMutationRequest.byteLength`, while preserving omission semantics when optional properties are absent, per `docs/contract/mcpcli-folders-operation-declarations.md`
+**And** on `C03` `CommitWorkspace`, admission enforces `CommitWorkspaceRequest.auditMetadataKeys` uniqueness (`uniqueItems: true`) and rejects duplicate audit metadata keys before execution.
+
+**Given** `C08` `GrantFolderAccess` or `C13` `RevokeFolderAccess` reaching the Gateway, including direct Gateway callers
+**When** admission validates and translates the command per `docs/contract/mcpcli-folders-operation-declarations.md` (E2, V08)
+**Then** `effect` (`grant` or `revoke`) is derived solely from the wire type / operation identity rather than a payload member, any caller-supplied `effect` member is rejected, and ACL entry/subject/permission inputs are translated to authorized `FolderAccessMutationPayload` `operations[{principalKind,principalId,action}]`.
+
+**Given** task and workspace context carried as Payload properties or allowed Envelope extensions
+**When** a mutation or task-required read runs
+**Then** the context is enforced as REST enforces it, and a missing or mismatched task fails closed.
+
+**Given** envelope tenant and actor values
+**When** a command is authorized
+**Then** they serve only as comparison inputs against verified authority. Layered folder/action ACL, revocation, task/workspace/lease ownership, and deny-before-access give the same PD10 v2 safe-denial outcomes as REST.
+
+**Given** cross-tenant, unauthorized, revoked, or forged-tenant commands dispatched through the Gateway
+**When** they are processed
+**Then** they disclose no protected data and cause no mutation, proven by state-store end-state assertions.
+
+## Lifecycle provenance
+
+- Tracker status: `in-progress`
+- Manifest lifecycle snapshot: `backlog`
+- Manifest execution authorization: `held`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `spec-5-13-admit-and-authorize-gateway-dispatched-folders-commands.md`
+- Historical build record status: `in-progress`
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -89,7 +137,7 @@ Full review of `fc6613b9` on 2026-11-28, using its parent `5ca90e96` as the base
 
 The exact story revision built in Release package mode with zero warnings and errors for the three test projects. The direct runners passed 149 EventStore tests, 106 focused Server tests, 51 McpCli Contracts tests, and 21 PD10 conformance tests.
 
-On 2026-11-28 Jerome approved the recommended compatibility, authorization, and receipt handling directions. The [Gateway enrollment handoff](../../docs/contract/mcpcli-folders-operation-declarations.md#story-513-gateway-command-enrollment-handoff) records the verification required before rollout. The unchecked items below track implementation or operational evidence.
+On 2026-11-28 Jerome approved the recommended compatibility, authorization, and receipt handling directions. The [Gateway enrollment handoff](../../../../../docs/contract/mcpcli-folders-operation-declarations.md#story-513-gateway-command-enrollment-handoff) records the verification required before rollout. The unchecked items below track implementation or operational evidence.
 
 - [ ] [Review][Patch] **High — Preserve retained C04 idempotency records across the upgrade.** REST already submits flat branch-policy fields that the old digest omitted. An equivalent retry can conflict under the corrected digest. EventStore and the deployment owner must inventory live C04 claims. If the owner approves a C04 admission pause, drain the old replay window and reconcile in-flight work with consumed-key records intact. Otherwise compare each live legacy retry with the trusted original request and preserve its outcome and expiry. [`src/Hexalith.Folders.EventStoreExtensions/ConfigureBranchRefPolicyIdempotencyIntentAdapter.cs:44`, `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:2482`]
 - [ ] [Review][Patch] **High — Enforce current Folders authorization before Gateway admission.** The Gateway currently returns retained results before Folders checks the ACL. EventStore owns the pre-admission integration and Folders owns the policy. Command enrollment depends on proof that the check gates replay, conflict, expiry, and access to protected state. [`references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Pipeline/SubmitCommandHandler.cs:149`, `src/Hexalith.Folders.Server/FoldersDomainServiceRequestHandler.cs:179`]

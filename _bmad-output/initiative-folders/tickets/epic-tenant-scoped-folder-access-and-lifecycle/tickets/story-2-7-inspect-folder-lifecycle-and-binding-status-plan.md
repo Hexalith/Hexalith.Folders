@@ -1,3 +1,52 @@
+---
+ticket: 7
+status: "done"
+type: "feature"
+---
+
+# Story 2.7 · Inspect folder lifecycle and binding status
+
+## Intent
+
+To inspect folder lifecycle and binding status.
+
+## Canonical acceptance criteria
+
+**Given** the actor has folder read permission
+**When** folder status is requested
+**Then** lifecycle, binding state, projection freshness/checkpoint, and availability metadata are returned
+**And** provider credentials, tokens, confidential cleartext, and embedded-credential URLs are never returned.
+
+**Given** the folder is hidden, authority is stale/unavailable, or the read model is unavailable
+**When** status is requested
+**Then** the response uses the applicable non-enumerating denial, authority-unavailable, or read-model-unavailable envelope
+**And** it never returns partial binding details or implies that unavailable data is empty.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR5) — see the canonical criteria and original evidence below.
+- R3 (FR6) — see the canonical criteria and original evidence below.
+- R4 (FR8) — see the canonical criteria and original evidence below.
+- R5 (FR9) — see the canonical criteria and original evidence below.
+- R6 (FR10) — see the canonical criteria and original evidence below.
+- R7 (FR11) — see the canonical criteria and original evidence below.
+- R8 (FR12) — see the canonical criteria and original evidence below.
+- R9 (FR13) — see the canonical criteria and original evidence below.
+- R10 (FR14) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `2-7-inspect-folder-lifecycle-and-binding-status.md`
+- Historical build record status: `not recorded`
+
 # Story 2.7: Inspect folder lifecycle and binding status
 
 Status: done
@@ -96,11 +145,11 @@ so that I can tell whether a folder is active, archived, unbound, or repository-
 
 ### Source Context
 
-- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
-- Story 2.7 foundation: an authorized actor inspects folder lifecycle and binding status so they can tell whether a folder is active, archived, unbound, or repository-backed; provider credentials, tokens, and embedded credential URLs must never be returned. [Source: `_bmad-output/planning-artifacts/epics.md#Story 2.7`]
-- PRD FR12 requires authorized folder lifecycle and binding inspection; FR9 and FR10 require safe denial and authorization evidence without exposing protected resources. [Source: `_bmad-output/planning-artifacts/prd.md#Folder Lifecycle`; `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`]
+- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
+- Story 2.7 foundation: an authorized actor inspects folder lifecycle and binding status so they can tell whether a folder is active, archived, unbound, or repository-backed; provider credentials, tokens, and embedded credential URLs must never be returned. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.7`]
+- PRD FR12 requires authorized folder lifecycle and binding inspection; FR9 and FR10 require safe denial and authorization evidence without exposing protected resources. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Folder Lifecycle`; `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`]
 - The Contract Spine already defines `GET /api/v1/folders/{folderId}/lifecycle-status`, `operationId: GetFolderLifecycleStatus`, `FolderLifecycleStatus`, optional binding fields, safe denial responses, `ReadModelUnavailable`, and `eventually_consistent` freshness behavior. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/paths/~1api~1v1~1folders~1{folderId}~1lifecycle-status`]
-- Architecture maps FR11-FR14 folder lifecycle work to `src/Hexalith.Folders/Aggregates/Folder/` and folder contracts, and maps FR12 read visibility to `src/Hexalith.Folders/Projections/FolderList/`. [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`; `_bmad-output/planning-artifacts/architecture.md#Source Tree`]
+- Architecture maps FR11-FR14 folder lifecycle work to `src/Hexalith.Folders/Aggregates/Folder/` and folder contracts, and maps FR12 read visibility to `src/Hexalith.Folders/Projections/FolderList/`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`; `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Source Tree`]
 - Project context requires zero cross-tenant leakage, metadata-only status evidence, tenant-prefixed keys, and authorization before file/workspace/credential/repository/lock/commit/provider/audit access. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 
 ### Previous Story Intelligence
@@ -178,21 +227,21 @@ so that I can tell whether a folder is active, archived, unbound, or repository-
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 2.7`
-- `_bmad-output/planning-artifacts/prd.md#Folder Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`
-- `_bmad-output/planning-artifacts/prd.md#Security and Tenant Isolation`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`
-- `_bmad-output/planning-artifacts/architecture.md#Source Tree`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.7`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Folder Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security and Tenant Isolation`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Source Tree`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
 - `tests/fixtures/parity-contract.yaml`
-- `_bmad-output/implementation-artifacts/2-1-stand-up-domain-service-host-with-tenants-integration.md`
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
-- `_bmad-output/implementation-artifacts/2-3-create-folders-within-a-tenant.md`
-- `_bmad-output/implementation-artifacts/2-4-grant-and-revoke-folder-access.md`
-- `_bmad-output/implementation-artifacts/2-5-inspect-effective-permissions.md`
-- `_bmad-output/implementation-artifacts/2-6-enforce-layered-authorization-with-safe-denials.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-1-stand-up-domain-service-host-with-tenants-integration-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-3-create-folders-within-a-tenant-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-4-grant-and-revoke-folder-access-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-5-inspect-effective-permissions-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-6-enforce-layered-authorization-with-safe-denials-plan.md`
 - `src/Hexalith.Folders/Authorization/TenantAccessAuthorizer.cs`
 - `src/Hexalith.Folders.Testing/Factories/TestFolderContext.cs`
 - `src/Hexalith.Folders.Testing/Factories/TestAuthorizationContext.cs`
@@ -275,8 +324,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-7-inspect-folder-lifecycle-and-binding-status.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-7-inspect-folder-lifecycle-and-binding-status-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs`
 - `src/Hexalith.Folders/Queries/Folders/FolderLifecycleEvidenceScope.cs`
 - `src/Hexalith.Folders/Queries/Folders/FolderLifecycleFreshness.cs`
@@ -350,5 +399,3 @@ _All decision-needed findings resolved to PATCH per `follow best practices` dire
 - [x] [Review][Defer] `FolderLifecycleStatusEndpointTests.MapFoldersServerEndpointsShouldRegisterLifecycleStatusRoute` builds an app without `await using` disposal [`tests/Hexalith.Folders.Server.Tests/FolderLifecycleStatusEndpointTests.cs`] — deferred, resource leak in test process.
 - [x] [Review][Defer] `FolderLifecycleStatusTestSupport` builds `EventStoreClaimTransformEvidence.Allowed(...)` with nullable tenant/principal parameters [`tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusTestSupport.cs`] — deferred, opaque test scaffolding; add `ArgumentException.ThrowIfNullOrWhiteSpace` or accept that the factory handles nulls.
 - [x] [Review][Defer] Lifecycle endpoint response does not carry `taskId` even when `X-Hexalith-Task-Id` is read on the request — already listed as a patch for Problem Details echo; defer task-id echo on the 200 body until a contract update declares it. [`src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs:107-119`]
-
-

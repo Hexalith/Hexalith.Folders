@@ -1,6 +1,39 @@
 ---
-baseline_commit: 0355fd1b121ae159c5e002ad1c6b0fed3af02af2
+ticket: 2
+status: "done"
+type: "feature"
+baseline_revision: "0355fd1b121ae159c5e002ad1c6b0fed3af02af2"
 ---
+
+# Story 7.2 · Configure production OIDC and secret store integration
+
+## Intent
+
+Pluggable production OIDC and Dapr secret-store integration configured.
+
+## Canonical acceptance criteria
+
+**Given** production identity and secret-store settings exist
+**When** services start
+**Then** JWT validation uses frozen S-2 parameters and secret access uses references only
+**And** no provider token, credential value, or reversible confidential value is stored in Folders state.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-2-configure-production-oidc-and-secret-store-integration.md`
+- Historical build record status: `not recorded`
 
 # Story 7.2: Configure production OIDC and secret store integration
 
@@ -16,7 +49,7 @@ so that authentication and credential references work without storing secret mat
 
 ## Acceptance Criteria
 
-> Epic 7.2 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.2 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given production identity and secret-store settings exist
 > When services start
 > Then JWT validation uses frozen S-2 parameters and secret access uses references only
@@ -199,8 +232,8 @@ The real implementation should validate required options at startup, use central
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.2`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication-&-Security`] - S-2 production OIDC, S-3 claim mapping, S-4 authorization layering, S-5 credential references only.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.2`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authentication-&-Security`] - S-2 production OIDC, S-3 claim mapping, S-4 authorization layering, S-5 credential references only.
 - [Source: `docs/exit-criteria/s2-oidc-validation.md`] - Approved frozen OIDC parameter set and placeholder issuer/audience values.
 - [Source: `_bmad-output/project-context.md#Framework-Specific-Rules`] - Stable Dapr app IDs, production authorization order, Contract Spine, metadata-only rules.
 - [Source: `src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs`] - Current auth placeholder and domain-service registration.
@@ -209,7 +242,7 @@ The real implementation should validate required options at startup, use central
 - [Source: `src/Hexalith.Folders.UI/CompositionRoot.cs`] - Existing UI OIDC and Development/Test-only hermetic auth branch.
 - [Source: `src/Hexalith.Folders/Aggregates/Organization/ConfigureProviderBinding.cs`] and [Source: `src/Hexalith.Folders/Aggregates/Organization/ProviderBindingConfigured.cs`] - Existing metadata-only credential reference capture.
 - [Source: `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs`] and [Source: `src/Hexalith.Folders/Providers/Forgejo/ForgejoProvider.cs`] - Existing provider credential resolver seam and lease disposal pattern.
-- [Source: `_bmad-output/implementation-artifacts/7-1-deploy-production-dapr-deny-by-default-access-control.md#Previous-Story-Intelligence`] - Story 7.1 Dapr production artifact and verification lessons.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-1-deploy-production-dapr-deny-by-default-access-control-plan.md#Previous-Story-Intelligence`] - Story 7.1 Dapr production artifact and verification lessons.
 - [Source: Microsoft Learn, `JwtBearerOptions.TokenValidationParameters`, checked 2026-05-30] - `JwtBearerOptions` exposes token validation parameters for identity-token validation. https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.authentication.jwtbearer.jwtbeareroptions.tokenvalidationparameters?view=aspnetcore-10.0
 - [Source: Microsoft Learn, `JwtBearerOptions.AutomaticRefreshInterval` and `RefreshInterval`, checked 2026-05-30] - .NET 10 JWT bearer options expose automatic metadata refresh and forced-refresh minimum intervals. https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.authentication.jwtbearer.jwtbeareroptions.automaticrefreshinterval?view=aspnetcore-10.0 and https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.authentication.jwtbearer.jwtbeareroptions.refreshinterval?view=aspnetcore-10.0
 - [Source: Microsoft Learn, "Configure JWT bearer authentication in ASP.NET Core", checked 2026-05-30] - APIs should validate signature, issuer, audience, and expiration for JWT bearer tokens. https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0
@@ -264,8 +297,8 @@ Codex GPT-5
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/7-2-configure-production-oidc-and-secret-store-integration.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-2-configure-production-oidc-and-secret-store-integration-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `deploy/dapr/production/accesscontrol.yaml`
 - `deploy/dapr/production/secretstore.yaml`
 - `docs/exit-criteria/s2-oidc-validation.md`

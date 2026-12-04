@@ -2,7 +2,7 @@
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
 **Date:** 2026-05-28
-**Story:** `_bmad-output/implementation-artifacts/6-5-author-console-diagnostic-wireflow-notes.md` (Status: review)
+**Story:** `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-5-author-console-diagnostic-wireflow-notes-plan.md` (Status: review)
 **Feature under test:** `docs/ux/ops-console-wireflows.md` (the single Story 6.5 deliverable)
 **Framework:** xUnit v3 + Shouldly (the project's .NET-first test stack)
 

@@ -1,6 +1,39 @@
 ---
-baseline_commit: 39aa1b4
+ticket: 2
+status: "done"
+type: "feature"
+baseline_revision: "39aa1b4f868a47d092d83b818288332bd0beb847"
 ---
+
+# Story 10.2 · Build the Folders-owned indexing bridge projection
+
+## Intent
+
+Folders to own the bridge projection between file versions and Memories search-index state.
+
+## Canonical acceptance criteria
+
+**Given** durable Folders events as indexing triggers
+**When** a bridge projection tracks `file version → Memories search-index entry/status`
+**Then** it answers indexed / stale / skipped / failed / tombstoned / reconciliation-required per file version.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR31) — see the canonical criteria and original evidence below.
+- R2 (FR46) — see the canonical criteria and original evidence below.
+- R3 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `10-2-build-folders-owned-indexing-bridge-projection.md`
+- Historical build record status: `not recorded`
 
 # Story 10.2: Build the Folders-owned indexing bridge projection
 
@@ -111,12 +144,12 @@ Out of scope:
 
 ### Source facts
 
-- Epic 10 goal: authorized file changes are asynchronously indexed into Memories through a worker-side producer and a Folders-owned bridge projection, activating Epic 9 routing and later exposing an authorized, security-trimmed query facade. [Source: `_bmad-output/planning-artifacts/epics.md` "Epic 10: Folders Worker-Side Semantic-Indexing Producer And Bridge Projection"]
-- Story 10.2 seed AC: durable Folders events trigger a bridge projection that tracks `file version -> Memories workflow/memory unit/status` and answers indexed / stale / skipped / failed / tombstoned / reconciliation-required per file version. [Source: `_bmad-output/planning-artifacts/epics.md` "Story 10.2"]
-- Architecture treats `Hexalith.Memories` as a separate Dapr-enabled derived semantic index, not an authoritative Folders datastore. File content may be read by workers after authorization and sent to Memories, but file content must not be embedded in Folders events, projections, logs, traces, metrics, audit records, or error responses. [Source: `_bmad-output/planning-artifacts/architecture.md` "Hexalith.Memories integration implications"]
-- Architecture requires stable source URIs and idempotency keys based on tenant/folder/file-version/content-hash metadata; raw path metadata is forbidden unless C9 explicitly allows exposure. [Source: `_bmad-output/planning-artifacts/architecture.md` "Hexalith.Memories integration implications"]
+- Epic 10 goal: authorized file changes are asynchronously indexed into Memories through a worker-side producer and a Folders-owned bridge projection, activating Epic 9 routing and later exposing an authorized, security-trimmed query facade. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` "Epic 10: Folders Worker-Side Semantic-Indexing Producer And Bridge Projection"]
+- Story 10.2 seed AC: durable Folders events trigger a bridge projection that tracks `file version -> Memories workflow/memory unit/status` and answers indexed / stale / skipped / failed / tombstoned / reconciliation-required per file version. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` "Story 10.2"]
+- Architecture treats `Hexalith.Memories` as a separate Dapr-enabled derived semantic index, not an authoritative Folders datastore. File content may be read by workers after authorization and sent to Memories, but file content must not be embedded in Folders events, projections, logs, traces, metrics, audit records, or error responses. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` "Hexalith.Memories integration implications"]
+- Architecture requires stable source URIs and idempotency keys based on tenant/folder/file-version/content-hash metadata; raw path metadata is forbidden unless C9 explicitly allows exposure. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` "Hexalith.Memories integration implications"]
 - C4 input limits are PM-approved and binding. The bridge should preserve explicit skipped/too-large status rather than trying to index oversized content silently. [Source: `docs/exit-criteria/c4-input-limits.md`]
-- C9 sensitive metadata policy classifies paths, repository names, branch names, and commit messages as tenant-sensitive by default. The bridge projection must store digests/classifications/evidence, not raw sensitive metadata. [Source: `_bmad-output/planning-artifacts/epics.md` AR-AUDIT-03; `_bmad-output/planning-artifacts/prd.md` "Observability, Auditability, and Replay"]
+- C9 sensitive metadata policy classifies paths, repository names, branch names, and commit messages as tenant-sensitive by default. The bridge projection must store digests/classifications/evidence, not raw sensitive metadata. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` AR-AUDIT-03; `_bmad-output/initiative-folders/prd-folders/prd-folders.md` "Observability, Auditability, and Replay"]
 - Dapr pub/sub current docs identify v1.18 as latest and keep CloudEvents wrapping, at-least-once delivery, and topic scoping as core pub/sub behavior. That means future producer/result handling must be idempotent and duplicate-safe. [Source: `https://docs.dapr.io/developing-applications/building-blocks/pubsub/pubsub-overview/`]
 
 ### Current code state to preserve
@@ -168,12 +201,12 @@ Out of scope:
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md` - Epic 10 and Story 10.2.
-- `_bmad-output/planning-artifacts/architecture.md` - Memories integration implications, AppHost composition, Dapr access-control decision I-3, sensitive metadata rules.
-- `_bmad-output/planning-artifacts/memories-search-index-handoff-2026-06-23.md` - exact Epic 9 routing handoff and future Epic 10 event contract.
-- `_bmad-output/planning-artifacts/research/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md` - research on Memories ingestion/search, 1 MB inline ingestion constraint, hybrid retrieval, and worker-side port pattern.
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` - Epic 10 and Story 10.2.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` - Memories integration implications, AppHost composition, Dapr access-control decision I-3, sensitive metadata rules.
+- `_bmad-output/initiative-folders/memories-search-index-handoff-2026-06-23.md` - exact Epic 9 routing handoff and future Epic 10 event contract.
+- `_bmad-output/initiative-folders/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md` - research on Memories ingestion/search, 1 MB inline ingestion constraint, hybrid retrieval, and worker-side port pattern.
 - `docs/exit-criteria/c4-input-limits.md` - approved C4 bounds and metadata-only audit visibility.
-- `_bmad-output/implementation-artifacts/10-1-define-worker-side-semantic-indexing-port-and-memories-dependency.md` - previous story scope, implemented files, test evidence, and review learning.
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-1-define-the-worker-side-semantic-indexing-port-and-memories-d-plan.md` - previous story scope, implemented files, test evidence, and review learning.
 - `src/Hexalith.Folders.Workers/SemanticIndexing/` - current worker-owned semantic-indexing port and adapter shell.
 - `src/Hexalith.Folders.Workers/FoldersWorkersModule.cs` - worker DI/module registration.
 - `src/Hexalith.Folders/Projections/FolderList/FolderListProjection.cs` - deterministic metadata-only projection pattern.
@@ -219,10 +252,10 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/10-2-build-folders-owned-indexing-bridge-projection.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/tests/10-2-test-summary.md`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-2-build-the-folders-owned-indexing-bridge-projection-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tests/10-2-test-summary.md`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
 - `src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs`
 - `src/Hexalith.Folders/Projections/SemanticIndexing/InMemorySemanticIndexingBridgeStore.cs`
 - `src/Hexalith.Folders/Projections/SemanticIndexing/ISemanticIndexingBridgeReadModel.cs`

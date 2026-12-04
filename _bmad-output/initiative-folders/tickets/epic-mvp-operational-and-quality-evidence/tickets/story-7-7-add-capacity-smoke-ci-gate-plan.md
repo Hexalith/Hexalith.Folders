@@ -1,27 +1,39 @@
 ---
-baseline_commit: 5e72383
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context:
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-6-consolidate-security-and-redaction-ci-gates.md
-  capacity_harness_story: _bmad-output/implementation-artifacts/4-17-seed-lifecycle-capacity-test-harness.md
-  latest_technical_sources:
-    - https://docs.github.com/actions/automating-your-workflow-with-github-actions/workflow-syntax-for-github-actions
-    - https://github.com/actions/setup-dotnet
-    - https://nbomber.com/docs/nbomber/step
-    - https://nbomber.com/docs/reporting/reports
-    - https://nbomber.com/docs/nbomber/asserts_and_thresholds/
+ticket: 7
+status: "done"
+type: "feature"
+baseline_revision: "5e7238363283fc5ecc10790113682a35f4ad51d8"
 ---
+
+# Story 7.7 · Add capacity-smoke CI gate
+
+## Intent
+
+A lightweight capacity-smoke gate in PR CI.
+
+## Canonical acceptance criteria
+
+**Given** lifecycle capacity harness scenarios exist
+**When** `.github/workflows/ci.yml` runs
+**Then** smoke scenarios for prepare, lock, mutate, commit, and status paths execute with non-production thresholds
+**And** failures block merge while final C1, C2, and C5 targets remain owned by release calibration.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-7-add-capacity-smoke-ci-gate.md`
+- Historical build record status: `not recorded`
 
 # Story 7.7: Add capacity-smoke CI gate
 
@@ -37,7 +49,7 @@ so that obvious lifecycle performance regressions are caught before release cali
 
 ## Acceptance Criteria
 
-> Epic 7.7 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.7 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given lifecycle capacity harness scenarios exist
 > When `.github/workflows/ci.yml` runs
 > Then smoke scenarios for prepare, lock, mutate, commit, and status paths execute with non-production thresholds
@@ -197,16 +209,16 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.7`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-4.17`] - Capacity harness was seeded for prepare, lock, mutate, and commit with no production thresholds.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Scalability-and-Capacity`] - Capacity targets must avoid single-tenant/single-workspace assumptions without unsupported massive-scale claims.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Deferred-Quantitative-Targets-Architecture-Exit-Criteria`] - C1, C2, and C5 are deferred release targets requiring measurement and approval.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Exit-Criteria-Operations-Plan`] - C1 uses NBomber harness in `tests/load/`; C5 inherits C1.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#CI-CD`] - GitHub Actions is the CI/CD mechanism with focused pipeline gates.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.7`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-4.17`] - Capacity harness was seeded for prepare, lock, mutate, and commit with no production thresholds.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Scalability-and-Capacity`] - Capacity targets must avoid single-tenant/single-workspace assumptions without unsupported massive-scale claims.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Deferred-Quantitative-Targets-Architecture-Exit-Criteria`] - C1, C2, and C5 are deferred release targets requiring measurement and approval.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Exit-Criteria-Operations-Plan`] - C1 uses NBomber harness in `tests/load/`; C5 inherits C1.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#CI-CD`] - GitHub Actions is the CI/CD mechanism with focused pipeline gates.
 - [Source: `_bmad-output/project-context.md#Testing-Rules`] - Focused gate scripts are CI contracts and must stay hermetic.
 - [Source: `_bmad-output/project-context.md#Development-Workflow-Rules`] - Root-level submodules only; no recursive submodule initialization.
-- [Source: `_bmad-output/implementation-artifacts/4-17-seed-lifecycle-capacity-test-harness.md#Dev-Notes`] - Existing harness, non-production threshold posture, and Story 7.7 handoff.
-- [Source: `_bmad-output/implementation-artifacts/7-6-consolidate-security-and-redaction-ci-gates.md#Senior-Developer-Review-AI`] - Fail closed on zero/partial selected tests or execution drift.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-17-seed-lifecycle-capacity-test-harness-plan.md#Dev-Notes`] - Existing harness, non-production threshold posture, and Story 7.7 handoff.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-6-consolidate-security-and-redaction-ci-gates-plan.md#Senior-Developer-Review-AI`] - Fail closed on zero/partial selected tests or execution drift.
 - [Source: `.github/workflows/ci.yml`] - Existing Story 7.4, 7.5, and 7.6 PR CI structure to extend.
 - [Source: `tests/load/Scenarios/LifecycleCapacityScenario.cs`] - Current NBomber scenario and measured steps.
 - [Source: `tests/load/Scenarios/LifecycleCapacityEvidenceWriter.cs`] - Current metadata-only evidence sidecar and `reference_pending` threshold posture.
@@ -261,8 +273,8 @@ Codex GPT-5
 - `_bmad-output/gates/capacity-smoke-ci/reports/capacity-smoke-ci.txt`
 - `_bmad-output/gates/capacity-smoke-ci/reports/lifecycle-capacity-evidence.json`
 - `_bmad-output/gates/capacity-smoke-ci/reports/nbomber-log-2026053018.txt`
-- `_bmad-output/implementation-artifacts/7-7-add-capacity-smoke-ci-gate.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-7-add-capacity-smoke-ci-gate-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/exit-criteria/c0-c13-governance-evidence.yaml`
 - `docs/operations/capacity-smoke-ci-gates.md`
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacitySmokeCiWorkflowConformanceTests.cs`

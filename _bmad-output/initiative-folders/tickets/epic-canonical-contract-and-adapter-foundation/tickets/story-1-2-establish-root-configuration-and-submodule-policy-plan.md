@@ -1,3 +1,55 @@
+---
+ticket: 2
+status: "done"
+type: "feature"
+---
+
+# Story 1.2 · Establish Root Configuration and Submodule Policy
+
+## Intent
+
+Repository-wide build configuration and a root-only submodule policy.
+
+## Canonical acceptance criteria
+
+**Given** the scaffolded repository
+**When** root build configuration is evaluated
+**Then** `global.json` selects the required .NET 10 SDK and central package management is enabled through the root props files
+**And** formatting, line endings, nullable analysis, implicit usings, and warnings-as-errors are applied consistently.
+
+**Given** a Debug/default build and a Release or `UseNuGetDeps=true` build
+**When** Hexalith dependencies are resolved
+**Then** Debug/default uses the declared sibling project references and Release uses centrally versioned NuGet packages
+**And** both modes restore and build without hand-edited project files.
+
+**Given** the repository's `.gitmodules` and setup guidance
+**When** a contributor prepares dependencies
+**Then** only root-declared submodules are required
+**And** recursive or nested submodule initialization is explicitly prohibited unless separately requested.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-2-establish-root-configuration-and-submodule-policy.md`
+- Historical build record status: `not recorded`
+
 # Story 1.2: Establish root configuration and submodule policy
 
 Status: done
@@ -134,12 +186,12 @@ Story 1.1 created the scaffold story and defined the expected project layout, de
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.2: Establish root configuration and submodule policy`
-- `_bmad-output/planning-artifacts/epics.md#Solution Scaffolding (Phase 0 - sibling-module starter pattern)`
-- `_bmad-output/planning-artifacts/architecture.md#Complete Project Directory Structure`
-- `_bmad-output/planning-artifacts/architecture.md#File Organization Patterns`
-- `_bmad-output/planning-artifacts/architecture.md#Development Workflow Integration`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.2: Establish root configuration and submodule policy`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Solution Scaffolding (Phase 0 - sibling-module starter pattern)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Complete Project Directory Structure`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#File Organization Patterns`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Development Workflow Integration`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
 - `AGENTS.md#Git Submodules`
 - `CLAUDE.md#Git Submodules`
 - `.gitmodules`

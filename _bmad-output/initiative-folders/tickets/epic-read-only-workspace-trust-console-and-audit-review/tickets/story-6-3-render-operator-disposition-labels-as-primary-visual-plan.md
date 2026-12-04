@@ -1,6 +1,55 @@
 ---
-baseline_commit: 0a76812
+ticket: 3
+status: "done"
+type: "feature"
+baseline_revision: "0a76812224df1bdcc085be0f26e91e700f587908"
 ---
+
+# Story 6.3 · Render operator-disposition labels as primary visual
+
+## Intent
+
+Disposition labels to be the primary state visual with technical state secondary.
+
+## Canonical acceptance criteria
+
+**Given** workspace state metadata is available
+**When** status components render
+**Then** `OperatorDispositionBadge` and technical-state metadata use the C6 mapping
+**And** the badge and metadata components expose reusable parameters verified by this story's tests so diagnostic views can use the mapping without duplicating logic.
+
+**Given** the workspace is in `unknown_provider_outcome`
+**When** bounded confirmation is still running
+**Then** the UI renders the disposition `auto-recovering`, explains the remaining bound, and does not use the noncanonical term `auto-reconciling`
+**And** `awaiting-human` appears only after transition to `reconciliation_required`.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-3-render-operator-disposition-labels-as-primary-visual.md`
+- Historical build record status: `not recorded`
 
 # Story 6.3: Render operator-disposition labels as primary visual
 
@@ -27,7 +76,7 @@ Decomposed, testable acceptance criteria:
 
 1. **`DispositionLabelMapper` resolves `LifecycleState` → `OperatorDispositionLabel` consistently with the C6 architecture table.** New file `src/Hexalith.Folders.UI/Services/DispositionLabelMapper.cs`:
    - Exposes a single static method `public static OperatorDispositionLabel ResolveDisposition(LifecycleState state, bool hasProjectionLagEvidence = false)` returning the SDK-generated `Hexalith.Folders.Client.OperatorDispositionLabel` enum (lives at `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs:9848`). **Do not** invent a UI-local copy of the enum; the SDK enum is the wire vocabulary.
-   - Implements the **exact** mapping from `_bmad-output/planning-artifacts/architecture.md` §"Workspace State Transition Matrix" (line 222-236) — equivalent to the server-side switch in `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs:145-164`:
+   - Implements the **exact** mapping from `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` §"Workspace State Transition Matrix" (line 222-236) — equivalent to the server-side switch in `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs:145-164`:
      - `Requested` → `Auto_recovering`
      - `Preparing` → `Auto_recovering`
      - `Ready` → `hasProjectionLagEvidence ? Degraded_but_serving : Available`
@@ -145,7 +194,7 @@ Decomposed, testable acceptance criteria:
 ## Tasks / Subtasks
 
 - [x] **Task 1 — Read the C6 matrix and the FrontComposer FcStatusBadge surface end-to-end** (AC: #1, #2, #3)
-  - [x] Read `_bmad-output/planning-artifacts/architecture.md` §"Workspace State Transition Matrix" (lines 218-279) — both the state catalog with the disposition column AND the closing notes ("Operator-disposition mapping is sourced from this table; `DispositionLabelMapper.cs` is generated from it…").
+  - [x] Read `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` §"Workspace State Transition Matrix" (lines 218-279) — both the state catalog with the disposition column AND the closing notes ("Operator-disposition mapping is sourced from this table; `DispositionLabelMapper.cs` is generated from it…").
   - [x] Read `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs:145-181` — server-side `GetOperatorDisposition` switch + `ToWireName` switch. These are the authoritative drift target.
   - [x] Read `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Shell/Components/Badges/FcStatusBadge.razor` and its `.razor.cs` code-behind — parameter shape, aria-label contract, frozen slot table.
   - [x] Read `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Shell/Components/Badges/SlotAppearanceTable.cs` and `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Contracts/Attributes/BadgeSlot.cs` — confirm the six-slot palette is closed and the Resolve method.
@@ -312,11 +361,11 @@ Story 6.3 builds directly on `0a76812` — the console shell, the `Components/` 
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace-State-Transition-Matrix-(C6—Enumerated)` (lines 218-279) — the authoritative C6 mapping; this story's `DispositionLabelMapper` must match this table 1:1]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture-Read-Only-Operations-Console` (lines 541-553) — F-4 primary-visual rule; F-5 redaction (Story 6.4); F-6 incident-mode (Story 6.9); F-7 perceived-wait (Story 6.10)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md` line 318 — AR-UI-03: Operator-disposition labels are the primary visual; `DispositionLabelMapper.cs` sourced from C6 matrix]
-- [Source: `_bmad-output/planning-artifacts/architecture.md` lines 1173-1202 — UI source tree convention; mapper at `Services/DispositionLabelMapper.cs`; badge at `Components/OperatorDispositionBadge.razor`; metadata at `Components/TechnicalStateMetadata.razor`]
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification.md#Design-Requirements` (lines 105-140) — UX-DR1, UX-DR4, UX-DR11, UX-DR13, UX-DR14, UX-DR15, UX-DR16, UX-DR22, UX-DR23, UX-DR30 — non-color-only status; reusable canonical state vocabulary; semantic distinction]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace-State-Transition-Matrix-(C6—Enumerated)` (lines 218-279) — the authoritative C6 mapping; this story's `DispositionLabelMapper` must match this table 1:1]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Frontend-Architecture-Read-Only-Operations-Console` (lines 541-553) — F-4 primary-visual rule; F-5 redaction (Story 6.4); F-6 incident-mode (Story 6.9); F-7 perceived-wait (Story 6.10)]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` line 318 — AR-UI-03: Operator-disposition labels are the primary visual; `DispositionLabelMapper.cs` sourced from C6 matrix]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` lines 1173-1202 — UI source tree convention; mapper at `Services/DispositionLabelMapper.cs`; badge at `Components/OperatorDispositionBadge.razor`; metadata at `Components/TechnicalStateMetadata.razor`]
+- [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Design-Requirements` (lines 105-140) — UX-DR1, UX-DR4, UX-DR11, UX-DR13, UX-DR14, UX-DR15, UX-DR16, UX-DR22, UX-DR23, UX-DR30 — non-color-only status; reusable canonical state vocabulary; semantic distinction]
 - [Source: `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs:145-181` — server-side `GetOperatorDisposition` and `ToWireName`; drift-sentinel test target]
 - [Source: `src/Hexalith.Folders/Aggregates/Folder/FolderWorkspaceLifecycleState.cs` — server-side state enum; do NOT project-reference from UI; drift sentinel only]
 - [Source: `src/Hexalith.Folders/Aggregates/Folder/FolderOperatorDisposition.cs` — server-side disposition enum; do NOT project-reference from UI; drift sentinel only]
@@ -326,9 +375,9 @@ Story 6.3 builds directly on `0a76812` — the console shell, the `Components/` 
 - [Source: `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Shell/Components/Badges/SlotAppearanceTable.cs` — frozen slot → (color, appearance) mapping; do not bypass]
 - [Source: `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Contracts/Attributes/BadgeSlot.cs` — six-slot semantic palette (Neutral / Info / Success / Warning / Danger / Accent)]
 - [Source: `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Shell/Components/Badges/FcDesaturatedBadge.razor` — pattern reference for a higher-level wrapper over `FcStatusBadge`]
-- [Source: `_bmad-output/implementation-artifacts/6-2-scaffold-frontcomposer-hosted-read-only-operations-console.md` — Story 6.2 console shell; bUnit fixture pattern in `ShellCompositionTests.cs`; selector convention; project-reference direction]
-- [Source: `_bmad-output/implementation-artifacts/6-1-audit-and-operation-timeline-query-endpoints.md` — Story 6.1 query endpoints; out of scope for Story 6.3]
-- [Source: `_bmad-output/implementation-artifacts/deferred-work.md` (line 235 — W5) — `OperatorDispositionLabel` wiring is Story 6.3; AC #6 of Story 1.10 already noted disposition labels but the rendering surface is this story]
+- [Source: `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-2-scaffold-frontcomposer-hosted-read-only-operations-console-plan.md` — Story 6.2 console shell; bUnit fixture pattern in `ShellCompositionTests.cs`; selector convention; project-reference direction]
+- [Source: `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-1-audit-and-operation-timeline-query-endpoints-plan.md` — Story 6.1 query endpoints; out of scope for Story 6.3]
+- [Source: `_bmad-output/initiative-folders/deferred-work.md` (line 235 — W5) — `OperatorDispositionLabel` wiring is Story 6.3; AC #6 of Story 1.10 already noted disposition labels but the rendering surface is this story]
 - [Source: `CLAUDE.md` (project root) — git submodule policy: never `--init --recursive`; root-level only]
 
 ## Dev Agent Record

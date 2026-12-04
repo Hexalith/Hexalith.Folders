@@ -1,16 +1,53 @@
 ---
-title: '5.12 Declare Folders operations in decorated McpCli Contracts'
-type: 'feature'
-created: '2026-11-10'
-status: 'done'
-route: 'dispatch'
-review_loop_iteration: 0
-baseline_revision: 'd873861677982a737d131180bcf79f06caee034d'
-baseline_commit: 'c5c8c19475188c6b8f8963a7b7051c34225867cf'
-context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
-  - '{project-root}/references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.md'
+ticket: 12
+status: "done"
+type: "feature"
+baseline_revision: "d873861677982a737d131180bcf79f06caee034d"
 ---
+
+# Story 5.12 · Declare Folders operations in decorated McpCli Contracts
+
+## Intent
+
+Each owner-approved Folders operation declared as a decorated public Command or Query type in `Hexalith.Folders.Contracts`.
+
+## Canonical acceptance criteria
+
+**Given** the McpCli Folders inventory 1.0.0 candidates C01–C13 and Q01–Q35 and the v2 Contract Spine (Story 1.17)
+**When** the Folders owner records agent eligibility for each candidate
+**Then** each eligible candidate has exactly one decorated public type, one type per file, under `Hexalith.Folders.Contracts.Commands` or `.Queries`. Each type has a nonblank description, `Domain = "folders"`, aggregate routing, and `[HexalithIdentifier]` properties.
+**And** the eligibility decisions and every accepted behavior loss are recorded as the Folders owner's input to McpCli Story 5.8. The losses to decide are V04 local-file input, V07 `--allow-auto-key`, V09 credential precedence, and the R01/R02 resources.
+
+**Given** `[assembly: HexalithModule("folders", …)]`
+**When** its identifier kind is chosen
+**Then** existing folder, workspace, task, and provider-binding identifiers are proven to round-trip under it with no silent conversion, and any format it cannot accept is a named gap.
+
+**Given** each decorated Command
+**When** its wire type is resolved
+**Then** it maps explicitly to the existing `Hexalith.Folders.Commands.*` wire name, never a derived `Contracts.Commands.*` name, and a test pins every mapping.
+
+**Given** a Release build with TreatWarningsAsErrors
+**When** the Contracts project builds and packs
+**Then** `Hexalith.McpCli.Abstractions` (versionless, Builds `HexalithMcpCliVersion`) is its only package reference, MCPCLI001 reports nothing, and the packed Contracts closure passes McpCli's AD-15 package/closure gate
+**And** a drift gate fails when a decorated type's fields, required flags, or bounds diverge from the Contract Spine operation it maps to
+**And** no Folders CLI, MCP host, or McpCli adapter code is added.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `backlog`
+- Manifest execution authorization: `held`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `spec-5-12-declare-folders-operations-in-decorated-mcpcli-contracts.md`
+- Historical build record status: `done`
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -156,9 +193,9 @@ Code review 2026-11-11 (bmad-code-review, full mode) of the review-patch work `a
 - [x] [Review][Patch] `SearchFolderIndexedFiles.Limit` still shows the internal "C4 result bound" wording to agents and never states the maximum [src/Hexalith.Folders.Contracts/Queries/SearchFolderIndexedFiles.cs:30] — McpCli ignores DataAnnotations, so `Range(1, 500)` never reaches the exported schema. Rewrite the XML `<param>` and `Description`, for example "Maximum number of indexed file results, from 1 through 500; defaults to 500 when omitted." Sources: blind+acceptance.
 - [x] [Review][Patch] The new McpCli CI step has no `timeout-minutes` [.github/workflows/contract-spine.yml:47] — every subsequent gate step sets `timeout-minutes: 15`, and the job has no job-level timeout, so a hung test host would run to the 360-minute default. The pack subprocess has its own 2-minute kill, but the xUnit host does not. Add `timeout-minutes: 15`. This file is already in the PD10 reseal scope. Sources: blind+edge.
 - [x] [Review][Patch] The inserted McpCli sentence changes the antecedent of "It is validation-mode only" [docs/contract/contract-spine-ci-gates.md:16] — "It" now reads as the McpCli selector instead of the script. Move the McpCli sentence after "…must leave tracked generated output unchanged." Both substrings that `ContractSpineCiGateTests` reads stay intact. Sources: blind+acceptance.
-- [x] [Review][Patch] The `sprint-status.yaml` header rewrite dropped the 2026-11-04 Story 12.3 chunk-1 history entry [_bmad-output/implementation-artifacts/sprint-status.yaml:4] — the chain now jumps from the 2026-11-10 correct-course entry to `previous_last_updated` 2026-10-23 (Story 11.5). Restore the nested `Previous: 2026-11-04 (Story 12.3 code review chunk 1 of 3 …)` text from `a9c77c85` inside the correct-course entry. Source: blind.
+- [x] [Review][Patch] The `sprint-status.yaml` header rewrite dropped the 2026-11-04 Story 12.3 chunk-1 history entry [_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml:4] — the chain now jumps from the 2026-11-10 correct-course entry to `previous_last_updated` 2026-10-23 (Story 11.5). Restore the nested `Previous: 2026-11-04 (Story 12.3 code review chunk 1 of 3 …)` text from `a9c77c85` inside the correct-course entry. Source: blind.
 - [x] [Review][Patch] The 13-row command-payload-translation table is separated from its bullet [docs/contract/mcpcli-folders-operation-declarations.md:182] — it sits after the G4/G5, G6 and staged-content bullets, and it splits the named-gaps list in two before `identifier-aggregate-grammar`. Move the intro sentence and table directly under the `command-payload-translation` bullet, or into their own subsection after the list. The `^\| [CQ][0-9]{2} \|` row parser does not match these rows, so moving them is test-neutral. Source: blind.
-- [x] [Review][Defer] The new 5.13/5.14 handoff obligations are not reflected in the Story 5.13/5.14 acceptance criteria [_bmad-output/planning-artifacts/epics.md:2258] — deferred: the fix edits other planning specs. Story 5.13 does not name the translation of all 13 Command payloads, wire-type `effect` derivation, discriminator supply or audit-key uniqueness. Story 5.14 does not name the Q13/Q35 reserved-actor derivation or the ReadFileRange window. Neither story cites `docs/contract/mcpcli-folders-operation-declarations.md`. Both are backlog; carry these items in when their specs are created. Source: blind.
+- [x] [Review][Defer] The new 5.13/5.14 handoff obligations are not reflected in the Story 5.13/5.14 acceptance criteria [_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:2258] — deferred: the fix edits other planning specs. Story 5.13 does not name the translation of all 13 Command payloads, wire-type `effect` derivation, discriminator supply or audit-key uniqueness. Story 5.14 does not name the Q13/Q35 reserved-actor derivation or the ReadFileRange window. Neither story cites `docs/contract/mcpcli-folders-operation-declarations.md`. Both are backlog; carry these items in when their specs are created. Source: blind.
 
 **Rejected (13):**
 - Blind 1, false: queries route on `ProviderBindingRef` by the spec's query rule, which needs no exemption (only the Command rule fixes `FolderId`), and the named gap now gives Q13/Q35 to Story 5.14.
@@ -195,7 +232,7 @@ Jerome chose "apply every patch" (2026-11-11). All six patches are applied: the 
 - [x] [Review][Patch] The drift gate's E1 rationale still says admission supplies "the v2 discriminator" [tests/Hexalith.Folders.Contracts.Tests/McpCli/ContractSpineDriftGateTests.cs:20] — the follow-up patch corrected the record: admission supplies the value the domain accepts, today `v1`. The sole exemption table still reads "The v2 discriminator is supplied by admission in Story 5.13, including nested requests.", which is the misreading that patch removed. No test pins the text. Reword it, for example "The request-schema discriminator is supplied by Story 5.13 admission at the value the domain accepts (today v1), including nested requests." Source: verification-gap.
 - [x] [Review][Patch] The task-scoped descriptions name the CLR member instead of the wire member [src/Hexalith.Folders.Contracts/Commands/LockWorkspace.cs:9] — "Payload TaskId must match extensions.taskId" on C03, C09, C10, C11 and C12 uses the C# member name, while agents see the JSON member `taskId`. Write "payload `taskId`" in the XML summary, `[Description]` and `HexalithCommand` text of all five, together with the grammar patch above. Source: blind.
 - [x] [Review][Patch] The new top-level sections split the named-gaps list [docs/contract/mcpcli-folders-operation-declarations.md:221] — `## Command payload translation handoff` and `## Identifier aggregate grammar gap` are siblings of `## Named gaps and downstream ownership`. As a result, `identifier-aggregate-grammar` no longer sits under the heading that the 5.13/5.14 spec authors will enumerate. Demote both headings to `###` so they stay subsections of the named-gaps section. The `^\| [CQ][0-9]{2} \|` row parser is unaffected. Source: acceptance.
-- [x] [Review][Defer] The four new handoff obligations are not in the deferred-work ledger [_bmad-output/implementation-artifacts/deferred-work.md:3247] — deferred: carrying them into the 5.10/5.11/5.13/5.14 and McpCli 5.8/6.1 specs edits other planning specs. They are now recorded in `deferred-work.md` as a supplement to the 2026-11-11 entry. Sources: blind+acceptance.
+- [x] [Review][Defer] The four new handoff obligations are not in the deferred-work ledger [_bmad-output/initiative-folders/deferred-work.md:3247] — deferred: carrying them into the 5.10/5.11/5.13/5.14 and McpCli 5.8/6.1 specs edits other planning specs. They are now recorded in `deferred-work.md` as a supplement to the 2026-11-11 entry. Sources: blind+acceptance.
 - [x] [Review][Defer] Five queries still describe `limit` as "The limit." with an unexported `Range(1, 1000)` [src/Hexalith.Folders.Contracts/Queries/ListAuditTrail.cs:22] — deferred: pre-existing since `b6338623` and not touched by this commit. Q16, Q28, Q29, Q30 and Q31 carry the same defect that the `SearchFolderIndexedFiles.Limit` fix addressed, because McpCli ignores DataAnnotations. Source: blind.
 - [x] [Review][Defer] The pre-existing "Run contract spine gates" step has no `timeout-minutes` [.github/workflows/contract-spine.yml:43] — deferred: pre-existing since `1efdb19c` (2026-05-17) and outside 5.12. The job has no job-level timeout, so a hung gate script runs to the 360-minute default. The file is PD10 SHA-bound, so the one-line fix belongs with the 12.2/1.17 reseal. Source: blind.
 
@@ -490,3 +527,62 @@ checks. The pre-edit Aspire MSB3243/CS1704 blocker remains independently recorde
 Frozen intent, reference submodules, spine/oracle, manifest and PD10 path-list
 bytes remain unchanged during this follow-up. The spec is done and its sprint row
 is handed off as review under the bmad-build status-sync rule.
+
+## Prior builds
+
+#### spec-5-12-verify-existing-mcpcli-contract-declarations
+
+- Archived source — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-5-12-verify-existing-mcpcli-contract-declarations.md`
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** The user invoked `bmad-build 5.12` after the declaration implementation was committed and its spec marked done. Confirm whether implementation work remains using the existing acceptance checks.
+
+**Approach:** Verify the committed implementation against the completed spec, rerun the focused McpCli contract checks and the Contracts test project, and record the results. Preserve the approved operation eligibility, behavior-loss decisions, downstream admission/query ownership and PD10 reseal deferral. Keep the existing implementation and sprint review handoff when no regression is found.
+
+</frozen-after-approval>
+
+## Implementation Notes
+
+Verified on 2026-11-10 against implementation revision `b6338623081310d2fa7e4db1783db71ebb891725`. The initial working tree was clean on `main`; no implementation regression was found. The only new file from this run is this verification record.
+
+The completed implementation declares 13 Commands and 28 Queries. The focused tests compare all 48 inventory candidates with the owner's decisions, verify the exact eligible/decorated set, and cover routing, wire names, identifier round-trips, serialized fields, spine drift and the packed package closure. They do not establish live Gateway admission or query readiness, which remain Stories 5.13 and 5.14.
+
+Verification commands and results:
+
+- `dotnet build tests/Hexalith.Folders.Contracts.Tests --configuration Release -warnaserror`: exit 0, zero warnings and errors, no MCPCLI001. This rebuilds the referenced Contracts project.
+- `tests/Hexalith.Folders.Contracts.Tests/bin/Release/net10.0/Hexalith.Folders.Contracts.Tests -namespace Hexalith.Folders.Contracts.Tests.McpCli`: exit 0, 30 passed, none failed, skipped or unrun. This includes a real Release pack and checks the DLL inside the package and its dependency closure.
+- `dotnet test tests/Hexalith.Folders.Contracts.Tests --configuration Release --no-build`: exit 2, 661 passed, 5 failed, 0 skipped out of 666. All failures match the completed spec's pre-existing PD10 failure set, listed below.
+- `dotnet format whitespace src/Hexalith.Folders.Contracts --verify-no-changes`: exit 0.
+- `git diff --check`: exit 0 for the existing tracked content; this excludes the new untracked record. The record is checked separately with `git diff --no-index --check /dev/null _bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-5-12-verify-existing-mcpcli-contract-declarations.md`. The no-index check returned 1 (file differences), with no whitespace diagnostics; `git diff --cached --check` returned 0 and covered the complete staged record. A read-only check also confirmed the PD10 story-owned path list remains sorted and unique.
+
+Session logs, retained under `/tmp` for local inspection and not required to reproduce these checks:
+
+- Build: `/tmp/folders-5-12-reverify-build.log`
+- Focused tests: `/tmp/folders-5-12-reverify-mcpcli.log`
+- Full Contracts project: `/tmp/folders-5-12-reverify-contracts.log`
+- Whitespace format: `/tmp/folders-5-12-reverify-format.log`
+
+The five failing tests, all under `Hexalith.Folders.Contracts.Tests.OpenApi`, are:
+
+1. `Pd10V2ContractTests.ConformanceSetBindsEveryCandidateArtifactWithoutChangingReleaseAuthority`
+2. `Pd10ConformanceSetTests.GeneratorRejectsOutputThatAliasesARequiredCandidateInput`
+3. `Pd10ConformanceSetTests.InventoryCoversEveryRuntimeAndTestCompileInputIncludingExtractedHelpers`
+4. `Pd10ConformanceSetTests.ManifestBindsEveryListedCandidateArtifactAndOrderedSetDigest`
+5. `Pd10ConformanceSetTests.GeneratorReproducesTheCommittedManifestByteForByte`
+
+The candidate inventory omits `tests/Hexalith.Folders.Server.Tests/OwnerSourceCompositionAssertionIssuer.cs`, and the committed manifest has stale rows. Decision D4 in the completed spec leaves resealing with Stories 12.2/1.17. This run did not change the inventory, regenerate the manifest, or modify dependencies or submodules.
+
+The sprint row `5-12-declare-folders-operations-in-decorated-mcpcli-contracts` remains `review`: this is the workflow's expected handoff for a done build spec. The status-sync rule does not regress a row already at the target status or later. No solution build or live topology run was repeated because no code or configuration changed; the completed implementation spec retains its earlier solution-build evidence.
+
+## Review Triage Log
+
+| Finding | Verdict | Evidence and resolution |
+| --- | --- | --- |
+| Tracked diff whitespace check excludes the untracked record | low, patch | Confirmed the record was untracked during the original check. Check it explicitly with `git diff --no-index --check` and check the staged diff before committing. |
+| Verification commands omit session log paths | low, patch | Logs exist at the four paths above and match the recorded results. Added the paths, identifying their temporary, local scope. |
+| Description calls an untracked file tracked content | low, patch | Confirmed the record was the sole untracked addition. Changed the wording to “only new file.” |
+
+All three findings were resolved in the verification record. No new work was deferred. The original implementation review remains recorded in the completed Story 5.12 spec.

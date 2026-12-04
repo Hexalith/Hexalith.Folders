@@ -1,6 +1,40 @@
 ---
-baseline_commit: 5291a9a172a2e0bb790e8d6df7a1bf3ce911094a
+ticket: 18
+status: "done"
+type: "feature"
+baseline_revision: "5291a9a172a2e0bb790e8d6df7a1bf3ce911094a"
 ---
+
+# Story 7.18 · Restore shared test-host composition baseline
+
+## Intent
+
+Every in-process test host that mounts the Folders server surface to compose the same auth-scheme and health-check primitives the production surface now requires.
+
+## Canonical acceptance criteria
+
+**Given** `AddFoldersServer()` registers `FoldersAuthSchemeValidator` (needs `IAuthenticationSchemeProvider`) and `MapFoldersServerEndpoints()` maps health endpoints (need `HealthCheckService`)
+**When** a shared test-host helper (`AddAuthentication()`+`AddHealthChecks()`) is applied across all affected hosts
+**Then** `Hexalith.Folders.Server.Tests` reports Total 433 / Failed 0, and the `IntegrationTests` (Golden/MixedSurface) and `Folders.Tests` (Epic 3 provider-boundary) composition reds clear
+**And** a central host-composition smoke test (`ValidateOnBuild`) guards the shared-surface DI contract against recurrence
+**And** no production code behavior changes.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-18-restore-test-host-composition-baseline.md`
+- Historical build record status: `not recorded`
 
 # Story 7.18: Restore shared test-host composition baseline
 
@@ -79,7 +113,7 @@ The mechanical fix has already been proven once: 2-8b's own host (`tests/Hexalit
 
 - [x] [Review][Patch] Provider boundary guard edits weaken unrelated dependency checks [tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityBoundaryTests.cs:127; tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDependencyGuardTests.cs:12]
 - [x] [Review][Patch] Branch-ref safe-denial test now asserts the outer claim-transform denial path [tests/Hexalith.Folders.Server.Tests/BranchRefPolicyEndpointTests.cs:263]
-- [x] [Review][Patch] Sprint status timestamp regresses while moving story to review [_bmad-output/implementation-artifacts/sprint-status.yaml:2]
+- [x] [Review][Patch] Sprint status timestamp regresses while moving story to review [_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml:2]
 
 ## Out of Scope
 
@@ -89,9 +123,9 @@ The mechanical fix has already been proven once: 2-8b's own host (`tests/Hexalit
 
 ## References
 
-- Sprint Change Proposal: [sprint-change-proposal-2026-05-31-test-host-composition-baseline.md](../planning-artifacts/sprint-change-proposal-2026-05-31-test-host-composition-baseline.md)
-- Source finding: [2-8b-wire-folder-domain-processor.md](./2-8b-wire-folder-domain-processor.md) — Review Findings, "Separate systemic blocker surfaced during verification".
-- Deferred work entry: [deferred-work.md](./deferred-work.md) — "Deferred from: code review of 2-8b-wire-folder-domain-processor (2026-05-31)".
+- Sprint Change Proposal: [sprint-change-proposal-2026-05-31-test-host-composition-baseline.md](../../../sprint-change-proposal-2026-05-31-test-host-composition-baseline/sprint-change-proposal-2026-05-31-test-host-composition-baseline.md)
+- Source finding: [2-8b-wire-folder-domain-processor.md](../../../archive-v6/implementation-artifacts/2-8b-wire-folder-domain-processor.md) — Review Findings, "Separate systemic blocker surfaced during verification".
+- Deferred work entry: [deferred-work.md](../../../deferred-work.md) — "Deferred from: code review of 2-8b-wire-folder-domain-processor (2026-05-31)".
 - Proven fix pattern: `tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs:308`.
 - Server surface: `src/Hexalith.Folders.Server/FoldersServerModule.cs:100`, `src/Hexalith.Folders.Server/Authentication/FoldersAuthSchemeValidator.cs:12-13`.
 
@@ -132,8 +166,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/7-18-restore-test-host-composition-baseline.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-18-restore-shared-test-host-composition-baseline-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj`
 - `src/Hexalith.Folders.Testing/Hosting/FoldersServerTestHostServiceCollectionExtensions.cs`
 - `tests/Hexalith.Folders.IntegrationTests/ArchiveFolderProcessWiringTests.cs`

@@ -1,6 +1,58 @@
 ---
-baseline_commit: c9e39ca584b8a1893b332bb9c25261e1f8a7225f
+ticket: 2
+status: "done"
+type: "feature"
 ---
+
+# Story 4.2 · Prepare workspace from a ready repository-backed folder
+
+## Intent
+
+To prepare a workspace from a ready repository-backed folder.
+
+## Canonical acceptance criteria
+
+**Given** provider readiness, repository binding, branch/ref policy, and task context are valid
+**When** `PrepareWorkspace` is accepted
+**Then** workspace preparation starts idempotently and exposes status visibility
+**And** `unknown_provider_outcome` is recorded before bounded automatic reconciliation checks begin
+**And** `reconciliation_required` is used only after the governed automatic check/time budget is exhausted, never as a synonym for the initial ambiguous result.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-2-prepare-workspace-from-a-ready-repository-backed-folder.md`
+- Historical build record status: `not recorded`
 
 # Story 4.2: Prepare workspace from a ready repository-backed folder
 
@@ -65,11 +117,11 @@ so that file work starts from a known provider and branch/ref state.
 
 ### Source Context
 
-- Epic 4 owns the repository-backed workspace task lifecycle: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit changes, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.2 specifically prepares a workspace from a ready repository-backed folder so file work starts from known provider and branch/ref state. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.2: Prepare workspace from a ready repository-backed folder`]
-- PRD FR24 requires authorized actors to prepare a workspace only when provider readiness, repository binding, branch/ref policy, and task context are valid. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- Architecture defines the canonical lifecycle as provider-readiness -> folder/repository binding -> workspace prepare -> task lock -> file mutation -> commit -> query -> audit, with tenant authorization evaluated before workspace/provider access. [Source: `_bmad-output/planning-artifacts/architecture.md#Introduction`]
-- The C6 matrix states `preparing -> ready` on `WorkspacePrepared`, `preparing -> failed` on `WorkspacePreparationFailed`, and `preparing -> unknown_provider_outcome` on `ProviderOutcomeUnknown`; unlisted pairs reject with `state_transition_invalid`. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`]
+- Epic 4 owns the repository-backed workspace task lifecycle: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit changes, and expose deterministic failure/status/idempotency/redaction behavior. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.2 specifically prepares a workspace from a ready repository-backed folder so file work starts from known provider and branch/ref state. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.2: Prepare workspace from a ready repository-backed folder`]
+- PRD FR24 requires authorized actors to prepare a workspace only when provider readiness, repository binding, branch/ref policy, and task context are valid. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- Architecture defines the canonical lifecycle as provider-readiness -> folder/repository binding -> workspace prepare -> task lock -> file mutation -> commit -> query -> audit, with tenant authorization evaluated before workspace/provider access. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Introduction`]
+- The C6 matrix states `preparing -> ready` on `WorkspacePrepared`, `preparing -> failed` on `WorkspacePreparationFailed`, and `preparing -> unknown_provider_outcome` on `ProviderOutcomeUnknown`; unlisted pairs reject with `state_transition_invalid`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`]
 - The Contract Spine already declares `PrepareWorkspace` at `POST /api/v1/folders/{folderId}/workspaces/{workspaceId}/preparation` and requires idempotency equivalence fields `branch_ref_policy_ref`, `folder_id`, `repository_binding_id`, `task_id`, `workspace_id`, and `workspace_policy_ref`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#PrepareWorkspace`]
 
 ### Previous Story Intelligence
@@ -134,14 +186,14 @@ so that file work starts from a known provider and branch/ref state.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 4.2: Prepare workspace from a ready repository-backed folder`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Functional Requirements`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements-to-Structure-Mapping`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.2: Prepare workspace from a ready repository-backed folder`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements-to-Structure-Mapping`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#PrepareWorkspace`
 - `src/Hexalith.Folders.Client/Generated/HexalithFoldersIdempotencyHelpers.g.cs#PrepareWorkspaceRequest`
-- `_bmad-output/implementation-artifacts/4-1-implement-folder-aggregate-state-machine-with-c6-transition-matrix.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-1-implement-folder-aggregate-state-machine-with-c6-transition-plan.md`
 - `docs/exit-criteria/c6-transition-matrix-mapping.md`
 
 ## Dev Agent Record
@@ -162,7 +214,7 @@ GPT-5 Codex
 
 ### Completion Notes List
 
-- Story 4.2 file created at `_bmad-output/implementation-artifacts/4-2-prepare-workspace-from-a-ready-repository-backed-folder.md`.
+- Story 4.2 file created at `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-2-prepare-workspace-from-a-ready-repository-backed-folder-plan.md`.
 - Sprint status updated to mark `4-2-prepare-workspace-from-a-ready-repository-backed-folder` as `ready-for-dev`.
 - Added deterministic prepare-workspace aggregate validation, lexicographic idempotency fingerprinting, safe replay/conflict handling, and C6 lifecycle gate checks.
 - Added runtime service and REST/domain processor wiring for `POST /api/v1/folders/{folderId}/workspaces/{workspaceId}/preparation`.
@@ -177,8 +229,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-2-prepare-workspace-from-a-ready-repository-backed-folder.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-2-prepare-workspace-from-a-ready-repository-backed-folder-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderResult.cs`

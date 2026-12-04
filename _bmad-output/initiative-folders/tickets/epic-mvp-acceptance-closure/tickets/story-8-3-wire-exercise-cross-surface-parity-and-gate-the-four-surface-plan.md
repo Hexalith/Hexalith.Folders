@@ -1,6 +1,49 @@
 ---
-baseline_commit: 08cbbdf600fb4addc22f1994d3fa9c86d07b9bbd
+ticket: 3
+status: "done"
+type: "feature"
+baseline_revision: "08cbbdf600fb4addc22f1994d3fa9c86d07b9bbd"
 ---
+
+# Story 8.3 · Wire-exercise cross-surface parity and gate the four-surface claim
+
+## Intent
+
+Golden-lifecycle and mixed-surface parity exercised over the wire across all four surfaces.
+
+## Canonical acceptance criteria
+
+**Given** the Story 1.17 v2 surface and every route in the generated C13 inventory are deployed
+**When** the golden-lifecycle and mixed-surface scenarios run
+**Then** the canonical lifecycle is driven over real REST, SDK, CLI, and MCP transports; safe denial uses the v2 non-enumerating `404`, authority unavailability uses retryable `503`, and `idempotency_conflict` uses the canonical conflict result with matching adapter projections
+**And** the public four-surface parity claim is asserted only after every required v2 cell passes authorization, idempotency, lifecycle, error, audit, and mixed-surface handoff checks.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR43) — see the canonical criteria and original evidence below.
+- R2 (FR44) — see the canonical criteria and original evidence below.
+- R3 (FR47) — see the canonical criteria and original evidence below.
+- R4 (FR48) — see the canonical criteria and original evidence below.
+- R5 (FR49) — see the canonical criteria and original evidence below.
+- R6 (FR50) — see the canonical criteria and original evidence below.
+- R7 (FR51) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `8-3-wire-exercise-cross-surface-parity-and-close-claim.md`
+- Historical build record status: `not recorded`
 
 # Story 8.3: Wire-exercise cross-surface parity and gate the four-surface claim
 
@@ -170,7 +213,7 @@ All five ACs satisfied; full regression green (build 0W/0E; IntegrationTests 603
 - `docs/sdk/api-reference.md`, `docs/sdk/mcp-reference.md`, `docs/sdk/cli-reference.md`, `docs/contract/contract-parity-ci-gates.md` — gate the public four-surface parity claim on Stories 8.1–8.3 (wire-exercised).
 
 **Modified — tracking**
-- `_bmad-output/implementation-artifacts/8-3-wire-exercise-cross-surface-parity-and-close-claim.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-3-wire-exercise-cross-surface-parity-and-gate-the-four-surface-plan.md`, `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 

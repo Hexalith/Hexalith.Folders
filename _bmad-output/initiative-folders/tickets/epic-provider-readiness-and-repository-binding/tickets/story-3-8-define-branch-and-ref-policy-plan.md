@@ -1,6 +1,48 @@
 ---
-baseline_commit: 3956209dc9bde9f9b6258d5c3fc3cef8ea9b0e2a
+ticket: 8
+status: "done"
+type: "feature"
 ---
+
+# Story 3.8 · Define branch and ref policy
+
+## Intent
+
+To define or select branch/ref policy for repository-backed tasks.
+
+## Canonical acceptance criteria
+
+**Given** a repository-backed folder exists
+**When** branch/ref policy is configured
+**Then** the selected policy is stored as the active canonical serialization target and validated against provider capabilities
+**And** invalid or unauthorized changes return stable results without changing the active binding or policy.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-8-define-branch-and-ref-policy.md`
+- Historical build record status: `not recorded`
 
 # Story 3.8: Define branch and ref policy
 
@@ -92,10 +134,10 @@ so that workspace preparation and commits use predictable refs.
 
 ### Source Context
 
-- Epic 3 lets authorized actors configure providers, validate readiness, create repository-backed folders, bind existing repositories, define branch/ref policy, and inspect provider evidence without exposing secrets. Story 3.8 is specifically branch/ref policy selection for repository-backed tasks. [Source: `_bmad-output/planning-artifacts/epics.md#Story 3.8`]
-- PRD FR20 requires authorized actors to define or select the branch/ref policy used by repository-backed folder tasks. FR21 requires branch/ref metadata exposure without secrets, and FR23 requires provider readiness evidence for branch/ref handling. [Source: `_bmad-output/planning-artifacts/prd.md#Provider-Readiness-and-Repository-Binding`]
-- PRD FR24 makes branch/ref policy a prerequisite for workspace preparation. Story 3.8 records policy metadata only; Story 4.2 owns workspace preparation. [Source: `_bmad-output/planning-artifacts/prd.md#Workspace-and-Lock-Lifecycle`]
-- Architecture maps FR15-FR23 to provider readiness, repository binding, contracts, and providers. Folder lifecycle and repository-backed state remain under `src/Hexalith.Folders/Aggregates/Folder/`. [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements-to-Structure-Mapping`]
+- Epic 3 lets authorized actors configure providers, validate readiness, create repository-backed folders, bind existing repositories, define branch/ref policy, and inspect provider evidence without exposing secrets. Story 3.8 is specifically branch/ref policy selection for repository-backed tasks. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.8`]
+- PRD FR20 requires authorized actors to define or select the branch/ref policy used by repository-backed folder tasks. FR21 requires branch/ref metadata exposure without secrets, and FR23 requires provider readiness evidence for branch/ref handling. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider-Readiness-and-Repository-Binding`]
+- PRD FR24 makes branch/ref policy a prerequisite for workspace preparation. Story 3.8 records policy metadata only; Story 4.2 owns workspace preparation. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Workspace-and-Lock-Lifecycle`]
+- Architecture maps FR15-FR23 to provider readiness, repository binding, contracts, and providers. Folder lifecycle and repository-backed state remain under `src/Hexalith.Folders/Aggregates/Folder/`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements-to-Structure-Mapping`]
 - Contract Spine already declares `ConfigureBranchRefPolicy` and `GetBranchRefPolicy` at `/api/v1/folders/{folderId}/branch-ref-policy`. `ConfigureBranchRefPolicy` is mutating, requires idempotency/correlation/task headers, and has equivalence over branch/ref policy fields, folder ID, and repository binding ID. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#ConfigureBranchRefPolicy`]
 - `BranchRefPolicyRequest` requires `requestSchemaVersion`, `repositoryBindingId`, `policyRef`, `defaultRef`, and `allowedRefPatterns`; `protectedRefPatterns` is optional. Default and pattern values must match `^branch_ref_[a-z0-9_]{3,80}$` with max 16 entries per pattern collection. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#BranchRefPolicyRequest`]
 - Generated SDK currently has `ConfigureBranchRefPolicyAsync`, `GetBranchRefPolicyAsync`, and `BranchRefPolicyRequest.ComputeIdempotencyHash(string folderId)`; helper tests assert the current declared field order. [Source: `tests/Hexalith.Folders.Client.Tests/ClientGenerationTests.cs#BranchRefPolicyHelperUsesDeclaredSpineFields`]
@@ -206,14 +248,14 @@ so that workspace preparation and commits use predictable refs.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.8`
-- `_bmad-output/planning-artifacts/prd.md#Provider-Readiness-and-Repository-Binding`
-- `_bmad-output/planning-artifacts/prd.md#Technical-Success`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements-to-Structure-Mapping`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.8`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider-Readiness-and-Repository-Binding`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Technical-Success`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements-to-Structure-Mapping`
 - `_bmad-output/project-context.md#Critical-Dont-Miss-Rules`
-- `_bmad-output/implementation-artifacts/3-5-validate-provider-readiness-with-safe-diagnostics.md`
-- `_bmad-output/implementation-artifacts/3-6-create-a-new-repository-backed-folder.md`
-- `_bmad-output/implementation-artifacts/3-7-bind-an-existing-repository-to-a-folder.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-5-validate-provider-readiness-with-safe-diagnostics-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-6-request-asynchronous-creation-of-a-repository-backed-folder-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-7-bind-an-existing-repository-to-a-folder-plan.md`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `docs/contract/sdk-generation-and-idempotency-helpers.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
@@ -295,8 +337,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-8-define-branch-and-ref-policy.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-8-define-branch-and-ref-policy-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders.Client/Generated/HexalithFoldersIdempotencyHelpers.g.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/BranchRefPolicyConfigurationRequest.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/BranchRefPolicyConfigurationService.cs`
@@ -348,7 +390,7 @@ Reviewer: Codex on 2026-05-27
 
 ### Validation Checklist
 
-- [x] Story file loaded from `_bmad-output/implementation-artifacts/3-8-define-branch-and-ref-policy.md`
+- [x] Story file loaded from `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-8-define-branch-and-ref-policy-plan.md`
 - [x] Story Status verified as reviewable (`review`) before review and updated to `done`
 - [x] Epic and Story IDs resolved (`3.8`)
 - [x] Story Context located or warning recorded

@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 7.14. Durable per-story copy: [`7-14-test-summary.md`](./7-14-test-summary.md).
+> Canonical latest-run summary for Story 7.14. Durable per-story copy: [`7-14-test-summary.md`](7-14-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-14-publish-operations-and-audit-documentation.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-14-publish-operations-and-audit-documentation-plan.md`
 **Feature under test:** Operations-console, metadata-only audit, redaction, incident-mode, alerting-handoff, and backup/recovery documentation gates.
 
 ## Generated Tests

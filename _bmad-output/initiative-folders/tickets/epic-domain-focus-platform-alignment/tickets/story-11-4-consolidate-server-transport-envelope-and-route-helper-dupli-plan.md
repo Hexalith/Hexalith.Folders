@@ -1,15 +1,45 @@
 ---
-title: '11.4 consolidate server transport envelope and route helper duplication'
-type: 'refactor'
-created: '2026-09-08'
-status: 'done'
-baseline_commit: 'aa0b76cf39e11aed5b4299fd4c7a1d3435642faa'
-route: 'dispatch'
-review_loop_iteration: 0
-story_key: '11-4-consolidate-server-transport-envelope-and-route-helper-dupli'
-context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-11-context.md'
+ticket: 4
+status: "done"
+type: "refactor"
+baseline_revision: "aa0b76cf39e11aed5b4299fd4c7a1d3435642faa"
 ---
+
+# Story 11.4 · Consolidate Server transport, envelope, and route helper duplication
+
+## Intent
+
+The hand-written REST surface deduplicated without changing wire contracts.
+
+## Canonical acceptance criteria
+
+**Given** repeated `SafeProblem`, header/query readers, canonical-id validators, and result mappers exist across Server endpoint files
+**When** shared Server helpers and table-driven status mapping are introduced
+**Then** existing routes, response envelopes, ProblemDetails categories, status codes, and parity oracle expectations remain unchanged
+**And** the OpsConsole secret-filter drift is closed by one shared detector.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `review`
+- Manifest execution authorization: `held`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (NFR12) — see the canonical criteria and original evidence below.
+- R2 (NFR42) — see the canonical criteria and original evidence below.
+- R3 (NFR43) — see the canonical criteria and original evidence below.
+- R4 (NFR45) — see the canonical criteria and original evidence below.
+- R5 (NFR46) — see the canonical criteria and original evidence below.
+- R6 (NFR70) — see the canonical criteria and original evidence below.
+- R7 (NFR71) — see the canonical criteria and original evidence below.
+- R8 (NFR73) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `spec-11-4-consolidate-server-transport-envelope-and-route-helper-duplication.md`
+- Historical build record status: `done`
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -69,7 +99,7 @@ context:
 - [x] `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs`, `AuditEndpoints.cs`, `ProviderReadinessEndpoints.cs`, `OpsConsoleDiagnosticsEndpoints.cs` -- delete private copies; call shared types; keep typed success mappers and extras.
 - [x] `src/Hexalith.Folders.Server/FolderCanonicalErrorMapper.cs` -- Domain `FolderResultCode` table only; do not retarget Audit/OpsConsole stale mapping.
 - [x] `tests/Hexalith.Folders.Server.Tests/FolderSensitiveDiagnosticDetectorTests.cs` (+ ID and ProblemDetails factory tests) -- cover the I/O matrix, including OpsConsole-missing tokens.
-- [x] `_bmad-output/implementation-artifacts/sprint-status.yaml` -- set `11-4-consolidate-server-transport-envelope-and-route-helper-dupli` to `in-progress` only.
+- [x] `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` -- set `11-4-consolidate-server-transport-envelope-and-route-helper-dupli` to `in-progress` only.
 
 **Acceptance Criteria:**
 - Given the four endpoint files each define SafeProblem, readers, and ID/detector helpers, when this story completes, then those private copies are gone and callers use the shared Server types.

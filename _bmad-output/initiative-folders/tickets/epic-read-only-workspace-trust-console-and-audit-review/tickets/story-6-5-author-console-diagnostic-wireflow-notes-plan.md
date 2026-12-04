@@ -1,6 +1,55 @@
 ---
-baseline_commit: 4f6b154
+ticket: 5
+status: "done"
+type: "feature"
+baseline_revision: "4f6b154ceeed8465e397ab3387703cbd7d5c7a52"
 ---
+
+# Story 6.5 · Author console diagnostic wireflow notes
+
+## Intent
+
+Lightweight console wireflow notes for primary diagnostic workflows.
+
+## Canonical acceptance criteria
+
+**Given** PRD console requirements, architecture decisions F-1 through F-7, the FrontComposer technical research, and `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` exist
+**When** console wireflow notes are authored
+**Then** folder, workspace, provider, audit, incident-mode, redaction, loading, empty, and error states are described under `docs/ux/ops-console-wireflows.md`
+**And** the notes identify FrontComposer shell layout, navigation, projection-view composition, tenant/user context expectations, read-only command-suppression behavior, and generated/custom projection boundaries
+**And** the notes identify UX-DR1 through UX-DR30 and UX-DR33 through UX-DR39 implementation expectations, including keyboard-navigation, focus, non-color-only status, zoom readability, responsive fallback, disclosure outcomes, durability, indexing, and hardening evidence
+**And** the notes map UX-DR1 through UX-DR39 to owning and supporting stories, marking console-only requirements separately from cross-surface readiness, lifecycle, parity, status, and evidence semantics
+**And** the notes define the shared visible status taxonomy for readiness, locked, prepared, dirty, committed, audited, failed, stale, unavailable, inaccessible, redacted, and unknown states
+**And** primary diagnostic flows answer what happened, who or what caused it, when it happened, from which surface it came, and whether the evidence can be trusted
+**And** Stories 6.6, 6.7, 6.8, 6.9, and 6.10 cannot begin implementation until `docs/ux/ops-console-wireflows.md` exists and has been reviewed against PRD console requirements, architecture decisions F-1 through F-7, the UX design specification, and the FrontComposer technical research.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-5-author-console-diagnostic-wireflow-notes.md`
+- Historical build record status: `not recorded`
 
 # Story 6.5: Author console diagnostic wireflow notes
 
@@ -18,7 +67,7 @@ so that implementation of diagnostic pages follows reviewed information hierarch
 
 Source epic AC (epics.md#Story-6.5, lines 1366-1382):
 
-> **Given** PRD console requirements, architecture decisions F-1 through F-7, the FrontComposer technical research, and `_bmad-output/planning-artifacts/ux-design-specification.md` exist
+> **Given** PRD console requirements, architecture decisions F-1 through F-7, the FrontComposer technical research, and `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` exist
 > **When** console wireflow notes are authored
 > **Then** folder, workspace, provider, audit, incident-mode, redaction, loading, empty, and error states are described under `docs/ux/ops-console-wireflows.md`
 > **And** the notes identify FrontComposer shell layout, navigation, projection-view composition, tenant/user context expectations, read-only command-suppression behavior, and generated/custom projection boundaries
@@ -90,9 +139,9 @@ Decomposed, testable acceptance criteria. (Tests here are **content/structure ch
 
 - [x] **Task 1 — Read the four review sources and the prior Epic 6 artifacts end-to-end** (AC: #1-#8)
   - [x] Read `architecture.md` F-1 through F-7 (lines 545-551), the C6 Workspace State Transition Matrix + disposition column (lines 218-279), the read-only console boundary (concern #11, line 110), the UI source tree (lines 1173-1202), and the FrontComposer integration notes (lines 144-148).
-  - [x] Read `_bmad-output/planning-artifacts/ux-design-specification.md` in full — the Experience Principles (lines 95-101), the **Stable UX Design Requirements** table UX-DR1..UX-DR32 (lines 103-140, note the line-105 "preserve these IDs" mandate), the Component Strategy anatomy (Workspace Trust Summary, Tenant Scope Banner, Metadata-Only Folder Tree, Diagnostic Timeline, Trust Matrix, Redaction State; lines ~500-620), and the **User Journey Flows** (lines 422-491).
+  - [x] Read `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` in full — the Experience Principles (lines 95-101), the **Stable UX Design Requirements** table UX-DR1..UX-DR32 (lines 103-140, note the line-105 "preserve these IDs" mandate), the Component Strategy anatomy (Workspace Trust Summary, Tenant Scope Banner, Metadata-Only Folder Tree, Diagnostic Timeline, Trust Matrix, Redaction State; lines ~500-620), and the **User Journey Flows** (lines 422-491).
   - [x] Read the PRD console requirements: FR31, FR36, FR52-FR57, and the console NFRs (Operations Console Accessibility WCAG 2.2 AA; status-query 500 ms p95; metadata-only security; read-model determinism; status-freshness; projection scope; sensitive-metadata classification). (`prd.md`.)
-  - [x] Read `_bmad-output/planning-artifacts/research/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md` in full — shell regions, navigation convention, projection composition + override levels, `IUserContextAccessor` fail-closed bridge, command suppression, generated-vs-custom boundaries, `IQueryService`/EventStore-adapter data path.
+  - [x] Read `_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md` in full — shell regions, navigation convention, projection composition + override levels, `IUserContextAccessor` fail-closed bridge, command suppression, generated-vs-custom boundaries, `IQueryService`/EventStore-adapter data path.
   - [x] Read prior Epic 6 stories for what already exists and its exact paths/parameters: 6.1 (audit/timeline endpoints + DTOs), 6.2 (shell host, `FoldersUserContextAccessor`, bUnit fixture, `data-testid` convention), 6.3 (`OperatorDispositionBadge`, `TechnicalStateMetadata`, `DispositionLabelMapper`), 6.4 (`RedactedField`, `FieldDisclosure`, `RedactionDisclosureMapper`, `FoldersConsoleIcons`).
 
 - [x] **Task 2 — Create `docs/ux/` and the document skeleton** (AC: #1, #9)
@@ -144,10 +193,10 @@ Story 6.5 is the deliberate "design before build" gate in Epic 6. Epic line 1382
 
 | Source | Path | What 6.5 must consume |
 |---|---|---|
-| Architecture F-decisions + C6 | `_bmad-output/planning-artifacts/architecture.md` | F-1..F-7 (lines 545-551); C6 matrix + disposition column (218-279); read-only boundary concern #11 (line 110); UI tree (1173-1202); FrontComposer notes (144-148) |
-| UX design specification | `_bmad-output/planning-artifacts/ux-design-specification.md` | Experience Principles (95-101); UX-DR1..32 (103-140, **preserve IDs** per line 105); Component Strategy anatomy (~500-620); User Journey Flows (422-491) |
-| PRD console requirements | `_bmad-output/planning-artifacts/prd.md` | FR31, FR36, FR52-FR57; console NFRs (WCAG 2.2 AA; 500 ms p95 status queries; metadata-only; read-model determinism; status-freshness; projection scope; sensitive-metadata classification) |
-| FrontComposer technical research | `_bmad-output/planning-artifacts/research/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md` | Shell regions; nav convention; projection composition + 4 override levels; `IUserContextAccessor` fail-closed bridge; command suppression; generated-vs-custom boundaries; `IQueryService` data path |
+| Architecture F-decisions + C6 | `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` | F-1..F-7 (lines 545-551); C6 matrix + disposition column (218-279); read-only boundary concern #11 (line 110); UI tree (1173-1202); FrontComposer notes (144-148) |
+| UX design specification | `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` | Experience Principles (95-101); UX-DR1..32 (103-140, **preserve IDs** per line 105); Component Strategy anatomy (~500-620); User Journey Flows (422-491) |
+| PRD console requirements | `_bmad-output/initiative-folders/prd-folders/prd-folders.md` | FR31, FR36, FR52-FR57; console NFRs (WCAG 2.2 AA; 500 ms p95 status queries; metadata-only; read-model determinism; status-freshness; projection scope; sensitive-metadata classification) |
+| FrontComposer technical research | `_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md` | Shell regions; nav convention; projection composition + 4 override levels; `IUserContextAccessor` fail-closed bridge; command suppression; generated-vs-custom boundaries; `IQueryService` data path |
 
 ### What already exists (so the notes describe composition, not reinvention)
 
@@ -177,7 +226,7 @@ Epic-line-1380 terms map as: `readiness`→provider/workspace readiness (Epic 3/
 
 - **Metadata header:** follow `docs/adrs/0000-template.md` / `docs/exit-criteria/_template.md` — an `## Ownership Metadata` block with `owner_workstream`, `future_test_use`, `known_omissions`, `mutation_rules`, `non_policy_placeholder`, `synthetic_data_only`. Set `synthetic_data_only: true` and use only synthetic example identifiers (`acme`, `tenant-a`, `folder-123`, `task-…`) — never real tenant/folder/credential data (concern #6 metadata-only + the project rule that docs examples are metadata-only).
 - **Diagrams:** reuse Mermaid `flowchart` for the three journeys (the UX spec already does, lines 428-482). ASCII boxes for per-view layout hierarchy are fine and keep it "notes."
-- **Cite sources inline** the way prior stories' "References" do: `[Source: _bmad-output/planning-artifacts/architecture.md line 549 — F-5 …]`.
+- **Cite sources inline** the way prior stories' "References" do: `[Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md line 549 — F-5 …]`.
 - **Markdown hygiene:** the repo uses `.editorconfig` (LF for YAML/shell; the rest CRLF/UTF-8, trailing whitespace trimmed, final newline). New Markdown follows the same `.editorconfig` resolution as other `docs/` files.
 - **No localization in the doc body** beyond documenting localization entry points (English; FR parity is deferred to Story 6.11 — this story owns the *note* about it, not the implementation).
 
@@ -201,21 +250,21 @@ Commit convention: `feat(story-6.5): <description>`. This story's commit touches
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-6.5` (lines 1366-1382) — story statement + acceptance criteria + the 6.6-6.10 blocking gate]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-6` (lines 1305-1311) — Epic 6 scope: "implements UX-DR1 through UX-DR30 directly; UX-DR31 and UX-DR32 verified through Story 6.11 and release-evidenced through Workstream 7"; consume shared semantics, do not invent UI-only state]
-- [Source: `_bmad-output/planning-artifacts/architecture.md` lines 545-551 — F-1 (Blazor Server) / F-2 (SignalR, projections-only, no aggregate access) / F-3 (Fluent UI, WCAG 2.2 AA) / F-4 (operator-disposition primary visual) / F-5 (redaction lock-icon) / F-6 (incident-mode `/_admin/incident-stream` + 3 guardrails) / F-7 (p95<1.5s, p99<3s, degraded 5s; skeleton 400ms; cancel 2s)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md` lines 218-279 — C6 Workspace State Transition Matrix: 11 states + operator-disposition column; `DispositionLabelMapper.cs` sourced from this table (line 279)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md` line 110 — cross-cutting concern #11: read-only, projection-backed, metadata-only console; redacted distinct from unknown/missing]
-- [Source: `_bmad-output/planning-artifacts/architecture.md` lines 1173-1202 — `Hexalith.Folders.UI` source tree + console component inventory (Pages, Layout, Components, Services)]
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification.md` lines 103-140 — UX-DR1..UX-DR32 (line 105: `docs/ux/ops-console-wireflows.md` "must preserve these IDs")]
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification.md` lines 422-491 — User Journey Flows 1/2/3 (Mermaid) + Journey Patterns]
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification.md` ~lines 500-620 — Component Strategy anatomy: Workspace Trust Summary, Tenant Scope Banner, Metadata-Only Folder Tree, Diagnostic Timeline, Trust Matrix, Redaction-and-Inaccessibility State]
-- [Source: `_bmad-output/planning-artifacts/prd.md` — FR31, FR36, FR52-FR57; NFR Operations Console Accessibility (WCAG 2.2 AA, keyboard, non-color-only, focus, zoom); NFR status-query 500 ms p95; NFR security/metadata-only; NFR read-model determinism; NFR status-freshness; NFR ops-console projection scope; NFR sensitive-metadata classification]
-- [Source: `_bmad-output/planning-artifacts/research/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md` — FrontComposerShell regions; FrontComposerNavigation convention; ProjectionRenderer + 4 override levels; `IUserContextAccessor` fail-closed `Null`→`Folders` bridge (`Services.Replace`); command suppression (no `[Command]`/no `AddHexalithEventStore` in MVP); generated `.g.cs` vs custom boundaries; `IQueryService`-over-`Hexalith.Folders.Client` data path]
-- [Source: `_bmad-output/implementation-artifacts/6-1-audit-and-operation-timeline-query-endpoints.md` — audit/timeline endpoints + DTOs + authorization-before-observation; redaction-consistency invariant]
-- [Source: `_bmad-output/implementation-artifacts/6-2-scaffold-frontcomposer-hosted-read-only-operations-console.md` — shell host, `FoldersUserContextAccessor`, Interactive Server, `data-testid` + `FocusOnNavigate` conventions]
-- [Source: `_bmad-output/implementation-artifacts/6-3-render-operator-disposition-labels-as-primary-visual.md` — `OperatorDispositionBadge`, `TechnicalStateMetadata`, `DispositionLabelMapper`, C6 parity test]
-- [Source: `_bmad-output/implementation-artifacts/6-4-implement-sensitive-metadata-redaction-affordance.md` — `RedactedField`, `FieldDisclosure`, `RedactionDisclosureMapper`, `FoldersConsoleIcons`; redacted ≠ unknown ≠ missing rule; note: "FR parity is owned by Story 6.5 (wireflow notes) + Story 6.11 (verification)"]
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-6.5` (lines 1366-1382) — story statement + acceptance criteria + the 6.6-6.10 blocking gate]
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic-6` (lines 1305-1311) — Epic 6 scope: "implements UX-DR1 through UX-DR30 directly; UX-DR31 and UX-DR32 verified through Story 6.11 and release-evidenced through Workstream 7"; consume shared semantics, do not invent UI-only state]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` lines 545-551 — F-1 (Blazor Server) / F-2 (SignalR, projections-only, no aggregate access) / F-3 (Fluent UI, WCAG 2.2 AA) / F-4 (operator-disposition primary visual) / F-5 (redaction lock-icon) / F-6 (incident-mode `/_admin/incident-stream` + 3 guardrails) / F-7 (p95<1.5s, p99<3s, degraded 5s; skeleton 400ms; cancel 2s)]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` lines 218-279 — C6 Workspace State Transition Matrix: 11 states + operator-disposition column; `DispositionLabelMapper.cs` sourced from this table (line 279)]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` line 110 — cross-cutting concern #11: read-only, projection-backed, metadata-only console; redacted distinct from unknown/missing]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` lines 1173-1202 — `Hexalith.Folders.UI` source tree + console component inventory (Pages, Layout, Components, Services)]
+- [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` lines 103-140 — UX-DR1..UX-DR32 (line 105: `docs/ux/ops-console-wireflows.md` "must preserve these IDs")]
+- [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` lines 422-491 — User Journey Flows 1/2/3 (Mermaid) + Journey Patterns]
+- [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` ~lines 500-620 — Component Strategy anatomy: Workspace Trust Summary, Tenant Scope Banner, Metadata-Only Folder Tree, Diagnostic Timeline, Trust Matrix, Redaction-and-Inaccessibility State]
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md` — FR31, FR36, FR52-FR57; NFR Operations Console Accessibility (WCAG 2.2 AA, keyboard, non-color-only, focus, zoom); NFR status-query 500 ms p95; NFR security/metadata-only; NFR read-model determinism; NFR status-freshness; NFR ops-console projection scope; NFR sensitive-metadata classification]
+- [Source: `_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md` — FrontComposerShell regions; FrontComposerNavigation convention; ProjectionRenderer + 4 override levels; `IUserContextAccessor` fail-closed `Null`→`Folders` bridge (`Services.Replace`); command suppression (no `[Command]`/no `AddHexalithEventStore` in MVP); generated `.g.cs` vs custom boundaries; `IQueryService`-over-`Hexalith.Folders.Client` data path]
+- [Source: `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-1-audit-and-operation-timeline-query-endpoints-plan.md` — audit/timeline endpoints + DTOs + authorization-before-observation; redaction-consistency invariant]
+- [Source: `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-2-scaffold-frontcomposer-hosted-read-only-operations-console-plan.md` — shell host, `FoldersUserContextAccessor`, Interactive Server, `data-testid` + `FocusOnNavigate` conventions]
+- [Source: `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-3-render-operator-disposition-labels-as-primary-visual-plan.md` — `OperatorDispositionBadge`, `TechnicalStateMetadata`, `DispositionLabelMapper`, C6 parity test]
+- [Source: `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/6-4-implement-sensitive-metadata-redaction-affordance.md` — `RedactedField`, `FieldDisclosure`, `RedactionDisclosureMapper`, `FoldersConsoleIcons`; redacted ≠ unknown ≠ missing rule; note: "FR parity is owned by Story 6.5 (wireflow notes) + Story 6.11 (verification)"]
 - [Source: `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Shell/Components/Layout/FrontComposerNavigation.razor.cs` — authoritative source for the `/{boundedContextLowercase}/{projectionTypeNameKebabCase}` nav route convention; and `Hexalith.FrontComposer.Contracts/Attributes/` for the `[ProjectionTemplate]`/`[ProjectionSlot]`/`[ProjectionViewOverride]` override levels (the research doc describes these only generically)]
 - [Note: architecture F-1 (line 545) and the UI-tree comment (line 1173) say "Blazor Server"; Story 6.2's epic AC and as-built host are a "Blazor Web App host using Interactive Server rendering." The wireflow notes must use the as-built term and reconcile the two — do not revert to the architecture's looser shorthand.]
 - [Source: `docs/adrs/0000-template.md` + `docs/exit-criteria/_template.md` — Ownership-Metadata header convention for `docs/` artifacts to mirror]
@@ -255,12 +304,12 @@ AC-7 gate-review self-check (traceability anchor):
 
 Test-automation artifact (added by the later `bmad-qa-generate-e2e-tests` QA step, not the dev step):
 
-- `tests/Hexalith.Folders.Testing.Tests/OpsConsoleWireflowNotesTests.cs` — **new**. 17-fact content/structure validation gate over `docs/ux/ops-console-wireflows.md` (executable form of the AC-7 gate self-review). See `_bmad-output/implementation-artifacts/tests/6-5-test-summary.md`. 17/17 passing.
+- `tests/Hexalith.Folders.Testing.Tests/OpsConsoleWireflowNotesTests.cs` — **new**. 17-fact content/structure validation gate over `docs/ux/ops-console-wireflows.md` (executable form of the AC-7 gate self-review). See `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tests/6-5-test-summary.md`. 17/17 passing.
 
 Bookkeeping (permitted story/sprint tracking, under `_bmad-output/`):
 
-- `_bmad-output/implementation-artifacts/6-5-author-console-diagnostic-wireflow-notes.md` — task checkboxes, Dev Agent Record, Change Log, Status.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — story status ready-for-dev → in-progress → review; `last_updated` bumped.
+- `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-5-author-console-diagnostic-wireflow-notes-plan.md` — task checkboxes, Dev Agent Record, Change Log, Status.
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` — story status ready-for-dev → in-progress → review; `last_updated` bumped.
 
 ## Senior Developer Review (AI)
 

@@ -1,6 +1,60 @@
 ---
-baseline_commit: 9afacf6
+ticket: 8
+status: "done"
+type: "feature"
+baseline_revision: "9afacf6cb247cc05836fd22782ce258ada51e1d2"
 ---
+
+# Story 4.8 · Query file context with policy boundaries
+
+## Intent
+
+File tree, metadata, search, glob, bounded range-read, and extension-safe semantic context-query behavior.
+
+## Canonical acceptance criteria
+
+**Given** the actor has context-query permission
+**When** a context query runs
+**Then** tenant access, folder ACL, path policy, sensitivity classification, binary/large-file policy, cancellation, authoritative-content-source rules, and C4 limits are enforced before execution: at most 100 requested paths, 2,000 tree entries, 500 search/glob results, 262,144 bytes per bounded range, 1,048,576 serialized aggregate bytes, and 2 seconds of server execution
+**And** denied queries produce metadata-only audit evidence
+**And** any semantic/RAG retrieval backend, including Hexalith.Memories, is invoked only after Folders authorization and policy checks pass
+**And** tree, metadata, range, glob, and search families return their canonical result/error and truncation semantics independently, and derived semantic indexes are never authoritative for tenant access, folder ACL, file truth, workspace state, or audit truth.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-8-query-file-context-with-policy-boundaries.md`
+- Historical build record status: `not recorded`
 
 # Story 4.8: Query file context with policy boundaries
 
@@ -86,13 +140,13 @@ so that task context is useful without unbounded scans, stale derived-index auth
 
 ### Source Context
 
-- Epic 4 requires file tree, metadata, search, glob, bounded range-read, and extension-safe semantic context-query behavior with policy boundaries. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.8: Query file context with policy boundaries`]
-- PRD FR34-FR36 require file context queries with bounded retrieval, search/glob/metadata operations, and policy-safe behavior. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- PRD NFRs require tenant isolation on every query, C4 input/response bounds, no unbounded workspace scans, and metadata-only audit/diagnostic evidence. [Source: `_bmad-output/planning-artifacts/prd.md#Non-Functional Requirements`]
+- Epic 4 requires file tree, metadata, search, glob, bounded range-read, and extension-safe semantic context-query behavior with policy boundaries. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.8: Query file context with policy boundaries`]
+- PRD FR34-FR36 require file context queries with bounded retrieval, search/glob/metadata operations, and policy-safe behavior. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- PRD NFRs require tenant isolation on every query, C4 input/response bounds, no unbounded workspace scans, and metadata-only audit/diagnostic evidence. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional Requirements`]
 - Contract notes define the binding authorization order for context queries: `tenant_access -> folder_acl -> path_policy -> sensitivity_classification -> c4_bounds -> query_execution`. [Source: `docs/contract/file-context-contract-groups.md#Authorization-order vocabulary`]
 - `FileContextContractGroupTests` already verifies context operations omit idempotency, declare read consistency, use safe-denial vocabulary, and preserve C4 bounds/range semantics. [Source: `tests/Hexalith.Folders.Contracts.Tests/OpenApi/FileContextContractGroupTests.cs`]
 - OpenAPI already declares context-query routes under `/api/v1/folders/{folderId}/workspaces/{workspaceId}/context/*`. Runtime endpoints may not exist yet. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`]
-- Memories/RAG research says Folders must remain the policy enforcement point and Memories/semantic indexes must be invoked only after current Folders authorization and policy checks. [Source: `_bmad-output/planning-artifacts/research/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md`]
+- Memories/RAG research says Folders must remain the policy enforcement point and Memories/semantic indexes must be invoked only after current Folders authorization and policy checks. [Source: `_bmad-output/initiative-folders/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md`]
 
 ### Previous Story Intelligence
 
@@ -175,9 +229,9 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-8-query-file-context-with-policy-boundaries.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-8-query-file-context-with-policy-boundaries-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
 - `src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs`
 - `src/Hexalith.Folders/Queries/FileContext/IWorkspaceFileContextSource.cs`
 - `src/Hexalith.Folders/Queries/FileContext/IWorkspaceFileSensitivityClassifier.cs`

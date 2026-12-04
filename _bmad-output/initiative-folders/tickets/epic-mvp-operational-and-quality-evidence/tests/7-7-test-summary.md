@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 7.7. Durable per-story copy: [`7-7-test-summary.md`](./7-7-test-summary.md).
+> Canonical latest-run summary for Story 7.7. Durable per-story copy: [`7-7-test-summary.md`](7-7-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-7-add-capacity-smoke-ci-gate.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-7-add-capacity-smoke-ci-gate-plan.md`
 **Feature under test:** Capacity-smoke PR CI workflow, focused gate script, lifecycle load harness status-step evidence, non-production threshold posture, and metadata-only report contract.
 
 ## Generated Tests

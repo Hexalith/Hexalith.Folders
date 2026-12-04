@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 7.13. Durable per-story copy: [`7-13-test-summary.md`](./7-13-test-summary.md).
+> Canonical latest-run summary for Story 7.13. Durable per-story copy: [`7-13-test-summary.md`](7-13-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-13-publish-api-sdk-cli-and-mcp-consumer-references.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-13-publish-api-sdk-cli-and-mcp-consumer-references-plan.md`
 **Feature under test:** Consumer API/SDK, CLI, MCP, auth, lifecycle-diagram, example-validation, and release-readiness documentation gates.
 
 ## Generated Tests

@@ -1,6 +1,38 @@
 ---
-baseline_commit: 87163d461adf4e892dc7f81d1c375e6bbe2351d8
+ticket: 1
+status: "done"
+type: "feature"
+baseline_revision: "87163d461adf4e892dc7f81d1c375e6bbe2351d8"
 ---
+
+# Story 9.1 · Adopt the EventStore and Tenants platform Aspire helpers
+
+## Intent
+
+The Folders AppHost to compose EventStore and Tenants via the shared platform Aspire helpers.
+
+## Canonical acceptance criteria
+
+**Given** `FoldersAspireModule.AddHexalithFolders` / `AddFoldersSharedDaprComponents` hand-roll the EventStore/Tenants sidecars and the shared `statestore`/`pubsub` components
+**When** the AppHost is refactored to call `AddHexalithEventStore(eventStore, adminServer: null, …)` + `AddHexalithTenantsServer(eventStoreResources, …)`, the AppHost csproj references `Hexalith.EventStore.Aspire` + `Hexalith.Tenants.Aspire` (dropping the direct EventStore/Tenants runtime project refs), and the `statestore.yaml`/`pubsub.yaml`/`resiliency.yaml` Dapr component files are added under `DaprComponents/`
+**Then** `folders`, `folders-workers`, and `folders-ui` keep identical app-IDs, sidecars, and references, and no hand-rolled EventStore/Tenants Dapr wiring remains
+**And** `AspireTopologyTests` + `AppHostBootSmokeTests` are updated and green, and `aspire run` brings the topology up healthy.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `9-1-adopt-eventstore-and-tenants-platform-aspire-helpers.md`
+- Historical build record status: `not recorded`
 
 # Story 9.1: Adopt the EventStore and Tenants platform Aspire helpers
 
@@ -155,9 +187,9 @@ Tenants `statestore.yaml` is `type: state.redis` with `redisHost localhost:6379`
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 9.1 (lines 1821-1832); AR-INFRA-01/02 (lines 328-329)]
-- [Source: _bmad-output/planning-artifacts/sprint-change-proposal-2026-06-22-apphost-memories-platform-alignment.md#Section 4.1/4.4/4.5 + Section 5 success criteria]
-- [Source: _bmad-output/planning-artifacts/architecture.md#AppHost Composition (§396-400); I-1 (§559); I-3 (§561); I-4 (§562)]
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 9.1 (lines 1821-1832); AR-INFRA-01/02 (lines 328-329)]
+- [Source: _bmad-output/initiative-folders/sprint-change-proposal-2026-06-22-apphost-memories-platform-alignment/sprint-change-proposal-2026-06-22-apphost-memories-platform-alignment.md#Section 4.1/4.4/4.5 + Section 5 success criteria]
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md#AppHost Composition (§396-400); I-1 (§559); I-3 (§561); I-4 (§562)]
 - [Source: src/Hexalith.Folders.AppHost/Program.cs; src/Hexalith.Folders.Aspire/FoldersAspireModule.cs; src/Hexalith.Folders.Aspire/HexalithFoldersResources.cs; src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj; Directory.Build.props; Directory.Packages.props]
 - [Source: Hexalith.Tenants/src/Hexalith.Tenants.AppHost/Program.cs (composition reference); Hexalith.Tenants/src/Hexalith.Tenants.AppHost/DaprComponents/{statestore,pubsub,resiliency}.yaml]
 - [Source: Hexalith.EventStore/src/Hexalith.EventStore.Aspire/{HexalithEventStoreExtensions.cs:68,126,141,221,245,287, HexalithEventStoreResources.cs:16-21, HexalithEventStorePlatformExtensions.cs:57, HexalithEventStoreDomainModuleExtensions.cs:89-90}]
@@ -262,11 +294,11 @@ targets the EventStore release commit `c6e40e6b` (v3.18.0), which includes `79fb
 - `tests/Hexalith.Folders.IntegrationTests/AspireTopologyTests.cs` (modified)
 - `tests/Hexalith.Folders.IntegrationTests/Hexalith.Folders.IntegrationTests.csproj` (modified — test-only EventStore.Aspire ref)
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/AppHostPlatformCompositionConformanceTests.cs` (new — AC2/AC3 guardrails)
-- `_bmad-output/implementation-artifacts/tests/9-1-test-summary.md` (new — durable QA automation summary)
-- `_bmad-output/implementation-artifacts/tests/test-summary.md` (modified — canonical latest-run summary)
+- `_bmad-output/initiative-folders/tickets/epic-apphost-and-search-index-topology/tests/9-1-test-summary.md` (new — durable QA automation summary)
+- `_bmad-output/initiative-folders/tests/test-summary.md` (modified — canonical latest-run summary)
 - `Hexalith.EventStore` (submodule pointer → `c6e40e6b` / v3.18.0, includes implementation commit `79fb952b`)
-- `_bmad-output/implementation-artifacts/9-1-adopt-eventstore-and-tenants-platform-aspire-helpers.md` (story tracking)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status tracking)
+- `_bmad-output/initiative-folders/tickets/epic-apphost-and-search-index-topology/tickets/story-9-1-adopt-the-eventstore-and-tenants-platform-aspire-helpers-plan.md` (story tracking)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (status tracking)
 
 **Hexalith.EventStore submodule (implementation committed as `79fb952b`, released at gitlink target `c6e40e6b`):**
 - `src/Hexalith.EventStore.Aspire/HexalithEventStoreExtensions.cs` (nullable adminServer/adminUI + guarded admin wiring)

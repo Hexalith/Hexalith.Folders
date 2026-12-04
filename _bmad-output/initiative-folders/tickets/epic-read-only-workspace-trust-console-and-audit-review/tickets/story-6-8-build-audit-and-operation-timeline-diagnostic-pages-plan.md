@@ -1,6 +1,50 @@
 ---
-baseline_commit: f7774d1
+ticket: 8
+status: "done"
+type: "feature"
+baseline_revision: "f7774d1c82754d984f3f74e856e6905e30b615ac"
 ---
+
+# Story 6.8 · Build audit and operation-timeline diagnostic pages
+
+## Intent
+
+Audit and operation-timeline diagnostic pages.
+
+## Canonical acceptance criteria
+
+**Given** audit projection endpoints and console wireflow notes exist
+**When** audit and timeline pages render
+**Then** records are paginated, filtered, tenant-scoped, and show actor, task, operation, correlation, folder, provider, timestamp, result, duration, state transition, and sanitized error category where authorized
+**And** sensitive metadata classification and redaction affordances are applied consistently.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-8-build-audit-and-operation-timeline-diagnostic-pages.md`
+- Historical build record status: `not recorded`
 
 # Story 6.8: Build audit and operation-timeline diagnostic pages
 
@@ -174,12 +218,12 @@ Recent epic-6 commits are strictly additive UI work on `src/Hexalith.Folders.UI/
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 6.8] (L1410–1421) — story statement + AC; Epic 6 context L1305–1311.
-- [Source: _bmad-output/planning-artifacts/architecture.md#Frontend Architecture (Read-Only Operations Console)] (L543–551) — decisions F-1…F-7; UI/projection access L143–149; custom-component allow-list incl. "Diagnostic Timeline" L167; audit projection D-10 L469; sensitive-metadata tier S-6/C9 L480/L187; metadata-only boundaries L90–91; console boundary concern #11 L110; must-distinguish states L166/L168; perf budget F-7 L551/L1497.
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 6.8] (L1410–1421) — story statement + AC; Epic 6 context L1305–1311.
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Frontend Architecture (Read-Only Operations Console)] (L543–551) — decisions F-1…F-7; UI/projection access L143–149; custom-component allow-list incl. "Diagnostic Timeline" L167; audit projection D-10 L469; sensitive-metadata tier S-6/C9 L480/L187; metadata-only boundaries L90–91; console boundary concern #11 L110; must-distinguish states L166/L168; perf budget F-7 L551/L1497.
 - [Source: docs/ux/ops-console-wireflows.md#§3.4 Audit view] — Diagnostic Timeline (UX-DR8) information hierarchy + ASCII sketch; §2 status taxonomy; §3.6 redaction; §3.7 loading; §3.8 empty (4 reasons); §3.9 safe error; §4 UX-DR console expectations; §6 five trust questions; §7 pending inputs (C2/C3/C4/C5 + French deferral). C4 filter rejection-only is §3.4 + §7.
-- [Source: _bmad-output/planning-artifacts/ux-design-specification.md] — UX-DR1…UX-DR32 (L107–140); Diagnostic Timeline anatomy (L558–568); responsive/accessibility strategy (L702–787); audit timeline in the screen-reader review list (L770).
-- [Source: _bmad-output/implementation-artifacts/6-1-audit-and-operation-timeline-query-endpoints.md] — the implemented server contract; Dev Notes assign console rendering to Story 6.8.
-- [Source: _bmad-output/implementation-artifacts/6-7-build-provider-readiness-and-support-diagnostic-pages.md] + `6-6-…md` — the page pattern, freshness-honesty fix, placeholder-resolution pattern, File-List-fidelity lesson, 372/372 baseline.
+- [Source: _bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md] — UX-DR1…UX-DR32 (L107–140); Diagnostic Timeline anatomy (L558–568); responsive/accessibility strategy (L702–787); audit timeline in the screen-reader review list (L770).
+- [Source: _bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-1-audit-and-operation-timeline-query-endpoints-plan.md] — the implemented server contract; Dev Notes assign console rendering to Story 6.8.
+- [Source: _bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-7-build-provider-readiness-and-support-diagnostic-pages-plan.md] + `6-6-…md` — the page pattern, freshness-honesty fix, placeholder-resolution pattern, File-List-fidelity lesson, 372/372 baseline.
 - SDK (read-only reference, **do not edit**): `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs` — `IClient` audit/timeline methods + `AuditTrailPage`/`AuditRecord`/`OperationTimelinePage`/`OperationTimelineEntry`/`DiagnosticStateTransition`/`PaginationMetadata`/`FreshnessMetadata`/`RedactableAudit*`/`ChangedPathEvidence2` and the `CanonicalErrorCategory`/`LifecycleState`/`OperatorDispositionLabel`/`RedactionMetadataVisibility`/`DiagnosticFieldClassification`/`RedactableAuditTimestampPrecision`/`ChangedPathEvidenceEvidenceKind`/`PaginationMetadataTruncatedReason`/`ReadConsistencyClass` enums.
 - Reuse targets: `src/Hexalith.Folders.UI/Components/{OperatorDispositionBadge,TechnicalStateMetadata,RedactedField,SafeCopyId,TenantScopeBanner,ConsoleEmptyState,ConsoleErrorPanel}.razor`; `src/Hexalith.Folders.UI/Services/{RedactionDisclosureMapper,FieldDisclosure,ConsoleStatusText,ConsoleErrorPresenter,DispositionLabelMapper,EmptyStateReason}.cs`. Seam to resolve: `Components/Pages/Workspace.razor` L63–67 + `Workspace.razor.cs` L222–228.
 - Test infra: `tests/Hexalith.Folders.UI.Tests/{DiagnosticTestContext,BadgeRenderingFixture,ConsoleTestAssertions,NavigationContractTests}.cs`; `tests/Hexalith.Folders.UI.E2E.Tests/{Routes/ConsoleRoutes.cs,Smoke/ProviderRouteSmokeTests.cs}`. Safety fixtures: `tests/fixtures/{audit-leakage-corpus.json,safety-channel-inventory.json}`; gate `tests/tools/run-safety-invariant-gates.ps1`.
@@ -246,8 +290,8 @@ Claude Opus 4.8 (claude-opus-4-8, 1M context)
 
 **Story tracking — modified**
 
-- `_bmad-output/implementation-artifacts/6-8-build-audit-and-operation-timeline-diagnostic-pages.md` (this file: `baseline_commit`, Status, checkboxes, Dev Agent Record)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (`6-8-…` status, `last_updated`)
+- `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-8-build-audit-and-operation-timeline-diagnostic-pages-plan.md` (this file: `baseline_commit`, Status, checkboxes, Dev Agent Record)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (`6-8-…` status, `last_updated`)
 
 ## Senior Developer Review (AI)
 

@@ -1,3 +1,53 @@
+---
+ticket: 4
+status: "done"
+type: "feature"
+---
+
+# Story 3.4 · Forgejo capability discovery, safe readiness, and contract-drift detection
+
+## Intent
+
+Forgejo capability discovery, safe readiness, and versioned contract-drift detection.
+
+## Canonical acceptance criteria
+
+**Given** supported Forgejo versions are listed
+**When** readiness and capability discovery run through the canonical provider port
+**Then** supported API behavior and safe failure metadata are returned without repository mutation
+**And** supported Forgejo version snapshots are pinned
+**When** contract tests and nightly drift checks run
+**Then** schema drift is classified as warning or failure according to policy
+**And** readiness cannot report ready for an unsupported or failing provider version
+**And** repository/ref behavior is owned by Story 3.12 and file/commit/status behavior by Story 3.13.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-4-implement-forgejo-provider-adapter-and-drift-detection.md`
+- Historical build record status: `not recorded`
+
 # Story 3.4: Implement Forgejo provider adapter and drift detection
 
 Status: done
@@ -122,10 +172,10 @@ so that Forgejo support is verified against pinned API behavior.
 
 ### Source Context
 
-- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider support evidence without exposing secrets. Story 3.4 is the concrete Forgejo adapter and drift-detection slice behind that provider port. [Source: `_bmad-output/planning-artifacts/epics.md#Story 3.4`]
-- PRD FR15-FR23 require provider bindings, readiness diagnostics, repository binding, branch/ref policy, provider/credential/repository/capability metadata, and explicit GitHub/Forgejo capability differences without secrets. [Source: `_bmad-output/planning-artifacts/prd.md#Provider Readiness and Repository Binding`]
-- Architecture requires Forgejo to use a typed `HttpClient` wrapper fed by per-version `swagger.v1.json` snapshots and a `supported-versions.json` manifest; generic Gitea clients, generated clients, and unstructured contract tests are rejected because they hide version skew and drift risk. [Source: `_bmad-output/planning-artifacts/architecture.md#API & Communication Patterns`]
-- Architecture requires known provider failures to be distinguished from unknown outcomes; unknown outcomes enter reconciliation instead of silent retry. [Source: `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-05`]
+- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider support evidence without exposing secrets. Story 3.4 is the concrete Forgejo adapter and drift-detection slice behind that provider port. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.4`]
+- PRD FR15-FR23 require provider bindings, readiness diagnostics, repository binding, branch/ref policy, provider/credential/repository/capability metadata, and explicit GitHub/Forgejo capability differences without secrets. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider Readiness and Repository Binding`]
+- Architecture requires Forgejo to use a typed `HttpClient` wrapper fed by per-version `swagger.v1.json` snapshots and a `supported-versions.json` manifest; generic Gitea clients, generated clients, and unstructured contract tests are rejected because they hide version skew and drift risk. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#API & Communication Patterns`]
+- Architecture requires known provider failures to be distinguished from unknown outcomes; unknown outcomes enter reconciliation instead of silent retry. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-05`]
 - Official Forgejo release pages checked during story creation show `v15.0.2` as the latest LTS release and `v11.0.14` as an older still-supported LTS line on 2026-05-20; official API docs state the API is major-version compatible, Swagger is enabled by default, and each instance exposes API docs at `/api/swagger` plus OpenAPI at `/swagger.v1.json`. [Source: `https://forgejo.org/releases/`; `https://forgejo.org/docs/v15.0/user/api-usage/`]
 
 ### Previous Story Intelligence
@@ -218,19 +268,19 @@ so that Forgejo support is verified against pinned API behavior.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.4`
-- `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-03`
-- `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-04`
-- `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-05`
-- `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-06`
-- `_bmad-output/planning-artifacts/prd.md#Provider Readiness and Repository Binding`
-- `_bmad-output/planning-artifacts/architecture.md#Provider boundaries`
-- `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`
-- `_bmad-output/planning-artifacts/architecture.md#External integrations`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.4`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-03`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-04`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-05`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-06`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider Readiness and Repository Binding`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Provider boundaries`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#External integrations`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
-- `_bmad-output/implementation-artifacts/3-1-configure-provider-binding-and-credential-reference.md`
-- `_bmad-output/implementation-artifacts/3-2-define-igitprovider-port-and-capability-model.md`
-- `_bmad-output/implementation-artifacts/3-3-implement-github-provider-adapter.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-1-configure-provider-binding-and-credential-reference-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-2-define-igitprovider-port-and-capability-model-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-3-github-capability-discovery-and-safe-readiness-plan.md`
 - `Directory.Packages.props`
 - `src/Hexalith.Folders/Hexalith.Folders.csproj`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/TenantFolderProviderContractGroupTests.cs`
@@ -311,8 +361,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-4-implement-forgejo-provider-adapter-and-drift-detection.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-4-forgejo-capability-discovery-safe-readiness-and-contract-dri-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Providers/Forgejo/ForgejoApiClientRequest.cs`
 - `src/Hexalith.Folders/Providers/Forgejo/ForgejoApiFailureCondition.cs`
 - `src/Hexalith.Folders/Providers/Forgejo/ForgejoAuthorizationHeader.cs`

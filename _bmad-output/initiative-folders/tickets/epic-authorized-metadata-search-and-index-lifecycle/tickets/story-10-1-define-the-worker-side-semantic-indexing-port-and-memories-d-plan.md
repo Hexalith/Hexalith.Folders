@@ -1,6 +1,39 @@
 ---
-baseline_commit: 9c8cfc9
+ticket: 1
+status: "done"
+type: "feature"
+baseline_revision: "9c8cfc91bc87c07850f7d3c4f4394f7c73e3bf88"
 ---
+
+# Story 10.1 · Define the Worker-Side Search-Index Publication Port
+
+## Intent
+
+A worker-owned search-index publication port with a narrow Memories contracts dependency.
+
+## Canonical acceptance criteria
+
+**Given** the architecture restricts the Memories dependency to `Hexalith.Folders.Workers`
+**When** a worker-side search-index publication port is defined and `Hexalith.Folders.Workers` takes a `Hexalith.Memories.Contracts` reference (the `SearchIndexEntryChanged` / `SearchIndexEntryRemoved` CloudEvent contracts) + Dapr pub/sub — NOT `Hexalith.Memories.Client.Rest`, whose `IngestAsync` drives the separate RAG memory-ingestion subsystem, not the search index
+**Then** no other project (Contracts, core, CLI, MCP, UI, Server) depends on Memories.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR31) — see the canonical criteria and original evidence below.
+- R2 (FR46) — see the canonical criteria and original evidence below.
+- R3 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `10-1-define-worker-side-semantic-indexing-port-and-memories-dependency.md`
+- Historical build record status: `not recorded`
 
 # Story 10.1: Define the worker-side semantic-indexing port and Memories dependency
 
@@ -94,13 +127,13 @@ Out of scope:
 
 ### Source facts
 
-- Epic 10 goal: authorized file changes are asynchronously indexed into Memories through a worker-side producer and a Folders-owned bridge projection, activating Epic 9 routing and later exposing an authorized, security-trimmed query facade. [Source: `_bmad-output/planning-artifacts/epics.md` "Epic 10: Folders Worker-Side Semantic-Indexing Producer And Bridge Projection"]
-- Story 10.1 seed AC: Memories dependency is restricted to `Hexalith.Folders.Workers`; when the worker-side semantic-indexing port is defined and Workers references `Hexalith.Memories.Client.Rest` + `Hexalith.Memories.Contracts`, no other Folders project depends on Memories. [Source: `_bmad-output/planning-artifacts/epics.md` "Story 10.1"]
-- Memories is a separate Dapr-enabled derived semantic index, not an authoritative Folders datastore. File content may be read by workers after authorization and sent to Memories for indexing, but it must not be embedded in Folders events, projections, logs, traces, metrics, audit records, or error responses. [Source: `_bmad-output/planning-artifacts/architecture.md` "Hexalith.Memories integration implications"]
-- Architecture requires a worker-side semantic-indexing port before any direct Memories reference; only `Hexalith.Folders.Workers` may initially depend on `Hexalith.Memories.Client.Rest` / `Hexalith.Memories.Contracts`. [Source: `_bmad-output/planning-artifacts/architecture.md` "Hexalith.Memories integration implications"]
-- Authorization and policy order for future indexing is tenant access -> folder ACL -> path policy -> sensitivity classification -> size/type limits -> Memories. Story 10.1 should shape request data for that order but must not implement the event-driven indexing flow yet. [Source: `_bmad-output/planning-artifacts/architecture.md` "Hexalith.Memories integration implications"]
+- Epic 10 goal: authorized file changes are asynchronously indexed into Memories through a worker-side producer and a Folders-owned bridge projection, activating Epic 9 routing and later exposing an authorized, security-trimmed query facade. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` "Epic 10: Folders Worker-Side Semantic-Indexing Producer And Bridge Projection"]
+- Story 10.1 seed AC: Memories dependency is restricted to `Hexalith.Folders.Workers`; when the worker-side semantic-indexing port is defined and Workers references `Hexalith.Memories.Client.Rest` + `Hexalith.Memories.Contracts`, no other Folders project depends on Memories. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` "Story 10.1"]
+- Memories is a separate Dapr-enabled derived semantic index, not an authoritative Folders datastore. File content may be read by workers after authorization and sent to Memories for indexing, but it must not be embedded in Folders events, projections, logs, traces, metrics, audit records, or error responses. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` "Hexalith.Memories integration implications"]
+- Architecture requires a worker-side semantic-indexing port before any direct Memories reference; only `Hexalith.Folders.Workers` may initially depend on `Hexalith.Memories.Client.Rest` / `Hexalith.Memories.Contracts`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` "Hexalith.Memories integration implications"]
+- Authorization and policy order for future indexing is tenant access -> folder ACL -> path policy -> sensitivity classification -> size/type limits -> Memories. Story 10.1 should shape request data for that order but must not implement the event-driven indexing flow yet. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` "Hexalith.Memories integration implications"]
 - C4 input limits are PM-approved and binding: max requested paths 100, max search/glob results 500, max single bounded range bytes 262144, max aggregate response bytes 1048576, max query duration 2 seconds, with metadata-only audit visibility. Later indexing stories must respect these bounds. [Source: `docs/exit-criteria/c4-input-limits.md`]
-- C9 default sensitive metadata tier classifies paths, repo names, branch names, and commit messages as tenant-sensitive; avoid raw path metadata unless C9 explicitly allows exposure. [Source: `_bmad-output/planning-artifacts/architecture.md` "S-6 Sensitive metadata classification"]
+- C9 default sensitive metadata tier classifies paths, repo names, branch names, and commit messages as tenant-sensitive; avoid raw path metadata unless C9 explicitly allows exposure. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` "S-6 Sensitive metadata classification"]
 
 ### Current code state to preserve
 
@@ -142,11 +175,11 @@ Out of scope:
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md` - Epic 10 and Story 10.1.
-- `_bmad-output/planning-artifacts/architecture.md` - Memories integration implications, AppHost composition, Dapr access-control decision I-3, C9 sensitive metadata policy.
-- `_bmad-output/planning-artifacts/memories-search-index-handoff-2026-06-23.md` - exact Epic 9 routing handoff and future Epic 10 event contract.
-- `_bmad-output/implementation-artifacts/9-3-apply-folders-to-memories-routing-config-and-sync-artifacts.md` - previous story scope boundaries and no-policy-change precedent.
-- `_bmad-output/implementation-artifacts/epic-9-retro-2026-06-23.md` - Epic 9 residual actions and routing activation target.
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` - Epic 10 and Story 10.1.
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` - Memories integration implications, AppHost composition, Dapr access-control decision I-3, C9 sensitive metadata policy.
+- `_bmad-output/initiative-folders/memories-search-index-handoff-2026-06-23.md` - exact Epic 9 routing handoff and future Epic 10 event contract.
+- `_bmad-output/initiative-folders/tickets/epic-apphost-and-search-index-topology/tickets/story-9-3-apply-folders-memories-routing-config-and-synchronize-artifa-plan.md` - previous story scope boundaries and no-policy-change precedent.
+- `_bmad-output/initiative-folders/tickets/epic-apphost-and-search-index-topology/epic-apphost-and-search-index-topology-retrospective.md` - Epic 9 residual actions and routing activation target.
 - `src/Hexalith.Folders.Workers/FoldersWorkersModule.cs` - worker DI/module registration.
 - `src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj` - target project for Memories references.
 - `tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs` - dependency-direction and root build-policy gate.
@@ -203,8 +236,8 @@ GPT-5 Codex
 - `src/Hexalith.Folders.Workers/SemanticIndexing/SemanticIndexingValidation.cs`
 - `tests/Hexalith.Folders.Workers.Tests/SemanticIndexingWorkerRegistrationTests.cs`
 - `tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs`
-- `_bmad-output/implementation-artifacts/10-1-define-worker-side-semantic-indexing-port-and-memories-dependency.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-1-define-the-worker-side-semantic-indexing-port-and-memories-d-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 

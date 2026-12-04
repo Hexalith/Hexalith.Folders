@@ -1,0 +1,213 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Ship SDK convenience helpers, samples, and quickstart"
+description = "Ergonomic helpers, samples, and quickstart material."
+verify = "Demonstrate that upload convenience, idempotency guidance, correlation/task ID handling, and a local AppHost sample are documented."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-1-ship-sdk-convenience-helpers-samples-and-quickstart"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "CLI tenant, folder, provider-readiness, and binding commands"
+description = "Commands for tenant, folder, provider readiness, repository binding, and branch/ref policy workflows."
+verify = "Demonstrate that tenant, folder, provider-readiness, repository-binding, and branch/ref-policy commands wrap SDK behavior."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-2-cli-tenant-folder-provider-readiness-and-binding-commands"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "MCP tenant, folder, provider-readiness, and binding tools/resources"
+description = "Tools and resources for tenant, folder, provider readiness, repository binding, and branch/ref policy workflows."
+verify = "Demonstrate that one tool per tenant, folder, readiness, binding, or policy command/query is available where appropriate."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-3-mcp-tenant-folder-provider-readiness-and-binding-tools-resou"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Consume parity oracle in CLI and MCP tests"
+description = "CLI and MCP tests to consume behavioral-parity oracle columns."
+verify = "Demonstrate that behavioral-parity columns drive assertions for pre-SDK errors, key sourcing, correlation sourcing, exit codes, and failure kinds."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-4-consume-parity-oracle-in-cli-and-mcp-tests"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Validate golden lifecycle parity across REST and SDK"
+description = "The golden lifecycle scenario executed through REST and SDK."
+verify = "Demonstrate that operation identity, authorization, errors, idempotency, audit metadata, correlation, and terminal states match oracle expectations."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-5-validate-golden-lifecycle-parity-across-rest-and-sdk"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Validate behavioral parity across CLI and MCP"
+description = "CLI and MCP behavior tested against the same canonical lifecycle rules."
+verify = "Demonstrate that credential sourcing, usage errors, idempotency-key sourcing, correlation defaults, CLI exit codes, and MCP failure kinds match the Adapter Parity Contract."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-6-validate-behavioral-parity-across-cli-and-mcp"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Validate mixed-surface handoff scenario"
+description = "One task lifecycle to move between REST, SDK, CLI, and MCP using the same IDs."
+verify = "Demonstrate that task ID, correlation ID, operation IDs, audit records, and terminal state remain coherent."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-7-validate-mixed-surface-handoff-scenario"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Enroll workspace preparation and lock lifecycle through McpCli"
+description = "To prepare a workspace and inspect, acquire, and release its task-scoped lock through either McpCli head."
+verify = "Demonstrate that operation identity, exact lock states, C6 lifecycle, idempotency, canonical category/code/retryable/clientAction, and metadata-only output match the C13 oracle and the REST/SDK results for the same inputs."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = ["4.19"]
+hitl = false
+risk = "low"
+v6_key = "5-8-enroll-workspace-preparation-and-lock-lifecycle-through-mcpcli"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 42.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."]
+
+[[entry]]
+id = 9
+type = "story"
+title = "Enroll file, context, commit, status, error, and audit operations through McpCli"
+description = "To mutate files, query bounded context, commit, inspect status, and review safe audit evidence through either McpCli head.\n\nOriginal acceptance criteria\n\n**Given** Stories 4.20, 4.21, and 12.6 production paths are available and McpCli has enrolled the Folders Contracts\n**When** `folders.mutate-files`, `folders.commit-workspace`, and the context, commit-evidence, provider-outcome, reconciliation, task-status and audit queries run through both McpCli heads\n**Then** C4 bounds, lock and all-mutation idempotency rules, canonical errors, terminal/recovery states, retry eligibility, metadata-only output, and parity-oracle semantics are preserved without exposing content or secrets outside authorized response rules\n**And** inline content up to the inclusive 262144-byte decoded boundary is proven. Larger content uses the staging contract approved by McpCli Story 5.2, or stays an inventory `defer` with a product-approved C13 declaration.\n**And** deployed success plus denial, conflict, provider failure, timeout/unknown reconciliation, cancellation/size/path boundaries, tenant isolation, and metadata-only audit are proven\n**And** NoOp, mock-only, seed, unavailable, safe-empty, fake, or legacy Folders CLI/MCP evidence cannot satisfy completion."
+verify = "Demonstrate that C4 bounds, lock and all-mutation idempotency rules, canonical errors, terminal/recovery states, retry eligibility, metadata-only output, and parity-oracle semantics are preserved without exposing content or secrets outside authorized response rules."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = ["4.20", "4.21", "12.6"]
+hitl = false
+risk = "low"
+v6_key = "5-9-enroll-file-context-commit-status-error-and-audit-operations"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 43.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."
+
+[[entry]]
+id = 10
+type = "story"
+title = "Enroll tenant, folder, ACL, provider-readiness, and binding operations through McpCli"
+description = "To create, bind, archive, and inspect folders, manage folder ACL entries, and configure and check provider bindings and branch policy through either McpCli head.\n\nOriginal acceptance criteria\n\n**Given** the durable folder repository (Story 12.1) is deployed and McpCli has enrolled the Folders Contracts\n**When** the create-folder, create-repository-backed-folder, bind-repository, archive-folder, grant/revoke-folder-access, configure-provider-binding and configure-branch-ref-policy operations and their read queries run through both McpCli heads\n**Then** results, canonical errors, idempotency, and metadata-only output match the C13 oracle and REST/SDK for the same inputs, and grant and revoke stay distinct operations (inventory V08)\n**And** provider binding accepts only credential references, never raw secrets. It preserves reserved `ProviderBindingActorId` routing and tenant/namespace separation, and authorizes before any provider egress (inventory G1/C05, G6).\n**And** cross-tenant, unauthorized, revoked, and replayed requests fail closed with zero mutation, proven by persisted state-store end-state."
+verify = "Demonstrate that results, canonical errors, idempotency, and metadata-only output match the C13 oracle and REST/SDK for the same inputs, and grant and revoke stay distinct operations (inventory V08)."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = ["12.1"]
+hitl = false
+risk = "low"
+v6_key = "5-10-enroll-tenant-folder-acl-provider-readiness-and-binding-op"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 42.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."
+
+[[entry]]
+id = 11
+type = "story"
+title = "Prove four-surface parity and mixed-surface handoff through McpCli"
+description = "The C13 oracle to report zero material deltas across REST, SDK, and both McpCli heads, and a task handed between REST and McpCli to keep one identity.\n\nOriginal acceptance criteria\n\n**Given** Stories 5.8–5.10 are done\n**When** the C13 conformance suite and the SM1 calibration scenarios run for GitHub and Forgejo\n**Then** every core-lifecycle and tenant-administration cell passes on REST, SDK, McpCli CLI, and McpCli MCP, and every other cell carries an inventory `withdraw` or `defer` plus a product-approved C13 declaration\n**And** a task started through REST or SDK and continued through either McpCli head, or the reverse, keeps the same task identity, lock ownership, idempotency outcomes, and audit trail (UJ7)\n**And** the evidence binds the exact McpCli version, Folders Contracts package version, Catalog digest, environment, and vectors by hash. It passes the secret scan, and the Folders owner approves it as input to McpCli's Folders retirement gate.\n**And** legacy Folders CLI/MCP results are not counted."
+verify = "Demonstrate that every core-lifecycle and tenant-administration cell passes on REST, SDK, McpCli CLI, and McpCli MCP, and every other cell carries an inventory `withdraw` or `defer` plus a product-approved C13 declaration."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+after = [8, 9, 10]
+hitl = false
+risk = "low"
+v6_key = "5-11-prove-four-surface-parity-and-mixed-surface-handoff-through"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 44.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 12
+type = "story"
+title = "Declare Folders operations in decorated McpCli Contracts"
+description = "Each owner-approved Folders operation declared as a decorated public Command or Query type in `Hexalith.Folders.Contracts`."
+verify = "Demonstrate that each eligible candidate has exactly one decorated public type, one type per file, under `Hexalith.Folders.Contracts.Commands` or `.Queries`. Each type has a nonblank description, `Domain = \"folders\"`, aggregate routing, and `[HexalithIdentifier]` properties."
+covers = ["R6", "R7"]
+after = ["1.17"]
+hitl = false
+risk = "low"
+v6_key = "5-12-declare-folders-operations-in-decorated-mcpcli-contracts"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 11.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+
+[[entry]]
+id = 13
+type = "story"
+title = "Admit and authorize Gateway-dispatched Folders commands"
+description = "Commands that reach the domain service through the EventStore Gateway from McpCli to pass the same admission and authorization as REST."
+verify = "Demonstrate that admission accepts them without lowercasing aggregate IDs or weakening McpCli rules, and keeps the caller idempotency key independent of the generated message ID."
+covers = ["R6", "R7"]
+after = [12, "11.10", "12.1", "12.6"]
+hitl = false
+risk = "low"
+v6_key = "5-13-admit-and-authorize-gateway-dispatched-folders-commands"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 22.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+
+[[entry]]
+id = 14
+type = "story"
+title = "Serve Folders reads through Gateway query handlers"
+description = "Every agent-eligible Folders read served by a registered Gateway query handler with metadata-only results."
+verify = "Demonstrate that a registered `IDomainQueryHandler` serves it from durable projections, and `/project` is never used as a query dispatcher."
+covers = ["R6", "R7"]
+after = [12, 13, "12.2", "12.3"]
+hitl = false
+risk = "low"
+v6_key = "5-14-serve-folders-reads-through-gateway-query-handlers"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 23.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+
+[[entry]]
+id = 15
+type = "story"
+title = "Retire Hexalith.Folders.Cli and Hexalith.Folders.Mcp"
+description = "The legacy Folders CLI and MCP server removed from source, packages, and documentation once McpCli replaces them.\n\nOriginal acceptance criteria\n\n**Given** an owner-approved McpCli Folders inventory version in which every legacy tool, resource, CLI leaf, and variant is `replace` (with passing Story 5.11 evidence) or `withdraw` (EXT-MCPCLI-FOLDERS-RETIREMENT-GATE)\n**When** the legacy surfaces retire\n**Then** one lockstep change removes or updates all of the following:\n\n- `src/Hexalith.Folders.Cli`, `src/Hexalith.Folders.Mcp` and `src/shared/AdapterCore`, plus their test projects;\n- their entries in both `.slnx` files, `deploy/nuget/release-packages.yaml`, `deploy/nuget/trusted-publishing-policy.yaml` and the CI workflows;\n- the pinned inventory gates: the `ScaffoldContractTests` solution pins and the PD10 conformance-set path bindings.\n\n**And** the C13 `cli_exit_code`/`mcp_failure_kind` columns and the parity-oracle CLI/MCP consumers are removed, while C13 keeps `mcpcli_operation`.\n\n**Given** the README, the Story 7.13 consumer references, and the operator documentation\n**When** they are updated\n**Then** they direct CLI/MCP users to McpCli profile setup, and the README \"Legacy compatibility surfaces\" section records the retirement, the last published legacy package versions, and the rollback path to them\n**And** the published `Hexalith.Folders.Cli` and `Hexalith.Folders.Mcp` package IDs are marked deprecated on NuGet with McpCli as the alternative.\n\n**Given** a release candidate that still builds, packs, or documents a removed surface\n**When** retirement is verified\n**Then** verification fails and names that surface\n**And** completed Story 5.2–5.7 evidence and lifecycle history are preserved, not rewritten."
+verify = "Demonstrate that one lockstep change removes or updates all of the following:."
+covers = ["R6", "R7", "R9"]
+after = [11]
+hitl = false
+risk = "low"
+v6_key = "5-15-retire-hexalith-folders-cli-and-hexalith-folders-mcp"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 46.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-RETIREMENT-GATE."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-RETIREMENT-GATE."

@@ -1,21 +1,59 @@
 ---
-discovery:
-  generated_at: 2026-05-27T16:18:35+02:00
-  story_key: 4-16-validate-lifecycle-security-boundaries
-  loaded_inputs:
-    - _bmad-output/planning-artifacts/epics.md
-    - _bmad-output/planning-artifacts/prd.md
-    - _bmad-output/planning-artifacts/architecture.md
-    - _bmad-output/planning-artifacts/ux-design-specification.md
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - _bmad-output/implementation-artifacts/4-15-validate-lifecycle-replay-and-projection-determinism.md
-baseline_commit: 0aa4e1e
+ticket: 16
+status: "done"
+type: "feature"
+baseline_revision: "0aa4e1e7bcd08e01b1e7876cc9120207329b7427"
 ---
+
+# Story 4.16 · Validate lifecycle security boundaries
+
+## Intent
+
+Sentinel-redaction, path-security, encoding-equivalence, and cross-tenant isolation tests for the lifecycle.
+
+## Canonical acceptance criteria
+
+**Given** lifecycle operations and fixtures exist
+**When** security boundary tests run
+**Then** sentinel, path, encoding, and cross-tenant negative cases fail on any leak or unsafe acceptance
+**And** parallel tenant/task scenarios prove lock contention, stale-lock behavior, interrupted lifecycle attempts, and cross-tenant identifiers cannot leak or mutate another tenant's workspace
+**And** denied operations produce safe error shapes and metadata-only audit evidence.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-16-validate-lifecycle-security-boundaries.md`
+- Historical build record status: `not recorded`
 
 # Story 4.16: Validate lifecycle security boundaries
 
@@ -89,12 +127,12 @@ so that secret safety, path safety, encoding stability, and tenant isolation are
 
 ### Source Context
 
-- Epic 4 requires the repository-backed lifecycle to provide deterministic failure, status, idempotency, redaction, lock, file, commit, cleanup, and audit behavior. Story 4.16 specifically requires sentinel-redaction, path-security, encoding-equivalence, and cross-tenant negative tests. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.16: Validate lifecycle security boundaries`]
-- The PRD makes metadata-only behavior non-negotiable: file contents, diffs, generated context payloads, provider tokens, credential material, secrets, and unauthorized resource existence must not appear in events, logs, traces, metrics, projections, diagnostics, audit records, provider payload snapshots, exception messages, command arguments, or console responses. [Source: `_bmad-output/planning-artifacts/prd.md#Security and Tenant Isolation`]
-- PRD quality gates require tenant isolation tests for no cross-tenant read/write/lock/commit/provider/audit/projection access, path-security tests for traversal/absolute/mixed/encoded/reserved/Unicode/symlink/case behavior, and redaction tests that inject sentinel secrets and file-content markers across output channels. [Source: `_bmad-output/planning-artifacts/prd.md#Contract and Quality Gates`]
-- Architecture process patterns require authorization before observation, sentinel tests over `tests/fixtures/audit-leakage-corpus.json`, aggregate purity, idempotency replay/conflict behavior, deterministic locks, and unknown provider outcomes entering reconciliation rather than unsafe retries. [Source: `_bmad-output/planning-artifacts/architecture.md#Process Patterns`]
-- Architecture structure maps FR4-FR10 to `src/Hexalith.Folders/Authorization/` and tenant-access projections, FR32-FR36 to file/context query path policy, and concern #6 to redaction plus the audit leakage corpus. [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`]
-- UX requirements matter indirectly: later operations-console trust views depend on backend evidence distinguishing redacted, inaccessible, denied, unknown, stale, missing, failed, dirty, locked, ready, and committed states without leaking contents or unauthorized resources. [Source: `_bmad-output/planning-artifacts/ux-design-specification.md#Stable UX Design Requirements`]
+- Epic 4 requires the repository-backed lifecycle to provide deterministic failure, status, idempotency, redaction, lock, file, commit, cleanup, and audit behavior. Story 4.16 specifically requires sentinel-redaction, path-security, encoding-equivalence, and cross-tenant negative tests. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.16: Validate lifecycle security boundaries`]
+- The PRD makes metadata-only behavior non-negotiable: file contents, diffs, generated context payloads, provider tokens, credential material, secrets, and unauthorized resource existence must not appear in events, logs, traces, metrics, projections, diagnostics, audit records, provider payload snapshots, exception messages, command arguments, or console responses. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security and Tenant Isolation`]
+- PRD quality gates require tenant isolation tests for no cross-tenant read/write/lock/commit/provider/audit/projection access, path-security tests for traversal/absolute/mixed/encoded/reserved/Unicode/symlink/case behavior, and redaction tests that inject sentinel secrets and file-content markers across output channels. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract and Quality Gates`]
+- Architecture process patterns require authorization before observation, sentinel tests over `tests/fixtures/audit-leakage-corpus.json`, aggregate purity, idempotency replay/conflict behavior, deterministic locks, and unknown provider outcomes entering reconciliation rather than unsafe retries. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Process Patterns`]
+- Architecture structure maps FR4-FR10 to `src/Hexalith.Folders/Authorization/` and tenant-access projections, FR32-FR36 to file/context query path policy, and concern #6 to redaction plus the audit leakage corpus. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`]
+- UX requirements matter indirectly: later operations-console trust views depend on backend evidence distinguishing redacted, inaccessible, denied, unknown, stale, missing, failed, dirty, locked, ready, and committed states without leaking contents or unauthorized resources. [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Stable UX Design Requirements`]
 
 ### Previous Story Intelligence
 
@@ -256,8 +294,8 @@ Validation:
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-16-validate-lifecycle-security-boundaries.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-16-validate-lifecycle-security-boundaries-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderLifecycleReplayFixture.cs`
 - `tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderLifecycleSecurityBoundaryTests.cs`
 - `tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderWorkspaceFileMutationServiceTests.cs`

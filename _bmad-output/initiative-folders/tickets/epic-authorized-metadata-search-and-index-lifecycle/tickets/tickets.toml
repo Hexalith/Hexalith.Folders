@@ -1,0 +1,125 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Define the Worker-Side Search-Index Publication Port"
+description = "A worker-owned search-index publication port with a narrow Memories contracts dependency."
+verify = "Demonstrate that no other project (Contracts, core, CLI, MCP, UI, Server) depends on Memories."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-1-define-the-worker-side-semantic-indexing-port-and-memories-d"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Build the Folders-owned indexing bridge projection"
+description = "Folders to own the bridge projection between file versions and Memories search-index state."
+verify = "Demonstrate that it answers indexed / stale / skipped / failed / tombstoned / reconciliation-required per file version."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-2-build-the-folders-owned-indexing-bridge-projection"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Author authorized asynchronous indexing on file-write and commit"
+description = "Authorized file-write and commit events to publish curated search-index updates asynchronously."
+verify = "Demonstrate that a Memories/pub-sub outage surfaces as retryable indexing status and never rolls back a durable Folders file operation."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-3-author-authorized-asynchronous-indexing-on-file-write-and-co"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Emit SearchIndexEntryRemoved on removal/archive and prove end-to-end routing"
+description = "Removed, archived, and tombstoned units to update the Memories search index correctly."
+verify = "Demonstrate that removed units leave no stale searchable entry, a syntactic/BM25 query returns exactly one hit per live indexed unit, and routing is proven live end-to-end."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-4-emit-searchindexentryremoved-on-removal-archive-and-prove-en"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Expose an authorized Folders query facade over Memories"
+description = "To search indexed Folders content through a Folders-owned authorized query facade."
+verify = "Demonstrate that current tenant/folder authorization runs before candidate lookup, result counting, suggestions, filters, empty-state classification, or response shaping."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-5-expose-an-authorized-folders-query-facade-over-memories"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Replace the fail-closed content materializer with a metadata-derived materializer under C4/C9"
+description = "Authorized folder mutations to produce real curated search-index text from metadata evidence."
+verify = "Demonstrate that an authorized, policy-passing mutation yields `Available` curated text/attributes and the worker publishes a real `SearchIndexEntryChanged` into `folders-index` instead of dead-ending at materialization."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-6-replace-the-fail-closed-content-materializer-with-a-metadata"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 7
+type = "story"
+title = "EventStore-backed search bridge and deployed Server registration"
+description = "The Folders search bridge populated from durable events and registered in the deployed Server."
+verify = "Demonstrate that it durably populates version/status/removal records, replaces the deployed `UnavailableSemanticIndexingBridgeReadModel` default, preserves current-authority hydration, and exposes honest freshness/availability."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-7-eventstore-backed-search-bridge-and-deployed-server-registra"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Real produce/index/authorize/hydrate/redact/search round trip"
+description = "A non-empty authorized metadata-token search and status round trip through the deployed topology."
+verify = "Demonstrate that the first search/status response is non-empty and tenant-correct, each live unit appears exactly once, and the later response prunes the stale unit without raw path, body, snippet, source URI, credential, or hidden-existence leakage."
+covers = ["R1", "R2", "R3"]
+after = ["4.20", "11.15", "12.1", "12.2", "12.3", "12.5"]
+hitl = false
+risk = "low"
+v6_key = "10-8-real-produce-index-authorize-hydrate-redact-search-round-tri"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 42.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, accepted:10.7."]
+
+[[entry]]
+id = 9
+type = "story"
+title = "Preserve Metadata-Only Indexing Until C9 Body-Content Approval"
+description = "Body-content materialization and recall mechanically excluded from the MVP search path."
+verify = "Demonstrate that file bodies, snippets, raw paths, source URIs, diffs, prompts, provider payloads, and credentials are structurally rejected or removed before egress."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-9-authorized-body-content-materialization-c9-gated"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]

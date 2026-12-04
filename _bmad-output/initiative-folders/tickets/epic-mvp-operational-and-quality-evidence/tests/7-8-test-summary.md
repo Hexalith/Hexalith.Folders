@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Durable per-story copy for Story 7.8. Canonical latest-run summary: [`test-summary.md`](./test-summary.md).
+> Durable per-story copy for Story 7.8. Canonical latest-run summary: [`test-summary.md`](../../../tests/test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-8-wire-scheduled-drift-and-policy-conformance-workflows.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-8-wire-scheduled-drift-and-policy-conformance-workflows-plan.md`
 **Feature under test:** Scheduled nightly provider drift and policy-conformance workflows, focused gate scripts, metadata-only reports, live-evidence reference boundaries, and PR-lane separation.
 
 ## Generated Tests

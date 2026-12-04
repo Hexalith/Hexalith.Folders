@@ -1,7 +1,7 @@
 # Test Automation Summary — Story 8.3 (Wire-exercise cross-surface parity)
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/8-3-wire-exercise-cross-surface-parity-and-close-claim.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-3-wire-exercise-cross-surface-parity-and-gate-the-four-surface-plan.md`
 **Date:** 2026-06-23
 **Engineer:** QA automation (Jerome)
 **Framework detected:** xUnit v3 `3.2.2` + Shouldly `4.3.0` (.NET 10; NSubstitute for focused doubles). No JS/Playwright lane in scope — used the project's existing test framework.

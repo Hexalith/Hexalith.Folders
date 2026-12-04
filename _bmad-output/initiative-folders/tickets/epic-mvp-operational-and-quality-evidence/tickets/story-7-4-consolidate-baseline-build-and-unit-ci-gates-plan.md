@@ -1,13 +1,39 @@
 ---
-baseline_commit: 0dc927b2f41b40215c3818fdc0e8ea145c86f300
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  previous_story: _bmad-output/implementation-artifacts/7-3-build-container-images-with-stable-dapr-app-ids.md
+ticket: 4
+status: "done"
+type: "feature"
+baseline_revision: "0dc927b2f41b40215c3818fdc0e8ea145c86f300"
 ---
+
+# Story 7.4 · Consolidate baseline build and unit CI gates
+
+## Intent
+
+Baseline build, format, lint, and unit gates consolidated in PR CI.
+
+## Canonical acceptance criteria
+
+**Given** feature implementation projects exist
+**When** `.github/workflows/ci.yml` runs
+**Then** restore, build, format, lint, and unit-test gates execute with stable caching and clear failure categories
+**And** both Debug/project-reference and Release/NuGet-dependency modes are covered and failures block merge.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-4-consolidate-baseline-build-and-unit-ci-gates.md`
+- Historical build record status: `not recorded`
 
 # Story 7.4: Consolidate baseline build and unit CI gates
 
@@ -23,7 +49,7 @@ so that every pull request proves the solution is mechanically healthy.
 
 ## Acceptance Criteria
 
-> Epic 7.4 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.4 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given feature implementation projects exist
 > When `.github/workflows/ci.yml` runs
 > Then restore, build, format, lint, and unit-test gates execute with stable caching and clear failure categories
@@ -151,10 +177,10 @@ Decomposed acceptance criteria:
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.4`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/prd.md#MVP-Acceptance-Evidence`] - MVP acceptance requires automated quality gates and release validation evidence before production acceptance.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Build-Tooling`] - Standard .NET restore/build/test tooling and solution format.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Enforcement-Guidelines`] - CI gate categories and PR review gate expectations.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.4`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#MVP-Acceptance-Evidence`] - MVP acceptance requires automated quality gates and release validation evidence before production acceptance.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Build-Tooling`] - Standard .NET restore/build/test tooling and solution format.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Enforcement-Guidelines`] - CI gate categories and PR review gate expectations.
 - [Source: `_bmad-output/project-context.md#Technology-Stack-&-Versions`] - .NET SDK `10.0.300`, central package management, xUnit v3, Shouldly, and warnings-as-errors.
 - [Source: `_bmad-output/project-context.md#Development-Workflow-Rules`] - Root-level submodules only; no recursive submodule initialization; standard restore/build/test verification.
 - [Source: `.github/workflows/contract-spine.yml`] - Existing workflow style, action versions, branch triggers, and focused gate wiring.
@@ -165,7 +191,7 @@ Decomposed acceptance criteria:
 - [Source: `global.json`] - SDK `10.0.300` and roll-forward policy.
 - [Source: `.editorconfig`] - Formatting, line-ending, namespace, naming, async, and analyzer severity rules.
 - [Source: `Hexalith.Folders.slnx`] - Solution project inventory, including infrastructure-heavy test projects that need explicit baseline exclusion.
-- [Source: `_bmad-output/implementation-artifacts/7-3-build-container-images-with-stable-dapr-app-ids.md#Previous-Story-Intelligence`] - Prior Epic 7 gate patterns, sandbox limitations, and container gate scope.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-3-build-container-images-with-stable-dapr-app-ids-plan.md#Previous-Story-Intelligence`] - Prior Epic 7 gate patterns, sandbox limitations, and container gate scope.
 - [Source: GitHub Docs, "Workflow syntax for GitHub Actions", checked 2026-05-30] - `pull_request`, `push`, jobs, and status check behavior. https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
 - [Source: `actions/setup-dotnet` README, checked 2026-05-30] - `actions/setup-dotnet@v5`, `global-json-file`, and `cache-dependency-path` behavior. https://github.com/actions/setup-dotnet
 - [Source: Microsoft Learn, "`dotnet format` command", checked 2026-05-30] - `--verify-no-changes`, `--no-restore`, `analyzers`, and `--severity`. https://learn.microsoft.com/dotnet/core/tools/dotnet-format
@@ -223,8 +249,8 @@ Codex GPT-5
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/7-4-consolidate-baseline-build-and-unit-ci-gates.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-4-consolidate-baseline-build-and-unit-ci-gates-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `.github/workflows/ci.yml`
 - `.editorconfig`
 - `.gitattributes`
@@ -236,7 +262,7 @@ Codex GPT-5
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/WorkspaceLockContractGroupTests.cs`
 - `docs/operations/baseline-ci-gates.md`
 - `_bmad-output/gates/baseline-ci/latest.json`
-- `_bmad-output/implementation-artifacts/tests/7-4-test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-4-test-summary.md`
 - `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs` _(Re-review 3 auto-fix: whitespace-only normalization to green the `format` gate; no semantic change)_
 - `tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityDiscoveryWorkflowTests.cs` _(Re-review 3 auto-fix: whitespace-only)_
 - `tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderReadinessValidationServiceTests.cs` _(Re-review 3 auto-fix: whitespace-only)_

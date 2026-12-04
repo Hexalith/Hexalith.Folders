@@ -1,6 +1,39 @@
 ---
-baseline_commit: 8ffaa13b268dfc639bcf2dd03ade395593b90774
+ticket: 2
+status: "done"
+type: "feature"
+baseline_revision: "8ffaa13b268dfc639bcf2dd03ade395593b90774"
 ---
+
+# Story 9.2 · Add the Memories search-index server to the AppHost topology
+
+## Intent
+
+The Memories search-index server hosted in the Folders topology.
+
+## Canonical acceptance criteria
+
+**Given** Memories is registered in `.gitmodules` but unwired (no `HexalithMemoriesRoot`, no AppHost reference)
+**When** `Directory.Build.props` resolves `HexalithMemoriesRoot`, the AppHost references `Hexalith.Memories.Aspire`, and `AddHexalithMemoriesSearchIndexServer(stateStore, pubSub, secretStorePath, llmPath, …)` is called reusing the shared state/pubsub, with `secretstore.memories.yaml` + `llm.memories.yaml` added under `DaprComponents/`
+**Then** the topology adds `memories` (project + sidecar), `memories-vectors` (redis/redis-stack), `memories-graphs` (falkordb), `memories-secretstore`, and `memories-llm`, and the `memories` app-ID is registered
+**And** access-control, real dependency readiness, structural topology tests, and container-image conformance are updated and green
+**And** topology enablement does not authorize file-body indexing, snippets, source URIs, or recall as MVP capabilities.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `9-2-add-memories-search-index-server-to-the-apphost-topology.md`
+- Historical build record status: `not recorded`
 
 # Story 9.2: Add the Memories search-index server to the AppHost topology
 
@@ -152,10 +185,10 @@ Files this story touches (all in `Hexalith.Folders`; **no** submodule changes):
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 9.2 (lines 1834-1845); Epic 9 (1815-1819); AR-INFRA-01/02 (328-329)]
-- [Source: _bmad-output/planning-artifacts/sprint-change-proposal-2026-06-22-apphost-memories-platform-alignment.md#Section 4.1 (9-2 bullet), 4.2 (I-3/I-4), 4.4-4.5 (code/tests), Section 5 success criteria]
-- [Source: _bmad-output/planning-artifacts/architecture.md#AppHost Composition (§396-399); I-3 (§561); I-4 (§562); §756; Memories integration track (§130-156)]
-- [Source: _bmad-output/implementation-artifacts/9-1-adopt-eventstore-and-tenants-platform-aspire-helpers.md (predecessor; test-only .Aspire ref pattern; gateway-only; boot/DCP note; NU1605 resolution)]
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 9.2 (lines 1834-1845); Epic 9 (1815-1819); AR-INFRA-01/02 (328-329)]
+- [Source: _bmad-output/initiative-folders/sprint-change-proposal-2026-06-22-apphost-memories-platform-alignment/sprint-change-proposal-2026-06-22-apphost-memories-platform-alignment.md#Section 4.1 (9-2 bullet), 4.2 (I-3/I-4), 4.4-4.5 (code/tests), Section 5 success criteria]
+- [Source: _bmad-output/initiative-folders/architecture-folders/architecture-folders.md#AppHost Composition (§396-399); I-3 (§561); I-4 (§562); §756; Memories integration track (§130-156)]
+- [Source: _bmad-output/initiative-folders/tickets/epic-apphost-and-search-index-topology/tickets/story-9-1-adopt-the-eventstore-and-tenants-platform-aspire-helpers-plan.md (predecessor; test-only .Aspire ref pattern; gateway-only; boot/DCP note; NU1605 resolution)]
 - [Source: Hexalith.Memories/src/Hexalith.Memories.Aspire/HexalithMemoriesServerExtensions.cs:70-166 (helper signature + created resources); MemoriesServerProjectMetadata.cs (SuppressBuild); RepositoryProjectPaths.cs:30-39 (five-up resolution); README.md (usage)]
 - [Source: Hexalith.Tenants/src/Hexalith.Tenants.AppHost/Program.cs:104-126 (Memories composition reference + the routing chain to OMIT); DaprComponents/{secretstore.memories.yaml, llm.memories.yaml, secrets.json, statestore.yaml, pubsub.yaml} (adapt/scope reference)]
 - [Source: src/Hexalith.Folders.AppHost/Program.cs (current composition); .../Hexalith.Folders.AppHost.csproj:17-18 (.Aspire refs); .../DaprComponents/{statestore.yaml:32-37, pubsub.yaml:27-32, accesscontrol.yaml, resiliency.yaml}; src/Hexalith.Folders.Aspire/FoldersAspireModule.cs:10-22; Directory.Build.props:4-7; Directory.Packages.props:12,22,71]

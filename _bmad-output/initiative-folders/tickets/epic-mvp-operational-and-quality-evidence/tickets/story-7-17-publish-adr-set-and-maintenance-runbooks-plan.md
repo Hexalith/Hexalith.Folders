@@ -1,36 +1,39 @@
 ---
-baseline_commit: e535995
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  previous_story: _bmad-output/implementation-artifacts/7-16-publish-nfr-traceability-bridge.md
-  authoritative_sources:
-    - _bmad-output/planning-artifacts/architecture.md
-    - _bmad-output/planning-artifacts/epics.md
-    - _bmad-output/planning-artifacts/prd.md
-    - docs/adrs/0000-template.md
-    - docs/adrs/0001-folder-domain-processor-persistence.md
-    - docs/runbooks/tenant-deletion.md
-    - docs/exit-criteria/c0-c13-governance-evidence.yaml
-    - docs/exit-criteria/c3-retention.md
-    - docs/exit-criteria/nfr-traceability.md
-    - docs/operations/incident-alerting-and-recovery.md
-    - docs/operations/production-observability.md
-    - docs/operations/canonical-error-catalog.md
-    - docs/operations/provider-integration-and-testing.md
-    - docs/operations/scheduled-drift-and-policy-conformance.md
-    - docs/operations/release-packages.md
-    - docs/operations/container-images-and-dapr-app-ids.md
-    - docs/operations/retention-and-tenant-deletion.md
-    - docs/operations/operations-console.md
-    - tests/tools/run-provider-error-docs-gates.ps1
-    - tests/tools/run-nfr-traceability-gates.ps1
-    - tests/tools/run-baseline-ci-gates.ps1
-    - .github/workflows/contract-spine.yml
-    - tests/Hexalith.Folders.Contracts.Tests/Deployment/ProviderErrorDocsConformanceTests.cs
+ticket: 17
+status: "done"
+type: "feature"
+baseline_revision: "e535995ee1cce97f79921ddbec0717b001f2e295"
 ---
+
+# Story 7.17 · Publish ADR set and maintenance runbooks
+
+## Intent
+
+ADRs and lifecycle runbooks published.
+
+## Canonical acceptance criteria
+
+**Given** MVP release evidence is complete
+**When** ADRs and runbooks are reviewed
+**Then** ADRs cover major contract, provider, idempotency, security, observability, and deployment decisions
+**And** runbooks cover tenant deletion, retention, alerts, rollback, provider drift, reconciliation, and incident-mode operations.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-17-publish-adr-set-and-maintenance-runbooks.md`
+- Historical build record status: `not recorded`
 
 # Story 7.17: Publish ADR set and maintenance runbooks
 
@@ -46,7 +49,7 @@ so that design rationale and operational decisions survive handoff and release p
 
 ## Acceptance Criteria
 
-Epic 7.17 BDD from `_bmad-output/planning-artifacts/epics.md`:
+Epic 7.17 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 
 Given MVP release evidence is complete
 When ADRs and runbooks are reviewed
@@ -56,10 +59,10 @@ And runbooks cover tenant deletion, retention, alerts, rollback, provider drift,
 Decomposed acceptance criteria:
 
 1. Publish an Architecture Decision Record (ADR) set under `docs/adrs/` that captures the six already-accepted major decisions named in the BDD: **contract**, **provider**, **idempotency**, **security**, **observability**, and **deployment**. These are retrospective ADRs that document decisions already implemented across Epics 1-7; they must record the decision as `Accepted`, not propose new design.
-2. Author exactly six new numbered ADRs, `0002`-`0007`, one per decision area, each copied from the `docs/adrs/0000-template.md` structure and each replacing every `PLACEHOLDER` with real content. Required sections per ADR (following the `0000-template.md` shape, which the older `0001` predates): a title (`# ADR NNNN: <decision>`), a leading `Date:` metadata line (the `Date: YYYY-MM-DD` form used by `0001`, not a `## Date` header), `## Status` whose body contains `Accepted`, `## Context`, `## Decision`, `## Consequences`, `## Alternatives Considered`, and `## Verification`. Each ADR must cite at least one architecture decision identifier that exists in `_bmad-output/planning-artifacts/architecture.md` (for example contract→`C0`/`A-1`, provider→`A-6`/`A-7`/`C12`, idempotency→`A-9`/`D-7`, security→`S-2`/`S-4`/`S-6`, observability→`I-6`/`I-7`, deployment→`I-2`/`I-3`/`I-4`) and at least one implementing story or epic.
+2. Author exactly six new numbered ADRs, `0002`-`0007`, one per decision area, each copied from the `docs/adrs/0000-template.md` structure and each replacing every `PLACEHOLDER` with real content. Required sections per ADR (following the `0000-template.md` shape, which the older `0001` predates): a title (`# ADR NNNN: <decision>`), a leading `Date:` metadata line (the `Date: YYYY-MM-DD` form used by `0001`, not a `## Date` header), `## Status` whose body contains `Accepted`, `## Context`, `## Decision`, `## Consequences`, `## Alternatives Considered`, and `## Verification`. Each ADR must cite at least one architecture decision identifier that exists in `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (for example contract→`C0`/`A-1`, provider→`A-6`/`A-7`/`C12`, idempotency→`A-9`/`D-7`, security→`S-2`/`S-4`/`S-6`, observability→`I-6`/`I-7`, deployment→`I-2`/`I-3`/`I-4`) and at least one implementing story or epic.
 3. The `docs/adrs/0000-template.md` file must remain an unmodified, non-policy placeholder: it must keep `non_policy_placeholder: true`, keep its `PLACEHOLDER` markers, and must not be converted into a completed ADR. The existing `docs/adrs/0001-folder-domain-processor-persistence.md` must be preserved unchanged.
 4. Publish a maintenance runbook set under `docs/runbooks/` covering the seven topics named in the BDD: **tenant deletion**, **retention**, **alerts**, **rollback**, **provider drift**, **reconciliation**, and **incident-mode operations**. Each topic maps to exactly one runbook file. `docs/runbooks/tenant-deletion.md` already exists and is the tenant-deletion runbook — preserve it and cross-link it; do not duplicate its disposition matrix. Author the remaining six runbooks: `retention.md`, `alerts.md`, `rollback.md`, `provider-drift.md`, `reconciliation.md`, `incident-mode.md`.
-5. Each of the **six new** runbooks (every runbook except the preserved `tenant-deletion.md`) must be operator-facing and follow a consistent section contract: `## Purpose`/scope, `## Preconditions` (authorization prerequisites where a tenant boundary applies), a `## Procedure` or decision-tree section with concrete operator steps, `## Verification`, `## Escalation and handoff`, a `## Related evidence` cross-link section, and a metadata-only `## Forbidden evidence` clause. The pre-existing `tenant-deletion.md` is preserved with its own established section set (`## Authorization prerequisites`, `## Disposition matrix`, `## Manual review checklist`, `## Automated validation`, `## Forbidden evidence`) — do NOT retrofit the new-runbook contract onto it. The new runbooks must cross-link the existing operations/exit-criteria evidence rather than restating it: retention→`docs/exit-criteria/c3-retention.md` + `docs/operations/retention-and-tenant-deletion.md`; alerts→`docs/operations/incident-alerting-and-recovery.md` + `docs/operations/production-observability.md`; rollback→`docs/operations/release-packages.md` + `docs/operations/container-images-and-dapr-app-ids.md`; provider drift→`docs/operations/scheduled-drift-and-policy-conformance.md` + `docs/operations/provider-integration-and-testing.md`; reconciliation→`docs/operations/canonical-error-catalog.md` + `_bmad-output/planning-artifacts/architecture.md` C6 transition matrix; incident-mode→`docs/operations/incident-alerting-and-recovery.md` + `docs/operations/operations-console.md`.
+5. Each of the **six new** runbooks (every runbook except the preserved `tenant-deletion.md`) must be operator-facing and follow a consistent section contract: `## Purpose`/scope, `## Preconditions` (authorization prerequisites where a tenant boundary applies), a `## Procedure` or decision-tree section with concrete operator steps, `## Verification`, `## Escalation and handoff`, a `## Related evidence` cross-link section, and a metadata-only `## Forbidden evidence` clause. The pre-existing `tenant-deletion.md` is preserved with its own established section set (`## Authorization prerequisites`, `## Disposition matrix`, `## Manual review checklist`, `## Automated validation`, `## Forbidden evidence`) — do NOT retrofit the new-runbook contract onto it. The new runbooks must cross-link the existing operations/exit-criteria evidence rather than restating it: retention→`docs/exit-criteria/c3-retention.md` + `docs/operations/retention-and-tenant-deletion.md`; alerts→`docs/operations/incident-alerting-and-recovery.md` + `docs/operations/production-observability.md`; rollback→`docs/operations/release-packages.md` + `docs/operations/container-images-and-dapr-app-ids.md`; provider drift→`docs/operations/scheduled-drift-and-policy-conformance.md` + `docs/operations/provider-integration-and-testing.md`; reconciliation→`docs/operations/canonical-error-catalog.md` + `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` C6 transition matrix; incident-mode→`docs/operations/incident-alerting-and-recovery.md` + `docs/operations/operations-console.md`.
 6. The runbooks must author the three genuine operator gaps that existing docs do not yet cover: (a) **rollback** — step-by-step release/container revert and post-rollback health verification; (b) **reconciliation** — the operator decision tree for `unknown_provider_outcome` / `reconciliation_required` with an explicit no-silent-retry rule; (c) **incident-mode** — when to use the `/_admin/incident-stream` last-resort read path, how to interpret operator-disposition labels, and the escalation/handoff path. Alerts and provider-drift runbooks must reference live-tooling boundaries honestly (see AC9).
 7. Publish an ADR index `docs/adrs/index.md` and a runbook index `docs/runbooks/index.md`. Each index must enumerate exactly the published ADRs / runbooks for its directory (one row per file) with no missing entries, no orphan entries pointing at non-existent files, and no duplicates. The ADR index must not list `0000-template.md` as an accepted decision.
 8. Add `tests/Hexalith.Folders.Contracts.Tests/Deployment/AdrRunbookDocsConformanceTests.cs` using xUnit v3 + Shouldly + semantic Markdown/YAML parsing, mirroring the Story 7.13-7.16 doc-gate pattern. It must re-derive the required ADR decision-area inventory and runbook-topic inventory from a marker-bounded source-of-truth block in this story's gate (or a checked-in manifest) and assert exact equality against the published files — no hardcoded happy-path `Contains` that cannot fail closed.
@@ -135,7 +138,7 @@ Decomposed acceptance criteria:
 
 ### ADR area → architecture decision mapping (source-pinned)
 
-Re-derive citations from `_bmad-output/planning-artifacts/architecture.md`; do not invent IDs. Confirmed decision anchors:
+Re-derive citations from `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`; do not invent IDs. Confirmed decision anchors:
 
 - **Contract** (`0002`): `C0` / `A-1` Contract Spine = single source of truth, OpenAPI 3.1 owned by `Hexalith.Folders.Contracts`, NSwag-generated SDK with `ComputeIdempotencyHash()` helpers, server/parity/generated-client kept in sync (`A-2`, `A-3`, `C13`). Implementing epic: Epic 1.
 - **Provider** (`0003`): `A-6` GitHub via Octokit `14.0.0`; `A-7` Forgejo via typed `HttpClient` + per-version snapshots; `IGitProvider` port + `ProviderOperationCatalog` capability model; nightly oasdiff drift (`C12`); "Forgejo is not a GitHub base-URL swap". Implementing epic: Epic 3.
@@ -179,8 +182,8 @@ Key facts to preserve (from source, metadata-only): reconciliation error codes a
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.17`] — Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/architecture.md`] — Decision IDs `A-1`/`A-6`/`A-7`/`A-9`, `C0`/`C2`/`C9`/`C12`/`C13`, `D-7`, `S-2`/`S-4`/`S-6`, `I-1`-`I-7` and the C6 transition matrix the ADRs/runbooks cite.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.17`] — Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`] — Decision IDs `A-1`/`A-6`/`A-7`/`A-9`, `C0`/`C2`/`C9`/`C12`/`C13`, `D-7`, `S-2`/`S-4`/`S-6`, `I-1`-`I-7` and the C6 transition matrix the ADRs/runbooks cite.
 - [Source: `docs/adrs/0000-template.md`] — Required ADR section structure and `non_policy_placeholder` contract.
 - [Source: `docs/adrs/0001-folder-domain-processor-persistence.md`] — Worked ADR example (status, context, decision, consequences shape).
 - [Source: `docs/runbooks/tenant-deletion.md`] — Existing runbook shape: disposition matrix, manual/automated steps, forbidden-evidence clause, gate command.
@@ -194,7 +197,7 @@ Key facts to preserve (from source, metadata-only): reconciliation error codes a
 - [Source: `tests/Hexalith.Folders.Contracts.Tests/Deployment/ProviderErrorDocsConformanceTests.cs`] — Conformance-test skeleton (parsers, scanners, negative-control routing) to copy.
 - [Source: `tests/tools/run-baseline-ci-gates.ps1#L31`] — Contracts.Tests filter append target.
 - [Source: `.github/workflows/contract-spine.yml`] — Focused static-conformance lane; insert after `Run NFR traceability conformance gates`.
-- [Source: `_bmad-output/implementation-artifacts/7-16-publish-nfr-traceability-bridge.md`] — Immediate predecessor; doc-gate pattern, honesty principle, and review learnings.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-16-publish-nfr-traceability-bridge-plan.md`] — Immediate predecessor; doc-gate pattern, honesty principle, and review learnings.
 
 ## Dev Agent Record
 
@@ -227,7 +230,7 @@ Codex GPT-5 parent story-automator recovery after Claude Opus 4.8 dev-story atte
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/7-17-publish-adr-set-and-maintenance-runbooks.md` (story tracking)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-17-publish-adr-set-and-maintenance-runbooks-plan.md` (story tracking)
 - `docs/adrs/0002-contract-spine-single-source-of-truth.md` (new)
 - `docs/adrs/0003-provider-abstraction-and-capability-model.md` (new)
 - `docs/adrs/0004-per-command-canonical-idempotency.md` (new)
@@ -248,8 +251,8 @@ Codex GPT-5 parent story-automator recovery after Claude Opus 4.8 dev-story atte
 - `.github/workflows/contract-spine.yml` (modified)
 - `tests/tools/run-baseline-ci-gates.ps1` (modified)
 - `_bmad-output/gates/baseline-ci/latest.json` (regenerated)
-- `_bmad-output/implementation-artifacts/tests/7-17-test-summary.md` (new)
-- `_bmad-output/implementation-artifacts/tests/test-summary.md` (modified — latest QA summary now points to Story 7.17)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-17-test-summary.md` (new)
+- `_bmad-output/initiative-folders/tests/test-summary.md` (modified — latest QA summary now points to Story 7.17)
 
 ### Change Log
 

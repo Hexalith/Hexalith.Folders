@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 7.6. Durable per-story copy: [`7-6-test-summary.md`](./7-6-test-summary.md).
+> Canonical latest-run summary for Story 7.6. Durable per-story copy: [`7-6-test-summary.md`](7-6-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-6-consolidate-security-and-redaction-ci-gates.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-6-consolidate-security-and-redaction-ci-gates-plan.md`
 **Feature under test:** Security/redaction PR CI workflow, focused gate script, sentinel and output-channel safety categories, tenant cache-key lint, and metadata-only gate report contract.
 
 ## Generated Tests

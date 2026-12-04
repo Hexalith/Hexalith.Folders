@@ -1,6 +1,47 @@
 ---
-baseline_commit: 73628985c0c906d3d5dd2e00273ff0ba70d12455
+ticket: 4
+status: "done"
+type: "feature"
+baseline_revision: "73628985c0c906d3d5dd2e00273ff0ba70d12455"
 ---
+
+# Story 5.4 · Consume parity oracle in CLI and MCP tests
+
+## Intent
+
+CLI and MCP tests to consume behavioral-parity oracle columns.
+
+## Canonical acceptance criteria
+
+**Given** `parity-contract.yaml` exists
+**When** CLI and MCP tests run
+**Then** behavioral-parity columns drive assertions for pre-SDK errors, key sourcing, correlation sourcing, exit codes, and failure kinds
+**And** shared conformance scenarios are reused across CLI and MCP where behavior should match
+**And** missing rows or unsupported categories fail tests.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR41) — see the canonical criteria and original evidence below.
+- R2 (FR42) — see the canonical criteria and original evidence below.
+- R3 (FR43) — see the canonical criteria and original evidence below.
+- R4 (FR44) — see the canonical criteria and original evidence below.
+- R5 (FR47) — see the canonical criteria and original evidence below.
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+- R8 (FR50) — see the canonical criteria and original evidence below.
+- R9 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `5-4-consume-parity-oracle-in-cli-and-mcp-tests.md`
+- Historical build record status: `not recorded`
 
 # Story 5.4: Consume parity oracle in CLI and MCP tests
 
@@ -299,7 +340,7 @@ claude-opus-4-7[1m] (Claude Opus 4.7, 1M context) — BMAD dev-story workflow
 - `tests/Hexalith.Folders.Mcp.Tests/Hexalith.Folders.Mcp.Tests.csproj` (modified) — linked shared sources + `YamlDotNet` reference.
 - `tests/Hexalith.Folders.Cli.Tests/ErrorProjectionTests.cs` (modified) — `<remarks>` cross-reference to the oracle-driven suite (AC #8).
 - `tests/Hexalith.Folders.Mcp.Tests/FailureKindProjectionTests.cs` (modified) — `<remarks>` cross-reference to the oracle-driven suite (AC #8).
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified) — story 5-4 status tracking (in-progress → review).
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (modified) — story 5-4 status tracking (in-progress → review).
 
 ### Change Log
 

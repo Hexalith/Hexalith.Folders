@@ -1,6 +1,58 @@
 ---
-baseline_commit: b0dbe61b1190ea1c53516c371aa6bfdfe30cc871
+ticket: 9
+status: "done"
+type: "feature"
+baseline_revision: "b0dbe61b1190ea1c53516c371aa6bfdfe30cc871"
 ---
+
+# Story 4.9 · Inspect workspace and projection currency
+
+## Intent
+
+To inspect workspace, lock, dirty state, last commit, failed operation, and projection currency.
+
+## Canonical acceptance criteria
+
+**Given** lifecycle events have been emitted
+**When** workspace status is requested
+**Then** canonical state, lock metadata, dirty evidence, last commit, last failure, and freshness metadata are returned
+**And** stale or unavailable read-model state is classified explicitly.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-9-inspect-workspace-and-projection-currency.md`
+- Historical build record status: `not recorded`
 
 # Story 4.9: Inspect workspace and projection currency
 
@@ -76,15 +128,15 @@ so that callers and operators have one trustworthy status answer.
 
 ### Source Context
 
-- Epic 4 story 4.9 requires workspace, lock, dirty state, last commit, failed operation, and projection currency in one trustworthy status answer. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.9: Inspect workspace and projection currency`]
-- PRD FR31 requires actors to inspect whether workspace, task, audit, or provider status is current, delayed, failed, or unavailable. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- PRD FR39-FR46 require task/commit evidence, failed/incomplete/retried operation reporting, canonical workspace states, canonical error taxonomy, and final-state explanation with retry eligibility and operational evidence. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- PRD endpoint requirements include workspace state, provider readiness, folder status, dirty state, failed operations, projection status, last commit, and read-only operations-console projections. [Source: `_bmad-output/planning-artifacts/prd.md#Endpoint Specifications`]
+- Epic 4 story 4.9 requires workspace, lock, dirty state, last commit, failed operation, and projection currency in one trustworthy status answer. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.9: Inspect workspace and projection currency`]
+- PRD FR31 requires actors to inspect whether workspace, task, audit, or provider status is current, delayed, failed, or unavailable. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- PRD FR39-FR46 require task/commit evidence, failed/incomplete/retried operation reporting, canonical workspace states, canonical error taxonomy, and final-state explanation with retry eligibility and operational evidence. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- PRD endpoint requirements include workspace state, provider readiness, folder status, dirty state, failed operations, projection status, last commit, and read-only operations-console projections. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Endpoint Specifications`]
 - The Contract Spine already declares `GetWorkspaceStatus` as `GET /api/v1/folders/{folderId}/workspaces/{workspaceId}/status`, `read_your_writes`, with safe denial and explicit stale/unavailable projection categories. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/api/v1/folders/{folderId}/workspaces/{workspaceId}/status`]
 - `WorkspaceStatus` currently permits `folderId`, `workspaceId`, `currentState`, optional `acceptedCommandState`, `projectedState`, `providerOutcome`, `retryEligibility`, optional `retryAfter`, `freshness`, `projectionLag`, and optional `lastFailureCategory`. It has `additionalProperties: false`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#WorkspaceStatus`]
 - Commit/status contract notes say accepted command state and projected/read-model state must stay separate, safe-denial and read-model-unavailable shapes must not reveal existence, and retry metadata is advisory only. [Source: `docs/contract/commit-status-contract-groups.md#Operation Mapping`]
 - Non-mutating parity rules require `GetWorkspaceStatus` to be read-your-writes, omit idempotency, distinguish accepted command state from projection state, expose freshness, and avoid cross-tenant task leaks. [Source: `docs/contract/idempotency-and-parity-rules.md#Non-Mutating Read Consistency`]
-- C6 defines canonical lifecycle states and operator dispositions; unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
+- C6 defines canonical lifecycle states and operator dispositions; unlisted state/event pairs reject with `state_transition_invalid`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
 
 ### Previous Story Intelligence
 
@@ -218,8 +270,8 @@ Validation:
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-9-inspect-workspace-and-projection-currency.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-9-inspect-workspace-and-projection-currency-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAccessAction.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/InMemoryFolderRepository.cs`

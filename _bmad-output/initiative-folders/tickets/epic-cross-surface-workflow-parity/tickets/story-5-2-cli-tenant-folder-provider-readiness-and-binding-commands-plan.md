@@ -1,6 +1,46 @@
 ---
-baseline_commit: 037779256ca0f4e556d57c1da3337ff0977a37f4
+ticket: 2
+status: "done"
+type: "feature"
+baseline_revision: "037779256ca0f4e556d57c1da3337ff0977a37f4"
 ---
+
+# Story 5.2 · CLI tenant, folder, provider-readiness, and binding commands
+
+## Intent
+
+Commands for tenant, folder, provider readiness, repository binding, and branch/ref policy workflows.
+
+## Canonical acceptance criteria
+
+**Given** the SDK client is available
+**When** CLI control-plane commands are implemented
+**Then** tenant, folder, provider-readiness, repository-binding, and branch/ref-policy commands wrap SDK behavior
+**And** pre-SDK errors, idempotency-key sourcing, correlation sourcing, v2 safe-denial/authority-unavailable projection, and exit codes follow the Adapter Parity Contract.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR41) — see the canonical criteria and original evidence below.
+- R2 (FR42) — see the canonical criteria and original evidence below.
+- R3 (FR43) — see the canonical criteria and original evidence below.
+- R4 (FR44) — see the canonical criteria and original evidence below.
+- R5 (FR47) — see the canonical criteria and original evidence below.
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+- R8 (FR50) — see the canonical criteria and original evidence below.
+- R9 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `5-2-implement-cli-commands-with-behavioral-parity-rules.md`
+- Historical build record status: `not recorded`
 
 # Story 5.2: Implement CLI commands with behavioral-parity rules
 
@@ -275,7 +315,7 @@ claude-opus-4-7[1m] (Opus 4.7, 1M context)
 - `CliSmokeTests.cs` retained unchanged as the adapter compile guard
 
 **Modified — sprint tracking:**
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (story 5-2: ready-for-dev → in-progress → review)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (story 5-2: ready-for-dev → in-progress → review)
 
 ### Change Log
 

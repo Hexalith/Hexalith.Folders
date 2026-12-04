@@ -1,6 +1,63 @@
 ---
-baseline_commit: 33cb7abccc023c1e406a3a6c528c501248b3e706
+ticket: 12
+status: "done"
+type: "feature"
+baseline_revision: "33cb7abccc023c1e406a3a6c528c501248b3e706"
 ---
+
+# Story 4.12 · Commit workspace changes with unknown-outcome reconciliation
+
+## Intent
+
+To commit workspace changes with task, actor, author, branch/ref, commit message, changed-path, operation, and correlation metadata.
+
+## Canonical acceptance criteria
+
+**Given** changes are staged and the caller owns the lock
+**When** `CommitWorkspace` is accepted
+**Then** successful commit records commit reference and transitions to `committed`
+**And** ambiguous provider response transitions to `unknown_provider_outcome` and schedules no more than five read-only evidence checks within 15 minutes without silent mutation retry.
+
+**Given** bounded checks are exhausted or return conflicting evidence
+**When** the provider outcome remains unconfirmed
+**Then** the workspace transitions to `reconciliation_required`
+**And** blind retry, lock takeover, and cleanup remain prohibited.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-12-commit-workspace-changes-with-unknown-outcome-reconciliation.md`
+- Historical build record status: `not recorded`
 
 # Story 4.12: Commit workspace changes with unknown-outcome reconciliation
 
@@ -75,11 +132,11 @@ so that repository-backed work reaches a clean committed state or an inspectable
 
 ### Source Context
 
-- Epic 4 owns repository-backed workspace task lifecycle, including prepare, lock, file mutation, context query, commit, status, idempotency, failure visibility, and redaction. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.12 requires committing staged workspace changes with task/actor/author/branch/ref/commit-message/changed-path/operation/correlation metadata and handling success or inspectable failure states. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.12: Commit workspace changes with unknown-outcome reconciliation`]
-- PRD FR37-FR42 require commit, task/commit evidence, failed/incomplete/duplicate/conflicting operation status, idempotent lifecycle retries, and duplicate logical operation rejection. [Source: `_bmad-output/planning-artifacts/prd.md#Commit, Evidence, and Idempotency`]
-- Architecture C6 defines the allowed commit transitions: `changes_staged -> committed` on `CommitSucceeded`, `changes_staged -> failed` on `CommitFailed`, and `changes_staged -> unknown_provider_outcome` on `ProviderOutcomeUnknown during commit`. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
-- Unknown provider outcomes must enter `unknown_provider_outcome` or `reconciliation_required`; silent retry is forbidden because it can duplicate repositories, file mutations, commits, audits, or idempotency records. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`; `_bmad-output/planning-artifacts/architecture.md#Failure handling`]
+- Epic 4 owns repository-backed workspace task lifecycle, including prepare, lock, file mutation, context query, commit, status, idempotency, failure visibility, and redaction. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.12 requires committing staged workspace changes with task/actor/author/branch/ref/commit-message/changed-path/operation/correlation metadata and handling success or inspectable failure states. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.12: Commit workspace changes with unknown-outcome reconciliation`]
+- PRD FR37-FR42 require commit, task/commit evidence, failed/incomplete/duplicate/conflicting operation status, idempotent lifecycle retries, and duplicate logical operation rejection. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Commit, Evidence, and Idempotency`]
+- Architecture C6 defines the allowed commit transitions: `changes_staged -> committed` on `CommitSucceeded`, `changes_staged -> failed` on `CommitFailed`, and `changes_staged -> unknown_provider_outcome` on `ProviderOutcomeUnknown during commit`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 -- Enumerated)`]
+- Unknown provider outcomes must enter `unknown_provider_outcome` or `reconciliation_required`; silent retry is forbidden because it can duplicate repositories, file mutations, commits, audits, or idempotency records. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`; `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Failure handling`]
 - Commit Workspace is already declared in the Contract Spine with commit-tier idempotency and equivalence fields. Runtime behavior belongs to Epic 4 and is not generated-client, CLI, MCP, or UI work. [Source: `docs/contract/commit-status-contract-groups.md#Deferred Owners`; `tests/Hexalith.Folders.Contracts.Tests/OpenApi/CommitStatusContractGroupTests.cs`]
 
 ### Previous Story Intelligence
@@ -181,8 +238,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-12-commit-workspace-changes-with-unknown-outcome-reconciliation.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-12-commit-workspace-changes-with-unknown-outcome-reconciliation-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Folder/CommitWorkspace.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAggregate.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs`

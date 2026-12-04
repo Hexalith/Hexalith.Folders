@@ -1,0 +1,327 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Implement Folder aggregate state machine with C6 transition matrix"
+description = "The Folder aggregate to implement the C6 transition matrix."
+verify = "Demonstrate that valid transitions emit metadata-only events and invalid transitions reject with `state_transition_invalid`."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-1-implement-folder-aggregate-state-machine-with-c6-transition"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Prepare workspace from a ready repository-backed folder"
+description = "To prepare a workspace from a ready repository-backed folder."
+verify = "Demonstrate that workspace preparation starts idempotently and exposes status visibility."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-2-prepare-workspace-from-a-ready-repository-backed-folder"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Acquire task-scoped workspace lock"
+description = "To acquire a task-scoped workspace lock."
+verify = "Demonstrate that folder state transitions `ready` to `locked`."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-3-acquire-task-scoped-workspace-lock"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Inspect lock state and release the workspace lock"
+description = "To inspect and release a workspace lock when policy allows."
+verify = "Demonstrate that permitted lock metadata is returned and valid release changes state according to C6."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-4-inspect-lock-state-and-release-the-workspace-lock"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Enforce workspace path policy before file mutations"
+description = "Every file path normalized and validated before mutation."
+verify = "Demonstrate that traversal, absolute paths, mixed separators, reserved names, symlink escapes, Unicode ambiguity, and case collisions are rejected."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-5-enforce-workspace-path-policy-before-file-mutations"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Add and change files with inline and streamed content transport"
+description = "To add or change files through bounded inline and streamed transports."
+verify = "Demonstrate that size, binary, and media limits are enforced before provider writes."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-6-add-and-change-files-with-inline-and-streamed-content-transp"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Remove files with metadata-only events and provider-safe ordering"
+description = "To remove files through the same policy pipeline as writes."
+verify = "Demonstrate that the provider-safe delete operation is ordered with the task changes."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-7-remove-files-with-metadata-only-events-and-provider-safe-ord"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Query file context with policy boundaries"
+description = "File tree, metadata, search, glob, bounded range-read, and extension-safe semantic context-query behavior."
+verify = "Demonstrate that tenant access, folder ACL, path policy, sensitivity classification, binary/large-file policy, cancellation, authoritative-content-source rules, and C4 limits are enforced before execution: at most 100 requested paths, 2,000 tree entries, 500 search/glob results, 262,144 bytes per bounded range, 1,048,576 serialized aggregate bytes, and 2 seconds of server execution."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-8-query-file-context-with-policy-boundaries"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 9
+type = "story"
+title = "Inspect workspace and projection currency"
+description = "To inspect workspace, lock, dirty state, last commit, failed operation, and projection currency."
+verify = "Demonstrate that canonical state, lock metadata, dirty evidence, last commit, last failure, and freshness metadata are returned."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-9-inspect-workspace-and-projection-currency"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 10
+type = "story"
+title = "Surface workspace cleanup status without repair automation"
+description = "Cleanup status visible after completed, failed, interrupted, or abandoned tasks."
+verify = "Demonstrate that pending, retrying, completed, or failed cleanup is visible with reason, retryability, timestamp, disposition, and correlation ID."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-10-surface-workspace-cleanup-status-without-repair-automation"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 11
+type = "story"
+title = "Propagate idempotency keys, correlation, and task IDs"
+description = "Mutating lifecycle commands to require idempotency and propagate correlation and task IDs."
+verify = "Demonstrate that same key plus equivalent payload returns the same logical result and conflicting payload returns idempotency conflict."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-11-propagate-idempotency-keys-correlation-and-task-ids"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 12
+type = "story"
+title = "Commit workspace changes with unknown-outcome reconciliation"
+description = "To commit workspace changes with task, actor, author, branch/ref, commit message, changed-path, operation, and correlation metadata."
+verify = "Demonstrate that successful commit records commit reference and transitions to `committed`."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-12-commit-workspace-changes-with-unknown-outcome-reconciliation"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 13
+type = "story"
+title = "Surface canonical errors and operational evidence after failure"
+description = "Failures reported through the canonical error taxonomy and workspace states."
+verify = "Demonstrate that it includes final state per C6, retry eligibility, retry-after hint when known, correlation ID, operation ID where available, task ID where applicable, sanitized reason category, client action, and metadata-only supporting details."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-13-surface-canonical-errors-and-operational-evidence-after-fail"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 14
+type = "story"
+title = "Emit metadata-only audit and observability"
+description = "Lifecycle operations to emit metadata-only audit, traces, metrics, and structured logs."
+verify = "Demonstrate that tenant, actor, task, operation, correlation, folder, provider, timestamp, result, duration, state transition, and sanitized error category are recorded."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-14-emit-metadata-only-audit-and-observability"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 15
+type = "story"
+title = "Validate lifecycle replay and projection determinism"
+description = "Replay and projection determinism tests for the canonical lifecycle."
+verify = "Demonstrate that aggregate state and read models rebuild to equivalent deterministic state."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-15-validate-lifecycle-replay-and-projection-determinism"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 16
+type = "story"
+title = "Validate lifecycle security boundaries"
+description = "Sentinel-redaction, path-security, encoding-equivalence, and cross-tenant isolation tests for the lifecycle."
+verify = "Demonstrate that sentinel, path, encoding, and cross-tenant negative cases fail on any leak or unsafe acceptance."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-16-validate-lifecycle-security-boundaries"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 17
+type = "story"
+title = "Seed lifecycle capacity test harness"
+description = "The NBomber lifecycle capacity harness seeded with prepare, lock, mutate, and commit scenarios."
+verify = "Demonstrate that parameterized scenarios exist without final production thresholds."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-17-seed-lifecycle-capacity-test-harness"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 18
+type = "story"
+title = "EventStore-backed workspace transition-evidence projection"
+description = "Transition evidence populated from durable workspace events.\n\nOriginal acceptance criteria\n\n**Given** Stories 12.1–12.2 supply durable ordered events/projection substrate, Story 4.22 supplies the reapproved total guarded lifecycle model, and Story 11.15 supplies the DCP-capable verification lane\n**When** the deployed Server registers the EventStore-backed transition-evidence projector and replays from an empty checkpoint\n**Then** C6 transitions, task/operation identity, timestamps, retry eligibility, failure/reconciliation metadata, and freshness are rebuilt deterministically and survive host restart\n**And** correct-tenant reads return populated metadata while wrong-tenant, unauthorized, stale, corrupt, and unavailable paths return safe canonical results without existence or sensitive-data leakage\n**And** real deployed population, restart replay, tenant isolation, denial, conflict, failure, timeout/unknown, and boundary evidence are required; the in-memory/seed/unavailable default is retained only as honest degraded behavior and cannot prove completion.\n\nFolded source spec-4-18-eventstore-backed-workspace-transition-evidence-projection.md\n\n- Given accepted prerequisites, when deployed projection, restart, and empty-checkpoint replay run, then persisted evidence is deterministic and durable.\n- Given current correct-tenant authority, when evidence is read, then C6, task, operation, retry, failure, reconciliation, and freshness agree with the durable events.\n- Given denial, corruption, staleness, failure, timeout, or conflict, when the operation runs, then the canonical safe result discloses no protected data.\n\n## Implementation Notes\n\n## Spec Change Log\n\n## Review Triage Log\n\n## Verification\n\n**Readiness recheck (2026-11-02):** Folders `88b44fdefd5f0512ebc89bb213ead18e66eb7337`; EventStore checkout `f2be45ede245211f549978358872875c5df28dc8`.\n\n- `sprint-status.yaml`: 12.1 `done`; 12.2 `in-progress`; 4.22 and 11.15 `backlog`.\n- `evidence/story-12-2-durability.json`: `full_acceptance: false`; the 2026-11-01 Story 12.2 checkpoint leaves live qualification and whole-story review open.\n- `story-12-1-eventstore-6-6-acceptance-2026-10-11.yaml`: EventStore evolution accepted at `ead4949d30b37d3a976f5c9197789a91701f1a72` for source/SDK compatibility only.\n\nThe frozen defer decision keeps this spec `draft`. The reader remains in memory; no projector, implementation or build ran.\n\n**Readiness recheck (2026-11-15):** Folders `f538bb77e3e0d19771222b7050e3f3b9dc40db26`; EventStore checkout `fdb59895975e86a1e234325a01237f259cdbd53b`.\n\n- `planning-story-manifest.yaml` still lists 4.18 as `backlog`, execution `held`, evidence `open`, with prerequisites `DEC-A8-HOLD`, 4.22, 11.15, 12.1 and 12.2. The sprint tracker keeps 12.1 `done`, 12.2 `in-progress`, and 4.22/11.15 `backlog`. Story 4.22's spec is `ready-for-dev`, with its prerequisite and implementation tasks unchecked; this is planning readiness, not accepted delivery.\n- EventStore evolution acceptance remains limited to the pinned source/SDK compatibility recorded above. The newer checkout does not itself establish deployed acceptance.\n- The parent 12.2 spec's **Historical source-authority prerequisite qualified — 2026-11-15** entry and `evidence/story-12-2-source-authority-reviewed-20261115.json` supersede the older child checkpoint's restart-timeout blocker: 6,489 affected tests and all three unchanged strict bodies passed. That receipt explicitly keeps whole-story status `in-progress`, with SM4 performance, release/publication and governance gates open. `evidence/story-12-2-durability.json` still reports `full_acceptance: false`; source-only qualification is not whole-story acceptance.\n- The November 13 amendment adds `EXT-PLATFORM-RUN-OWNED-WORKLOAD-AUTHORITY` to 12.2. Folders still records that node as pending. Platform's 2.12 spec now says `done` while its tracker says `review`; the amendment's original `backlog` description is historical and does not establish current consumer acceptance.\n\nThe existing defer decision remains applicable without a new intent decision. This recheck changes only this spec's verification record, preserves its frozen block and `draft` status, and performs no irreversible action. Implementation, builds and topology runs remain deferred; prerequisite delivery and acceptance stay with their owning stories.\n\n**Readiness recheck (2026-11-22).** On Folders `d58d5d7a54f63f7223b972f22f11c58510a94119` and EventStore `2ca76828bf1b9e666b1ed309da4a96f7252290b2`, Story 12.1 is done and the EventStore evolution acceptance covers source and SDK compatibility. Story 12.2 remains in progress with SM4 latency, release and governance gates open. Platform 2.12 is done. Folders still requires matching Platform component and Folders fixture evidence for its recorded Platform gitlink. [November 21 sprint plan](../../../sprint-plan-2026-11-21.md)\n\nStory 4.22 (guarded C6 lifecycle) and Story 11.15 (DCP verification lane) are both in backlog. The manifest keeps 4.18 held with delivery evidence open. The October 6 decision therefore keeps implementation queued. [Execution manifest](../../../planning-story-manifest.yaml) · [Sprint tracker](../../../archive-v6/implementation-artifacts/sprint-status.yaml)\n\n**Commands:**\n- `dotnet build Hexalith.Folders.slnx -c Debug` after prerequisite acceptance.\n- Build/run core, Server, Client and integration projects separately; invoke built xUnit v3 assemblies with `-class` and assert stored end-state.\n- `pwsh -File tests/tools/run-contract-spine-gates.ps1` and `pwsh -File tests/tools/run-safety-invariant-gates.ps1`.\n- `git diff --check`."
+verify = "Demonstrate that C6 transitions, task/operation identity, timestamps, retry eligibility, failure/reconciliation metadata, and freshness are rebuilt deterministically and survive host restart."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = [22, "11.15", "12.1", "12.2"]
+hitl = false
+risk = "low"
+v6_key = "4-18-eventstore-backed-workspace-transition-evidence-projection"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 40.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 19
+type = "story"
+title = "Prove durable workspace prepare and lock lifecycle"
+description = "Prepare and lock behavior proven through the durable production path.\n\nOriginal acceptance criteria\n\n**Given** Stories 4.18, 12.1–12.3, 12.6, 4.22, and 4.23 provide transition evidence, durable state/content/idempotency, the reapproved C6 guarded lifecycle, and the canonical lock identity with C7 timing, and Story 11.15 supplies the DCP-capable verification lane\n**When** prepare, acquire, inspect, release, expiry, stale, and revocation paths execute through REST → gateway → processor → authorization gate → EventStore/projection\n**Then** the exact lock vocabulary `unlocked`, `locked`, `expired`, `stale`, `revoked` and the canonical tenant + repository + normalized-ref serialization identity are preserved across restart and empty-checkpoint replay\n**And** positive behavior plus wrong-tenant/unauthorized denial, alias collision, equivalent/conflicting replay, known failure, timeout/unknown outcome, expiry boundary, terminal status, retry eligibility, and metadata-only audit are proven without a mocked gateway\n**And** NoOp, in-memory, seed-only, unavailable, safe-empty, or fake-only evidence cannot satisfy completion.\n\nFolded source spec-4-19-prove-durable-workspace-prepare-and-lock-lifecycle.md\n\n- Given accepted prerequisites and a production-mode deployment, when the lifecycle runs and the host restarts or replays from an empty checkpoint, then persisted events, projection, and inspect results agree.\n- Given any matrix row on the deployed path with no mocked gateway, when it executes, then its outcome matches the matrix and the audit and diagnostics stay metadata-only.\n- Given only component, in-memory, or degraded-lane evidence, when completion is evaluated, then the story stays open.\n\n## Implementation Notes\n\n## Spec Change Log\n\n## Review Triage Log\n\n## Verification\n\n**Commands:**\n- `test -f references/Hexalith.EventStore/_bmad-output/implementation-artifacts/ext-es-event-evolution-v1.yaml` -- expected: exit 0 before implementation starts (exit 1 on 2026-10-06).\n- `dotnet build Hexalith.Folders.slnx -c Debug -p:UseNuGetDeps=false` -- expected: 0 errors.\n- `HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net10.0/Hexalith.Folders.AppHost.Tests.dll -class <new classes>` -- expected: pass with no skips, and with persisted-state assertions executed.\n- `pwsh -File tests/tools/run-safety-invariant-gates.ps1` and `git diff --check` -- expected: clean."
+verify = "Demonstrate that the exact lock vocabulary `unlocked`, `locked`, `expired`, `stale`, `revoked` and the canonical tenant + repository + normalized-ref serialization identity are preserved across restart and empty-checkpoint replay."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = [18, 22, 23, "11.15", "12.1", "12.2", "12.3", "12.6"]
+hitl = false
+risk = "low"
+v6_key = "4-19-prove-durable-workspace-prepare-and-lock-lifecycle"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 41.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, DEC-A7-C6."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, DEC-A7-C6."
+
+[[entry]]
+id = 20
+type = "story"
+title = "Prove durable file mutation and bounded-context lifecycle"
+description = "File mutations and bounded context queries proven against authoritative durable content.\n\nOriginal acceptance criteria\n\n**Given** Stories 4.18, 12.1–12.3, 12.6, 12.7, and 1.17 provide transition evidence, durable state/content/idempotency, the confidential boundary, and v2 authorization; Story 11.15 supplies the DCP-capable verification lane; OQ2 file-policy `1.1.0` plus reapproved OQ3 are active; and the caller has current tenant/folder authority\n**When** add/change/remove and tree/metadata/range/glob/search behavior runs through the real deployed production path\n**Then** mutation ordering, all-mutation idempotency, lock ownership, path policy, cancellation, content authority, task/projection state, and replay survive restart without duplicate effects\n**And** C4 enforces 100 requested paths, 2,000 tree entries, 500 search/glob results, 262,144 bytes per range, 1,048,576 aggregate bytes, and 2 seconds; each query family proves canonical success, truncation, denial, limit, unavailable, and cancellation semantics independently\n**And** wrong-tenant denial, conflict, known failure, timeout/unknown, boundary, metadata-only audit, and sensitive-content exclusion are attached, and no fake, NoOp, seed, unavailable, or safe-empty evidence alone counts as completion."
+verify = "Demonstrate that mutation ordering, all-mutation idempotency, lock ownership, path policy, cancellation, content authority, task/projection state, and replay survive restart without duplicate effects."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = ["1.17", 18, "11.15", "12.1", "12.2", "12.3", "12.6", "12.7"]
+hitl = false
+risk = "low"
+v6_key = "4-20-prove-durable-file-mutation-and-bounded-context-lifecycle"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 41.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, accepted:OQ2, DEC-A6B-OQ3."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, accepted:OQ2, DEC-A6B-OQ3."
+
+[[entry]]
+id = 21
+type = "story"
+title = "Prove real commit, retry, conflict, and unknown-outcome reconciliation"
+description = "Commits and ambiguous outcomes proven through the real durable Git path.\n\nOriginal acceptance criteria\n\n**Given** Story 12.4 plus Stories 4.19, 4.20, and 4.22 provide the real Git path, durable lifecycle proof, and governing guarded transition model, and Story 11.15 supplies the DCP-capable verification lane\n**When** an authorized lock owner commits, retries an equivalent request, submits a conflicting request, encounters a known failure, or receives an ambiguous post-dispatch result\n**Then** exactly one eligible commit occurs, durable commit evidence and terminal task/projection state survive restart, and `unknown_provider_outcome` runs bounded automatic reconciliation before any `reconciliation_required` state\n**And** deployed success, denial, wrong-tenant access, replay/conflict, provider failure, timeout/unknown outcome, reconciliation-budget boundary, metadata-only audit, and sensitive-data exclusion are proven end to end\n**And** mocks, NoOp executors, in-memory state, seed records, unavailable/safe-empty paths, or fake Git evidence alone cannot support completion."
+verify = "Demonstrate that exactly one eligible commit occurs, durable commit evidence and terminal task/projection state survive restart, and `unknown_provider_outcome` runs bounded automatic reconciliation before any `reconciliation_required` state."
+covers = ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22"]
+after = [18, 19, 20, 22, "11.15", "12.4"]
+hitl = false
+risk = "low"
+v6_key = "4-21-prove-real-commit-retry-conflict-and-unknown-outcome-reconci"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 42.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 22
+type = "story"
+title = "Implement the PD11 Guard-Discriminated Lifecycle"
+description = "Every lifecycle transition and cleanup decision governed by the approved PD11 model.\n\nOriginal acceptance criteria\n\n**Given** the PD11 target model and approval-pending C3/C6 artifacts\n**When** `FolderStateTransitions` and its generated/reference documentation are updated\n**Then** every allowed transition is keyed by the complete `(state, event, guard)` triple\n**And** every unlisted triple or unlisted branch of a known state/event pair rejects with `state_transition_invalid` rather than falling through.\n\n**Given** the five guard-discriminated state/event pairs approved by A7\n**When** confirmed commit/refusal, retryable/non-retryable commit failure, restored readiness, originating-task resume, or the inclusive C7 stale boundary is evaluated\n**Then** each guarded branch selects only its approved target and every omitted sibling branch rejects explicitly\n**And** `LockLeaseBecameStale` is the only event that moves an expired lock to stale.\n\n**Given** a retryable commit failure or loss of current authorization while changes are staged\n**When** the transition is evaluated\n**Then** staged authoritative work is preserved in the canonical dirty/recovery state\n**And** no cleanup, silent reset, auto-commit, or ownership transfer occurs.\n\n**Given** staged dirty work exists\n**When** a task attempts to resume it\n**Then** only the originating task under fresh current authority and valid lock/reconciliation rules can resume\n**And** unrelated, revoked, cross-tenant, or locator-only callers receive the safe non-disclosing result.\n\n**Given** a dirty workspace has no staged changes and reaches the approved C7 stale boundary\n**When** the guarded stale transition executes\n**Then** it returns to `ready` with metadata-only transition evidence\n**And** operator discard, retry-success, and mark-failed commands remain explicitly unsupported post-MVP paths.\n\n**Given** recovery and destructive cleanup clocks are evaluated\n**When** a recovery deadline expires\n**Then** expiry may block restoration but never authorizes deletion\n**And** cleanup requires terminal task closure, no active task, a fresh P7D window, no legal hold, and cancellation on legitimate resume.\n\n**Given** staged work enters recovery or cleanup\n**When** durable lifecycle state is recorded\n**Then** it includes `stagedByTaskId`, `stagedByPrincipal`, `stagedRecoveryStartedAt`, `stagedRecoveryDeadline`, `stagedCleanupStartedAt`, and `stagedCleanupNotBefore`\n**And** task binding is resolved by the server rather than accepted from a raw caller locator.\n\n**Given** an unconfirmed external side effect\n**When** bounded provider confirmation runs\n**Then** `unknown_provider_outcome` is `auto-recovering` for at most five read-only checks within fifteen minutes and becomes `reconciliation_required`/`awaiting-human` only when those checks cannot establish the result\n**And** `OperatorDiscardRequested`, `OperatorRetrySucceeded`, and `OperatorMarkedFailed` are absent from the published MVP enum and active diagram, reject without state change, and are covered by negative tests.\n\n**Given** Story 1.17 is accepted and A7/A7b approve the exact C6/C3 correction digests\n**When** lifecycle code, tests, diagrams, UI disposition mapping, and retention artifacts are validated\n**Then** they express one model with coverage for every state/event/guard branch and cleanup boundary\n**And** the generated v2 enum, C6 mapping, lifecycle diagram, code, UI disposition mapping, and tests remain in lockstep\n**And** Story 4.22 is scheduled after Story 1.17 and the required decisions, with a strictly later execution rank.\n\n**Execution model:** Story 4.22 is an architecture-mandated governed acceptance aggregate. Each slice is independently reviewable and testable; the parent closes only after the approved C3/C6 digests and every slice agree.\n\n**Single-session slices:**\n\n- `4.22-A` — Implement the total `(state, event, guard)` transition table and default rejection.\n- `4.22-B` — Implement staged-work preservation, originating-task resume, and authorization-loss behavior.\n- `4.22-C` — Implement the independent recovery and cleanup clocks, legal-hold checks, and resume cancellation.\n- `4.22-D` — Align lifecycle diagrams, UI disposition mapping, and metadata-only transition evidence.\n- `4.22-E` — Add exhaustive guard-branch, retry, stale-boundary, deletion-negative, and digest-conformance tests.\n\nFolded source spec-4-22-implement-the-pd11-guard-discriminated-lifecycle.md\n\n- Given approved C3/C6 digests and accepted Story 1.17, when contract, code, docs, UI and tests are compared, then they express one guarded MVP vocabulary and all eleven states.\n- Given a duplicate rejected transition, when the same intent is inspected or retried, then the same sanitized rejection is returned without a state change or protected-data disclosure.\n- Given restart or replay, when staged work and both clocks are reconstructed, then task binding, retention eligibility and metadata evidence match durable events.\n\n## Implementation Notes\n\n### 2026-11-15 prerequisite verification\n\nImplementation is blocked before source changes. No execution or release authority is inferred from this build request; the frozen prerequisite remains in force pending an explicit scope decision.\n\n- Story 1.17 is not accepted: `sprint-status.yaml` records it as `backlog`, and [its current closure spec](../../../archive-v6/implementation-artifacts/spec-1-17-complete-pd10-v2-migration-and-closure.md) remains `in-progress` with release, deployment, observation, recovery, and closure evidence incomplete.\n- The [approval register](../../../planning-authority-relock-approval-register.yaml) records `story_1_17_closure_authorized: false`, `ordinary_story_execution_authorized: false`, and `every_other_ordinary_story: held`. The removed general planning hold does not establish Story 1.17 acceptance.\n- `sha256sum _bmad-output/initiative-folders/authority-relock/2026-09-17/A7-C6-PD11.md _bmad-output/initiative-folders/authority-relock/2026-09-17/A7B-C3.md` passed the exact payload checks: A7 is `b63af6f9793ada826428714f9042d7f99159d626303692884d97ddb7078e6b3f`; A7b is `1bd514dc073c728a290f94de4384534d4e9bd843b208c119f52644d6fe07bed1`. Both match the approval register and the C6/C3 recorded bindings.\n- No production source, contract, test, or submodule changes were made. Builds and tests were not run because the pre-code prerequisite failed. Execution tasks and acceptance criteria remain incomplete; the sprint lifecycle remains unchanged.\n- Resume after recorded Story 1.17 acceptance and execution authorization, or after an explicit human amendment of the frozen prerequisite. Retain the release hold.\n\n## Spec Change Log\n\n## Review Triage Log\n\n## Verification\n\n**Commands:**\n- `dotnet build Hexalith.Folders.slnx -c Debug` — local source graph builds.\n- `dotnet build tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj -c Debug` — then run built xUnit v3 assemblies with `-class`; repeat for UI, Contracts and Server projects.\n- `pwsh -File tests/tools/run-contract-spine-gates.ps1` and `pwsh -File tests/tools/run-retention-deletion-gates.ps1` — conformance passes.\n- `git diff --check` — no whitespace errors."
+verify = "Demonstrate that every allowed transition is keyed by the complete `(state, event, guard)` triple."
+covers = ["R1", "R2", "R7", "R8", "R9", "R14", "R17", "R20", "R21", "R26", "R27"]
+after = ["1.17"]
+hitl = false
+risk = "low"
+v6_key = "4-22-implement-the-pd11-guard-discriminated-lifecycle"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 11.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, DEC-A7-C6, DEC-A7B-C3."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, DEC-A7-C6, DEC-A7B-C3."
+
+[[entry]]
+id = 23
+type = "story"
+title = "Enforce canonical lock identity and C7 lock timing"
+description = "Writers serialized on the canonical repository target and my lease governed by the approved C7 timing.\n\nOriginal acceptance criteria\n\n**Given** two folders, workspaces, or bindings in one managed tenant resolve to the same canonical provider/repository identity and normalized target ref, directly or through an alias\n**When** a second task acquires a lock or mutates while the first lock instance is `locked`, `expired`, or `stale`\n**Then** it receives the canonical lock-conflict result before any file, provider, repository, or commit effect, with one metadata-only audit record and no takeover\n**And** the serializing identity is managed tenant plus canonical provider/repository identity plus normalized target-ref token; folder, workspace, and task IDs are lock metadata only, and an identical target in another tenant never collides.\n\n**Given** folders on the same target are separate aggregate streams\n**When** the serializing identity is enforced\n**Then** one tenant-scoped durable lock-identity record, written only through EventStore, holds the active instance, owner task, lease, and fencing information across folders, restart, and supported replicas\n**And** lock-instance IDs and ownership proofs may keep instance metadata, but collision is decided only by the serializing identity, never by a folder-scoped lock ID.\n\n**Given** a repository binding\n**When** its serializing identity is derived\n**Then** the binding durably carries the canonical provider/repository identity through a versioned event payload under the Story 12.1 event-evolution rules, and confidential repository or ref values enter the identity only as the Story 12.7 canonical token\n**And** a binding without a durable canonical identity fails closed with a canonical result instead of acquiring a lock under a weaker identity.\n\n**Given** the approved C7 `1.0.0` profile (30-second renewal, 15-second revalidation, 60-second revocation effect, 60-second expired-to-stale) and any tenant override\n**When** the effective profile is resolved\n**Then** an override may only lower a value to a positive whole number of seconds, and a zero, negative, larger, or incomplete override never becomes active\n**And** the effective expired-to-stale threshold is the value Story 4.22's `LockLeaseBecameStale` transition consumes; this story adds no other stale path.\n\n**Given** the owning task holds a `locked` lease\n**When** it calls the v2 `RenewWorkspaceLock` mutation with its task identity, ownership proof, and an idempotency key under fresh authorization\n**Then** renewal is due at `now >= renewalAnchorAt + effective interval`, a successful renewal moves the anchor to its own `effectiveAt` and durably records the new expiry, and expiry takes precedence: no lease is renewed at or after `expiresAt`, and a lease shorter than the effective interval keeps its requested expiry\n**And** a non-owner, wrong-tenant, locator-only, stale-authority, or revoked caller receives the canonical safe result with no lease change.\n\n**Given** renewal is a new Contract Spine operation\n**When** it is added\n**Then** it exists only in the v2 spine, is added after Story 1.17 closes, and is regenerated in lockstep with the server, SDK, previous-spine fingerprints, C13 cells, parity oracle, OQ3 v2 authorization-matrix row, Story 12.6 admission descriptor, and the `Hexalith.McpCli` operation inventory\n**And** it inherits v2 exposure gating: it is unreachable while v2 exposure is unauthorized, with no v1 route, unversioned route, or flag-gated exception.\n\n**Given** a held lock\n**When** 15 seconds have passed since the last successful authorization validation, or a renewal or mutation is requested\n**Then** current tenant, folder ACL, delegated-actor, binding, and credential authority is revalidated, and stale, unavailable, or unknown authority fails closed for renewal and protected work\n**And** after an authoritative revocation the instance is `revoked` no later than `revocationEffectiveAt + 60 seconds`, measured from the upstream timestamp rather than local receipt; later protected work is denied before any side effect, and the instance never reactivates, so recovery creates a new instance under the unchanged identity\n**And** the revocation reaches Story 4.22's authorization-loss branch, so staged work is preserved rather than released or discarded.\n\n**Given** Stories 4.3 and 2.4 are done but never produced the canonical identity or the `revoked` state\n**When** their evidence is read\n**Then** it remains historical component evidence and this story owns the runtime behavior\n**And** Story 4.19 owns the end-to-end deployed prepare/lock lifecycle proof.\n\n**Given** completion is evaluated\n**When** evidence is attached\n**Then** inclusive boundary tests cover the renewal-due, expiry, stale, revalidation, and revocation-SLO instants; alias collision, cross-tenant non-collision, multi-replica identity races, restart, and empty-checkpoint replay are proven against durable state; and renewal and revalidation are proven on the Story 11.15 lane\n**And** audit, telemetry, and diagnostics stay metadata-only, with no ownership proof, raw repository or ref, or confidential cleartext, and NoOp, in-memory, seed, unavailable, safe-empty, mocked-gateway, or fake-only evidence cannot satisfy completion.\n\n**Given** the execution manifest\n**When** Story 4.23 is scheduled\n**Then** it follows Stories 1.17, 4.22, 12.1, 12.2, 12.6, 12.7, and 11.15 plus accepted OQ1 (C7 `1.0.0`) and precedes Story 4.19\n**And** every dependency uses a strictly lower rank unless it is accepted terminal with evidence.\n\n**Execution model:** Story 4.23 owns AR-CURRENT-15 and AR-AUTHZ-04. Each slice is independently reviewable and testable; the parent closes only when every slice and the deployed renewal evidence agree.\n\n**Single-session slices:**\n\n- `4.23-A` — Carry the canonical provider/repository identity on bindings and derive the tenant-keyed serializing token.\n- `4.23-B` — Enforce the durable lock-identity record, alias collision, and fencing across folders and replicas.\n- `4.23-C` — Resolve the effective C7 profile and implement owner-only renewal through the v2 `RenewWorkspaceLock` operation.\n- `4.23-D` — Implement 15-second revalidation and the revocation producer within the 60-second SLO.\n- `4.23-E` — Prove boundary timing, collision, replay, multi-replica, metadata-only, and lane evidence."
+verify = "Demonstrate that it receives the canonical lock-conflict result before any file, provider, repository, or commit effect, with one metadata-only audit record and no takeover."
+covers = ["R3", "R5", "R6", "R23", "R24", "R28", "R25"]
+after = ["1.17", 22, "12.1", "12.2", "12.6", "12.7", "11.15"]
+hitl = false
+risk = "low"
+v6_key = "4-23-enforce-canonical-lock-identity-and-c7-lock-timing"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 31.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, accepted:OQ1."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, accepted:OQ1."

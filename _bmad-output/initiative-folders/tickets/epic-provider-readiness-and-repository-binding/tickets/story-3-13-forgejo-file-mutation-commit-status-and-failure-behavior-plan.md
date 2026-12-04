@@ -1,22 +1,52 @@
 ---
-title: 'Story 3.13: Forgejo file mutation, commit, status, and failure behavior'
-type: 'feature'
-created: '2026-09-06'
-status: done
-review_loop_iteration: 5
-followup_review_recommended: false
-context:
-  - '_bmad-output/implementation-artifacts/epic-3-context.md'
-  - '_bmad-output/implementation-artifacts/spec-3-11-github-file-mutation-commit-status-and-failure-behavior.md'
-  - '_bmad-output/implementation-artifacts/spec-3-12-forgejo-repository-provisioning-binding-and-branch-ref-behavior.md'
-  - 'docs/adrs/0003-provider-abstraction-and-capability-model.md'
-warnings:
-  - 'Accepted residual risk: LibGit2Sharp does not expose byte callbacks for its internal repeated smart-HTTP advertisements or receive-pack status body; managed preflight/REST responses, reported pack transfer, temporary disk, and process resources provide the enforceable bounds.'
-  - 'Accepted residual risk: a synchronous libgit2 call stalled without callbacks may unwind after the caller deadline; it retains the sole native-operation permit so no later native work starts concurrently.'
-deferred: []
-baseline_revision: 2046b6db576a0a8fa1b5d56c9ee8b47a250fb62a
-baseline_commit: 7e8bf3de7cb66e93b01ef1d279ed7d1a734c1675
+ticket: 13
+status: "done"
+type: "feature"
+baseline_revision: "2046b6db576a0a8fa1b5d56c9ee8b47a250fb62a"
 ---
+
+# Story 3.13 · Forgejo file mutation, commit, status, and failure behavior
+
+## Intent
+
+Forgejo file mutation, commit, and status operations implemented through the canonical provider port.
+
+## Canonical acceptance criteria
+
+**Given** a supported Forgejo version and an authorized lock-owning task
+**When** add, change, remove, commit, or status behavior executes
+**Then** the adapter enforces path/ref/C4 policy, preserves ordering and canonical metadata, and maps version-specific responses to the shared success, conflict, failure, and unknown-outcome model
+**And** Story 3.13 owns the production-registered, provider-private Forgejo HTTP adapter implementation of the canonical mutation, explicit-commit, and read-only status seams; it consumes caller-supplied authoritative authorization, lock, ref-policy, idempotency, target, content, and reconciliation-budget evidence but does not persist or orchestrate those decisions
+**And** Stories 12.3 and 12.4 own durable target/content state, executor and process-manager composition, reconciliation scheduling, provider-confirmed commit persistence, terminal task/projection state, and end-to-end workspace proof; Story 12.4 consumes rather than reimplements the adapter seam established here
+**And** equivalent/conflicting replay, wrong-tenant denial, known failure, timeout/ambiguity, cancellation, file-size/type/path boundaries, and contract-drift behavior are proven without duplicate effects or secret/content leakage
+**And** for this story, real deployed Forgejo composition means production registration resolves the canonical provider port to the concrete version-aware Forgejo HTTP adapter for mutation, commit, and status; production-registration plus hermetic real-adapter/transport evidence completes this adapter surface but is not successful outer workspace-task execution evidence, and mocks, fakes, NoOp, unavailable, or safe-empty results alone cannot satisfy it.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `spec-3-13-forgejo-file-mutation-commit-status-and-failure-behavior.md`
+- Historical build record status: `done`
 
 <intent-contract>
 
@@ -56,7 +86,7 @@ baseline_commit: 7e8bf3de7cb66e93b01ef1d279ed7d1a734c1675
 - `tests/contracts/forgejo/{15.0.7,16.0.3}/swagger.v1.json` -- extend the retained reviewed subsets with the exact REST reads used by status; smart-Git behavior is proven separately because it is not OpenAPI-described.
 - `Directory.Packages.props`, `src/Hexalith.Folders/Hexalith.Folders.csproj`, `docs/adrs/0003-provider-abstraction-and-capability-model.md`, and `docs/contract/provider-compatibility-catalog.md` -- centrally pin LibGit2Sharp `0.32.0`, record bundled libgit2 `1.8.6`, and amend the Forgejo transport decision/profile without changing the GitHub contract.
 - `tests/tools/run-forgejo-provider-evidence-gates.ps1:159` -- current operator lane probes raw create/bind HTTP, not production-composed mutation/commit/status.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` -- orchestrator-owned; never write or revert.
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` -- orchestrator-owned; never write or revert.
 
 ## Tasks & Acceptance
 

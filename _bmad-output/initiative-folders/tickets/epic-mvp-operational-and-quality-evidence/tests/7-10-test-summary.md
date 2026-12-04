@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 7.10. Durable per-story copy: [`7-10-test-summary.md`](./7-10-test-summary.md).
+> Canonical latest-run summary for Story 7.10. Durable per-story copy: [`7-10-test-summary.md`](7-10-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets-plan.md`
 **Feature under test:** C1/C2/C5 release capacity calibration, metadata-only calibration evidence, release-calibration load profile, capacity calibration gate, release-package prerequisite wiring, and governance/maintainer handoff.
 
 ## Generated Tests

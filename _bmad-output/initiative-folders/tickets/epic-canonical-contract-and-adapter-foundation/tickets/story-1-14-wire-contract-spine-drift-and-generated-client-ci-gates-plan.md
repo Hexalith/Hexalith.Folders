@@ -1,3 +1,55 @@
+---
+ticket: 14
+status: "done"
+type: "feature"
+---
+
+# Story 1.14 · Wire Contract Spine Drift and Generated-Client CI Gates
+
+## Intent
+
+CI to detect Contract Spine and generated-client drift.
+
+## Canonical acceptance criteria
+
+**Given** a pull request that changes a public operation or schema
+**When** contract CI runs
+**Then** server-emitted OpenAPI is compared with the authoritative Spine and the parity fixture is validated against its schema
+**And** any mismatch fails with the affected operation or schema path.
+
+**Given** the previous released spine and current spine
+**When** symmetric drift detection runs
+**Then** additions, changes, and removals are identified
+**And** a removal without an approved version/deprecation record fails.
+
+**Given** generated SDK output is tracked
+**When** CI regenerates it
+**Then** `git diff --exit-code` reports no difference
+**And** hand edits or stale generated files fail the gate.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-14-wire-contract-spine-drift-and-generated-client-ci-gates.md`
+- Historical build record status: `not recorded`
+
 # Story 1.14: Wire Contract Spine drift and generated-client CI gates
 
 Status: done
@@ -168,13 +220,13 @@ tests/fixtures/parity-contract.yaml
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.14: Wire Contract Spine drift and generated-client CI gates`
-- `_bmad-output/planning-artifacts/architecture.md#Decision Impact Analysis`
-- `_bmad-output/planning-artifacts/architecture.md#Enforcement Guidelines`
-- `_bmad-output/planning-artifacts/architecture.md#Implementation Handoff`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.14: Wire Contract Spine drift and generated-client CI gates`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision Impact Analysis`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Enforcement Guidelines`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation Handoff`
 - `_bmad-output/project-context.md`
-- `_bmad-output/implementation-artifacts/1-12-wire-nswag-sdk-generation-with-idempotency-helpers.md`
-- `_bmad-output/implementation-artifacts/1-13-generate-the-c13-parity-oracle.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-12-wire-nswag-sdk-generation-with-idempotency-helpers-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-13-generate-the-c13-parity-oracle-plan.md`
 - `tests/README.md`
 - `global.json`
 - `Directory.Packages.props`
@@ -254,8 +306,8 @@ Codex (GPT-5)
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/ParityOracleGeneratorTests.cs`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/TenantFolderProviderContractGroupTests.cs`
 - `tests/Hexalith.Folders.Client.Tests/ClientGenerationTests.cs`
-- `_bmad-output/implementation-artifacts/1-14-wire-contract-spine-drift-and-generated-client-ci-gates.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-14-wire-contract-spine-drift-and-generated-client-ci-gates-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Review Findings
 

@@ -1,7 +1,7 @@
 # Test Automation Summary
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-17-publish-adr-set-and-maintenance-runbooks.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-17-publish-adr-set-and-maintenance-runbooks-plan.md`
 **Feature under test:** The ADR/runbook handoff documentation set: six retrospective ADRs, seven maintenance
 runbooks, exact ADR/runbook indexes, focused `AdrRunbookDocsConformanceTests`, the
 `run-adr-runbook-docs-gates.ps1` runner/report, and the contract-spine/baseline wiring.

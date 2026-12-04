@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 7.12. Durable per-story copy: [`7-12-test-summary.md`](./7-12-test-summary.md).
+> Canonical latest-run summary for Story 7.12. Durable per-story copy: [`7-12-test-summary.md`](7-12-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-12-wire-production-observability-and-alerts.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-12-wire-production-observability-and-alerts-plan.md`
 **Feature under test:** Production observability runtime health checks, C2-keyed readiness behavior, OpenTelemetry operational signal conformance, production observability gate evidence, and metadata-only diagnostics.
 
 ## Generated Tests

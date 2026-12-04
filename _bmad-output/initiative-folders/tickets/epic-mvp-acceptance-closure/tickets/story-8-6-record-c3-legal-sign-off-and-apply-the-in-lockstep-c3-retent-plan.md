@@ -1,6 +1,49 @@
 ---
-baseline_commit: c7a79ac75a7801d8733fd5c495902f53939f597b
+ticket: 6
+status: "done"
+type: "feature"
+baseline_revision: "c7a79ac75a7801d8733fd5c495902f53939f597b"
 ---
+
+# Story 8.6 · Record C3 Legal sign-off and apply the in-lockstep C3 retention cascade
+
+## Intent
+
+C3 Legal sign-off recorded and the full in-lockstep C3 retention cascade applied in one commit.
+
+## Canonical acceptance criteria
+
+**Given** PM approval recorded 2026-06-22 and recorded external Legal sign-off evidence in hand (never fabricated)
+**When** the dev records the Legal approval and applies the documented in-lockstep cascade in one commit (governance YAML first, then the C3 doc approval-state cells, the gate-script literals, the four `RetentionAndTenantDeletionConformanceTests` assertions, and the narrating docs, while preserving the accepted NFR57 reference-pending deviation documented in the story file)
+**Then** C3 flips to `approved` (`c0-c13-governance-evidence.yaml` + `c3-retention.md`; the `release_blocking_until_legal_approval` posture clears), `run-retention-deletion-gates.ps1` reports non-blocking, and the contract-spine lane stays green
+**And** the per-class retention values, tenant-deletion dispositions, `reference_pending_*` class identifiers, and runtime `RetentionClassToken` markers are unchanged (no spine/generated-client/aggregate change), closing the former MVP-release blocker.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR43) — see the canonical criteria and original evidence below.
+- R2 (FR44) — see the canonical criteria and original evidence below.
+- R3 (FR47) — see the canonical criteria and original evidence below.
+- R4 (FR48) — see the canonical criteria and original evidence below.
+- R5 (FR49) — see the canonical criteria and original evidence below.
+- R6 (FR50) — see the canonical criteria and original evidence below.
+- R7 (FR51) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `8-6-record-c3-legal-signoff-and-apply-cascade.md`
+- Historical build record status: `not recorded`
 
 # Story 8.6: Record C3 Legal sign-off and apply the in-lockstep C3 retention cascade
 
@@ -37,7 +80,7 @@ This is the **AC1 split-off from Story 8.5** and was the **sole remaining Epic-8
 - **Gate script** `tests/tools/run-retention-deletion-gates.ps1` (this IS the gate — edit in lockstep or it goes red): `:261` (`policy status: reference_pending`), `:267` (`release posture: release_blocking_until_legal_approval`), `:288` (`Legal approval pending`), `:339-341` (`status: reference_pending` + `C3-legal-approval`), report literals `:387,:391,:392` (`status='release-blocked' PolicyStatus='reference_pending'`). Re-run → `_bmad-output/gates/retention-deletion/latest.json` reports non-blocking; confirm `run-release-package-gates.ps1:511-516` no longer blocks live publish.
 - **Primary lockstep landmine** `tests/Hexalith.Folders.Contracts.Tests/Deployment/RetentionAndTenantDeletionConformanceTests.cs` (PR-CI via baseline allow-list `run-baseline-ci-gates.ps1:31`): `:40,:47,:48` (machine-block literals), `:66` (`Legal approval pending`), `:114,:117,:121-122` (governance status/summary/placeholder), `:210,:211` (report `policy_status`/`status`).
 - **NFR traceability** `tests/Hexalith.Folders.Contracts.Tests/Deployment/NfrTraceabilityConformanceTests.cs:281-301` (`GovernanceEvidenceReferencePendingCriteriaStaySurfaced`) requires every YAML `reference_pending` criterion to be surfaced as a `reference-pending` row in the doc — so once C3 flips to approved in the YAML, the stale doc row `docs/exit-criteria/nfr-traceability.md:98` (NFR57 C3 reference-pending) + note `:162` must flip out of reference-pending **in the same commit** or this test fails.
-- **Narrating docs** (consistency + one coupled conformance test): `docs/operations/retention-and-tenant-deletion.md:42,46`; `docs/operations/incident-alerting-and-recovery.md:115-116` (coupled — `OperationsAuditDocsConformanceTests.cs:207-209` requires this doc to contain `RetentionClassToken` AND `reference_pending`; since AD3 keeps the TODO tokens, this line can stay, but re-read both before editing); `docs/runbooks/tenant-deletion.md:29`; `docs/operations/audit-and-redaction.md:46-49`; `_bmad-output/planning-artifacts/architecture.md:181,195,206,595`.
+- **Narrating docs** (consistency + one coupled conformance test): `docs/operations/retention-and-tenant-deletion.md:42,46`; `docs/operations/incident-alerting-and-recovery.md:115-116` (coupled — `OperationsAuditDocsConformanceTests.cs:207-209` requires this doc to contain `RetentionClassToken` AND `reference_pending`; since AD3 keeps the TODO tokens, this line can stay, but re-read both before editing); `docs/runbooks/tenant-deletion.md:29`; `docs/operations/audit-and-redaction.md:46-49`; `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md:181,195,206,595`.
 - **No edit needed:** `tests/Hexalith.Folders.Contracts.Tests/OpenApi/GovernanceCompletenessGateTests.cs:103,110-126` already accepts `approved` with no placeholders.
 
 ## Tasks / Subtasks
@@ -63,7 +106,7 @@ This is the **AC1 split-off from Story 8.5** and was the **sole remaining Epic-8
 - [x] [Review][Patch] C3 retention doc still says values are not final and an authority gap remains [docs/exit-criteria/c3-retention.md:13]
 - [x] [Review][Patch] Retention gate governance-evidence check is not scoped to the C3 node and does not reject stale Legal placeholders [tests/tools/run-retention-deletion-gates.ps1:334]
 - [x] [Review][Patch] C3 approval assertions accept generic Legal-approved text without the recorded signer/date/location [tests/tools/run-retention-deletion-gates.ps1:288]
-- [x] [Review][Patch] Story context still describes C3 as reference_pending with Legal as the remaining gate [_bmad-output/implementation-artifacts/8-6-record-c3-legal-signoff-and-apply-cascade.md:21]
+- [x] [Review][Patch] Story context still describes C3 as reference_pending with Legal as the remaining gate [_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent-plan.md:21]
 
 ## Dev Notes
 
@@ -82,11 +125,11 @@ This is the **AC1 split-off from Story 8.5** and was the **sole remaining Epic-8
 
 ### References
 
-- [Source: _bmad-output/implementation-artifacts/8-5-close-c3-legal-signoff-and-residual-reds.md] — the predecessor story; its "C3 in-lockstep edit set" block + Dev Notes AD1/AD3/AD4 are the verified source of the edit set reproduced above; ACs 2–6 are `done` there.
-- [Source: _bmad-output/planning-artifacts/sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split.md] — the split that created this story.
-- [Source: _bmad-output/planning-artifacts/sprint-change-proposal-2026-06-22.md] — `:45` (C3 PM-approved/Legal-only), `:93` (handoff: Legal signs off → flip C3).
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-8.6] — authoritative AC.
-- [Source: _bmad-output/implementation-artifacts/7-11-enforce-c3-retention-and-tenant-deletion-behavior.md] — the C3 cascade already wired; AC11 permits keeping the TODO markers (AD3).
+- [Source: _bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-5-drive-the-residual-test-baseline-honestly-green-plan.md] — the predecessor story; its "C3 in-lockstep edit set" block + Dev Notes AD1/AD3/AD4 are the verified source of the edit set reproduced above; ACs 2–6 are `done` there.
+- [Source: _bmad-output/initiative-folders/sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split/sprint-change-proposal-2026-06-23-story-8-5-legal-blocker-split.md] — the split that created this story.
+- [Source: _bmad-output/initiative-folders/sprint-change-proposal-2026-06-22/sprint-change-proposal-2026-06-22.md] — `:45` (C3 PM-approved/Legal-only), `:93` (handoff: Legal signs off → flip C3).
+- [Source: _bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-8.6] — authoritative AC.
+- [Source: _bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-11-enforce-c3-retention-and-tenant-deletion-behavior-plan.md] — the C3 cascade already wired; AC11 permits keeping the TODO markers (AD3).
 - **C3 governance:** `docs/exit-criteria/c3-retention.md:3,30-32,17-26,40-49`; `docs/exit-criteria/c0-c13-governance-evidence.yaml:52,55,56-61`; `tests/tools/run-retention-deletion-gates.ps1:261,267,288,339-341,387-392`; `tests/Hexalith.Folders.Contracts.Tests/Deployment/RetentionAndTenantDeletionConformanceTests.cs:40,47,48,66,114,117,121-122,210,211`; `…/Deployment/NfrTraceabilityConformanceTests.cs:281-301` + `docs/exit-criteria/nfr-traceability.md:98,162`; `architecture.md:181,195,206,595`.
 
 ## Dev Agent Record
@@ -126,10 +169,10 @@ This is the **AC1 split-off from Story 8.5** and was the **sole remaining Epic-8
 - `docs/operations/audit-and-redaction.md`
 - `docs/runbooks/tenant-deletion.md`
 - `docs/runbooks/retention.md`
-- `_bmad-output/planning-artifacts/architecture.md` (C3 status sites :182, :196, :597)
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (C3 status sites :182, :196, :597)
 - `_bmad-output/gates/retention-deletion/latest.json` (regenerated, git-tracked)
-- `_bmad-output/implementation-artifacts/8-6-record-c3-legal-signoff-and-apply-cascade.md` (this story)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (8-6 → review; carries a concurrent 10.4 bump — see note)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-6-record-c3-legal-sign-off-and-apply-the-in-lockstep-c3-retent-plan.md` (this story)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (8-6 → review; carries a concurrent 10.4 bump — see note)
 
 ### Change Log
 

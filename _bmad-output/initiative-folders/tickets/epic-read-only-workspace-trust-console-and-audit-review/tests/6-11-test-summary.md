@@ -1,7 +1,7 @@
 # Test Automation Summary — Story 6.11 (Verify no-mutation enforcement and accessibility)
 
 **Workflow:** `bmad-qa-generate-e2e-tests` · **Role:** QA automation engineer (test generation only) · **Date:** 2026-05-29
-**Story:** `_bmad-output/implementation-artifacts/6-11-verify-no-mutation-enforcement-and-accessibility.md` (Status: review)
+**Story:** `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-11-verify-no-mutation-enforcement-and-accessibility-plan.md` (Status: review)
 **Feature under test:** Operations console — no-mutation enforcement + WCAG 2.2 AA + responsive verification.
 **Framework (existing, reused — no new package):** xUnit v3 `3.2.2` + bUnit `2.7.2` + AngleSharp + Shouldly +
 NSubstitute (component lane); `Microsoft.Playwright 1.60.0` (E2E lane). Build/test with the **Windows SDK**

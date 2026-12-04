@@ -1,9 +1,9 @@
 # Test Automation Summary
 
-> Durable per-story summary for Story 7.2. Latest-run copy: [`test-summary.md`](./test-summary.md).
+> Durable per-story summary for Story 7.2. Latest-run copy: [`test-summary.md`](../../../tests/test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
-**Story:** `_bmad-output/implementation-artifacts/7-2-configure-production-oidc-and-secret-store-integration.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-2-configure-production-oidc-and-secret-store-integration-plan.md`
 **Feature under test:** Production OIDC fail-closed configuration, Dapr secret-store reference flow, and provider credential workflow coverage.
 
 ## Generated Tests

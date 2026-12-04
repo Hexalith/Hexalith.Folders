@@ -1,6 +1,44 @@
 ---
-baseline_commit: 4efa6372b1ca1fa8ce8201620b349da5274df323
+ticket: 3
+status: "done"
+type: "feature"
+baseline_revision: "4efa6372b1ca1fa8ce8201620b349da5274df323"
 ---
+
+# Story 7.3 · Build container images with stable Dapr app IDs
+
+## Intent
+
+One container image per service with stable Dapr app IDs.
+
+## Canonical acceptance criteria
+
+**Given** server, workers, and UI projects build
+**When** container images are produced
+**Then** image metadata and app IDs are stable for local, staging, and production
+**And** deployment manifests attach sidecars and preserve deny-by-default access-control assumptions.
+
+**Given** the supported production profile from Story 13.7
+**When** images and manifests are release-validated
+**Then** the EventStore host, Server, Workers, and UI use their declared images/app IDs with two-replica floors where required
+**And** external PostgreSQL actor state and the separate Redis Streams-compatible broker are referenced rather than replaced by in-memory development services.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-3-build-container-images-with-stable-dapr-app-ids.md`
+- Historical build record status: `not recorded`
 
 # Story 7.3: Build container images with stable Dapr app IDs
 
@@ -16,7 +54,7 @@ so that deployment policy applies consistently across environments.
 
 ## Acceptance Criteria
 
-> Epic 7.3 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.3 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given server, workers, and UI projects build
 > When container images are produced
 > Then image metadata and app IDs are stable for local, staging, and production
@@ -139,9 +177,9 @@ Decomposed acceptance criteria:
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.3`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Infrastructure-&-Deployment`] - Container-based production hosting, Dapr sidecars, stable app IDs, CI/CD gates, and observability/health expectations.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Deployment-structure`] - One image per service: `hexalith-folders-server`, `hexalith-folders-workers`, `hexalith-folders-ui`; each deploys with a Dapr sidecar.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.3`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Infrastructure-&-Deployment`] - Container-based production hosting, Dapr sidecars, stable app IDs, CI/CD gates, and observability/health expectations.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Deployment-structure`] - One image per service: `hexalith-folders-server`, `hexalith-folders-workers`, `hexalith-folders-ui`; each deploys with a Dapr sidecar.
 - [Source: `_bmad-output/project-context.md#Technology-Stack-&-Versions`] - .NET SDK `10.0.300`, Dapr/Aspire package pins, central package management, and no nested submodule initialization.
 - [Source: `_bmad-output/project-context.md#Framework-Specific-Rules`] - Stable Dapr app IDs and read-only operations console constraints.
 - [Source: `src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj`] - Existing Server publish/container metadata.
@@ -151,7 +189,7 @@ Decomposed acceptance criteria:
 - [Source: `deploy/dapr/production/sidecar-config-bindings.yaml`] - Production Dapr sidecar annotations and config bindings.
 - [Source: `deploy/dapr/production/accesscontrol.yaml`] - Production Dapr access-control configuration names and target app IDs.
 - [Source: `tests/Hexalith.Folders.Contracts.Tests/OpenApi/DaprPolicyConformanceTests.cs`] - Existing static YAML conformance pattern to reuse.
-- [Source: `_bmad-output/implementation-artifacts/7-2-configure-production-oidc-and-secret-store-integration.md#Previous-Story-Intelligence`] - Prior Epic 7 verification and sandbox limitations.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-2-configure-production-oidc-and-secret-store-integration-plan.md#Previous-Story-Intelligence`] - Prior Epic 7 verification and sandbox limitations.
 - [Source: Microsoft Learn, ".NET application publishing overview", checked 2026-05-30] - .NET SDK can publish container images without Dockerfiles and supports `/t:PublishContainer`. https://learn.microsoft.com/dotnet/core/deploying/#container-deployment
 - [Source: Microsoft Learn, "Containerize a .NET app reference", checked 2026-05-30] - `ContainerArchiveOutputPath`, `ContainerRegistry`, and local registry/daemon behavior for container publish outputs. https://learn.microsoft.com/dotnet/core/containers/publish-configuration#flags-that-control-the-destination-of-the-generated-image
 - [Source: Microsoft Learn, "Containerize a .NET app with dotnet publish", checked 2026-05-30] - `ContainerRepository` overrides the default image name. https://learn.microsoft.com/dotnet/core/containers/sdk-publish#create-net-app
@@ -231,9 +269,9 @@ Codex GPT-5
 - `tests/Hexalith.Folders.IntegrationTests/AspireTopologyTests.cs`
 - `tests/tools/run-container-image-gates.ps1`
 - `_bmad-output/gates/container-images/latest.json`
-- `_bmad-output/implementation-artifacts/7-3-build-container-images-with-stable-dapr-app-ids.md` (story tracking)
-- `_bmad-output/implementation-artifacts/tests/7-3-test-summary.md`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md` (latest QA summary now points to Story 7.3)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-3-build-container-images-with-stable-dapr-app-ids-plan.md` (story tracking)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-3-test-summary.md`
+- `_bmad-output/initiative-folders/tests/test-summary.md` (latest QA summary now points to Story 7.3)
 
 ### Change Log
 

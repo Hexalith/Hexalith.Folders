@@ -1,27 +1,39 @@
 ---
-baseline_commit: d003e60
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context:
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-7-add-capacity-smoke-ci-gate.md
-  related_policy_story: _bmad-output/implementation-artifacts/7-1-deploy-production-dapr-deny-by-default-access-control.md
-  latest_technical_sources:
-    - https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
-    - https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
-    - https://docs.dapr.io/operations/configuration/invoke-allowlist/
-    - https://docs.dapr.io/reference/resource-specs/configuration-schema/
-    - https://www.oasdiff.com/docs/breaking-changes
+ticket: 8
+status: "done"
+type: "feature"
+baseline_revision: "d003e60116eb2320b8b9d05a039e0e629407140d"
 ---
+
+# Story 7.8 · Wire scheduled drift and policy-conformance workflows
+
+## Intent
+
+Scheduled drift and policy-conformance workflows separate from PR CI.
+
+## Canonical acceptance criteria
+
+**Given** provider contract and Dapr policy tests exist
+**When** scheduled workflows run
+**Then** nightly drift and policy-conformance results are reported with clear failure categories
+**And** breaking provider drift or unauthorized policy changes fail the workflow without misreporting the schedule-only policy job as a PR merge gate.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-8-wire-scheduled-drift-and-policy-conformance-workflows.md`
+- Historical build record status: `not recorded`
 
 # Story 7.8: Wire scheduled drift and policy-conformance workflows
 
@@ -37,7 +49,7 @@ so that live provider drift and production policy regressions are caught continu
 
 ## Acceptance Criteria
 
-> Epic 7.8 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.8 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given provider contract and Dapr policy tests exist
 > When scheduled workflows run
 > Then nightly drift and policy-conformance results are reported with clear failure categories
@@ -197,14 +209,14 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.8`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Exit-Criteria-Operations-Plan`] - C12 provider drift detection artifact location and live-nightly requirement.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Implementation-Architecture-Decisions`] - A-7 Forgejo snapshots/drift classification, I-3 Dapr policy conformance, and I-5 GitHub Actions gate separation.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Provider-Readiness-And-Contract-Testing`] - GitHub and Forgejo provider contracts must be validated and drift made visible.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.8`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Exit-Criteria-Operations-Plan`] - C12 provider drift detection artifact location and live-nightly requirement.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation-Architecture-Decisions`] - A-7 Forgejo snapshots/drift classification, I-3 Dapr policy conformance, and I-5 GitHub Actions gate separation.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider-Readiness-And-Contract-Testing`] - GitHub and Forgejo provider contracts must be validated and drift made visible.
 - [Source: `_bmad-output/project-context.md#Development-Workflow-Rules`] - Root-level submodules only; no recursive initialization.
 - [Source: `_bmad-output/project-context.md#Testing-Rules`] - Focused gate scripts are CI contracts and must stay hermetic/metadata-only.
-- [Source: `_bmad-output/implementation-artifacts/7-1-deploy-production-dapr-deny-by-default-access-control.md#Architecture-Compliance`] - Static Dapr conformance exists; live Dapr/kind gate is Story 7.8's scheduled/promotion handoff.
-- [Source: `_bmad-output/implementation-artifacts/7-7-add-capacity-smoke-ci-gate.md#Previous-Story-Intelligence`] - Epic 7 focused gate pattern and lane separation.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-1-deploy-production-dapr-deny-by-default-access-control-plan.md#Architecture-Compliance`] - Static Dapr conformance exists; live Dapr/kind gate is Story 7.8's scheduled/promotion handoff.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-7-add-capacity-smoke-ci-gate-plan.md#Previous-Story-Intelligence`] - Epic 7 focused gate pattern and lane separation.
 - [Source: `.github/workflows/ci.yml`] - Current PR CI jobs that must remain separate from scheduled workflows.
 - [Source: `.github/workflows/contract-spine.yml`] - Existing Dapr static conformance invocation that must not be weakened accidentally.
 - [Source: `tests/tools/run-dapr-policy-conformance-gates.ps1`] - Static Dapr policy conformance gate and current live-kind reference-pending field.
@@ -253,10 +265,10 @@ Codex GPT-5
 - `_bmad-output/gates/nightly-drift/latest.json`
 - `_bmad-output/gates/nightly-drift/sanitized-forgejo-drift.json`
 - `_bmad-output/gates/policy-conformance/latest.json`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/7-8-wire-scheduled-drift-and-policy-conformance-workflows.md`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
-- `_bmad-output/implementation-artifacts/tests/7-8-test-summary.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-8-wire-scheduled-drift-and-policy-conformance-workflows-plan.md`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-8-test-summary.md`
 - `docs/operations/dapr-policy-conformance.md`
 - `docs/operations/scheduled-drift-and-policy-conformance.md`
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/ScheduledDriftAndPolicyWorkflowConformanceTests.cs`

@@ -1,12 +1,12 @@
 ---
-project_name: Hexalith.Folders
-user_name: Jerome
-date: 2026-05-31
-workflow: bmad-retrospective
-epic: 7
-status: complete
-mode: autonomous-yolo
+type: "retrospective"
+epic: "epic-mvp-operational-and-quality-evidence"
 ---
+
+# MVP Operational and Quality Evidence retrospective
+
+## Original retrospective from epic-7-retro-2026-05-31
+
 
 # Epic 7 Retrospective: MVP Release Readiness And Operational Evidence
 
@@ -134,7 +134,7 @@ Epic 7 completes the MVP release-readiness workstream. The product surface is fe
 
 ## Post-Retro Addendum — 2026-05-31 (Test-Host Composition Red)
 
-_Added after this retrospective was marked `done`, via the `bmad-correct-course` Sprint Change Proposal `planning-artifacts/sprint-change-proposal-2026-05-31-test-host-composition-baseline.md`. The original retro above is preserved as a point-in-time record; this addendum corrects one item it did not capture._
+_Added after this retrospective was marked `done`, via the `bmad-correct-course` Sprint Change Proposal `initiative-folders/sprint-change-proposal-2026-05-31-test-host-composition-baseline/sprint-change-proposal-2026-05-31-test-host-composition-baseline.md`. The original retro above is preserved as a point-in-time record; this addendum corrects one item it did not capture._
 
 **What the retro missed.** The retro framed "historical reds" as the 4–6 epic-1 CLI negative-scope failures in `Contracts.Tests`. During post-retro verification of Story 2-8b, a **second, distinct, and much larger** red class was surfaced: a systemic test-host **DI-composition gap**. Hosts that call `AddFoldersServer()` + `MapFoldersServerEndpoints()` without the auth-scheme and health-check primitives fail DI validation at host build, because `FoldersAuthSchemeValidator` (added in `6e816ce`, 2026-05-18) needs `IAuthenticationSchemeProvider` and `MapDefaultEndpoints` needs `HealthCheckService`.
 

@@ -1,3 +1,52 @@
+---
+ticket: 9
+status: "done"
+type: "feature"
+---
+
+# Story 2.9 · React to Tenants events through Worker handlers
+
+## Intent
+
+Worker handlers to react to tenant lifecycle and membership events.
+
+## Canonical acceptance criteria
+
+**Given** a relevant Tenants event is published
+**When** the Folders worker receives it
+**Then** local tenant-access projections and folder authorization metadata are updated idempotently
+**And** only `folders.*` configuration keys are processed.
+
+**Given** tenant membership, delegation, disablement, or deletion authority changes
+**When** the event is replayed, duplicated, delayed, or received out of order
+**Then** the projection converges deterministically without cross-tenant cache-key collision
+**And** protected operations use fresh current authority or fail with authority-unavailable rather than treating stale projection state as a negative fact.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR5) — see the canonical criteria and original evidence below.
+- R3 (FR6) — see the canonical criteria and original evidence below.
+- R4 (FR8) — see the canonical criteria and original evidence below.
+- R5 (FR9) — see the canonical criteria and original evidence below.
+- R6 (FR10) — see the canonical criteria and original evidence below.
+- R7 (FR11) — see the canonical criteria and original evidence below.
+- R8 (FR12) — see the canonical criteria and original evidence below.
+- R9 (FR13) — see the canonical criteria and original evidence below.
+- R10 (FR14) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `2-9-react-to-tenants-events-through-worker-handlers.md`
+- Historical build record status: `not recorded`
+
 # Story 2.9: React to Tenants events through Worker handlers
 
 Status: done
@@ -78,11 +127,11 @@ so that Folders authorization stays aligned with tenant administration.
 
 ### Source Context
 
-- Epic 2 requires tenant administrators and authorized actors to manage folder lifecycle and access with cross-tenant isolation before any resource access. Story 2.9 specifically requires worker handlers to react to tenant lifecycle and membership events, update local tenant-access projections and folder authorization metadata idempotently, and process only `folders.*` configuration keys. [Source: `_bmad-output/planning-artifacts/epics.md#Story 2.9`]
-- Architecture requires Hexalith.Tenants as the source of truth for tenant identity, lifecycle, and membership; Folders consumes `system.tenants.events` through Dapr pub/sub and maintains a local fail-closed tenant-access projection. [Source: `_bmad-output/planning-artifacts/architecture.md#Technology Stack Summary`]
-- Architecture names worker tenant handlers under `src/Hexalith.Folders.Workers/Tenants/TenantEventHandlers/` with `TenantDisabledHandler`, `UserRemovedFromTenantHandler`, `UserRoleChangedHandler`, and `TenantConfigurationSetHandler`, and says `TenantConfigurationSetHandler` processes `folders.*` keys only. [Source: `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`]
-- Architecture requires worker/process-manager side effects to live in `Hexalith.Folders.Workers`; aggregates remain pure and do not call Dapr, HTTP, file I/O, Git, secret stores, databases, clocks, or randomness. [Source: `_bmad-output/planning-artifacts/architecture.md#Process Patterns`]
-- PRD states Hexalith.Tenants remains the source of truth for tenant identity, lifecycle, and membership while Hexalith.Folders owns folder-specific policy, ACLs, provider binding references, workspace state, file-operation facts, commit metadata, and operational projections. [Source: `_bmad-output/planning-artifacts/prd.md#Product Scope`]
+- Epic 2 requires tenant administrators and authorized actors to manage folder lifecycle and access with cross-tenant isolation before any resource access. Story 2.9 specifically requires worker handlers to react to tenant lifecycle and membership events, update local tenant-access projections and folder authorization metadata idempotently, and process only `folders.*` configuration keys. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.9`]
+- Architecture requires Hexalith.Tenants as the source of truth for tenant identity, lifecycle, and membership; Folders consumes `system.tenants.events` through Dapr pub/sub and maintains a local fail-closed tenant-access projection. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Technology Stack Summary`]
+- Architecture names worker tenant handlers under `src/Hexalith.Folders.Workers/Tenants/TenantEventHandlers/` with `TenantDisabledHandler`, `UserRemovedFromTenantHandler`, `UserRoleChangedHandler`, and `TenantConfigurationSetHandler`, and says `TenantConfigurationSetHandler` processes `folders.*` keys only. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`]
+- Architecture requires worker/process-manager side effects to live in `Hexalith.Folders.Workers`; aggregates remain pure and do not call Dapr, HTTP, file I/O, Git, secret stores, databases, clocks, or randomness. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Process Patterns`]
+- PRD states Hexalith.Tenants remains the source of truth for tenant identity, lifecycle, and membership while Hexalith.Folders owns folder-specific policy, ACLs, provider binding references, workspace state, file-operation facts, commit metadata, and operational projections. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Product Scope`]
 - Project context requires zero cross-tenant leakage, metadata-only events/logs/traces/metrics/projections/audit, tenant-prefixed keys, fail-closed authorization, and no recursive nested submodule initialization. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 
 ### Previous Story Intelligence
@@ -168,18 +217,18 @@ so that Folders authorization stays aligned with tenant administration.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 2.9`
-- `_bmad-output/planning-artifacts/prd.md#Product Scope`
-- `_bmad-output/planning-artifacts/prd.md#Security and Tenant Isolation`
-- `_bmad-output/planning-artifacts/architecture.md#Technology Stack Summary`
-- `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`
-- `_bmad-output/planning-artifacts/architecture.md#Communication Patterns`
-- `_bmad-output/planning-artifacts/architecture.md#Process Patterns`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.9`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Product Scope`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security and Tenant Isolation`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Technology Stack Summary`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Communication Patterns`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Process Patterns`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
-- `_bmad-output/implementation-artifacts/2-1-stand-up-domain-service-host-with-tenants-integration.md`
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
-- `_bmad-output/implementation-artifacts/2-4-grant-and-revoke-folder-access.md`
-- `_bmad-output/implementation-artifacts/2-6-enforce-layered-authorization-with-safe-denials.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-1-stand-up-domain-service-host-with-tenants-integration-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-4-grant-and-revoke-folder-access-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-6-enforce-layered-authorization-with-safe-denials-plan.md`
 - `src/Hexalith.Folders.Server/FoldersTenantEventHandler.cs`
 - `src/Hexalith.Folders.Server/FoldersServerModule.cs`
 - `src/Hexalith.Folders.Workers/Program.cs`
@@ -256,8 +305,8 @@ GPT-5 Codex
 
 - `.gitignore`
 - `Directory.Packages.props`
-- `_bmad-output/implementation-artifacts/2-9-react-to-tenants-events-through-worker-handlers.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-9-react-to-tenants-events-through-worker-handlers-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders.Server/FoldersServerModule.cs`
 - `src/Hexalith.Folders.Server/FoldersTenantEventHandler.cs`
 - `src/Hexalith.Folders.Workers/FoldersWorkersModule.cs`

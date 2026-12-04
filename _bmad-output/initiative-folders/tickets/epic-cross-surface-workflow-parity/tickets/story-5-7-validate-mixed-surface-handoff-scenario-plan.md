@@ -1,6 +1,46 @@
 ---
-baseline_commit: 5200865
+ticket: 7
+status: "done"
+type: "feature"
+baseline_revision: "5200865a4dee802c6280d629e593ed34f9eeebe1"
 ---
+
+# Story 5.7 · Validate mixed-surface handoff scenario
+
+## Intent
+
+One task lifecycle to move between REST, SDK, CLI, and MCP using the same IDs.
+
+## Canonical acceptance criteria
+
+**Given** all four surfaces are available
+**When** provider readiness, create/bind, prepare, lock, write, query, commit, status, and release are split across surfaces
+**Then** task ID, correlation ID, operation IDs, audit records, and terminal state remain coherent
+**And** any surface-specific drift in idempotency replay or error category fails the scenario.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR41) — see the canonical criteria and original evidence below.
+- R2 (FR42) — see the canonical criteria and original evidence below.
+- R3 (FR43) — see the canonical criteria and original evidence below.
+- R4 (FR44) — see the canonical criteria and original evidence below.
+- R5 (FR47) — see the canonical criteria and original evidence below.
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+- R8 (FR50) — see the canonical criteria and original evidence below.
+- R9 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `5-7-validate-mixed-surface-handoff-scenario.md`
+- Historical build record status: `not recorded`
 
 # Story 5.7: Validate mixed-surface handoff scenario
 
@@ -289,8 +329,8 @@ The scenario list in Task 1 ships a default composition; the dev may adjust the 
 ### References
 
 - [Source: epics.md#Epic-5 / #Story-5.7] — epic objective (cross-surface parity verified through generated oracle rows and shared conformance tests) and the verbatim Story 5.7 acceptance criteria; sibling-story scope split (5.5 REST/SDK transport, 5.6 CLI/MCP behavioral, 5.7 mixed-surface handoff).
-- [Source: _bmad-output/implementation-artifacts/5-5-validate-golden-lifecycle-parity-across-rest-and-sdk.md] — the dual-surface (REST + SDK) golden-lifecycle template: `TestHost` pattern, shared `GoldenLifecycle.cs` step list, `RestInspectionOperationId` surrogate, audit-family REST surface gap, `ProjectionSurfacedAuditKeys` + `ForbiddenContentPatterns`, `ResolveCanonicalCategoryWireValue` snake_case→wire mapping. The four-surface scenario uses the same architecture, extended with CLI + MCP.
-- [Source: _bmad-output/implementation-artifacts/5-6-validate-behavioral-parity-across-cli-and-mcp.md] — the cross-adapter (CLI + MCP) co-reference pattern: `<InternalsVisibleTo>` on adapter csproj, linked-compile of harness sources into IntegrationTests, `(operation_id → (CLI argv, MCP tool reference))` mapping, cross-adapter post-SDK category drift assertions. The four-surface scenario extends this to REST + SDK in the same assembly.
+- [Source: _bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-5-validate-golden-lifecycle-parity-across-rest-and-sdk-plan.md] — the dual-surface (REST + SDK) golden-lifecycle template: `TestHost` pattern, shared `GoldenLifecycle.cs` step list, `RestInspectionOperationId` surrogate, audit-family REST surface gap, `ProjectionSurfacedAuditKeys` + `ForbiddenContentPatterns`, `ResolveCanonicalCategoryWireValue` snake_case→wire mapping. The four-surface scenario uses the same architecture, extended with CLI + MCP.
+- [Source: _bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-6-validate-behavioral-parity-across-cli-and-mcp-plan.md] — the cross-adapter (CLI + MCP) co-reference pattern: `<InternalsVisibleTo>` on adapter csproj, linked-compile of harness sources into IntegrationTests, `(operation_id → (CLI argv, MCP tool reference))` mapping, cross-adapter post-SDK category drift assertions. The four-surface scenario extends this to REST + SDK in the same assembly.
 - [Source: tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs] — the in-process `TestHost` + `InProcessEventStoreGatewayClient` + seed helpers + `CrossSurfaceMutatingStepEchoesExplicitTaskIdOnResponse` + `CrossSurfaceNegativeStepEmitsCanonicalRfc9457ProblemWithCategoryInErrorCodeSet` + `ProjectionSurfacedAuditKeys` + `ForbiddenContentPatterns`. **Mirror, do not modify.**
 - [Source: tests/Hexalith.Folders.IntegrationTests/AdapterParity/CrossAdapterBehavioralParityTests.cs] — Story 5.6's cross-adapter pattern (single assembly, oracle-driven, both adapter projections asserted in one iteration). The mixed-surface tests extend this row-by-row symmetry to all four surfaces.
 - [Source: tests/shared/Parity/{ParityOracle,ParityScenarios,GoldenLifecycle}.cs] — the shared oracle reader + scenarios + golden-lifecycle step list (Stories 5.4/5.5). `MixedSurfaceScenario.cs` joins this folder.

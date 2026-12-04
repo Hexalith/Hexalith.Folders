@@ -1,0 +1,41 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Adopt the EventStore and Tenants platform Aspire helpers"
+description = "The Folders AppHost to compose EventStore and Tenants via the shared platform Aspire helpers."
+verify = "Demonstrate that `folders`, `folders-workers`, and `folders-ui` keep identical app-IDs, sidecars, and references, and no hand-rolled EventStore/Tenants Dapr wiring remains."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-1-adopt-the-eventstore-and-tenants-platform-aspire-helpers"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Add the Memories search-index server to the AppHost topology"
+description = "The Memories search-index server hosted in the Folders topology."
+verify = "Demonstrate that the topology adds `memories` (project + sidecar), `memories-vectors` (redis/redis-stack), `memories-graphs` (falkordb), `memories-secretstore`, and `memories-llm`, and the `memories` app-ID is registered."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-2-add-the-memories-search-index-server-to-the-apphost-topology"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Apply Folders→Memories routing config and synchronize artifacts"
+description = "`hexalith-folders → folders-index` routing configured on the Memories resource and the architecture/context artifacts updated."
+verify = "Demonstrate that the routing config is present and the `folders-index` tenant auto-provisions, and a Memories search-index handoff doc records that end-to-end ingestion/search is gated on the Epic 10 producer."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-3-apply-folders-memories-routing-config-and-synchronize-artifa"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]

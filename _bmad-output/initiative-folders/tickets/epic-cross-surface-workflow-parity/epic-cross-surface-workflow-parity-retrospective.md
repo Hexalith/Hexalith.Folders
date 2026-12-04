@@ -1,12 +1,12 @@
 ---
-project_name: Hexalith.Folders
-user_name: Jerome
-date: 2026-05-28
-workflow: bmad-retrospective
-epic: 5
-status: complete
-mode: YOLO
+type: "retrospective"
+epic: "epic-cross-surface-workflow-parity"
 ---
+
+# Cross-Surface Workflow Parity retrospective
+
+## Original retrospective from epic-5-retro-2026-05-28
+
 
 # Epic 5 Retrospective: Cross-Surface Workflow Parity
 
@@ -102,7 +102,7 @@ Epic 6 is `Read-Only Workspace Trust Console And Audit Review` — eleven storie
 - Update architecture.md: replace the abridged 13-row failure-kind summary with a reference to `tests/fixtures/parity-contract.yaml` (or regenerate the table from the oracle); fix the `provider_outcome_unknown` misspelling; reconcile D-9 file-transport naming with the implemented spine. The misleading prose has cost time in every Epic 5 story Dev Notes block.
 - Decide on the CLI casing fix (`Category.ToString()` → `EnumMemberValue(Category)` in `ResultRenderer.RenderProblem`). Affects no Epic 6 story directly but closes Story 5.6's `🟡 cross-adapter casing observation`. Small CLI source edit, no contract change.
 - Decide on the `FileMutationRequest.fileOperationKind` `StringEnumConverter` follow-up. Affects only the opt-in live AppHost path today; Epic 6's console is read-only so it does not exercise this code path either. Still a real contract/generation drift to close eventually.
-- Verify Story 6.2 (FrontComposer scaffold) is aligned with the Hexalith.FrontComposer technical research already on disk (`_bmad-output/planning-artifacts/research/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md`).
+- Verify Story 6.2 (FrontComposer scaffold) is aligned with the Hexalith.FrontComposer technical research already on disk (`_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md`).
 
 ## Significant Discoveries
 
@@ -131,7 +131,7 @@ Epic 6 is `Read-Only Workspace Trust Console And Audit Review` — eleven storie
 - Confirm Story 6.1 acceptance criteria align with the four audit-family `operation_id`s currently in the REST surface gap (`ListAuditTrail`, `GetAuditRecord`, `ListOperationTimeline`, `GetOperationTimelineEntry`); when those land, Story 5.5's `RestInspectionOperationId` substitution and Story 5.7's audit surrogate retire automatically.
 - Carry the Epic 5 testing infrastructure forward unchanged — same `tests/shared/Parity/` reader, same in-process `TestHost`, same `[EnumMember]` reflection, same drift-bite sanity check. No new packages, no new project, no `.slnx` change.
 - Brief Sally (UX) on the Epic 5 metadata-only invariant: forbidden content patterns (PEM keys, GitHub PAT prefixes, JWT bearer prefixes, `password=`/`secret=`/`api_key=`/`client_secret=`, absolute `/mnt/`/`C:\`/`/home/` paths, `diff --git`/`@@ -` hunk markers) must hold in every console view, every page, every error state. Story 6.4 (redaction affordance) makes this user-visible; Stories 6.6–6.8 must enforce it.
-- Treat the deferred-work file (`_bmad-output/implementation-artifacts/deferred-work.md`) as an Epic 6 backlog input: Story 6.6 (folder/workspace pages) shares surface with Epic 2/3/4 deferred items; surface them deliberately rather than rediscovering them inside an implementation story.
+- Treat the deferred-work file (`_bmad-output/initiative-folders/deferred-work.md`) as an Epic 6 backlog input: Story 6.6 (folder/workspace pages) shares surface with Epic 2/3/4 deferred items; surface them deliberately rather than rediscovering them inside an implementation story.
 
 ## Readiness Assessment
 

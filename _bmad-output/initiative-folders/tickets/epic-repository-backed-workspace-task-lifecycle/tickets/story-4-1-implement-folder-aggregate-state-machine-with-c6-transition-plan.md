@@ -1,6 +1,63 @@
 ---
-baseline_commit: 8b0fa019978f04b8c1c69b2dad75a4e97234cf5e
+ticket: 1
+status: "done"
+type: "feature"
+baseline_revision: "8b0fa019978f04b8c1c69b2dad75a4e97234cf5e"
 ---
+
+# Story 4.1 · Implement Folder aggregate state machine with C6 transition matrix
+
+## Intent
+
+The Folder aggregate to implement the C6 transition matrix.
+
+## Canonical acceptance criteria
+
+**Given** the C6 matrix is documented
+**When** folder commands are handled
+**Then** valid transitions emit metadata-only events and invalid transitions reject with `state_transition_invalid`
+**And** aggregate tests cover the historical state/event baseline without claiming the superseded C6 guard model is current.
+
+**Given** PD11 supersedes the historical transition authority
+**When** current lifecycle ownership is inspected
+**Then** Story 4.22 owns the total `(state, event, guard)` correction and exact-digest reapproval
+**And** Story 4.1 evidence remains historical rather than being rewritten as current approval.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-1-implement-folder-aggregate-state-machine-with-c6-transition-matrix.md`
+- Historical build record status: `not recorded`
 
 # Story 4.1: Implement Folder aggregate state machine with C6 transition matrix
 
@@ -33,7 +90,7 @@ so that every lifecycle command produces a defined transition or explicit reject
 
 - [x] Implement `FolderStateTransitions.cs` as the pure C6 matrix. (AC: 1, 3, 4)
   - [x] Create `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs`.
-  - [x] Implement the matrix from `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)` and `docs/exit-criteria/c6-transition-matrix-mapping.md` as a total switch expression or equivalent total mapping.
+  - [x] Implement the matrix from `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)` and `docs/exit-criteria/c6-transition-matrix-mapping.md` as a total switch expression or equivalent total mapping.
   - [x] Return a typed result that carries accepted/rejected outcome, current state, attempted event, next state when accepted, canonical result code, and operator disposition; do not throw for invalid business transitions.
   - [x] Use `FolderResultCode.StateTransitionInvalid` for every unlisted pair and preserve the incoming state unchanged.
   - [x] Keep this helper deterministic and side-effect free: no I/O, provider calls, Dapr calls, logging, filesystem access, clock reads, or service resolution.
@@ -66,9 +123,9 @@ so that every lifecycle command produces a defined transition or explicit reject
 
 ### Source Context
 
-- Epic 4 owns repository-backed workspace task lifecycle behavior: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit, and expose deterministic failure/status/idempotency/redaction behavior. Story 4.1 is the matrix foundation that downstream Epic 4 stories consume. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
-- Story 4.1 requires the Folder aggregate to implement C6 so every lifecycle command has a defined transition or explicit rejection and aggregate tests cover every state/event pair. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.1: Implement Folder aggregate state machine with C6 transition matrix`]
-- PRD FR45 requires canonical workspace/task states: `ready`, `locked`, `dirty`, `committed`, `failed`, and `inaccessible`; architecture C6 extends the implementation catalog with `requested`, `preparing`, `changes_staged`, `unknown_provider_outcome`, and `reconciliation_required`. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`; `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`]
+- Epic 4 owns repository-backed workspace task lifecycle behavior: prepare workspaces, acquire locks, mutate files safely, query bounded context, commit, and expose deterministic failure/status/idempotency/redaction behavior. Story 4.1 is the matrix foundation that downstream Epic 4 stories consume. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`]
+- Story 4.1 requires the Folder aggregate to implement C6 so every lifecycle command has a defined transition or explicit rejection and aggregate tests cover every state/event pair. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.1: Implement Folder aggregate state machine with C6 transition matrix`]
+- PRD FR45 requires canonical workspace/task states: `ready`, `locked`, `dirty`, `committed`, `failed`, and `inaccessible`; architecture C6 extends the implementation catalog with `requested`, `preparing`, `changes_staged`, `unknown_provider_outcome`, and `reconciliation_required`. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`; `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`]
 - The Contract Spine already exposes `LifecycleState` with all 11 C6 values and `WorkspaceTransitionResult` including `state_transition_invalid`, `authorization_revoked`, `provider_outcome_unknown`, and `reconciliation_required`. Runtime names must match these serialized snake_case values. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#LifecycleState`; `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#WorkspaceTransitionResult`]
 - `docs/exit-criteria/c6-transition-matrix-mapping.md` explicitly says architecture remains the source of truth and Story 4.1 must translate it 1:1 into `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs`. [Source: `docs/exit-criteria/c6-transition-matrix-mapping.md#Decision`]
 
@@ -140,7 +197,7 @@ The ambiguous `ReconciliationCompletedDirty` row from `unknown_provider_outcome`
 ### Previous Story Intelligence
 
 - There is no previous Story 4.x file. Epic 4 is starting from `4.1`.
-- Story 3.9 finished provider support evidence and reinforced these patterns: authorization-before-observation, metadata-only public evidence, safe denial without provider/resource enumeration, contract-first behavior, and hermetic tests with no live providers or network calls. [Source: `_bmad-output/implementation-artifacts/3-9-inspect-tenant-and-per-provider-readiness-evidence.md`]
+- Story 3.9 finished provider support evidence and reinforced these patterns: authorization-before-observation, metadata-only public evidence, safe denial without provider/resource enumeration, contract-first behavior, and hermetic tests with no live providers or network calls. [Source: `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-9-inspect-tenant-and-per-provider-readiness-evidence-plan.md`]
 - Recent commits show Epic 3 work established repository binding, branch/ref policy, and provider readiness evidence before workspace lifecycle begins. Story 4.1 should consume those semantics but must not reopen provider readiness or binding scope.
 
 ### Architecture Guardrails
@@ -148,7 +205,7 @@ The ambiguous `ReconciliationCompletedDirty` row from `unknown_provider_outcome`
 - Use .NET 10, nullable-aware C#, file-scoped namespaces, one primary public type per file, PascalCase public members, camelCase locals/parameters, and central package versions. [Source: `_bmad-output/project-context.md#Technology Stack & Versions`; `_bmad-output/project-context.md#Language-Specific Rules`]
 - Aggregate handlers must remain deterministic and side-effect free. Pass timestamps in from callers; never perform I/O, provider calls, Dapr calls, logging, filesystem work, clock reads, or service resolution inside aggregate transitions. [Source: `_bmad-output/project-context.md#Language-Specific Rules`; `Hexalith.EventStore/_bmad-output/project-context.md#Framework-Specific Rules`]
 - Domain rejections are expected business outcomes. Return typed result codes or rejection results; do not throw for invalid transitions, idempotency replay, duplicate operations, tenant denial, or missing ACL entries. [Source: `_bmad-output/project-context.md#Language-Specific Rules`; `Hexalith.EventStore/_bmad-output/project-context.md#Critical Don't-Miss Rules`]
-- Every C6 unlisted `(state, event)` pair rejects with `state_transition_invalid`, leaves state unchanged, and must remain inspectable through idempotency behavior. [Source: `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`; `docs/exit-criteria/c6-transition-matrix-mapping.md#Decision`]
+- Every C6 unlisted `(state, event)` pair rejects with `state_transition_invalid`, leaves state unchanged, and must remain inspectable through idempotency behavior. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`; `docs/exit-criteria/c6-transition-matrix-mapping.md#Decision`]
 - Metadata-only is non-negotiable across events, projections, logs, traces, metrics, audit records, Problem Details, docs examples, and test failures. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 - Do not change generated client output manually. Contract changes start in `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml` and flow through generated artifacts, parity rows, previous-spine, docs, and tests together. [Source: `_bmad-output/project-context.md#Framework-Specific Rules`; `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 - Preserve root-level submodule policy. Do not initialize nested submodules or use recursive submodule commands. [Source: `AGENTS.md`; `_bmad-output/project-context.md#Development Workflow Rules`]
@@ -198,18 +255,18 @@ The ambiguous `ReconciliationCompletedDirty` row from `unknown_provider_outcome`
 
 ### Project Structure Notes
 
-- This story aligns with the architecture source tree mapping for FR24-FR31: `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs` owns the C6 matrix and later workspace/lock lifecycle code consumes it. [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements-to-Structure-Mapping`]
+- This story aligns with the architecture source tree mapping for FR24-FR31: `src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs` owns the C6 matrix and later workspace/lock lifecycle code consumes it. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements-to-Structure-Mapping`]
 - Keep all new aggregate C6 types in `src/Hexalith.Folders/Aggregates/Folder/` with one primary public type per file.
 - Keep tests in `tests/Hexalith.Folders.Tests/Aggregates/Folder/`, mirroring the production concept area.
 - At story creation time the worktree already had unrelated modifications in `Hexalith.Builds` and `_bmad-output/story-automator/orchestration-3-20260526-203745.md`; do not revert or mix those changes into this story implementation.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 4.1: Implement Folder aggregate state machine with C6 transition matrix`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Functional Requirements`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix (C6 - Enumerated)`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements-to-Structure-Mapping`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.1: Implement Folder aggregate state machine with C6 transition matrix`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix (C6 - Enumerated)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements-to-Structure-Mapping`
 - `docs/exit-criteria/c6-transition-matrix-mapping.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#LifecycleState`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#WorkspaceTransitionResult`
@@ -222,7 +279,7 @@ The ambiguous `ReconciliationCompletedDirty` row from `unknown_provider_outcome`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderResult.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderResultCode.cs`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/WorkspaceLockContractGroupTests.cs`
-- `_bmad-output/implementation-artifacts/3-9-inspect-tenant-and-per-provider-readiness-evidence.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-9-inspect-tenant-and-per-provider-readiness-evidence-plan.md`
 
 ## Dev Agent Record
 
@@ -242,7 +299,7 @@ GPT-5 Codex
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created.
-- Story 4.1 file created at `_bmad-output/implementation-artifacts/4-1-implement-folder-aggregate-state-machine-with-c6-transition-matrix.md`.
+- Story 4.1 file created at `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-1-implement-folder-aggregate-state-machine-with-c6-transition-plan.md`.
 - Sprint status updated to mark `epic-4` as `in-progress` and `4-1-implement-folder-aggregate-state-machine-with-c6-transition-matrix` as `ready-for-dev`.
 - Added dedicated C6 workspace lifecycle state, lifecycle event, dirty-resolution, operator-disposition, transition-result, and metadata-only recorded event types.
 - Implemented `FolderStateTransitions` as the deterministic C6 transition matrix with explicit `StateTransitionInvalid` rejection behavior and typed dirty reconciliation resolution.
@@ -259,8 +316,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-1-implement-folder-aggregate-state-machine-with-c6-transition-matrix.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-1-implement-folder-aggregate-state-machine-with-c6-transition-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderOperatorDisposition.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderState.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderStateApply.cs`

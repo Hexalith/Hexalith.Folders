@@ -1,3 +1,55 @@
+---
+ticket: 12
+status: "done"
+type: "feature"
+---
+
+# Story 1.12 · Wire NSwag SDK Generation with Idempotency Helpers
+
+## Intent
+
+Deterministic typed clients generated from the authoritative Contract Spine.
+
+## Canonical acceptance criteria
+
+**Given** the authoritative OpenAPI input
+**When** the NSwag target runs from a clean checkout
+**Then** it reproducibly emits typed clients, DTOs, closed enums, error envelopes, authentication configuration, and async operation support into the designated generated directory
+**And** a second generation produces no diff.
+
+**Given** a mutating command DTO
+**When** its generated helpers are inspected
+**Then** `ComputeIdempotencyHash()` uses only the declared, canonically ordered equivalence fields
+**And** representative normalization and encoding corpus cases produce stable hashes.
+
+**Given** a read operation
+**When** its generated method is inspected
+**Then** it does not offer mutation-only idempotency convenience
+**And** task and correlation identities are exposed according to the Contract Spine.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-12-wire-nswag-sdk-generation-with-idempotency-helpers.md`
+- Historical build record status: `not recorded`
+
 # Story 1.12: Wire NSwag SDK generation with idempotency helpers
 
 Status: done
@@ -177,13 +229,13 @@ tests/Hexalith.Folders.Testing.Tests/ScaffoldContractTests.cs  # Round 4 P20: as
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.12: Wire NSwag SDK generation with idempotency helpers`
-- `_bmad-output/planning-artifacts/epics.md#Contract Spine (Phase 1 - C0)`
-- `_bmad-output/planning-artifacts/architecture.md#API & Communication Patterns`
-- `_bmad-output/planning-artifacts/architecture.md#Adapter Parity Contract`
-- `_bmad-output/planning-artifacts/architecture.md#Build process structure`
-- `_bmad-output/planning-artifacts/architecture.md#Implementation Handoff`
-- `_bmad-output/planning-artifacts/prd.md#Cross-Surface Contract`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.12: Wire NSwag SDK generation with idempotency helpers`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Contract Spine (Phase 1 - C0)`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#API & Communication Patterns`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Adapter Parity Contract`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Build process structure`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation Handoff`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Cross-Surface Contract`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `tests/fixtures/idempotency-encoding-corpus.json`
 - `tests/fixtures/parity-contract.schema.json`
@@ -533,5 +585,3 @@ GPT-5 Codex
 - [x] [Review][Defer] Test corpus classification polarity is forward-fragile [`tests/Hexalith.Folders.Client.Tests/ClientGenerationTests.cs:315-322`] — `equivalent-after-generated-normalization-*` branches assert `ShouldNotBe` with the comment "Default hasher does not apply normalization". When AC 6 normalization is implemented this flips polarity, requiring synchronized corpus + test updates. Acceptable for current pass-with-minor status.
 - [x] [Review][Defer] `FileMutationRequestFileOperationKind` enum drift detection only checks ordinal collisions, not `EnumMember` wire-value drift [`src/Hexalith.Folders.Client/Generated/HexalithFoldersIdempotencyHelpers.g.cs:303-317`] — a future NSwag emission of `Remove` with `[EnumMember(Value="REMOVE")]` would diverge from the hand-written `ResolveFileMutationOperationKindWireValue()` returning `"remove"` literal. Hashes via the enum vs the wire-value resolver would diverge. No current NSwag config produces this; add a wire-value drift test when stabilizing the FileMutationRequest contract.
 - [x] [Review][Defer] `IdempotencyField.ToCanonicalLine()` bypasses `RejectControlCharacters` [`src/Hexalith.Folders.Client/Idempotency/HexalithIdempotencyHasher.cs:308-312`] — `Compute` validates path/operation-id; direct callers of `ToCanonicalLine()` (public on the record struct) skip validation. Story 1.13 oracle generation may call this directly. Either route all callers through `Compute`, or apply `RejectControlCharacters` inside `ToCanonicalLine`.
-
-

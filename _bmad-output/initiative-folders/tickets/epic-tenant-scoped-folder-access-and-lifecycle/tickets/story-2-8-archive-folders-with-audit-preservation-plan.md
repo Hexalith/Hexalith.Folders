@@ -1,3 +1,62 @@
+---
+ticket: 8
+status: "done"
+type: "feature"
+---
+
+# Story 2.8 · Archive folders with audit preservation
+
+## Intent
+
+To archive folders when policy allows.
+
+## Canonical acceptance criteria
+
+**Given** a folder is eligible for archive
+**When** `ArchiveFolder` is accepted
+**Then** lifecycle state becomes archived and future mutating task commands are rejected
+**And** the provider-owned repository is neither deleted nor mutated
+**And** the production REST → `IEventStoreGatewayClient` → `/process` → `FolderDomainProcessor` → `FolderArchiveTenantGate` → persistence path enforces ACL, policy freshness, all-mutation idempotency, and append-conflict reread
+**And** an in-process integration test that does NOT mock `IEventStoreGatewayClient` proves the happy path and every Archive Denial And State Table row end-to-end
+**And** `FolderAccessTenantGate` follows the same persistence pattern for consistency.
+
+**Given** a folder has an active task, a `locked` lock, or a `changes_staged`, `dirty`, `unknown_provider_outcome`, or `reconciliation_required` workspace
+**When** archive is requested
+**Then** the operation is rejected atomically with the canonical lifecycle result
+**And** the folder, repository, workspace, lock, and provider remain unchanged.
+
+**Given** an archived folder contains retained metadata classes
+**When** an authorized view is requested over time
+**Then** each lifecycle, audit, lock, timeline, and last-commit field follows its own C3 retention period and legal hold
+**And** an expired field is omitted with its safe retention-expired marker rather than extending another class's retention.
+
+**Superseded alias:** Story 2.8b, “Wire FolderArchiveTenantGate as an IDomainProcessor,” is absorbed into Story 2.8. Its completed production-wiring evidence and lifecycle record remain preserved; it is not a second canonical story.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR5) — see the canonical criteria and original evidence below.
+- R3 (FR6) — see the canonical criteria and original evidence below.
+- R4 (FR8) — see the canonical criteria and original evidence below.
+- R5 (FR9) — see the canonical criteria and original evidence below.
+- R6 (FR10) — see the canonical criteria and original evidence below.
+- R7 (FR11) — see the canonical criteria and original evidence below.
+- R8 (FR12) — see the canonical criteria and original evidence below.
+- R9 (FR13) — see the canonical criteria and original evidence below.
+- R10 (FR14) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `2-8-archive-folders-with-audit-preservation.md`
+- Historical build record status: `not recorded`
+
 # Story 2.8: Archive folders with audit preservation
 
 Status: done
@@ -114,9 +173,9 @@ so that retired work is no longer active while audit and status evidence remain 
 
 ### Source Context
 
-- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
-- Story 2.8 foundation: authorized tenant administrators archive folders when policy allows so retired work is no longer active while audit and status evidence remain available. [Source: `_bmad-output/planning-artifacts/epics.md#Story 2.8`]
-- PRD FR13 requires authorized archive when policy allows; FR14 requires audit and status evidence preservation for archived folders; FR9 and FR10 require safe denial and authorization evidence without protected-resource disclosure. [Source: `_bmad-output/planning-artifacts/prd.md#Folder Lifecycle`; `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`]
+- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
+- Story 2.8 foundation: authorized tenant administrators archive folders when policy allows so retired work is no longer active while audit and status evidence remain available. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.8`]
+- PRD FR13 requires authorized archive when policy allows; FR14 requires audit and status evidence preservation for archived folders; FR9 and FR10 require safe denial and authorization evidence without protected-resource disclosure. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Folder Lifecycle`; `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`]
 - The Contract Spine already defines `POST /api/v1/folders/{folderId}/archive`, `operationId: ArchiveFolder`, `ArchiveFolderRequest`, required idempotency/correlation/task parameters, `202 AcceptedCommand`, validation failure, safe denial, and idempotency conflict responses. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/paths/~1api~1v1~1folders~1{folderId}~1archive`]
 - The Contract Spine currently defines `ArchiveFolderRequest.archiveReasonCode` values `caller_requested`, `policy_retention`, and `operator_review`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/components/schemas/ArchiveFolderRequest`]
 - C3 retention lists folder metadata and soft-delete markers as retained for tenant lifetime plus 400 days after tenant-deletion request enters approved retention workflow, but the approval state remains proposed and needs Legal + PM decision. [Source: `docs/exit-criteria/c3-retention.md#Decision`]
@@ -211,12 +270,12 @@ so that retired work is no longer active while audit and status evidence remain 
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 2.8`
-- `_bmad-output/planning-artifacts/prd.md#Folder Lifecycle`
-- `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`
-- `_bmad-output/planning-artifacts/prd.md#Security and Tenant Isolation`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`
-- `_bmad-output/planning-artifacts/architecture.md#Source Tree`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.8`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Folder Lifecycle`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security and Tenant Isolation`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Source Tree`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
 - `docs/exit-criteria/c3-retention.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
@@ -226,13 +285,13 @@ so that retired work is no longer active while audit and status evidence remain 
 - `src/Hexalith.Folders/Aggregates/Folder/FolderStateApply.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderCommandValidator.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/IFolderRepository.cs`
-- `_bmad-output/implementation-artifacts/2-1-stand-up-domain-service-host-with-tenants-integration.md`
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
-- `_bmad-output/implementation-artifacts/2-3-create-folders-within-a-tenant.md`
-- `_bmad-output/implementation-artifacts/2-4-grant-and-revoke-folder-access.md`
-- `_bmad-output/implementation-artifacts/2-5-inspect-effective-permissions.md`
-- `_bmad-output/implementation-artifacts/2-6-enforce-layered-authorization-with-safe-denials.md`
-- `_bmad-output/implementation-artifacts/2-7-inspect-folder-lifecycle-and-binding-status.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-1-stand-up-domain-service-host-with-tenants-integration-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-3-create-folders-within-a-tenant-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-4-grant-and-revoke-folder-access-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-5-inspect-effective-permissions-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-6-enforce-layered-authorization-with-safe-denials-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-7-inspect-folder-lifecycle-and-binding-status-plan.md`
 
 ## Party-Mode Review
 
@@ -552,9 +611,9 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-8-archive-folders-with-audit-preservation.md`
-- `_bmad-output/implementation-artifacts/2-8b-wire-folder-domain-processor.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-8-archive-folders-with-audit-preservation-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/2-8b-wire-folder-domain-processor.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/process-notes/predev-preflight-latest.json`
 - `_bmad-output/process-notes/predev-preflight-2026-05-20T065726Z.json`
 - `_bmad-output/process-notes/predev-preflight-2026-05-20T070123Z.json`

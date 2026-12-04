@@ -1,27 +1,39 @@
 ---
-baseline_commit: b2be204
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context:
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-11-enforce-c3-retention-and-tenant-deletion-behavior.md
-  latest_technical_sources:
-    - https://learn.microsoft.com/dotnet/core/diagnostics/observability-with-otel
-    - https://learn.microsoft.com/dotnet/core/diagnostics/metrics-instrumentation
-    - https://learn.microsoft.com/dotnet/core/diagnostics/distributed-tracing-instrumentation-walkthroughs
-    - https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks
-    - https://opentelemetry.io/docs/languages/net/exporters/
-    - https://learn.microsoft.com/dotnet/core/extensions/logging
+ticket: 12
+status: "done"
+type: "feature"
+baseline_revision: "b2be20405b5e32b95dc1ba391258743da8d28da0"
 ---
+
+# Story 7.12 · Wire production observability and alerts
+
+## Intent
+
+Production observability exporters, health checks, monitored snapshots, and alerts wired.
+
+## Canonical acceptance criteria
+
+**Given** production observability settings exist
+**When** services run
+**Then** traces, metrics, logs, health, projection lag, dead-letter depth, provider failures, stale locks, and cleanup failures are exported or alerted
+**And** emitted telemetry respects redaction and sensitive metadata policy.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-12-wire-production-observability-and-alerts.md`
+- Historical build record status: `not recorded`
 
 # Story 7.12: Wire production observability and alerts
 
@@ -37,7 +49,7 @@ so that operational failures are visible outside local Aspire.
 
 ## Acceptance Criteria
 
-> Epic 7.12 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.12 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given production observability settings exist
 > When services run
 > Then traces, metrics, logs, health, projection lag, dead-letter depth, provider failures, stale locks, and cleanup failures are exported or alerted
@@ -234,16 +246,16 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.12`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Infrastructure-And-Deployment`] - I-6 Observability (OTLP, pluggable exporters) and I-7 health/monitored-snapshots.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Exit-Criteria-Operations-Plan`] - C2 projection-lag metric ownership and SLA pinning.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Process-Patterns`] - Log-level convention, dead-letter topic naming, stale-lock observability.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Sentinel-Redaction`] - Every telemetry-emitting component must run sentinel tests; metadata-only is non-negotiable.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Decision-Impact-Analysis`] - Phase 9 Production Hardening (OpenTelemetry exporters; runbooks).
-- [Source: `_bmad-output/planning-artifacts/prd.md#Observability-Auditability-And-Replay`] - L749 traceability, L755 status-freshness, L756 "expose operational signals", L753-754 read-only read-model views and rebuild determinism.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Data-Retention-And-Cleanup`] - L765 cleanup failures must be observable.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Security-And-Tenant-Isolation`] - L690-692 metrics-labels redaction + tenant isolation; L488 sentinel redaction tests over traces/metrics labels.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Deferred-Quantitative-Targets`] - C2 deferred number (now pinned at 500 ms in the architecture artifact, not the PRD).
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.12`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Infrastructure-And-Deployment`] - I-6 Observability (OTLP, pluggable exporters) and I-7 health/monitored-snapshots.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Exit-Criteria-Operations-Plan`] - C2 projection-lag metric ownership and SLA pinning.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Process-Patterns`] - Log-level convention, dead-letter topic naming, stale-lock observability.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Sentinel-Redaction`] - Every telemetry-emitting component must run sentinel tests; metadata-only is non-negotiable.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Decision-Impact-Analysis`] - Phase 9 Production Hardening (OpenTelemetry exporters; runbooks).
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Observability-Auditability-And-Replay`] - L749 traceability, L755 status-freshness, L756 "expose operational signals", L753-754 read-only read-model views and rebuild determinism.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Data-Retention-And-Cleanup`] - L765 cleanup failures must be observable.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security-And-Tenant-Isolation`] - L690-692 metrics-labels redaction + tenant isolation; L488 sentinel redaction tests over traces/metrics labels.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Deferred-Quantitative-Targets`] - C2 deferred number (now pinned at 500 ms in the architecture artifact, not the PRD).
 - [Source: `docs/exit-criteria/c2-freshness.md`] - C2 pinned at 500 ms; explicitly assigns production metric export + alert wiring + audit-view lag to Story 7.12.
 - [Source: `docs/exit-criteria/c0-c13-governance-evidence.yaml#C2`] - "Story 7.12 owns production metric export and alert wiring" governance hook.
 - [Source: `src/Hexalith.Folders.ServiceDefaults/Extensions.cs`] - `AddServiceDefaults` (OTel metrics+tracing, OTLP env-gated), `MapDefaultEndpoints` (flat `/health`); logs export + real health checks are the gaps.
@@ -259,7 +271,7 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 - [Source: `tests/tools/run-dapr-policy-conformance-gates.ps1`, `tests/tools/run-baseline-ci-gates.ps1`] - Gate-script posture, latest.json schema, non-vacuous count guard, baseline filter registration.
 - [Source: `tests/Hexalith.Folders.Contracts.Tests/Deployment/ScheduledDriftAndPolicyWorkflowConformanceTests.cs`, `ContainerImageConformanceTests.cs`] - Conformance-test skeleton, semantic YAML parsing, forbidden-token/recursive-submodule scans.
 - [Source: `.github/workflows/contract-spine.yml`, `.github/workflows/ci.yml`] - Correct CI lane for the static gate; minimal-permissions posture; lane separation.
-- [Source: `_bmad-output/implementation-artifacts/7-11-enforce-c3-retention-and-tenant-deletion-behavior.md`] - Epic 7 release-readiness pattern, same-run evidence discipline, baseline-filter registration lesson.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-11-enforce-c3-retention-and-tenant-deletion-behavior-plan.md`] - Epic 7 release-readiness pattern, same-run evidence discipline, baseline-filter registration lesson.
 - [Source: `_bmad-output/project-context.md`] - Metadata-only, zero cross-tenant leakage, OTel family alignment, central package management, root-level submodules only.
 
 ## Dev Agent Record
@@ -318,8 +330,8 @@ Claude Opus 4.8 (1M context)
 - docs/exit-criteria/c2-freshness.md (modified — Deferred implementation reflects 7.12)
 - docs/operations/production-observability.md (new — operations runbook)
 - _bmad-output/gates/production-observability/latest.json (generated — metadata-only gate report)
-- _bmad-output/implementation-artifacts/tests/7-12-test-summary.md (new — durable QA automation summary)
-- _bmad-output/implementation-artifacts/tests/test-summary.md (modified — latest QA automation summary points to Story 7.12)
+- _bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-12-test-summary.md (new — durable QA automation summary)
+- _bmad-output/initiative-folders/tests/test-summary.md (modified — latest QA automation summary points to Story 7.12)
 
 ### Change Log
 

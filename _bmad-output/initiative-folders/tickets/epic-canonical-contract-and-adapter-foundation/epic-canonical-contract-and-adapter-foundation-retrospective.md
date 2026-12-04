@@ -1,11 +1,12 @@
 ---
-project_name: Hexalith.Folders
-user_name: Jerome
-date: 2026-05-18
-workflow: bmad-retrospective
-epic: 1
-status: complete
+type: "retrospective"
+epic: "epic-canonical-contract-and-adapter-foundation"
 ---
+
+# Canonical Contract and Adapter Foundation retrospective
+
+## Original retrospective from epic-1-retro-2026-05-18
+
 
 # Epic 1 Retrospective: Bootstrap Canonical Contract For Consumers And Adapters
 

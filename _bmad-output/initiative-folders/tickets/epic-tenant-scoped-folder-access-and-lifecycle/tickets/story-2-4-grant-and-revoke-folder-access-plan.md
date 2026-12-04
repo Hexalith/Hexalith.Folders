@@ -1,3 +1,52 @@
+---
+ticket: 4
+status: "done"
+type: "feature"
+---
+
+# Story 2.4 · Grant and revoke folder access
+
+## Intent
+
+To grant and revoke folder access for permitted principals.
+
+## Canonical acceptance criteria
+
+**Given** a folder exists and the administrator has ACL permission
+**When** access is granted or revoked
+**Then** the principal type, opaque principal identity, permission level, derived operation-family scope, actor, tenant, correlation, and result are recorded as metadata-only evidence
+**And** equivalent retries do not create duplicate grants, revocations, events, or audits.
+
+**Given** a grant has been revoked or tenant authority has changed
+**When** a later protected operation or lock renewal occurs
+**Then** fresh authorization reflects the change within the C7 60-second budget
+**And** a held lock becomes revoked or inaccessible without revealing protected folder state.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR5) — see the canonical criteria and original evidence below.
+- R3 (FR6) — see the canonical criteria and original evidence below.
+- R4 (FR8) — see the canonical criteria and original evidence below.
+- R5 (FR9) — see the canonical criteria and original evidence below.
+- R6 (FR10) — see the canonical criteria and original evidence below.
+- R7 (FR11) — see the canonical criteria and original evidence below.
+- R8 (FR12) — see the canonical criteria and original evidence below.
+- R9 (FR13) — see the canonical criteria and original evidence below.
+- R10 (FR14) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `2-4-grant-and-revoke-folder-access.md`
+- Historical build record status: `not recorded`
+
 # Story 2.4: Grant and revoke folder access
 
 Status: done
@@ -134,11 +183,11 @@ Findings from `/bmad-code-review 2.4` (Blind Hunter + Edge Case Hunter + Accepta
 
 ### Source Context
 
-- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
-- Story 2.4 foundation: a tenant administrator grants and revokes folder access for permitted principals so folder access can evolve without changing repository bindings; revoked access must be honored within the C7 freshness budget. [Source: `_bmad-output/planning-artifacts/epics.md#Story 2.4`]
-- PRD FR5 requires tenant administrators to grant folder access to users, groups, roles, and delegated service agents; FR6 gives Story 2.5 the public effective-permissions inspection surface; FR9 and FR10 require safe denial before exposing resources and metadata-only authorization evidence. [Source: `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`]
-- Architecture maps FR4-FR10 authorization work to `src/Hexalith.Folders/Authorization/`, tenant-access projections, and EventStore authorization boundaries; FR11-FR14 folder lifecycle work lives under `src/Hexalith.Folders/Aggregates/Folder/`. [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`]
-- Architecture concern C7 defines mid-task authorization revocation as a lock-model freshness requirement. This story must emit enough revocation evidence for later lock revalidation but must not implement workspace locks. [Source: `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns`]
+- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
+- Story 2.4 foundation: a tenant administrator grants and revokes folder access for permitted principals so folder access can evolve without changing repository bindings; revoked access must be honored within the C7 freshness budget. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.4`]
+- PRD FR5 requires tenant administrators to grant folder access to users, groups, roles, and delegated service agents; FR6 gives Story 2.5 the public effective-permissions inspection surface; FR9 and FR10 require safe denial before exposing resources and metadata-only authorization evidence. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`]
+- Architecture maps FR4-FR10 authorization work to `src/Hexalith.Folders/Authorization/`, tenant-access projections, and EventStore authorization boundaries; FR11-FR14 folder lifecycle work lives under `src/Hexalith.Folders/Aggregates/Folder/`. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`]
+- Architecture concern C7 defines mid-task authorization revocation as a lock-model freshness requirement. This story must emit enough revocation evidence for later lock revalidation but must not implement workspace locks. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns`]
 - Project context requires zero cross-tenant leakage and metadata-only events, logs, traces, metrics, projections, audit records, console responses, provider diagnostics, and errors. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 
 ### Previous Story Intelligence
@@ -215,15 +264,15 @@ Findings from `/bmad-code-review 2.4` (Blind Hunter + Edge Case Hunter + Accepta
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 2.4`
-- `_bmad-output/planning-artifacts/prd.md#Authorization and Tenant Boundary`
-- `_bmad-output/planning-artifacts/prd.md#Contract and Quality Gates`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`
-- `_bmad-output/planning-artifacts/architecture.md#Integration Points`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.4`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Authorization and Tenant Boundary`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract and Quality Gates`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Integration Points`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
-- `_bmad-output/implementation-artifacts/2-1-stand-up-domain-service-host-with-tenants-integration.md`
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
-- `_bmad-output/implementation-artifacts/2-3-create-folders-within-a-tenant.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-1-stand-up-domain-service-host-with-tenants-integration-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-3-create-folders-within-a-tenant-plan.md`
 - `src/Hexalith.Folders.Testing/Factories/TestFolderContext.cs`
 - `src/Hexalith.Folders.Testing/Factories/TestAuthorizationContext.cs`
 
@@ -318,8 +367,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-4-grant-and-revoke-folder-access.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-4-grant-and-revoke-folder-access-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Aggregates/Folder/EmptyClientTenantIds.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAccessAclEvidence.cs`
 - `src/Hexalith.Folders/Aggregates/Folder/FolderAccessAclOutcome.cs`

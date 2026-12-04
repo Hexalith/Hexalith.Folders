@@ -2,7 +2,7 @@
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
 **Date:** 2026-06-23
-**Story:** `_bmad-output/implementation-artifacts/9-1-adopt-eventstore-and-tenants-platform-aspire-helpers.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-apphost-and-search-index-topology/tickets/story-9-1-adopt-the-eventstore-and-tenants-platform-aspire-helpers-plan.md`
 **Test framework:** xUnit v3 + Shouldly + YamlDotNet (existing project stack — no new framework introduced)
 **Mode:** Auto-apply all discovered gaps.
 

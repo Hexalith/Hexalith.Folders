@@ -1,0 +1,198 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Audit and operation-timeline query endpoints"
+description = "Query endpoints for metadata-only audit and operation timelines."
+verify = "Demonstrate that records are paginated, filtered, tenant-scoped, and metadata-only."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-1-audit-and-operation-timeline-query-endpoints"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Scaffold FrontComposer-hosted read-only operations console"
+description = "A read-only Blazor Web App console hosted by `Hexalith.Folders.UI` and rendered through `FrontComposerShell`."
+verify = "Demonstrate that `Hexalith.Folders.UI` is a Blazor Web App host using Interactive Server rendering, `FrontComposerShell` as the primary layout, Fluent UI through the FrontComposer/Shell pattern, OIDC auth, SDK or read-only query-service projection access, and no direct aggregate write paths."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-2-scaffold-frontcomposer-hosted-read-only-operations-console"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Render operator-disposition labels as primary visual"
+description = "Disposition labels to be the primary state visual with technical state secondary."
+verify = "Demonstrate that `OperatorDispositionBadge` and technical-state metadata use the C6 mapping."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-3-render-operator-disposition-labels-as-primary-visual"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Implement sensitive-metadata redaction affordance"
+description = "Every disclosure outcome rendered distinctly and confidential overrides represented only by safe references."
+verify = "Demonstrate that a visible lock-icon affordance and explanatory text are shown."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-4-implement-sensitive-metadata-redaction-affordance"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Author console diagnostic wireflow notes"
+description = "Lightweight console wireflow notes for primary diagnostic workflows."
+verify = "Demonstrate that folder, workspace, provider, audit, incident-mode, redaction, loading, empty, and error states are described under `docs/ux/ops-console-wireflows.md`."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-5-author-console-diagnostic-wireflow-notes"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Build folder and workspace diagnostic pages"
+description = "Folder and workspace diagnostic pages."
+verify = "Demonstrate that pages show authorized lifecycle, readiness, lock, dirty, commit, failure, cleanup, freshness, and correlation metadata."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-6-build-folder-and-workspace-diagnostic-pages"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Build provider readiness and support diagnostic pages"
+description = "Provider readiness and support diagnostic pages."
+verify = "Demonstrate that pages show authorized provider binding, credential-reference identifier/status, readiness reason, retryability, remediation category, capability, sync, and failure metadata."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-7-build-provider-readiness-and-support-diagnostic-pages"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Build audit and operation-timeline diagnostic pages"
+description = "Audit and operation-timeline diagnostic pages."
+verify = "Demonstrate that records are paginated, filtered, tenant-scoped, and show actor, task, operation, correlation, folder, provider, timestamp, result, duration, state transition, and sanitized error category where authorized."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-8-build-audit-and-operation-timeline-diagnostic-pages"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 9
+type = "story"
+title = "Implement incident-mode last-resort read path"
+description = "An ACL-checked incident stream when projections are degraded."
+verify = "Demonstrate that incident-admin permission and fresh tenant/folder authorization are verified before stream lookup, result counting, checkpoint access, filtering, empty-state classification, or response shaping."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-9-implement-incident-mode-last-resort-read-path"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 10
+type = "story"
+title = "Enforce console performance and perceived-wait UX"
+description = "Diagnostic pages to meet console performance budgets and show clear loading states."
+verify = "Demonstrate that primary diagnostic flows meet p95 and p99 budgets or produce measured release evidence."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-10-enforce-console-performance-and-perceived-wait-ux"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 11
+type = "story"
+title = "Verify no-mutation enforcement and accessibility"
+description = "The console verified as read-only and WCAG 2.2 AA conformant."
+verify = "Demonstrate that automated and manual checks confirm no mutation paths, credential reveal, file-content browsing, file editing, raw diff display, hidden repair action, or unrestricted filesystem browsing."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-11-verify-no-mutation-enforcement-and-accessibility"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: completed. Migration does not change it."]
+
+[[entry]]
+id = 12
+type = "story"
+title = "Populate readiness, lock, dirty-state, and failed-operation projections"
+description = "Readiness, lock, dirty-state, and failed-operation views populated from durable events.\n\nOriginal acceptance criteria\n\n**Given** Stories 12.1–12.2 provide durable ordered events and projection infrastructure and Story 4.22 supplies the governing lifecycle model\n**When** the four EventStore-backed diagnostic projections are registered in the deployed Server and replay from an empty checkpoint\n**Then** they populate deterministic tenant/folder-scoped records, survive restart, expose freshness/availability honestly, and never derive authority from seed data\n**And** authorized populated reads plus wrong-tenant/unauthorized denial, conflict/corrupt event, failure, timeout/unavailable, empty-checkpoint, replay-boundary, and metadata-redaction evidence are attached\n**And** in-memory, seed-only, NoOp, unavailable, safe-empty, or fake-only evidence cannot satisfy completion.\n\nFolded source spec-6-12-populate-readiness-lock-dirty-state-and-failed-operation-projections.md\n\n- Given accepted prerequisites and retained/new events, when the Server consumes them, then all four scoped views populate deterministically and survive restart.\n- Given authorized/denied callers, when populated diagnostics are queried, then canonical contracts, folder authority, availability and redaction satisfy the matrix.\n- Given empty checkpoints, when real persistence replay completes, then stored records/checkpoints equal live consumption without seed/fake authority.\n\n## Implementation Notes\n\n## Spec Change Log\n\n## Review Triage Log\n\n## Design Notes\n\nReinvestigated 2026-11-11 at `78e2b9387536229199b8bbc24ecd177daaf46db8`. Story 12.1 now supplies repository/event/replay delivery. Story 12.2 supplies substantial operational persistence, but its November 4 spec/handoff retain failed current-source strict shutdown acceptance and open package/Release, PD10, SM4 and review gates. Story 4.22 is ready-for-dev but unimplemented: guarded failure/recovery, staged-task fields and stale-lease vocabulary are absent. Neither tracker labels nor historical blanket holds replace these technical checks.\n\nReadiness still lacks a retained observation source and complete folder aggregation mapping. FR17 forbids ready for unsupported/unknown required capabilities; NFR81 requires actual dependency health. Bind these before readiness implementation. Do not freeze pre-PD11 dirty/failure semantics. Current scope changes only this draft; no source, tracker, dependencies or deployment changed.\n\n## Verification\n\nAfter prerequisites, build owning Domain, Server and AppHost test projects individually in Debug with `-p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -m:1 -nr:false`. Run built xUnit v3 assemblies with single-dash `-class`, including `*DurableOpsConsoleDiagnosticsTests`. Record real stored end-state, restart/rebuild comparisons and exact blockers; a skipped or unavailable lane cannot establish completion."
+verify = "Demonstrate that they populate deterministic tenant/folder-scoped records, survive restart, expose freshness/availability honestly, and never derive authority from seed data."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = ["4.22", "12.1", "12.2"]
+hitl = false
+risk = "low"
+v6_key = "6-12-populate-readiness-lock-dirty-state-and-failed-operation-pro"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 40.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 13
+type = "story"
+title = "Populate provider-status, sync-status, and projection-freshness projections"
+description = "Provider status, sync status, and projection freshness populated from durable evidence.\n\nOriginal acceptance criteria\n\n**Given** Stories 3.14, 12.4, and 12.5 provide durable provider, synchronization, and projection-checkpoint events\n**When** the three EventStore-backed projections register, consume, restart, and replay from an empty checkpoint\n**Then** deterministic tenant/folder records expose safe provider result, sync/reconciliation state, checkpoint/freshness, and availability metadata without credentials, raw repository identities, or content\n**And** authorized populated reads plus wrong-tenant/unauthorized denial, replay conflict/corruption, source failure, timeout/unavailable, empty-checkpoint, freshness-boundary, and redaction evidence are attached\n**And** seed-only, in-memory, NoOp, unavailable, safe-empty, or fake-only evidence cannot satisfy completion."
+verify = "Demonstrate that deterministic tenant/folder records expose safe provider result, sync/reconciliation state, checkpoint/freshness, and availability metadata without credentials, raw repository identities, or content."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = ["3.14", "12.4", "12.5"]
+hitl = false
+risk = "low"
+v6_key = "6-13-populate-provider-status-sync-status-and-projection-freshnes"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 40.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+
+[[entry]]
+id = 14
+type = "story"
+title = "Prove populated deployed-host diagnostic and transition-evidence journeys"
+description = "The deployed operations console exercised against populated diagnostic and transition-evidence records.\n\nOriginal acceptance criteria\n\n**Given** Stories 4.18, 4.21, 6.12, and 6.13 are deployed with durable data and OQ9 dual incident authorization\n**When** readiness, lock, dirty, failure, provider, sync, freshness, transition timeline, audit, and incident journeys execute in the real host\n**Then** all seven diagnostic views and transition evidence show populated tenant-correct records after restart, render the six independent state dimensions correctly, and preserve read-only WCAG 2.2 AA behavior\n**And** success plus wrong-tenant/unauthorized denial, stale/degraded/unavailable, conflicting/corrupt evidence, timeout, empty and populated boundaries, no-mutation, redaction, and exactly-one denial-audit behavior are proven\n**And** no completion claim may rely only on seed, in-memory, fake, unavailable, safe-empty, or component-only evidence\n**And** accepted completion publishes the OQ9 runtime evidence rather than treating OQ9 as a reverse prerequisite.\n\n**Audit acceptance (2026-11-20).** Use the production audit-trail and operation-timeline query registrations for an accepted operation. Populate or rebuild the metadata-only readers from retained authorized evidence. Read the operation on a second Server replica and again after an empty-checkpoint rebuild. Compare ordering, freshness, redaction and tenant isolation. Seeding a dictionary skips the behavior under test."
+verify = "Demonstrate that all seven diagnostic views and transition evidence show populated tenant-correct records after restart, render the six independent state dimensions correctly, and preserve read-only WCAG 2.2 AA behavior."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+after = ["4.18", "4.21", 12, 13]
+hitl = false
+risk = "low"
+v6_key = "6-14-prove-populated-deployed-host-diagnostic-and-transition-evid"
+references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
+notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 43.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
+unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."

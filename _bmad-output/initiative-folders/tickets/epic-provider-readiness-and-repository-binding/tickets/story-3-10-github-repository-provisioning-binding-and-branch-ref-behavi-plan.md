@@ -1,6 +1,51 @@
 ---
-baseline_commit: 5edccc3d3fed4f5fc239415e50268fb789a80c32
+ticket: 10
+status: "done"
+type: "feature"
+baseline_revision: "5edccc3d3fed4f5fc239415e50268fb789a80c32"
 ---
+
+# Story 3.10 · GitHub repository provisioning, binding, and branch/ref behavior
+
+## Intent
+
+GitHub repository provisioning, existing-repository binding, and branch/ref behavior to execute through the canonical provider port.
+
+## Canonical acceptance criteria
+
+**Given** a tenant administrator has configured an approved GitHub binding, opaque credential reference, repository policy, and current readiness evidence
+**When** an authorized create or bind operation executes through the real Octokit-backed provider seam
+**Then** authorization and evidence freshness are checked before credential or target resolution, exactly one eligible mutation occurs, and canonical identity plus exact branch/ref compatibility determine success, equivalent existing, or safe conflict
+**And** equivalent replay, conflicting replay, known provider failures, timeout or ambiguous post-dispatch outcomes, and cancellation boundaries return canonical results without blind mutation retry
+**And** durable handoff evidence is provider-neutral, restart-safe, metadata-only, and excludes credentials, raw repository/ref locators, URLs, response bodies, and hidden existence
+**And** completion requires real deployed composition plus positive, denial, conflict, failure, timeout/unknown, tenant-isolation, and boundary evidence; fake-only or unavailable behavior is not completion.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md`
+- Historical build record status: `not recorded`
 
 # Story 3.10: GitHub repository provisioning, binding, and branch/ref behavior
 
@@ -126,9 +171,9 @@ Source: `bmad-code-review` 2026-08-25, four layers (blind-hunter, edge-case-hunt
 
 ### Source Context and Scope
 
-- Epic 3's product outcome is provider configuration/readiness, repository-backed folder creation or binding, branch/ref policy, and safe capability evidence. PRD FR15 gives tenant administrators ownership of provider binding, credential reference, naming/default-ref, and capability policy. FR18-FR20 require authorized create/bind/ref behavior after readiness, access, duplicate/alias, and policy checks; FR21-FR23 require safe metadata and explicit provider differences/evidence. FR41-FR42 apply replay/conflict/expiry behavior to every mutation. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`; `_bmad-output/planning-artifacts/prd.md#Provider Readiness and Repository Binding`; `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
-- The approved structural correction narrows historical Story 3.3 to GitHub discovery/readiness and assigns GitHub creation/binding/ref behavior to 3.10, GitHub file/commit/status behavior to 3.11, Forgejo equivalents to 3.12/3.13, and terminal asynchronous completion to 3.14. Its mutation-story matrix requires real-path success, denial, equivalent/conflicting replay, known failure, unknown/reconciliation, restart state, terminal/retryability, metadata-only audit, and sensitive-data exclusion. [Source: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction.md#5.11 Epic 3 — provider execution and asynchronous creation completion`; `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction.md#Acceptance requirements for mutation stories`]
-- The 2026-07-15 proposal amends that correction with duplicate/alias binding behavior and tenant-admin policy authority. Its reconciliation report treats OQ1-OQ4 as bounded release blockers rather than a blanket work-start prohibition. OQ4 therefore constrains acceptance/provider-ready claims while implementation may proceed against explicitly pinned assumptions. [Source: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-15.md#4.2 Provider Configuration, Binding, and Readiness — Approved`; `_bmad-output/planning-artifacts/reconcile-implementation-readiness-report-2026-07-15.md`]
+- Epic 3's product outcome is provider configuration/readiness, repository-backed folder creation or binding, branch/ref policy, and safe capability evidence. PRD FR15 gives tenant administrators ownership of provider binding, credential reference, naming/default-ref, and capability policy. FR18-FR20 require authorized create/bind/ref behavior after readiness, access, duplicate/alias, and policy checks; FR21-FR23 require safe metadata and explicit provider differences/evidence. FR41-FR42 apply replay/conflict/expiry behavior to every mutation. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`; `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider Readiness and Repository Binding`; `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
+- The approved structural correction narrows historical Story 3.3 to GitHub discovery/readiness and assigns GitHub creation/binding/ref behavior to 3.10, GitHub file/commit/status behavior to 3.11, Forgejo equivalents to 3.12/3.13, and terminal asynchronous completion to 3.14. Its mutation-story matrix requires real-path success, denial, equivalent/conflicting replay, known failure, unknown/reconciliation, restart state, terminal/retryability, metadata-only audit, and sensitive-data exclusion. [Source: `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction.md#5.11 Epic 3 — provider execution and asynchronous creation completion`; `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction.md#Acceptance requirements for mutation stories`]
+- The 2026-07-15 proposal amends that correction with duplicate/alias binding behavior and tenant-admin policy authority. Its reconciliation report treats OQ1-OQ4 as bounded release blockers rather than a blanket work-start prohibition. OQ4 therefore constrains acceptance/provider-ready claims while implementation may proceed against explicitly pinned assumptions. [Source: `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-15/sprint-change-proposal-2026-07-15.md#4.2 Provider Configuration, Binding, and Readiness — Approved`; `_bmad-output/initiative-folders/reconcile-implementation-readiness-report-2026-07-15.md`]
 
 ### Current Implementation State
 
@@ -202,10 +247,10 @@ Source: `bmad-code-review` 2026-08-25, four layers (blind-hunter, edge-case-hunt
 - `src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs`
 - `tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderTests.cs`
 - `tests/Hexalith.Folders.Tests/Providers/GitHub/OctokitGitHubApiClientTests.cs`
-- `_bmad-output/implementation-artifacts/spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md`
 - `src/Hexalith.Folders.Testing/Providers/RecordingProviderCapabilityResolver.cs`
 - `tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderRepositoryBindingGateTests.cs`
-- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/initiative-folders/deferred-work.md`
 - `src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClient.cs`
 - `tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDependencyGuardTests.cs` only for provider-neutral handoff/restart evidence, not runtime trigger wiring
 - `docs/contract/provider-compatibility-catalog.md` (currently absent; human acceptance remains required)
@@ -238,20 +283,20 @@ Source: `bmad-code-review` 2026-08-25, four layers (blind-hunter, edge-case-hunt
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`
-- `_bmad-output/planning-artifacts/prd.md#Provider Readiness and Repository Binding`
-- `_bmad-output/planning-artifacts/prd.md#Security and Tenant Isolation`
-- `_bmad-output/planning-artifacts/architecture.md#Authentication & Security`
-- `_bmad-output/planning-artifacts/architecture.md#Implementation Patterns & Consistency Rules`
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction.md#5.11 Epic 3 — provider execution and asynchronous creation completion`
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-15.md#4.2 Provider Configuration, Binding, and Readiness — Approved`
-- `_bmad-output/planning-artifacts/reconcile-implementation-readiness-report-2026-07-15.md`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider Readiness and Repository Binding`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Security and Tenant Isolation`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authentication & Security`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation Patterns & Consistency Rules`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction.md#5.11 Epic 3 — provider execution and asynchronous creation completion`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-07-15/sprint-change-proposal-2026-07-15.md#4.2 Provider Configuration, Binding, and Readiness — Approved`
+- `_bmad-output/initiative-folders/reconcile-implementation-readiness-report-2026-07-15.md`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
-- `_bmad-output/implementation-artifacts/3-3-implement-github-provider-adapter.md`
-- `_bmad-output/implementation-artifacts/3-6-create-a-new-repository-backed-folder.md`
-- `_bmad-output/implementation-artifacts/3-7-bind-an-existing-repository-to-a-folder.md`
-- `_bmad-output/implementation-artifacts/3-8-define-branch-and-ref-policy.md`
-- `_bmad-output/implementation-artifacts/3-9-inspect-tenant-and-per-provider-readiness-evidence.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-3-github-capability-discovery-and-safe-readiness-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-6-request-asynchronous-creation-of-a-repository-backed-folder-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-7-bind-an-existing-repository-to-a-folder-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-8-define-branch-and-ref-policy-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-9-inspect-tenant-and-per-provider-readiness-evidence-plan.md`
 - `src/Hexalith.Folders/Providers/Abstractions/IGitProvider.cs`
 - `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs`
 - `src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClient.cs`
@@ -319,7 +364,7 @@ GPT-5 Codex
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created.
-- Story 3.10 file created at `_bmad-output/implementation-artifacts/3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md`.
+- Story 3.10 file created at `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-10-github-repository-provisioning-binding-and-branch-ref-behavi-plan.md`.
 - Sprint status updated to mark `3-10-github-repository-provisioning-binding-and-branch-ref-behavior` as `ready-for-dev`.
 - Validation checklist applied against the authority chain, complete planning inputs, current implementation, previous story learnings, Git history, locally pinned Octokit surface, official GitHub behavior, scope boundaries, and sensitive-data/retry regression traps.
 - The story keeps GitHub provider execution in 3.10, policy configuration in 3.8, file/commit/status in 3.11, Forgejo behavior in 3.12/3.13, and terminal asynchronous completion in 3.14.
@@ -341,8 +386,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-10-github-repository-provisioning-binding-and-branch-ref-behavi-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/contract/provider-compatibility-catalog.md`
 - `docs/operations/provider-integration-and-testing.md`
 - `src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisioningProcessManager.cs`
@@ -393,3 +438,163 @@ GPT-5 Codex
 - **Do Not Touch / dependency updates.** Commit `fd6ba61` advanced four submodule pointers (`Hexalith.Builds` `9ec0a03`->`a3d5608`, `Hexalith.EventStore` `91327eb`->`539dca2`, `Hexalith.FrontComposer` `600f4c7`->`c585073`, `Hexalith.Memories` `e6164c8`->`6779f7c`) inside a feature commit, against the Dev Notes rule forbidding dependency updates. Accepted rather than reverted on 2026-08-25 because roughly 45 commits of later work sit on top of them. AC12 re-verified at the current revision: `references/Hexalith.Builds/Props/Directory.Packages.props:262` still pins `Octokit` at `14.0.0`.
 - **Do Not Touch / Story 3.11 failure matrix.** Commit `19f40f2` changed `OctokitGitHubApiClient.IsMalformedJsonException`, a Story 3.11 classification path, at the user's explicit request (DW-298). The frozen Boundaries block was not renegotiated. Residual concerns - a comment naming a type that does not exist in Octokit `14.0.0`, a surviving type-name substring heuristic, and no test for the new branch - are tracked as DW-300 for Story 3.11 to confirm.
 - **Replay evidence is now echoed, not dropped.** The earlier deviation ("the replay result carries the recomputed fingerprint and `PriorReconciliationReference` is dropped") is closed: the result records were widened, so a replay carries the prior safe outcome fingerprint, the prior operation reference, and - for an ambiguous prior outcome - the reconciliation reference. All three are metadata-only.
+
+## Prior builds
+
+#### spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior
+
+- Archived source — `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/spec-3-10-github-repository-provisioning-binding-and-branch-ref-behavior.md`
+- Source baseline — `4fd2526dc3c3163639fd14ec5af6248af26cfcbe`
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Story 3.10's GitHub create/bind slice is implemented except AC7: the provider accepts a raw `IdempotencyKey` string and never gates on it, so a replayed, conflicting, or expired intent still resolves the target, leases a credential, builds a client, and calls GitHub. The story HALTed twice waiting for Story 12.6 to own durable expiry storage, which remains blocked on unreleased EventStore work.
+
+**Approach:** Adopt the caller-supplied `ProviderIdempotencyAdmission` seam that Story 3.11 already landed for file mutation and commit. The adapter enforces the durable admission decision before any target, credential, client, or provider access; producing that decision stays with Story 12.6. Also repair the pre-existing `CS8122` compile break that currently makes the whole `Hexalith.Folders.Tests` lane unbuildable.
+
+## Boundaries & Constraints
+
+**Always:** Evaluate the admission after boundary/evidence validation and credential-mode plus safe-target-fingerprint checks, and strictly before target resolution, credential resolution, client construction, and any GitHub call — mirroring `GitHubProvider.Mutations.ReplayOrReject`. Reuse the existing `ProviderIdempotencyDisposition`, `ProviderFailureCategory`, and `idempotency_conflict` / `idempotency_key_expired` reason codes. Replay returns the prior safe outcome fingerprint with no provider access and no prior-intent disclosure. Keep every result, log, and exception metadata-only.
+
+**Ask First:** Any change to the OpenAPI Contract Spine, generated SDK, parity fixtures, or C13 inventory; any change to `sprint-status.yaml`; any attempt to make Folders own durable admission storage, key retention, or tombstones.
+
+**Never:** Invent durable expiry/retention storage, consumed-key tombstones, or an admission coordinator inside Folders — Story 12.6 and EventStore own that. Never implement Forgejo gating (Story 3.12), GitHub readiness (Story 3.3), file/commit/status behavior (Story 3.11), or Story 3.14's runtime subscription and final folder transition. Never repair the unrelated pre-existing red rows in `Hexalith.Folders.Contracts.Tests` (NFR traceability, governance digest). Never hand-edit generated clients.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|---------------|----------------------------|----------------|
+| Fresh admission | `Disposition = Fresh` | Execution continues to target resolution and the single GitHub create/bind call | Unchanged existing failure mapping |
+| Equivalent replay | `Disposition = EquivalentReplay` carrying a prior safe outcome fingerprint | Success with `EquivalentExisting = true` and the deterministic safe target fingerprint; zero target, credential, client, and provider calls | A blank prior outcome fingerprint is a validation failure, never a provider call |
+| Conflicting key | `Disposition = Conflict` | Failure `ProviderConflict` / `idempotency_conflict` before provider access, disclosing nothing about the prior intent | N/A |
+| Expired key | `Disposition = Expired` | Failure `ProviderConflict` / `idempotency_key_expired`; never executes as new work | N/A |
+| Denied or stale evidence | Boundary/evidence check fails | Existing denial result | Denial still precedes the admission check; zero provider and secret-store calls |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.Mutations.cs:683-725` -- `ReplayOrReject` for change-set and commit. The exact pattern to mirror; call site at `:49` shows the required ordering (after safe-target fingerprint, before resolver/credential/client).
+- `src/Hexalith.Folders/Providers/Abstractions/ProviderIdempotencyAdmission.cs`, `ProviderIdempotencyDisposition.cs` -- reuse as-is; no new types. `ProviderFileChangeSetRequest.cs` / `ProviderCommitRequest.cs` show where the admission sits on a request record.
+- `src/Hexalith.Folders/Providers/Abstractions/ProviderRepositoryCreationRequest.cs` -- add the admission **before** the trailing defaulted `RepositoryProfileRef`.
+- `src/Hexalith.Folders/Providers/Abstractions/ProviderRepositoryBindingRequest.cs` -- append the admission.
+- `ProviderRepositoryCreationResult.cs:18`, `ProviderRepositoryBindingResult.cs:18` -- existing `Success(request, equivalentExisting, safeTargetFingerprint)` / `Failure(...)` already cover replay and rejection; no new factory needed.
+- `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs:170` (`CreateRepositoryAsync`) and `:321` (`ValidateRepositoryBindingAsync`) -- insert the gate immediately after the `GitHubSafeTargetFingerprint.TryCreate` block and before `_targetResolver` / `_credentialResolver` / `_apiClientFactory`.
+- `src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisioningProcessManager.cs:66` -- only positional construction site; `RepositoryBindingRequested` (`IdempotencyKey`, `IdempotencyFingerprint`) supplies the intent fingerprint.
+- `src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisioningContext.cs` -- carry an optional caller-supplied admission so Story 12.6 can inject the durable decision later.
+- `src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs:172` -- binding construction site; `validation.IdempotencyFingerprint` is in scope.
+- `tests/Hexalith.Folders.Tests/Providers/GitHub/OctokitGitHubApiClientTests.cs:623` -- **pre-existing `CS8122`**: `ShouldNotContain` takes an expression tree, so `request.Method is not null` is illegal. This breaks the entire test project.
+- `tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.cs:1588` (`CreationRequest`), `:1614` (`BindingRequest`), `:926` -- named-argument factories plus the existing `ProviderIdempotencyDisposition` → reason-code theory to extend.
+- `tests/.../GitHub/RecordingProviderRepositoryTargetResolver.cs`, `RecordingGitHubCredentialResolver.cs`, `RecordingGitHubHttpMessageHandler.cs` -- existing recorders that prove zero-touch.
+- `tests/Hexalith.Folders.Workers.Tests/RepositoryProvisioningProcessManagerTests.cs:451`, `tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderTests.cs:792` -- factories that must keep compiling.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] `tests/Hexalith.Folders.Tests/Providers/GitHub/OctokitGitHubApiClientTests.cs` -- replace the `is not null` pattern inside the `ShouldNotContain` expression tree with `!= null` -- unblocks the baseline build before any other work.
+- [x] `src/Hexalith.Folders/Providers/Abstractions/ProviderRepositoryCreationRequest.cs`, `ProviderRepositoryBindingRequest.cs` -- add `ProviderIdempotencyAdmission IdempotencyAdmission` -- makes the durable decision an explicit caller input.
+- [x] `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs` -- add `ReplayOrReject` overloads for creation and binding and call them at the ordering point above -- closes AC7 at the adapter boundary.
+- [x] `src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisioningContext.cs`, `RepositoryProvisioningProcessManager.cs` -- accept an optional admission and default to `Fresh` with `requested.IdempotencyFingerprint` -- preserves today's ledger-based dedup while exposing the seam for Story 12.6.
+- [x] `src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs` -- supply `Fresh` with `validation.IdempotencyFingerprint` -- keeps the binding path compiling and honest.
+- [x] `tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.cs` -- cover every I/O Matrix row for both create and bind, asserting recorder call counts are zero on replay/conflict/expiry -- proves ordering, not just mapping.
+- [x] `tests/Hexalith.Folders.Workers.Tests/RepositoryProvisioningProcessManagerTests.cs`, `tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoProviderTests.cs` -- update factories and assert the forwarded admission -- keeps sibling lanes green.
+- [x] `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-10-github-repository-provisioning-binding-and-branch-ref-behavi-plan.md` -- tick the completed tasks, append a Change Log row, and record the AC7 resolution plus surviving out-of-scope reds -- keeps the story file the authoritative record.
+
+**Acceptance Criteria:**
+- Given a denied, stale, or malformed request, when create or bind runs, then denial still precedes the admission check and no provider, resolver, or secret-store call occurs.
+- Given `EquivalentReplay`, when create or bind runs, then the prior safe outcome is returned and the recording target resolver, credential resolver, and HTTP handler each record zero calls.
+- Given `Conflict` or `Expired`, when create or bind runs, then the canonical reason code is returned with no provider access and no prior-intent disclosure.
+- Given any admission outcome, when results, logs, or exceptions are inspected, then no token, owner, repository, ref, URL, or provider body appears.
+
+## Design Notes
+
+The admission is a **decision carried in**, not a decision made here — identical to Story 3.11. That is what lets AC7 close without Folders owning retention, tombstones, or expiry clocks, which OQ8 and Story 12.6 explicitly reserve.
+
+```csharp
+private static ProviderRepositoryCreationResult? ReplayOrReject(
+    ProviderRepositoryCreationRequest request,
+    string safeTargetFingerprint)
+    => request.IdempotencyAdmission.Disposition switch
+    {
+        ProviderIdempotencyDisposition.Fresh => null,
+        ProviderIdempotencyDisposition.EquivalentReplay when
+            !string.IsNullOrWhiteSpace(request.IdempotencyAdmission.PriorSafeOutcomeFingerprint)
+            => ProviderRepositoryCreationResult.Success(request, equivalentExisting: true, safeTargetFingerprint),
+        ProviderIdempotencyDisposition.Conflict => ProviderRepositoryCreationResult.Failure(
+            request, ProviderFailureCategory.ProviderConflict, "idempotency_conflict"),
+        ProviderIdempotencyDisposition.EquivalentReplay => ProviderRepositoryCreationResult.Failure(
+            request, ProviderFailureCategory.ProviderValidationFailed, "idempotency_replay_evidence_missing"),
+        _ => ProviderRepositoryCreationResult.Failure(
+            request, ProviderFailureCategory.ProviderConflict, "idempotency_key_expired"),
+    };
+```
+
+Forgejo keeps ignoring the new member; Story 3.12 wires it.
+
+## Verification
+
+**Commands:**
+- `dotnet build Hexalith.Folders.slnx` -- expected: 0 errors, 0 warnings (baseline is currently red with `CS8122`).
+- `dotnet test tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj --no-build` -- expected: all green, including the new admission tests.
+- `dotnet test tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj --no-build` -- expected: all green.
+- `dotnet test tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj --no-build` -- expected: no NEW failures; report the pre-existing NFR-traceability and governance-digest rows as out of scope.
+- `git diff --check` -- expected: clean.
+
+## Suggested Review Order
+
+**The gate and where it sits**
+
+- Entry point: the admission check lands after the safe-target fingerprint, before every resolver.
+  [`GitHubProvider.cs:202`](../../../../../src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs#L202)
+
+- Same ordering on the binding path, so read-only observation is gated too.
+  [`GitHubProvider.cs:361`](../../../../../src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs#L361)
+
+- The disposition switch itself; replay evidence is already validated by this point.
+  [`GitHubProvider.cs:541`](../../../../../src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs#L541)
+
+**Malformed-admission parity with Story 3.11 (added in review)**
+
+- Null, undefined enum, and unsafe intent fingerprint become canonical failures, not an NRE.
+  [`GitHubProvider.cs:524`](../../../../../src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs#L524)
+
+- Replay evidence must be a safe fingerprint before a prior outcome is trusted.
+  [`GitHubProvider.cs:532`](../../../../../src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs#L532)
+
+- Wired into the creation boundary, reusing the existing Story 3.11 reason codes.
+  [`GitHubProvider.cs:607`](../../../../../src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs#L607)
+
+**Contract change**
+
+- The admission sits before the trailing defaulted member so callers must decide.
+  [`ProviderRepositoryCreationRequest.cs:16`](../../../../../src/Hexalith.Folders/Providers/Abstractions/ProviderRepositoryCreationRequest.cs#L16)
+
+- Binding request carries the same member.
+  [`ProviderRepositoryBindingRequest.cs:19`](../../../../../src/Hexalith.Folders/Providers/Abstractions/ProviderRepositoryBindingRequest.cs#L19)
+
+**Production callers — both deliberately Fresh until Story 12.6**
+
+- Optional so Story 12.6 can inject the durable decision; fail-open risk tracked as DW-295.
+  [`RepositoryProvisioningContext.cs:15`](../../../../../src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisioningContext.cs#L15)
+
+- The only caller that reaches the GitHub gate today; comment names the future producer.
+  [`RepositoryBindingService.cs:193`](../../../../../src/Hexalith.Folders/Aggregates/Folder/RepositoryBindingService.cs#L193)
+
+**Verification**
+
+- Closes the review's main gap: the forwarded admission is now asserted, not assumed.
+  [`FolderRepositoryBindingGateTests.cs:344`](../../../../../tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderRepositoryBindingGateTests.cs#L344)
+
+- Capture seam that made that assertion possible.
+  [`RecordingProviderCapabilityResolver.cs:57`](../../../../../src/Hexalith.Folders.Testing/Providers/RecordingProviderCapabilityResolver.cs#L57)
+
+- Conflict and expiry rejected with zero resolver, credential, and client calls.
+  [`GitHubProviderTests.cs:1591`](../../../../../tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.cs#L1591)
+
+- Undefined disposition is a malformed admission, no longer silently "expired".
+  [`GitHubProviderTests.cs:1865`](../../../../../tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubProviderTests.cs#L1865)
+
+- One-line baseline repair that made the whole test project buildable again.
+  [`OctokitGitHubApiClientTests.cs:623`](../../../../../tests/Hexalith.Folders.Tests/Providers/GitHub/OctokitGitHubApiClientTests.cs#L623)

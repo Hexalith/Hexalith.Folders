@@ -1,3 +1,55 @@
+---
+ticket: 8
+status: "done"
+type: "feature"
+---
+
+# Story 1.8 · Author Workspace and Lock Contract Groups
+
+## Intent
+
+Workspace preparation and lock operations represented in the Contract Spine.
+
+## Canonical acceptance criteria
+
+**Given** the canonical lifecycle and lock vocabularies
+**When** workspace and lock groups are validated
+**Then** preparation, lock acquisition, lock inspection, renewal where supported, and release operations have bounded schemas
+**And** workspace lifecycle, lock state, operation state, operator disposition, freshness, and disclosure remain separate dimensions.
+
+**Given** a lock-affecting operation
+**When** its contract is inspected
+**Then** the serializing identity is managed tenant plus canonical provider/repository identity plus normalized target ref
+**And** task identity, ownership proof, lease/expiry behavior, fencing information, retry eligibility, and alias collision semantics are explicit.
+
+**Given** a task-scoped mutation
+**When** required headers and failures are validated
+**Then** `X-Hexalith-Task-Id`, correlation, authorization, idempotency, conflict, stale/revoked lock, and audit behavior are declared
+**And** no field is described as granting authority merely by possession.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-8-author-workspace-and-lock-contract-groups.md`
+- Historical build record status: `not recorded`
+
 # Story 1.8: Author workspace and lock contract groups
 
 Status: done
@@ -276,28 +328,28 @@ Do not add file mutation, context query, commit, audit timeline, or operations-c
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.8: Author workspace and lock contract groups`
-- `_bmad-output/planning-artifacts/epics.md#Epic 1: Bootstrap Canonical Contract For Consumers And Adapters`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/architecture.md#Workspace State Transition Matrix`
-- `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns Identified`
-- `_bmad-output/planning-artifacts/architecture.md#Adapter Parity Contract`
-- `_bmad-output/planning-artifacts/architecture.md#REST endpoint naming`
-- `_bmad-output/planning-artifacts/architecture.md#HTTP headers`
-- `_bmad-output/planning-artifacts/prd.md#Command and Query Contract`
-- `_bmad-output/planning-artifacts/prd.md#Error Codes`
-- `_bmad-output/planning-artifacts/prd.md#Contract and Quality Gates`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.8: Author workspace and lock contract groups`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 1: Bootstrap Canonical Contract For Consumers And Adapters`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workspace State Transition Matrix`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns Identified`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Adapter Parity Contract`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#REST endpoint naming`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#HTTP headers`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Command and Query Contract`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Error Codes`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract and Quality Gates`
 - `docs/exit-criteria/c3-retention.md`
 - `docs/exit-criteria/c4-input-limits.md`
 - `docs/exit-criteria/c6-transition-matrix-mapping.md`
 - `docs/exit-criteria/s2-oidc-validation.md`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/1-2-establish-root-configuration-and-submodule-policy.md`
-- `_bmad-output/implementation-artifacts/1-3-seed-minimally-valid-normative-fixtures.md`
-- `_bmad-output/implementation-artifacts/1-4-author-phase-0-5-pre-spine-workshop-deliverables.md`
-- `_bmad-output/implementation-artifacts/1-5-finalize-idempotency-equivalence-and-adapter-parity-rules.md`
-- `_bmad-output/implementation-artifacts/1-6-author-contract-spine-foundation-and-shared-extension-vocabulary.md`
-- `_bmad-output/implementation-artifacts/1-7-author-tenant-folder-provider-and-repository-binding-contract-groups.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-2-establish-root-configuration-and-submodule-policy-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-3-seed-minimally-valid-normative-fixtures-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-4-author-phase-0-5-pre-spine-workshop-deliverables-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-5-finalize-idempotency-equivalence-and-adapter-parity-rules-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-6-author-contract-spine-foundation-and-shared-extension-vocabu-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-7-author-tenant-folder-provider-and-repository-binding-contrac-plan.md`
 - `_bmad-output/project-context.md`
 - `AGENTS.md#Git Submodules`
 

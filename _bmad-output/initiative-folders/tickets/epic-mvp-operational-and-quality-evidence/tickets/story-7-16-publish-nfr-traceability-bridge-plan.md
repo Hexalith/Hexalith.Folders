@@ -1,25 +1,124 @@
 ---
-baseline_commit: 3ca0fdd
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  previous_story: _bmad-output/implementation-artifacts/7-15-publish-provider-and-error-documentation.md
-  authoritative_sources:
-    - _bmad-output/planning-artifacts/prd.md
-    - _bmad-output/planning-artifacts/epics.md
-    - _bmad-output/planning-artifacts/architecture.md
-    - docs/exit-criteria/c0-c13-governance-evidence.yaml
-    - docs/exit-criteria/*.md
-    - docs/operations/*.md
-    - docs/sdk/*.md
-    - docs/ux/ops-console-accessibility-and-no-mutation-verification.md
-    - tests/tools/run-*-gates.ps1
-    - _bmad-output/gates/*/latest.json
-    - .github/workflows/contract-spine.yml
-    - .github/workflows/release-packages.yml
+ticket: 16
+status: "done"
+type: "feature"
+baseline_revision: "3ca0fdd245b61ec394eea4c801540c2fafa5bd2e"
 ---
+
+# Story 7.16 · Publish NFR traceability bridge
+
+## Intent
+
+Every PRD NFR bullet mapped to implementation evidence.
+
+## Canonical acceptance criteria
+
+**Given** release gates, architecture exit criteria, and story evidence exist
+**When** `docs/exit-criteria/nfr-traceability.md` is published
+**Then** every one of the 84 PRD NFR bullets maps to story IDs, architecture exit criteria, automated gates, manual validation evidence, or release artifacts
+**And** evidence includes tenant-isolation/security gates, audit completeness, workspace status/context-query performance baselines, CLI/MCP smoke tests, console accessibility/responsive validation, and operational runbook proof
+**And** NFR74–NFR84 cannot be closed by target mechanisms alone; missing real implementation or supported-profile evidence fails the release-readiness review.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+- R3 (NFR1) — see the canonical criteria and original evidence below.
+- R4 (NFR2) — see the canonical criteria and original evidence below.
+- R5 (NFR3) — see the canonical criteria and original evidence below.
+- R6 (NFR4) — see the canonical criteria and original evidence below.
+- R7 (NFR5) — see the canonical criteria and original evidence below.
+- R8 (NFR6) — see the canonical criteria and original evidence below.
+- R9 (NFR7) — see the canonical criteria and original evidence below.
+- R10 (NFR8) — see the canonical criteria and original evidence below.
+- R11 (NFR9) — see the canonical criteria and original evidence below.
+- R12 (NFR10) — see the canonical criteria and original evidence below.
+- R13 (NFR11) — see the canonical criteria and original evidence below.
+- R14 (NFR12) — see the canonical criteria and original evidence below.
+- R15 (NFR13) — see the canonical criteria and original evidence below.
+- R16 (NFR14) — see the canonical criteria and original evidence below.
+- R17 (NFR15) — see the canonical criteria and original evidence below.
+- R18 (NFR16) — see the canonical criteria and original evidence below.
+- R19 (NFR17) — see the canonical criteria and original evidence below.
+- R20 (NFR18) — see the canonical criteria and original evidence below.
+- R21 (NFR19) — see the canonical criteria and original evidence below.
+- R22 (NFR20) — see the canonical criteria and original evidence below.
+- R23 (NFR21) — see the canonical criteria and original evidence below.
+- R24 (NFR22) — see the canonical criteria and original evidence below.
+- R25 (NFR23) — see the canonical criteria and original evidence below.
+- R26 (NFR24) — see the canonical criteria and original evidence below.
+- R27 (NFR25) — see the canonical criteria and original evidence below.
+- R28 (NFR26) — see the canonical criteria and original evidence below.
+- R29 (NFR27) — see the canonical criteria and original evidence below.
+- R30 (NFR28) — see the canonical criteria and original evidence below.
+- R31 (NFR29) — see the canonical criteria and original evidence below.
+- R32 (NFR30) — see the canonical criteria and original evidence below.
+- R33 (NFR31) — see the canonical criteria and original evidence below.
+- R34 (NFR32) — see the canonical criteria and original evidence below.
+- R35 (NFR33) — see the canonical criteria and original evidence below.
+- R36 (NFR34) — see the canonical criteria and original evidence below.
+- R37 (NFR35) — see the canonical criteria and original evidence below.
+- R38 (NFR36) — see the canonical criteria and original evidence below.
+- R39 (NFR37) — see the canonical criteria and original evidence below.
+- R40 (NFR38) — see the canonical criteria and original evidence below.
+- R41 (NFR39) — see the canonical criteria and original evidence below.
+- R42 (NFR40) — see the canonical criteria and original evidence below.
+- R43 (NFR41) — see the canonical criteria and original evidence below.
+- R44 (NFR42) — see the canonical criteria and original evidence below.
+- R45 (NFR43) — see the canonical criteria and original evidence below.
+- R46 (NFR44) — see the canonical criteria and original evidence below.
+- R47 (NFR45) — see the canonical criteria and original evidence below.
+- R48 (NFR46) — see the canonical criteria and original evidence below.
+- R49 (NFR47) — see the canonical criteria and original evidence below.
+- R50 (NFR48) — see the canonical criteria and original evidence below.
+- R51 (NFR49) — see the canonical criteria and original evidence below.
+- R52 (NFR50) — see the canonical criteria and original evidence below.
+- R53 (NFR51) — see the canonical criteria and original evidence below.
+- R54 (NFR52) — see the canonical criteria and original evidence below.
+- R55 (NFR53) — see the canonical criteria and original evidence below.
+- R56 (NFR54) — see the canonical criteria and original evidence below.
+- R57 (NFR55) — see the canonical criteria and original evidence below.
+- R58 (NFR56) — see the canonical criteria and original evidence below.
+- R59 (NFR57) — see the canonical criteria and original evidence below.
+- R60 (NFR58) — see the canonical criteria and original evidence below.
+- R61 (NFR59) — see the canonical criteria and original evidence below.
+- R62 (NFR60) — see the canonical criteria and original evidence below.
+- R63 (NFR61) — see the canonical criteria and original evidence below.
+- R64 (NFR62) — see the canonical criteria and original evidence below.
+- R65 (NFR63) — see the canonical criteria and original evidence below.
+- R66 (NFR64) — see the canonical criteria and original evidence below.
+- R67 (NFR65) — see the canonical criteria and original evidence below.
+- R68 (NFR66) — see the canonical criteria and original evidence below.
+- R69 (NFR67) — see the canonical criteria and original evidence below.
+- R70 (NFR68) — see the canonical criteria and original evidence below.
+- R71 (NFR69) — see the canonical criteria and original evidence below.
+- R72 (NFR70) — see the canonical criteria and original evidence below.
+- R73 (NFR71) — see the canonical criteria and original evidence below.
+- R74 (NFR72) — see the canonical criteria and original evidence below.
+- R75 (NFR73) — see the canonical criteria and original evidence below.
+- R76 (NFR74) — see the canonical criteria and original evidence below.
+- R77 (NFR75) — see the canonical criteria and original evidence below.
+- R78 (NFR76) — see the canonical criteria and original evidence below.
+- R79 (NFR77) — see the canonical criteria and original evidence below.
+- R80 (NFR78) — see the canonical criteria and original evidence below.
+- R81 (NFR79) — see the canonical criteria and original evidence below.
+- R82 (NFR80) — see the canonical criteria and original evidence below.
+- R83 (NFR81) — see the canonical criteria and original evidence below.
+- R84 (NFR82) — see the canonical criteria and original evidence below.
+- R85 (NFR83) — see the canonical criteria and original evidence below.
+- R86 (NFR84) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-16-publish-nfr-traceability-bridge.md`
+- Historical build record status: `not recorded`
 
 # Story 7.16: Publish NFR traceability bridge
 
@@ -35,7 +134,7 @@ so that MVP acceptance can prove non-functional coverage rather than rely on nar
 
 ## Acceptance Criteria
 
-Epic 7.16 BDD from `_bmad-output/planning-artifacts/epics.md`:
+Epic 7.16 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 
 Given release gates, architecture exit criteria, and story evidence exist
 When `docs/exit-criteria/nfr-traceability.md` is published
@@ -105,15 +204,15 @@ Decomposed acceptance criteria:
 
 - Mirror the Story 7.13-7.15 doc-gate pattern: one doc under `docs/exit-criteria/`, one `Deployment/*ConformanceTests.cs`, one `tests/tools/run-*-gates.ps1`, one `_bmad-output/gates/<gate>/latest.json`, one `contract-spine.yml` step, one baseline filter append, and release-package evidence wiring.
 - Recommended gate identity: `nfr-traceability`; script `tests/tools/run-nfr-traceability-gates.ps1`; report `_bmad-output/gates/nfr-traceability/latest.json`; conformance class `NfrTraceabilityConformanceTests`.
-- The trace table can include a stable hash of each PRD bullet to avoid repeating long text, but the test must derive and compare the hash from `_bmad-output/planning-artifacts/prd.md` and `epics.md`. If full text is included, keep it metadata-only and assert exact normalized equality.
+- The trace table can include a stable hash of each PRD bullet to avoid repeating long text, but the test must derive and compare the hash from `_bmad-output/initiative-folders/prd-folders/prd-folders.md` and `epics.md`. If full text is included, keep it metadata-only and assert exact normalized equality.
 - Prefer a simple Markdown table with marker comments such as `<!-- nfr-traceability-table -->` and `<!-- nfr-category-rollup -->` so the conformance test can parse exact blocks. Avoid free-form bullet-only evidence that cannot fail closed.
 - Gate report `surfaces[]` should be bounded, for example: `prd-nfr-inventory`, `epics-nfr-inventory`, `traceability-table`, `category-rollup`, `release-evidence`, `reference-pending-gaps`, `ci-wiring`, `release-wiring`, `metadata-only`.
 
 ### Key Evidence Sources To Preserve
 
-- PRD NFR source: `_bmad-output/planning-artifacts/prd.md` `## Non-Functional Requirements` has 70 bullet items across nine categories.
-- Epics NFR source: `_bmad-output/planning-artifacts/epics.md` has numbered `NFR1` through `NFR70`, intentionally aligned with the PRD after the 2026-05-12 readiness artifact patch.
-- Architecture release-readiness source: `_bmad-output/planning-artifacts/architecture.md` says every NFR category must have at least one CI gate, lint, codegen rule, or release-validation evidence path.
+- PRD NFR source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md` `## Non-Functional Requirements` has 70 bullet items across nine categories.
+- Epics NFR source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md` has numbered `NFR1` through `NFR70`, intentionally aligned with the PRD after the 2026-05-12 readiness artifact patch.
+- Architecture release-readiness source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` says every NFR category must have at least one CI gate, lint, codegen rule, or release-validation evidence path.
 - C0-C13 governance source: `docs/exit-criteria/c0-c13-governance-evidence.yaml` has 14 criteria. Current `reference_pending` criteria include C3, C4, C7, and C12; preserve their owner/gap semantics unless another story has legitimately resolved them.
 - Release-package evidence source: `tests/tools/run-release-package-gates.ps1` currently requires baseline, contract parity, security/redaction, capacity smoke, capacity calibration, retention/deletion, safety, and governance reports. This story must add NFR traceability to that release evidence set.
 - Existing docs and gates already cover many rows:
@@ -144,18 +243,18 @@ Decomposed acceptance criteria:
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.16`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/epics.md#NonFunctional-Requirements`] - Numbered `NFR1` through `NFR70` inventory.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Non-Functional-Requirements`] - PRD NFR bullet source of truth.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements-Coverage-Validation`] - NFR category coverage and verification expectations.
-- [Source: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-05-12-readiness-artifact-patch.md`] - Rationale for preserving exact 70-item PRD NFR traceability.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.16`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#NonFunctional-Requirements`] - Numbered `NFR1` through `NFR70` inventory.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Non-Functional-Requirements`] - PRD NFR bullet source of truth.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements-Coverage-Validation`] - NFR category coverage and verification expectations.
+- [Source: `_bmad-output/initiative-folders/sprint-change-proposal-2026-05-12-readiness-artifact-patch/sprint-change-proposal-2026-05-12-readiness-artifact-patch.md`] - Rationale for preserving exact 70-item PRD NFR traceability.
 - [Source: `docs/exit-criteria/c0-c13-governance-evidence.yaml`] - Architecture exit criteria, owners, approval/reference-pending statuses.
 - [Source: `tests/tools/run-release-package-gates.ps1`] - Release evidence enforcement and live-publish blocking semantics.
 - [Source: `.github/workflows/release-packages.yml`] - Release prerequisite gate sequence.
 - [Source: `.github/workflows/contract-spine.yml`] - Focused static-conformance lane for doc gates.
-- [Source: `_bmad-output/implementation-artifacts/7-13-publish-api-sdk-cli-and-mcp-consumer-references.md`] - Consumer-doc gate pattern.
-- [Source: `_bmad-output/implementation-artifacts/7-14-publish-operations-and-audit-documentation.md`] - Operations/audit doc gate pattern and accessibility/release-validation boundaries.
-- [Source: `_bmad-output/implementation-artifacts/7-15-publish-provider-and-error-documentation.md`] - Provider/error doc gate pattern and review learnings.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-13-publish-api-sdk-cli-and-mcp-consumer-references-plan.md`] - Consumer-doc gate pattern.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-14-publish-operations-and-audit-documentation-plan.md`] - Operations/audit doc gate pattern and accessibility/release-validation boundaries.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-15-publish-provider-and-error-documentation-plan.md`] - Provider/error doc gate pattern and review learnings.
 
 ## Dev Agent Record
 
@@ -181,13 +280,13 @@ Claude Opus 4.8 create-story fallback stalled in a cancelled parallel-tool loop;
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/7-16-publish-nfr-traceability-bridge.md` (story tracking)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-16-publish-nfr-traceability-bridge-plan.md` (story tracking)
 - `docs/exit-criteria/nfr-traceability.md` (new — NFR traceability bridge doc)
 - `tests/Hexalith.Folders.Contracts.Tests/Deployment/NfrTraceabilityConformanceTests.cs` (new — static conformance gate, 16 facts after QA hardening)
 - `tests/tools/run-nfr-traceability-gates.ps1` (new — focused gate runner)
 - `_bmad-output/gates/nfr-traceability/latest.json` (new — metadata-only gate report; `*.trx` is gitignored)
-- `_bmad-output/implementation-artifacts/tests/7-16-test-summary.md` (new — durable QA guardrail summary)
-- `_bmad-output/implementation-artifacts/tests/test-summary.md` (modified — latest QA guardrail summary now points to Story 7.16)
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-16-test-summary.md` (new — durable QA guardrail summary)
+- `_bmad-output/initiative-folders/tests/test-summary.md` (modified — latest QA guardrail summary now points to Story 7.16)
 - `.github/workflows/contract-spine.yml` (modified — added NFR traceability gate step after provider-error-docs)
 - `.github/workflows/release-packages.yml` (modified — added NFR traceability gate as a release prerequisite)
 - `tests/tools/run-baseline-ci-gates.ps1` (modified — appended `NfrTraceabilityConformanceTests` to the Contracts.Tests filter)

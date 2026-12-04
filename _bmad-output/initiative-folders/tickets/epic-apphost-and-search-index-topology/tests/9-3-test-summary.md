@@ -87,6 +87,6 @@ production-policy / deploy artifact touched (parity with the story's deny-by-def
 - **Epic 10:** when the worker-side producer ships, add the end-to-end ingestion test
   (`hexalith-folders`-sourced `SearchIndexEntryChanged` → `folders-index`) that this Phase-1 routing config
   enables — the deferred verification checklist lives in
-  `_bmad-output/planning-artifacts/memories-search-index-handoff-2026-06-23.md`.
+  `_bmad-output/initiative-folders/memories-search-index-handoff-2026-06-23.md`.
 </content>
 </invoke>

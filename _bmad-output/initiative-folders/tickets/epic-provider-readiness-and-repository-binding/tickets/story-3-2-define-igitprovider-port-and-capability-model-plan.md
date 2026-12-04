@@ -1,3 +1,50 @@
+---
+ticket: 2
+status: "done"
+type: "feature"
+---
+
+# Story 3.2 · Define IGitProvider port and capability model
+
+## Intent
+
+An N-provider capability-discoverable Git provider port.
+
+## Canonical acceptance criteria
+
+**Given** the provider port and a fake/test provider adapter exist
+**When** capabilities are queried through the port
+**Then** supported operations, branch/ref behavior, file limits, credential mode, version/capability metadata, retryability hints, and failure categories are exposed as metadata
+**And** capability-query behavior is validated without depending on future GitHub or Forgejo adapter implementation
+**And** the model is not hardcoded to exactly two providers.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-2-define-igitprovider-port-and-capability-model.md`
+- Historical build record status: `not recorded`
+
 # Story 3.2: Define IGitProvider port and capability model
 
 Status: done
@@ -83,10 +130,10 @@ so that GitHub, Forgejo, and future providers can expose differences without cha
 
 ### Source Context
 
-- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider support evidence without exposing secrets. Story 3.2 is the internal provider port and capability model needed before concrete GitHub and Forgejo adapters. [Source: `_bmad-output/planning-artifacts/epics.md#Story 3.2`]
-- PRD FR15-FR23 require provider bindings, readiness diagnostics, provider/credential/repository/branch/capability metadata, and explicit GitHub/Forgejo capability differences. [Source: `_bmad-output/planning-artifacts/prd.md#Provider Readiness and Repository Binding`]
-- Architecture requires GitHub and Forgejo not be treated as API-compatible base-URL swaps; capability differences must be modeled through provider ports and validated through provider contract tests before a provider is marked ready. [Source: `_bmad-output/planning-artifacts/architecture.md#Provider boundaries`]
-- Architecture places provider abstractions under `src/Hexalith.Folders/Providers/Abstractions/` with `IGitProvider`, `ProviderCapabilities`, `ProviderReadiness`, and `ProviderFailureCategory`; concrete GitHub and Forgejo adapters are separate later components. [Source: `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`]
+- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider support evidence without exposing secrets. Story 3.2 is the internal provider port and capability model needed before concrete GitHub and Forgejo adapters. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.2`]
+- PRD FR15-FR23 require provider bindings, readiness diagnostics, provider/credential/repository/branch/capability metadata, and explicit GitHub/Forgejo capability differences. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider Readiness and Repository Binding`]
+- Architecture requires GitHub and Forgejo not be treated as API-compatible base-URL swaps; capability differences must be modeled through provider ports and validated through provider contract tests before a provider is marked ready. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Provider boundaries`]
+- Architecture places provider abstractions under `src/Hexalith.Folders/Providers/Abstractions/` with `IGitProvider`, `ProviderCapabilities`, `ProviderReadiness`, and `ProviderFailureCategory`; concrete GitHub and Forgejo adapters are separate later components. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`]
 - Project context requires metadata-only provider evidence, zero cross-tenant leakage, tenant-prefixed durable keys, fail-closed authorization, no raw provider tokens or credential material, and no recursive nested submodule initialization. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 
 ### Previous Story Intelligence
@@ -169,17 +216,17 @@ so that GitHub, Forgejo, and future providers can expose differences without cha
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.2`
-- `_bmad-output/planning-artifacts/prd.md#Provider Readiness and Repository Binding`
-- `_bmad-output/planning-artifacts/prd.md#Integration and Contract Compatibility`
-- `_bmad-output/planning-artifacts/architecture.md#Provider boundaries`
-- `_bmad-output/planning-artifacts/architecture.md#Domain Layout`
-- `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.2`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider Readiness and Repository Binding`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Integration and Contract Compatibility`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Provider boundaries`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Domain Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
-- `_bmad-output/implementation-artifacts/3-1-configure-provider-binding-and-credential-reference.md`
-- `_bmad-output/implementation-artifacts/2-2-implement-organization-aggregate-acl-baseline.md`
-- `_bmad-output/implementation-artifacts/2-6-enforce-layered-authorization-with-safe-denials.md`
-- `_bmad-output/implementation-artifacts/2-9-react-to-tenants-events-through-worker-handlers.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-1-configure-provider-binding-and-credential-reference-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-2-implement-organization-aggregate-acl-baseline-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-6-enforce-layered-authorization-with-safe-denials-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-9-react-to-tenants-events-through-worker-handlers-plan.md`
 - `src/Hexalith.Folders/Hexalith.Folders.csproj`
 - `tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/TenantFolderProviderContractGroupTests.cs`

@@ -1,6 +1,49 @@
 ---
-baseline_commit: ea606988c084f2fdc69dccd73fd2c6e3be0aa5e1
+ticket: 9
+status: "done"
+type: "feature"
+baseline_revision: "ea606988c084f2fdc69dccd73fd2c6e3be0aa5e1"
 ---
+
+# Story 3.9 · Inspect tenant and per-provider readiness evidence
+
+## Intent
+
+To inspect tenant and provider readiness evidence.
+
+## Canonical acceptance criteria
+
+**Given** provider bindings and capability results exist
+**When** readiness evidence is requested
+**Then** provider product, instance identity, observed version/API profile, accepted credential profile, and every required capability's supported/unsupported/unknown status are returned as safe metadata
+**And** credential material, tokens, confidential values, protected repository identity, and secret diagnostics are excluded.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-9-inspect-tenant-and-per-provider-readiness-evidence.md`
+- Historical build record status: `not recorded`
 
 # Story 3.9: Inspect tenant and per-provider readiness evidence
 
@@ -77,12 +120,12 @@ so that I can diagnose provider setup before agents run workspace tasks.
 
 ### Source Context
 
-- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider capability evidence without exposing secrets. Story 3.9 is the evidence-inspection capstone for FR21-FR23. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`; `_bmad-output/planning-artifacts/epics.md#Story 3.9`]
-- PRD FR21 requires provider, credential-reference, repository-binding, branch/ref, and capability metadata exposure without secrets. FR22 requires GitHub and Forgejo capability differences to be explicit. FR23 requires per-provider readiness evidence for readiness, repository binding, branch/ref handling, file operations, commit, status, and failure behavior. [Source: `_bmad-output/planning-artifacts/prd.md#Functional Requirements`]
+- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider capability evidence without exposing secrets. Story 3.9 is the evidence-inspection capstone for FR21-FR23. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`; `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.9`]
+- PRD FR21 requires provider, credential-reference, repository-binding, branch/ref, and capability metadata exposure without secrets. FR22 requires GitHub and Forgejo capability differences to be explicit. FR23 requires per-provider readiness evidence for readiness, repository binding, branch/ref handling, file operations, commit, status, and failure behavior. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`]
 - The Contract Spine already declares `GetProviderSupportEvidence` at `/api/v1/provider-readiness/support-evidence`, returning `ProviderSupportEvidenceList` with `items`, `page`, and `freshness`; each item currently has `capabilityProfileRef`, `capability`, and `supportState`. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#/api/v1/provider-readiness/support-evidence`; `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#ProviderSupportEvidence`]
 - Generated SDK already contains `GetProviderSupportEvidenceAsync(string x_Correlation_Id, ReadConsistencyClass? x_Hexalith_Freshness, string cursor, int? limit, CancellationToken cancellationToken)`. Runtime behavior must match this generated shape or regenerate through the established pipeline. [Source: `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs#GetProviderSupportEvidenceAsync`]
 - Contract/parity docs classify `GetProviderSupportEvidence` as a non-mutating query/status operation that does not accept idempotency keys, uses eventually-consistent support evidence projection, and must deny without provider account, repository, or credential-reference details. [Source: `docs/contract/idempotency-and-parity-rules.md#GetProviderSupportEvidence`; `tests/fixtures/parity-contract.yaml#GetProviderSupportEvidence`]
-- UX requirements for Epic 6 expect provider readiness evidence to support trust summaries, trust matrix, diagnostic evidence, and read-only operations-console views with redacted, unknown, stale, unavailable, failed, and delayed states visibly distinct. [Source: `_bmad-output/planning-artifacts/ux-design-specification.md#Design Requirements`; `_bmad-output/planning-artifacts/ux-design-specification.md#Core Experience`]
+- UX requirements for Epic 6 expect provider readiness evidence to support trust summaries, trust matrix, diagnostic evidence, and read-only operations-console views with redacted, unknown, stale, unavailable, failed, and delayed states visibly distinct. [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Design Requirements`; `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Core Experience`]
 
 ### Previous Story Intelligence
 
@@ -164,13 +207,13 @@ so that I can diagnose provider setup before agents run workspace tasks.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.9`
-- `_bmad-output/planning-artifacts/prd.md#Functional Requirements`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements-to-Structure-Mapping`
-- `_bmad-output/planning-artifacts/ux-design-specification.md#Design-Requirements`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.9`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Functional Requirements`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements-to-Structure-Mapping`
+- `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Design-Requirements`
 - `_bmad-output/project-context.md#Critical-Don't-Miss-Rules`
-- `_bmad-output/implementation-artifacts/3-5-validate-provider-readiness-with-safe-diagnostics.md`
-- `_bmad-output/implementation-artifacts/3-8-define-branch-and-ref-policy.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-5-validate-provider-readiness-with-safe-diagnostics-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-8-define-branch-and-ref-policy-plan.md`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
 - `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs`
@@ -216,7 +259,7 @@ GPT-5 Codex
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created.
-- Story 3.9 file created at `_bmad-output/implementation-artifacts/3-9-inspect-tenant-and-per-provider-readiness-evidence.md`.
+- Story 3.9 file created at `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-9-inspect-tenant-and-per-provider-readiness-evidence-plan.md`.
 - Sprint status updated to mark `3-9-inspect-tenant-and-per-provider-readiness-evidence` as `ready-for-dev`.
 - Validation checklist applied manually against the source artifacts, previous story intelligence, current source files, contract artifacts, scope boundaries, and regression traps.
 - Implemented metadata-only provider support evidence inspection using stored readiness evidence; no live provider, binding reader, resolver, adapter, credential, repository, Dapr, or EventStore read path is invoked after authorization.
@@ -250,8 +293,8 @@ Validation:
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-9-inspect-tenant-and-per-provider-readiness-evidence.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-9-inspect-tenant-and-per-provider-readiness-evidence-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Queries/ProviderReadiness/IProviderSupportEvidenceReadModel.cs`
 - `src/Hexalith.Folders/Queries/ProviderReadiness/InMemoryProviderReadinessEvidenceStore.cs`
 - `src/Hexalith.Folders/Queries/ProviderReadiness/ProviderSupportEvidenceItem.cs`

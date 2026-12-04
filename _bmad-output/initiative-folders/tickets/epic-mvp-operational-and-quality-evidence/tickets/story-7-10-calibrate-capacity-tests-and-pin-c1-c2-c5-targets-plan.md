@@ -1,27 +1,44 @@
 ---
-baseline_commit: 23c70c6
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context:
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-9-publish-traceable-nuget-release-packages.md
-  capacity_smoke_story: _bmad-output/implementation-artifacts/7-7-add-capacity-smoke-ci-gate.md
-  latest_technical_sources:
-    - https://nbomber.com/docs/nbomber/step
-    - https://nbomber.com/docs/nbomber/asserts_and_thresholds
-    - https://nbomber.com/docs/reporting/reports
-    - https://docs.github.com/actions/automating-your-workflow-with-github-actions/workflow-syntax-for-github-actions
-    - https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run
+ticket: 10
+status: "done"
+type: "feature"
+baseline_revision: "23c70c62bf28b8890a1216b183328bdddd847c95"
 ---
+
+# Story 7.10 · Calibrate capacity tests and pin C1/C2/C5 targets
+
+## Intent
+
+Capacity and status-freshness targets calibrated with evidence.
+
+## Canonical acceptance criteria
+
+**Given** the lifecycle capacity harness exists
+**When** calibration runs
+**Then** C1, C2, C5, and OQ13 artifacts record workload population, exclusions, supported-profile hardware, methodology, results, and rationale
+**And** evidence covers at least 4 concurrent tenants, 2 folders per tenant, 2 active workspaces per tenant, 2 concurrent agent tasks per tenant, and 1 lifecycle operation per second without cross-tenant/task interference.
+
+**Given** measured provider or runtime constraints make a target misleading
+**When** calibration is reviewed
+**Then** recalibration is explicit and approval-bound rather than silently lowering the claim
+**And** release fails if the required evidence or decision record is missing.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets.md`
+- Historical build record status: `not recorded`
 
 # Story 7.10: Calibrate capacity tests and pin C1/C2/C5 targets
 
@@ -37,7 +54,7 @@ so that scalability claims are measured rather than assumed.
 
 ## Acceptance Criteria
 
-> Epic 7.10 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.10 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given the lifecycle capacity harness exists
 > When calibration runs
 > Then C1, C2, and C5 artifacts record target numbers, hardware profile, methodology, results, and rationale
@@ -210,15 +227,15 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.10`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Deferred-Quantitative-Targets-Architecture-Exit-Criteria`] - C1, C2, C5 must be concrete, measured, and recorded before MVP release.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Performance-and-Query-Bounds`] - 1s command ack, 500ms status/audit summary, and 2s context query p95 targets for bounded MVP inputs.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Observability-Auditability-and-Replay`] - Lifecycle events must appear in status/audit views within a defined status-freshness target.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Exit-Criteria-Operations-Plan`] - C1 uses NBomber in `tests/load/`; C2 freshness artifact and C5 inheritance are governed by exit-criteria evidence.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.10`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Deferred-Quantitative-Targets-Architecture-Exit-Criteria`] - C1, C2, C5 must be concrete, measured, and recorded before MVP release.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Performance-and-Query-Bounds`] - 1s command ack, 500ms status/audit summary, and 2s context query p95 targets for bounded MVP inputs.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Observability-Auditability-and-Replay`] - Lifecycle events must appear in status/audit views within a defined status-freshness target.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Exit-Criteria-Operations-Plan`] - C1 uses NBomber in `tests/load/`; C2 freshness artifact and C5 inheritance are governed by exit-criteria evidence.
 - [Source: `_bmad-output/project-context.md#Testing-Rules`] - Gate scripts must be hermetic and metadata-only.
 - [Source: `_bmad-output/project-context.md#Development-Workflow-Rules`] - Root-level submodules only; no recursive submodule initialization.
-- [Source: `_bmad-output/implementation-artifacts/7-7-add-capacity-smoke-ci-gate.md#Dev-Notes`] - Capacity smoke pattern, status-step addition, and Story 7.10 boundary.
-- [Source: `_bmad-output/implementation-artifacts/7-9-publish-traceable-nuget-release-packages.md#Previous-Story-Intelligence`] - Release evidence must be same-run and release-only.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-7-add-capacity-smoke-ci-gate-plan.md#Dev-Notes`] - Capacity smoke pattern, status-step addition, and Story 7.10 boundary.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-9-publish-traceable-nuget-release-packages-plan.md#Previous-Story-Intelligence`] - Release evidence must be same-run and release-only.
 - [Source: `tests/load/README.md`] - Current harness ownership and Story 7.10 calibration handoff.
 - [Source: `tests/load/Scenarios/LifecycleCapacityProfile.cs`] - Current quick profile dimensions and no-threshold posture.
 - [Source: `tests/load/Scenarios/LifecycleCapacityScenario.cs`] - Current NBomber scenario and measured steps.
@@ -286,10 +303,10 @@ Codex GPT-5
 - `_bmad-output/gates/capacity-smoke-ci/reports/nbomber-log-2026053018.txt` (deleted)
 - `_bmad-output/gates/capacity-smoke-ci/reports/nbomber-log-2026053021.txt`
 - `_bmad-output/gates/governance-completeness/latest.json`
-- `_bmad-output/implementation-artifacts/7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
-- `_bmad-output/implementation-artifacts/tests/7-10-test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-10-calibrate-capacity-tests-and-pin-c1-c2-c5-targets-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tests/7-10-test-summary.md`
 - `_bmad-output/story-automator/orchestration-7-20260530-075630.md`
 - `deploy/nuget/release-packages.yaml`
 - `docs/exit-criteria/c0-c13-governance-evidence.yaml`

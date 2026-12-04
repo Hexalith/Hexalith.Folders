@@ -1,7 +1,47 @@
 ---
-baseline_commit: 40cc5e1
-status: done
+ticket: 6
+status: "done"
+type: "feature"
+baseline_revision: "40cc5e1cbbc5ff202c5c4a293995df3c09d76d36"
 ---
+
+# Story 10.6 · Replace the fail-closed content materializer with a metadata-derived materializer under C4/C9
+
+## Intent
+
+Authorized folder mutations to produce real curated search-index text from metadata evidence.
+
+## Canonical acceptance criteria
+
+**Given** the worker default `ISemanticIndexingContentMaterializer` is the fail-closed placeholder that always returns `Unavailable("content_materializer_unavailable")`
+**When** a metadata-derived materializer is implemented and registered in `FoldersWorkersModule` in its place (fail-closed retained as an explicit fallback)
+**Then** an authorized, policy-passing mutation yields `Available` curated text/attributes and the worker publishes a real `SearchIndexEntryChanged` into `folders-index` instead of dead-ending at materialization.
+
+**Given** C9 classifies paths/repo/branch/commit as tenant-sensitive and forbids raw path/content in the CloudEvent `Text`/`Attributes` unless explicitly allowed
+**When** the materializer builds `CuratedText`/`CuratedAttributes` from mutation metadata evidence (type/size classification, media type, folder/org identity, path-policy outcome)
+**Then** the published `Text`/`Attributes` contain no raw file path, no file body, no snippet, and no source URI, asserted against a sensitive-path corpus; and C4 size/type gates (`content_too_large`/`content_type_unsupported`) plus idempotent/replay-stable CloudEvent ids remain green.
+
+**Given** the live `aspire run` round trip remains blocked pending a DCP-capable lane
+**When** Story 10.6 is assessed
+**Then** real mutation → curated metadata text → publication is proven at the worker/port boundary, the deployed bridge and full round trip remain explicitly owned by Stories 10.7–10.8, and body-content materialization remains the separately authorized Story 10.9 rather than being silently included.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR31) — see the canonical criteria and original evidence below.
+- R2 (FR46) — see the canonical criteria and original evidence below.
+- R3 (FR58) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `10-6-replace-fail-closed-content-materializer-with-metadata-derived.md`
+- Historical build record status: `done`
 
 # Story 10.6: Replace the fail-closed content materializer with a metadata-derived materializer under C4/C9
 
@@ -209,10 +249,10 @@ GPT-5 Codex
 
 - `_bmad-output/gates/baseline-ci/latest.json`
 - `_bmad-output/gates/nfr-traceability/latest.json`
-- `_bmad-output/implementation-artifacts/10-6-replace-fail-closed-content-materializer-with-metadata-derived.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/planning-artifacts/planning-story-manifest.yaml`
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-08-24.md`
+- `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-6-replace-the-fail-closed-content-materializer-with-a-metadata-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/planning-story-manifest.yaml`
+- `_bmad-output/initiative-folders/sprint-change-proposal-2026-08-24/sprint-change-proposal-2026-08-24.md`
 - `docs/exit-criteria/nfr-traceability.md`
 - `src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs`
 - `tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs`
@@ -238,49 +278,49 @@ GPT-5 Codex
 **The content producer (design intent)**
 
 - Entry point: the whole story is this one method — metadata-only curated text + attributes.
-  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:32`](../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L32)
+  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:32`](../../../../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L32)
 
 - The load-bearing set: five identity keys + `folders.status=active` or the facade cannot see the doc.
-  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:35`](../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L35)
+  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:35`](../../../../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L35)
 
 - C4 evidence echoed, never re-enforced: declared media type and original size pass through.
-  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:28`](../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L28)
+  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:28`](../../../../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L28)
 
 - Classifier mirrors the upstream allow-list exactly, so unsupported types never reach here.
-  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:59`](../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L59)
+  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:59`](../../../../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L59)
 
 - Fails closed on a missing media type rather than inventing a descriptor.
-  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:21`](../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L21)
+  [`MetadataDerivedSemanticIndexingContentMaterializer.cs:21`](../../../../../src/Hexalith.Folders.Workers/SemanticIndexing/MetadataDerivedSemanticIndexingContentMaterializer.cs#L21)
 
 **Registration swap**
 
 - One-line default swap; fail-closed type stays constructible as an explicit fallback.
-  [`FoldersWorkersModule.cs:79`](../../src/Hexalith.Folders.Workers/FoldersWorkersModule.cs#L79)
+  [`FoldersWorkersModule.cs:79`](../../../../../src/Hexalith.Folders.Workers/FoldersWorkersModule.cs#L79)
 
 **Shared producer/consumer attribute contract**
 
 - Three classification keys promoted to constants, killing producer/consumer string drift.
-  [`FoldersSemanticIndexingAttributes.cs:40`](../../src/Hexalith.Folders/Projections/SemanticIndexing/FoldersSemanticIndexingAttributes.cs#L40)
+  [`FoldersSemanticIndexingAttributes.cs:40`](../../../../../src/Hexalith.Folders/Projections/SemanticIndexing/FoldersSemanticIndexingAttributes.cs#L40)
 
 - Pre-existing 6-arg factory now references the same constants; values unchanged.
-  [`ISemanticIndexingContentMaterializer.cs:98`](../../src/Hexalith.Folders.Workers/SemanticIndexing/ISemanticIndexingContentMaterializer.cs#L98)
+  [`ISemanticIndexingContentMaterializer.cs:98`](../../../../../src/Hexalith.Folders.Workers/SemanticIndexing/ISemanticIndexingContentMaterializer.cs#L98)
 
 **Tests — the anti-silent-break proof**
 
 - Highest-value test: real materializer → real port → recording Dapr, asserts facade discoverability.
-  [`MetadataDerivedSemanticIndexingContentMaterializerTests.cs:222`](../../tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs#L222)
+  [`MetadataDerivedSemanticIndexingContentMaterializerTests.cs:222`](../../../../../tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs#L222)
 
 - Real materializer driven through the real process manager, not a fake.
-  [`SemanticIndexingProcessManagerTests.cs:68`](../../tests/Hexalith.Folders.Workers.Tests/SemanticIndexingProcessManagerTests.cs#L68)
+  [`SemanticIndexingProcessManagerTests.cs:68`](../../../../../tests/Hexalith.Folders.Workers.Tests/SemanticIndexingProcessManagerTests.cs#L68)
 
 - C9 corpus: no raw path, secret, snippet, or source URI in text or any attribute.
-  [`MetadataDerivedSemanticIndexingContentMaterializerTests.cs:121`](../../tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs#L121)
+  [`MetadataDerivedSemanticIndexingContentMaterializerTests.cs:121`](../../../../../tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs#L121)
 
 - Replay stability: byte-identical, ordinal-ordered output across calls.
-  [`MetadataDerivedSemanticIndexingContentMaterializerTests.cs:157`](../../tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs#L157)
+  [`MetadataDerivedSemanticIndexingContentMaterializerTests.cs:157`](../../../../../tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs#L157)
 
 - Inclusive 64-KiB boundary and every supported application media-type branch.
-  [`MetadataDerivedSemanticIndexingContentMaterializerTests.cs:71`](../../tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs#L71)
+  [`MetadataDerivedSemanticIndexingContentMaterializerTests.cs:71`](../../../../../tests/Hexalith.Folders.Workers.Tests/MetadataDerivedSemanticIndexingContentMaterializerTests.cs#L71)
 
 - Registration assertion flipped to the new concrete type.
-  [`SemanticIndexingWorkerRegistrationTests.cs:43`](../../tests/Hexalith.Folders.Workers.Tests/SemanticIndexingWorkerRegistrationTests.cs#L43)
+  [`SemanticIndexingWorkerRegistrationTests.cs:43`](../../../../../tests/Hexalith.Folders.Workers.Tests/SemanticIndexingWorkerRegistrationTests.cs#L43)

@@ -1,3 +1,52 @@
+---
+ticket: 1
+status: "done"
+type: "feature"
+---
+
+# Story 2.1 · Stand up domain service host with Tenants integration
+
+## Intent
+
+The Folders service hosted with Tenants integration and a fail-closed local tenant projection.
+
+## Canonical acceptance criteria
+
+**Given** the scaffolded service host exists
+**When** Tenants integration is wired
+**Then** the service subscribes to `system.tenants.events` and builds `FolderTenantAccessProjection`
+**And** tenant identity is derived from authenticated request context and the EventStore envelope, never trusted from a payload.
+
+**Given** authority evidence is stale, conflicting, incomplete, or unavailable
+**When** any protected folder operation is attempted
+**Then** the request returns the canonical non-disclosing retryable authority-unavailable `503` before protected-source access
+**And** no bounded-stale authority fallback is used for reads or mutations.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR5) — see the canonical criteria and original evidence below.
+- R3 (FR6) — see the canonical criteria and original evidence below.
+- R4 (FR8) — see the canonical criteria and original evidence below.
+- R5 (FR9) — see the canonical criteria and original evidence below.
+- R6 (FR10) — see the canonical criteria and original evidence below.
+- R7 (FR11) — see the canonical criteria and original evidence below.
+- R8 (FR12) — see the canonical criteria and original evidence below.
+- R9 (FR13) — see the canonical criteria and original evidence below.
+- R10 (FR14) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `2-1-stand-up-domain-service-host-with-tenants-integration.md`
+- Historical build record status: `not recorded`
+
 # Story 2.1: Stand up domain service host with Tenants integration
 
 Status: done
@@ -98,10 +147,10 @@ _Decisions resolved 2026-05-18 (best-practice defaults):_
 
 ### Source Context
 
-- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
-- Story 2.1 creates the host and Tenants projection prerequisite before folder ACL and lifecycle behavior arrive in Stories 2.2-2.9. [Source: `_bmad-output/planning-artifacts/epics.md#Story 2.1`]
-- Architecture requires Hexalith.Tenants as the source of truth for tenant identity, lifecycle, and membership, consumed through Dapr pub/sub on `system.tenants.events` with a local fail-closed projection. [Source: `_bmad-output/planning-artifacts/architecture.md#Architecture Drivers]
-- Tenants integration blocks folder-level authorization tests because fail-closed behavior cannot be validated without the local projection. [Source: `_bmad-output/planning-artifacts/architecture.md#Cross-Component Dependencies`]
+- Epic 2 objective: tenant administrators and authorized actors can create folders, manage access, inspect effective permissions, archive folders, and receive safe authorization evidence with cross-tenant isolation enforced before any resource access. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 2: Tenant-Scoped Folder Access And Lifecycle`]
+- Story 2.1 creates the host and Tenants projection prerequisite before folder ACL and lifecycle behavior arrive in Stories 2.2-2.9. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.1`]
+- Architecture requires Hexalith.Tenants as the source of truth for tenant identity, lifecycle, and membership, consumed through Dapr pub/sub on `system.tenants.events` with a local fail-closed projection. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Drivers]
+- Tenants integration blocks folder-level authorization tests because fail-closed behavior cannot be validated without the local projection. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Component Dependencies`]
 
 ### Existing Implementation State
 
@@ -116,7 +165,7 @@ _Decisions resolved 2026-05-18 (best-practice defaults):_
 - Keep `Hexalith.Folders.Contracts` behavior-free. Tenants projection, authorization services, Dapr handlers, and domain-service wiring belong in `Hexalith.Folders`, `Hexalith.Folders.Server`, `Hexalith.Folders.Client`, `Hexalith.Folders.Aspire`, or tests, not in Contracts. [Source: `_bmad-output/project-context.md#Critical Implementation Rules`]
 - `Hexalith.Folders.Server` owns REST transport plus EventStore `/process` and `/project` domain-service endpoints. External REST remains `/api/v1/...`; internal EventStore invocation remains `/process` and `/project`. [Source: `_bmad-output/project-context.md#Framework-Specific Rules`]
 - Authoritative tenant context comes from authentication context and EventStore envelopes. Treat tenant ids in payloads as validation inputs only. [Source: `_bmad-output/project-context.md#Language-Specific Rules`]
-- Production authorization order is JWT validation, EventStore claim transform, local tenant-access projection freshness, folder ACL, EventStore validators, then Dapr deny-by-default policy with mTLS. This story implements the host/projection foundation, not the full folder ACL policy from later stories. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication & Security`]
+- Production authorization order is JWT validation, EventStore claim transform, local tenant-access projection freshness, folder ACL, EventStore validators, then Dapr deny-by-default policy with mTLS. This story implements the host/projection foundation, not the full folder ACL policy from later stories. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authentication & Security`]
 - Dapr app IDs must remain stable: `eventstore`, `tenants`, `folders`, `folders-ui`, and `folders-workers`. [Source: `_bmad-output/project-context.md#Framework-Specific Rules`]
 - Fail-closed tenant access is the default for every mutation path in this story: REST mutations, EventStore `/process`, malformed authentication context, missing EventStore envelope tenant context, projection store outage, stale projection, replay conflict, disabled tenant, unknown tenant, or tenant mismatch.
 - `FolderTenantAccessProjection` is coarse tenant-access evidence only. It must not implement folder ACL semantics, folder lifecycle state, provider readiness, repository binding, workspace behavior, or repair workflows.
@@ -176,10 +225,10 @@ _Decisions resolved 2026-05-18 (best-practice defaults):_
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 2.1`
-- `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`
-- `_bmad-output/planning-artifacts/architecture.md#Authentication & Security`
-- `_bmad-output/planning-artifacts/architecture.md#Implementation Sequence`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 2.1`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authentication & Security`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Implementation Sequence`
 - `_bmad-output/project-context.md#Critical Implementation Rules`
 - `Hexalith.Tenants/src/Hexalith.Tenants.Client/Subscription/TenantEventSubscriptionEndpoints.cs`
 - `Hexalith.Tenants/src/Hexalith.Tenants.Client/Subscription/TenantEventEnvelope.cs`
@@ -272,8 +321,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-1-stand-up-domain-service-host-with-tenants-integration.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-tenant-scoped-folder-access-and-lifecycle/tickets/story-2-1-stand-up-domain-service-host-with-tenants-integration-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders.AppHost/DaprComponents/accesscontrol.yaml`
 - `src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj`
 - `src/Hexalith.Folders.AppHost/Program.cs`

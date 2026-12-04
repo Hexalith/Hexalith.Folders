@@ -1,14 +1,40 @@
 ---
-baseline_commit: e9f59a3
-discovered_inputs:
-  sprint_status: _bmad-output/implementation-artifacts/sprint-status.yaml
-  epics: _bmad-output/planning-artifacts/epics.md
-  prd: _bmad-output/planning-artifacts/prd.md
-  architecture: _bmad-output/planning-artifacts/architecture.md
-  ux: _bmad-output/planning-artifacts/ux-design-specification.md
-  project_context: _bmad-output/project-context.md
-  previous_story: _bmad-output/implementation-artifacts/7-4-consolidate-baseline-build-and-unit-ci-gates.md
+ticket: 5
+status: "done"
+type: "feature"
+baseline_revision: "e9f59a30c82e89cbd76d753de16e4f8c2b7e571b"
 ---
+
+# Story 7.5 · Consolidate contract and parity CI gates
+
+## Intent
+
+Contract and parity gates consolidated in PR CI.
+
+## Canonical acceptance criteria
+
+**Given** the approved v2 Contract Spine, generated client, and parity oracle artifacts exist
+**When** `.github/workflows/ci.yml` runs
+**Then** server-vs-spine validation, generated-client consistency, parity-oracle schema validation, and cross-surface parity checks execute
+**And** shared conformance tests cover REST, SDK, CLI, MCP, and mixed-surface golden workflows
+**And** failures block merge with actionable artifact names.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR14) — see the canonical criteria and original evidence below.
+- R2 (FR30) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `7-5-consolidate-contract-and-parity-ci-gates.md`
+- Historical build record status: `not recorded`
 
 # Story 7.5: Consolidate contract and parity CI gates
 
@@ -24,7 +50,7 @@ so that public surface drift is caught before merge.
 
 ## Acceptance Criteria
 
-> Epic 7.5 BDD from `_bmad-output/planning-artifacts/epics.md`:
+> Epic 7.5 BDD from `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`:
 > Given Contract Spine, generated client, and parity oracle artifacts exist
 > When `.github/workflows/ci.yml` runs
 > Then server-vs-spine validation, generated-client consistency, parity-oracle schema validation, and cross-surface parity checks execute
@@ -152,14 +178,14 @@ git submodule update --init Hexalith.AI.Tools Hexalith.Commons Hexalith.EventSto
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-7.5`] - Story statement and BDD acceptance criteria.
-- [Source: `_bmad-output/planning-artifacts/prd.md#Contract-and-Quality-Gates`] - MVP requires 100% command/query adapter parity across API, CLI, MCP, and SDK plus golden schema/error mapping gates.
-- [Source: `_bmad-output/planning-artifacts/prd.md#MVP-Acceptance-Evidence`] - MVP acceptance requires one end-to-end parity scenario through REST, CLI, MCP, and SDK and adapter parity evidence.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting-Concerns-Identified`] - Cross-surface parity dimensions include authorization, error categories, idempotency, audit metadata, correlation, and lifecycle states.
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Build-process-structure`] - NSwag SDK generation, parity oracle generation, and Contract Spine validation are build/CI gates.
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-7.5`] - Story statement and BDD acceptance criteria.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Contract-and-Quality-Gates`] - MVP requires 100% command/query adapter parity across API, CLI, MCP, and SDK plus golden schema/error mapping gates.
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#MVP-Acceptance-Evidence`] - MVP acceptance requires one end-to-end parity scenario through REST, CLI, MCP, and SDK and adapter parity evidence.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting-Concerns-Identified`] - Cross-surface parity dimensions include authorization, error categories, idempotency, audit metadata, correlation, and lifecycle states.
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Build-process-structure`] - NSwag SDK generation, parity oracle generation, and Contract Spine validation are build/CI gates.
 - [Source: `_bmad-output/project-context.md#Technology-Stack-&-Versions`] - Current .NET, NSwag, xUnit, Shouldly, YamlDotNet, System.CommandLine, and MCP package rules.
 - [Source: `_bmad-output/project-context.md#Development-Workflow-Rules`] - Root-level submodules only; no recursive submodule initialization; standard restore/build/test verification.
-- [Source: `_bmad-output/implementation-artifacts/7-4-consolidate-baseline-build-and-unit-ci-gates.md#Previous-Story-Intelligence`] - Baseline CI setup, metadata-only reporting, root-level submodule setup, and exact allow-list lessons.
+- [Source: `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-4-consolidate-baseline-build-and-unit-ci-gates-plan.md#Previous-Story-Intelligence`] - Baseline CI setup, metadata-only reporting, root-level submodule setup, and exact allow-list lessons.
 - [Source: `.github/workflows/ci.yml`] - Existing Story 7.4 PR CI structure to extend.
 - [Source: `.github/workflows/contract-spine.yml`] - Existing focused contract/safety/governance/Dapr workflow that must not be weakened accidentally.
 - [Source: `tests/tools/run-baseline-ci-gates.ps1`] - Established PowerShell gate/report style.
@@ -207,8 +233,8 @@ Codex GPT-5
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/7-5-consolidate-contract-and-parity-ci-gates.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-operational-and-quality-evidence/tickets/story-7-5-consolidate-contract-and-parity-ci-gates-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/gates/contract-parity-ci/latest.json`
 - `.github/workflows/ci.yml`
 - `docs/contract/contract-parity-ci-gates.md`

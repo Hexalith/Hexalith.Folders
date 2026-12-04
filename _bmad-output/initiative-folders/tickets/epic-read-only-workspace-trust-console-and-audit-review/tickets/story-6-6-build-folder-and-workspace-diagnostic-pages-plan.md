@@ -1,6 +1,55 @@
 ---
-baseline_commit: d0981f7
+ticket: 6
+status: "done"
+type: "feature"
+baseline_revision: "d0981f756a284f911c4eec4328c36e833fcdd93f"
 ---
+
+# Story 6.6 · Build folder and workspace diagnostic pages
+
+## Intent
+
+Folder and workspace diagnostic pages.
+
+## Canonical acceptance criteria
+
+**Given** projection endpoints, reusable status components, and console wireflow notes exist
+**When** folder and workspace diagnostic pages render
+**Then** pages show authorized lifecycle, readiness, lock, dirty, commit, failure, cleanup, freshness, and correlation metadata
+**And** no file editing, file browsing, raw diff, credential reveal, repair action, or mutation control is present.
+
+**Given** workspace durability and search-index evidence are available
+**When** workspace detail renders
+**Then** a durability section distinguishes provider-confirmed durable state from staged or unconfirmed state
+**And** an indexing section reports current, delayed, failed, stale, or unavailable status without treating unavailable as empty or exposing indexed bodies, raw paths, snippets, or source URIs.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-6-build-folder-and-workspace-diagnostic-pages.md`
+- Historical build record status: `not recorded`
 
 # Story 6.6: Build folder and workspace diagnostic pages
 
@@ -241,11 +290,11 @@ Verify against the prior-story baseline, not from zero: `BranchRefPolicyEndpoint
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-6.6` (lines 1384-1395) — story statement + AC]; [Epic 6 scope + console guardrails (lines 496-505, 1305-1311); siblings 6.7-6.11 (1397-1462)]
+- [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story-6.6` (lines 1384-1395) — story statement + AC]; [Epic 6 scope + console guardrails (lines 496-505, 1305-1311); siblings 6.7-6.11 (1397-1462)]
 - [Source: `docs/ux/ops-console-wireflows.md` §1.4 data path (160-186), §2 taxonomy + distinctions (212-279), §3.1 Folder view (296-321), §3.2 Workspace view (323-351), §3.6-§3.9 redaction/loading/empty/error (440-536), §4/§4.1 accessibility (540-598), §5 traceability (602-651), §6 Journeys 1&2 (677-731), §7 pending inputs (765-776)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md` F-1..F-7 (545-551); C6 Workspace State Transition Matrix + dispositions (218-279, mapper sourced at 279); concern #11 read-only/metadata-only console (110), #12 tenant provenance (111), #17 sensitive metadata (116), #19 read consistency (118); hard product boundaries (90-92); UX Design Integration Implications (165-172); UI source tree (1173-1202); FrontComposer integration (144-146); FR52 mapping (1364); S-6 default sensitivity tier (480)]
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification.md` UX-DR table (103-140, line 105 preserve-IDs mandate); component anatomy Workspace Trust Summary (522-532), Tenant Scope Banner (534-544), Metadata-Only Folder Tree (546-556), Trust Matrix (570-580); workspace detail composition (412-420); Journeys 1/2/3 (424-482); accessibility strategy (740-783); folder-tree keyboard/expansion (783); long-value truncation (781)]
-- [Source: `_bmad-output/planning-artifacts/prd.md` FR31 (641), FR36 (649), FR52-FR57 (677-682); status-query 500ms p95 (715); metadata-only/no-secrets (86, 691, 750); read-model determinism (483, 754); status-freshness + C2 TBD (511, 755); ops-console projection scope (330, 343, 496, 753); sensitive-metadata classification (751-752); WCAG console (770-774); scope-creep risk (304)]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` F-1..F-7 (545-551); C6 Workspace State Transition Matrix + dispositions (218-279, mapper sourced at 279); concern #11 read-only/metadata-only console (110), #12 tenant provenance (111), #17 sensitive metadata (116), #19 read consistency (118); hard product boundaries (90-92); UX Design Integration Implications (165-172); UI source tree (1173-1202); FrontComposer integration (144-146); FR52 mapping (1364); S-6 default sensitivity tier (480)]
+- [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` UX-DR table (103-140, line 105 preserve-IDs mandate); component anatomy Workspace Trust Summary (522-532), Tenant Scope Banner (534-544), Metadata-Only Folder Tree (546-556), Trust Matrix (570-580); workspace detail composition (412-420); Journeys 1/2/3 (424-482); accessibility strategy (740-783); folder-tree keyboard/expansion (783); long-value truncation (781)]
+- [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md` FR31 (641), FR36 (649), FR52-FR57 (677-682); status-query 500ms p95 (715); metadata-only/no-secrets (86, 691, 750); read-model determinism (483, 754); status-freshness + C2 TBD (511, 755); ops-console projection scope (330, 343, 496, 753); sensitive-metadata classification (751-752); WCAG console (770-774); scope-creep risk (304)]
 - [Source: `src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs` — `IClient` read methods + generated DTOs (`FolderLifecycleStatus`, `WorkspaceStatus`, `WorkspaceLockStatus`, `WorkspaceCleanupStatus`, `EffectivePermissions`, `RepositoryBinding`, `TaskStatus`, `CommitEvidence`, `FileTreeResult`; `DiagnosticBase` family — `LockDiagnostics`/`DirtyStateDiagnostics`/`FailedOperationDiagnostics`/`SyncStatusDiagnostics`/`ReadinessDiagnostics`/`ProjectionFreshnessDiagnostics`; `OperatorDispositionLabel`, `LifecycleState`, `CanonicalErrorCategory`, `ProjectionAvailability`, `DiagnosticFieldClassification`, `FreshnessMetadata`, `RedactableDiagnosticIdentifier`); `HexalithFoldersApiException`]; [OpenAPI spine `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml` — ops-console tag (29-30), diagnostics paths (4300-4866), read routes]
 - [Source: `src/Hexalith.Folders.UI/CompositionRoot.cs:150-158` (AddFoldersClient + BearerTokenDelegatingHandler), `:88-91` (FoldersUserContextAccessor Services.Replace), `:65-67` (FrontComposer quickstart, no AddHexalithDomain)]
 - [Source: `src/Hexalith.Folders.UI/Components/{OperatorDispositionBadge,TechnicalStateMetadata,RedactedField}.razor(.cs)`, `Components/Icons/FoldersConsoleIcons.cs`, `Services/{DispositionLabelMapper,FieldDisclosure,RedactionDisclosureMapper,FoldersUserContextAccessor}.cs`, `Components/Pages/{Home,Tenants,StateLabelGallery,RedactionGallery}.razor`, `Components/{Routes,App,Layout/MainLayout,_Imports}.razor`]
@@ -320,8 +369,8 @@ Claude Opus 4.8 (1M context) — `claude-opus-4-8[1m]`
 - `Smoke/FolderRouteSmokeTests.cs` (new folder-route smoke test)
 
 **Tracking**
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (6-6 → in-progress → review)
-- `_bmad-output/implementation-artifacts/6-6-build-folder-and-workspace-diagnostic-pages.md` (this story file)
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml` (6-6 → in-progress → review)
+- `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-6-build-folder-and-workspace-diagnostic-pages-plan.md` (this story file)
 
 ## Senior Developer Review (AI)
 

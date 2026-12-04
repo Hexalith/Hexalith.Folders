@@ -1,6 +1,54 @@
 ---
-baseline_commit: b0c5efabcef94cfbfefe281dec33a3a82807df85
+ticket: 5
+status: "done"
+type: "feature"
+baseline_revision: "b0c5efabcef94cfbfefe281dec33a3a82807df85"
 ---
+
+# Story 3.5 · Validate provider readiness with safe diagnostics
+
+## Intent
+
+To validate provider readiness before repository-backed creation or binding.
+
+## Canonical acceptance criteria
+
+**Given** a tenant has provider binding metadata
+**When** readiness validation runs
+**Then** the result includes ready/failed state, safe reason code, retryability, remediation category, provider reference, and correlation ID
+**And** every failure maps to one FR44 outcome family while secrets, credential values, protected locators, and unauthorized existence are excluded.
+
+**Given** any required provider capability is unsupported, unknown, stale, or unavailable
+**When** readiness is evaluated
+**Then** the tenant or provider cannot report ready
+**And** the result distinguishes a fresh incompatibility from transient authority or provider unavailability without leaking the target.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-5-validate-provider-readiness-with-safe-diagnostics.md`
+- Historical build record status: `not recorded`
 
 # Story 3.5: Validate provider readiness with safe diagnostics
 
@@ -93,12 +141,12 @@ so that configuration failures are caught before workspace tasks begin.
 
 ### Source Context
 
-- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider capability evidence without exposing secrets. Story 3.5 specifically validates readiness before repository-backed creation or binding and returns safe diagnostics. [Source: `_bmad-output/planning-artifacts/epics.md#Story 3.5`]
-- Epic 3 guardrails require explainable readiness states, degraded states, safe blockers, retryability, and secret-safe evidence that Epic 6 can render without UI-only semantics. [Source: `_bmad-output/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`]
-- PRD provider readiness must validate provider configuration, credential reference availability, required GitHub/Forgejo capabilities, repository provisioning readiness, and default branch policy before repository-backed folder creation. [Source: `_bmad-output/planning-artifacts/prd.md#Technical Success`]
-- PRD Journey 2 requires a stable machine-readable reason code and safe diagnosis for missing credential reference, insufficient permission, provider unavailable, or invalid default branch policy; secrets are never displayed. [Source: `_bmad-output/planning-artifacts/prd.md#Journey 2: Platform Engineer Establishes Tenant Provider Readiness`]
-- Architecture places FR15-FR23 across `src/Hexalith.Folders/Aggregates/Organization/`, `src/Hexalith.Folders/Providers/{Abstractions,GitHub,Forgejo}/`, and contract/provider surfaces. [Source: `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`]
-- Architecture requires provider adapters behind `IGitProvider`, capability-tested GitHub and Forgejo support, known-vs-unknown provider failure classification, hermetic PR-gate provider tests, and no silent retry for unknown outcomes. [Source: `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-01`; `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-05`; `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-06`]
+- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider capability evidence without exposing secrets. Story 3.5 specifically validates readiness before repository-backed creation or binding and returns safe diagnostics. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.5`]
+- Epic 3 guardrails require explainable readiness states, degraded states, safe blockers, retryability, and secret-safe evidence that Epic 6 can render without UI-only semantics. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`]
+- PRD provider readiness must validate provider configuration, credential reference availability, required GitHub/Forgejo capabilities, repository provisioning readiness, and default branch policy before repository-backed folder creation. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Technical Success`]
+- PRD Journey 2 requires a stable machine-readable reason code and safe diagnosis for missing credential reference, insufficient permission, provider unavailable, or invalid default branch policy; secrets are never displayed. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Journey 2: Platform Engineer Establishes Tenant Provider Readiness`]
+- Architecture places FR15-FR23 across `src/Hexalith.Folders/Aggregates/Organization/`, `src/Hexalith.Folders/Providers/{Abstractions,GitHub,Forgejo}/`, and contract/provider surfaces. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`]
+- Architecture requires provider adapters behind `IGitProvider`, capability-tested GitHub and Forgejo support, known-vs-unknown provider failure classification, hermetic PR-gate provider tests, and no silent retry for unknown outcomes. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-01`; `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-05`; `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-06`]
 - Contract notes state `ValidateProviderReadiness` is a non-mutating POST-as-query operation because the caller passes structured request data; it carries read consistency and must not accept `Idempotency-Key`. [Source: `docs/contract/tenant-folder-provider-repository-contract-groups.md#POST-as-query-Exception`]
 - Project context requires zero cross-tenant leakage, metadata-only diagnostics, provider adapters behind provider ports, and no recursive nested submodule initialization. [Source: `_bmad-output/project-context.md#Critical Don't-Miss Rules`]
 
@@ -191,20 +239,20 @@ so that configuration failures are caught before workspace tasks begin.
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.5`
-- `_bmad-output/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`
-- `_bmad-output/planning-artifacts/prd.md#Journey 2: Platform Engineer Establishes Tenant Provider Readiness`
-- `_bmad-output/planning-artifacts/prd.md#Endpoint Specifications`
-- `_bmad-output/planning-artifacts/architecture.md#Provider Adapters`
-- `_bmad-output/planning-artifacts/architecture.md#REST endpoint naming`
-- `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.5`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 3: Provider Readiness And Repository Binding`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Journey 2: Platform Engineer Establishes Tenant Provider Readiness`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Endpoint Specifications`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Provider Adapters`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#REST endpoint naming`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`
 - `docs/contract/tenant-folder-provider-repository-contract-groups.md#POST-as-query-Exception`
 - `docs/contract/idempotency-and-parity-rules.md#Non-Mutating Read Consistency`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
-- `_bmad-output/implementation-artifacts/3-1-configure-provider-binding-and-credential-reference.md`
-- `_bmad-output/implementation-artifacts/3-2-define-igitprovider-port-and-capability-model.md`
-- `_bmad-output/implementation-artifacts/3-3-implement-github-provider-adapter.md`
-- `_bmad-output/implementation-artifacts/3-4-implement-forgejo-provider-adapter-and-drift-detection.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-1-configure-provider-binding-and-credential-reference-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-2-define-igitprovider-port-and-capability-model-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-3-github-capability-discovery-and-safe-readiness-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-4-forgejo-capability-discovery-safe-readiness-and-contract-dri-plan.md`
 - `src/Hexalith.Folders/Providers/Abstractions/ProviderCapabilityDiscoveryService.cs`
 - `src/Hexalith.Folders/Providers/Abstractions/ProviderCapabilityDiscoveryResult.cs`
 - `src/Hexalith.Folders/Providers/GitHub/GitHubProvider.cs`
@@ -254,16 +302,16 @@ GPT-5 Codex
 - Updated the Contract Spine authorized-operator readiness schema/example with safe reason code, retryability, remediation category, provider reference, and correlation ID; regenerated NSwag client output and parity oracle rows.
 - Added offline core, endpoint, contract, leakage, and generated-artifact coverage; no live provider, Aspire, Dapr, Docker, network, or nested submodule initialization was required.
 - QA automation added offline guardrails for tenant-scoped readiness evidence, reserved `system` tenant denial, mismatched binding reconciliation, provider unavailable Problem Details, client-controlled tenant mismatch, generated/sanitized correlation IDs, and pre-service validation error leakage.
-- Updated the BMAD QA test summary at `_bmad-output/implementation-artifacts/tests/test-summary.md`.
+- Updated the BMAD QA test summary at `_bmad-output/initiative-folders/tests/test-summary.md`.
 - Senior review fixed a no-touch ordering gap where bounded-stale tenant evidence could reach provider binding observation before being rejected.
 - Senior review fixed Forgejo readiness construction so authorized binding metadata can carry safe target version/base URL evidence internally, select the Forgejo-supported credential mode, and keep capability evidence attempts metadata-only.
 - Microsoft Learn documentation search was performed for ASP.NET Core Minimal API response/header behavior while reviewing endpoint response handling.
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-5-validate-provider-readiness-with-safe-diagnostics.md`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-5-validate-provider-readiness-with-safe-diagnostics-plan.md`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/contract/tenant-folder-provider-repository-contract-groups.md`
 - `src/Hexalith.Folders/Aggregates/Organization/OrganizationAclAction.cs`
 - `src/Hexalith.Folders/Authorization/EffectivePermissionsActionCatalog.cs`

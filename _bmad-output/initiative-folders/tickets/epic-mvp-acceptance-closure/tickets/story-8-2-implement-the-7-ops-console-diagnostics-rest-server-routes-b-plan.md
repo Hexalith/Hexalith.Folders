@@ -1,6 +1,49 @@
 ---
-baseline_commit: 2df3c410bec5eb6543766fa256bbacbd06d46345
+ticket: 2
+status: "done"
+type: "feature"
+baseline_revision: "2df3c410bec5eb6543766fa256bbacbd06d46345"
 ---
+
+# Story 8.2 · Implement the 7 ops-console diagnostics REST server routes (Bucket B)
+
+## Intent
+
+The ops-console diagnostics operations to have working REST server routes.
+
+## Canonical acceptance criteria
+
+**Given** the spine declares and SDK+MCP wrap the 7 diagnostics ops (`GetReadinessDiagnostics`, `GetProviderStatusDiagnostics`, `GetSyncStatusDiagnostics`, `GetLockDiagnostics`, `GetDirtyStateDiagnostics`, `GetFailedOperationDiagnostics`, `GetProjectionFreshness`)
+**When** REST server routes are added (CLI stays diagnostics-free by design)
+**Then** all 7 respond read-only, metadata-only, projection-backed, authorization-before-observation
+**And** REST coverage reaches 47/47 and the parity oracle + contract-spine drift gate pass.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR43) — see the canonical criteria and original evidence below.
+- R2 (FR44) — see the canonical criteria and original evidence below.
+- R3 (FR47) — see the canonical criteria and original evidence below.
+- R4 (FR48) — see the canonical criteria and original evidence below.
+- R5 (FR49) — see the canonical criteria and original evidence below.
+- R6 (FR50) — see the canonical criteria and original evidence below.
+- R7 (FR51) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `8-2-implement-ops-console-diagnostics-rest-routes.md`
+- Historical build record status: `not recorded`
 
 # Story 8.2: Implement the 7 ops-console diagnostics REST server routes (Bucket B)
 
@@ -129,7 +172,7 @@ All 7 Bucket-B ops-console diagnostics now respond on REST; REST coverage 40 →
 - `Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs` (recorded REST count 40→47; `KnownRestSurfaceGap`→empty; drift-doc comments)
 
 **Modified — tracking**
-- `_bmad-output/implementation-artifacts/8-2-implement-ops-console-diagnostics-rest-routes.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-mvp-acceptance-closure/tickets/story-8-2-implement-the-7-ops-console-diagnostics-rest-server-routes-b-plan.md`, `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 

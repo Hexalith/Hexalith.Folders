@@ -1,6 +1,46 @@
 ---
-baseline_commit: 7665fbd
+ticket: 6
+status: "done"
+type: "feature"
+baseline_revision: "7665fbd949d3dc567690db2d14bc58320a7feb58"
 ---
+
+# Story 5.6 · Validate behavioral parity across CLI and MCP
+
+## Intent
+
+CLI and MCP behavior tested against the same canonical lifecycle rules.
+
+## Canonical acceptance criteria
+
+**Given** CLI and MCP surfaces wrap the SDK
+**When** behavioral parity tests run
+**Then** credential sourcing, usage errors, idempotency-key sourcing, correlation defaults, CLI exit codes, and MCP failure kinds match the Adapter Parity Contract
+**And** adapters preserve canonical names, state language, evidence fields, and error categories.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR41) — see the canonical criteria and original evidence below.
+- R2 (FR42) — see the canonical criteria and original evidence below.
+- R3 (FR43) — see the canonical criteria and original evidence below.
+- R4 (FR44) — see the canonical criteria and original evidence below.
+- R5 (FR47) — see the canonical criteria and original evidence below.
+- R6 (FR48) — see the canonical criteria and original evidence below.
+- R7 (FR49) — see the canonical criteria and original evidence below.
+- R8 (FR50) — see the canonical criteria and original evidence below.
+- R9 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `5-6-validate-behavioral-parity-across-cli-and-mcp.md`
+- Historical build record status: `not recorded`
 
 # Story 5.6: Validate behavioral parity across CLI and MCP
 

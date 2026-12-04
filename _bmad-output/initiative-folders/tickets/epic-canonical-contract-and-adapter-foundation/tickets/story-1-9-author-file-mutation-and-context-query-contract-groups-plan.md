@@ -1,3 +1,55 @@
+---
+ticket: 9
+status: "done"
+type: "feature"
+---
+
+# Story 1.9 · Author File Mutation and Context Query Contract Groups
+
+## Intent
+
+File mutation and bounded context-query operations represented in the Contract Spine.
+
+## Canonical acceptance criteria
+
+**Given** a prepared, locked task workspace
+**When** file-operation schemas are validated
+**Then** add, change, and remove support atomic single- and multi-file intent without auto-commit
+**And** move/rename is represented only as add plus remove under one task and commit.
+
+**Given** the approved OQ2 file policy
+**When** inline and streamed content transports are inspected
+**Then** the bounded inline and multipart forms, SDK convenience behavior, path normalization, binary/large-file policy, oversize outcomes, and all-or-nothing validation rules match the approved contract
+**And** secret-like metadata is rejected before provider, event, audit, or diagnostic emission.
+
+**Given** tree, metadata, glob, search, or bounded-range queries
+**When** their schemas and limits are validated
+**Then** the PRD's path, entry, result, byte, aggregate-response, and execution-time bounds are explicit
+**And** authorization and path policy precede filtering, shaping, truncation, or content access.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-9-author-file-mutation-and-context-query-contract-groups.md`
+- Historical build record status: `not recorded`
+
 # Story 1.9: Author file mutation and context query contract groups
 
 Status: done
@@ -286,30 +338,30 @@ Do not add commit, workspace status, audit timeline, operations-console, runtime
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.9: Author file mutation and context query contract groups`
-- `_bmad-output/planning-artifacts/epics.md#Epic 1: Bootstrap Canonical Contract For Consumers And Adapters`
-- `_bmad-output/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
-- `_bmad-output/planning-artifacts/architecture.md#API & Communication Patterns`
-- `_bmad-output/planning-artifacts/architecture.md#Authorization order`
-- `_bmad-output/planning-artifacts/architecture.md#Adapter Parity Contract`
-- `_bmad-output/planning-artifacts/architecture.md#REST endpoint naming`
-- `_bmad-output/planning-artifacts/architecture.md#HTTP headers`
-- `_bmad-output/planning-artifacts/architecture.md#Requirements to Structure Mapping`
-- `_bmad-output/planning-artifacts/prd.md#Endpoint Specifications`
-- `_bmad-output/planning-artifacts/prd.md#Command and Query Contract`
-- `_bmad-output/planning-artifacts/prd.md#Performance and Query Bounds`
-- `_bmad-output/planning-artifacts/prd.md#Observability, Auditability, and Replay`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.9: Author file mutation and context query contract groups`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 1: Bootstrap Canonical Contract For Consumers And Adapters`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Epic 4: Repository-Backed Workspace Task Lifecycle`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#API & Communication Patterns`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Authorization order`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Adapter Parity Contract`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#REST endpoint naming`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#HTTP headers`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Requirements to Structure Mapping`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Endpoint Specifications`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Command and Query Contract`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Performance and Query Bounds`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Observability, Auditability, and Replay`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `docs/exit-criteria/c4-input-limits.md`
 - `docs/exit-criteria/c6-transition-matrix-mapping.md`
-- `_bmad-output/implementation-artifacts/1-1-establish-a-consumer-buildable-module-scaffold.md`
-- `_bmad-output/implementation-artifacts/1-2-establish-root-configuration-and-submodule-policy.md`
-- `_bmad-output/implementation-artifacts/1-3-seed-minimally-valid-normative-fixtures.md`
-- `_bmad-output/implementation-artifacts/1-4-author-phase-0-5-pre-spine-workshop-deliverables.md`
-- `_bmad-output/implementation-artifacts/1-5-finalize-idempotency-equivalence-and-adapter-parity-rules.md`
-- `_bmad-output/implementation-artifacts/1-6-author-contract-spine-foundation-and-shared-extension-vocabulary.md`
-- `_bmad-output/implementation-artifacts/1-7-author-tenant-folder-provider-and-repository-binding-contract-groups.md`
-- `_bmad-output/implementation-artifacts/1-8-author-workspace-and-lock-contract-groups.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-1-establish-a-consumer-buildable-module-scaffold-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-2-establish-root-configuration-and-submodule-policy-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-3-seed-minimally-valid-normative-fixtures-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-4-author-phase-0-5-pre-spine-workshop-deliverables-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-5-finalize-idempotency-equivalence-and-adapter-parity-rules-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-6-author-contract-spine-foundation-and-shared-extension-vocabu-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-7-author-tenant-folder-provider-and-repository-binding-contrac-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-8-author-workspace-and-lock-contract-groups-plan.md`
 - `_bmad-output/project-context.md`
 - `AGENTS.md#Git Submodules`
 

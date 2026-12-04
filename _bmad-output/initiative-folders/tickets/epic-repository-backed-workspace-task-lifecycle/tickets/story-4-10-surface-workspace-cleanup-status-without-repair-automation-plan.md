@@ -1,6 +1,63 @@
 ---
-baseline_commit: ac9906303d64ce5a67c2d137ffd2b64ad5508763
+ticket: 10
+status: "done"
+type: "feature"
+baseline_revision: "ac9906303d64ce5a67c2d137ffd2b64ad5508763"
 ---
+
+# Story 4.10 · Surface workspace cleanup status without repair automation
+
+## Intent
+
+Cleanup status visible after completed, failed, interrupted, or abandoned tasks.
+
+## Canonical acceptance criteria
+
+**Given** a task lifecycle has cleanup implications
+**When** cleanup status is queried
+**Then** pending, retrying, completed, or failed cleanup is visible with reason, retryability, timestamp, disposition, and correlation ID
+**And** no repair, discard, takeover, or hidden mutation action is exposed.
+
+**Given** task-terminal closure and no active task
+**When** destructive working-copy cleanup eligibility is evaluated
+**Then** a fresh P7D cleanup window starts independently of any recovery deadline and is cancelled by legitimate resume
+**And** dirty, unknown-provider-outcome, reconciliation-required, legal-hold, or nonterminal work is not deleted.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-10-surface-workspace-cleanup-status-without-repair-automation.md`
+- Historical build record status: `not recorded`
 
 # Story 4.10: Surface workspace cleanup status without repair automation
 
@@ -73,12 +130,12 @@ so that working-copy state is understandable without MVP repair controls.
 
 ### Source Context
 
-- Epic 4 story 4.10 requires cleanup status after completed, failed, interrupted, or abandoned tasks, with pending/succeeded/failed/status-only state, reason, retryability, timestamp, correlation ID, and no repair/discard/hidden mutation action. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.10: Surface workspace cleanup status without repair automation`]
-- PRD FR30 assigns workspace cleanup status visibility for completed/failed/interrupted/abandoned task lifecycles to Epic 4. [Source: `_bmad-output/planning-artifacts/epics.md#FR Coverage Map`]
-- NFR11-NFR20 require lifecycle terminal/non-terminal visibility, cleanup pending/cleaned observability, inspectable intermediate states after interruption or failure, idempotency for cleanup request operations, deterministic retry metadata, and no automated remediation in MVP. [Source: `_bmad-output/planning-artifacts/epics.md#Reliability, Idempotency, and Failure Visibility`]
-- PRD Journey 3 explicitly says interrupted tasks must leave visible locked/dirty/task-associated state and that MVP does not silently repair, discard, or commit changes. [Source: `_bmad-output/planning-artifacts/prd.md#Journey 3: Agent Task Is Interrupted and Leaves Inspectable State`]
-- UX requirements preserve the read-only MVP boundary and forbid mutation, repair, file editing, raw diff display, credential reveal, and hidden operational side effects in console flows. [Source: `_bmad-output/planning-artifacts/ux-design-specification.md#Stable UX Design Requirements`]
-- Architecture requires workers to own external provider, Git, working-copy, reconciliation, and rate-limit side effects; aggregates and query handlers must not perform provider/filesystem mutations. [Source: `_bmad-output/planning-artifacts/architecture.md#Workers / Reconciliation / Rate Limiting`]
+- Epic 4 story 4.10 requires cleanup status after completed, failed, interrupted, or abandoned tasks, with pending/succeeded/failed/status-only state, reason, retryability, timestamp, correlation ID, and no repair/discard/hidden mutation action. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.10: Surface workspace cleanup status without repair automation`]
+- PRD FR30 assigns workspace cleanup status visibility for completed/failed/interrupted/abandoned task lifecycles to Epic 4. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#FR Coverage Map`]
+- NFR11-NFR20 require lifecycle terminal/non-terminal visibility, cleanup pending/cleaned observability, inspectable intermediate states after interruption or failure, idempotency for cleanup request operations, deterministic retry metadata, and no automated remediation in MVP. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Reliability, Idempotency, and Failure Visibility`]
+- PRD Journey 3 explicitly says interrupted tasks must leave visible locked/dirty/task-associated state and that MVP does not silently repair, discard, or commit changes. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Journey 3: Agent Task Is Interrupted and Leaves Inspectable State`]
+- UX requirements preserve the read-only MVP boundary and forbid mutation, repair, file editing, raw diff display, credential reveal, and hidden operational side effects in console flows. [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Stable UX Design Requirements`]
+- Architecture requires workers to own external provider, Git, working-copy, reconciliation, and rate-limit side effects; aggregates and query handlers must not perform provider/filesystem mutations. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Workers / Reconciliation / Rate Limiting`]
 - The current Contract Spine includes `GetWorkspaceStatus`, commit evidence, provider outcome, and reconciliation status, but no cleanup-status operation or cleanup-status schema. [Source: `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml#GetWorkspaceStatus`; `docs/contract/commit-status-contract-groups.md#Deferred Owners`]
 - Provider capability inventory already includes `cleanup_expiration`, and fake/provider readiness tests expect cleanup capability metadata. Story 4.10 should not confuse provider capability evidence with runtime repair or provider mutation. [Source: `src/Hexalith.Folders/Providers/Abstractions/ProviderOperationCatalog.cs`; `tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityDiscoveryWorkflowTests.cs`]
 
@@ -181,9 +238,9 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-10-surface-workspace-cleanup-status-without-repair-automation.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/tests/test-summary.md`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-10-surface-workspace-cleanup-status-without-repair-automation-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tests/test-summary.md`
 - `docs/contract/commit-status-contract-groups.md`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`

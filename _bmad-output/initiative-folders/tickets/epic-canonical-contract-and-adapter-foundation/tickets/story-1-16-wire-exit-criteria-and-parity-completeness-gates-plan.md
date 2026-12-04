@@ -1,3 +1,55 @@
+---
+ticket: 16
+status: "done"
+type: "feature"
+---
+
+# Story 1.16 · Wire Exit-Criteria and Parity-Completeness Gates
+
+## Intent
+
+Evidence-presence and contract-completeness gates in CI.
+
+## Canonical acceptance criteria
+
+**Given** the C0–C13 exit-criteria inventory
+**When** release validation runs
+**Then** every row has its required artifact link, owner, status, and measurable evidence reference
+**And** missing, malformed, or falsely completed evidence fails the pipeline.
+
+**Given** the Contract Spine, parity oracle, and four surface test projects
+**When** completeness validation runs
+**Then** every operation and required surface cell is accounted for exactly once
+**And** SDK/REST consume transport dimensions while CLI/MCP consume behavioral dimensions as generated xUnit data.
+
+**Given** the architecture's remaining foundation checks
+**When** CI runs
+**Then** idempotency encoding equivalence, pattern-example compilation, tenant-prefixed cache-key exceptions, and parity schema/class completeness are checked
+**And** a new state, operation, guard branch, or parity dimension without corresponding evidence fails.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR1) — see the canonical criteria and original evidence below.
+- R2 (FR2) — see the canonical criteria and original evidence below.
+- R3 (FR3) — see the canonical criteria and original evidence below.
+- R7 (FR43) — see the canonical criteria and original evidence below.
+- R8 (FR44) — see the canonical criteria and original evidence below.
+- R11 (FR47) — see the canonical criteria and original evidence below.
+- R14 (FR50) — see the canonical criteria and original evidence below.
+- R15 (FR51) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `1-16-wire-exit-criteria-and-parity-completeness-gates.md`
+- Historical build record status: `not recorded`
+
 # Story 1.16: Wire exit-criteria and parity completeness gates
 
 Status: done
@@ -31,7 +83,7 @@ so that missing release evidence, unstable idempotency encoding, stale examples,
 
 - [x] Confirm governance-gate prerequisites and current ownership. (AC: 1, 2, 8, 10, 12, 13, 14)
   - [x] Inspect `.github/workflows/`; if Story 1.14 has not created a workflow yet, create only a focused governance/completeness workflow or job that can be composed later.
-  - [x] Inspect `docs/exit-criteria/`, `_bmad-output/planning-artifacts/architecture.md`, `_bmad-output/project-context.md`, and `tests/README.md` for C0-C13 evidence, gate names, and local verification expectations.
+  - [x] Inspect `docs/exit-criteria/`, `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`, `_bmad-output/project-context.md`, and `tests/README.md` for C0-C13 evidence, gate names, and local verification expectations.
   - [x] Inspect Story 1.12 through Story 1.15 artifacts before assuming generated SDK helpers, parity-oracle output, workflow lanes, or safety gate ownership.
   - [x] Map each gate to its canonical input owner before adding checks; if two checked-in sources disagree on ownership, status, command, or artifact path, fail with `prerequisite_drift` instead of choosing one silently.
   - [x] Treat missing generated helper commands, missing `parity-contract.yaml`, missing workflow files, placeholder-only exit evidence, or absent pattern-example extraction tooling as prerequisite drift unless the implemented gate can fail closed with a targeted diagnostic.
@@ -91,7 +143,7 @@ Findings recorded by `/bmad-code-review 1.16` (Blind Hunter + Edge Case Hunter +
 - [ ] [Review][Decision] Cache-key lint is a substring word search, not tenant-scope reasoning — Resolution: **Roslyn-based cache-key analyzer in `tests/tools/`** that walks cache-API call sites and verifies a tenant-scoped key fragment. Carried to Round 2 as a focused follow-up story; today's substring scan remains in place as a placeholder. [AC 6, `tests/Hexalith.Folders.Contracts.Tests/OpenApi/GovernanceCompletenessGateTests.cs` ScanRepositoryForTenantCacheKeyCandidates]
 - [ ] [Review][Decision] Pattern-example compilation gate does not extract or compile fenced blocks from docs — Resolution: **Roslyn-based snippet extractor in `tests/tools/pattern-example-extractor`** that scans doc globs from the manifest, extracts opt-in `compilable-csharp` fenced blocks, compiles them under `Hexalith.Folders.PatternExamples`, and emits per-snippet bounded diagnostics. Carried to Round 2. [AC 5]
 - [ ] [Review][Decision] Idempotency corpus consumption mapping is fabricated, not proven — Resolution: **`[IdempotencyCorpusConsumer("sample-id")]` xUnit-test attribute**; per-sample theories carry the attribute; the gate reflects over the test assembly and asserts every corpus sample-ID is bound to at least one consumer. Carried to Round 2. [AC 3, AC 4]
-- [ ] [Review][Decision] Architecture-defined C0-C13 owners and artifact paths silently overridden — Resolution: **Realign `c0-c13-governance-evidence.yaml` to architecture verbatim** (owners back to `Architect` / `Tech Lead`, artifact paths per `_bmad-output/planning-artifacts/architecture.md` lines 201-214) + gate-level discovery diff-check that emits categorized `prerequisite_drift` on disagreement. Carried to Round 2 because the realignment cascades through several evidence rows and Round 2's discovery work owns the diff-check plumbing. [AC 1, AC 13, Source-Authority ordering]
+- [ ] [Review][Decision] Architecture-defined C0-C13 owners and artifact paths silently overridden — Resolution: **Realign `c0-c13-governance-evidence.yaml` to architecture verbatim** (owners back to `Architect` / `Tech Lead`, artifact paths per `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` lines 201-214) + gate-level discovery diff-check that emits categorized `prerequisite_drift` on disagreement. Carried to Round 2 because the realignment cascades through several evidence rows and Round 2's discovery work owns the diff-check plumbing. [AC 1, AC 13, Source-Authority ordering]
 - [ ] [Review][Decision] `prerequisite_drift` exit semantics not implemented in the gate command — Resolution: **Hybrid discovery** — script pre-flight file-existence loop writing `status: 'prerequisite_drift'` with exit code 78 when canonical inputs are missing, plus a new `PrerequisiteDriftException` class caught by a discovery xUnit test that translates throws into bounded diagnostics. Carried to Round 2. [AC 10, Canonical Inputs And Command Contract]
 
 **Round 1 patches (applied 2026-05-18):**
@@ -204,11 +256,11 @@ tests/tools/
 - Local execution must expose one repository-root command surface for the governance/completeness gates, and CI must invoke that same command surface instead of reimplementing checks in workflow YAML.
 - The local command contract must document expected working directory, exit codes, generated report paths, and offline assumptions. A missing prerequisite must produce a non-zero exit with `prerequisite_drift`, not a skipped or passing result.
 - Read-only prior-story inputs include:
-  - `_bmad-output/implementation-artifacts/1-11-author-audit-and-ops-console-query-contract-groups.md`
-  - `_bmad-output/implementation-artifacts/1-12-wire-nswag-sdk-generation-with-idempotency-helpers.md`
-  - `_bmad-output/implementation-artifacts/1-13-generate-the-c13-parity-oracle.md`
-  - `_bmad-output/implementation-artifacts/1-14-wire-contract-spine-drift-and-generated-client-ci-gates.md`
-  - `_bmad-output/implementation-artifacts/1-15-wire-safety-invariant-ci-gates.md`
+  - `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-11-author-audit-and-ops-console-query-contract-groups-plan.md`
+  - `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-12-wire-nswag-sdk-generation-with-idempotency-helpers-plan.md`
+  - `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-13-generate-the-c13-parity-oracle-plan.md`
+  - `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-14-wire-contract-spine-drift-and-generated-client-ci-gates-plan.md`
+  - `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-15-wire-safety-invariant-ci-gates-plan.md`
   - `src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml`
   - `tests/fixtures/idempotency-encoding-corpus.json`
   - `tests/fixtures/idempotency-encoding-corpus.schema.json`
@@ -285,10 +337,10 @@ tests/tools/
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 1.16: Wire exit-criteria and parity completeness gates`
-- `_bmad-output/planning-artifacts/architecture.md#Architecture Exit Criteria - Targets to Resolve`
-- `_bmad-output/planning-artifacts/architecture.md#Exit Criteria Operations Plan`
-- `_bmad-output/planning-artifacts/architecture.md#Enforcement Guidelines`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 1.16: Wire exit-criteria and parity completeness gates`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Architecture Exit Criteria - Targets to Resolve`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Exit Criteria Operations Plan`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Enforcement Guidelines`
 - `_bmad-output/project-context.md`
 - `docs/contract/idempotency-and-parity-rules.md`
 - `docs/exit-criteria/_template.md`
@@ -297,10 +349,10 @@ tests/tools/
 - `tests/fixtures/parity-contract.schema.json`
 - `tests/fixtures/previous-spine.yaml`
 - `tests/tools/parity-oracle-generator/README.md`
-- `_bmad-output/implementation-artifacts/1-12-wire-nswag-sdk-generation-with-idempotency-helpers.md`
-- `_bmad-output/implementation-artifacts/1-13-generate-the-c13-parity-oracle.md`
-- `_bmad-output/implementation-artifacts/1-14-wire-contract-spine-drift-and-generated-client-ci-gates.md`
-- `_bmad-output/implementation-artifacts/1-15-wire-safety-invariant-ci-gates.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-12-wire-nswag-sdk-generation-with-idempotency-helpers-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-13-generate-the-c13-parity-oracle-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-14-wire-contract-spine-drift-and-generated-client-ci-gates-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-15-wire-safety-invariant-ci-gates-plan.md`
 - `AGENTS.md#Git Submodules`
 - GitHub Actions workflow syntax: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
 - actions/setup-dotnet: https://github.com/actions/setup-dotnet
@@ -353,8 +405,8 @@ GPT-5 Codex
 
 - `.github/workflows/contract-spine.yml`
 - `Hexalith.Folders.slnx`
-- `_bmad-output/implementation-artifacts/1-16-wire-exit-criteria-and-parity-completeness-gates.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/tickets/story-1-16-wire-exit-criteria-and-parity-completeness-gates-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `docs/contract/governance-and-completeness-ci-gates.md`
 - `docs/exit-criteria/c0-c13-governance-evidence.yaml`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/GovernanceCompletenessGateTests.cs`

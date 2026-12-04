@@ -1,10 +1,13 @@
 ---
-epic: 2
-date: 2026-08-25
-verdict: accepted-with-open-items
-criteria: declared
-headless: false
+type: "retrospective"
+epic: "epic-tenant-scoped-folder-access-and-lifecycle"
+verdict: "accepted-with-open-items"
 ---
+
+# Tenant-Scoped Folder Access and Lifecycle retrospective
+
+## Original retrospective from epic-2-retro-2026-08-25
+
 
 # Epic 2 Retrospective: Tenant-Scoped Folder Access And Lifecycle
 
@@ -16,7 +19,7 @@ decisions held and which ones the codebase is still paying for.
 ## Epic Summary
 
 **Epic:** 2 — Tenant-Scoped Folder Access And Lifecycle
-(`_bmad-output/planning-artifacts/epics.md:825-949`)
+(`_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md:825-949`)
 
 **Stories:** 10 of 10 `done`; `pending_stories` empty
 (`sprint_status.py detect-epic --epic 2`, `sprint-status.yaml:75-86`).

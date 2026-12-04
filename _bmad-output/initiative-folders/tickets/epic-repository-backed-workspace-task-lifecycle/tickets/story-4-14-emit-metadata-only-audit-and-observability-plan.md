@@ -1,21 +1,58 @@
 ---
-discovery:
-  generated_at: 2026-05-27T14:06:26+02:00
-  story_key: 4-14-emit-metadata-only-audit-and-observability
-  loaded_inputs:
-    - _bmad-output/planning-artifacts/epics.md
-    - _bmad-output/planning-artifacts/prd.md
-    - _bmad-output/planning-artifacts/architecture.md
-    - _bmad-output/planning-artifacts/ux-design-specification.md
-    - _bmad-output/project-context.md
-    - Hexalith.Commons/_bmad-output/project-context.md
-    - Hexalith.EventStore/_bmad-output/project-context.md
-    - Hexalith.Tenants/_bmad-output/project-context.md
-    - Hexalith.Memories/_bmad-output/project-context.md
-    - Hexalith.FrontComposer/_bmad-output/project-context.md
-    - _bmad-output/implementation-artifacts/4-13-surface-canonical-errors-and-operational-evidence-after-failure.md
-baseline_commit: abb8a3705818f64fea47792f6214ade54ebad748
+ticket: 14
+status: "done"
+type: "feature"
+baseline_revision: "abb8a3705818f64fea47792f6214ade54ebad748"
 ---
+
+# Story 4.14 · Emit metadata-only audit and observability
+
+## Intent
+
+Lifecycle operations to emit metadata-only audit, traces, metrics, and structured logs.
+
+## Canonical acceptance criteria
+
+**Given** any successful, denied, failed, retried, duplicate, lock, file, commit, provider-readiness, or state-transition operation occurs
+**When** audit and observability records are emitted
+**Then** tenant, actor, task, operation, correlation, folder, provider, timestamp, result, duration, state transition, and sanitized error category are recorded
+**And** file contents, diffs, tokens, credentials, and secrets are excluded.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R2 (FR24) — see the canonical criteria and original evidence below.
+- R3 (FR25) — see the canonical criteria and original evidence below.
+- R4 (FR26) — see the canonical criteria and original evidence below.
+- R5 (FR27) — see the canonical criteria and original evidence below.
+- R6 (FR28) — see the canonical criteria and original evidence below.
+- R7 (FR29) — see the canonical criteria and original evidence below.
+- R8 (FR30) — see the canonical criteria and original evidence below.
+- R9 (FR31) — see the canonical criteria and original evidence below.
+- R10 (FR32) — see the canonical criteria and original evidence below.
+- R11 (FR33) — see the canonical criteria and original evidence below.
+- R12 (FR34) — see the canonical criteria and original evidence below.
+- R13 (FR35) — see the canonical criteria and original evidence below.
+- R14 (FR37) — see the canonical criteria and original evidence below.
+- R15 (FR38) — see the canonical criteria and original evidence below.
+- R16 (FR39) — see the canonical criteria and original evidence below.
+- R17 (FR40) — see the canonical criteria and original evidence below.
+- R18 (FR43) — see the canonical criteria and original evidence below.
+- R19 (FR44) — see the canonical criteria and original evidence below.
+- R20 (FR45) — see the canonical criteria and original evidence below.
+- R21 (FR46) — see the canonical criteria and original evidence below.
+- R22 (FR55) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `4-14-emit-metadata-only-audit-and-observability.md`
+- Historical build record status: `not recorded`
 
 # Story 4.14: Emit metadata-only audit and observability
 
@@ -84,11 +121,11 @@ so that incidents can be reconstructed without exposing file contents or secrets
 
 ### Source Context
 
-- Epic 4 requires deterministic failure, status, idempotency, and redaction behavior for the repository-backed workspace lifecycle. Story 4.14 specifically requires metadata-only audit, traces, metrics, and structured logs for successful, denied, failed, retried, duplicate, lock, file, commit, provider-readiness, and state-transition operations. [Source: `_bmad-output/planning-artifacts/epics.md#Story 4.14: Emit metadata-only audit and observability`]
-- PRD FR53-FR56 require metadata-only audit trails, incident reconstruction from immutable metadata, exclusion of file contents/provider tokens/credential material/secrets, and operation timelines for folder, workspace, file, lock, commit, provider, status, and authorization events. [Source: `_bmad-output/planning-artifacts/prd.md#Audit and Operations Visibility`]
-- Architecture cross-cutting concern #6 makes sentinel redaction mandatory across logs, traces, metric labels, events, audit records, console views, provider diagnostics, and error responses, with `tests/fixtures/audit-leakage-corpus.json` as the normative corpus. [Source: `_bmad-output/planning-artifacts/architecture.md#Cross-Cutting Concerns Identified`]
-- Architecture logging rules require structured logs with `tenantId`, `correlationId`, `causationId`, `taskId` when scoped, `aggregateId` when scoped, and `eventTypeName` when applicable; forbidden values include file contents, secrets, provider tokens, raw credential references, and anything matching the audit leakage corpus. [Source: `_bmad-output/planning-artifacts/architecture.md#Process Patterns`]
-- The UX spec needs future diagnostic timelines and audit views to show timestamp, event category, actor/task/correlation metadata, result, state transition, reason category, retry/escalation posture, and safe detail text. This story produces the server/runtime evidence Epic 6 can later render. [Source: `_bmad-output/planning-artifacts/ux-design-specification.md#Stable UX Design Requirements`]
+- Epic 4 requires deterministic failure, status, idempotency, and redaction behavior for the repository-backed workspace lifecycle. Story 4.14 specifically requires metadata-only audit, traces, metrics, and structured logs for successful, denied, failed, retried, duplicate, lock, file, commit, provider-readiness, and state-transition operations. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 4.14: Emit metadata-only audit and observability`]
+- PRD FR53-FR56 require metadata-only audit trails, incident reconstruction from immutable metadata, exclusion of file contents/provider tokens/credential material/secrets, and operation timelines for folder, workspace, file, lock, commit, provider, status, and authorization events. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Audit and Operations Visibility`]
+- Architecture cross-cutting concern #6 makes sentinel redaction mandatory across logs, traces, metric labels, events, audit records, console views, provider diagnostics, and error responses, with `tests/fixtures/audit-leakage-corpus.json` as the normative corpus. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Cross-Cutting Concerns Identified`]
+- Architecture logging rules require structured logs with `tenantId`, `correlationId`, `causationId`, `taskId` when scoped, `aggregateId` when scoped, and `eventTypeName` when applicable; forbidden values include file contents, secrets, provider tokens, raw credential references, and anything matching the audit leakage corpus. [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Process Patterns`]
+- The UX spec needs future diagnostic timelines and audit views to show timestamp, event category, actor/task/correlation metadata, result, state transition, reason category, retry/escalation posture, and safe detail text. This story produces the server/runtime evidence Epic 6 can later render. [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Stable UX Design Requirements`]
 - Existing Story 1.11 contracts declare audit trail and operation timeline routes but explicitly deferred runtime handlers. Story 4.14 should emit runtime audit/observability evidence; it should not implement audit query endpoints or ops-console UI unless explicitly required by this story. [Source: `docs/contract/audit-ops-console-contract-groups.md#Operation Inventory`]
 
 ### Previous Story Intelligence
@@ -211,8 +248,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-14-emit-metadata-only-audit-and-observability.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-14-emit-metadata-only-audit-and-observability-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Observability/FolderAuditObservation.cs`
 - `src/Hexalith.Folders/Observability/FolderAuditObservationBuilder.cs`
 - `src/Hexalith.Folders/Observability/FolderAuditOperationKind.cs`
@@ -259,7 +296,7 @@ Approved after automatic fixes. No critical issues remain.
 
 ### Validation Checklist
 
-- Story file loaded from `_bmad-output/implementation-artifacts/4-14-emit-metadata-only-audit-and-observability.md`.
+- Story file loaded from `_bmad-output/initiative-folders/tickets/epic-repository-backed-workspace-task-lifecycle/tickets/story-4-14-emit-metadata-only-audit-and-observability-plan.md`.
 - Story status verified as reviewable before review (`review`).
 - Epic/story resolved as `4.14`.
 - Project context loaded from `_bmad-output/project-context.md`; story context and planning artifacts were already referenced by the story discovery block.

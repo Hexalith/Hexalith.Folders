@@ -1,6 +1,52 @@
 ---
-baseline_commit: 4d6efbd17980e9af4771efe6f305f0e4f3223420
+ticket: 2
+status: "done"
+type: "feature"
+baseline_revision: "4d6efbd17980e9af4771efe6f305f0e4f3223420"
 ---
+
+# Story 6.2 · Scaffold FrontComposer-hosted read-only operations console
+
+## Intent
+
+A read-only Blazor Web App console hosted by `Hexalith.Folders.UI` and rendered through `FrontComposerShell`.
+
+## Canonical acceptance criteria
+
+**Given** projection query endpoints exist
+**When** the console shell is implemented
+**Then** `Hexalith.Folders.UI` is a Blazor Web App host using Interactive Server rendering, `FrontComposerShell` as the primary layout, Fluent UI through the FrontComposer/Shell pattern, OIDC auth, SDK or read-only query-service projection access, and no direct aggregate write paths
+**And** a real Folders/Tenants `IUserContextAccessor` replaces the fail-closed FrontComposer default before tenant-scoped queries are enabled
+**And** navigation supports tenant and folder diagnostic workflows
+**And** no FrontComposer mutation command forms, file browsing, file editing, raw diff display, repair actions, credential reveal, or unrestricted filesystem browsing are exposed in MVP.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR12) — see the canonical criteria and original evidence below.
+- R2 (FR28) — see the canonical criteria and original evidence below.
+- R3 (FR31) — see the canonical criteria and original evidence below.
+- R4 (FR36) — see the canonical criteria and original evidence below.
+- R5 (FR39) — see the canonical criteria and original evidence below.
+- R6 (FR45) — see the canonical criteria and original evidence below.
+- R7 (FR46) — see the canonical criteria and original evidence below.
+- R8 (FR52) — see the canonical criteria and original evidence below.
+- R9 (FR53) — see the canonical criteria and original evidence below.
+- R10 (FR54) — see the canonical criteria and original evidence below.
+- R11 (FR55) — see the canonical criteria and original evidence below.
+- R12 (FR56) — see the canonical criteria and original evidence below.
+- R13 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `6-2-scaffold-frontcomposer-hosted-read-only-operations-console.md`
+- Historical build record status: `not recorded`
 
 # Story 6.2: Scaffold FrontComposer-hosted read-only operations console
 
@@ -257,7 +303,7 @@ Story 6.1 ("Audit and operation-timeline query endpoints", commit `4d6efbd`) shi
 - **Redacted vs unknown UX rule.** Story 6.4 ships the formal redaction component, but the architecture says redacted state must be visibly distinct from unknown / missing / unavailable / failed / denied / dirty / locked / ready / committed states (UX-DR10, UX-DR22). Story 6.2 does not render any state; this pattern is internalized for future work.
 - **Metadata-only.** No file contents, no raw diffs, no provider tokens, no credential values, ever, in any UI surface. Story 6.2 does not render any of those; the negative-scope tests in AC #5 enforce the absence at compile time.
 
-The Story 6.1 file list at `_bmad-output/implementation-artifacts/6-1-audit-and-operation-timeline-query-endpoints.md:447-528` documents every file added; review it before writing the UI's first projection-query call (Story 6.6) to know which DTOs flow through the generated SDK.
+The Story 6.1 file list at `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-1-audit-and-operation-timeline-query-endpoints-plan.md:447-528` documents every file added; review it before writing the UI's first projection-query call (Story 6.6) to know which DTOs flow through the generated SDK.
 
 ### FrontComposer integration cookbook (read against the Counter sample)
 
@@ -298,12 +344,12 @@ Story 6.2 does not modify or extend any of these; their patterns flow through `H
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Additional-Technical-Research-Memories-and-FrontComposer` (line 141-148) — FrontComposer integration implications: Blazor Web App + Interactive Server first; metadata-only views; replace fail-closed `IUserContextAccessor`; defer `AddHexalithEventStore`; SourceTools determinism]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#UX-Design-Integration-Implications` (line 160-172) — read-only metadata-only; Workspace Trust Summary, Tenant Scope Banner, Metadata-Only Folder Tree, Diagnostic Timeline, Trust Matrix, Redaction/Inaccessibility State as custom UI components]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#F-1-through-F-7` (line 545-551) — Blazor Server (F-1); SignalR + SDK reads (F-2); Microsoft Fluent UI Blazor (F-3); F-4 operator-disposition labels primary (Story 6.3); F-5 redaction lock-icon (Story 6.4); F-6 incident-mode (Story 6.9); F-7 perceived-wait UX (Story 6.10)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Source-Tree-Convention` (line 1173-1202) — `Hexalith.Folders.UI` folder structure]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-reference-direction` (line 1329) — `Hexalith.Folders.UI` references Client only]
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification.md#Design-Requirements` (line 105-140) — UX-DR1 through UX-DR32; Story 6.2 grounds the shell wiring against UX-DR1 (FrontComposer Shell + Fluent UI Blazor) and UX-DR11 (read-only boundary)]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Additional-Technical-Research-Memories-and-FrontComposer` (line 141-148) — FrontComposer integration implications: Blazor Web App + Interactive Server first; metadata-only views; replace fail-closed `IUserContextAccessor`; defer `AddHexalithEventStore`; SourceTools determinism]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#UX-Design-Integration-Implications` (line 160-172) — read-only metadata-only; Workspace Trust Summary, Tenant Scope Banner, Metadata-Only Folder Tree, Diagnostic Timeline, Trust Matrix, Redaction/Inaccessibility State as custom UI components]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#F-1-through-F-7` (line 545-551) — Blazor Server (F-1); SignalR + SDK reads (F-2); Microsoft Fluent UI Blazor (F-3); F-4 operator-disposition labels primary (Story 6.3); F-5 redaction lock-icon (Story 6.4); F-6 incident-mode (Story 6.9); F-7 perceived-wait UX (Story 6.10)]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Source-Tree-Convention` (line 1173-1202) — `Hexalith.Folders.UI` folder structure]
+- [Source: `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Project-reference-direction` (line 1329) — `Hexalith.Folders.UI` references Client only]
+- [Source: `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md#Design-Requirements` (line 105-140) — UX-DR1 through UX-DR32; Story 6.2 grounds the shell wiring against UX-DR1 (FrontComposer Shell + Fluent UI Blazor) and UX-DR11 (read-only boundary)]
 - [Source: `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Contracts/Rendering/IUserContextAccessor.cs` — Decision D31 fail-closed contract]
 - [Source: `Hexalith.FrontComposer/src/Hexalith.FrontComposer.Shell/Extensions/ServiceCollectionExtensions.cs#AddHexalithFrontComposer` (line 236) — default `NullUserContextAccessor` TryAddScoped registration]
 - [Source: `Hexalith.FrontComposer/samples/Counter/Counter.Web/Program.cs` — canonical adoption template]
@@ -315,8 +361,8 @@ Story 6.2 does not modify or extend any of these; their patterns flow through `H
 - [Source: `src/Hexalith.Folders.Aspire/FoldersAspireModule.cs` (line 109-112) — `foldersUi` is already wired with `.WithReference(folders).WaitFor(folders).WithExternalHttpEndpoints()`; do not modify]
 - [Source: `src/Hexalith.Folders.AppHost/Program.cs` (line 33-37) — Keycloak env vars (`Folders__Authentication__Authority`, `Folders__Authentication__ClientId`); `EnableKeycloak=false` toggles them off]
 - [Source: `tests/Hexalith.Folders.UI.E2E.Tests/README.md` — Route and Selector Contract (data-testid kebab-case, `Routes/ConsoleRoutes.cs`, Aspire.Hosting.Testing fixture); Story 6.2 is the trigger that converts the placeholder smoke into a real test]
-- [Source: `_bmad-output/implementation-artifacts/6-1-audit-and-operation-timeline-query-endpoints.md` — Story 6.1 dev notes; previous-story patterns for safe-denial, layered auth, metadata-only]
-- [Source: `_bmad-output/implementation-artifacts/deferred-work.md#W5` (line 235) — `OperatorDispositionLabel` wiring is Story 6.3, not 6.2; do not preemptively render disposition labels here]
+- [Source: `_bmad-output/initiative-folders/tickets/epic-read-only-workspace-trust-console-and-audit-review/tickets/story-6-1-audit-and-operation-timeline-query-endpoints-plan.md` — Story 6.1 dev notes; previous-story patterns for safe-denial, layered auth, metadata-only]
+- [Source: `_bmad-output/initiative-folders/deferred-work.md#W5` (line 235) — `OperatorDispositionLabel` wiring is Story 6.3, not 6.2; do not preemptively render disposition labels here]
 - [Source: `CLAUDE.md` (project root) — git submodule policy: never `--init --recursive`; root-level only]
 
 ## Dev Agent Record

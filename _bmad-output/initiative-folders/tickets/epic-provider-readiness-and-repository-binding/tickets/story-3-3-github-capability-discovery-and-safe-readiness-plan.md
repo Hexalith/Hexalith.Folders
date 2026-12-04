@@ -1,3 +1,50 @@
+---
+ticket: 3
+status: "done"
+type: "feature"
+---
+
+# Story 3.3 · GitHub capability discovery and safe readiness
+
+## Intent
+
+GitHub capability discovery and safe readiness through the canonical provider port.
+
+## Canonical acceptance criteria
+
+**Given** a GitHub binding and credential reference exist
+**When** readiness and capabilities are queried
+**Then** the adapter returns safe support, version, capability, retryability, and failure metadata without repository mutation
+**And** unsupported or unknown required capabilities, credential profiles, or observed API versions cannot report ready
+**And** repository provisioning/binding/ref behavior is owned by Story 3.10 and file/commit/status behavior by Story 3.11.
+
+## Lifecycle provenance
+
+- Tracker status: `done`
+- Manifest lifecycle snapshot: `done`
+- Manifest execution authorization: `completed`
+- Finishing a linked correction is not completion of this story. This plan migration does not authorize or certify work.
+
+## Requirement trace
+
+- R1 (FR4) — see the canonical criteria and original evidence below.
+- R2 (FR7) — see the canonical criteria and original evidence below.
+- R3 (FR15) — see the canonical criteria and original evidence below.
+- R4 (FR16) — see the canonical criteria and original evidence below.
+- R5 (FR17) — see the canonical criteria and original evidence below.
+- R6 (FR18) — see the canonical criteria and original evidence below.
+- R7 (FR19) — see the canonical criteria and original evidence below.
+- R8 (FR20) — see the canonical criteria and original evidence below.
+- R9 (FR21) — see the canonical criteria and original evidence below.
+- R10 (FR22) — see the canonical criteria and original evidence below.
+- R11 (FR23) — see the canonical criteria and original evidence below.
+- R12 (FR57) — see the canonical criteria and original evidence below.
+
+## Original build record
+
+- Source artifact: `3-3-implement-github-provider-adapter.md`
+- Historical build record status: `not recorded`
+
 # Story 3.3: Implement GitHub provider adapter
 
 Status: done
@@ -104,10 +151,10 @@ so that tenants can create and bind GitHub repositories through the canonical pr
 
 ### Source Context
 
-- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider support evidence without exposing secrets. Story 3.3 is the concrete GitHub adapter slice behind that provider port. [Source: `_bmad-output/planning-artifacts/epics.md#Story 3.3`]
-- PRD FR15-FR23 require provider bindings, readiness diagnostics, repository binding, branch/ref policy, provider/credential/repository/capability metadata, and explicit GitHub/Forgejo capability differences without secrets. [Source: `_bmad-output/planning-artifacts/prd.md#Provider Readiness and Repository Binding`]
-- Architecture requires `Hexalith.Folders.Providers.GitHub` to use Octokit 14.0.0 with GitHub Apps fine-grained permissions and to stay behind `IGitProvider`. [Source: `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-02`; `_bmad-output/planning-artifacts/architecture.md#External integrations`]
-- Architecture requires known provider failures to be distinguished from unknown outcomes; unknown outcomes enter reconciliation instead of silent retry. [Source: `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-05`]
+- Epic 3 requires provider configuration, readiness validation, repository-backed folder creation/binding, branch/ref policy, and provider support evidence without exposing secrets. Story 3.3 is the concrete GitHub adapter slice behind that provider port. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.3`]
+- PRD FR15-FR23 require provider bindings, readiness diagnostics, repository binding, branch/ref policy, provider/credential/repository/capability metadata, and explicit GitHub/Forgejo capability differences without secrets. [Source: `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider Readiness and Repository Binding`]
+- Architecture requires `Hexalith.Folders.Providers.GitHub` to use Octokit 14.0.0 with GitHub Apps fine-grained permissions and to stay behind `IGitProvider`. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-02`; `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#External integrations`]
+- Architecture requires known provider failures to be distinguished from unknown outcomes; unknown outcomes enter reconciliation instead of silent retry. [Source: `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-05`]
 - Official NuGet metadata checked during story creation shows `Octokit` 14.0.0 as the current package version and compatible with computed `net10.0` targets. [Source: `https://www.nuget.org/packages/Octokit/14.0.0`]
 - Current GitHub REST documentation states that the REST API is versioned and GitHub App endpoints require specific token contexts; GitHub App permission docs describe endpoint permissions and the `X-Accepted-GitHub-Permissions` header for permission discovery. [Source: `https://docs.github.com/en/rest/apps/apps`; `https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps?apiVersion=latest`]
 - Advanced elicitation identified credential-mode ambiguity, target-label normalization, stale authorization evidence, and cross-binding cache reuse as pre-dev implementation traps; these are now explicit story constraints rather than left to adapter discretion.
@@ -188,16 +235,16 @@ so that tenants can create and bind GitHub repositories through the canonical pr
 
 ### References
 
-- `_bmad-output/planning-artifacts/epics.md#Story 3.3`
-- `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-02`
-- `_bmad-output/planning-artifacts/epics.md#AR-PROVIDER-05`
-- `_bmad-output/planning-artifacts/prd.md#Provider Readiness and Repository Binding`
-- `_bmad-output/planning-artifacts/architecture.md#Provider boundaries`
-- `_bmad-output/planning-artifacts/architecture.md#Recommended Project Layout`
-- `_bmad-output/planning-artifacts/architecture.md#External integrations`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#Story 3.3`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-02`
+- `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md#AR-PROVIDER-05`
+- `_bmad-output/initiative-folders/prd-folders/prd-folders.md#Provider Readiness and Repository Binding`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Provider boundaries`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#Recommended Project Layout`
+- `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md#External integrations`
 - `_bmad-output/project-context.md#Critical Don't-Miss Rules`
-- `_bmad-output/implementation-artifacts/3-1-configure-provider-binding-and-credential-reference.md`
-- `_bmad-output/implementation-artifacts/3-2-define-igitprovider-port-and-capability-model.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-1-configure-provider-binding-and-credential-reference-plan.md`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-2-define-igitprovider-port-and-capability-model-plan.md`
 - `Directory.Packages.props`
 - `src/Hexalith.Folders/Hexalith.Folders.csproj`
 - `tests/Hexalith.Folders.Contracts.Tests/OpenApi/TenantFolderProviderContractGroupTests.cs`
@@ -257,8 +304,8 @@ GPT-5 Codex
 ### File List
 
 - `Directory.Packages.props`
-- `_bmad-output/implementation-artifacts/3-3-implement-github-provider-adapter.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-folders/tickets/epic-provider-readiness-and-repository-binding/tickets/story-3-3-github-capability-discovery-and-safe-readiness-plan.md`
+- `_bmad-output/initiative-folders/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `src/Hexalith.Folders/Hexalith.Folders.csproj`
 - `src/Hexalith.Folders/Providers/GitHub/GitHubApiClientRequest.cs`
 - `src/Hexalith.Folders/Providers/GitHub/GitHubApiFailureCondition.cs`
