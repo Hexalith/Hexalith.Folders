@@ -15,6 +15,7 @@ using Hexalith.Folders.Server;
 
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +30,7 @@ using Xunit;
 namespace Hexalith.Folders.EventStore.Tests;
 
 /// <summary>Guards the real command host's safe-denial registration and handler ordering.</summary>
-public sealed class FoldersEventStoreHostCompositionTests
+public sealed partial class FoldersEventStoreHostCompositionTests
 {
     /// <summary>Exercises the real Gateway's configuration-driven originating authority capture.</summary>
     [Fact]
@@ -117,40 +118,97 @@ public sealed class FoldersEventStoreHostCompositionTests
     /// <summary>Executes the entry point's ordered handler chain for every trusted denial status.</summary>
     /// <param name="status">The closed downstream denial status.</param>
     /// <param name="code">The public gateway category.</param>
+    /// <param name="type">The shared EventStore problem type.</param>
+    /// <param name="title">The public safe denial title.</param>
+    /// <param name="retryable">Whether the denial can be retried.</param>
     [Theory]
-    [InlineData(401, "authentication_failure")]
-    [InlineData(403, "authorization_denied")]
-    [InlineData(404, "not_found_to_caller")]
-    [InlineData(503, "read_model_unavailable")]
-    public async Task CommandHostHandlesSafeDenialBeforeItsGlobalFallback(int status, string code)
+    [InlineData(401, "authentication_failure", "https://hexalith.io/problems/authentication-required", "Authentication required", false)]
+    [InlineData(403, "authorization_denied", "https://hexalith.io/problems/forbidden", "Authorization denied", false)]
+    [InlineData(404, "not_found_to_caller", "https://hexalith.io/problems/not-found", "Resource not available", false)]
+    [InlineData(503, "read_model_unavailable", "https://hexalith.io/problems/service-unavailable", "Read model unavailable", true)]
+    public async Task CommandHostUsesTheSharedSafeDenialHandlerBeforeItsGlobalFallback(
+        int status, string code, string type, string title, bool retryable)
     {
         using FoldersEventStoreHostFactory factory = new();
         IExceptionHandler[] handlers = [.. factory.Services.GetServices<IExceptionHandler>()];
-        handlers.First().ShouldBeOfType<FoldersDomainServiceSafeDenialExceptionHandler>();
-        handlers.ShouldContain(static handler => handler is GlobalExceptionHandler);
+        int shared = Array.FindIndex(handlers, static handler => handler is DomainServiceSafeDenialExceptionHandler);
+        int fallback = Array.FindIndex(handlers, static handler => handler is GlobalExceptionHandler);
+        shared.ShouldBeGreaterThanOrEqualTo(0);
+        fallback.ShouldBeGreaterThan(shared);
+        handlers.OfType<DomainServiceSafeDenialExceptionHandler>().ShouldHaveSingleItem();
 
         using MemoryStream body = new();
         DefaultHttpContext context = new() { RequestServices = factory.Services };
         context.Response.Body = body;
-        bool handled = false;
-        foreach (IExceptionHandler handler in handlers)
-        {
-            if (await handler.TryHandleAsync(context, new DomainServiceSafeDenialException(status),
-                TestContext.Current.CancellationToken).ConfigureAwait(true))
-            {
-                handled = true;
-                break;
-            }
-        }
+        IExceptionHandler? handledBy = await HandleAsync(handlers, context, new DomainServiceSafeDenialException(status))
+            .ConfigureAwait(true);
 
-        handled.ShouldBeTrue();
+        handledBy.ShouldBeSameAs(handlers[shared]);
         context.Response.StatusCode.ShouldBe(status);
+        context.Response.ContentType.ShouldBe("application/problem+json");
         body.Position = 0;
         using JsonDocument document = await JsonDocument.ParseAsync(body,
             cancellationToken: TestContext.Current.CancellationToken).ConfigureAwait(true);
-        document.RootElement.GetProperty("code").GetString().ShouldBe(code);
-        document.RootElement.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
-        document.RootElement.TryGetProperty("detail", out _).ShouldBeFalse();
+        JsonElement problem = document.RootElement;
+        problem.GetProperty("status").GetInt32().ShouldBe(status);
+        problem.GetProperty("type").GetString().ShouldBe(type);
+        problem.GetProperty("title").GetString().ShouldBe(title);
+        problem.GetProperty("category").GetString().ShouldBe(code);
+        problem.GetProperty("code").GetString().ShouldBe(code);
+        problem.GetProperty("retryable").GetBoolean().ShouldBe(retryable);
+        problem.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+        problem.EnumerateObject().Select(static property => property.Name).Order(StringComparer.Ordinal)
+            .ShouldBe(["category", "code", "details", "retryable", "status", "title", "type"]);
+    }
+
+    /// <summary>Does not rewrite an aborted or already-started command response.</summary>
+    /// <param name="started">Whether the response is already on the wire instead of the request having been aborted.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task CommandDenialDoesNotWriteToAnUnwritableResponse(bool started)
+        => AssertDenialDoesNotWriteAsync<UnwritableDomainServiceDenialExceptionHandler>(started,
+            new DomainServiceSafeDenialException(StatusCodes.Status503ServiceUnavailable));
+
+    private static async Task AssertDenialDoesNotWriteAsync<THandler>(bool started, Exception failure)
+        where THandler : IExceptionHandler
+    {
+        using FoldersEventStoreHostFactory factory = new();
+        IExceptionHandler[] handlers = [.. factory.Services.GetServices<IExceptionHandler>()];
+        using MemoryStream body = new();
+        DefaultHttpContext context = new() { RequestServices = factory.Services };
+        // ASP.NET Core rethrows before visiting its registered handlers if a response has started.
+        // Invoke the ordered registrations directly to verify their own defensive no-write behavior.
+        if (started)
+        {
+            context.Features.Set<IHttpResponseFeature>(new StartedFolderGatewayResponseFeature());
+        }
+
+        context.Response.Body = body;
+        context.Response.StatusCode = StatusCodes.Status202Accepted;
+        context.Response.ContentType = "text/plain";
+        context.RequestAborted = new CancellationToken(canceled: !started);
+
+        IExceptionHandler? handledBy = await HandleAsync(handlers, context, failure).ConfigureAwait(true);
+
+        handledBy.ShouldBeOfType<THandler>();
+        context.Response.StatusCode.ShouldBe(StatusCodes.Status202Accepted);
+        context.Response.ContentType.ShouldBe("text/plain");
+        body.Length.ShouldBe(0);
+    }
+
+    private static async Task<IExceptionHandler?> HandleAsync(IEnumerable<IExceptionHandler> handlers, HttpContext context,
+        Exception exception)
+    {
+        foreach (IExceptionHandler handler in handlers)
+        {
+            if (await handler.TryHandleAsync(context, exception, TestContext.Current.CancellationToken).ConfigureAwait(true))
+            {
+                return handler;
+            }
+        }
+
+        return null;
     }
 
     private static string HumanToken(bool workload = false)

@@ -32,7 +32,8 @@ builder.Services.AddDaprClient();
 builder.Services.AddHealthChecks()
     .AddEventStoreDaprHealthChecks()
     .AddEventStoreAppChannelTokenHealthCheck();
-builder.Services.AddExceptionHandler<FoldersDomainServiceSafeDenialExceptionHandler>();
+builder.Services.AddExceptionHandler<FoldersProjectionQueryUnavailableExceptionHandler>();
+builder.Services.AddExceptionHandler<UnwritableDomainServiceDenialExceptionHandler>();
 builder.Services.AddEventStore();
 builder.Services.AddEventStoreServer(builder.Configuration);
 if (string.IsNullOrEmpty(builder.Configuration["EventStore:RouteCatalog:DevelopmentBootstrap:CatalogPath"]))
