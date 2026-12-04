@@ -1,12 +1,12 @@
 ---
-validationTarget: '_bmad-output/planning-artifacts/prd.md'
+validationTarget: '_bmad-output/initiative-folders/prd-folders/prd-folders.md'
 validationDate: '2026-05-07'
 inputDocuments:
-  - "_bmad-output/planning-artifacts/product-brief-Hexalith.Folders.md"
-  - "_bmad-output/planning-artifacts/research/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md"
-  - "_bmad-output/planning-artifacts/research/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md"
-  - "_bmad-output/planning-artifacts/research/technical-forgejo-and-github-api-research-2026-05-05.md"
-  - "_bmad-output/brainstorming/brainstorming-session-20260505-070846.md"
+  - "_bmad-output/initiative-folders/product-brief-hexalith-folders/product-brief-hexalith-folders.md"
+  - "_bmad-output/initiative-folders/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/technical-forgejo-and-github-api-research-2026-05-05/technical-forgejo-and-github-api-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/brainstorming-session-20260505-070846/brainstorming-session-20260505-070846.md"
 validationStepsCompleted:
   - step-v-01-discovery
   - step-v-02-format-detection
@@ -33,7 +33,7 @@ postEditApplied: true
 
 # PRD Validation Report
 
-**PRD Being Validated:** _bmad-output/planning-artifacts/prd.md
+**PRD Being Validated:** _bmad-output/initiative-folders/prd-folders/prd-folders.md
 **Validation Date:** 2026-05-07
 **Validator:** Validation Architect (BMAD validate-prd workflow)
 
@@ -96,12 +96,12 @@ This is a production-grade BMAD PRD. It is internally coherent, well-traced, and
 
 ## Input Documents
 
-- PRD: `_bmad-output/planning-artifacts/prd.md`
-- Product Brief: `_bmad-output/planning-artifacts/product-brief-Hexalith.Folders.md`
-- Research: `_bmad-output/planning-artifacts/research/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md`
-- Research: `_bmad-output/planning-artifacts/research/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md`
-- Research: `_bmad-output/planning-artifacts/research/technical-forgejo-and-github-api-research-2026-05-05.md`
-- Brainstorming: `_bmad-output/brainstorming/brainstorming-session-20260505-070846.md`
+- PRD: `_bmad-output/initiative-folders/prd-folders/prd-folders.md`
+- Product Brief: `_bmad-output/initiative-folders/product-brief-hexalith-folders/product-brief-hexalith-folders.md`
+- Research: `_bmad-output/initiative-folders/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md`
+- Research: `_bmad-output/initiative-folders/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md`
+- Research: `_bmad-output/initiative-folders/technical-forgejo-and-github-api-research-2026-05-05/technical-forgejo-and-github-api-research-2026-05-05.md`
+- Brainstorming: `_bmad-output/initiative-folders/brainstorming-session-20260505-070846/brainstorming-session-20260505-070846.md`
 - Additional References: (none)
 
 ## Validation Findings

@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Use Hexalith.McpCli instead of a Folders-specific CLI/MCP (2026-11-10)"
+created: "2026-11-10"
+---
+
 # Sprint Change Proposal — Use Hexalith.McpCli instead of a Folders-specific CLI/MCP (2026-11-10)
 
 **Status:** Accepted 2026-11-10 by Jerome and applied (uncommitted). Edit proposals 1–7 were approved individually (incremental review), followed by final approval of the complete proposal and of the FR48/FR49 epics mirror (Section 6).
@@ -510,4 +516,3 @@ All edits were applied to the working tree and left uncommitted for Jerome.
   - The 10 failures (`NfrTraceabilityGatePreservesNativeFailureExitWithoutEchoingOutput` and nine `GovernanceReportPublicationPreservesExitCodesAndRejectsStaleResultsAsync` cases) are **pre-existing**. The failure set is identical with the HEAD baseline files restored. Each one is a child gate process exiting 134 instead of the expected exit code. That is an environment-level process abort, not document content.
   - `Hexalith.Folders.Testing.Tests` (ExitCriteriaDecisionArtifact, OpsConsoleWireflowNotes): 27 of 27 pass.
   - `Hexalith.Folders.UI.Tests` (NoMutationConsoleSweep): 19 of 19 pass.
-

@@ -4,6 +4,9 @@ date: 2026-05-31
 trigger: Post-implementation verification observations (3 items)
 scope: No sprint change required
 status: approved-pending-user-confirmation
+type: "planning-record"
+title: "Sprint Change Proposal — Post-Verification Observations"
+created: "2026-05-31"
 ---
 
 # Sprint Change Proposal — Post-Verification Observations

@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Memories Read-Facade Egress Policy"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — Memories Read-Facade Egress Policy
 
 - **Date:** 2026-07-07 19:28 CEST

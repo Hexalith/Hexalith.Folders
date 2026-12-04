@@ -43,6 +43,9 @@ excludedCandidates:
 supportingContext:
   - _bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-081620.md
   - _bmad-output/planning-artifacts/sprint-change-proposal-2026-07-07-090742.md
+type: "planning-record"
+title: "Implementation Readiness Assessment Report"
+created: "2026-07-07"
 ---
 
 # Implementation Readiness Assessment Report

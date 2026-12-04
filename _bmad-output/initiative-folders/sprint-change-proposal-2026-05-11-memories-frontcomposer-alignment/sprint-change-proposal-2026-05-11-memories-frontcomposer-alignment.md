@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal: Memories and FrontComposer Research Alignment"
+created: "2026-05-11"
+---
+
 # Sprint Change Proposal: Memories and FrontComposer Research Alignment
 
 Date: 2026-05-11

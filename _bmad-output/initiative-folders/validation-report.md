@@ -6,7 +6,7 @@ Working-tree PRD at Folders revision `4cc96fcf`. SHA-256 `dd6c722fdd5bcd36ce4e46
 
 Validated 2026-11-20T15:57:47+01:00.
 
-[PRD](prd.md) · [BMAD rubric](../../.agents/skills/bmad-prd/assets/prd-validation-checklist.md) · [Full rubric review](review-rubric.md)
+[PRD](../planning-artifacts/prd.md) · [BMAD rubric](../../.agents/skills/bmad-prd/assets/prd-validation-checklist.md) · [Full rubric review](../planning-artifacts/review-rubric.md)
 
 ## Overall verdict
 
@@ -58,7 +58,7 @@ The reconciliation instruction says “confirmation of no remote update transiti
 
 Asha's process stops with staged work and a still-valid lock. The journey immediately calls the workspace `dirty` and offers a “new lock instance.” The lock rule returns the existing instance and ownership proof while the lease is valid. Lease expiry is the documented transition from staged to dirty in this case.
 
-**Suggested edit.** Walk the same task through restart before expiry and after expiry. Give each case its observed workspace state, fence and legal acquisition behavior. [Architecture, C6 transition matrix](architecture.md)
+**Suggested edit.** Walk the same task through restart before expiry and after expiry. Give each case its observed workspace state, fence and legal acquisition behavior. [Architecture, C6 transition matrix](../planning-artifacts/architecture.md)
 
 ### Medium (8)
 
@@ -66,7 +66,7 @@ Asha's process stops with staged work and a still-valid lock. The journey immedi
 
 “Confidential operations that remain deferred” includes the shared add/change/remove command and folder archive. The PRD requires the core lifecycle and tenant administration on all four surfaces, then permits a generic inventory deferral plus a C13 declaration. A reviewer needs to know whether a deferred core cell can count as a pass.
 
-**Suggested edit.** Name the affected core operations and carry forward the November 10 decision that a deferred core operation blocks MVP. Reserve diagnostic exceptions for approved cells, and route any proposed reduction in core coverage to the product owner. [November 10 decision, §4.1 E3](sprint-change-proposal-2026-11-10.md) · [Migration inventory, Reading the rows](../../references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md)
+**Suggested edit.** Name the affected core operations and carry forward the November 10 decision that a deferred core operation blocks MVP. Reserve diagnostic exceptions for approved cells, and route any proposed reduction in core coverage to the product owner. [November 10 decision, §4.1 E3](../planning-artifacts/sprint-change-proposal-2026-11-10.md) · [Migration inventory, Reading the rows](../../references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md)
 
 **The release test lists only half the negative authorization states** · Done-ness clarity · § Actors and Contract and Quality Gates; PRD lines 570, 706, 1118
 
@@ -129,4 +129,4 @@ Jerome and the provider maintainer still need to choose the first disposable pro
 
 ## Reviewer file
 
-[Seven-dimension rubric review](review-rubric.md)
+[Seven-dimension rubric review](../planning-artifacts/review-rubric.md)

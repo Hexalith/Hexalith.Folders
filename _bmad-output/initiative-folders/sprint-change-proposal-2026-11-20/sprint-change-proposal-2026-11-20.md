@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint change proposal for the Folders repository audit"
+created: "2026-11-20"
+---
+
 # Sprint change proposal for the Folders repository audit
 
 **20 November 2026 · Applied to planning · Moderate scope**
@@ -6,19 +12,19 @@ Jerome requested “apply recommendations” after reviewing the audit of `5f39a
 
 ## 1. Issue summary
 
-The deployed Server registers an executor that reports provider commits as unsupported. The golden lifecycle test substitutes a successful executor. A caller can complete that test without a commit ever appearing on a remote ref. Separately, Workers can acknowledge an event after a retryable Memories publish failure. These are delivery gaps in Stories 12.4 and 12.5. [Server registration](../../src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs) · [Golden lifecycle fixture](../../tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs) · [Workers subscription](../../src/Hexalith.Folders.Workers/FoldersWorkersModule.cs)
+The deployed Server registers an executor that reports provider commits as unsupported. The golden lifecycle test substitutes a successful executor. A caller can complete that test without a commit ever appearing on a remote ref. Separately, Workers can acknowledge an event after a retryable Memories publish failure. These are delivery gaps in Stories 12.4 and 12.5. [Server registration](../../../src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs) · [Golden lifecycle fixture](../../../tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs) · [Workers subscription](../../../src/Hexalith.Folders.Workers/FoldersWorkersModule.cs)
 
 The audit's Debug build passed. Four Contracts tests failed both locally and in hosted CI. The packaged Release AppHost also failed to read its compiled route inventory, while the same case passed under Debug/source references. Three failing Contracts cases share a stale pending conformance inventory. The fourth found the shared Dapr integration default at `17.0.0-beta.1052` and the Folders override at `17.0.0-beta.1078`. The exact-source publication prerequisite therefore fails on this revision. [Hosted run 44606945137](https://github.com/Hexalith/Hexalith.Folders/actions/runs/44606945137)
 
 ## 2. Impact and approach
 
-**Direct adjustment to existing work.** The PRD already requires a durable commit, authorized search and an auditable result. The architecture assigns persistence to EventStore and provider transport to the adapters. The UX specification already requires read-only diagnostics with visible freshness. The work changes how maintainers implement and prove those outcomes. A rollback would discard working content and authorization behavior without supplying the missing executor or retry. Narrowing the MVP to the passing synthetic lifecycle would drop the remote outcome the PRD requires. [PRD](prd.md) · [Architecture](architecture.md) · [UX specification](ux-design-specification.md)
+**Direct adjustment to existing work.** The PRD already requires a durable commit, authorized search and an auditable result. The architecture assigns persistence to EventStore and provider transport to the adapters. The UX specification already requires read-only diagnostics with visible freshness. The work changes how maintainers implement and prove those outcomes. A rollback would discard working content and authorization behavior without supplying the missing executor or retry. Narrowing the MVP to the passing synthetic lifecycle would drop the remote outcome the PRD requires. [PRD](../../planning-artifacts/prd.md) · [Architecture](../../planning-artifacts/architecture.md) · [UX specification](../../planning-artifacts/ux-design-specification.md)
 
-**Dependencies.** Stories 12.4 and 12.5 share durable state, content and confidential-value prerequisites in 12.1–12.3 and 12.7. Delivering the executor precedes the full 3.14 provisioning journey and the 4.21 real-commit proof. The 10.8 search journey consumes 12.5. Story 13.4 depends on 12.1, 12.2 and 13.2. The live-write rollout uses 13.1 transport evidence. The production drill depends on the external EventStore recovery capability. Use the manifest for execution order and eligibility. A story's audit priority measures impact, not permission to bypass a prerequisite. [Execution manifest](planning-story-manifest.yaml)
+**Dependencies.** Stories 12.4 and 12.5 share durable state, content and confidential-value prerequisites in 12.1–12.3 and 12.7. Delivering the executor precedes the full 3.14 provisioning journey and the 4.21 real-commit proof. The 10.8 search journey consumes 12.5. Story 13.4 depends on 12.1, 12.2 and 13.2. The live-write rollout uses 13.1 transport evidence. The production drill depends on the external EventStore recovery capability. Use the manifest for execution order and eligibility. A story's audit priority measures impact, not permission to bypass a prerequisite. [Execution manifest](../../planning-artifacts/planning-story-manifest.yaml)
 
 ## 3. Applied edits and acceptance checks
 
-Finding numbers follow the audit. The first three entries are in recommended delivery order. Seven story criteria are in the canonical epic file. The release, generator-isolation, onboarding and shared-workflow maintenance actions are in the sprint tracker. [Canonical stories](epics.md) · [Sprint tracker](../implementation-artifacts/sprint-status.yaml)
+Finding numbers follow the audit. The first three entries are in recommended delivery order. Seven story criteria are in the canonical epic file. The release, generator-isolation, onboarding and shared-workflow maintenance actions are in the sprint tracker. [Canonical stories](../../planning-artifacts/epics.md) · [Sprint tracker](../../implementation-artifacts/sprint-status.yaml)
 
 | Finding and owner | Previous planning or observed behavior | Applied change and evidence required for closure |
 | --- | --- | --- |
@@ -41,7 +47,7 @@ Finding numbers follow the audit. The first three entries are in recommended del
 | Next eligible delivery | Transport qualification, 2–4 days. First provider lifecycle, 1–3 weeks. Index recovery, 3–7 days. Readiness, 2–4 days. | Jerome and the provider maintainer select the disposable provider fixture. One successful provider can establish a vertical slice. Both provider contract suites still apply to readiness claims. Workers can proceed alongside the executor when their shared prerequisites are met. |
 | Operational qualification | First durable audit slice, 1–2 weeks. Preproduction and recovery evidence, 1–3 weeks after dependencies arrive. | Confirm the target cluster, rendered overlays, two replicas and a durable broker. Exercise a real provider, measure throughput and lag, and time the regional-loss drill against the five-minute RPO and four-hour RTO. External availability affects calendar duration. |
 
-The EventStore callback-token omission is a **suspected deployment gap**. The checked-in file contains patch fragments. Story 13.7 now checks the rendered sidecar and application references together and exercises the callback. A platform overlay may already provide the pair. If a deployed service already recovers indexing failures or supplies the audit projection, its owner can satisfy the relevant story by demonstrating the same end-to-end recovery and tenant checks. [Production profile](../../docs/deployment/supported-mvp-profile.md) · [Patch fragments](../../deploy/dapr/production/sidecar-config-bindings.yaml)
+The EventStore callback-token omission is a **suspected deployment gap**. The checked-in file contains patch fragments. Story 13.7 now checks the rendered sidecar and application references together and exercises the callback. A platform overlay may already provide the pair. If a deployed service already recovers indexing failures or supplies the audit projection, its owner can satisfy the relevant story by demonstrating the same end-to-end recovery and tenant checks. [Production profile](../../../docs/deployment/supported-mvp-profile.md) · [Patch fragments](../../../deploy/dapr/production/sidecar-config-bindings.yaml)
 
 ## 5. Handoff and workflow record
 

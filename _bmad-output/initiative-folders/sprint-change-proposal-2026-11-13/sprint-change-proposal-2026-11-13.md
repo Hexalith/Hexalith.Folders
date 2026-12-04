@@ -9,6 +9,8 @@ scope_classification: moderate
 repositories:
   - Hexalith.Folders (this repository)
   - Hexalith.Platform (references/Hexalith.Platform, observed at 32643bde39b4da0e4538f8388e225727f82122f6)
+type: "planning-record"
+created: "2026-11-13"
 ---
 
 # Sprint Change Proposal — run-owned workload-binding authority (2026-11-13)

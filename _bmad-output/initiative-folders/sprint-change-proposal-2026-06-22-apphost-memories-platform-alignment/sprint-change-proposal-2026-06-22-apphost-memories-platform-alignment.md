@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — AppHost Platform Alignment & Memories Search-Index Integration"
+created: "2026-06-22"
+---
+
 # Sprint Change Proposal — AppHost Platform Alignment & Memories Search-Index Integration
 
 - **Date:** 2026-06-22

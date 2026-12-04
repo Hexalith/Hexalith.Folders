@@ -4,6 +4,9 @@ date: 2026-05-31
 trigger: Systemic test-host DI-composition red surfaced during 2-8b verification
 scope: Moderate — reopen Epic 7, add Story 7.18 (no PRD/architecture/UX change)
 status: approved-pending-user-confirmation
+type: "planning-record"
+title: "Sprint Change Proposal — Restore Shared Test-Host Composition Baseline"
+created: "2026-05-31"
 ---
 
 # Sprint Change Proposal — Restore Shared Test-Host Composition Baseline

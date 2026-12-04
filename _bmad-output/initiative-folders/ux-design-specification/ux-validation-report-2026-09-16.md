@@ -1,6 +1,6 @@
 # UX Validation Report — Folders
 
-- **Specification:** `_bmad-output/planning-artifacts/ux-design-specification.md`
+- **Specification:** `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md`
 - **Format:** legacy single-document (no `DESIGN.md` / `EXPERIENCE.md` spine pair)
 - **Run at:** 2026-09-16
 - **Trigger:** bmad-ux Update mode, Reviewer Gate at Finalize

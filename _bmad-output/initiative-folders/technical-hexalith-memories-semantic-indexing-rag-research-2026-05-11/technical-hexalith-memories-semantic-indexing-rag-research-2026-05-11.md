@@ -10,6 +10,9 @@ user_name: 'Jerome'
 date: '2026-05-11'
 web_research_enabled: true
 source_verification: true
+type: "research"
+title: "Research Report: technical"
+created: "2026-05-11"
 ---
 
 > [!WARNING]
@@ -105,7 +108,7 @@ _In-Memory Databases:_ In-memory test doubles are appropriate for unit tests; pr
 
 _Data Warehousing:_ Out of scope for added-file RAG. Audit and operational evidence remain metadata-only projections, not a RAG data warehouse.
 
-_Sources:_ Local files `Hexalith.Memories/src/Hexalith.Memories.Redis/README.md`, `Hexalith.Memories/src/Hexalith.Memories.Server/Workflows/IngestionWorkflow.cs`, `_bmad-output/planning-artifacts/architecture.md`; [Azure AI Search vector overview](https://learn.microsoft.com/en-us/azure/search/vector-search-overview).
+_Sources:_ Local files `Hexalith.Memories/src/Hexalith.Memories.Redis/README.md`, `Hexalith.Memories/src/Hexalith.Memories.Server/Workflows/IngestionWorkflow.cs`, `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`; [Azure AI Search vector overview](https://learn.microsoft.com/en-us/azure/search/vector-search-overview).
 
 ### Development Tools and Platforms
 
@@ -245,7 +248,7 @@ _Circuit Breaker Pattern:_ Use Dapr resiliency policies and Folders-side status 
 
 _Saga Pattern:_ Treat indexing as a process-manager workflow after the file mutation/commit, not as part of the aggregate transaction. If indexing fails, file write remains durable and indexing can retry/reconcile.
 
-_Source:_ [Dapr resiliency overview](https://docs.dapr.io/operations/resiliency/resiliency-overview/), [Dapr service invocation overview](https://docs.dapr.io/developing-applications/building-blocks/service-invocation/service-invocation-overview/), local files `Hexalith.Memories/src/Hexalith.Memories.Server/Workflows/IngestionWorkflow.cs`, `_bmad-output/planning-artifacts/architecture.md`.
+_Source:_ [Dapr resiliency overview](https://docs.dapr.io/operations/resiliency/resiliency-overview/), [Dapr service invocation overview](https://docs.dapr.io/developing-applications/building-blocks/service-invocation/service-invocation-overview/), local files `Hexalith.Memories/src/Hexalith.Memories.Server/Workflows/IngestionWorkflow.cs`, `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`.
 
 ### Event-Driven Integration
 
@@ -266,7 +269,7 @@ _Message Broker Patterns:_ Redis pub/sub component is the local path; broker sel
 
 _CQRS Patterns:_ Folders projections should track indexing status and query eligibility; Memories indexes are derived read models for search.
 
-_Source:_ [Dapr pub/sub overview](https://docs.dapr.io/developing-applications/building-blocks/pubsub/pubsub-overview/), [CloudEvents specification](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md), local files `Hexalith.Memories/docs/dev/eventstore-integration.md`, `Hexalith.Memories/src/Hexalith.Memories.EventStore/EventIngestionService.cs`, `_bmad-output/planning-artifacts/research/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md`.
+_Source:_ [Dapr pub/sub overview](https://docs.dapr.io/developing-applications/building-blocks/pubsub/pubsub-overview/), [CloudEvents specification](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md), local files `Hexalith.Memories/docs/dev/eventstore-integration.md`, `Hexalith.Memories/src/Hexalith.Memories.EventStore/EventIngestionService.cs`, `_bmad-output/initiative-folders/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md`.
 
 ### Integration Security Patterns
 
@@ -306,7 +309,7 @@ Recommended component roles:
 - `Hexalith.Folders.Client`, CLI, MCP: wrap the Folders API/SDK, not Memories directly.
 - `Hexalith.Memories`: extraction, embeddings, syntactic/semantic/graph indexes, hybrid retrieval, ingestion failure recovery.
 
-_Source:_ [CQRS pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs), local files `_bmad-output/planning-artifacts/architecture.md`, `Hexalith.Memories/src/Hexalith.Memories.Server/Workflows/IngestionWorkflow.cs`.
+_Source:_ [CQRS pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs), local files `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`, `Hexalith.Memories/src/Hexalith.Memories.Server/Workflows/IngestionWorkflow.cs`.
 
 ### Design Principles and Best Practices
 
@@ -372,7 +375,7 @@ Recommended layers:
 
 This is stricter than generic search security trimming because a result returned from Memories may already include snippets/content. Folders should minimize overbroad Memories queries and should fail closed if it cannot prove current authorization or projection freshness.
 
-_Source:_ [Security filter pattern for search](https://learn.microsoft.com/en-us/azure/search/search-security-trimming-for-azure-search), [Dapr security concepts](https://docs.dapr.io/concepts/security-concept/), local files `_bmad-output/project-context.md`, `_bmad-output/planning-artifacts/architecture.md`.
+_Source:_ [Security filter pattern for search](https://learn.microsoft.com/en-us/azure/search/search-security-trimming-for-azure-search), [Dapr security concepts](https://docs.dapr.io/concepts/security-concept/), local files `_bmad-output/project-context.md`, `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`.
 
 ### Data Architecture Patterns
 
@@ -401,7 +404,7 @@ Recommended metadata keys in Memories:
 
 Avoid raw path in Memories metadata unless C9 sensitivity policy permits it. Use source URI and hashed/canonical path metadata for correlation, and render paths from Folders projections after authorization.
 
-_Source:_ [CQRS pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs), local files `Hexalith.Memories/src/Hexalith.Memories.Server/Activities/Indexing/IndexSyntacticActivity.cs`, `Hexalith.Memories/src/Hexalith.Memories.Contracts/V1/MemoryUnit.cs`, `_bmad-output/planning-artifacts/architecture.md`.
+_Source:_ [CQRS pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs), local files `Hexalith.Memories/src/Hexalith.Memories.Server/Activities/Indexing/IndexSyntacticActivity.cs`, `Hexalith.Memories/src/Hexalith.Memories.Contracts/V1/MemoryUnit.cs`, `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md`.
 
 ### Deployment and Operations Architecture
 

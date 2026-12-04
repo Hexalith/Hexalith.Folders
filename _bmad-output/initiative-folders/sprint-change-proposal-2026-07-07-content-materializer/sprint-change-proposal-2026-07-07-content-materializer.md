@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Real Content Materializer for Search-Index Population"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — Real Content Materializer for Search-Index Population
 
 - **Date:** 2026-07-07

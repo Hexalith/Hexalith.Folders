@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Story 8.5 externally-blocked AC split"
+created: "2026-06-23"
+---
+
 # Sprint Change Proposal — Story 8.5 externally-blocked AC split
 
 - **Date:** 2026-06-23

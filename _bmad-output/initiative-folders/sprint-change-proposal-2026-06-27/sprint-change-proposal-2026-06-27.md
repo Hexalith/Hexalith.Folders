@@ -9,6 +9,9 @@ approvedAt: "2026-06-28"
 approvalRecord: "User selected continue (`c`) on 2026-06-28."
 verificationStatus: "Passed after adding Hexalith.PolymorphicSerializations as a root references/ submodule."
 scope_classification: Moderate
+type: "planning-record"
+title: "Sprint Change Proposal: Implementation Readiness Reconciliation"
+created: "2026-06-27"
 ---
 
 # Sprint Change Proposal: Implementation Readiness Reconciliation

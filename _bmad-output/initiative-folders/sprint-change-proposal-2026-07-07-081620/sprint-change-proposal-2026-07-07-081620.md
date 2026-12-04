@@ -8,6 +8,9 @@ status: approved
 scope_classification: moderate
 approved_at: 2026-07-07T08:25:25+02:00
 approved_by: Jerome
+type: "planning-record"
+title: "Sprint Change Proposal - Domain-Focus Platform Refactoring"
+created: "2026-07-07"
 ---
 
 # Sprint Change Proposal - Domain-Focus Platform Refactoring

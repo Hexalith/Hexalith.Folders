@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Seed-Backed Ops-Console Diagnostics & Transition-Evidence Read Models"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — Seed-Backed Ops-Console Diagnostics & Transition-Evidence Read Models
 
 - **Date:** 2026-07-07

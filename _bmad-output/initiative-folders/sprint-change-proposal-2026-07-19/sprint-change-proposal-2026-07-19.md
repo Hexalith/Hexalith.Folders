@@ -26,6 +26,8 @@ preserves:
 executionAllowance:
   - "12-6-implement-durable-all-mutations-idempotency-and-expired-key-precedence"
   - "10-8-real-produce-index-authorize-hydrate-redact-search-round-trip"
+type: "planning-record"
+created: "2026-07-19"
 ---
 
 # Sprint Change Proposal — Canonical Planning Reconciliation

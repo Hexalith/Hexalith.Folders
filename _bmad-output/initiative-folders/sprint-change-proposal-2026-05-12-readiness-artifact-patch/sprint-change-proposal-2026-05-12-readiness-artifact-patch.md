@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal: Implementation Readiness Artifact Patch"
+created: "2026-05-12"
+---
+
 # Sprint Change Proposal: Implementation Readiness Artifact Patch
 
 Date: 2026-05-12

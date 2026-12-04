@@ -13,6 +13,9 @@ sprint_status_modified: false
 general_execution_hold: true
 execution_authorization: relock-only
 next_workflow: bmad-create-epics-and-stories
+type: "planning-record"
+title: "Sprint Change Proposal — Planning-Authority Relock Execution Packet"
+created: "2026-09-17"
 ---
 
 # Sprint Change Proposal — Planning-Authority Relock Execution Packet

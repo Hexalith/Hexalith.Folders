@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Package Currency Update (Conservative / Stable-First)"
+created: "2026-06-09"
+---
+
 # Sprint Change Proposal — Package Currency Update (Conservative / Stable-First)
 
 - **Date:** 2026-06-09

@@ -9,6 +9,9 @@ scope_classification: moderate
 prepared_for: Jerome
 approved_at: 2026-07-07T09:20:00+02:00
 approved_by: Jerome
+type: "planning-record"
+title: "Sprint Change Proposal - Implementation Readiness Remediation"
+created: "2026-07-07"
 ---
 
 # Sprint Change Proposal - Implementation Readiness Remediation

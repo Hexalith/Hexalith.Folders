@@ -17,6 +17,9 @@ inputDocuments:
 supportingDocumentsExcluded:
   - _bmad-output/planning-artifacts/prd-validation-report.md
   - _bmad-output/planning-artifacts/reconcile-architecture.md
+type: "planning-record"
+title: "Implementation Readiness Assessment Report"
+created: "2026-07-15"
 ---
 
 # Implementation Readiness Assessment Report

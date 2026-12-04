@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Implementation Readiness Assessment — Folders"
+created: "2026-09-17"
+---
+
 # Implementation Readiness Assessment — Folders
 
 - **Assessment date:** 2026-09-17

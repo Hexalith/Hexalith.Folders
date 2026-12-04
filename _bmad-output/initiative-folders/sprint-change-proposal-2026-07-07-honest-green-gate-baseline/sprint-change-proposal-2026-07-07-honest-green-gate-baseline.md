@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Honest-Green UI E2E + Accessibility Gate Baseline"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — Honest-Green UI E2E + Accessibility Gate Baseline
 
 - **Date:** 2026-07-07

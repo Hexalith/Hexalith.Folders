@@ -29,6 +29,8 @@ amends:
 preserves:
   - "_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-15.md"
   - "_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-14.md"
+type: "planning-record"
+created: "2026-07-15"
 ---
 
 # Sprint Change Proposal — Post-Readiness Authority and Delivery Reconciliation

@@ -5,6 +5,9 @@ date: 2026-05-18
 workflow: bmad-correct-course
 status: approved-direct-fix
 change_scope: minor
+type: "planning-record"
+title: "Sprint Change Proposal: Story 2.4 Readiness Drift"
+created: "2026-05-18"
 ---
 
 # Sprint Change Proposal: Story 2.4 Readiness Drift

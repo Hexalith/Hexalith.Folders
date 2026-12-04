@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — EventStore Gateway Test-Double Rejection-Propagation Guard"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — EventStore Gateway Test-Double Rejection-Propagation Guard
 
 - **Date:** 2026-07-07

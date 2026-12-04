@@ -12,6 +12,9 @@ sprint_status_modified: false
 general_execution_hold: true
 sprint_status_regeneration_authorized: false
 ordinary_story_execution_authorized: false
+type: "planning-record"
+title: "Sprint Change Proposal — Post-Generation Approval and Freeze-Gate Reconciliation"
+created: "2026-09-20"
 ---
 
 # Sprint Change Proposal — Post-Generation Approval and Freeze-Gate Reconciliation

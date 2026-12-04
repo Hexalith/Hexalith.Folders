@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Stand up & run the DCP-capable AppHost lane (Epic 10 live evidence)"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — Stand up & run the DCP-capable AppHost lane (Epic 10 live evidence)
 
 - **Date:** 2026-07-07

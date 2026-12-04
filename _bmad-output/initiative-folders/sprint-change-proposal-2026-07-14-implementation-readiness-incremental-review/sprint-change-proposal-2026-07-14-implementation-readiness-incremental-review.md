@@ -29,6 +29,8 @@ preservedArtifacts:
   - "_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-14.md"
   - "_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-14.md"
   - "_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-14-implementation-readiness-structural-correction.md"
+type: "planning-record"
+created: "2026-07-14"
 ---
 
 # Sprint Change Proposal — Implementation-Readiness Incremental Review

@@ -10,6 +10,9 @@ user_name: 'Jerome'
 date: '2026-05-05'
 web_research_enabled: true
 source_verification: true
+type: "research"
+title: "Research Report: technical"
+created: "2026-05-05"
 ---
 
 # Research Report: technical
@@ -147,7 +150,7 @@ _Migration Patterns:_ Start with explicit Folder and Organization aggregate stre
 _Emerging Technologies:_ DAPR/Aspire integration provides the distributed-app host and sidecar model; EventStore wraps it in domain-specific event sourcing.
 _Legacy Technology:_ Avoid direct repository classes that mutate database rows as the source of truth; use projections for read models.
 _Community Trends:_ Event-driven and DAPR-backed architectures favor portable infrastructure contracts, but this module should follow the established Hexalith codebase patterns over generic external templates.
-_Sources:_ https://www.nuget.org/packages/Hexalith.GitStorage.Events/1.4.0, https://github.com/Hexalith/Hexalith.EventStore, local file `_bmad-output/brainstorming/brainstorming-session-20260505-070846.md`.
+_Sources:_ https://www.nuget.org/packages/Hexalith.GitStorage.Events/1.4.0, https://github.com/Hexalith/Hexalith.EventStore, local file `_bmad-output/initiative-folders/brainstorming-session-20260505-070846/brainstorming-session-20260505-070846.md`.
 
 ## Integration Patterns Analysis
 
@@ -240,7 +243,7 @@ _Point-to-Point Integration:_ Acceptable only for EventStore-to-domain-service i
 _API Gateway Patterns:_ EventStore is the gateway for aggregate writes and projection reads.
 _Service Mesh:_ DAPR sidecars provide service invocation and infrastructure abstraction. A separate service mesh is optional deployment infrastructure, not a domain design requirement.
 _Enterprise Service Bus:_ Not needed; use DAPR pub/sub and explicit command/process-manager flows.
-_Sources:_ https://docs.dapr.io/developing-applications/building-blocks/service-invocation/service-invocation-overview/, local files `Hexalith.EventStore/src/Hexalith.EventStore.Server/DomainServices/DomainServiceResolver.cs`, `Hexalith.EventStore/src/Hexalith.EventStore.Server/DomainServices/DomainServiceRegistration.cs`, `_bmad-output/brainstorming/brainstorming-session-20260505-070846.md`.
+_Sources:_ https://docs.dapr.io/developing-applications/building-blocks/service-invocation/service-invocation-overview/, local files `Hexalith.EventStore/src/Hexalith.EventStore.Server/DomainServices/DomainServiceResolver.cs`, `Hexalith.EventStore/src/Hexalith.EventStore.Server/DomainServices/DomainServiceRegistration.cs`, `_bmad-output/initiative-folders/brainstorming-session-20260505-070846/brainstorming-session-20260505-070846.md`.
 
 ### Microservices Integration Patterns
 
@@ -308,7 +311,7 @@ Recommended aggregate boundaries:
 
 The system boundary should keep `Hexalith.Tenants` responsible for tenant lifecycle and keep `Hexalith.Folders` responsible for organization/folder behavior inside a tenant. Cross-aggregate consistency should use process managers or sagas. Do not attempt distributed transactions across organization, folder, Git provider, projection, and external storage resources.
 
-_Sources:_ https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing, https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs, local files `Hexalith.EventStore/docs/concepts/architecture-overview.md`, `Hexalith.EventStore/docs/concepts/command-lifecycle.md`, `Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.cs`, `_bmad-output/brainstorming/brainstorming-session-20260505-070846.md`.
+_Sources:_ https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing, https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs, local files `Hexalith.EventStore/docs/concepts/architecture-overview.md`, `Hexalith.EventStore/docs/concepts/command-lifecycle.md`, `Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.cs`, `_bmad-output/initiative-folders/brainstorming-session-20260505-070846/brainstorming-session-20260505-070846.md`.
 
 ### Design Principles and Best Practices
 
@@ -792,7 +795,7 @@ Initial aggregate boundaries:
 - `OrganizationAggregate`: provider bindings, defaults, ACL baseline, organization folder-domain readiness.
 - `FolderAggregate`: folder lifecycle, repository binding, storage mode, workspace readiness, ACL overrides, compact file operation facts.
 
-_Sources:_ local files `Hexalith.EventStore/docs/concepts/architecture-overview.md`, `_bmad-output/brainstorming/brainstorming-session-20260505-070846.md`.
+_Sources:_ local files `Hexalith.EventStore/docs/concepts/architecture-overview.md`, `_bmad-output/initiative-folders/brainstorming-session-20260505-070846/brainstorming-session-20260505-070846.md`.
 
 ### Technology Selection
 

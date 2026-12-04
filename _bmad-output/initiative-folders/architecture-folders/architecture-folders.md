@@ -9,20 +9,20 @@ stepsCompleted:
   - 7
   - 8
 inputDocuments:
-  - "_bmad-output/planning-artifacts/prd.md"
-  - "_bmad-output/planning-artifacts/prd-validation-report.md"
-  - "_bmad-output/planning-artifacts/product-brief-Hexalith.Folders.md"
-  - "_bmad-output/planning-artifacts/research/technical-forgejo-and-github-api-research-2026-05-05.md"
-  - "_bmad-output/planning-artifacts/research/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md"
-  - "_bmad-output/planning-artifacts/research/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md"
-  - "_bmad-output/planning-artifacts/research/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md"
-  - "_bmad-output/planning-artifacts/research/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md"
-  - "_bmad-output/planning-artifacts/ux-design-specification.md"
-  - "_bmad-output/planning-artifacts/implementation-readiness.md"
-  - "_bmad-output/planning-artifacts/reconcile-architecture-downstream-2026-09-16.md"
-  - "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-20.md"
+  - "_bmad-output/initiative-folders/prd-folders/prd-folders.md"
+  - "_bmad-output/initiative-folders/prd-validation-report.md"
+  - "_bmad-output/initiative-folders/product-brief-hexalith-folders/product-brief-hexalith-folders.md"
+  - "_bmad-output/initiative-folders/technical-forgejo-and-github-api-research-2026-05-05/technical-forgejo-and-github-api-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md"
+  - "_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md"
+  - "_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md"
+  - "_bmad-output/initiative-folders/implementation-readiness/implementation-readiness.md"
+  - "_bmad-output/initiative-folders/reconcile-architecture-downstream-2026-09-16.md"
+  - "_bmad-output/initiative-folders/sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md"
   - "_bmad-output/implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md"
-  - "_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-15.md"
+  - "_bmad-output/initiative-folders/sprint-change-proposal-2026-09-15/sprint-change-proposal-2026-09-15.md"
 documentCounts:
   prd: 1
   prdValidation: 1
@@ -45,6 +45,9 @@ uxDesignIncludedAt: '2026-05-11'
 updated: '2026-11-20'
 reconciledTo: '2026-11-20 repository and PRD audit, validation findings, September corrective approvals, and October–November owner decisions'
 implementationReadiness: 'MVP release blocked. Story 1.17 operational entry and closure on hold.'
+type: "architecture"
+title: "Architecture Decision Document"
+created: "2026-05-07"
 ---
 
 # Architecture Decision Document
@@ -73,14 +76,14 @@ Eleven NFR categories drive architecture (nine original, plus Edge Security & De
 - Primary domain: API/backend service module (developer infrastructure / AI workspace storage)
 - Project context: Greenfield product built on top of mature Hexalith ecosystem modules (Hexalith.Tenants, Hexalith.EventStore, Hexalith.FrontComposer)
 - The REST host and generated SDK share the versioned OpenAPI contract. For eligible operations, the McpCli CLI and MCP heads dispatch decorated Folders Contracts through the EventStore Gateway. Both paths enforce tenant and folder authority, mutation idempotency and the same result policy at the domain boundary. Audit, diagnostics and cross-workspace search expose metadata only. Authorized live-workspace reads may return bounded ranges or snippets under file policy and C4. McpCli owns its error documents and CLI exit codes. Decision A-12 and the C13 parity oracle bind the mappings.
-- Folders declares 13 commands and 28 queries. Inventory 1.1.0 defers confidential operations C01 and C10. Seven console diagnostics remain undecorated. Runtime enrollment requires authorization, persisted outcomes and parity evidence for the included operations. The two legacy binaries remain available for compatibility until the Story 5.15 retirement gates pass. [Declaration handoff](../../docs/contract/mcpcli-folders-operation-declarations.md) · [Approved inventory](../../references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md)
+- Folders declares 13 commands and 28 queries. Inventory 1.1.0 defers confidential operations C01 and C10. Seven console diagnostics remain undecorated. Runtime enrollment requires authorization, persisted outcomes and parity evidence for the included operations. The two legacy binaries remain available for compatibility until the Story 5.15 retirement gates pass. [Declaration handoff](../../../docs/contract/mcpcli-folders-operation-declarations.md) · [Approved inventory](../../../references/Hexalith.McpCli/_bmad-output/implementation-artifacts/folders-migration-inventory-v1.1.0.md)
 - C1–C5 have approved targets for capacity, freshness, retention, input bounds and scale. The Architecture Exit Criteria section identifies the governing artifacts and the evidence needed at release.
 
 ### Technical Constraints & Dependencies
 
 **Ecosystem-imposed (non-negotiable):**
 
-- Folders targets `net11.0` with the .NET SDK pinned in `global.json` and C# language settings inherited from the build. [SDK](../../global.json) · [Build properties](../../Directory.Build.props)
+- Folders targets `net11.0` with the .NET SDK pinned in `global.json` and C# language settings inherited from the build. [SDK](../../../global.json) · [Build properties](../../../Directory.Build.props)
 - Hexalith.EventStore as command/query/event/projection mechanics (no parallel write-side framework)
 - Hexalith.Tenants as the source of truth for tenant identity, lifecycle, and membership; consumed via Dapr pub/sub on `tenants.events` with a local fail-closed tenant-access projection
 - Dapr sidecars for pub/sub, state store, service invocation, actors, access control, resiliency
@@ -137,14 +140,14 @@ These concerns recur across multiple components and must be designed once, not p
 
 Two later technical research reports have been added as architecture inputs:
 
-- `_bmad-output/planning-artifacts/research/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md`
-- `_bmad-output/planning-artifacts/research/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md`
+- `_bmad-output/initiative-folders/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11/technical-hexalith-memories-semantic-indexing-rag-research-2026-05-11.md`
+- `_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md`
 
 **Memories search indexing**
 
 Workers consume durable Folders events and publish `SearchIndexEntryChanged` or `SearchIndexEntryRemoved` over Dapr pub/sub. The event identity must survive redelivery. The Folders bridge tracks the indexed version, publication status and tombstones. A Memories outage leaves the authoritative Folders mutation intact. Story 12.5 owns retry and recovery.
 
-PD5 limits MVP index material to policy-approved, C4-bounded metadata. File bodies and snippets stay outside Memories indexing. A change to that scope requires a new product decision, C9 review and its own scheduled work. The authorized live-workspace content reader serves a separate capability. The read path and Story 10.8 acceptance criteria appear under [Query Facade](#query-facade-story-105). [PRD](prd.md)
+PD5 limits MVP index material to policy-approved, C4-bounded metadata. File bodies and snippets stay outside Memories indexing. A change to that scope requires a new product decision, C9 review and its own scheduled work. The authorized live-workspace content reader serves a separate capability. The read path and Story 10.8 acceptance criteria appear under [Query Facade](#query-facade-story-105). [PRD](../prd-folders/prd-folders.md)
 
 **Hexalith.FrontComposer integration implications:**
 
@@ -170,14 +173,14 @@ The Memories search-index read side is an **authorized Folders query facade** ov
 - **Server read path.** `Hexalith.Folders.Server` implements `IFolderSearchSource` with the typed `MemoriesClient.SearchAsync` call. The Server selects an absolute `Memories:BaseAddress` when configured, in any environment. Otherwise it builds the Dapr invocation URL for app ID `memories` from the sidecar endpoint or port. `HEXALITH_MEMORIES_API_TOKEN` supplies the bearer when configured. Clients reach the Folders operation over REST/SDK or, once enrolled, McpCli/Gateway.
 - **Shared-index security-trim (load-bearing).** Indexed Folders content shares one physical Memories tenant (`folders-index`), so Memories' own tenant scoping does NOT isolate Folders managed tenants. The facade constrains the query server-side with `AttributeFilters["folders.managedTenantId"]` (+ `folders.organizationId`/`folders.folderId` and `folders.status = active` to exclude archived units) AND, authoritatively, re-checks every returned hit Folders-side against the caller's authorized `(managedTenantId, organizationId, folderId, workspaceId)`. The Folders-side trim — not the attribute filter — is the load-bearing tenant-isolation control; the attribute filter is defense-in-depth.
 - **Non-authoritative hydration.** The index is security-untrusted and may be stale: it decides *which* rows appear, never *what each row shows*. The facade recovers identity only from `ScoredResult.SourceUri` (the content snippet is dropped), then hydrates each surviving hit from the authoritative Folders bridge read model (`ISemanticIndexingBridgeReadModel.ListFolderAsync`), dropping any hit without a current entry or not in a live indexed state. Authorization (JWT → claim transform → tenant-access freshness → folder read grant and authorized scope) runs BEFORE any egress; results are metadata-only (no snippets, raw paths, source URIs, or memory-unit ids).
-- **Supported-profile egress.** Verify the deployed Server’s resolved address goes through its sidecar to app ID `memories` for `GET /api/search`. Qualify that route with mTLS and the deny-by-default Dapr policy, including a denied invocation. An absolute direct URL bypasses those controls. Workers publish index events through pub/sub. They have no search invoke grant. [Server registration](../../src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs) · [Dapr access policy](../../deploy/dapr/production/accesscontrol.yaml)
-- The shipped Server registers `EventStoreSemanticIndexingBridgeStore` as a read-only bridge. Workers own publication and bridge updates. Story 10.9 protects the metadata-only boundary. Story 10.8 must prove authorized change and removal through Memories after publication refusal and restart, including stale-hit removal and a drained backlog. A working bridge registration establishes only the read path. [Server registration](../../src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs) · [November acceptance criteria](sprint-change-proposal-2026-11-20.md)
+- **Supported-profile egress.** Verify the deployed Server’s resolved address goes through its sidecar to app ID `memories` for `GET /api/search`. Qualify that route with mTLS and the deny-by-default Dapr policy, including a denied invocation. An absolute direct URL bypasses those controls. Workers publish index events through pub/sub. They have no search invoke grant. [Server registration](../../../src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs) · [Dapr access policy](../../../deploy/dapr/production/accesscontrol.yaml)
+- The shipped Server registers `EventStoreSemanticIndexingBridgeStore` as a read-only bridge. Workers own publication and bridge updates. Story 10.9 protects the metadata-only boundary. Story 10.8 must prove authorized change and removal through Memories after publication refusal and restart, including stale-hit removal and a drained backlog. A working bridge registration establishes only the read path. [Server registration](../../../src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs) · [November acceptance criteria](../sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md)
 
 ### Ops Console & Transition-Evidence Read Models (MVP limitation)
 
-The console reads metadata through Folders query ports. The Server registers EventStore-backed readers for folder lifecycle, workspace lock, workspace status, cleanup and task status. The separate diagnostics, transition-evidence, audit trail, audit record and timeline ports still have process-local defaults. A seeded endpoint test can therefore return a valid-looking result that another replica cannot reproduce. [Host composition](../../src/Hexalith.Folders.Server/FoldersServerHostComposition.cs) · [Read-model registrations](../../src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs)
+The console reads metadata through Folders query ports. The Server registers EventStore-backed readers for folder lifecycle, workspace lock, workspace status, cleanup and task status. The separate diagnostics, transition-evidence, audit trail, audit record and timeline ports still have process-local defaults. A seeded endpoint test can therefore return a valid-looking result that another replica cannot reproduce. [Host composition](../../../src/Hexalith.Folders.Server/FoldersServerHostComposition.cs) · [Read-model registrations](../../../src/Hexalith.Folders/FoldersServiceCollectionExtensions.cs)
 
-Story 4.18 owns transition evidence. Stories 6.12–6.14 own diagnostic population and the deployed console journey. D-10 requires durable metadata-only audit and timeline readers behind the existing ports. Story 6.14 must retrieve the same accepted operation on a second replica and after an empty-checkpoint rebuild, with deterministic ordering, freshness, tenant denial and redaction. A safe empty or unavailable response remains valid failure behavior. [Canonical stories](epics.md)
+Story 4.18 owns transition evidence. Stories 6.12–6.14 own diagnostic population and the deployed console journey. D-10 requires durable metadata-only audit and timeline readers behind the existing ports. Story 6.14 must retrieve the same accepted operation on a second replica and after an empty-checkpoint rebuild, with deterministic ordering, freshness, tenant denial and redaction. A safe empty or unavailable response remains valid failure behavior. [Canonical stories](../archive-v6/planning-artifacts/epics.md)
 
 ### Release and execution authority
 
@@ -188,17 +191,17 @@ The planning artifacts assign each decision to an owner.
 | **Product** | `prd.md` | Scope, the FR/NFR inventory, the completion model, MVP admission and non-goals |
 | **Mechanism** | this document | How the product is built: paradigm, boundaries, state mutation, contracts, the security spine, exit criteria |
 | **Acceptance** | `epics.md` | Story acceptance criteria and the evidence each story must produce |
-| **Lifecycle & dependency control** | [Execution manifest](planning-story-manifest.yaml) | Per-story status, prerequisite edges, execution rank and scoped authority. The sprint tracker records progress. |
+| **Lifecycle & dependency control** | [Execution manifest](../planning-story-manifest.yaml) | Per-story status, prerequisite edges, execution rank and scoped authority. The sprint tracker records progress. |
 
 This document does not assign story status and does not schedule work. A `status` recorded inside a frozen build specification is that build run's workflow result, not current lifecycle authority.
 
-The September 17 approvals covered A1, A2, A4, A5/C9, A6, A7/C6 and A7b/C3. A2b and A3 followed on September 18. The September 22 corrective A6b approved matrix 2.0.0 and its 196-artifact set. Corrective A8 and the passing 11-check Section 9 result lifted the general planning hold for those reviewed artifacts. Later changes require current technical checks. The manifest still records separate controls for ordinary execution, tracker regeneration and v2 exposure. Consult the row and its scoped decision before starting a story. [Approval register](planning-authority-relock-approval-register.yaml) · [September 22 result](relock-section9-result-2026-09-22-post-a8-corrective.yaml) · [Execution manifest](planning-story-manifest.yaml)
+The September 17 approvals covered A1, A2, A4, A5/C9, A6, A7/C6 and A7b/C3. A2b and A3 followed on September 18. The September 22 corrective A6b approved matrix 2.0.0 and its 196-artifact set. Corrective A8 and the passing 11-check Section 9 result lifted the general planning hold for those reviewed artifacts. Later changes require current technical checks. The manifest still records separate controls for ordinary execution, tracker regeneration and v2 exposure. Consult the row and its scoped decision before starting a story. [Approval register](../planning-authority-relock-approval-register.yaml) · [September 22 result](../relock-section9-result-2026-09-22-post-a8-corrective.yaml) · [Execution manifest](../planning-story-manifest.yaml)
 
-Jerome owns new project decisions under the September 24 policy. The earlier signatories and digests establish the scope of historical approvals. A material change to behavior, risk, consumer scope, production exposure or rollback requires an owner decision. [Decision policy](../../docs/governance/approval-policy.md)
+Jerome owns new project decisions under the September 24 policy. The earlier signatories and digests establish the scope of historical approvals. A material change to behavior, risk, consumer scope, production exposure or rollback requires an owner decision. [Decision policy](../../../docs/governance/approval-policy.md)
 
 ### Current Delivery Posture
 
-**MVP release remains blocked.** The Server registers an actor-backed folder repository, EventStore projection endpoints, authoritative workspace content reads and writes, and five durable operational status readers. The normal commit executor still returns an unsupported result. The golden lifecycle test substitutes a successful executor. A real provider ref and terminal task state therefore remain the evidence boundary. [Server host](../../src/Hexalith.Folders.Server/FoldersServerHostComposition.cs) · [Server registrations](../../src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs) · [Golden lifecycle fixture](../../tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs)
+**MVP release remains blocked.** The Server registers an actor-backed folder repository, EventStore projection endpoints, authoritative workspace content reads and writes, and five durable operational status readers. The normal commit executor still returns an unsupported result. The golden lifecycle test substitutes a successful executor. A real provider ref and terminal task state therefore remain the evidence boundary. [Server host](../../../src/Hexalith.Folders.Server/FoldersServerHostComposition.cs) · [Server registrations](../../../src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs) · [Golden lifecycle fixture](../../../tests/Hexalith.Folders.IntegrationTests/EndToEnd/GoldenLifecycleParityTests.cs)
 
 | Boundary | Evidence required from the shipped components |
 | --- | --- |
@@ -207,19 +210,19 @@ Jerome owns new project decisions under the September 24 policy. The earlier sig
 | Audit and readiness · 6.14, 13.4 | Read the same authorized metadata on a second replica and after projection rebuild. Server and Workers currently default to healthy snapshots. Both must report missing or stale observations and independently reflect Tenants failure, excessive projection lag and recovery. Liveness remains independently observable. |
 | Provider transport and deployment · 13.1, 13.7 | Qualify the registered GitHub and Forgejo handlers separately for direct approved egress, proxy and redirect handling before enabling each provider's live writes. Exercise rendered sidecar and app callback-token bindings together. Prove two-replica behavior with a durable broker, measured throughput and lag, and a regional-loss drill against RPO ≤5 minutes and RTO ≤4 hours. |
 
-The first disposable repository uses Forgejo, as selected on 21 November 2026. Qualify its transport before enabling the live write. The later GitHub qualification includes its live readiness probe. OQ11 can establish a restart-safe provider slice. SM1 requires GitHub and Forgejo through REST, SDK, CLI and MCP. [PRD](prd.md) · [Audit and acceptance criteria](sprint-change-proposal-2026-11-20.md)
+The first disposable repository uses Forgejo, as selected on 21 November 2026. Qualify its transport before enabling the live write. The later GitHub qualification includes its live readiness probe. OQ11 can establish a restart-safe provider slice. SM1 requires GitHub and Forgejo through REST, SDK, CLI and MCP. [PRD](../prd-folders/prd-folders.md) · [Audit and acceptance criteria](../sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md)
 
-On audited source `5f39a1b8`, Debug built, four Contracts tests failed, and the packaged Release AppHost failed to read its route inventory. Release repair requires the four regressions, the packaged AppHost case and push CI on the repaired source. Generate the pending conformance inventory after its bound inputs settle. The published 2.0.0 packages, recorded `V1Only` control and separate operational entry decision are covered by A-11. [Audit](sprint-change-proposal-2026-11-20.md) · [Story 1.17 intake](../implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md)
+On audited source `5f39a1b8`, Debug built, four Contracts tests failed, and the packaged Release AppHost failed to read its route inventory. Release repair requires the four regressions, the packaged AppHost case and push CI on the repaired source. Generate the pending conformance inventory after its bound inputs settle. The published 2.0.0 packages, recorded `V1Only` control and separate operational entry decision are covered by A-11. [Audit](../sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md) · [Story 1.17 intake](../../implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md)
 
 ### Durable Data Plane — Epic 12
 
 Epic 12 owns the durable repository-backed round trip. Each story contributes a mechanism whose deployed outcome is measured in the relevant product journey.
 
 - **12.1** The production host selects `ActorFoldedFolderRepository` and maps SDK domain projection endpoints. EventStore owns aggregate writes and replay.
-- **12.2** Durable projections and task completion. The strict fixture may use a run-owned disposable workload identity. Staging and production require their own enrollment and evidence. [November 13 decision](sprint-change-proposal-2026-11-13.md)
+- **12.2** Durable projections and task completion. The strict fixture may use a run-owned disposable workload identity. Staging and production require their own enrollment and evidence. [November 13 decision](../sprint-change-proposal-2026-11-13/sprint-change-proposal-2026-11-13.md)
 - **12.3** Durable workspace file-content store + content-read source (server-side hash verification).
 - **12.4** The provider adapters own remote I/O. The Server authorizes and canonicalizes the request. The EventStore-owned A-9 admission actor serializes the intent and issues the fence. Persist the pending operation through EventStore before calling the provider, and use its stable identity when reconciling the result. On uncertain acceptance, follow the bounded read-only reconciliation path before recording a terminal outcome. The unavailable executor and the unwired provisioning dispatch keep the real journey open.
-- **12.5** Workers own at-least-once Memories egress, durable retry and removal ordering. The callback must return a retry signal whenever a transient failure leaves recovery with the broker. [Worker subscription](../../src/Hexalith.Folders.Workers/FoldersWorkersModule.cs) · [Event processor](../../src/Hexalith.Folders.Workers/SemanticIndexing/FoldersSemanticIndexingEventProcessor.cs)
+- **12.5** Workers own at-least-once Memories egress, durable retry and removal ordering. The callback must return a retry signal whenever a transient failure leaves recovery with the broker. [Worker subscription](../../../src/Hexalith.Folders.Workers/FoldersWorkersModule.cs) · [Event processor](../../../src/Hexalith.Folders.Workers/SemanticIndexing/FoldersSemanticIndexingEventProcessor.cs)
 - **12.6** Durable all-mutations idempotency and expired-key precedence (the A-9 EventStore-owned admission actor and D-7 retention); depends on the accepted OQ8 design digest and 12.1. Its implementation produces the later `OQ8-EVIDENCE` release gate; it does not depend on that evidence decision.
 
 - **12.7** PD8 permits durable tenant-scoped correlation tokens and approved opaque provider handles. Reject an operation before admission if recovery would require storing a reversible confidential value. See S-6.
@@ -232,7 +235,7 @@ Epic 13 (Stories 13.1–13.7 in `epics.md`) collects the audit's non-deferred de
 
 **Release-hardening evidence ownership (A2 / A2b, 2026-09-15).** Epic 13 is admitted as the release-hardening workstream for the `NFR74`–`NFR84` band, with Story 13.7 collecting supported-profile evidence. OQ11 covers the durable slice (NFR79–81). OQ12 covers deployed hardening (NFR74–78 and NFR82–84). OQ13 measures C1, C4 and C5 against SM4/SM5 on the OQ12 profile. The eleven requirements are mechanism-neutral obligations, not implementations: HTTPS-or-approved-loopback bearer transport (NFR74), provider-endpoint destination denial for private, loopback, link-local, metadata-service, and otherwise prohibited targets unless an approved deployment policy allows them (NFR75), deny-by-default at protected endpoints and internal service boundaries when authority is absent, stale, malformed, or unavailable (NFR76), owner-only local CLI/MCP credential storage never emitted to logs, telemetry, diagnostics, or generated artifacts (NFR77), repository and workspace content treated as untrusted input that cannot control commands, paths, templates, or rendered active content without validation or neutralization (NFR78), restart-survivable accepted mutations, transitions, and evidence (NFR79), multi-replica convergence on one authoritative state with no seed-local or replica-local correctness assumption (NFR80), readiness reporting actual dependency health and being unable to report ready from configuration or seed data alone (NFR81), every release-significant metric and alert having demonstrated emission, an owner, and fault-path evidence (NFR82), classified release evidence — automated, operational, approval-bound, or reference-pending — with an owner for every non-automated item (NFR83), and release verification of edge-security behavior including safe denial, endpoint validation, credential handling, and untrusted-content boundaries (NFR84).
 
-**Evidence ownership by requirement.** Story 13.7 contributes evidence to all eleven rows. The other story assignments below come from the [NFR traceability inventory](../../docs/exit-criteria/nfr-traceability.md). Every row remains `reference-pending` and release-blocking. NFR76 and NFR84 consume the S-7 denial envelopes.
+**Evidence ownership by requirement.** Story 13.7 contributes evidence to all eleven rows. The other story assignments below come from the [NFR traceability inventory](../../../docs/exit-criteria/nfr-traceability.md). Every row remains `reference-pending` and release-blocking. NFR76 and NFR84 consume the S-7 denial envelopes.
 
 | Requirement | Contributing stories in addition to 13.7 |
 | --- | --- |
@@ -255,7 +258,7 @@ Epic 13 (Stories 13.1–13.7 in `epics.md`) collects the audit's non-deferred de
 - **Story 12.7 — PD8 confidential operational values:** event-write tokenization, immutable canonical token/rotation aliases, provider-operation capability classification, pre-admission rejection when recoverable cleartext would be required, withheld rendering, Memories/export behavior, restart/held-lock rotation proof, and A5/C9 evidence.
 - **Story 13.7 — supported deployment and recovery:** production/preproduction manifests, replica/scaling/resource profile, PostgreSQL actor state, backup/restore automation, deletion-ledger replay, and first recovery drill.
 
-The manifest owns their execution order. The NFR traceability inventory identifies the required evidence for each of the 84 requirements. [Execution manifest](planning-story-manifest.yaml) · [Traceability inventory](../../docs/exit-criteria/nfr-traceability.md)
+The manifest owns their execution order. The NFR traceability inventory identifies the required evidence for each of the 84 requirements. [Execution manifest](../planning-story-manifest.yaml) · [Traceability inventory](../../../docs/exit-criteria/nfr-traceability.md)
 
 ### Production Projection & Evidence Ownership (2026-07-15)
 
@@ -271,7 +274,7 @@ Story 11.10 is no longer a convergence dependency for Epics 4, 6, or 10 (forward
 
 ### UX Design Integration Implications
 
-The UX design specification at `_bmad-output/planning-artifacts/ux-design-specification.md` is now an explicit architecture input. It reinforces the existing read-only operations-console architecture and sharpens the UI implementation contract rather than changing the service boundaries.
+The UX design specification at `_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md` is now an explicit architecture input. It reinforces the existing read-only operations-console architecture and sharpens the UI implementation contract rather than changing the service boundaries.
 
 **Architecture-relevant UX constraints:**
 
@@ -306,13 +309,13 @@ The UX design specification at `_bmad-output/planning-artifacts/ux-design-specif
 
 Each exit criterion must be (a) set as a concrete value or rule with a measurement/enforcement method, (b) validated through implementation evidence before MVP release, and (c) recorded in the architecture document and referenced from the PRD via update where applicable.
 
-The September register records A5/C9, A7/C6 and A7b/C3 against the corrected definitions. A6b covers the September 22 matrix. Each implementation and release claim still requires the evidence assigned to its criterion. [Governance inventory](../../docs/exit-criteria/c0-c13-governance-evidence.yaml) · [Approval register](planning-authority-relock-approval-register.yaml)
+The September register records A5/C9, A7/C6 and A7b/C3 against the corrected definitions. A6b covers the September 22 matrix. Each implementation and release claim still requires the evidence assigned to its criterion. [Governance inventory](../../../docs/exit-criteria/c0-c13-governance-evidence.yaml) · [Approval register](../planning-authority-relock-approval-register.yaml)
 
 > **Governance-approval / NFR-traceability decoupling precedent (updated 2026-09-12).** A criterion's `approved` status in `docs/exit-criteria/c0-c13-governance-evidence.yaml` and the status of the NFR rows that *cite* that criterion in `docs/exit-criteria/nfr-traceability.md` are **two separately-owned tracks**. Approving a criterion does **not** auto-convert its cited NFR rows to `covered`, and a still-open `reference-pending` NFR row does **not** reopen or contradict the criterion's approval. C3, C4, and C7 are approved while NFR60, NFR30/NFR33, and NFR7/NFR21 respectively remain reference-pending for downstream implementation evidence. This is intentional and test-enforced by `NfrTraceabilityConformanceTests.ReferencePendingRowsAreOwnedAndSurfaceKnownGaps`. **Rule for governance cascades:** never flip a cited NFR row to `covered` just because its criterion was approved; to retire a reference-pending NFR row, change the row, the traceability document's "Reference-pending release-blocking gaps" section, and the test's `{ C3, C4, C7, C12 }` hard-pin set together, as work owned separately from the governance YAML status.
 
 ### Exit Criteria Operations Plan
 
-The owner, authority and phase columns preserve the roles and schedule of the original plan. Jerome approves new material decisions under the September 24 owner policy, using technical and specialist review as evidence. Current execution order comes from the [story manifest](planning-story-manifest.yaml) and criterion approvals from the [governance evidence register](../../docs/exit-criteria/c0-c13-governance-evidence.yaml).
+The owner, authority and phase columns preserve the roles and schedule of the original plan. Jerome approves new material decisions under the September 24 owner policy, using technical and specialist review as evidence. Current execution order comes from the [story manifest](../planning-story-manifest.yaml) and criterion approvals from the [governance evidence register](../../../docs/exit-criteria/c0-c13-governance-evidence.yaml).
 
 | ID | Original Decision Owner | Original Decision Authority | Artifact Location | Original Decision Deadline | Measurement Tool / Method |
 | --- | --- | --- | --- | --- | --- |
@@ -401,7 +404,7 @@ rejection. They are absent from the published MVP enum and from the active lifec
 
 **PD11 lifecycle model (2026-09-15) — normative.** This matrix, `docs/exit-criteria/c6-transition-matrix-mapping.md`, `docs/diagrams/workspace-lifecycle.md`, `Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs`, and the lifecycle tests express **one** model; a divergence is a defect in the code or the test, never an alternative reading.
 
-**Implementation boundary.** The aggregate still accepts reserved operator outcomes and maps an unknown provider outcome to awaiting human intervention. Story 4.22 must enforce the approved guards and bounded automatic recovery. [Aggregate transitions](../../src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs)
+**Implementation boundary.** The aggregate still accepts reserved operator outcomes and maps an unknown provider outcome to awaiting human intervention. Story 4.22 must enforce the approved guards and bounded automatic recovery. [Aggregate transitions](../../../src/Hexalith.Folders/Aggregates/Folder/FolderStateTransitions.cs)
 
 1. **Staged work is never silently lost.** A retryable commit failure with confirmed absence of a remote effect returns `changes_staged` → `dirty` with staged changes intact; only a known non-retryable failure reaches `failed`. Authorization revocation moves `changes_staged` → `inaccessible` and preserves the staged changes.
 2. **The originating task can resume its own work:** `dirty` + `WorkspaceLocked` → `changes_staged`, under a new lock instance and the unchanged canonical serializing identity.
@@ -522,7 +525,7 @@ dotnet new sln -n Hexalith.Folders --format slnx
 
 **Package Management:**
 
-- `Directory.Packages.props` supplies central package versions. For a supported Debug source build, pass `-p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false` globally to both restore and build. This keeps transitive projects on the same source graph. Plain Debug can mix sibling source and package references. CI and Release use the centrally selected packages. [Supported build commands](../../README.md)
+- `Directory.Packages.props` supplies central package versions. For a supported Debug source build, pass `-p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false` globally to both restore and build. This keeps transitive projects on the same source graph. Plain Debug can mix sibling source and package references. CI and Release use the centrally selected packages. [Supported build commands](../../../README.md)
 - Resolve Tenants dependencies from the selected source or package graph for the build.
 - Aspire packages from `CommunityToolkit.Aspire.Hosting.Dapr`.
 
@@ -631,7 +634,7 @@ dotnet new sln -n Hexalith.Folders --format slnx
 | D-11 | Aggregate write concurrency | **Hexalith.EventStore’s Dapr `AggregateActor` owns writes for each aggregate identity.** Actor turn-based execution serializes commands per aggregate across API replicas; durable event append and aggregate state advance occur in one transactional actor-state operation. A version mismatch or violated expected version returns category/code `concurrency_conflict`, HTTP 409, CLI exit **77**, MCP kind `concurrency_conflict`. EventStore may perform at most one bounded **full command re-evaluation** after clearing actor cache and rehydrating authoritative state; it may never blindly append, reuse stale decision output, or repeat an external side effect. A remaining conflict is returned to the caller, who may re-read and submit a new intent | Preserves the C6 single-sequence invariant while matching the platform's bounded re-evaluation behavior and keeping conflicts observable | Application locks, blind/unbounded retry, single service replica |
 | D-12 | Event schema evolution | **EventStore Story 6.6 semantics, accepted for the source/SDK revision in the October 11 decision.** EventStore metadata V1 persists the full CLR `EventTypeName` and optional `PayloadVersion`; absent or 1 means payload version 1, while versions 2–1024 carry an explicit stamp. `MetadataVersion` remains the separate envelope version, and `EventContractType` remains unused. Folders treats each persisted full CLR name as a stable storage identifier: freeze published names, inventory them, and use EventStore's registered pure `IEventPayloadUpcaster` chain for supported schema or name changes. Known missing, ambiguous, invalid, or future-version events and unknown Folders stream events fail closed before state or projection advancement. Preserve historical bytes; never rewrite streams or upcast inside Folders. Verify server and every consumer support these evolution semantics before writing versioned events. A retained legacy alias needs an exact byte fixture when one exists | Uses the completed platform contract for durable Folders replay while making CLR-name stability and version-1 semantics explicit | A future platform URI identity contract, which requires a separate EventStore release and rollout; ad hoc Folders upcasting; destructive migration |
 
-**Event evolution and recovery.** The October 11 owner decision accepted EventStore **Story 6.6** source/SDK compatibility for D-12 and separately authorized scoped Story 12.1 work. The Folders build consumes EventStore package **5.4.0**. Production recovery remains a distinct external prerequisite under I-11. [Consumer acceptance](../implementation-artifacts/story-12-1-eventstore-6-6-acceptance-2026-10-11.yaml) · [Manifest](planning-story-manifest.yaml)
+**Event evolution and recovery.** The October 11 owner decision accepted EventStore **Story 6.6** source/SDK compatibility for D-12 and separately authorized scoped Story 12.1 work. The Folders build consumes EventStore package **5.4.0**. Production recovery remains a distinct external prerequisite under I-11. [Consumer acceptance](../../implementation-artifacts/story-12-1-eventstore-6-6-acceptance-2026-10-11.yaml) · [Manifest](../planning-story-manifest.yaml)
 
 ### Authentication & Security
 
@@ -654,11 +657,11 @@ The ordinary D-8 working copy may persist only values classified `tenant-sensiti
 ref, path, or commit-message value cannot be written into Git metadata, a checkout path, process-manager state, or
 scratch disk. Provider capability evidence must include this local-persistence check, not only the remote API shape.
 
-**PD10 wire compatibility.** Matrix 2.0.0 defines authentication, safe denial and retryable authority-unavailability for the corrected v2 operations. Keep the v2 OpenAPI, SDK, C13 mappings, status/error fingerprints, public docs and tests consistent with that matrix. Exercise the real denial mapper and pre-lookup ordering. The September approval covers its recorded inputs. [Authorization matrix](../../docs/contract/authorization-matrix.md)
+**PD10 wire compatibility.** Matrix 2.0.0 defines authentication, safe denial and retryable authority-unavailability for the corrected v2 operations. Keep the v2 OpenAPI, SDK, C13 mappings, status/error fingerprints, public docs and tests consistent with that matrix. Exercise the real denial mapper and pre-lookup ordering. The September approval covers its recorded inputs. [Authorization matrix](../../../docs/contract/authorization-matrix.md)
 
 **`LockLeaseBecameStale` is a Contract Spine change too.** `FolderWorkspaceLifecycleEvent` is a published OpenAPI enum consumed by the generated client, so adding the event touches the spine, the client, `previous-spine.yaml`, and the C13 inventory — not just this document. PD11 rule 7 states the aggregate-gate obligation; this is the wire obligation that comes with it.
 
-**A-11 rollout.** The repository records `V1Only`, with no migration T0 or activation authority. Folders published signed 2.0.0 packages. Operational entry and Story 1.17 closure remain on hold pending retained host artifacts, Platform mapping and registration, staged end-to-end evidence, deployed consumer inventory, and an owner decision. Under an environment-specific lock, establish target identity, consumers and data disposition. A verified first install rehearses `V2Only` and workload removal. Retained data also requires a recovery point and accepted compatibility or recovery evidence. For an existing v1 deployment or consumer, the accepted conditional migration requires Projects by T0+24h, at least 24h of attributed traffic including scheduled calls, and retirement by T0+168h after exit checks. Unknown disposition holds entry. Mutating callers need an accountable disposition for completed writes. [Deployment branches, entry checks and rollback](../implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md)
+**A-11 rollout.** The repository records `V1Only`, with no migration T0 or activation authority. Folders published signed 2.0.0 packages. Operational entry and Story 1.17 closure remain on hold pending retained host artifacts, Platform mapping and registration, staged end-to-end evidence, deployed consumer inventory, and an owner decision. Under an environment-specific lock, establish target identity, consumers and data disposition. A verified first install rehearses `V2Only` and workload removal. Retained data also requires a recovery point and accepted compatibility or recovery evidence. For an existing v1 deployment or consumer, the accepted conditional migration requires Projects by T0+24h, at least 24h of attributed traffic including scheduled calls, and retirement by T0+168h after exit checks. Unknown disposition holds entry. Mutating callers need an accountable disposition for completed writes. [Deployment branches, entry checks and rollback](../../implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md)
 
 **Stale-authority routing — approved v2 rule under corrective A6b.** Stale, unavailable, conflicting, or incomplete tenant-access, membership, delegation, or ACL evidence maps to `authority-unavailable-503`; fresh negative facts map to `safe-denial-404`. Bounded-stale operation remains valid only for read models that are not authorization inputs and must surface freshness metadata. V2 diagnostic reads must enforce the same authority freshness boundary. OQ12 qualifies the fail-closed behavior. OQ13 measures the approved capacity and latency envelope on the same profile.
 
@@ -766,7 +769,7 @@ For the legacy SDK wrappers, the following mappings define how callers receive S
 
 ### Decision Impact Analysis
 
-**Execution order and dependencies.** The May Phase 0–9 sequence and pre-spine checklist recorded the initial planning assumptions. The controlling execution order and dependencies are in the [planning story manifest](planning-story-manifest.yaml). Approved criteria, dated attestations and their scope are in the [C0–C13 evidence register](../../docs/exit-criteria/c0-c13-governance-evidence.yaml).
+**Execution order and dependencies.** The May Phase 0–9 sequence and pre-spine checklist recorded the initial planning assumptions. The controlling execution order and dependencies are in the [planning story manifest](../planning-story-manifest.yaml). Approved criteria, dated attestations and their scope are in the [C0–C13 evidence register](../../../docs/exit-criteria/c0-c13-governance-evidence.yaml).
 
 The REST client and C13 fixtures depend on C0 operation schemas. C11 binds file mutations to D-9. McpCli enrollment also needs the decorated Contracts, Gateway handlers, authorization and persisted semantic evidence in A-12. Workers need authorized domain events and qualified provider paths. Console reads need registered projections and the C6 dispositions. Release requires the supported-profile evidence identified in I-10 and I-11.
 
@@ -817,7 +820,7 @@ Most rules cascade from decisions in §"Core Architectural Decisions"; this sect
 - Test projects: `Hexalith.Folders.{Surface}.Tests` for unit; `Hexalith.Folders.IntegrationTests` for cross-component
 - Sample project: `Hexalith.Folders.Sample`
 
-**Identifier formats.** V2 `OpaqueIdentifier` accepts 16–128 ASCII characters matching `^[A-Za-z0-9][A-Za-z0-9_-]{15,127}$`. Use the operation schema to validate public identifiers. [V2 parameters and schemas](../../src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml)
+**Identifier formats.** V2 `OpaqueIdentifier` accepts 16–128 ASCII characters matching `^[A-Za-z0-9][A-Za-z0-9_-]{15,127}$`. Use the operation schema to validate public identifiers. [V2 parameters and schemas](../../../src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml)
 
 | ID | Format | Example |
 |---|---|---|
@@ -871,15 +874,15 @@ Most rules cascade from decisions in §"Core Architectural Decisions"; this sect
 | `X-Hexalith-Freshness` | response | conditional | Reports staleness for snapshot-or-eventually-consistent reads (per C8) |
 | Content negotiation | request and response | per operation | AddFile and ChangeFile take `application/json` (`AddFileRequest` or `ChangeFileRequest`) for both inline and stream-descriptor forms. D-9 requires byte verification on the authoritative content path. Adding a multipart media type would require a wire-contract change. Errors use `application/problem+json`. |
 
-**Lock conflict (A-8).** Implement the AddFile `423` Problem Details example in the v2 Contract Spine. It carries category `lock_conflict`, code `workspace_locked`, `retryable: true`, action `retry`, and metadata-only details with `lockStatus: active`. HTTP 409 covers separate concurrency and idempotency outcomes as declared per operation. [V2 operation responses](../../src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml)
+**Lock conflict (A-8).** Implement the AddFile `423` Problem Details example in the v2 Contract Spine. It carries category `lock_conflict`, code `workspace_locked`, `retryable: true`, action `retry`, and metadata-only details with `lockStatus: active`. HTTP 409 covers separate concurrency and idempotency outcomes as declared per operation. [V2 operation responses](../../../src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml)
 
 ### Communication Patterns
 
 **EventStore identities and configured topics**
 
 - Aggregate identity: `<tenantId>:<domain>:<aggregateId>` (e.g., `acme-corp:folders:01htr...`); folders never use `system` tenant
-- The Folders domain publisher override selects the fixed topic `folders.events`. Workers subscribe using the component scoped to Workers. Tenant isolation depends on the trusted event envelope, authority checks and tenant-partitioned state. [Local publisher configuration](../../src/Hexalith.Folders.AppHost/Program.cs) · [Workers subscriptions](../../deploy/dapr/production/pubsub.workers.yaml)
-- Tenants lifecycle and membership events use `tenants.events`. The Folders projection consumes the tenant identity carried by the event. For index publication, Workers use `memories-events` on the `pubsub` component. [Production topic scopes](../../deploy/dapr/production/pubsub.yaml)
+- The Folders domain publisher override selects the fixed topic `folders.events`. Workers subscribe using the component scoped to Workers. Tenant isolation depends on the trusted event envelope, authority checks and tenant-partitioned state. [Local publisher configuration](../../../src/Hexalith.Folders.AppHost/Program.cs) · [Workers subscriptions](../../../deploy/dapr/production/pubsub.workers.yaml)
+- Tenants lifecycle and membership events use `tenants.events`. The Folders projection consumes the tenant identity carried by the event. For index publication, Workers use `memories-events` on the `pubsub` component. [Production topic scopes](../../../deploy/dapr/production/pubsub.yaml)
 - Dead-letter topic: `deadletter.<domain>.events`
 
 **Command and event envelope (per EventStore contracts):**
@@ -929,13 +932,13 @@ Most rules cascade from decisions in §"Core Architectural Decisions"; this sect
 - Replay retention begins at terminal finalization: non-commit `PT24H`; commit `P7Y` calendar time. `TimeProvider` plus persisted monotonic `lastObservedAt` prevents clock rollback. At `now >= expiresAt`, equivalent and different intent both return `idempotency_key_expired`; aggregate drift and equivalence comparison cannot override expiry.
 - Expiry atomically removes replay result and live intent digest and writes a minimal tombstone retained for managed-tenant lifetime plus 400 days after approved deletion workflow entry, with legal-hold pause/resume. Final deletion removes tombstones and tenant digest keys together.
 - Canonical expired mapping is HTTP 409, CLI exit 76, MCP kind `idempotency_key_expired`, `retryable = false`, and `clientAction = refresh_state_then_submit_with_new_key`. Expired-equivalent and expired-different responses differ only in approved current-request correlation fields.
-- On REST and Gateway, the caller supplies only the opaque idempotency key. The registered Folders server adapter constructs the trusted canonical descriptor after authorization and validation, including delegated task and behavior-affecting credential scope. The EventStore actor decides reservation, fence, replay, conflict and expiry atomically. Generated payload helpers and the C13 matrix support conformance checks. [Admission rules](../../docs/contract/idempotency-and-parity-rules.md)
+- On REST and Gateway, the caller supplies only the opaque idempotency key. The registered Folders server adapter constructs the trusted canonical descriptor after authorization and validation, including delegated task and behavior-affecting credential scope. The EventStore actor decides reservation, fence, replay, conflict and expiry atomically. Generated payload helpers and the C13 matrix support conformance checks. [Admission rules](../../../docs/contract/idempotency-and-parity-rules.md)
 
 **Locking (per concerns #4, #16, C7; canonical identity per 2026-07-15):**
 
 - Serializing identity is **managed tenant + canonical provider/repository identity + normalized target ref**; every folder, binding, alias, workspace, task, and surface resolving to that identity collides on one active writer; folder/workspace/task IDs are lock metadata, never collision identity; the durable lock key, transition tests, and alias-collision parity evidence use this identity
 - Lock state is exclusively `unlocked`, `locked`, `expired`, `stale`, `revoked`; workspace lifecycle, lock state, operation state, and operator disposition remain distinct dimensions
-- Revalidate the current operation’s authority for every mutation. Task-owned file adds, changes, removals and commits additionally require the active lock and matching task/fence at the side effect. Creation, preparation and lock acquisition use their own declared preconditions. [Operation authorization matrix](../../docs/contract/authorization-matrix.md)
+- Revalidate the current operation’s authority for every mutation. Task-owned file adds, changes, removals and commits additionally require the active lock and matching task/fence at the side effect. Creation, preparation and lock acquisition use their own declared preconditions. [Operation authorization matrix](../../../docs/contract/authorization-matrix.md)
 - C7 version `1.0.0` governs 30-second lock renewal, 15-second authorization revalidation, a 60-second revocation-effect SLO, and the inclusive 60-second expired-to-stale threshold; tenant overrides may only tighten each positive whole-second ceiling
 - A caller-requested lease shorter than the effective renewal interval (the valid tenant override, otherwise 30 seconds) expires at its requested boundary and is never silently extended; owner-only renewal requires fresh authorization, and stale, unavailable, or revoked authority fails closed
 - Lock release on commit terminal state (or to defined recovery state per C6 transition matrix)
@@ -971,12 +974,12 @@ Authenticate the caller and establish the managed tenant from trusted claims. Ch
 | Live context (`ListFolderFiles`, `GetFolderFileMetadata`, `SearchFolderFiles`, `GlobFolderFiles`, `ReadFileRange`) | Require a folder write grant. Bind authorized scope, apply path and sensitivity policy, and enforce C4 bounds before enumeration or reading. Only authorized bounded content, snippets or ranges declared by the operation may leave the content source. |
 | Index (`SearchFolderIndexedFiles`, `GetFolderIndexingStatus`) | Require fresh tenant authority, a folder read grant and the applicable caller/delegation binding for both. Search additionally binds the route workspace, trims each candidate and hydrates it from authoritative Folders metadata before return. Indexing status reads the authorized folder’s bridge using the folder ID alone. Both responses are metadata-only. |
 
-`SearchFolderFiles` (Q33) searches live workspace content through `WorkspaceFileContextQueryHandler` with snapshot-per-task consistency. `SearchFolderIndexedFiles` (Q34) searches the eventually consistent index through the Server facade. Both paths enforce the same domain rules when routed through the Gateway. [Authorization matrix](../../docs/contract/authorization-matrix.md) · [McpCli operation declarations](../../docs/contract/mcpcli-folders-operation-declarations.md)
+`SearchFolderFiles` (Q33) searches live workspace content through `WorkspaceFileContextQueryHandler` with snapshot-per-task consistency. `SearchFolderIndexedFiles` (Q34) searches the eventually consistent index through the Server facade. Both paths enforce the same domain rules when routed through the Gateway. [Authorization matrix](../../../docs/contract/authorization-matrix.md) · [McpCli operation declarations](../../../docs/contract/mcpcli-folders-operation-declarations.md)
 
 **Failure handling (per concern #5):**
 
 - Before a mutation is sent, a local failure has a known outcome. After dispatch, classify a refusal as known only when provider evidence establishes that the mutation had no effect. A status code alone, including 429 or 5xx, cannot establish the outcome of an attempted write.
-- A lost reply, timeout, cancellation or unreadable response after possible dispatch enters `unknown_provider_outcome` immediately. Preserve the operation identity and fence and suppress further writes. For a known failure, return the catalogued error and its declared `clientAction`. [Provider compatibility catalog](../../docs/contract/provider-compatibility-catalog.md)
+- A lost reply, timeout, cancellation or unreadable response after possible dispatch enters `unknown_provider_outcome` immediately. Preserve the operation identity and fence and suppress further writes. For a known failure, return the catalogued error and its declared `clientAction`. [Provider compatibility catalog](../../../docs/contract/provider-compatibility-catalog.md)
 - Unknown outcome → enter `unknown_provider_outcome` immediately (mandatory initial non-terminal state per 2026-07-15); bounded automatic evidence checks run first (at most five read-only checks within 15 minutes); only exhausted or conflicting evidence enters `reconciliation_required`; never retry in a way that could duplicate repositories, file changes, or commits; provider-side operation ownership evidence is required before a matching repository counts as successful create reconciliation
 
 **Sentinel redaction (per concern #6):**
@@ -1525,7 +1528,7 @@ Hexalith.Folders/
 
 **Service Boundaries (Dapr app IDs):**
 
-- `eventstore` — Platform owns the deployed gateway composition. It loads the Folders extension from the Folders module manifest when configured for that module. The local Folders AppHost uses the same app ID for its development host. See the [EventStore host boundary](../../docs/operations/container-images-and-dapr-app-ids.md#eventstore-host-boundary).
+- `eventstore` — Platform owns the deployed gateway composition. It loads the Folders extension from the Folders module manifest when configured for that module. The local Folders AppHost uses the same app ID for its development host. See the [EventStore host boundary](../../../docs/operations/container-images-and-dapr-app-ids.md#eventstore-host-boundary).
 - `tenants` — sibling Hexalith.Tenants (existing)
 - `memories` — sibling Hexalith.Memories (external indexing/search dependency)
 - `folders` — `Hexalith.Folders.Server` (REST + EventStore domain-service host)
@@ -1660,8 +1663,8 @@ flowchart TD
 
 **Build process structure:**
 
-- Development builds use Debug and both source-mode properties from the repository README. CI and Release resolve centrally selected packages. The packaged AppHost must read the route inventory from its deployed assemblies. [Build instructions](../../README.md)
-- NSwag consumes `Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml`. Both generation stages must write to isolated output during verification, with byte parity and stable tracked files under concurrent reads or interruption. [Client project](../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj)
+- Development builds use Debug and both source-mode properties from the repository README. CI and Release resolve centrally selected packages. The packaged AppHost must read the route inventory from its deployed assemblies. [Build instructions](../../../README.md)
+- NSwag consumes `Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml`. Both generation stages must write to isolated output during verification, with byte parity and stable tracked files under concurrent reads or interruption. [Client project](../../../src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj)
 - Parity oracle generation runs as a build target producing `tests/fixtures/parity-contract.yaml`
 - Contract Spine validation against server-emitted OpenAPI runs as a CI gate (BLOCKING per A-3)
 
@@ -1678,7 +1681,7 @@ flowchart TD
 
 ### Coherence Validation ✅
 
-**Build and package authority.** Folders selects SDK 11.0.100, `net11.0` and Aspire AppHost SDK 17.0.0. The Builds catalog supplies dependency versions including EventStore 5.4.0, System.CommandLine 3.0.0 and Fluent UI 5.1.0. The Folders package properties select CommunityToolkit.Aspire.Hosting.Dapr 17.0.0-beta.1078 for the Aspire helper. Release qualification covers the resolved package graph on the release source. [SDK](../../global.json) · [Folders package properties](../../Directory.Packages.props) · [AppHost](../../src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj) · [Builds catalog](../../references/Hexalith.Builds/Props/Directory.Packages.props)
+**Build and package authority.** Folders selects SDK 11.0.100, `net11.0` and Aspire AppHost SDK 17.0.0. The Builds catalog supplies dependency versions including EventStore 5.4.0, System.CommandLine 3.0.0 and Fluent UI 5.1.0. The Folders package properties select CommunityToolkit.Aspire.Hosting.Dapr 17.0.0-beta.1078 for the Aspire helper. Release qualification covers the resolved package graph on the release source. [SDK](../../../global.json) · [Folders package properties](../../../Directory.Packages.props) · [AppHost](../../../src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj) · [Builds catalog](../../../references/Hexalith.Builds/Props/Directory.Packages.props)
 
 **Pattern consistency.** Public identifiers follow their operation schemas. An omitted correlation ID receives a generated ULID. Domain types and events use the C# naming tables, and REST uses camelCase JSON and UTC timestamps. C13 checks the response and identity behavior of each enrolled surface.
 
@@ -1771,7 +1774,7 @@ Additional addressed items: S-2 OIDC underspecification (Edit D); D-3 Postgres-e
 
 ### Architecture Readiness Assessment
 
-**Release readiness as of November 20.** The repository contains durable storage and contract machinery. MVP acceptance remains blocked on the real provider round trip, recoverable publication, trustworthy operator reads and readiness, and supported-profile release evidence. Story 1.17 has its own deployment and closure gates. [PRD](prd.md) · [Deployment intake](../implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md)
+**Release readiness as of November 20.** The repository contains durable storage and contract machinery. MVP acceptance remains blocked on the real provider round trip, recoverable publication, trustworthy operator reads and readiness, and supported-profile release evidence. Story 1.17 has its own deployment and closure gates. [PRD](../prd-folders/prd-folders.md) · [Deployment intake](../../implementation-artifacts/story-1-17-closure-owner-intake-2026-11-16.md)
 
 **Key Strengths:**
 
@@ -1812,7 +1815,7 @@ Additional addressed items: S-2 OIDC underspecification (Edit D); D-3 Postgres-e
 - For workspace state changes, consult §"Workspace State Transition Matrix" — every transition is canonical; unlisted `(state, event, guard)` triples MUST reject with `state_transition_invalid`, **including an unenumerated branch of a guard-discriminated pair, which must never fall through to its sibling's outcome**.
 - For adapter behavior (CLI/MCP), consult §"Adapter Parity Contract" — pre-SDK errors, post-SDK error projection, and parameter sourcing are NOT inferable from "wrap the SDK."
 
-**Implementation priorities from the November 20 audit.** Diagnose the package-mode Release failures and isolate SDK verification outputs before refreshing the pending inventory. The provider and Workers owners use the manifest prerequisites for Stories 12.4 and 12.5. The provider maintainer prepares the selected disposable Forgejo fixture. Readiness, audit and deployment qualification retain their respective owners. [Audit](sprint-change-proposal-2026-11-20.md) · [Manifest](planning-story-manifest.yaml)
+**Implementation priorities from the November 20 audit.** Diagnose the package-mode Release failures and isolate SDK verification outputs before refreshing the pending inventory. The provider and Workers owners use the manifest prerequisites for Stories 12.4 and 12.5. The provider maintainer prepares the selected disposable Forgejo fixture. Readiness, audit and deployment qualification retain their respective owners. [Audit](../sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md) · [Manifest](../planning-story-manifest.yaml)
 
 **Historical bootstrap reference (already complete; retained only to explain the target tree):**
 

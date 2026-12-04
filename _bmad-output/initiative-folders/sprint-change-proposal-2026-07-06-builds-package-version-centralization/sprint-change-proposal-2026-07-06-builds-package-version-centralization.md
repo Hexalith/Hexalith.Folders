@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal - Builds Package Version Centralization"
+created: "2026-07-06"
+---
+
 # Sprint Change Proposal - Builds Package Version Centralization
 
 **Date:** 2026-07-06

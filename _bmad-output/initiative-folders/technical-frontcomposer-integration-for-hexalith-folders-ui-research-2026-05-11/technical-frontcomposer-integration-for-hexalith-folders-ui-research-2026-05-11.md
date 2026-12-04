@@ -12,6 +12,9 @@ user_name: 'Jerome'
 date: '2026-05-11'
 web_research_enabled: true
 source_verification: true
+type: "research"
+title: "Research Report: technical"
+created: "2026-05-11"
 ---
 
 # Research Report: technical

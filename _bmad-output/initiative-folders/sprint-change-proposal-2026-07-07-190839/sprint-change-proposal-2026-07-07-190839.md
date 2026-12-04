@@ -8,6 +8,9 @@ status: proposed
 scope_classification: moderate
 prepared_for: Jerome
 decision: record-explicit-release-limitation + bind-wiring-to-Story-11.10
+type: "planning-record"
+title: "Sprint Change Proposal — Epic 10 Server Bridge-Read Deferral: Record Limitation + Bind to Story 11.10"
+created: "2026-07-07"
 ---
 
 # Sprint Change Proposal — Epic 10 Server Bridge-Read Deferral: Record Limitation + Bind to Story 11.10

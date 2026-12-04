@@ -4,10 +4,11 @@ status: "complete"
 created: "2026-05-05T19:17:14+02:00"
 updated: "2026-05-05T19:22:48+02:00"
 inputs:
-  - "_bmad-output/brainstorming/brainstorming-session-20260505-070846.md"
-  - "_bmad-output/planning-artifacts/research/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md"
-  - "_bmad-output/planning-artifacts/research/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md"
-  - "_bmad-output/planning-artifacts/research/technical-forgejo-and-github-api-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/brainstorming-session-20260505-070846/brainstorming-session-20260505-070846.md"
+  - "_bmad-output/initiative-folders/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05/technical-hexalith-tenants-integration-for-folder-management-application-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05/technical-hexalith-eventstore-domain-aggregates-research-2026-05-05.md"
+  - "_bmad-output/initiative-folders/technical-forgejo-and-github-api-research-2026-05-05/technical-forgejo-and-github-api-research-2026-05-05.md"
+type: "product-brief"
 ---
 
 # Product Brief: Hexalith.Folders

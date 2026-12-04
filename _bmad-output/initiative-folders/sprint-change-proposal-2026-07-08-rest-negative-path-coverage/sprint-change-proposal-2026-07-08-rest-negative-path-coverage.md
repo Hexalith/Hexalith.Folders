@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Story 8.1 REST negative-path coverage extension"
+created: "2026-07-08"
+---
+
 # Sprint Change Proposal — Story 8.1 REST negative-path coverage extension
 
 - **Date:** 2026-07-08

@@ -5,6 +5,9 @@ date: '2026-05-18'
 workflow: 'bmad-correct-course'
 status: 'implemented'
 change_scope: 'minor'
+type: "planning-record"
+title: "Sprint Change Proposal - Use Latest .NET"
+created: "2026-05-18"
 ---
 
 # Sprint Change Proposal - Use Latest .NET

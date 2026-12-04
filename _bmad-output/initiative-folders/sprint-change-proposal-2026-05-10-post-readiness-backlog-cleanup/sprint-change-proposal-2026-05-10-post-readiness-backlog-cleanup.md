@@ -6,6 +6,9 @@ status: approved
 mode: batch
 trigger: implementation-readiness-report-2026-05-10
 change_scope: moderate
+type: "planning-record"
+title: "Sprint Change Proposal - Post-Readiness Backlog Cleanup"
+created: "2026-05-10"
 ---
 
 # Sprint Change Proposal - Post-Readiness Backlog Cleanup

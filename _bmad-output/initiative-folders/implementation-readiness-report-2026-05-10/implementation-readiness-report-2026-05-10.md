@@ -17,6 +17,9 @@ includedFiles:
 excludedFiles:
   prd:
     - D:\Hexalith.Folders\_bmad-output\planning-artifacts\prd-validation-report.md
+type: "planning-record"
+title: "Implementation Readiness Assessment Report"
+created: "2026-05-10"
 ---
 
 # Implementation Readiness Assessment Report

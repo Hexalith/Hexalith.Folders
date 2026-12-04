@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Story 10.3 Memories Index-Update Mechanism Correction"
+created: "2026-06-23"
+---
+
 # Sprint Change Proposal — Story 10.3 Memories Index-Update Mechanism Correction
 
 - **Date:** 2026-06-23

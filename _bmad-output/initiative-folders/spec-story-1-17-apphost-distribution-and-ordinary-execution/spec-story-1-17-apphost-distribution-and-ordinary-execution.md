@@ -11,6 +11,7 @@ companions:
   - ../../implementation-artifacts/story-1-17-supported-source-host-qualification-final-2026-10-28.md
   - ../../../docs/governance/approval-policy.md
 sources: []
+type: "spec"
 ---
 
 # Story 1.17 — supported AppHost distribution and ordinary source execution

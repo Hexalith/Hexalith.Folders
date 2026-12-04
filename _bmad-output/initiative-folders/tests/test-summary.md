@@ -1,11 +1,11 @@
 # Test Automation Summary
 
-> Canonical latest-run summary for Story 10.3. Durable per-story copy: [`10-3-test-summary.md`](./10-3-test-summary.md).
-> Previous run (Story 10.2): [`10-2-test-summary.md`](./10-2-test-summary.md).
+> Canonical latest-run summary for Story 10.3. Durable per-story copy: [`10-3-test-summary.md`](../tickets/epic-authorized-metadata-search-and-index-lifecycle/tests/10-3-test-summary.md).
+> Previous run (Story 10.2): [`10-2-test-summary.md`](../tickets/epic-authorized-metadata-search-and-index-lifecycle/tests/10-2-test-summary.md).
 
 **Workflow:** `bmad-qa-generate-e2e-tests`
 **Date:** 2026-06-23
-**Story:** `_bmad-output/implementation-artifacts/10-3-author-authorized-async-indexing-on-file-write-and-commit.md`
+**Story:** `_bmad-output/initiative-folders/tickets/epic-authorized-metadata-search-and-index-lifecycle/tickets/story-10-3-author-authorized-asynchronous-indexing-on-file-write-and-co-plan.md`
 **Feature under test:** Worker-side authorized semantic-indexing event subscription and orchestration after file-write evidence.
 **Test framework:** xUnit v3 + Shouldly over the existing .NET worker test project; no new framework introduced.
 **Mode:** Auto-apply all discovered gaps.

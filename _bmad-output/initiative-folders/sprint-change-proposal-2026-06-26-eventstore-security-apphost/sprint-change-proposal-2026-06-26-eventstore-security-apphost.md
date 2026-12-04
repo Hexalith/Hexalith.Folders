@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal - Initialize Folders AppHost Security Through EventStore Aspire Extension"
+created: "2026-06-26"
+---
+
 # Sprint Change Proposal - Initialize Folders AppHost Security Through EventStore Aspire Extension
 
 _Workflow: bmad-correct-course. Date: 2026-06-26. Mode: Batch. Author: Codex. Status: Approved by direct user request and implemented._

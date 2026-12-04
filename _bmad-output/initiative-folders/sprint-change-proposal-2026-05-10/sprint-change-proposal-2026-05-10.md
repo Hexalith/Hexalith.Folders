@@ -6,6 +6,9 @@ mode: incremental
 status: approved
 triggerArtifact: D:\Hexalith.Folders\_bmad-output\planning-artifacts\implementation-readiness-report-2026-05-10.md
 approvedProposalCount: 11
+type: "planning-record"
+title: "Sprint Change Proposal - Hexalith.Folders"
+created: "2026-05-10"
 ---
 
 # Sprint Change Proposal - Hexalith.Folders

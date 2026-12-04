@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — 2026-07-07"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — 2026-07-07
 
 - **Workflow:** BMAD Correct Course (Sprint Change Management)

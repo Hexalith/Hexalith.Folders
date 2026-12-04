@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal & Production-Readiness Audit — Hexalith.Folders"
+created: "2026-07-14"
+---
+
 # Sprint Change Proposal & Production-Readiness Audit — Hexalith.Folders
 
 - **Date:** 2026-07-14

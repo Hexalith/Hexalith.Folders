@@ -9,6 +9,9 @@ scope_classification: moderate
 prepared_for: Jerome
 head_at_analysis: 40cc5e1
 decision: apply-now + record-as-Story-11.3-AC + mandatory-global-max-age freshness window
+type: "planning-record"
+title: "Sprint Change Proposal — Generalize Governance-Gate Freshness + Exact Approval-Record Checks"
+created: "2026-07-07"
 ---
 
 # Sprint Change Proposal — Generalize Governance-Gate Freshness + Exact Approval-Record Checks

@@ -18,6 +18,9 @@ documentsIncluded:
   - '_bmad-output/planning-artifacts/epics.md'
   - '_bmad-output/planning-artifacts/ux-design-specification.md'
   - '_bmad-output/implementation-artifacts/ (88 story files, Epics 1-7)'
+type: "planning-record"
+title: "Implementation Readiness Assessment Report"
+created: "2026-06-22"
 ---
 
 # Implementation Readiness Assessment Report

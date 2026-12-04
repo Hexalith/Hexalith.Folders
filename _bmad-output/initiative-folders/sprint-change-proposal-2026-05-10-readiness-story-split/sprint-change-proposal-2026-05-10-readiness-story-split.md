@@ -7,6 +7,9 @@ status: approved
 approvedAt: 2026-05-10
 triggerArtifact: D:\Hexalith.Folders\_bmad-output\planning-artifacts\implementation-readiness-report-2026-05-10.md
 changeScope: moderate
+type: "planning-record"
+title: "Sprint Change Proposal - Readiness Story Split"
+created: "2026-05-10"
 ---
 
 # Sprint Change Proposal - Readiness Story Split

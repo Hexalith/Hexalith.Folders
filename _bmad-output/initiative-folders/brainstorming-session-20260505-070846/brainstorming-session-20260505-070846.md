@@ -9,6 +9,9 @@ ideas_generated: []
 context_file: ''
 session_active: false
 workflow_completed: true
+type: "brainstorming"
+title: "Brainstorming Session Results"
+created: "2026-05-07"
 ---
 
 # Brainstorming Session Results

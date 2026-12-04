@@ -26,6 +26,8 @@ preserves:
   - "completed implementation and historical evidence"
   - "the ratified durable repository-backed product MVP"
   - "the 2026-08-04 readiness report as immutable trigger evidence"
+type: "planning-record"
+created: "2026-08-04"
 ---
 
 # Sprint Change Proposal — Approved Planning Reconciliation Recovery

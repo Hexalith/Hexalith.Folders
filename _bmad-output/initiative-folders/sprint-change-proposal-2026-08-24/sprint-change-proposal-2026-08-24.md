@@ -6,6 +6,9 @@ mode: batch
 status: implemented
 scope: minor
 approval_basis: User explicitly requested resolution, governance synchronization, and complete Contracts.Tests verification.
+type: "planning-record"
+title: "Sprint Change Proposal — Story 10.6 NFR Traceability Reconciliation"
+created: "2026-08-24"
 ---
 
 # Sprint Change Proposal — Story 10.6 NFR Traceability Reconciliation

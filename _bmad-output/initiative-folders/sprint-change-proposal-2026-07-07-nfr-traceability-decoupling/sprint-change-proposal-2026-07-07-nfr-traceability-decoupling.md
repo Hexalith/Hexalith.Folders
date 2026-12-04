@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Codify the C3/C4 Governance-Approval / NFR-Traceability Decoupling Precedent"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — Codify the C3/C4 Governance-Approval / NFR-Traceability Decoupling Precedent
 
 - **Date:** 2026-07-07

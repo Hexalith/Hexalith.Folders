@@ -11,6 +11,9 @@ inputDocuments:
   - _bmad-output/planning-artifacts/architecture.md
   - _bmad-output/planning-artifacts/epics.md
   - _bmad-output/planning-artifacts/ux-design-specification.md
+type: "planning-record"
+title: "Implementation Readiness Assessment Report"
+created: "2026-08-04"
 ---
 
 # Implementation Readiness Assessment Report

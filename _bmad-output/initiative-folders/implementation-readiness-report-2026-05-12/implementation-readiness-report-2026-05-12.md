@@ -19,6 +19,9 @@ includedFiles:
   ux: D:\Hexalith.Folders\_bmad-output\planning-artifacts\ux-design-specification.md
 supportingFiles:
   prdValidationReport: D:\Hexalith.Folders\_bmad-output\planning-artifacts\prd-validation-report.md
+type: "planning-record"
+title: "Implementation Readiness Assessment Report"
+created: "2026-05-12"
 ---
 
 # Implementation Readiness Assessment Report

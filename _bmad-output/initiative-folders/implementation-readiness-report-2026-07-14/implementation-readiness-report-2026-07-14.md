@@ -21,6 +21,9 @@ includedFiles:
 supplementaryFiles:
   - prd-validation-report.md
   - ux-design-directions.html
+type: "planning-record"
+title: "Implementation Readiness Assessment Report"
+created: "2026-07-14"
 ---
 
 # Implementation Readiness Assessment Report

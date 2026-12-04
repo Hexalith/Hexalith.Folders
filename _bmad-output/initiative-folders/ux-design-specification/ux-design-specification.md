@@ -15,10 +15,10 @@ stepsCompleted:
   - 13
   - 14
 inputDocuments:
-  - "_bmad-output/planning-artifacts/product-brief-Hexalith.Folders.md"
-  - "_bmad-output/planning-artifacts/prd.md"
-  - "_bmad-output/planning-artifacts/prd-validation-report.md"
-  - "_bmad-output/planning-artifacts/research/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md"
+  - "_bmad-output/initiative-folders/product-brief-hexalith-folders/product-brief-hexalith-folders.md"
+  - "_bmad-output/initiative-folders/prd-folders/prd-folders.md"
+  - "_bmad-output/initiative-folders/prd-validation-report.md"
+  - "_bmad-output/initiative-folders/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11/technical-frontcomposer-integration-for-hexalith-folders-ui-research-2026-05-11.md"
   - "_bmad-output/project-context.md"
   - "references/Hexalith.FrontComposer/_bmad-output/project-context.md"
   - "references/Hexalith.EventStore/_bmad-output/project-context.md"
@@ -31,8 +31,8 @@ lastStep: 14
 completedAt: "2026-05-11"
 implementationReadinessPatchedAt: "2026-05-12"
 completedArtifacts:
-  uxDesignSpecification: "_bmad-output/planning-artifacts/ux-design-specification.md"
-  designDirections: "_bmad-output/planning-artifacts/ux-design-directions.html"
+  uxDesignSpecification: "_bmad-output/initiative-folders/ux-design-specification/ux-design-specification.md"
+  designDirections: "_bmad-output/initiative-folders/ux-design-specification/ux-design-directions.html"
 lastUpdatedAt: "2026-09-16"
 openDecisions:
   - "PD11 role attestation (Product, Architecture, Security) and the FolderStateTransitions.cs correction"
@@ -40,7 +40,7 @@ openDecisions:
   - "12 [ASSUMPTION] tags awaiting confirmation"
   - "upstream digests recomputed at the relocking commit"
 updateProvenance:
-  proposal: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-15.md"
+  proposal: "_bmad-output/initiative-folders/sprint-change-proposal-2026-09-15/sprint-change-proposal-2026-09-15.md"
   proposalStatus: "approved"
   appliedSection: "5.3 behavior-visible corrections"
   sponsorApproval: "Jerome, 2026-09-15T16:08:21+02:00, response `continue`, covering the recommended disposition for A1 through A8"
@@ -51,6 +51,9 @@ updateProvenance:
   architectureDigest: "sha256:f7b5a8d2a503bdee37f9833724a8896289930f1d8ecfc16453efa60b139900b1"
   architectureDigestTakenAt: "2026-09-16, uncommitted working tree"
   upstreamLockstepNote: "Proposal sections 5.1 and 5.2 are applied. Both digests are working-tree snapshots taken while prd.md, architecture.md, and epics.md were uncommitted, so they must be recomputed and rewritten here at the commit that relocks the set, before the general execution freeze can be removed under proposal section 9."
+type: "ux"
+title: "UX Design Specification Hexalith.Folders"
+created: "2026-05-11"
 ---
 
 # UX Design Specification Hexalith.Folders
@@ -426,7 +429,7 @@ Redacted, inaccessible, unknown, unavailable, failed, delayed, dirty, locked, re
 
 ### Design Directions Explored
 
-The design direction showcase was generated at `_bmad-output/planning-artifacts/ux-design-directions.html`.
+The design direction showcase was generated at `_bmad-output/initiative-folders/ux-design-specification/ux-design-directions.html`.
 
 Six directions were explored:
 
@@ -955,3 +958,15 @@ The metadata-only folder tree must support keyboard navigation and clear expansi
 Dialogs and overlays must trap focus, restore focus on close, and provide accessible titles. They must be limited to read-only detail expansion and safe filter configuration.
 
 All responsive and accessibility work must preserve MVP safety boundaries: read-only, metadata-only, no file contents, no raw diffs, no credential values, no repair actions, and no unauthorized resource leakage.
+
+## Run companions
+
+- [Design directions](ux-design-directions.html)
+- [Validation report](ux-validation-report-2026-09-16.md)
+- [Validation report (HTML)](ux-validation-report-2026-09-16.html)
+
+## Run companions
+
+- [Design directions](ux-design-directions.html)
+- [Validation report](ux-validation-report-2026-09-16.md)
+- [Validation report (HTML)](ux-validation-report-2026-09-16.html)

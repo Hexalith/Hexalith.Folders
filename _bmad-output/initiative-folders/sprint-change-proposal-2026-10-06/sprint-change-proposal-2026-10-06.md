@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Story 4.19 prerequisites (2026-10-06)"
+created: "2026-10-06"
+---
+
 # Sprint Change Proposal — Story 4.19 prerequisites (2026-10-06)
 
 **Status:** Accepted 2026-10-07 by Jerome (E1–E14; O1 not accepted) and applied. Decision note: `_bmad-output/implementation-artifacts/story-4-19-prerequisites-decision-2026-10-07.md`.

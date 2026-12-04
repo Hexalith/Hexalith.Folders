@@ -15,6 +15,9 @@ handoff_status: recorded
 source_artifacts_modified: false
 execution_freeze: retained-pending-role-signoff-and-validation
 trigger: implementation-readiness-report-2026-08-04
+type: "planning-record"
+title: "Sprint Change Proposal — Planning Authority Reconciliation"
+created: "2026-09-15"
 ---
 
 # Sprint Change Proposal — Planning Authority Reconciliation

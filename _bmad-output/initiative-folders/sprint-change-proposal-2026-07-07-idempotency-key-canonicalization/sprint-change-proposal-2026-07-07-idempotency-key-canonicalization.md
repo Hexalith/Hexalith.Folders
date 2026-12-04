@@ -1,3 +1,9 @@
+---
+type: "planning-record"
+title: "Sprint Change Proposal — Provider-Readiness Idempotency Rejection Code Canonicalization"
+created: "2026-07-07"
+---
+
 # Sprint Change Proposal — Provider-Readiness Idempotency Rejection Code Canonicalization
 
 - **Date:** 2026-07-07

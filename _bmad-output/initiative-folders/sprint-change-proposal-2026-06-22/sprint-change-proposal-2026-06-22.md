@@ -7,6 +7,9 @@ trigger: 'implementation-readiness-report-2026-06-22.md (retrospective MVP-relea
 mode: 'incremental'
 scope_classification: 'Moderate (backlog reorg + governance sign-off; one Major sub-item: Epic 5 REST parity)'
 status: 'applied — pending final approval'
+type: "planning-record"
+title: "Sprint Change Proposal — 2026-06-22"
+created: "2026-06-22"
 ---
 
 # Sprint Change Proposal — 2026-06-22
