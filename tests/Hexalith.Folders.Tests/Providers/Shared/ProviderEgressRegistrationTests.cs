@@ -7,8 +7,11 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 
+using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
+using Hexalith.Folders.Providers.GitHub;
 using Hexalith.Folders.Tests.Providers.Forgejo;
 using Hexalith.Folders.Tests.Providers.GitHub;
 using Hexalith.Folders.Providers.Shared;
@@ -269,6 +272,141 @@ public sealed class ProviderEgressRegistrationTests
         builder.AdditionalHandlers.ShouldBeEmpty();
         oldPrimary.IsDisposed.ShouldBeTrue();
         ambient.IsDisposed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RegisteredGitHubCommitDoesNotFollowRefUpdateRedirectAndKeepsRecordedCommit()
+    {
+        const string refPath = "/repos/fixture/repository/git/refs/heads/main";
+        const string commitsPath = "/repos/fixture/repository/git/commits";
+        const string headSha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string commitSha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        const string treeSha = "cccccccccccccccccccccccccccccccccccccccc";
+        const string message = "Synthetic commit";
+        const string commitPath = commitsPath + "/" + commitSha;
+        const string redirectPath = "/fixture-redirect-observer";
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string host = GitHubRegisteredDestinationFixture.ApiHost;
+        ConcurrentQueue<(string Method, string Path)> requests = new();
+        ConcurrentQueue<string> recordedCommits = new();
+        int redirectsEmitted = 0;
+        using X509Certificate2 certificate = CreateCertificate(host);
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listen =>
+            listen.UseHttps(certificate)));
+        await using WebApplication origin = builder.Build();
+        origin.Run(async context =>
+        {
+            string path = Uri.UnescapeDataString(context.Request.Path.Value!);
+            requests.Enqueue((context.Request.Method, path));
+            context.Request.Host.Host.ShouldBe(host);
+            switch (context.Request.Method, path)
+            {
+                case ("GET", refPath):
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        @ref = "refs/heads/main",
+                        @object = new { type = "commit", sha = headSha },
+                    }, context.RequestAborted).ConfigureAwait(false);
+                    break;
+                case ("POST", commitsPath):
+                    using (JsonDocument body = await JsonDocument.ParseAsync(
+                        context.Request.Body, cancellationToken: context.RequestAborted).ConfigureAwait(false))
+                    {
+                        body.RootElement.GetProperty("tree").GetString().ShouldBe(treeSha);
+                        body.RootElement.GetProperty("parents").EnumerateArray().ShouldHaveSingleItem().GetString().ShouldBe(headSha);
+                        body.RootElement.GetProperty("message").GetString().ShouldBe(message);
+                    }
+
+                    context.Response.StatusCode = StatusCodes.Status201Created;
+                    await context.Response.WriteAsJsonAsync(new { sha = commitSha }, context.RequestAborted).ConfigureAwait(false);
+                    break;
+                case ("GET", commitPath):
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        sha = commitSha,
+                        message,
+                        tree = new { sha = treeSha },
+                        parents = new[] { new { sha = headSha } },
+                    }, context.RequestAborted).ConfigureAwait(false);
+                    break;
+                case ("PATCH", refPath):
+                    recordedCommits.ToArray().ShouldBe([commitSha]);
+                    using (JsonDocument body = await JsonDocument.ParseAsync(
+                        context.Request.Body, cancellationToken: context.RequestAborted).ConfigureAwait(false))
+                    {
+                        body.RootElement.GetProperty("sha").GetString().ShouldBe(commitSha);
+                        body.RootElement.GetProperty("force").GetBoolean().ShouldBeFalse();
+                    }
+
+                    context.Response.StatusCode = StatusCodes.Status307TemporaryRedirect;
+                    context.Response.Headers.Location = redirectPath;
+                    context.Response.OnStarting(() =>
+                    {
+                        if (context.Response.StatusCode == StatusCodes.Status307TemporaryRedirect
+                            && context.Response.Headers.Location == redirectPath)
+                        {
+                            Interlocked.Increment(ref redirectsEmitted);
+                        }
+
+                        return Task.CompletedTask;
+                    });
+                    break;
+                default:
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    break;
+            }
+        });
+        await origin.StartAsync(token).ConfigureAwait(true);
+        int originPort = new Uri(origin.Urls.Single()).Port;
+        ProviderDestinationPolicy policy = new(new(),
+            (name, _) =>
+            {
+                name.ShouldBe(host);
+                return Task.FromResult(new[] { VettedSyntheticAddress });
+            },
+            (endpoint, cancellationToken) =>
+            {
+                endpoint.Address.ShouldBe(VettedSyntheticAddress);
+                endpoint.Port.ShouldBe(443);
+                // The policy sees a synthetic address. All socket I/O is to this test's loopback origin.
+                return ConnectLoopbackAsync(originPort, cancellationToken);
+            },
+            new SslClientAuthenticationOptions
+            {
+                CertificateChainPolicy = new X509ChainPolicy
+                {
+                    TrustMode = X509ChainTrustMode.CustomRootTrust,
+                    CustomTrustStore = { certificate },
+                    RevocationMode = X509RevocationMode.NoCheck,
+                },
+            });
+        ServiceCollection services = new();
+        services.AddSingleton(policy);
+        services.AddFoldersProviderReadiness();
+        AddDefaultHttpBehavior(services);
+        await using ServiceProvider registrations = services.BuildServiceProvider();
+        GitHubCredentialLease lease = GitHubCredentialLease.CreateForTesting(CredentialSentinel);
+        await using var leaseScope = lease.ConfigureAwait(true);
+        IGitHubApiClient client = await GitHubRegisteredDestinationFixture.CreateClientAsync(registrations, lease, token).ConfigureAwait(true);
+        GitHubCommitResult result = await client.CommitAsync(new GitHubCommitRequest(
+            new ProviderGitOperationResolvedTarget("fixture", "repository", "heads/main", headSha),
+            treeSha,
+            message,
+            static _ => ValueTask.FromResult(true),
+            sha =>
+            {
+                recordedCommits.Enqueue(sha);
+                return ValueTask.FromResult(true);
+            }), token).ConfigureAwait(true);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.FailureCondition.ShouldBe(GitHubApiFailureCondition.UnexpectedTransportFailure);
+        result.CommitSha.ShouldBeNull();
+        result.CreatedCommitSha.ShouldBe(commitSha);
+        recordedCommits.ToArray().ShouldBe([commitSha]);
+        Volatile.Read(ref redirectsEmitted).ShouldBe(1);
+        requests.ToArray().ShouldBe([("GET", refPath), ("POST", commitsPath), ("GET", commitPath), ("PATCH", refPath)]);
     }
 
     [Theory]

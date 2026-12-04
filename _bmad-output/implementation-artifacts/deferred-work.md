@@ -3663,6 +3663,9 @@ archived: 2026-12-01
 - source_spec: _bmad-output/implementation-artifacts/spec-13-1-provider-egress-review-corrections.md
   summary: Add a combined registered-transport fixture for a GitHub ref-update redirect after confirmed commit creation.
   evidence: The raw ref-update path was unchanged and existing guards and mapping retain the SHA without replay. The controlled Octokit registration cases exercise repository creation, while the existing commit and accounting cases verify the pieces separately.
+  status: done 2026-12-04
+  resolution: The registered raw GitHub client runs against a loopback HTTPS fixture that confirms the new commit and emits one same-authority 307 for the non-force ref update. Exactly four requests reach the fixture. The client does not follow or replay the update, and the recording callback and failure result retain the same confirmed SHA.
+  verification_note: Debug/source Core and Contracts builds passed with zero warnings and errors. All 40 registered egress tests, all four GitHub dependency guard tests, the positive commit control, and 21 pending PD10 conformance tests passed. A second generation matched the pending receipt byte-for-byte.
 
 ## Deferred from: code review of spec-13-1-provider-egress-review-corrections.md (2026-12-03)
 

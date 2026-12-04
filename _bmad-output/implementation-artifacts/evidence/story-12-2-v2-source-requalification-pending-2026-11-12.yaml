@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: ab3238489b9b965ffd9ed9d1d411aaaa74b3794872f380f6f82a2e60107d55ca
+candidate_set_sha256: 3ac21eeafd5a9932d60b245276146af0c35bdac4d2630df0f15ab7dce4395ef5
 artifact_count: 1787
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -6710,8 +6710,8 @@ artifacts:
     sha256: 06337dd9958559924cd85c3f5b080c12566ebe735e9313ed9b4aca924fb4f0fd
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubRegisteredDestinationFixture.cs"
     kind: file
-    bytes: 2713
-    sha256: fb502c8b986063d25022ad78054c730751ef2c9361af8748224bd4eab5405f77
+    bytes: 3141
+    sha256: b4684d289de1f477e6b1486fc53da2e3b46ee1fa15401ef2361230b2af19cb65
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/OctokitGitHubApiClientTests.Operations.cs"
     kind: file
     bytes: 86790
@@ -6798,8 +6798,8 @@ artifacts:
     sha256: f07278ad99679e637d8079b018a3cd290d0e6fd44d668b0c0382fa449681f331
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressRegistrationTests.cs"
     kind: file
-    bytes: 27798
-    sha256: a28f25a889615946677532e0b25bb905c1bdbc334ed100557ad1805551df8c4d
+    bytes: 35056
+    sha256: f8fb393cf9866a9d1233e6150308d0fcd01d5e7ff88ac3cc7912c284e492546c
   - path: "tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestBuilderFilter.cs"
     kind: file
     bytes: 421

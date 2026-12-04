@@ -7,6 +7,9 @@ namespace Hexalith.Folders.Tests.Providers.GitHub;
 
 internal static class GitHubRegisteredDestinationFixture
 {
+    /// <summary>Gets the logical host expected by the registered GitHub client.</summary>
+    internal static string ApiHost => OctokitGitHubApiClientFactory.ApiOrigin.Host;
+
     private static ProviderRepositoryResolvedTarget Target => new(
         "fixture", "repository", ProviderRepositoryVisibility.Private, "main", "main",
         RequireProtectedRef: false, RequireContentsPermission: true, RequireAdministrationPermission: false,
@@ -14,13 +17,9 @@ internal static class GitHubRegisteredDestinationFixture
 
     internal static async Task<string?> ExecuteAsync(IServiceProvider registrations, string credential, string host, bool mutation, CancellationToken token, bool raw)
     {
-        IGitHubApiClientFactory factory = registrations.GetRequiredService<IGitHubApiClientFactory>();
-        factory.ShouldBeOfType<OctokitGitHubApiClientFactory>();
         GitHubCredentialLease lease = GitHubCredentialLease.CreateForTesting(credential);
         await using var leaseScope = lease.ConfigureAwait(false);
-        IGitHubApiClient client = await factory.CreateAsync(new(
-            "Synthetic-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference, "binding-a", "corr-a"),
-            lease, token).ConfigureAwait(false);
+        IGitHubApiClient client = await CreateClientAsync(registrations, lease, token).ConfigureAwait(false);
         if (raw)
         {
             GitHubOperationStatusResult observation = await client.GetOperationStatusAsync(
@@ -46,4 +45,15 @@ internal static class GitHubRegisteredDestinationFixture
         return result.IsSuccess ? null : result.FailureCondition.ToString();
     }
 
+    internal static ValueTask<IGitHubApiClient> CreateClientAsync(
+        IServiceProvider registrations,
+        GitHubCredentialLease lease,
+        CancellationToken token)
+    {
+        IGitHubApiClientFactory factory = registrations.GetRequiredService<IGitHubApiClientFactory>();
+        factory.ShouldBeOfType<OctokitGitHubApiClientFactory>();
+        return factory.CreateAsync(new(
+            "Synthetic-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference, "binding-a", "corr-a"),
+            lease, token);
+    }
 }
