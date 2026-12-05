@@ -123,7 +123,7 @@ risk = "low"
 v6_key = "5-9-enroll-file-context-commit-status-error-and-audit-operations"
 references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
 notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 43.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."]
-unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."
+unknown = "Confirm ordinary story execution authorization from Jerome before starting (ordinary_story_execution_authorized: false). External gate: EXT-MCPCLI-FOLDERS-ENROLLMENT."
 
 [[entry]]
 id = 10
@@ -138,7 +138,7 @@ risk = "low"
 v6_key = "5-10-enroll-tenant-folder-acl-provider-readiness-and-binding-op"
 references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
 notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 42.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."]
-unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-ENROLLMENT."
+unknown = "Confirm ordinary story execution authorization from Jerome before starting (ordinary_story_execution_authorized: false). External gate: EXT-MCPCLI-FOLDERS-ENROLLMENT."
 
 [[entry]]
 id = 11
@@ -153,7 +153,7 @@ risk = "low"
 v6_key = "5-11-prove-four-surface-parity-and-mixed-surface-handoff-through"
 references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
 notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 44.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
-unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD."
+unknown = "Confirm ordinary story execution authorization from Jerome before starting (ordinary_story_execution_authorized: false)."
 
 [[entry]]
 id = 12
@@ -210,4 +210,4 @@ risk = "low"
 v6_key = "5-15-retire-hexalith-folders-cli-and-hexalith-folders-mcp"
 references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
 notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 46.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-RETIREMENT-GATE."]
-unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, EXT-MCPCLI-FOLDERS-RETIREMENT-GATE."
+unknown = "Confirm ordinary story execution authorization from Jerome before starting (ordinary_story_execution_authorized: false). External gate: EXT-MCPCLI-FOLDERS-RETIREMENT-GATE."

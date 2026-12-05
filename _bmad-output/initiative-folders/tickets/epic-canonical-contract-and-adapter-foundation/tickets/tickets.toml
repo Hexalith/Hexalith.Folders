@@ -258,4 +258,3 @@ notes = [
     "Reuse the signed Folders v2 packages, the satisfied A8 planning-hold decision, and Story 11.6 bearer-transport verification within their recorded scope. Do not republish, repeat A8, or rerun Story 11.6 to fill a hosted evidence gap.",
     "The Folders declaration and Platform Server/Workers bindings already exist. Reconcile the dated handoff against the selected revisions instead of recreating them. The draft AppHost distribution companion is supporting material only, not staging evidence or execution authority.",
 ]
-unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, 1.17-GENERATE, DEC-A6B-OQ3."

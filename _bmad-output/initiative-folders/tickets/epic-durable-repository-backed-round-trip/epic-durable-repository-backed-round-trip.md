@@ -52,3 +52,7 @@ Authorized developers and AI agents can persist folder lifecycle and file conten
 - parent — `_bmad-output/initiative-folders/initiative-folders.md`, Requirements
 - canonical story definitions — `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`, Epic 12
 - execution authority — `_bmad-output/planning-artifacts/planning-story-manifest.yaml`
+
+## Notes
+
+- Decision: On 2026-12-05, Jerome authorized scoped execution for Story 12.7 under `docs/governance/approval-policy.md` (`DEC-A5-C9` already accepted and Story 12.1 done) and cleared its gate marker; Stories 12.4 and 12.5 stay held pending ordinary story execution authorization and their open story prerequisites.

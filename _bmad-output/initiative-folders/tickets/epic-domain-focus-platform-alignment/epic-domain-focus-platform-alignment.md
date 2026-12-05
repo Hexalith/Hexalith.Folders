@@ -87,3 +87,4 @@ Platform maintainers can remove local copies of shared Hexalith platform capabil
 ## Notes
 
 - Story 11.19 owns UX traceability for the platform/console integration. Product console delivery remains with Epic 6.
+- Decision: On 2026-12-05, Jerome authorized scoped execution for Stories 11.10 and 11.15 under `docs/governance/approval-policy.md` (`accepted:11.2` already satisfied) and cleared their gate markers; remaining planned Epic 11 stories stay held pending ordinary story execution authorization.

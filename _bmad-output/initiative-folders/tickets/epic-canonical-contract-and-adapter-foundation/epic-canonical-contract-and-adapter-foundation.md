@@ -5,7 +5,7 @@ parent: "initiative-folders"
 covers: ["R1", "R2", "R3", "R8", "R9", "R10", "R43", "R44", "R45", "R46", "R47", "R48", "R49", "R50", "R51", "R183", "R184", "R185", "R186", "R193"]
 sources: ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md"]
 after: []
-status: "done"
+status: "in-progress"
 risk: "medium"
 ---
 
@@ -60,3 +60,4 @@ API consumers and adapter implementers can rely on one versioned OpenAPI v2 Cont
 ## Notes
 
 - Retrospective: `_bmad-output/initiative-folders/tickets/epic-canonical-contract-and-adapter-foundation/epic-canonical-contract-and-adapter-foundation-retrospective.md` (historical source, tracker status done).
+- Decision: On 2026-12-05, Jerome reopened Epic 1 to `in-progress` and cleared Story 1.17's stale gate marker (`DEC-A8-HOLD` and `DEC-A6B-OQ3` accepted). Story 1.17 remains scoped strictly to `DEC-EXEC-1.17` (isolated-branch work only; `1.17-GENERATE` evidence, story closure, and `v2` exposure remain unauthorized, and `companion-spec-story-1-17-apphost-distribution-and-ordinary-execution` remains `draft-for-review`).

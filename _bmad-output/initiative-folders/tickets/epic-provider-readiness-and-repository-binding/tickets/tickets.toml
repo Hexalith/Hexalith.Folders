@@ -193,4 +193,4 @@ risk = "low"
 v6_key = "3-14-complete-asynchronous-repository-creation-and-binding"
 references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
 notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 31.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, accepted:3.10, accepted:3.12."]
-unknown = "Confirm authorization in the current decision and prerequisite records before starting. Named gates: DEC-A8-HOLD, accepted:3.10, accepted:3.12."
+unknown = "Confirm ordinary story execution authorization from Jerome before starting (ordinary_story_execution_authorized: false)."
