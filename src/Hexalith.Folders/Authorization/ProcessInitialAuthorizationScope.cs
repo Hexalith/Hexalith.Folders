@@ -9,8 +9,18 @@ namespace Hexalith.Folders.Authorization;
 /// </summary>
 internal static class ProcessInitialAuthorizationScope
 {
-    private static readonly AsyncLocal<ScopeState?> CurrentState = new();
+    private static readonly AsyncLocal<StateSlot?> CurrentState = new();
     private static readonly AsyncLocal<int> SuppressionDepth = new();
+
+    /// <summary>Opens a mutable async-flow slot so a nested async admission stage can publish an initial authorization scope visible to sibling stages and processors.</summary>
+    /// <returns>A disposable lease restoring the prior async-flow slot on exit.</returns>
+    public static IDisposable OpenSlot()
+    {
+        StateSlot? previous = CurrentState.Value;
+        StateSlot slot = new(previous?.Value);
+        CurrentState.Value = slot;
+        return new SlotLease(previous, slot);
+    }
 
     /// <summary>Enters a single-use initial authorization scope for the active <c>/process</c> turn.</summary>
     /// <param name="context">The exact authorization context already evaluated by the request handler.</param>
@@ -25,10 +35,18 @@ internal static class ProcessInitialAuthorizationScope
             throw new InvalidOperationException("Only an allowed authorization result can enter an initial process scope.");
         }
 
-        ScopeState? prior = CurrentState.Value;
         ScopeState state = new(context, result);
-        CurrentState.Value = state;
-        return new ScopeLease(prior, state);
+        StateSlot? slot = CurrentState.Value;
+        if (slot is not null)
+        {
+            ScopeState? prior = slot.Value;
+            slot.Value = state;
+            return new ScopeLease(slot, prior, state);
+        }
+
+        StateSlot standalone = new(state);
+        CurrentState.Value = standalone;
+        return new SlotLease(null, standalone);
     }
 
     /// <summary>Suppresses reuse for the duration of a fresh reauthorization or strict read check.</summary>
@@ -45,11 +63,12 @@ internal static class ProcessInitialAuthorizationScope
     /// </summary>
     public static void InvalidateCurrent()
     {
-        ScopeState? state = CurrentState.Value;
+        StateSlot? slot = CurrentState.Value;
+        ScopeState? state = slot?.Value;
         if (state is not null)
         {
             _ = state.TryTake();
-            CurrentState.Value = null;
+            slot!.Value = null;
         }
     }
 
@@ -69,7 +88,8 @@ internal static class ProcessInitialAuthorizationScope
             return false;
         }
 
-        ScopeState? state = CurrentState.Value;
+        StateSlot? slot = CurrentState.Value;
+        ScopeState? state = slot?.Value;
         if (state is null || !state.Matches(context))
         {
             return false;
@@ -80,7 +100,7 @@ internal static class ProcessInitialAuthorizationScope
             return false;
         }
 
-        CurrentState.Value = null;
+        slot!.Value = null;
         result = state.Result;
         return true;
     }
@@ -89,6 +109,11 @@ internal static class ProcessInitialAuthorizationScope
         => string.IsNullOrWhiteSpace(context.ActorSafeIdentifier)
             ? (context.PrincipalId ?? string.Empty).Trim()
             : context.ActorSafeIdentifier.Trim();
+
+    private sealed class StateSlot(ScopeState? value)
+    {
+        public ScopeState? Value { get; set; } = value;
+    }
 
     private sealed class ScopeState(LayeredFolderAuthorizationContext context, LayeredFolderAuthorizationResult result)
     {
@@ -110,7 +135,7 @@ internal static class ProcessInitialAuthorizationScope
         public bool TryTake() => Interlocked.CompareExchange(ref _consumed, 1, 0) == 0;
     }
 
-    private sealed class ScopeLease(ScopeState? prior, ScopeState owned) : IDisposable
+    private sealed class ScopeLease(StateSlot slot, ScopeState? prior, ScopeState owned) : IDisposable
     {
         private bool _disposed;
 
@@ -123,9 +148,30 @@ internal static class ProcessInitialAuthorizationScope
 
             _disposed = true;
             _ = owned.TryTake();
+            if (ReferenceEquals(slot.Value, owned))
+            {
+                slot.Value = prior;
+            }
+        }
+    }
+
+    private sealed class SlotLease(StateSlot? previous, StateSlot owned) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _ = owned.Value?.TryTake();
+            owned.Value = null;
             if (ReferenceEquals(CurrentState.Value, owned))
             {
-                CurrentState.Value = prior;
+                CurrentState.Value = previous;
             }
         }
     }

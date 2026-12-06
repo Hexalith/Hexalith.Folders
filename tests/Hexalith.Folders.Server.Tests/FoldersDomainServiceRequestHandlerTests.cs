@@ -1,19 +1,23 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 using Hexalith.EventStore.Client.Handlers;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Events;
 using Hexalith.EventStore.Contracts.Results;
+using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Aggregates.Folder;
-using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Aggregates.Organization;
+using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Server;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Server.Provisioning;
 using Hexalith.Folders.Testing.Authentication;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -409,6 +413,536 @@ public sealed class FoldersDomainServiceRequestHandlerTests
         finally
         {
             PreauthorizedRequestContext.End();
+        }
+    }
+
+    [Fact]
+    public async Task ProcessRoutesThroughEventStoreAdmissionStageAndDisposesAllScopesInReverseOrder()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]),
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        List<string> recordedStages = [];
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = source => source.Name.Contains("folders", StringComparison.OrdinalIgnoreCase),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.OperationName == "eventstore.domain.admission.stage")
+                {
+                    recordedStages.Add(activity.GetTagItem("eventstore.admission.stage")?.ToString() ?? string.Empty);
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        CountingDomainProcessor processor = new();
+        ScopedLayeredFolderAuthorizationResultAccessor accessor = new();
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton(CreateAuthorizer(store));
+        services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor("tenant-a", "user-a"));
+        services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"));
+        services.AddSingleton<IFolderCommandActionTokenMapper>(new FolderCommandActionTokenMapper(
+            new Dictionary<string, FolderCommandActionMapping>(StringComparer.Ordinal)
+            {
+                ["Hexalith.Folders.Commands.TestCommand"] = new("create_folder", FolderCommandOperationScopeKind.OrganizationBaseline),
+            }));
+        services.AddScoped<ILayeredFolderAuthorizationResultAccessor>(_ => accessor);
+        services.AddScoped<FoldersDomainAdmissionScope>();
+        services.AddEventStoreDomainAdmissionStage<FoldersDomainAuthorizationAdmissionStage>();
+        services.AddSingleton(new EventStoreDomainDiagnostics(FoldersServerModule.DomainName));
+        services.AddScoped<IDomainProcessor>(_ => processor);
+        services.AddKeyedScoped<IDomainProcessor>(FoldersServerModule.DomainName, (_, _) => processor);
+        services.AddScoped<FoldersDomainServiceRequestHandler>();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using IServiceScope scope = provider.CreateScope();
+        FoldersDomainServiceRequestHandler handler = scope.ServiceProvider.GetRequiredService<FoldersDomainServiceRequestHandler>();
+
+        IResult result = await handler.ProcessAsync(
+            CreateRequest("tenant-a", "user-a"),
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        result.ShouldBeOfType<Ok<DomainServiceWireResult>>();
+        processor.ProcessCalls.ShouldBe(1);
+        recordedStages.ShouldBe([FoldersDomainAuthorizationAdmissionStage.StageName]);
+        accessor.Current.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task MidProcessorOrganizationAclDenialMapsToTransportResultAndTearsDownScopes()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]),
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        LayeredFolderAuthorizationResult midDenial = LayeredFolderAuthorizationResult.Denied(
+            new LayeredFolderAuthorizationDecisionSnapshot(
+                TerminalLayer: AuthorizationLayer.FolderAcl,
+                OutcomeCode: LayeredAuthorizationOutcomeCodes.SafeNotFound,
+                Retryable: false,
+                FreshnessClass: "fresh",
+                FreshnessWatermark: "wm-1",
+                CorrelationId: "corr-1",
+                TaskId: "task-a",
+                ActorSafeIdentifier: "actor_present",
+                OperationPolicyClass: "mutation",
+                TimingBucket: "normal",
+                DecidedAt: Now),
+            [AuthorizationLayer.JwtValidation, AuthorizationLayer.FolderAcl]);
+
+        ScopedLayeredFolderAuthorizationResultAccessor accessor = new();
+        ThrowingAclDenialProcessor processor = new(midDenial);
+        FoldersDomainServiceRequestHandler handler = new(
+            [processor],
+            CreateAuthorizer(store),
+            new TestTenantContextAccessor("tenant-a", "user-a"),
+            new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"),
+            new FolderCommandActionTokenMapper(
+                new Dictionary<string, FolderCommandActionMapping>(StringComparer.Ordinal)
+                {
+                    ["Hexalith.Folders.Commands.TestCommand"] = new("create_folder", FolderCommandOperationScopeKind.OrganizationBaseline),
+                }),
+            accessor);
+
+        IResult result = await handler.ProcessAsync(
+            CreateRequest("tenant-a", "user-a"),
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        ProblemHttpResult problem = SafeDenialProblem(result);
+        problem.StatusCode.ShouldBe(StatusCodes.Status404NotFound);
+        problem.ProblemDetails.Extensions["code"].ShouldBe(LayeredAuthorizationOutcomeCodes.SafeNotFound);
+        accessor.Current.ShouldBeNull();
+    }
+
+    [Fact]
+    public void AdmissionScopeDisposesTrackedScopesInExactReverseEntryOrderAndIsIdempotent()
+    {
+        List<string> teardownOrder = [];
+        TrackingAuthorizationResultAccessor accessor = new(teardownOrder);
+        LayeredFolderAuthorizationResult allowed = new(
+            IsAllowed: true,
+            new LayeredFolderAuthorizationDecisionSnapshot(
+                TerminalLayer: AuthorizationLayer.DaprDenyByDefaultPolicy,
+                OutcomeCode: LayeredAuthorizationOutcomeCodes.Allowed,
+                Retryable: false,
+                FreshnessClass: "fresh",
+                FreshnessWatermark: "tenant-a:1",
+                CorrelationId: "corr-1",
+                TaskId: "task-a",
+                ActorSafeIdentifier: "actor_present",
+                OperationPolicyClass: "mutation",
+                TimingBucket: "normal",
+                DecidedAt: Now),
+            AllowedContext: null,
+            [AuthorizationLayer.JwtValidation]);
+
+        FoldersDomainAdmissionScope scope = new();
+        scope.EnterHumanAuthorityScope(new ActionDisposable(() => teardownOrder.Add("receipt")));
+        scope.EnterActorSequenceScope(new ActionDisposable(() => teardownOrder.Add("actor_sequence")));
+        scope.BeginAuthorizationResultScope(accessor, allowed);
+        scope.EnterInitialAuthorizationScope(new ActionDisposable(() => teardownOrder.Add("initial_auth")));
+
+        scope.Dispose();
+        scope.Dispose();
+
+        teardownOrder.ShouldBe(["initial_auth", "authorization_result", "actor_sequence", "receipt"]);
+        accessor.Current.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task FreezeMutationsAndProvisionFolderShortCircuitBeforeAdmissionStage()
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        IConfiguration frozenConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Folders:Provisioning:FreezeMutations"] = "true",
+            })
+            .Build();
+        CountingAdmissionStage stage = new();
+        ServiceCollection services = new();
+        services.AddSingleton(frozenConfig);
+        services.AddScoped<FoldersDomainAdmissionScope>();
+        services.AddScoped<IDomainServiceAdmissionStage>(_ => stage);
+        services.AddScoped<IDomainProcessor, CountingDomainProcessor>();
+        services.AddKeyedScoped<IDomainProcessor, CountingDomainProcessor>(FoldersServerModule.DomainName);
+        services.AddScoped<FoldersDomainServiceRequestHandler>();
+
+        await using ServiceProvider frozenProvider = services.BuildServiceProvider();
+        using IServiceScope frozenScope = frozenProvider.CreateScope();
+        FoldersDomainServiceRequestHandler frozenHandler = frozenScope.ServiceProvider
+            .GetRequiredService<FoldersDomainServiceRequestHandler>();
+
+        IResult frozenResult = await frozenHandler.ProcessAsync(
+            CreateRequest("tenant-a", "user-a"),
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+        AuthorizationDenialTransportResult transport = frozenResult.ShouldBeOfType<AuthorizationDenialTransportResult>();
+        transport.StatusCode.ShouldBe(StatusCodes.Status503ServiceUnavailable);
+        stage.Calls.ShouldBe(0);
+
+        // Unfrozen ProvisionFolder without provisioning service returns 404 before admission stage.
+        ServiceCollection provisioningServices = new();
+        provisioningServices.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        provisioningServices.AddScoped<FoldersDomainAdmissionScope>();
+        provisioningServices.AddScoped<IDomainServiceAdmissionStage>(_ => stage);
+        provisioningServices.AddScoped<IDomainProcessor, CountingDomainProcessor>();
+        provisioningServices.AddKeyedScoped<IDomainProcessor, CountingDomainProcessor>(FoldersServerModule.DomainName);
+        provisioningServices.AddScoped<FoldersDomainServiceRequestHandler>();
+
+        await using ServiceProvider provisioningProvider = provisioningServices.BuildServiceProvider();
+        using IServiceScope provisioningScope = provisioningProvider.CreateScope();
+        FoldersDomainServiceRequestHandler provisioningHandler = provisioningScope.ServiceProvider
+            .GetRequiredService<FoldersDomainServiceRequestHandler>();
+        DomainServiceRequest baseRequest = CreateRequest("tenant-a", "user-a");
+        DomainServiceRequest provisionRequest = baseRequest with
+        {
+            Command = baseRequest.Command with { CommandType = FolderProvisioningContract.CommandType },
+        };
+
+        IResult provisionResult = await provisioningHandler.ProcessAsync(
+            provisionRequest,
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+        (provisionResult as IStatusCodeHttpResult)?.StatusCode.ShouldBe(StatusCodes.Status404NotFound);
+        stage.Calls.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LateCancellationAfterFinalizedResultRecoversWithoutHttpContextInDirectAndDiModes(bool useDi)
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]),
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        using CancellationTokenSource callback = new();
+        FinalizingCancelingDomainProcessor processor = new(
+            callback,
+            new PayloadNoOpDomainResult("{\"status\":\"accepted\",\"finalized\":true}"));
+        LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
+        TestTenantContextAccessor tenant = new("tenant-a", "user-a");
+
+        IResult result;
+        if (useDi)
+        {
+            ServiceCollection services = new();
+            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+            services.AddSingleton(authorizer);
+            services.AddSingleton<ITenantContextAccessor>(tenant);
+            services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"));
+            services.AddSingleton<IFolderCommandActionTokenMapper>(new FolderCommandActionTokenMapper(
+                new Dictionary<string, FolderCommandActionMapping>(StringComparer.Ordinal)
+                {
+                    ["Hexalith.Folders.Commands.TestCommand"] = new("create_folder", FolderCommandOperationScopeKind.OrganizationBaseline),
+                }));
+            services.AddScoped<ILayeredFolderAuthorizationResultAccessor, ScopedLayeredFolderAuthorizationResultAccessor>();
+            services.AddScoped<FoldersDomainAdmissionScope>();
+            services.AddEventStoreDomainAdmissionStage<FoldersDomainAuthorizationAdmissionStage>();
+            services.AddScoped<IDomainProcessor>(_ => processor);
+            services.AddKeyedScoped<IDomainProcessor>(FoldersServerModule.DomainName, (_, _) => processor);
+            services.AddKeyedScoped<IAsyncDomainProcessor>(FoldersServerModule.DomainName, (_, _) => processor);
+            services.AddScoped<FoldersDomainServiceRequestHandler>();
+
+            await using ServiceProvider provider = services.BuildServiceProvider();
+            using IServiceScope scope = provider.CreateScope();
+            FoldersDomainServiceRequestHandler handler = scope.ServiceProvider.GetRequiredService<FoldersDomainServiceRequestHandler>();
+            result = await handler.ProcessAsync(CreateRequest("tenant-a", "user-a"), callback.Token).ConfigureAwait(true);
+        }
+        else
+        {
+            FoldersDomainServiceRequestHandler handler = CreateHandler([processor], authorizer, tenant);
+            result = await handler.ProcessAsync(CreateRequest("tenant-a", "user-a"), callback.Token).ConfigureAwait(true);
+        }
+
+        callback.IsCancellationRequested.ShouldBeTrue();
+        Ok<DomainServiceWireResult> ok = result.ShouldBeOfType<Ok<DomainServiceWireResult>>();
+        ok.Value.ShouldNotBeNull();
+        ok.Value.ResultPayload.ShouldBe("{\"status\":\"accepted\",\"finalized\":true}");
+    }
+
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(false, "   ")]
+    [InlineData(false, "bad domain")]
+    [InlineData(true, "")]
+    [InlineData(true, "   ")]
+    [InlineData(true, "bad domain")]
+    public async Task BlankAndMalformedDomainReturnValidationErrorInDirectAndDiModes(bool useDi, string invalidDomain)
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]),
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        CountingDomainProcessor processor = new();
+        LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
+        TestTenantContextAccessor tenant = new("tenant-a", "user-a");
+        DomainServiceRequest baseRequest = CreateRequest("tenant-a", "user-a");
+        DomainServiceRequest request = baseRequest with
+        {
+            Command = baseRequest.Command with { Domain = invalidDomain },
+        };
+
+        IResult result = await InvokeHandlerAsync(useDi, processor, authorizer, tenant, request).ConfigureAwait(true);
+
+        ProblemHttpResult problem = result.ShouldBeOfType<ProblemHttpResult>();
+        problem.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
+        problem.ProblemDetails.Extensions["code"].ShouldBe("validation_error");
+        processor.ProcessCalls.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NonFoldersDomainReturnsUnsupportedCommandTypeRejectionInDirectAndDiModes(bool useDi)
+    {
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]),
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        CountingDomainProcessor processor = new();
+        LayeredFolderAuthorizationService authorizer = CreateAuthorizer(store);
+        TestTenantContextAccessor tenant = new("tenant-a", "user-a");
+        DomainServiceRequest baseRequest = CreateRequest("tenant-a", "user-a");
+        DomainServiceRequest request = baseRequest with
+        {
+            Command = baseRequest.Command with { Domain = "other-domain" },
+        };
+
+        IResult result = await InvokeHandlerAsync(useDi, processor, authorizer, tenant, request).ConfigureAwait(true);
+
+        Ok<DomainServiceWireResult> ok = result.ShouldBeOfType<Ok<DomainServiceWireResult>>();
+        ok.Value.ShouldNotBeNull();
+        ok.Value.IsRejection.ShouldBeTrue();
+        DomainServiceWireEvent rejectionEvent = ok.Value.Events.ShouldHaveSingleItem();
+        rejectionEvent.EventTypeName.ShouldBe(typeof(FolderCommandRejected).FullName);
+        using JsonDocument payload = JsonDocument.Parse(rejectionEvent.Payload);
+        payload.RootElement.GetProperty("Code").GetString().ShouldBe(FolderResultCode.UnsupportedCommandType.ToString());
+        processor.ProcessCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ActorSequenceAndInitialAuthSlotsGuardDoubleDisposeAndOutOfOrderDisposal()
+    {
+        // FolderActorSequenceScope: double-dispose and out-of-order dispose must not clobber newer scopes/slots.
+        using (IDisposable folderSlot1 = FolderActorSequenceScope.OpenSlot())
+        {
+            IDisposable outerScope = FolderActorSequenceScope.Enter("tenant-a", "folder-a", 1);
+            IDisposable innerScope = FolderActorSequenceScope.Enter("tenant-a", "folder-a", 2);
+
+            // Disposing outer while inner owns the slot must leave inner intact.
+            outerScope.Dispose();
+            outerScope.Dispose();
+            FolderActorSequenceScope.TryGet("tenant-a", "folder-a", out long currentFolderSeq).ShouldBeTrue();
+            currentFolderSeq.ShouldBe(2);
+
+            innerScope.Dispose();
+            innerScope.Dispose();
+            FolderActorSequenceScope.TryGet("tenant-a", "folder-a", out long restoredFolderSeq).ShouldBeTrue();
+            restoredFolderSeq.ShouldBe(1);
+
+            IDisposable folderSlot2 = FolderActorSequenceScope.OpenSlot();
+            try
+            {
+                using IDisposable slot2Scope = FolderActorSequenceScope.Enter("tenant-a", "folder-b", 7);
+                // Disposing folderSlot1 while folderSlot2 is active must not clobber folderSlot2.
+                folderSlot1.Dispose();
+                folderSlot1.Dispose();
+                FolderActorSequenceScope.TryGet("tenant-a", "folder-b", out long slot2Seq).ShouldBeTrue();
+                slot2Seq.ShouldBe(7);
+            }
+            finally
+            {
+                folderSlot2.Dispose();
+                folderSlot2.Dispose();
+            }
+        }
+
+        FolderActorSequenceScope.TryGet("tenant-a", "folder-a", out _).ShouldBeFalse();
+
+        // OrganizationActorSequenceScope: same double-dispose and out-of-order ownership guards.
+        using (IDisposable orgSlot1 = OrganizationActorSequenceScope.OpenSlot())
+        {
+            IDisposable outerScope = OrganizationActorSequenceScope.Enter("tenant-a", "tenant-a", 3);
+            IDisposable innerScope = OrganizationActorSequenceScope.Enter("tenant-a", "tenant-a", 4);
+
+            outerScope.Dispose();
+            outerScope.Dispose();
+            OrganizationActorSequenceScope.TryGet("tenant-a", "tenant-a", out long currentOrgSeq).ShouldBeTrue();
+            currentOrgSeq.ShouldBe(4);
+
+            innerScope.Dispose();
+            innerScope.Dispose();
+            OrganizationActorSequenceScope.TryGet("tenant-a", "tenant-a", out long restoredOrgSeq).ShouldBeTrue();
+            restoredOrgSeq.ShouldBe(3);
+
+            IDisposable orgSlot2 = OrganizationActorSequenceScope.OpenSlot();
+            try
+            {
+                using IDisposable slot2Scope = OrganizationActorSequenceScope.Enter("tenant-b", "tenant-b", 9);
+                orgSlot1.Dispose();
+                orgSlot1.Dispose();
+                OrganizationActorSequenceScope.TryGet("tenant-b", "tenant-b", out long slot2Seq).ShouldBeTrue();
+                slot2Seq.ShouldBe(9);
+            }
+            finally
+            {
+                orgSlot2.Dispose();
+                orgSlot2.Dispose();
+            }
+        }
+
+        OrganizationActorSequenceScope.TryGet("tenant-a", "tenant-a", out _).ShouldBeFalse();
+
+        // ProcessInitialAuthorizationScope: out-of-order SlotLease disposal must not clobber newer active slot.
+        LayeredFolderAuthorizationContext authContext = new(
+            "tenant-a",
+            "user-a",
+            "user-a",
+            FolderCreationService.ActionToken,
+            LayeredFolderOperationPolicy.Mutation(),
+            EventStoreClaimTransformEvidence.Allowed("tenant-a", "user-a", [FolderCreationService.ActionToken]),
+            "organization_baseline",
+            "corr-slot",
+            "task-slot",
+            new Dictionary<string, string?>(StringComparer.Ordinal),
+            new Dictionary<string, string?>(StringComparer.Ordinal));
+        LayeredFolderAuthorizationResult authResult = new(
+            IsAllowed: true,
+            new LayeredFolderAuthorizationDecisionSnapshot(
+                TerminalLayer: AuthorizationLayer.DaprDenyByDefaultPolicy,
+                OutcomeCode: LayeredAuthorizationOutcomeCodes.Allowed,
+                Retryable: false,
+                FreshnessClass: "fresh",
+                FreshnessWatermark: "tenant-a:1",
+                CorrelationId: "corr-slot",
+                TaskId: "task-slot",
+                ActorSafeIdentifier: "actor_present",
+                OperationPolicyClass: "mutation",
+                TimingBucket: "normal",
+                DecidedAt: Now),
+            new LayeredFolderAuthorizationAllowedContext(
+                "tenant-a",
+                "user-a",
+                FolderCreationService.ActionToken,
+                "organization_baseline",
+                "tenant-a:1",
+                "folder_wm_1",
+                "tenant-a",
+                [AuthorizationLayer.JwtValidation]),
+            [AuthorizationLayer.JwtValidation]);
+
+        IDisposable initSlot1 = ProcessInitialAuthorizationScope.OpenSlot();
+        IDisposable initSlot2 = ProcessInitialAuthorizationScope.OpenSlot();
+        try
+        {
+            using IDisposable initScope = ProcessInitialAuthorizationScope.Enter(authContext, authResult);
+            initSlot1.Dispose();
+            initSlot1.Dispose();
+            ProcessInitialAuthorizationScope.TryConsume(authContext, out LayeredFolderAuthorizationResult? consumed).ShouldBeTrue();
+            consumed.ShouldBeSameAs(authResult);
+        }
+        finally
+        {
+            initSlot2.Dispose();
+            initSlot2.Dispose();
+        }
+    }
+
+    private static async Task<IResult> InvokeHandlerAsync(
+        bool useDi,
+        IDomainProcessor processor,
+        LayeredFolderAuthorizationService authorizer,
+        TestTenantContextAccessor tenant,
+        DomainServiceRequest request)
+    {
+        if (!useDi)
+        {
+            FoldersDomainServiceRequestHandler directHandler = CreateHandler([processor], authorizer, tenant);
+            return await directHandler.ProcessAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(false);
+        }
+
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton(authorizer);
+        services.AddSingleton<ITenantContextAccessor>(tenant);
+        services.AddSingleton<IEventStoreClaimTransformEvidenceAccessor>(
+            new TestClaimTransformEvidenceAccessor(tenant.AuthoritativeTenantId, tenant.PrincipalId));
+        services.AddSingleton<IFolderCommandActionTokenMapper>(new FolderCommandActionTokenMapper(
+            new Dictionary<string, FolderCommandActionMapping>(StringComparer.Ordinal)
+            {
+                ["Hexalith.Folders.Commands.TestCommand"] = new("create_folder", FolderCommandOperationScopeKind.OrganizationBaseline),
+            }));
+        services.AddScoped<ILayeredFolderAuthorizationResultAccessor, ScopedLayeredFolderAuthorizationResultAccessor>();
+        services.AddScoped<FoldersDomainAdmissionScope>();
+        services.AddEventStoreDomainAdmissionStage<FoldersDomainAuthorizationAdmissionStage>();
+        services.AddScoped<IDomainProcessor>(_ => processor);
+        services.AddKeyedScoped<IDomainProcessor>(FoldersServerModule.DomainName, (_, _) => processor);
+        services.AddScoped<FoldersDomainServiceRequestHandler>();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using IServiceScope scope = provider.CreateScope();
+        FoldersDomainServiceRequestHandler handler = scope.ServiceProvider.GetRequiredService<FoldersDomainServiceRequestHandler>();
+        return await handler.ProcessAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(false);
+    }
+
+    private sealed class FinalizingCancelingDomainProcessor(
+        CancellationTokenSource callback,
+        DomainResult finalizedResult) : IDomainProcessor, IAsyncDomainProcessor
+    {
+        public Task<DomainResult> ProcessAsync(CommandEnvelope command, object? currentState)
+            => ProcessAsync(command, currentState, CancellationToken.None);
+
+        public async Task<DomainResult> ProcessAsync(
+            CommandEnvelope command,
+            object? currentState,
+            CancellationToken cancellationToken)
+        {
+            FoldersDomainAdmissionScope.RecordCurrentFinalizedResult(finalizedResult);
+            await callback.CancelAsync().ConfigureAwait(false);
+            return finalizedResult;
+        }
+    }
+
+    private sealed class ActionDisposable(Action onDispose) : IDisposable
+    {
+        public void Dispose() => onDispose();
+    }
+
+    private sealed class TrackingAuthorizationResultAccessor(List<string> teardownOrder) : ILayeredFolderAuthorizationResultAccessor
+    {
+        public LayeredFolderAuthorizationResult? Current { get; private set; }
+
+        public void BeginScope(LayeredFolderAuthorizationResult result) => Current = result;
+
+        public void EndScope()
+        {
+            Current = null;
+            teardownOrder.Add("authorization_result");
+        }
+    }
+
+    private sealed class ThrowingAclDenialProcessor(LayeredFolderAuthorizationResult denial) : IDomainProcessor
+    {
+        public Task<DomainResult> ProcessAsync(CommandEnvelope command, object? currentState)
+            => throw new OrganizationAclAuthorizationDeniedException(denial);
+    }
+
+    private sealed class CountingAdmissionStage : IDomainServiceAdmissionStage
+    {
+        public int Calls { get; private set; }
+
+        public string Name => "counting.test";
+
+        public Task<DomainServiceAdmissionResult> EvaluateAsync(
+            DomainServiceAdmissionContext context,
+            CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(DomainServiceAdmissionResult.Accepted());
         }
     }
 

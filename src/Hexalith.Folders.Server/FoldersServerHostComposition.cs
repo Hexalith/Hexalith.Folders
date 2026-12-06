@@ -1,3 +1,7 @@
+using System.Text.Json;
+
+using Dapr;
+
 using Hexalith.EventStore.ServiceDefaults.Routing;
 using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Aggregates.Folder;
@@ -10,11 +14,13 @@ using Hexalith.EventStore.Client.Registration;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Observability;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -24,6 +30,7 @@ namespace Hexalith.Folders.Server;
 /// <summary>Composes the Folders server host: its services and its request pipeline.</summary>
 public static class FoldersServerHostComposition
 {
+    private const string CloudEventPubSubNameHeader = "Cloudevent.pubsubname";
     /// <summary>Registers the Folders server host services and validates the API routing mode.</summary>
     /// <param name="builder">The web application builder.</param>
     /// <returns>The validated API routing mode.</returns>
@@ -36,6 +43,11 @@ public static class FoldersServerHostComposition
         FoldersApiRoutingMode mode = FoldersApiRouting.ResolveMode(builder.Configuration);
 
         builder.Services.AddFoldersServer();
+        if (!builder.Environment.IsDevelopment())
+        {
+            builder.Services.AddDaprEventStoreDomainEventMarkerStore();
+        }
+
         builder.Services.AddFoldersProvisioning();
         builder.Services.AddFoldersGatewayQueryHandlers();
         builder.AddEventStoreDomainService(typeof(FoldersModule).Assembly);
@@ -119,7 +131,14 @@ public static class FoldersServerHostComposition
 
         FoldersApiRoutingMode mode = FoldersApiRouting.ResolveMode(app.Configuration);
 
-        app.UseCloudEvents();
+        // Dapr's CloudEvents middleware never forwards pubsubname as a header, so forward it
+        // from the structured CloudEvent JSON body first for MapEventStoreDomainEvents() checks.
+        app.Use(ForwardCloudEventPubSubNameAsync);
+        app.UseCloudEvents(new CloudEventsMiddlewareOptions
+        {
+            ForwardCloudEventPropertiesAsHeaders = true,
+            IncludedCloudEventPropertiesAsHeaders = ["id", "source", "topic", "pubsubname", "type", "specversion"],
+        });
         app.UseAuthentication();
         app.UseFoldersApiRouteTelemetry();
         if (mode != FoldersApiRoutingMode.V1Only)
@@ -140,7 +159,10 @@ public static class FoldersServerHostComposition
         {
             app.UseHistoricalMutationAuthorization();
         }
-        app.MapSubscribeHandler().RequireEventStoreSidecarChannel();
+        if (!app.Configuration.GetValue<bool>("Dapr:DeclarativeSubscriptions"))
+        {
+            app.MapSubscribeHandler().RequireEventStoreSidecarChannel();
+        }
         app.MapFoldersServerEndpoints();
         app.MapFoldersProvisioning();
         app.MapEventStoreDomainProjectionEndpoints();
@@ -149,5 +171,37 @@ public static class FoldersServerHostComposition
         app.UseEventStoreDevelopmentDomainCatalog();
 
         return app;
+    }
+
+    private static async Task ForwardCloudEventPubSubNameAsync(HttpContext context, RequestDelegate next)
+    {
+        HttpRequest request = context.Request;
+        if (HttpMethods.IsPost(request.Method)
+            && request.ContentType?.StartsWith("application/cloudevents+json", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            _ = request.Headers.Remove(CloudEventPubSubNameHeader);
+            request.EnableBuffering();
+            try
+            {
+                using JsonDocument document = await JsonDocument.ParseAsync(request.Body, cancellationToken: context.RequestAborted)
+                    .ConfigureAwait(false);
+                if (document.RootElement.ValueKind == JsonValueKind.Object
+                    && document.RootElement.TryGetProperty("pubsubname", out JsonElement pubSubName)
+                    && pubSubName.ValueKind == JsonValueKind.String)
+                {
+                    request.Headers[CloudEventPubSubNameHeader] = pubSubName.GetString();
+                }
+            }
+            catch (JsonException)
+            {
+                // The CloudEvents middleware and the callback reject the malformed body; no header is forwarded.
+            }
+            finally
+            {
+                request.Body.Position = 0;
+            }
+        }
+
+        await next(context).ConfigureAwait(false);
     }
 }

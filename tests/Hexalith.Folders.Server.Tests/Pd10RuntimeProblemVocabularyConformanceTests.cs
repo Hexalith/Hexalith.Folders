@@ -1172,18 +1172,20 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
     public void EveryServerResultsProblemAndDirectProblemWriterCallSiteIsAccountedFor()
     {
         // Expected inventory of Results.Problem(...) call sites per server source file:
+        // - Authorization/FoldersDomainAuthorizationAdmissionStage.cs (3): internal EventStore /process admission stage (401, 400, SafeAclBootstrapDenial)
         // - FolderAuthorizationDenialMapper.cs (1): v1 layered authorization denial mapper (DW-39 tracked; intercepted on v2)
         // - FolderProblemDetailsFactory.cs (4): ForDomain, ForAudit, ForProviderReadiness, ForOpsConsole
         // - FoldersDomainServiceEndpoints.Content.cs (2): ContentProblem, PrivateContentProblem
         // - FoldersDomainServiceEndpoints.cs (3): /project 503/422 internal callbacks (2) + v1 GetFolderLifecycleStatus freshness 400 (1)
-        // - FoldersDomainServiceRequestHandler.cs (5): internal EventStore /process callback (401, 400, 501, 500, SafeAclBootstrapDenial)
+        // - FoldersDomainServiceRequestHandler.cs (2): internal EventStore /process processor cardinality guards (501, 500)
         Dictionary<string, int> expectedResultsProblemCounts = new(StringComparer.Ordinal)
         {
+            ["Authorization/FoldersDomainAuthorizationAdmissionStage.cs"] = 3,
             ["FolderAuthorizationDenialMapper.cs"] = 1,
             ["FolderProblemDetailsFactory.cs"] = 4,
             ["FoldersDomainServiceEndpoints.Content.cs"] = 2,
             ["FoldersDomainServiceEndpoints.cs"] = 3,
-            ["FoldersDomainServiceRequestHandler.cs"] = 5,
+            ["FoldersDomainServiceRequestHandler.cs"] = 2,
         };
 
         // Expected inventory of direct ContentType = "application/problem+json" writers:
@@ -1274,14 +1276,17 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
     /// Executes and verifies the exact emitted Problem Details payloads for the 3 <c>Results.Problem</c>
     /// call sites in <see cref="FoldersDomainServiceEndpoints"/> (<c>/project</c> 503/422 internal callbacks
     /// and v1/v2 <c>GetFolderLifecycleStatus</c> freshness 400) and all 5 <c>Results.Problem</c> call sites
-    /// in <see cref="FoldersDomainServiceRequestHandler"/> (internal EventStore <c>/process</c> callback).
+    /// across <see cref="FoldersDomainAuthorizationAdmissionStage"/> (3) and <see cref="FoldersDomainServiceRequestHandler"/> (2)
+    /// (internal EventStore <c>/process</c> callback).
     /// </summary>
     [Fact]
     public async Task InternalProcessAndProjectAndV1LifecycleProblemSitesEmitDocumentedShapesAsync()
     {
         var vocabulary = LoadClosedVocabulary();
 
-        // Part A: Execute all 5 Results.Problem sites in FoldersDomainServiceRequestHandler (internal /process callback).
+        // Part A: Execute all 5 internal /process Results.Problem sites across
+        // FoldersDomainAuthorizationAdmissionStage (401, 400, SafeAclBootstrapDenial) and
+        // FoldersDomainServiceRequestHandler (501, 500).
         ServiceProvider services = new ServiceCollection()
             .AddLogging()
             .BuildServiceProvider();

@@ -101,16 +101,11 @@ public static partial class FoldersDomainServiceEndpoints
         WorkspaceContentRetentionEndpoints.Map(endpoints);
         WorkspaceNativeEndpoints.Map(endpoints);
 
-        RouteHandlerBuilder queryEndpoint = endpoints.MapPost("/query", async (QueryEnvelope query, HttpContext context, CancellationToken token) =>
+        _ = endpoints.MapPost("/query", async (QueryEnvelope query, HttpContext context, CancellationToken token) =>
         {
             QueryResult result = await DomainQueryDispatcher.ExecuteAsync(context.RequestServices, query, token).ConfigureAwait(false);
             return ToQueryHttpResult(result, query.CallerAuthority?.Origin == "authenticated-caller");
         }).RequireEventStoreDomainServicePolicy("/query");
-
-        if (endpoints.ServiceProvider.GetService<HumanAuthorityReceiptVerifier>() is not null)
-        {
-            queryEndpoint.RequireEventStoreDomainServicePolicy("/query");
-        }
 
         RouteHandlerBuilder processEndpoint = endpoints.MapPost(FoldersServerModule.ProcessRoute, async (
             DomainServiceRequest request,

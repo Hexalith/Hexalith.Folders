@@ -276,6 +276,9 @@ src/Hexalith.Folders.Server/Authentication/VerifiedReceiptEventStoreAuthorizatio
 src/Hexalith.Folders.Server/Authorization/AuthorizationDenialTransportResult.cs
 src/Hexalith.Folders.Server/Authorization/BaselineFolderArchivePolicyEvidenceProvider.cs
 src/Hexalith.Folders.Server/Authorization/FolderCommandActionTokenMapper.cs
+src/Hexalith.Folders.Server/Authorization/FoldersDomainAdmissionDeniedException.cs
+src/Hexalith.Folders.Server/Authorization/FoldersDomainAdmissionScope.cs
+src/Hexalith.Folders.Server/Authorization/FoldersDomainAuthorizationAdmissionStage.cs
 src/Hexalith.Folders.Server/Authorization/IFolderArchiveAclEvidenceProvider.cs
 src/Hexalith.Folders.Server/Authorization/IFolderArchivePolicyEvidenceProvider.cs
 src/Hexalith.Folders.Server/Authorization/IFolderCommandActionTokenMapper.cs

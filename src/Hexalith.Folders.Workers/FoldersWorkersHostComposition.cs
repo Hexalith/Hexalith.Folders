@@ -3,6 +3,7 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.ServiceDefaults;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -48,7 +49,10 @@ public static class FoldersWorkersHostComposition
         app.UseAuthentication();
         app.UseEventStoreHttpHostSecurity();
         app.UseAuthorization();
-        app.MapSubscribeHandler().RequireEventStoreChannel();
+        if (!app.Configuration.GetValue<bool>("Dapr:DeclarativeSubscriptions"))
+        {
+            app.MapSubscribeHandler().RequireEventStoreChannel();
+        }
         app.MapFoldersTenantEventWorkerEndpoints();
         app.MapDefaultEndpoints(EventStoreWorkloadAuthenticationDefaults.SidecarChannelPolicy);
         return app;

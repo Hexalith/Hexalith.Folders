@@ -94,6 +94,64 @@ public sealed partial class WorkspaceOperationEvidenceTests
         (await fixture.StateAsync().ConfigureAwait(true)).WorkspaceLockHolderTaskId.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("idempotency_conflict")]
+    [InlineData("seal_conflict")]
+    public async Task NativePostFinalizationRejectionPreservesRejectionWhenCallbackCancels(string failureKind)
+    {
+        var fixture = await NativeContentFixture.CreateAsync().ConfigureAwait(true);
+        await using var cleanup = fixture.ConfigureAwait(true);
+        using HttpClient http = fixture.Client();
+        var client = new NativeClient(http);
+        var lease = await AcquireAsync(client).ConfigureAwait(true);
+        var publication = await PublishAsync(client, lease).ConfigureAwait(true);
+        var complete = Owned("complete", lease);
+        complete.AcceptedKey = publication.AcceptedKey;
+        complete.OperationId = publication.OperationId;
+        complete.Fingerprint = failureKind == "idempotency_conflict"
+            ? "0000000000000000000000000000000000000000000000000000000000000000"
+            : publication.Fingerprint;
+
+        using var callback = new CancellationTokenSource();
+        fixture.Gateway.CallbackCancellation = callback.Token;
+        fixture.BeforeSdkEffect = async (operation, token) =>
+        {
+            if (failureKind == "idempotency_conflict" && operation == "list")
+            {
+                await callback.CancelAsync().ConfigureAwait(true);
+            }
+            else if (failureKind == "seal_conflict" && operation == "seal")
+            {
+                await callback.CancelAsync().ConfigureAwait(true);
+                throw new InvalidOperationException("Simulated seal failure after callback cancel.");
+            }
+        };
+
+        int head = (await fixture.Gateway.EventsAsync().ConfigureAwait(true)).Count;
+        HexalithFoldersNativeApiException failure = await Should.ThrowAsync<HexalithFoldersNativeApiException>(
+            () => client.ChangeNativeTaskLeaseAsync(
+                "folder-a", "workspace-a", "correlation-a", "task-a", complete, TestContext.Current.CancellationToken))
+            .ConfigureAwait(true);
+
+        callback.IsCancellationRequested.ShouldBeTrue();
+        fixture.Gateway.Failure.ShouldBeNull();
+        var appended = (await fixture.Gateway.EventsAsync().ConfigureAwait(true)).Skip(head).ShouldHaveSingleItem();
+        appended.EventTypeName.ShouldBe(typeof(FolderCommandRejected).FullName);
+        using JsonDocument rejectedDoc = JsonDocument.Parse(appended.Payload);
+        if (failureKind == "idempotency_conflict")
+        {
+            failure.StatusCode.ShouldBe(409);
+            failure.Response.ShouldContain("idempotency_conflict");
+            rejectedDoc.RootElement.GetProperty("Code").GetString().ShouldBe(FolderResultCode.IdempotencyConflict.ToString());
+        }
+        else
+        {
+            failure.StatusCode.ShouldBe(503);
+            failure.Response.ShouldContain("file_policy_unavailable");
+            rejectedDoc.RootElement.GetProperty("Code").GetString().ShouldBe(FolderResultCode.PolicyEvidenceUnavailable.ToString());
+        }
+    }
+
     [Fact]
     public async Task FrozenFolderRejectsDirectWritesAndKeepsNativeReadsAvailable()
     {
