@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly version=1.18.0
-readonly archive_sha256=2a94739e0aa101289d88418225319562bc6800db273b3d9cf819a0efd1ea1bfe
+readonly version=1.19.1
+readonly archive_sha256=6e9a339d261e430e5914909cc4443572573c197c174c3e14504c34116831de3b
 readonly archive="${RUNNER_TEMP:?RUNNER_TEMP is required}/dapr_linux_amd64-${version}.tar.gz"
 readonly install_directory="${RUNNER_TEMP}/dapr-cli-${version}"
 
