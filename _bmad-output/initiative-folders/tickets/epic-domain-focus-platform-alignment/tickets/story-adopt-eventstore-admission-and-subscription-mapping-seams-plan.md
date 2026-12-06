@@ -3,7 +3,7 @@ title: 'Adopt EventStore admission and subscription-mapping seams'
 type: refactor
 ticket: '10'
 created: '2026-12-06'
-status: built
+status: done
 baseline_revision: '70dabc25393506c9c18360b38229f85d3d7d2521'
 route: full
 route_source: auto

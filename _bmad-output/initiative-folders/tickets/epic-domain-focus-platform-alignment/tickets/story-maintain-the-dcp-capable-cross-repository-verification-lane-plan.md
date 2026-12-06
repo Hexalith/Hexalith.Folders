@@ -3,7 +3,7 @@ title: 'Maintain the DCP-capable cross-repository verification lane'
 type: feature
 ticket: 15
 created: '2026-12-06'
-status: built
+status: done
 baseline_revision: '7f3c2c4fb9bf85a1cdcf49abfa045bcbb1a0f05d'
 route: full
 route_source: auto
