@@ -153,6 +153,13 @@ public static class FoldersServerServiceCollectionExtensions
             provider.GetServices<IDomainProcessor>().OfType<FolderDomainProcessor>().Single());
         services.TryAddKeyedScoped<IAsyncDomainProcessor>(FoldersServerModule.DomainName, static (provider, _) =>
             provider.GetServices<IDomainProcessor>().OfType<FolderDomainProcessor>().Single());
+        services.TryAddScoped<FoldersDomainAdmissionScope>();
+        if (!services.Any(static descriptor => descriptor.ServiceType == typeof(IDomainServiceAdmissionStage)
+            && descriptor.ImplementationType == typeof(FoldersDomainAuthorizationAdmissionStage)))
+        {
+            services.AddEventStoreDomainAdmissionStage<FoldersDomainAuthorizationAdmissionStage>();
+        }
+
         services.TryAddScoped<FoldersDomainServiceRequestHandler>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, FoldersAuthSchemeValidator>());
 

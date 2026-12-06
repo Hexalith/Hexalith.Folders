@@ -1735,7 +1735,9 @@ public sealed partial class FolderDomainProcessor(
             return Rejection(envelope, FolderResultCode.MalformedEvidence, null);
         }
 
-        return ToDomainResult(envelope, result);
+        DomainResult domainResult = ToDomainResult(envelope, result);
+        FoldersDomainAdmissionScope.RecordCurrentFinalizedResult(domainResult);
+        return domainResult;
     }
 
     private static string ReadRequiredTaskId(CommandEnvelope envelope)
@@ -1947,11 +1949,11 @@ public sealed partial class FolderDomainProcessor(
         return DomainResult.Rejection([rejection]);
     }
 
-    private static IRejectionEvent CreateRejectionEvent(
+    internal static IRejectionEvent CreateRejectionEvent(
         CommandEnvelope envelope,
         FolderResultCode code,
         FolderResult? result,
-        string? callerIdempotencyKey)
+        string? callerIdempotencyKey = null)
     {
         string correlationId = result?.CorrelationId ?? envelope.CorrelationId;
         string? taskId = result?.TaskId ?? TryReadCanonicalExtension(envelope.Extensions, "taskId");

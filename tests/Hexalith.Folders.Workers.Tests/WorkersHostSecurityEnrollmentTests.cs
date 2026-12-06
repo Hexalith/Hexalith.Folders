@@ -78,4 +78,51 @@ public sealed class WorkersHostSecurityEnrollmentTests
         (await store.GetAsync("enrollment-tenant", TestContext.Current.CancellationToken)).ShouldNotBeNull();
         await app.StopAsync(TestContext.Current.CancellationToken);
     }
+
+    /// <summary>Verifies <c>Dapr:DeclarativeSubscriptions=true</c> omits <c>/dapr/subscribe</c> while preserving both dead-lettered subscription routes.</summary>
+    [Fact]
+    public async Task ProductionPipelineSkipsSubscribeHandlerWhenDeclarativeSubscriptionsEnabled()
+    {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Development,
+        });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Configuration[DaprAppChannelToken.ConfigurationKey] = "workers-enrollment-channel";
+        builder.Configuration["Dapr:DeclarativeSubscriptions"] = "true";
+        builder.AddFoldersWorkersHost();
+        await using WebApplication app = builder.Build();
+        app.UseFoldersWorkersPipeline();
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        RouteEndpoint[] endpoints = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(static source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .ToArray();
+
+        endpoints.Any(static endpoint =>
+            string.Equals(endpoint.RoutePattern.RawText, "dapr/subscribe", StringComparison.OrdinalIgnoreCase))
+            .ShouldBeFalse();
+
+        RouteEndpoint tenantEndpoint = endpoints.Single(static endpoint =>
+            string.Equals(endpoint.RoutePattern.RawText, FoldersWorkersModule.TenantEventsRoute, StringComparison.Ordinal));
+        Dapr.IDeadLetterTopicMetadata? tenantDeadLetter = tenantEndpoint.Metadata.GetMetadata<Dapr.IDeadLetterTopicMetadata>();
+        tenantDeadLetter.ShouldNotBeNull();
+        tenantDeadLetter.DeadLetterTopic.ShouldBe("deadletter.tenants.events");
+
+        RouteEndpoint folderEndpoint = endpoints.Single(static endpoint =>
+            string.Equals(endpoint.RoutePattern.RawText, SemanticIndexing.FoldersSemanticIndexingDefaults.DomainEventsRoute, StringComparison.Ordinal));
+        Dapr.IDeadLetterTopicMetadata? folderDeadLetter = folderEndpoint.Metadata.GetMetadata<Dapr.IDeadLetterTopicMetadata>();
+        folderDeadLetter.ShouldNotBeNull();
+        folderDeadLetter.DeadLetterTopic.ShouldBe("deadletter.folders.events");
+
+        using HttpClient client = new() { BaseAddress = new Uri(app.Urls.Single()) };
+        using HttpRequestMessage subscribeRequest = new(HttpMethod.Get, "/dapr/subscribe");
+        subscribeRequest.Headers.Add(DaprAppChannelToken.HeaderName, "workers-enrollment-channel");
+        using HttpResponseMessage subscribeResponse = await client
+            .SendAsync(subscribeRequest, TestContext.Current.CancellationToken);
+        subscribeResponse.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        await app.StopAsync(TestContext.Current.CancellationToken);
+    }
 }

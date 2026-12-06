@@ -120,6 +120,9 @@ public sealed class WorkersTenantEventTests
         topicMetadata.ShouldNotBeNull();
         topicMetadata.PubsubName.ShouldBe(FoldersWorkersModule.TenantEventsPubSubName);
         topicMetadata.Name.ShouldBe(FoldersWorkersModule.TenantEventsTopicName);
+        IDeadLetterTopicMetadata? deadLetterMetadata = tenantEndpoint.Metadata.GetMetadata<IDeadLetterTopicMetadata>();
+        deadLetterMetadata.ShouldNotBeNull();
+        deadLetterMetadata.DeadLetterTopic.ShouldBe("deadletter.tenants.events");
     }
 
     [Fact]
