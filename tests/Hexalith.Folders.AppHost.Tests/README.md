@@ -180,8 +180,9 @@ Dapr CLI and native `daprd`, a local Docker daemon, Java 21+ JDK, Maven, OpenSSL
 HTTPS development certificate. Set `DCP_ASPIRE_BUNDLE` to an already installed Aspire bundle directory
 containing `dcp/dcp` and `dashboard/Aspire.Dashboard` (or its DLL). The runner passes that explicit path
 to the SDK and does not let the build run `aspire setup`. Docker must
-be able to run the declared images. Leave EventStore's sidecar HTTP port 3501 available and allow enough
-inotify watches for the Dapr component copies. The lane does not install or reconfigure these prerequisites.
+be able to run the declared images. Leave EventStore's sidecar HTTP port 3501 and Memories' sidecar ports
+3502 (HTTP) and 50002 (gRPC) available, and allow enough inotify watches for the Dapr component copies. The lane
+does not install or reconfigure these prerequisites.
 
 The default and only current profile, `story-11.15-baseline`, runs the two Story 12.1 methods described
 below. It uses real DCP/Dapr, Platform's run-owned Keycloak enrollment, and the fixture's private Redis

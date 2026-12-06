@@ -232,6 +232,7 @@ class Commands:
         with path.open("xb") as log:
             child = None
             failure = None
+            interrupted = False
             try:
                 # Defer terminal signals across allocation so a live launcher is always owned
                 # before its cancellation can trigger fixture-container cleanup.
@@ -258,34 +259,54 @@ class Commands:
                 return Result(None, "command-unavailable", None)
             except subprocess.TimeoutExpired:
                 failure = "command-timeout"
-                self.stop(child, owned)
             except KeyboardInterrupt:
                 failure = "cancelled"
                 if child is None:
                     raise
-                self.stop(child, owned)
+            if failure is not None:
+                while True:
+                    try:
+                        interrupted = (self.stop(child, owned) is True) or interrupted
+                        break
+                    except KeyboardInterrupt:
+                        interrupted = True
             record.update(exitCode=child.returncode, status=failure or ("passed" if child.returncode == 0 else "failed"))
-            if failure == "cancelled":
+            if failure == "cancelled" or interrupted:
                 raise Cancelled
             return Result(child.returncode, failure, path)
 
     @staticmethod
-    def stop(child: subprocess.Popen, owned: bool) -> None:
+    def stop(child: subprocess.Popen, owned: bool) -> bool:
         # The Platform script owns children in other sessions and releases its lease on SIGTERM.
+        interrupted = False
         try:
             if owned:
                 child.terminate()
             else:
                 os.killpg(child.pid, signal.SIGTERM)
-            child.wait(timeout=90 if owned else 10)
         except ProcessLookupError:
-            child.wait()
-        except subprocess.TimeoutExpired:
+            pass
+        deadline = time.monotonic() + (90 if owned else 10)
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                while True:
+                    try:
+                        child.wait()
+                        return interrupted
+                    except KeyboardInterrupt:
+                        interrupted = True
             try:
-                os.killpg(child.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            child.wait()
+                child.wait(timeout=remaining)
+                return interrupted
+            except subprocess.TimeoutExpired:
+                deadline = 0
+            except KeyboardInterrupt:
+                interrupted = True
 
 
 def fixture_docker_shim(real_docker: str, label: str, redis: str, forgejo: str) -> str:
@@ -359,16 +380,20 @@ class FixtureContainers:
     def cleanup_sealed(self, ledger: list) -> dict:
         ids = self.ids(ledger)
         removed = set()
-        for _ in range(2):
-            removed.update(self.remove_verified(ids, ledger))
+        for attempt in range(2):
+            done, failed_remove = self.remove_verified(ids, ledger)
+            removed.update(done)
             # Recheck after daemon auto-removal or a late detached launch has had a chance to settle.
             time.sleep(0.25)
             ids = self.ids(ledger)
             if not ids:
                 return {"verified": True, "runnerRemovedCount": len(removed), "remainingCount": 0}
+            if failed_remove and attempt == 1 and (failed_remove & set(ids)):
+                raise Blocked("fixture-cleanup-remove-failed")
         raise Blocked("fixture-cleanup-remains")
 
-    def remove_verified(self, ids: list[str], ledger: list) -> set[str]:
+    def remove_verified(self, ids: list[str], ledger: list) -> tuple[set[str], set[str]]:
+        verified = []
         names = set()
         template = '{{json .Id}} {{json .Name}} {{json (index .Config.Labels "' + FIXTURE_LABEL + '")}}'
         # Verify the full ownership tuple for every candidate before removing any of them.
@@ -376,20 +401,34 @@ class FixtureContainers:
             args = ["container", "inspect", "--format", template, identity]
             result = self.commands.run([self.docker, *args], self.repo, ledger,
                                        public=["docker", *args[:-1], "$OWNED_CONTAINER_ID"])
-            fields = result.check("fixture-cleanup-inspect-failed").read().decode("ascii").split()
+            if result.failure is not None:
+                raise Blocked(result.failure)
+            if result.exit_code != 0:
+                require(identity not in self.ids(ledger), "fixture-cleanup-inspect-failed")
+                continue
+            fields = result.read().decode("ascii").split()
             require(len(fields) == 3, "fixture-cleanup-ownership-unverified")
             observed, name, token = map(json.loads, fields)
             require(observed == identity and token == self.token and isinstance(name, str)
                     and re.fullmatch("/" + FIXTURE_NAME_PATTERN, name), "fixture-cleanup-ownership-unverified")
+            verified.append(identity)
             names.add(name)
-        if len(ids) == 2:
+        if len(verified) == 2:
             require(len(names) == 2 and len({name.rsplit("-", 1)[-1] for name in names}) == 1,
                     "fixture-cleanup-ownership-unverified")
-        for identity in ids:
+        removed = set()
+        failed_remove = set()
+        for identity in verified:
             args = ["container", "rm", "--force", "--volumes", identity]
-            self.commands.run([self.docker, *args], self.repo, ledger,
-                              public=["docker", *args[:-1], "$OWNED_CONTAINER_ID"]).check("fixture-cleanup-remove-failed")
-        return set(ids)
+            result = self.commands.run([self.docker, *args], self.repo, ledger,
+                                       public=["docker", *args[:-1], "$OWNED_CONTAINER_ID"])
+            if result.failure is not None:
+                raise Blocked(result.failure)
+            if result.exit_code == 0:
+                removed.add(identity)
+            else:
+                failed_remove.add(identity)
+        return removed, failed_remove
 
 
 def git_result(commands: Commands, cwd: Path, ledger: list, *args: str, public=None) -> Result:
@@ -594,6 +633,7 @@ def local_runtime(commands: Commands, repo: Path, ledger: list, planned: dict, t
         "sha256": sha256(runtime),
     }
     require(tools["daprdBinary"]["version"] == tools["daprCliReportedRuntime"], "native-daprd-selection-mismatch")
+    require(tools["daprdBinary"]["version"] == planned["daprControlPlaneCatalogTag"], "native-daprd-catalog-mismatch")
     tools["openssl"] = version_command(commands, repo, ledger, ["openssl", "version"],
         rf"^OpenSSL ({VERSION})(?: |$)", "openssl-unavailable")
     tools["java"] = version_command(commands, repo, ledger, ["java", "-version"],
@@ -965,9 +1005,13 @@ def run_lane(source: Path, scratch: Path, receipt: dict, bundle_selector: Path |
                 except (Blocked, OSError, ValueError, RecursionError, KeyboardInterrupt) as error:
                     category = str(error) if isinstance(error, Blocked) else "fixture-cleanup-verification-unavailable"
                     observation["fixtureContainerCleanup"] = {"verified": False, "diagnostic": category}
-                    observation.update(status="failed", diagnostic="fixture-container-cleanup-unverified", positiveEvidenceEligible=False)
+                    observation.update(status="failed", positiveEvidenceEligible=False)
+                    if observation["diagnostic"] is None:
+                        observation["diagnostic"] = "fixture-container-cleanup-unverified"
         if cancelled:
-            observation.update(status="failed", diagnostic="cancelled", positiveEvidenceEligible=False)
+            observation.update(status="failed", positiveEvidenceEligible=False)
+            if observation["diagnostic"] is None:
+                observation["diagnostic"] = "cancelled"
             break
 
     passed = all(scenario["positiveEvidenceEligible"] for scenario in receipt["scenarios"])

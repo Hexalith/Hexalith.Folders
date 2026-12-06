@@ -67,6 +67,7 @@ context: [docs/governance/approval-policy.md, tests/Hexalith.Folders.AppHost.Tes
 - 2026-12-06 — Jerome approved this plan and continued implementation. Live execution remains conditional on passing the exact-pin prerequisites.
 - The targeted suite passed all 15 regression tests. Independently ran the current runner against the exact root and all 13 owner pins. Source, composition, and .NET SDK preparation passed. The FrontComposer qualification command exited 1 against EventStore 6.0.0, leaving both scenarios `not-run` and positive evidence eligibility `false`. Neither live test ran.
 - After applying the six quick-review patches, all 23 focused tests passed and the diff had no whitespace diagnostics. Re-ran the patched runner against the same 13 exact owner pins and verified the receipt's runner digest. The same FrontComposer compatibility gate blocked both live cases without starting runtime services. No findings were deferred and no positive live evidence is claimed.
+- After the resumed quick-review pass and applying its five patches (native `daprd` catalog pin enforcement, signal-safe timeout teardown in `Commands.stop()`, `--rm` auto-removal race handling in `FixtureContainers`, preserving primary scenario diagnostics across cleanup failures/cancellation, and documenting Memories' fixed sidecar ports 3502/50002), all 28 focused tests passed and `git diff --check` had no whitespace errors. Re-ran the patched runner (`runnerSha256` `460dd24ee7d37ef8b4e60a4374f988b020e40c5a7ac50455669deaa45eab3f60`) against a clean disposable copy of baseline `7f3c2c4fb9bf85a1cdcf49abfa045bcbb1a0f05d` and all 13 exact owner pins; it exited 1 blocked at `frontcomposer-compatibility` (`frontcomposer-eventstore-qualification-failed`) with both scenarios `not-run` and `positiveEvidenceEligible: false`.
 
 ## Plan Change Log
 
@@ -82,6 +83,16 @@ context: [docs/governance/approval-policy.md, tests/Hexalith.Folders.AppHost.Tes
 | Restart observation granularity | medium | patch | Runtime records include managed PIDs that the reducer discarded. The fixture proves retained persisted state and targets only owning hosts, but does not independently observe uninterrupted Redis uptime. |
 | Implicit Aspire bundle setup | medium | patch | `AspireUseCliBundle` enables SDK `aspire setup` when local DCP or dashboard discovery fails without an explicit bundle path. |
 | Detached dependency cleanup after timeout | medium | patch | Platform reaps its child and its own lease. Redis and Forgejo are detached and only removed by managed fixture disposal, which may not finish after forced termination. |
+
+2026-12-06 — Quick review (resumed): 2 high, 2 medium, 1 low, 0 false, 0 maybe-false.
+
+| Finding | Verdict | Route | Evidence |
+|---------|---------|-------|----------|
+| Native `daprd` version not validated against Builds catalog pin | high | patch | `local_runtime()` only compared `daprdBinary.version` to `daprCliReportedRuntime` (from the same binary) and not `planned["daprControlPlaneCatalogTag"]` (`HexalithDaprRuntimeVersion`), allowing a mismatched host `daprd` (e.g. 1.19.3 vs catalog 1.19.2) to pass preflight. |
+| `SIGINT`/`SIGTERM` during timeout teardown interrupts `Commands.stop()` | high | patch | `cancelling` is still `False` during `TimeoutExpired` handling, so a signal during `Commands.stop()` escaped before `SIGKILL`/reap and `record.update()`, leaving child processes alive, ledger status `"not-run"`, and running container cleanup early. |
+| `FixtureContainers.remove_verified()` fails on `--rm` container auto-removal race | medium | patch | Redis and Forgejo launch with `--detach --rm` and `DisposeAsync()` calls `docker rm`; a container finishing auto-removal between `ls` and `inspect`/`rm` caused `check(...)` to fail an otherwise clean passing scenario. |
+| Primary scenario diagnostic clobbered on cleanup failure or cancellation | medium | patch | `run_lane()` unconditionally overwrote `observation["diagnostic"]` in the `finally:` cleanup error handler and `if cancelled:` block, discarding primary failure diagnostics such as `command-timeout` or `xunit-test-failed`. |
+| README omits fixed Memories Dapr sidecar ports | low | patch | `Program.cs` uses `AddHexalithMemoriesSearchIndexServer` defaults (`3502` HTTP, `50002` gRPC) which `FolderDurabilityAcceptanceFixture` and `DaprSelfHostedMtls` preserve, but README listed only EventStore port `3501`. |
 
 ## Design Notes
 

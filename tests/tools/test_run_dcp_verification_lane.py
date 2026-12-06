@@ -294,6 +294,56 @@ class FixtureContainerTests(unittest.TestCase):
         with docker, patch.object(lane.time, "sleep"), self.assertRaisesRegex(lane.Blocked, "fixture-cleanup-remains"):
             self.fixture.cleanup([])
 
+    def test_cleanup_tolerates_auto_removal_between_list_and_inspect_or_rm(self):
+        identity = "a" * 64
+        name = "/folders-durability-1234567890abcdef"
+        for phase in ("inspect", "rm"):
+            with self.subTest(phase=phase):
+                seen = []
+
+                def fake_command(args, repo, ledger, *, public):
+                    seen.append(args)
+                    output = self.repo / f"race-{phase}-{len(seen)}.log"
+                    if args[2] == "ls":
+                        listing = [cmd for cmd in seen if cmd[2] == "ls"]
+                        output.write_text(identity if len(listing) == 1 else "")
+                        return lane.Result(0, None, output)
+                    if args[2] == "inspect":
+                        if phase == "inspect":
+                            output.write_text("No such container")
+                            return lane.Result(1, None, output)
+                        output.write_text(" ".join(map(json.dumps, (identity, name, self.fixture.token))))
+                        return lane.Result(0, None, output)
+                    output.write_text("removal already in progress")
+                    return lane.Result(1, None, output)
+
+                with patch.object(self.commands, "run", fake_command), patch.object(lane.time, "sleep"):
+                    proof = self.fixture.cleanup([])
+                self.assertEqual({"verified": True, "runnerRemovedCount": 0, "remainingCount": 0}, proof)
+                if phase == "inspect":
+                    self.assertFalse(any(cmd[2] == "rm" for cmd in seen))
+
+    def test_cleanup_fails_when_rm_fails_and_container_remains(self):
+        identity = "a" * 64
+        name = "/folders-durability-1234567890abcdef"
+        seen = []
+
+        def fake_command(args, repo, ledger, *, public):
+            seen.append(args)
+            output = self.repo / f"rm-fail-{len(seen)}.log"
+            if args[2] == "ls":
+                output.write_text(identity)
+                return lane.Result(0, None, output)
+            if args[2] == "inspect":
+                output.write_text(" ".join(map(json.dumps, (identity, name, self.fixture.token))))
+                return lane.Result(0, None, output)
+            output.write_text("permission denied")
+            return lane.Result(1, None, output)
+
+        with patch.object(self.commands, "run", fake_command), patch.object(lane.time, "sleep"):
+            with self.assertRaisesRegex(lane.Blocked, "fixture-cleanup-remove-failed"):
+                self.fixture.cleanup([])
+
     def test_cancellation_during_allocation_still_drains_owned_launcher(self):
         child = Mock(returncode=-15)
 
@@ -307,6 +357,55 @@ class FixtureContainerTests(unittest.TestCase):
                 self.commands.run(["launcher"], self.repo, ledger, owned=True)
         stop.assert_called_once_with(child, True)
         self.assertEqual("cancelled", ledger[0]["status"])
+
+    def test_cancellation_during_timeout_teardown_finishes_reaping_and_records_timeout(self):
+        child = Mock(pid=4242, returncode=-15)
+        child.wait.side_effect = [
+            subprocess.TimeoutExpired(["launcher"], 1),
+            lane.Cancelled(),
+            -15,
+        ]
+        ledger = []
+        with patch.object(lane.subprocess, "Popen", return_value=child):
+            with self.assertRaises(lane.Cancelled):
+                self.commands.run(["launcher"], self.repo, ledger, timeout=1, owned=True)
+        child.terminate.assert_called_once()
+        self.assertEqual(3, child.wait.call_count)
+        self.assertEqual("command-timeout", ledger[0]["status"])
+        self.assertEqual(-15, ledger[0]["exitCode"])
+
+    def test_native_daprd_must_match_catalog_runtime_pin(self):
+        bundle = self.repo / "bundle"
+        (bundle / "dcp").mkdir(parents=True)
+        (bundle / "dcp/dcp").touch(mode=0o700)
+        (bundle / "dashboard").mkdir()
+        (bundle / "dashboard/Aspire.Dashboard.dll").touch()
+        fake_home = self.repo / "home"
+        daprd = fake_home / ".dapr/bin/daprd"
+        daprd.parent.mkdir(parents=True)
+        daprd.write_bytes(b"synthetic-daprd")
+
+        def fake_run(args, repo, ledger, **kwargs):
+            output = self.repo / f"tool-{len(ledger)}.log"
+            if args == ["aspire", "--version"]:
+                output.write_text("17.0.1\n")
+            elif args == ["dapr", "--version"]:
+                output.write_text("CLI version: 1.19.1\nRuntime version: 1.19.3\n")
+            elif args == [str(daprd), "--version"]:
+                output.write_text("1.19.3\n")
+            else:
+                self.fail(f"Unexpected command after daprd catalog mismatch: {args}")
+            return lane.Result(0, None, output)
+
+        planned = {"daprCliCatalogVersion": "1.19.1", "daprControlPlaneCatalogTag": "1.19.2"}
+        tools = {}
+        with (
+            patch.object(lane.Path, "home", return_value=fake_home),
+            patch.object(self.commands, "run", side_effect=fake_run),
+            self.assertRaisesRegex(lane.Blocked, "native-daprd-catalog-mismatch"),
+        ):
+            lane.local_runtime(self.commands, self.repo, [], planned, tools, bundle)
+        self.assertEqual("1.19.3", tools["daprdBinary"]["version"])
 
 
 class SourceSelectionTests(unittest.TestCase):
@@ -450,6 +549,61 @@ class SourceSelectionTests(unittest.TestCase):
         self.assertTrue(all(item["status"] == "failed" for item in self.receipt["scenarios"]))
         self.assertTrue(all(item["diagnostic"] == "command-timeout" for item in self.receipt["scenarios"]))
         self.assertTrue(all(item["fixtureContainerCleanup"]["verified"] for item in self.receipt["scenarios"]))
+
+    def test_cleanup_failure_and_cancellation_preserve_primary_scenario_diagnostic(self):
+        images = {"privateBrokerAndStore": "redis:7-alpine", "fixtureForgejo": "codeberg.org/forgejo/forgejo:1.2.3"}
+        invoke = lane.Commands.run
+
+        def prepare_fake_artifact(commands, repo, ledger, planned, tools, artifacts, bundle):
+            assembly = "not-an-executable-assembly.dll"
+            (repo / assembly).write_text(SENTINEL)
+            artifacts["xunitAssembly"] = lane.sha256(repo / assembly)
+            return assembly
+
+        cases = (
+            ("timeout-and-cleanup-fail", lane.Result(-15, "command-timeout", None),
+             [lane.Blocked("fixture-cleanup-remains"), lane.Blocked("fixture-cleanup-remains")],
+             "command-timeout", "fixture-cleanup-remains", "failed"),
+            ("pass-and-cancel-during-cleanup-fail", lane.Result(0, None, None),
+             [lane.Cancelled(), lane.Blocked("fixture-cleanup-remains")],
+             "fixture-container-cleanup-unverified", "fixture-cleanup-remains", "not-run"),
+        )
+        for name, scenario_result, cleanup_effects, expected_diag, expected_cleanup_diag, second_status in cases:
+            with self.subTest(case=name):
+                scratch = self.tmp / f"lane-{name}"
+                scratch.mkdir()
+                receipt = lane.new_receipt()
+
+                def fake_child_call(commands, args, cwd, ledger, **options):
+                    if args[0] == "git":
+                        return invoke(commands, args, cwd, ledger, **options)
+                    if options.get("owned"):
+                        return scenario_result
+                    return lane.Result(0, None, None)
+
+                def fake_assess(scenario, result, report, repo, planned, artifacts, observation):
+                    if result.failure:
+                        observation.update(status="failed", diagnostic=result.failure)
+                    else:
+                        observation.update(status="passed", positiveEvidenceEligible=True)
+
+                with (
+                    patch.object(lane, "composition", return_value=("6.0.0", {"imageReferences": images})),
+                    patch.object(lane, "dotnet_sdk"),
+                    patch.object(lane, "local_runtime", return_value=self.tmp / "synthetic bundle"),
+                    patch.object(lane, "fresh_artifacts", side_effect=prepare_fake_artifact),
+                    patch.object(lane.Commands, "run", fake_child_call),
+                    patch.object(lane, "assess_scenario", side_effect=fake_assess),
+                    patch.object(lane.FixtureContainers, "cleanup", side_effect=cleanup_effects),
+                    patch.object(lane.shutil, "which", return_value="/synthetic/docker"),
+                ):
+                    self.assertEqual(1, lane.run_lane(self.repo, scratch, receipt))
+                first, second = receipt["scenarios"]
+                self.assertEqual("failed", first["status"])
+                self.assertFalse(first["positiveEvidenceEligible"])
+                self.assertEqual(expected_diag, first["diagnostic"])
+                self.assertEqual({"verified": False, "diagnostic": expected_cleanup_diag}, first["fixtureContainerCleanup"])
+                self.assertEqual(second_status, second["status"])
 
 
 if __name__ == "__main__":
