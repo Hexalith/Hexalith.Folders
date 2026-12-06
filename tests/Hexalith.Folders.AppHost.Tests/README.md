@@ -88,12 +88,14 @@ HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true \
 
 Without the variable set, `AspireFoldersAppHostFixture` reports unavailable and diagnostic tests call
 `SkipIfUnavailable()`. The wider environment currently has a known Aspire CLI/DCP boot mismatch (Epic 9 residual);
-Story 11.15 owns the dedicated DCP-capable verification lane.
+Story 11.15 owns the [dedicated DCP-capable verification lane](#story-1115-cross-repository-dcp-verification-lane).
 
 ### Durability acceptance prerequisites
 
-Select a FrontComposer source revision qualified for the EventStore version in the Builds catalog.
-The recorded working-source run used FrontComposer `d1a6f9f79053ad552d17e27e8e58a675e79e5c16`
+Use a root-pinned checkout in which FrontComposer qualifies the EventStore version in the Builds catalog.
+Do not substitute a different FrontComposer or EventStore revision to make a verification receipt pass.
+The instructions below prepare the separate manual scenarios in this README. The Story 11.15 runner
+performs its own fresh preparation. The recorded working-source run used FrontComposer `d1a6f9f79053ad552d17e27e8e58a675e79e5c16`
 with EventStore 5.8.0. [Committed checkout check](../../_bmad-output/implementation-artifacts/evidence/story-12-2-current-qualification-20261130.json) · [Working source qualification](../../_bmad-output/implementation-artifacts/evidence/story-12-2-working-source-20261130.json)
 
 In the disposable checkout, build the Debug source graph and the Platform workload-binding provider.
@@ -151,62 +153,76 @@ before publishing through the real broker and querying the real index.
 `AspireFoldersAppHostFixture` is reusable. Do not promote diagnostic seeding or direct Memories queries to
 Story 10.8 acceptance.
 
-## Story 12.1 durable repository acceptance
+## Story 11.15 cross-repository DCP verification lane
 
-`FolderDurabilityAcceptanceTests` creates a fresh `FolderDurabilityAcceptanceFixture` for each phase. Keep Keycloak enabled.
-This lane requires the pinned .NET SDK, the installed Aspire/DCP and Dapr CLIs, Docker, working local
-development certificates, standalone Dapr placement/scheduler, and the `redis:7-alpine` image (or permission
-for Docker to pull it). Linux inotify watch capacity must be available for Dapr's component-directory
-watchers. Follow the [durability acceptance prerequisites](#durability-acceptance-prerequisites), then run:
+Run this opt-in local command from the runner's checkout. Set `DCP_CHECKOUT` to a clean Folders checkout
+at the exact commit you want to qualify, with every owner declared in its root `.gitmodules` present,
+clean and at the recorded gitlink. Do not initialize nested submodules. The runner may come from a different
+revision, so the receipt hashes it separately from the source under test.
 
 ```bash
-run-with-temp bash <<'BASH'
-status=0
-for phase in AuthenticatedRepositoryShouldPersistAcrossRestartAndReplay \
-             AuthenticatedRepositoryShouldFailSafelyWithoutAuthorityOrDependencies; do
-  method="Hexalith.Folders.AppHost.Tests.FolderDurabilityAcceptanceTests.$phase"
-  result="$TMPDIR/$phase.xml"
-  if ! HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true \
-      python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py \
-      --owner disposable-folders-acceptance --lifetime-seconds 900 -- \
-      dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll \
-      -method "$method" -explicit on -showLiveOutput -xml "$result" </dev/null; then
-    status=1
-    continue
-  fi
-  python3 - "$result" "$method" <<'PY' || status=1
-import sys
-import xml.etree.ElementTree as ET
-
-result, method = sys.argv[1:]
-try:
-    report = ET.parse(result)
-except (OSError, ET.ParseError):
-    sys.exit(f"{method}: missing or invalid xUnit report")
-assemblies = report.findall("assembly")
-tests = report.findall(".//test")
-expected = {"total": "1", "passed": "1", "errors": "0", "failed": "0", "skipped": "0", "not-run": "0"}
-if (len(assemblies) != 1 or any(assemblies[0].get(key) != value for key, value in expected.items())
-        or len(tests) != 1 or tests[0].get("result") != "Pass"
-        or f"{tests[0].get('type')}.{tests[0].get('method')}" != method):
-    sys.exit(f"{method}: expected exactly one passing test and no errors, failures, skips, or not-run tests")
-PY
-done
-exit "$status"
-BASH
+# Keep receipts outside both the source checkout and the disposable scratch directory.
+DCP_RECEIPTS="$HOME/folders-verification-receipts"
+mkdir -p "$DCP_RECEIPTS"
+run-with-temp python3 -B tests/tools/run_dcp_verification_lane.py --repo "$DCP_CHECKOUT" \
+  --aspire-bundle "$DCP_ASPIRE_BUNDLE" > "$DCP_RECEIPTS/story-11-15-receipt.json"
 ```
 
-Select one method per Platform launcher, running the phases sequentially so each gets a new
-enrollment, tenant and topology. Both launches run even if one fails. The loop checks each xUnit
-report for exactly one passing selected test and fails on a missing result, a zero-test selection,
-an error, a failure, a skip, or a not-run test. Initialization failures, authorization failures and
-startup/dependency timeouts fail the lane.
-Without opt-in it skips normally. The separate FR58 scenario still has downstream prerequisites.
+The runner verifies the root and owner pins, then materializes fresh detached copies of those commits
+under its private temporary directory. It does not import untracked or ignored files from the input
+checkout, fetch source, or build in place. It runs `ValidateFrontComposerEventStoreVersion` against the
+pinned Builds catalog before checking local runtime prerequisites or attempting the Debug source build.
+It builds Memories separately and builds the pinned Platform workload-binding provider. It then invokes
+the two exact xUnit methods under separate Platform leases, even if the first scenario fails.
 
-The EventStore Aspire helper uses Dapr HTTP port 3501 by default. When another local AppHost already
-owns that port, set `Folders__EventStoreDaprHttpPort` to a free port for this disposable run; the AppHost
-passes it to the helper's supported `eventStoreDaprHttpPort` option. This changes the sidecar listener
-only and does not change the durability assertions or request deadlines.
+Use a Linux DCP-capable host with Python 3.11+, Git, the SDK selected by `global.json`, Aspire CLI,
+Dapr CLI and native `daprd`, a local Docker daemon, Java 21+ JDK, Maven, OpenSSL and a valid local .NET
+HTTPS development certificate. Set `DCP_ASPIRE_BUNDLE` to an already installed Aspire bundle directory
+containing `dcp/dcp` and `dashboard/Aspire.Dashboard` (or its DLL). The runner passes that explicit path
+to the SDK and does not let the build run `aspire setup`. Docker must
+be able to run the declared images. Leave EventStore's sidecar HTTP port 3501 available and allow enough
+inotify watches for the Dapr component copies. The lane does not install or reconfigure these prerequisites.
+
+The default and only current profile, `story-11.15-baseline`, runs the two Story 12.1 methods described
+below. It uses real DCP/Dapr, Platform's run-owned Keycloak enrollment, and the fixture's private Redis
+broker and state store. AppHost separately runs the human-JWT Keycloak and Memories vector and graph
+stores. The durability fixture also starts a disposable Forgejo remote. The receipt separates their
+declared references and input hashes from observed runtime values. In particular, the Aspire CLI
+version is not the selected DCP version, and the
+Dapr CLI, native `daprd` and control-plane declarations are separate. A tag or the hash of a component
+source file is not an observed container image ID or a digest of a fixture-generated runtime component.
+
+Exit zero requires both launchers to exit successfully, exactly one passing selected test in each fresh
+xUnit report, and the required persisted-state milestones. The restart scenario also requires changed
+launcher and managed process identities for Folders, both Workers and EventStore, with runtime bindings
+to the fresh Debug hosts. The persisted state must be unchanged and the private data services are not
+restart targets. The receipt does not measure continuous Redis process uptime. On every attempted run,
+the runner verifies cleanup of its labeled fixture Redis and Forgejo, including after cancellation.
+A blocked or failed lane returns nonzero and is not eligible as positive baseline evidence. Raw
+child output, xUnit XML, private paths, and credentials are not retained in the receipt. At Folders
+`7f3c2c4fb9bf85a1cdcf49abfa045bcbb1a0f05d`, the pinned FrontComposer target rejects Builds' EventStore
+6.0.0 catalog. This cohort must report a preparation blocker, not a skipped or passing live run.
+
+To add a story profile, review a fixed list of exact authenticated test methods, their prerequisite
+inputs, and the assertions and safe output fields that substantiate each claim. Add that profile and
+its receipt checks in the runner with synthetic failure and leakage regressions. Do not accept arbitrary
+commands, caller-provided reports, prebuilt assemblies, or diagnostic output as live evidence.
+
+Epic 4, 6, 10 and 12 owners may use this baseline for what it actually proves about the pinned local
+cohort. They still need a successful live run of their own reviewed assertions to close their gates.
+In particular, no seeded diagnostic can stand in for FR58, and a local durability pass does not qualify
+a supported production deployment or close another story's acceptance.
+
+## Story 12.1 durable repository acceptance
+
+`FolderDurabilityAcceptanceTests` creates a fresh `FolderDurabilityAcceptanceFixture` for each phase.
+Run both phases with the [Story 11.15 lane](#story-1115-cross-repository-dcp-verification-lane).
+Without opt-in the explicit tests are not selected by the normal test lane. The separate FR58 scenario
+still has downstream prerequisites.
+
+The EventStore Aspire helper uses Dapr HTTP port 3501 by default. For the separate manual scenarios,
+`Folders__EventStoreDaprHttpPort` lets the helper use a free port without changing durability assertions
+or request deadlines.
 
 The fixture owns a random Redis container bound to a random loopback port, temporary Dapr component
 copies, unique app IDs for every sidecar, a standalone actor namespace, and the AppHost it builds.
@@ -268,17 +284,14 @@ complete, then reread and validate the row. Unsupported events, corrupt identiti
 remain failures; an unresolved gap never advances the projection. This handles callback concurrency
 without performing dead-letter or operator recovery.
 
-Each phase prints compact `PASS` milestones and retained SHA-256 values. Record sanitized outcomes,
-expanded commands, source revision and EventStore gitlink/HEAD for the current run. Never copy tokens,
-passwords, environment dumps, dashboard login URLs or protected response/event bodies into evidence.
-An unobserved milestone stays open. Passing source tests or topology health alone cannot close delivery
-acceptance. Supported-replica serialization and EventStore actor fault-injection checks remain the
+Each phase emits compact `PASS` milestones and retained SHA-256 values. The shared runner publishes only
+validated observations with their source and assembly bindings. An unobserved milestone stays open.
+Passing source tests or topology health alone cannot close delivery acceptance. Supported-replica serialization and EventStore actor fault-injection checks remain the
 accepted bounded conflict proof; this lane does not claim a live backend ETag race, broker repair or
 downstream Stories 12.2–12.7 acceptance.
 
 The [historical run records](../../_bmad-output/implementation-artifacts/evidence/story-12-1-durability-2026-10-17.json)
-preserve the original 2026-10-17 matrix and its failed candidates. Use the per-method Platform launches
-above for current runs.
+preserve the original 2026-10-17 matrix and its failed candidates. Use the shared Story 11.15 lane for current runs.
 The [continuation record](../../_bmad-output/implementation-artifacts/evidence/story-12-1-durability-2026-10-17-continuation.json)
 adds three zero-skip failures. One candidate reached all three changed-PID host replacements, unchanged
 persisted organization/folder state and retained hashes, actor reconstruction, both zero-checkpoint folds,
