@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: addf6ed61a24752d1791a9cd6b0f29ba5c8ceeeaa86c430fc443fe2be2dd75ff
-artifact_count: 1795
+candidate_set_sha256: 17d481bf82bbdf391e47e743009bbd821d26b25a38c28234b31c042dba00e8cd
+artifact_count: 1797
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 129423
-    sha256: 8e886d0d9b7dd8f44583be659f5dd855c834a85029cc73fd60cefab77f27416c
+    bytes: 129590
+    sha256: 94a42c368dff1935dd03531fe1d93983086e165410f3e0d2ca61c3008558e8bc
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -568,6 +568,10 @@ artifacts:
     kind: file
     bytes: 4131
     sha256: 27abc9c6b72ac52a93a9757f4ebff39ca4432bc357817117ee9c696880e0b1d0
+  - path: "src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialCorrelationToken.cs"
+    kind: file
+    bytes: 2076
+    sha256: d6edbdac8cb019b14c70debb24762ba77fa77c52941a5feeb9cec46236f2f256
   - path: "src/Hexalith.Folders.Contracts/Content/WorkspaceContentErasureRequest.cs"
     kind: file
     bytes: 607
@@ -896,6 +900,10 @@ artifacts:
     kind: file
     bytes: 2706
     sha256: e2eb8297d4647df5ce2b4e18a1cc4cb2830817bf49b598eaf4af3d76f24555dc
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialValueTokenizer.cs"
+    kind: file
+    bytes: 4347
+    sha256: 1b9beffce871eb9c699289ebd51973b6bd287ca3470bb1040cf15890e5f4aeea
   - path: "src/Hexalith.Folders.EventStoreExtensions/ConfigureBranchRefPolicyIdempotencyIntentAdapter.cs"
     kind: file
     bytes: 3490

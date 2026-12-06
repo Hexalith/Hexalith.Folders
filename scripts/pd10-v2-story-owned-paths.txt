@@ -135,6 +135,7 @@ src/Hexalith.Folders.Contracts/Commands/MutateFiles.cs
 src/Hexalith.Folders.Contracts/Commands/PrepareWorkspace.cs
 src/Hexalith.Folders.Contracts/Commands/ReleaseWorkspaceLock.cs
 src/Hexalith.Folders.Contracts/Commands/RevokeFolderAccess.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialCorrelationToken.cs
 src/Hexalith.Folders.Contracts/Content/WorkspaceContentErasureRequest.cs
 src/Hexalith.Folders.Contracts/Content/WorkspaceNativeLeaseRequest.cs
 src/Hexalith.Folders.Contracts/Content/WorkspaceNativeTaskCommand.cs
@@ -217,6 +218,7 @@ src/Hexalith.Folders.EventStoreExtensions/AuthorizeContentErasureIdempotencyInte
 src/Hexalith.Folders.EventStoreExtensions/BindRepositoryIdempotencyIntentAdapter.cs
 src/Hexalith.Folders.EventStoreExtensions/ChangeNativeTaskIdempotencyIntentAdapter.cs
 src/Hexalith.Folders.EventStoreExtensions/CommitWorkspaceIdempotencyIntentAdapter.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialValueTokenizer.cs
 src/Hexalith.Folders.EventStoreExtensions/ConfigureBranchRefPolicyIdempotencyIntentAdapter.cs
 src/Hexalith.Folders.EventStoreExtensions/ConfigureProviderBindingIdempotencyIntentAdapter.cs
 src/Hexalith.Folders.EventStoreExtensions/CreateFolderIdempotencyIntentAdapter.cs
