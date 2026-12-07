@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 492d1070c1e2c3bfe8599f0049fbbad45f570e3256466eae2af42569f1d377ad
-artifact_count: 1802
+candidate_set_sha256: e966b655d840515e8d5bc57e58bf2eb5267a77e5b947d25d87a757826697f32c
+artifact_count: 1818
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 129990
-    sha256: db7de6d373b514e3f62d2d18b903f0245de965d7d529c754ce02effc22178ea7
+    bytes: 131444
+    sha256: ff5a334c9411c7f39bc4e9375469e76285d129edb7a80b9e9ed5d040e6b9504a
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -572,6 +572,10 @@ artifacts:
     kind: file
     bytes: 2076
     sha256: d6edbdac8cb019b14c70debb24762ba77fa77c52941a5feeb9cec46236f2f256
+  - path: "src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialDisclosureState.cs"
+    kind: file
+    bytes: 868
+    sha256: d68c94b6dc072df31147d59e11551ecf631086ff9eb93526b73dcc19bf40b7e2
   - path: "src/Hexalith.Folders.Contracts/Content/WorkspaceContentErasureRequest.cs"
     kind: file
     bytes: 607
@@ -900,10 +904,70 @@ artifacts:
     kind: file
     bytes: 2706
     sha256: e2eb8297d4647df5ce2b4e18a1cc4cb2830817bf49b598eaf4af3d76f24555dc
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasCorrelationService.cs"
+    kind: file
+    bytes: 27826
+    sha256: f20b27399713366e908fe823c85dacbb469509191f4003755117d3ecffb2fba8
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasLookupMatch.cs"
+    kind: file
+    bytes: 1787
+    sha256: 4688a9e77a4de09c975eb1ada23ee2aa39d41f80ba4a5afff02bc96e8a3580ce
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasStoreCommitOutcome.cs"
+    kind: file
+    bytes: 855
+    sha256: 58dd50673bb97eb61d43e46079437426725c7adbddb774b5df8903a7a9cf31e3
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialBindingLifecycleState.cs"
+    kind: file
+    bytes: 658
+    sha256: 5cfa800e10b84fa7b82d8cf8308accb0c51aad33551d20861596d8cbfda3e47e
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialCorrelationResult.cs"
+    kind: file
+    bytes: 2080
+    sha256: 4dc8bfeea9ad4b5b320b092012e716b1b40ba16881aa5797f88184e59dab5b46
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialCorrelationStatus.cs"
+    kind: file
+    bytes: 1791
+    sha256: e73fed3eb29da3fff787226ad53a89ec04d0c812bc19ccfff8d3b483bd334fd7
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialKeyAliasState.cs"
+    kind: file
+    bytes: 953
+    sha256: c7ab6d3ade5c4c8788e0ccb27c886bc7728cd2a3f851edc9a3b4d85dd2f94c59
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialKeyRetirementResult.cs"
+    kind: file
+    bytes: 1507
+    sha256: 3ae821b13f7bde3c321973e6d930825d60cfd94240c9c62c9fb26abb4e0ff074
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialKeyRetirementStatus.cs"
+    kind: file
+    bytes: 1357
+    sha256: 02cf1c3262e39cc2cccf5a250e5eea6bebf3aae1103d568f71945e5ab0ad70a2
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialKeyWindowKind.cs"
+    kind: file
+    bytes: 480
+    sha256: aac60accdea8b8094f5e5902f59e5d7a9fea84605e86b1f0cdc9153ace7ac9b7
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialRetirementCoverageSnapshot.cs"
+    kind: file
+    bytes: 2013
+    sha256: 499edf3fc277516d00ec7ad1d1c85af9432ebea1e2f9409ea5947ed7b151d5f7
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyMaterial.cs"
+    kind: file
+    bytes: 13993
+    sha256: 1133a75707fc1688cc0ba29cdb045c4af6ac9691fcb01d8801f3a7e54aa7542c
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyRing.cs"
+    kind: file
+    bytes: 26508
+    sha256: 68885089c08c23d5945899886a075631e6be5aec3b5a2a9be2a307e55f22169d
   - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialValueTokenizer.cs"
     kind: file
     bytes: 4347
     sha256: 1b9beffce871eb9c699289ebd51973b6bd287ca3470bb1040cf15890e5f4aeea
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/IConfidentialAliasStore.cs"
+    kind: file
+    bytes: 11075
+    sha256: 5bc1798dc5c0a4d591673402a1f27ce02d8f1433a547f44b0fa0cf81f22d4993
+  - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/InMemoryConfidentialAliasStore.cs"
+    kind: file
+    bytes: 41605
+    sha256: ef11ab5ef658e09792c79dceec7676461428ee4bf98a402656347d0477c65b9c
   - path: "src/Hexalith.Folders.EventStoreExtensions/ConfigureBranchRefPolicyIdempotencyIntentAdapter.cs"
     kind: file
     bytes: 3490
