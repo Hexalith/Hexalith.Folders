@@ -51,6 +51,7 @@ public static class ConsoleStatusText
         ["policy_denied"] = "Access is denied by tenant policy for this operation or resource.",
         ["policy_evidence_unavailable"] = "Authorization evidence is temporarily unavailable; retry shortly.",
         ["path_policy_denied"] = "Path policy denied the requested operation.",
+        ["confidential_operation_not_durable"] = "This confidential operation cannot be performed durably. No recoverable cleartext is stored, and no actor, including a tenant administrator, can reveal, recover, or unseal confidential operational values.",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Generic safe explanation used when a category has no specific operator-facing copy.</summary>

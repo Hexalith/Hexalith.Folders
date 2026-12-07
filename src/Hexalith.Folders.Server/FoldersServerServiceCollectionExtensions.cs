@@ -8,15 +8,18 @@ using Hexalith.Folders;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.OperationalStatus;
 using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Queries.ContextSearch;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Queries.Gateway;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Server.Confidentiality;
 using Hexalith.Folders.Server.ContextSearch;
 
 using Hexalith.Memories.Client.Rest;
@@ -124,6 +127,9 @@ public static class FoldersServerServiceCollectionExtensions
         services.TryAddScoped<WorkspaceLockReleaseService>();
         services.AddAuthoritativeContent<WorkspaceContentAuthority>(options => options.MaximumBodyBytes = 1048576);
         services.TryAddScoped<IWorkspaceFilePolicySource, ConfigurationWorkspaceFilePolicySource>();
+        services.TryAddSingleton<IConfidentialOperationCapabilityClassifier, ProviderConfidentialCapabilityCatalog>();
+        services.TryAddScoped<IConfidentialOperationPolicySource, ConfigurationConfidentialOperationPolicySource>();
+        services.TryAddScoped<ConfidentialOperationPreAdmissionGate>();
         services.TryAddScoped<WorkspaceOperationEvidence>();
         services.TryAddScoped<WorkspaceContentStateReader>();
         services.TryAddScoped<WorkspaceContentRejectionReader>();
