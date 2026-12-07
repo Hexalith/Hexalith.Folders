@@ -3771,3 +3771,7 @@ archived: 2026-12-01
   status: done 2026-12-04
   resolution: Retained later named post-configuration for trusted host code. The exact client used by the adapter observes the configured timeout, while the port still uses the guarded transport, clears host default headers, and refuses a prohibited destination before connecting. The provider runbook documents the distinction.
   verification_note: The Debug/source Core build and all 56 provider-egress tests passed. No runtime configuration behavior changed.
+
+- source_plan: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/tickets/story-5-13-admit-and-authorize-gateway-dispatched-folders-commands-plan.md`
+  summary: Enforce Folders pre-admission authorization and caller-key reconciliation before EventStore `SubmitCommandHandler.AdmitAsync` and `AggregateActor` state rehydration, and qualify deployed Gateway-to-Actor-to-Server persistence with real payload protection.
+  evidence: Verified on 2026-12-07 against `references/Hexalith.EventStore` `65f49f196` that `SubmitCommandHandler.Handle` still calls `IdempotencyAdmissionCoordinator.AdmitAsync` before `HumanAuthorityReceiptCodec.Issue` and Folders ACL checks, `IdempotencyIntentCommand` lacks `IdempotencyKey`, and `AggregateActor` rehydrates stream state and persists terminal idempotency/archive records before `/process` denial.

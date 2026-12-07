@@ -44,6 +44,12 @@ internal sealed class FoldersDeclaredAdmissionFixture : IDisposable
     /// <summary>Gets the installed production Folders adapter instances.</summary>
     public IReadOnlyList<IIdempotencyIntentAdapter> Adapters => _consumer.GetServices<IIdempotencyIntentAdapter>().ToArray();
 
+    /// <summary>Gets the consumer idempotency admission options committed into the catalog.</summary>
+    internal IOptions<IdempotencyAdmissionOptions> AdmissionOptions => _consumer.GetRequiredService<IOptions<IdempotencyAdmissionOptions>>();
+
+    /// <summary>Gets the consumer route-catalog host options committed into the catalog.</summary>
+    internal IOptions<RouteCatalogHostOptions> ConsumerOptions => _consumer.GetRequiredService<IOptions<RouteCatalogHostOptions>>();
+
     private FoldersDeclaredAdmissionFixture()
     {
         // These finite receiver facts model the existing /process binding; no server host is captured here.

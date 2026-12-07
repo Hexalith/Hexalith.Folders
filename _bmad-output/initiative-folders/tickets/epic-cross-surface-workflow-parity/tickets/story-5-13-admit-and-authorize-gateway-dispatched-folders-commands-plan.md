@@ -1,8 +1,12 @@
 ---
 ticket: 13
-status: "in-progress"
+status: "built"
 type: "feature"
 baseline_revision: "4c7a1b3f70a8676b54df595e5c33edafbfb27d67"
+review: quick
+review_source: pinned
+lenses_ran:
+  - quick
 ---
 
 # Story 5.13 · Admit and authorize Gateway-dispatched Folders commands
@@ -203,6 +207,14 @@ Release package-mode verification of the final patch set passed 155 EventStore t
 - `medium` -> `patch` (edge-case-hunter E5) — Verified in `FolderAccessIdempotencyIntent.cs:23-44`: hybrid payload with `requestSchemaVersion` and no `operations` passes Gateway admission as v2 while `/process` dispatches as v1 and rejects (grouped with B5).
 - `medium` -> `patch` (edge-case-hunter E6) — Verified in `MutateFilesIdempotencyIntentAdapter.cs:38-41`: hybrid payload mixing `changes` with `requestSchemaVersion` or `items` passes admission as decorated batch while `/process` routes to v1 (grouped with B5).
 
+#### Resumed `quick` review (2026-12-07, against `bbe48c98` + pulled `references/Hexalith.EventStore` `65f49f196`)
+
+- `high` -> `defer` (quick Q1, carried upstream blocker) — `SubmitCommandHandler.Handle` still runs `IdempotencyAdmissionCoordinator.AdmitAsync` and routes to `AggregateActor` (which rehydrates `event:1` and writes terminal idempotency/archive records on `DomainServiceSafeDenialException`) before Folders authorization runs; owned by `references/Hexalith.EventStore` (open Review Findings #2/#4, outside Folders scope). Companion test-doc overclaim patched (`medium` -> `patch`) in `tests/Hexalith.Folders.EventStore.Tests/McpCliGatewayToActorPersistenceTests.cs` to scope claims strictly to in-process zero domain-stream event appends and unchanged folded `FolderState`.
+- `high` -> `defer` (quick Q2, carried upstream blocker) — `SubmitCommandHandler.Handle` executes `AdmitAsync` before `HumanAuthorityReceiptCodec.Issue` and Folders ACL, so a revoked/forged caller reusing an existing key can hit replay/conflict/expiry before Folders authorization; owned by `references/Hexalith.EventStore` (open Review Finding #2). Companion XML doc/comment accuracy patched (`medium` -> `patch`) in `McpCliGatewayToActorPersistenceTests.cs`.
+- `high` -> `defer` (quick Q3, carried upstream blocker) — `McpCliGatewayToActorPersistenceTests` runs in-process with `NoOpEventPayloadProtectionService` and synthetic route catalogs rather than the deployed `Hexalith.Folders.EventStore` HTTP host, Dapr sidecar, and protected payload store; deployed-host qualification remains tracked in open Review Finding #4 and `docs/operations/mcpcli-folders-upstream-handoff.md`. Companion XML doc tightened (`medium` -> `patch`).
+- `medium` -> `patch` (quick Q4) — Verified in `McpCliGatewayToActorPersistenceTests.cs:435-492`: `MalformedDecoratedPayloadsFailAtGatewayAdmissionBeforeActorOrProcess` XML doc promised duplicate C03 `auditMetadataKeys` coverage missing from the test body; patched by adding C03 duplicate `auditMetadataKeys` and payload-vs-extension `taskId` mismatch cases asserting non-retryable HTTP `400` `IdempotencyAdmissionFailureException` and zero `/process` calls.
+- `high` -> `defer` (quick Q5, carried upstream blockers) — C04 live-claim migration, C10 receipt-first archive carrier (also excluded from agent enrollment under AD-23 K12), intake `idempotencyKey` equality (`IdempotencyIntentCommand` lacks `IdempotencyKey`), and C05 reserved-actor routing / `ProviderFamilyRef` 16-char minimum remain tracked in open Review Findings #1–#3 and C05 deferrals.
+- `low` (quick Q6, rejected — carried B13) — 15 private nested test doubles inside single top-level test class `McpCliGatewayToActorPersistenceTests` follow established `tests/Hexalith.Folders.EventStore.Tests` convention (`McpCliCommandAdmissionTests.cs`) without expanding public/internal surface.
 
 ### Follow-up patch review
 
@@ -210,6 +222,7 @@ Release package-mode verification of the final patch set passed 155 EventStore t
 - Verified and corrected batch lifecycle and lock-fence checks, file-version and path-evidence preflight, revocation classification during content access, and legacy commit audit-key compatibility. Retained C10 operations short-circuit before uploading again.
 - Added registered-adapter tests for legacy validation response mapping and decorated invalid input, plus signed callback cases for path and version rollback, per-item cancellation, post-prepare expiry, and the aggregate byte ceiling. The expiry case checks visible content and the receiver's rejection. Rejected-preparation recovery requires the deployed actor proof.
 - Carried the approved C04, Gateway authorization, and inline archive dependencies, the two C05 deferrals, and the deployed Gateway-to-actor acceptance item.
+- **2026-12-07 resumed verification pass (against `bbe48c98` and pulled `references/Hexalith.EventStore` `65f49f196`):** Added `tests/Hexalith.Folders.EventStore.Tests/McpCliGatewayToActorPersistenceTests.cs` (and internal options accessors on `FoldersDeclaredAdmissionFixture.cs`) proving in-process `SubmitCommandHandler` → `IdempotencyAdmissionCoordinator` → `IdempotencyAdmissionActor` → `CommandRouter` → `AggregateActor` → `DaprDomainServiceInvoker` → signed `POST /process` (`FoldersDomainAuthorizationAdmissionStage` + `FolderDomainProcessor`) for the C06 → C08 → C13 lifecycle, real replay/conflict/25h-expiry, malformed decorated intake rejection (C08 `effect`, missing C06 `taskId`, duplicate C03 `auditMetadataKeys`, C03 task mismatch), and zero domain-stream event appends / unchanged folded `FolderState` on unauthorized, revoked-ACL, forged-tenant, and revoked-tenant denials. Confirmed against EventStore `65f49f196` that the 4 unchecked `[Review][Patch]` items remain genuinely blocked upstream (`SubmitCommandHandler`, `IdempotencyIntentCommand`, and `ArchivedCommandExtensions` were unchanged in `a08ca16db..65f49f196`); Story 5.13 therefore remains open in the sprint tracker until those upstream/deployed gates close.
 
 ## Verification
 
@@ -217,4 +230,11 @@ Release package-mode verification of the final patch set passed 155 EventStore t
 - `dotnet build Hexalith.Folders.CI.slnx --configuration Release -p:UseHexalithProjectReferences=false -warnaserror -m:1` -- expected: 0 warnings, 0 errors.
 - `dotnet tests/Hexalith.Folders.EventStore.Tests/bin/Release/net11.0/Hexalith.Folders.EventStore.Tests.dll -noLogo -noColor` -- expected: all passed, 0 failed.
 - `dotnet tests/Hexalith.Folders.Server.Tests/bin/Release/net11.0/Hexalith.Folders.Server.Tests.dll -noLogo -noColor` -- expected: all passed, 0 failed.
-- `dotnet tests/Hexalith.Folders.Contracts.Tests/bin/Release/net11.0/Hexalith.Folders.Contracts.Tests.dll -noLogo -noColor -namespace Hexalith.Folders.Contracts.Tests.McpCli -class Hexalith.Folders.Contracts.Tests.OpenApi.Pd10ConformanceSetTests` -- expected: all passed, 0 failed.
+- `dotnet tests/Hexalith.Folders.Contracts.Tests/bin/Release/net11.0/Hexalith.Folders.Contracts.Tests.dll -noLogo -noColor -namespace Hexalith.Folders.Contracts.Tests.McpCli` and `-class Hexalith.Folders.Contracts.Tests.OpenApi.Pd10ConformanceSetTests` (run separately because xUnit v3 ANDs `-namespace` and `-class`) -- expected: all passed, 0 failed.
+
+**Recorded results (2026-12-07, post-review-patch):**
+- Release CI build (`Hexalith.Folders.CI.slnx`, `-p:UseHexalithProjectReferences=false -warnaserror -m:1`): **0 warnings, 0 errors**.
+- `Hexalith.Folders.EventStore.Tests` (Release): **254 passed, 0 failed, 0 skipped, 0 not run** (includes all 4 new `McpCliGatewayToActorPersistenceTests` proofs).
+- `Hexalith.Folders.Contracts.Tests` (Release): `McpCli` **51 passed, 0 failed, 0 skipped**; `Pd10ConformanceSetTests` **21 passed, 0 failed, 0 skipped**.
+- `Hexalith.Folders.Server.Tests` (Release): full suite **1,996 passed, 0 errors, 0 failed, 0 skipped** (11 pre-existing explicit environment-gated Not Run); post-patch focused `McpCliProcessAdmissionAndAuthorizationTests` **26 passed, 0 failed, 0 skipped**.
+- Debug source mode against updated `references/Hexalith.EventStore` (`65f49f196`, `-p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=5.8.0`): `EventStore.Tests` built with **0 warnings, 0 errors** and passed **254/254** (pre-patch); workspace restored back to Release package mode afterwards.
