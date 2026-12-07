@@ -1,4 +1,7 @@
+using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Contracts.Confidentiality;
+using Hexalith.Folders.Queries.ProviderReadiness;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -13,8 +16,12 @@ namespace Hexalith.Folders.Server.Confidentiality;
 public sealed partial class ConfidentialOperationPreAdmissionGate(
     IConfidentialOperationPolicySource policySource,
     IConfidentialOperationCapabilityClassifier classifier,
-    ILogger<ConfidentialOperationPreAdmissionGate>? logger = null)
+    ILogger<ConfidentialOperationPreAdmissionGate>? logger = null,
+    IProviderReadinessBindingReader? bindingReader = null,
+    IFolderRepository? folderRepository = null)
 {
+    private const string UnresolvedProviderBindingToken = "unresolved_provider_binding";
+
     private readonly IConfidentialOperationPolicySource _policySource =
         policySource ?? throw new ArgumentNullException(nameof(policySource));
 
@@ -83,6 +90,206 @@ public sealed partial class ConfidentialOperationPreAdmissionGate(
             providerFamily,
             workspaceFilePolicyProtectionMode);
 
+        return ToProblemOrNull(result, correlationId, taskId, native);
+    }
+
+    /// <summary>
+    /// Evaluates a folder-scoped or binding-scoped operation by resolving the target binding's actual
+    /// provider family through <see cref="IFolderRepository"/> and <see cref="IProviderReadinessBindingReader"/>.
+    /// Fails closed without substituting <see cref="ConfidentialOperationPolicySnapshot.DefaultProviderFamily"/>
+    /// whenever a binding reference is present and cannot be resolved.
+    /// </summary>
+    /// <param name="tenantId">The authoritative managed tenant identifier.</param>
+    /// <param name="commandType">The canonical command type or operation identifier.</param>
+    /// <param name="folderId">Optional target folder identifier used to locate a bound <c>ProviderBindingRef</c>.</param>
+    /// <param name="correlationId">Optional request correlation identifier.</param>
+    /// <param name="providerBindingRef">Optional explicit provider binding reference from the request or folded state.</param>
+    /// <param name="workspaceFilePolicyProtectionMode">Optional OQ2 protection mode captured on content/native routes.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The fail-closed evaluation result.</returns>
+    internal async Task<ConfidentialOperationEvaluationResult> EvaluateForFolderAsync(
+        string tenantId,
+        string commandType,
+        string? folderId,
+        string? correlationId,
+        string? providerBindingRef = null,
+        string? workspaceFilePolicyProtectionMode = null,
+        CancellationToken cancellationToken = default)
+    {
+        ConfidentialOperationPolicySnapshot policy = _policySource.ResolveForTenant(tenantId);
+        policy = MergeWorkspaceFilePolicyProtectionMode(policy, workspaceFilePolicyProtectionMode);
+
+        if (!policy.IsConfidentialModeActive)
+        {
+            return _classifier.EvaluateCommand(commandType, policy);
+        }
+
+        string? resolvedProviderFamily = await ResolveProviderFamilyAsync(
+            tenantId,
+            folderId,
+            providerBindingRef,
+            correlationId,
+            cancellationToken).ConfigureAwait(false);
+
+        ConfidentialOperationEvaluationResult result = _classifier.EvaluateCommand(commandType, policy, resolvedProviderFamily);
+        if (!result.IsAdmitted && logger is not null)
+        {
+            LogPreAdmissionRefusal(
+                logger,
+                commandType,
+                result.EffectiveClassification.ToWireValue(),
+                result.ReasonCode,
+                result.BlockingDescriptors.Count);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Enforces pre-admission capability classification for a command carrying an explicit
+    /// <paramref name="providerBindingRef"/>, resolving the binding's actual provider family.
+    /// </summary>
+    /// <param name="tenantId">The authoritative managed tenant identifier.</param>
+    /// <param name="commandType">The canonical command type.</param>
+    /// <param name="providerBindingRef">The target provider binding reference.</param>
+    /// <param name="correlationId">The request correlation identifier.</param>
+    /// <param name="taskId">Optional task identifier.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>An HTTP 422 Problem Details result on rejection, or <see langword="null"/> if admitted.</returns>
+    internal async Task<IResult?> EnforceForBindingOrProblemAsync(
+        string tenantId,
+        string commandType,
+        string? providerBindingRef,
+        string? correlationId,
+        string? taskId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ConfidentialOperationEvaluationResult result = await EvaluateForFolderAsync(
+            tenantId,
+            commandType,
+            folderId: null,
+            correlationId,
+            providerBindingRef: providerBindingRef,
+            workspaceFilePolicyProtectionMode: null,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        return ToProblemOrNull(result, correlationId, taskId, native: false);
+    }
+
+    /// <summary>
+    /// Enforces pre-admission capability classification for a folder-scoped command by looking up
+    /// the folder's bound <c>ProviderBindingRef</c> and resolving its actual provider family.
+    /// </summary>
+    /// <param name="tenantId">The authoritative managed tenant identifier.</param>
+    /// <param name="commandType">The canonical command type.</param>
+    /// <param name="folderId">The target folder identifier.</param>
+    /// <param name="correlationId">The request correlation identifier.</param>
+    /// <param name="taskId">Optional task identifier.</param>
+    /// <param name="native">Whether the request originates from a native workspace endpoint.</param>
+    /// <param name="workspaceFilePolicyProtectionMode">Optional OQ2 protection mode captured on content/native routes.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>An HTTP 422 Problem Details result on rejection, or <see langword="null"/> if admitted.</returns>
+    internal async Task<IResult?> EnforceForFolderOrProblemAsync(
+        string tenantId,
+        string commandType,
+        string? folderId,
+        string? correlationId,
+        string? taskId = null,
+        bool native = false,
+        string? workspaceFilePolicyProtectionMode = null,
+        CancellationToken cancellationToken = default)
+    {
+        ConfidentialOperationEvaluationResult result = await EvaluateForFolderAsync(
+            tenantId,
+            commandType,
+            folderId,
+            correlationId,
+            providerBindingRef: null,
+            workspaceFilePolicyProtectionMode: workspaceFilePolicyProtectionMode,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        return ToProblemOrNull(result, correlationId, taskId, native);
+    }
+
+    private async Task<string?> ResolveProviderFamilyAsync(
+        string tenantId,
+        string? folderId,
+        string? explicitBindingRef,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        string? bindingRef = explicitBindingRef;
+        if (string.IsNullOrWhiteSpace(bindingRef) && !string.IsNullOrWhiteSpace(folderId) && folderRepository is not null)
+        {
+            bindingRef = TryReadFolderProviderBindingRef(tenantId, folderId, cancellationToken);
+        }
+
+        if (string.IsNullOrWhiteSpace(bindingRef))
+        {
+            return null;
+        }
+
+        if (bindingReader is null)
+        {
+            return UnresolvedProviderBindingToken;
+        }
+
+        try
+        {
+            OrganizationProviderBinding? binding = await bindingReader
+                .GetAsync(
+                    new ProviderReadinessBindingReadRequest(
+                        tenantId,
+                        bindingRef,
+                        string.IsNullOrWhiteSpace(correlationId) ? "confidential_binding_lookup" : correlationId),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return binding is not null && !string.IsNullOrWhiteSpace(binding.ProviderKind)
+                ? binding.ProviderKind
+                : UnresolvedProviderBindingToken;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return UnresolvedProviderBindingToken;
+        }
+    }
+
+    private string? TryReadFolderProviderBindingRef(string tenantId, string folderId, CancellationToken cancellationToken)
+    {
+        if (folderRepository is ActorFoldedFolderRepository actorRepository)
+        {
+            return actorRepository.TryRead(tenantId, folderId, out FolderState? actorState, out _)
+                ? actorState?.ProviderBindingRef
+                : null;
+        }
+
+        try
+        {
+            FolderStreamName streamName = folderRepository!.CreateStreamName(tenantId, folderId);
+            FolderState state = folderRepository.Load(streamName, cancellationToken);
+            return state?.ProviderBindingRef;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static IResult? ToProblemOrNull(
+        ConfidentialOperationEvaluationResult result,
+        string? correlationId,
+        string? taskId,
+        bool native)
+    {
         if (result.IsAdmitted)
         {
             return null;

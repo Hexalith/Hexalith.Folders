@@ -84,7 +84,8 @@ public sealed record ConfidentialOperationEvaluationResult
 
         foreach (ConfidentialOperationCapabilityDescriptor descriptor in evaluatedDescriptors)
         {
-            if (descriptor.Classification != ConfidentialOperationDurabilityClassification.OpaqueHandleRestartable
+            if (descriptor is null
+                || descriptor.Classification != ConfidentialOperationDurabilityClassification.OpaqueHandleRestartable
                 || !descriptor.HasProvenOpaqueProviderHandle
                 || descriptor.LocalPersistenceCheck.RequiresLocalCleartextPersistence)
             {

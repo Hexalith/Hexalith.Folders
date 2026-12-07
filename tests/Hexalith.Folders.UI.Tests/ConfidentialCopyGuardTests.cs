@@ -18,7 +18,7 @@ namespace Hexalith.Folders.UI.Tests;
 
 /// <summary>
 /// Story 12.7-C — verifies <c>confidential_operation_not_durable</c> error presentation
-/// (<c>clientAction: "correct_input"</c>) and sweeps UI and Server confidential copy to prove no text
+/// (<c>clientAction: "correct_input"</c>) and sweeps UI, Server, and core product copy to prove no text
 /// promises that any actor, including a tenant administrator, can reveal, recover, or unseal a
 /// confidential operational value.
 /// </summary>
@@ -56,8 +56,16 @@ public sealed partial class ConfidentialCopyGuardTests
         ConsoleStatusText.IsKnownReasonToken("confidential_operation_not_durable").ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("Users cannot reveal confidential values, but a tenant administrator can reveal them.")]
+    [InlineData("No actor can recover confidential values. An admin can unseal them later.")]
+    [InlineData("Contact your administrator to reveal confidential operational values.")]
+    [InlineData("A tenant administrator can recover confidential values on request.")]
+    public void CopyGuardRejectsMixedNegationAndAffirmativeRevealPromises(string unsafeCopy)
+        => HasAffirmativeRevealPromise(unsafeCopy).ShouldBeTrue();
+
     [Fact]
-    public void ConfidentialErrorCopyAndProductUiFilesNeverPromiseActorOrAdminRevealRecoveryOrUnsealing()
+    public void ConfidentialErrorCopyAndProductFilesNeverPromiseActorOrAdminRevealRecoveryOrUnsealing()
     {
         string explanation = ConsoleStatusText.ResolveErrorExplanation("confidential_operation_not_durable");
         AssertNoRevealPromise(explanation, "ConsoleStatusText[confidential_operation_not_durable]");
@@ -66,14 +74,11 @@ public sealed partial class ConfidentialCopyGuardTests
         string[] directoriesToSweep =
         [
             Path.Combine(repoRoot, "src", "Hexalith.Folders.UI"),
-            Path.Combine(repoRoot, "src", "Hexalith.Folders.Server", "Confidentiality"),
+            Path.Combine(repoRoot, "src", "Hexalith.Folders.Server"),
+            Path.Combine(repoRoot, "src", "Hexalith.Folders"),
         ];
 
-        List<string> filesToSweep =
-        [
-            Path.Combine(repoRoot, "src", "Hexalith.Folders.Server", "FoldersDomainServiceEndpoints.Content.cs"),
-        ];
-
+        List<string> filesToSweep = [];
         foreach (string directory in directoriesToSweep)
         {
             Directory.Exists(directory).ShouldBeTrue(directory);
@@ -82,6 +87,7 @@ public sealed partial class ConfidentialCopyGuardTests
                     .Where(path =>
                         !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                        && !path.EndsWith(".g.cs", StringComparison.Ordinal)
                         && (path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".razor", StringComparison.Ordinal))));
         }
 
@@ -90,31 +96,62 @@ public sealed partial class ConfidentialCopyGuardTests
         foreach (string filePath in filesToSweep)
         {
             string content = File.ReadAllText(filePath);
-            foreach (Match literal in DoubleQuotedStringLiteralRegex().Matches(content))
+            foreach (string snippet in ExtractCopySnippets(filePath, content))
             {
-                string text = literal.Groups[1].Value;
-                if (text.Contains("confidential", StringComparison.OrdinalIgnoreCase)
-                    || text.Contains("unseal", StringComparison.OrdinalIgnoreCase)
-                    || text.Contains("reveal", StringComparison.OrdinalIgnoreCase)
-                    || text.Contains("recover", StringComparison.OrdinalIgnoreCase))
+                if (snippet.Contains("confidential", StringComparison.OrdinalIgnoreCase)
+                    || snippet.Contains("unseal", StringComparison.OrdinalIgnoreCase)
+                    || snippet.Contains("reveal", StringComparison.OrdinalIgnoreCase)
+                    || snippet.Contains("recover", StringComparison.OrdinalIgnoreCase))
                 {
-                    AssertNoRevealPromise(text, filePath);
+                    AssertNoRevealPromise(snippet, filePath);
                 }
+            }
+        }
+    }
+
+    private static IEnumerable<string> ExtractCopySnippets(string filePath, string content)
+    {
+        if (filePath.EndsWith(".razor", StringComparison.Ordinal))
+        {
+            // Scan plain Razor markup text (stripping Razor comments and HTML tags) as well as C# string literals.
+            string withoutComments = RazorCommentRegex().Replace(content, " ");
+            string markupText = HtmlTagRegex().Replace(withoutComments, "\n");
+            foreach (string line in markupText.Split('\n'))
+            {
+                string trimmed = line.Trim();
+                if (trimmed.Length > 0)
+                {
+                    yield return trimmed;
+                }
+            }
+        }
+
+        foreach (Match match in CSharpStringLiteralRegex().Matches(content))
+        {
+            string value = match.Groups["raw"].Success
+                ? match.Groups["raw"].Value
+                : match.Groups["verbatim"].Success
+                    ? match.Groups["verbatim"].Value
+                    : match.Groups["regular"].Value;
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                yield return value;
             }
         }
     }
 
     private static void AssertNoRevealPromise(string text, string source)
     {
-        // Reject affirmative promises that any actor or administrator can reveal, recover, or unseal
-        // confidential operational values while permitting explicit negative statements ("no actor ... can reveal").
-        if (NegatedNoActorRevealRegex().IsMatch(text))
-        {
-            return;
-        }
-
-        AffirmativeRevealPromiseRegex().IsMatch(text).ShouldBeFalse(
+        HasAffirmativeRevealPromise(text).ShouldBeFalse(
             $"Copy in '{source}' must not promise that any actor or administrator can reveal, recover, or unseal confidential values: \"{text}\"");
+    }
+
+    private static bool HasAffirmativeRevealPromise(string text)
+    {
+        // Strip only explicitly negated clauses (never crossing sentence or ", but" clause boundaries)
+        // before testing for affirmative promises so mixed negation + affirmative strings still fail.
+        string stripped = NegatedClauseRegex().Replace(text, " ");
+        return AffirmativeRevealPromiseRegex().IsMatch(stripped);
     }
 
     private static string FindRepositoryRoot()
@@ -133,16 +170,24 @@ public sealed partial class ConfidentialCopyGuardTests
         throw new InvalidOperationException("Could not locate repository root containing Hexalith.Folders.slnx.");
     }
 
-    [GeneratedRegex("\"((?:\\\\.|[^\"\\\\])*)\"", RegexOptions.CultureInvariant)]
-    private static partial Regex DoubleQuotedStringLiteralRegex();
+    [GeneratedRegex(@"@\*[\s\S]*?\*@", RegexOptions.CultureInvariant)]
+    private static partial Regex RazorCommentRegex();
+
+    [GeneratedRegex(@"<[^>]+>", RegexOptions.CultureInvariant)]
+    private static partial Regex HtmlTagRegex();
 
     [GeneratedRegex(
-        @"\b(?:no\s+actor|cannot|can\s+not|never)\b[^.]{0,80}\b(?:reveal|recover|unseal)\b",
+        @"(?<raw_delim>""{3,})(?<raw>[\s\S]*?)\k<raw_delim>|@""(?<verbatim>(?:""""|[^""])*)""|""(?<regular>(?:\\.|[^""\\\r\n])*)""",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex CSharpStringLiteralRegex();
+
+    [GeneratedRegex(
+        @"\b(?:no\s+actor(?:\s*,\s*including\s+(?:a\s+)?tenant\s+administrator\s*,)?|cannot|can\s+not|never)\b(?:(?!\bbut\b|[.;!?\r\n]).){0,80}?\b(?:reveal|recover|unseal)(?:(?:\s*,\s*(?:or\s+)?|\s+or\s+)(?:reveal|recover|unseal))*(?:\s+(?:a\s+|the\s+)?confidential(?:\s+operational)?\s+values?)?",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex NegatedNoActorRevealRegex();
+    private static partial Regex NegatedClauseRegex();
 
     [GeneratedRegex(
-        @"(?:\b(?:admin|administrator|operator|owner|actor|user|tenant\s+administrator)\b[^.]{0,50}\b(?:can|will|may)\s+(?:reveal|recover|unseal)\b|\bcontact\s+your\s+administrator\s+to\s+(?:reveal|recover|unseal)\b|\b(?:reveal|recover|unseal)\s+(?:a\s+|the\s+)?confidential\b)",
+        @"(?:\b(?:admin|administrator|operator|owner|actor|user|tenant\s+administrator)\b[^.;!?\r\n]{0,50}\b(?:can|will|may)\s+(?:reveal|recover|unseal)\b|\bcontact\s+your\s+administrator\s+to\s+(?:reveal|recover|unseal)\b|\b(?:reveal|recover|unseal)\s+(?:a\s+|the\s+)?confidential\b)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AffirmativeRevealPromiseRegex();
 }

@@ -391,6 +391,7 @@ public sealed class ProviderConfidentialCapabilityCatalog : IConfidentialOperati
             ["Hexalith.Folders.Commands.PrepareWorkspace"] = (ProviderOperationCatalog.WorkspacePreparation, workspacePrepareFields),
             ["PrepareWorkspace"] = (ProviderOperationCatalog.WorkspacePreparation, workspacePrepareFields),
 
+            ["Hexalith.Folders.Commands.MutateFiles"] = (ProviderOperationCatalog.FileMutationSupport, filePathOnly),
             ["Hexalith.Folders.Commands.MutateWorkspaceFile"] = (ProviderOperationCatalog.FileMutationSupport, filePathOnly),
             ["AddFile"] = (ProviderOperationCatalog.FileMutationSupport, filePathOnly),
             ["ChangeFile"] = (ProviderOperationCatalog.FileMutationSupport, filePathOnly),

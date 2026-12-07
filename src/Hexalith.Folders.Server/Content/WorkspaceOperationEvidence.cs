@@ -4,6 +4,7 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Server.Confidentiality;
 using Microsoft.AspNetCore.Http;
 
 namespace Hexalith.Folders.Server.Content;
@@ -11,7 +12,8 @@ namespace Hexalith.Folders.Server.Content;
 /// <summary>Reads current owner evidence independently of a live lease for already accepted operations.</summary>
 internal sealed class WorkspaceOperationEvidence(WorkspaceContentStateReader source, IAuthoritativeContentStore store,
     IWorkspaceFilePolicySource policies, IWorkspaceFileSensitivityClassifier sensitivity, LayeredFolderAuthorizationService authorization,
-    ITenantContextAccessor tenant, IEventStoreClaimTransformEvidenceAccessor claims, IHttpContextAccessor http, TimeProvider clock)
+    ITenantContextAccessor tenant, IEventStoreClaimTransformEvidenceAccessor claims, IHttpContextAccessor http, TimeProvider clock,
+    ConfidentialOperationPreAdmissionGate confidentialGate)
 {
     internal async Task AuthorizeAsync(ContentScope scope, string taskId, CancellationToken token, string action = "mutate_files")
     {
@@ -44,7 +46,14 @@ internal sealed class WorkspaceOperationEvidence(WorkspaceContentStateReader sou
             || path.NormalizedPath.Contains('\\') || path.UnicodeNormalization != "NFC"
             || (request.Legacy ? policy.ClassifyHistoricalEvidence(path) : policy.Classify(path)) is "excluded" or "restricted") throw new UnauthorizedAccessException();
         if (!request.Legacy && !WorkspacePathPolicyValidator.Validate(path).IsAccepted) throw new ArgumentException("Invalid path.");
-        if (policy.ProtectionMode != "non_confidential") throw new WorkspaceContentPolicyException("confidential_operation_not_durable");
+        var confidentialEvaluation = await confidentialGate.EvaluateForFolderAsync(
+            scope.TenantId,
+            FoldersServerModule.MutateFilesCommandType,
+            scope.AggregateId,
+            correlationId: http.HttpContext is not null ? FolderHttpHeaderReader.ReadHeader(http.HttpContext, "X-Correlation-Id") : null,
+            workspaceFilePolicyProtectionMode: policy.ProtectionMode,
+            cancellationToken: token).ConfigureAwait(false);
+        if (!confidentialEvaluation.IsAdmitted) throw new WorkspaceContentPolicyException("confidential_operation_not_durable");
         var classified = await sensitivity.ClassifyAsync(path, token).ConfigureAwait(false);
         await AuthorizeAsync(scope, task, token).ConfigureAwait(false);
         if (classified.Decision == WorkspaceFileSensitivityDecision.Redacted) throw new UnauthorizedAccessException();

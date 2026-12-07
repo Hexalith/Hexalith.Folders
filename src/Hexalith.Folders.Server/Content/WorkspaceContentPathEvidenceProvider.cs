@@ -1,13 +1,15 @@
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Queries.FileContext;
+using Hexalith.Folders.Server.Confidentiality;
 using Microsoft.AspNetCore.Http;
 
 namespace Hexalith.Folders.Server.Content;
 
 /// <summary>Qualifies a path against immutable current policy and the SDK's authoritative virtual namespace.</summary>
 internal sealed class WorkspaceContentPathEvidenceProvider(IAuthoritativeContentStore store,
-    IWorkspaceFilePolicySource policies, IHttpContextAccessor http, IWorkspaceFileSensitivityClassifier sensitivities) : IWorkspacePathPolicyEvidenceProvider
+    IWorkspaceFilePolicySource policies, IHttpContextAccessor http, IWorkspaceFileSensitivityClassifier sensitivities,
+    ConfidentialOperationPreAdmissionGate confidentialGate) : IWorkspacePathPolicyEvidenceProvider
 {
     public async Task<WorkspacePathPolicyEvidenceResult> GetEvidenceAsync(WorkspacePathPolicyEvidenceRequest request,
         CancellationToken cancellationToken = default)
@@ -18,7 +20,14 @@ internal sealed class WorkspaceContentPathEvidenceProvider(IAuthoritativeContent
             var path = request.PathMetadata;
             if (path is null || policy.Classify(path) is "excluded" or "restricted")
                 return new(WorkspacePathPolicyEvidenceDecision.SymlinkEscape);
-            if (policy.ProtectionMode != "non_confidential") return new(WorkspacePathPolicyEvidenceDecision.Unavailable);
+            var confidentialEvaluation = await confidentialGate.EvaluateForFolderAsync(
+                request.ManagedTenantId,
+                FoldersServerModule.MutateFilesCommandType,
+                request.FolderId,
+                correlationId: http.HttpContext is not null ? FolderHttpHeaderReader.ReadHeader(http.HttpContext, "X-Correlation-Id") : null,
+                workspaceFilePolicyProtectionMode: policy.ProtectionMode,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!confidentialEvaluation.IsAdmitted) return new(WorkspacePathPolicyEvidenceDecision.Unavailable);
             var sensitivity = await sensitivities.ClassifyAsync(path, cancellationToken).ConfigureAwait(false);
             if (!policies.IsCurrent(policy) || sensitivity.Decision == WorkspaceFileSensitivityDecision.Unavailable)
                 return new(WorkspacePathPolicyEvidenceDecision.Unavailable);

@@ -318,4 +318,12 @@ public sealed class ConfidentialOperationCapabilityCatalogTests
         invalidResult.ReasonCode.ShouldBe("invalid_confidential_field_id");
         invalidResult.BlockingDescriptors.Count.ShouldBe(4);
     }
+
+    [Fact]
+    public void AdmittedOpaqueHandleThrowsArgumentExceptionWhenDescriptorListContainsNull()
+    {
+        ConfidentialOperationCapabilityDescriptor[] descriptors = [null!];
+
+        _ = Should.Throw<ArgumentException>(() => ConfidentialOperationEvaluationResult.AdmittedOpaqueHandle(descriptors));
+    }
 }

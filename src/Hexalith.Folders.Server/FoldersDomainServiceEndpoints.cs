@@ -2201,13 +2201,15 @@ public static partial class FoldersDomainServiceEndpoints
                 taskId: taskId);
         }
 
-        IResult? confidentialRefusal = httpContext.RequestServices
+        IResult? confidentialRefusal = await httpContext.RequestServices
             .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
-            .EnforceOrProblem(
+            .EnforceForBindingOrProblemAsync(
                 envelope.TenantId,
                 FoldersServerModule.CreateRepositoryBackedFolderCommandType,
+                body.ProviderBindingRef,
                 correlationId,
-                taskId);
+                taskId,
+                cancellationToken).ConfigureAwait(false);
         if (confidentialRefusal is not null)
         {
             return confidentialRefusal;
@@ -2366,13 +2368,15 @@ public static partial class FoldersDomainServiceEndpoints
                 taskId: taskId);
         }
 
-        IResult? confidentialRefusal = httpContext.RequestServices
+        IResult? confidentialRefusal = await httpContext.RequestServices
             .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
-            .EnforceOrProblem(
+            .EnforceForBindingOrProblemAsync(
                 envelope.TenantId,
                 FoldersServerModule.BindRepositoryCommandType,
+                body.ProviderBindingRef,
                 correlationId,
-                taskId);
+                taskId,
+                cancellationToken).ConfigureAwait(false);
         if (confidentialRefusal is not null)
         {
             return confidentialRefusal;
@@ -2521,13 +2525,15 @@ public static partial class FoldersDomainServiceEndpoints
                 taskId: taskId);
         }
 
-        IResult? confidentialRefusal = httpContext.RequestServices
+        IResult? confidentialRefusal = await httpContext.RequestServices
             .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
-            .EnforceOrProblem(
+            .EnforceForFolderOrProblemAsync(
                 envelope.TenantId,
                 FoldersServerModule.ConfigureBranchRefPolicyCommandType,
+                folderId,
                 correlationId,
-                taskId);
+                taskId,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         if (confidentialRefusal is not null)
         {
             return confidentialRefusal;
@@ -2677,13 +2683,15 @@ public static partial class FoldersDomainServiceEndpoints
                 taskId: taskId);
         }
 
-        IResult? confidentialRefusal = httpContext.RequestServices
+        IResult? confidentialRefusal = await httpContext.RequestServices
             .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
-            .EnforceOrProblem(
+            .EnforceForFolderOrProblemAsync(
                 envelope.TenantId,
                 FoldersServerModule.PrepareWorkspaceCommandType,
+                folderId,
                 correlationId,
-                taskId);
+                taskId,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         if (confidentialRefusal is not null)
         {
             return confidentialRefusal;
@@ -3150,20 +3158,30 @@ public static partial class FoldersDomainServiceEndpoints
             httpContext.Items["Folders:ContentExpectedFence"] = body.ExpectedLockFence.Value;
             var scope = new ContentScope(envelope.TenantId, "folders", folderId, workspaceId);
             var authority = httpContext.RequestServices.GetRequiredService<IContentAuthority>();
-            await authority.AuthorizeAsync(httpContext.User, scope, ContentOperation.Read, scope, cancellationToken).ConfigureAwait(false);
+            httpContext.Items[WorkspaceContentAuthority.DeferConfidentialCheckItem] = true;
+            try
+            {
+                await authority.AuthorizeAsync(httpContext.User, scope, ContentOperation.Read, scope, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                httpContext.Items.Remove(WorkspaceContentAuthority.DeferConfidentialCheckItem);
+            }
             var policySource = httpContext.RequestServices.GetRequiredService<Hexalith.Folders.Queries.FileContext.IWorkspaceFilePolicySource>();
             var policy = policySource.Capture();
             var path = new PathMetadata(body.PathMetadata!.NormalizedPath!, body.PathMetadata.DisplayName!,
                 body.PathMetadata.PathPolicyClass!, body.PathMetadata.UnicodeNormalization!);
             if (policy.Classify(path) is "excluded" or "restricted") return Problem("resource_unavailable");
-            if (httpContext.RequestServices.GetRequiredService<ConfidentialOperationPreAdmissionGate>()
-                .EnforceOrProblem(
+            if (await httpContext.RequestServices.GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+                .EnforceForFolderOrProblemAsync(
                     envelope.TenantId,
                     FoldersServerModule.MutateFilesCommandType,
+                    folderId,
                     correlationId,
                     taskId,
                     native,
-                    workspaceFilePolicyProtectionMode: policy.ProtectionMode) is { } confidentialProblem)
+                    workspaceFilePolicyProtectionMode: policy.ProtectionMode,
+                    cancellationToken: cancellationToken).ConfigureAwait(false) is { } confidentialProblem)
             {
                 return confidentialProblem;
             }
@@ -3376,13 +3394,15 @@ public static partial class FoldersDomainServiceEndpoints
                 taskId: taskId);
         }
 
-        IResult? confidentialRefusal = httpContext.RequestServices
+        IResult? confidentialRefusal = await httpContext.RequestServices
             .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
-            .EnforceOrProblem(
+            .EnforceForFolderOrProblemAsync(
                 envelope.TenantId,
                 FoldersServerModule.CommitWorkspaceCommandType,
+                folderId,
                 correlationId,
-                taskId);
+                taskId,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         if (confidentialRefusal is not null)
         {
             return confidentialRefusal;

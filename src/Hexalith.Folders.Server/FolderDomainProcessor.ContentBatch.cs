@@ -6,6 +6,7 @@ using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Queries.FileContext;
+using Hexalith.Folders.Server.Confidentiality;
 using Hexalith.Folders.Server.Content;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -83,7 +84,17 @@ public sealed partial class FolderDomainProcessor
             return Reject(FolderResultCode.PolicyEvidenceUnavailable);
         }
 
-        if (!string.Equals(initialPolicy.ProtectionMode, "non_confidential", StringComparison.Ordinal))
+        ConfidentialOperationPreAdmissionGate confidentialGate = httpContext.RequestServices
+            .GetRequiredService<ConfidentialOperationPreAdmissionGate>();
+        var confidentialEvaluation = await confidentialGate.EvaluateForFolderAsync(
+            envelope.TenantId,
+            FoldersServerModule.MutateFilesCommandType,
+            envelope.AggregateId,
+            envelope.CorrelationId,
+            providerBindingRef: initialState.ProviderBindingRef,
+            workspaceFilePolicyProtectionMode: initialPolicy.ProtectionMode,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!confidentialEvaluation.IsAdmitted)
         {
             return Reject(FolderResultCode.PolicyEvidenceUnavailable);
         }

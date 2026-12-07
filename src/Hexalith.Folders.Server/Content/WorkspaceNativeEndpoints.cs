@@ -56,14 +56,16 @@ internal static partial class WorkspaceNativeEndpoints
             if (lease) await evidence.AuthorizeAsync(scope, task!, deadline.Token, "lock_workspace").ConfigureAwait(false);
             var policySource = http.RequestServices.GetRequiredService<IWorkspaceFilePolicySource>();
             var policy = policySource.Capture();
-            if (http.RequestServices.GetRequiredService<ConfidentialOperationPreAdmissionGate>()
-                .EnforceOrProblem(
+            if (await http.RequestServices.GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+                .EnforceForFolderOrProblemAsync(
                     scope.TenantId,
                     lease ? FoldersServerModule.NativeTaskCommandType : FoldersServerModule.MutateFilesCommandType,
+                    folderId,
                     correlation,
                     task,
                     native: true,
-                    workspaceFilePolicyProtectionMode: policy.ProtectionMode) is { } confidentialProblem)
+                    workspaceFilePolicyProtectionMode: policy.ProtectionMode,
+                    cancellationToken: deadline.Token).ConfigureAwait(false) is { } confidentialProblem)
             {
                 return confidentialProblem;
             }
