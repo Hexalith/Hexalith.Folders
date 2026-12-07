@@ -42,7 +42,7 @@ internal sealed class GetWorkspaceRetryEligibilityGatewayQueryHandler(GatewayQue
             retry.Retryable,
             retry.RetryAfterSeconds,
             retry.ReasonCode,
-            correlationId = retry.CorrelationId ?? query.CorrelationId,
+            correlationId = SanitizeCorrelationId(retry.CorrelationId, query.CorrelationId),
             taskId = retry.TaskId ?? payload.TaskId,
             retry.CurrentState,
         }, retry.Freshness);

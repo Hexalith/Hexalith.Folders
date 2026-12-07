@@ -650,6 +650,218 @@ public sealed class McpCliGatewayQueryHandlersTests
         }
     }
 
+    /// <summary>Checks that search hydration and continuation probe exceptions log only their exception type.</summary>
+    [Theory]
+    [InlineData("hydration")]
+    [InlineData("continuation-source")]
+    [InlineData("continuation-hydration")]
+    public async Task SignedSearchHydrationAndContinuationFailuresLogOnlyTheExceptionType(string scenario)
+    {
+        const string privateMessage = "private search failure details must never be logged";
+        using McpCliGatewayQueryFailureLoggerProvider logger = new();
+        using ILoggerFactory diagnostics = LoggerFactory.Create(logging => logging.AddProvider(logger));
+        string? failingFileVersion = null;
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configure: builder =>
+        {
+            _ = builder.Services.AddSingleton(diagnostics.CreateLogger<ContextSearchQueryHandler>());
+            if (scenario is "hydration" or "continuation-hydration")
+            {
+                _ = builder.Services.AddSingleton<ISemanticIndexingBridgeReadModel>(services =>
+                    new McpCliGatewayQueryBridgeDecorator(
+                        services.GetRequiredService<EventStoreSemanticIndexingBridgeStore>(),
+                        fileVersionId => fileVersionId == failingFileVersion
+                            ? new InvalidOperationException(privateMessage)
+                            : null));
+            }
+        });
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+
+        fixture.SetSearchTail(foreign: false, visible: true);
+        if (scenario == "hydration")
+        {
+            failingFileVersion = fixture.FileVersion;
+        }
+        else if (scenario == "continuation-hydration")
+        {
+            failingFileVersion = fixture.NextFileVersion;
+        }
+        else
+        {
+            fixture.SearchContinuationException = new InvalidOperationException(privateMessage);
+        }
+
+        QueryEnvelope query = Query("SearchFolderIndexedFiles", "read_context_search", new
+        {
+            folderId = Folder,
+            workspaceId = Workspace,
+            taskId = TaskId,
+            queryFamily = "semantic_reference_pending",
+            queryText = "needle",
+        }) with
+        {
+            Paging = new(PageSize: 1),
+        };
+
+        await FailureAsync(fixture, query, HttpStatusCode.OK, QueryAdapterFailureReason.ReadModelUnavailable, token);
+        var entry = logger.Entries.ShouldHaveSingleItem(scenario);
+        entry.Type.ShouldBe(typeof(InvalidOperationException).FullName);
+        entry.Exception.ShouldBeNull();
+        entry.Message.ShouldContain(nameof(InvalidOperationException));
+        entry.Message.ShouldNotContain(privateMessage);
+    }
+
+    /// <summary>Fails closed before search or bridge reads when the operational checkpoint lags head.</summary>
+    [Fact]
+    public async Task SignedScopeQueriesFailClosedBeforeDownstreamAccessWhenCheckpointLags()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token);
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+
+        fixture.Source.Heads[(Tenant, Folder)]++;
+        int searchCalls = fixture.SearchCalls;
+        fixture.Store.Reads.Clear();
+
+        QueryEnvelope search = Query("SearchFolderIndexedFiles", "read_context_search", new
+        {
+            folderId = Folder,
+            workspaceId = Workspace,
+            taskId = TaskId,
+            queryFamily = "semantic_reference_pending",
+            queryText = "needle",
+        });
+        await FailureAsync(fixture, search, HttpStatusCode.OK, QueryAdapterFailureReason.ReadModelUnavailable, token);
+        fixture.SearchCalls.ShouldBe(searchCalls);
+        fixture.Store.Reads.ShouldNotContain(key => key.Contains(":semantic-indexing:", StringComparison.Ordinal));
+
+        fixture.Store.Reads.Clear();
+        QueryEnvelope indexing = Query("GetFolderIndexingStatus", "read_context_search", new
+        {
+            folderId = Folder,
+            taskId = TaskId,
+        });
+        await FailureAsync(fixture, indexing, HttpStatusCode.OK, QueryAdapterFailureReason.ReadModelUnavailable, token);
+        fixture.SearchCalls.ShouldBe(searchCalls);
+        fixture.Store.Reads.ShouldNotContain(key => key.Contains(":semantic-indexing:", StringComparison.Ordinal));
+    }
+
+    /// <summary>Rejects a branch-ref policy checkpoint observed past the five-minute clock-skew tolerance.</summary>
+    [Fact]
+    public async Task SignedBranchPolicyRejectsFutureCheckpointPastClockTolerance()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configureBranchPolicy: policy => policy with
+        {
+            OccurredAt = policy.OccurredAt + TimeSpan.FromMinutes(6),
+        });
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+
+        await FailureAsync(fixture,
+            Query("GetBranchRefPolicy", "read_branch_ref_policy", new { folderId = Folder }),
+            HttpStatusCode.OK, QueryAdapterFailureReason.ReadModelUnavailable, token);
+    }
+
+    /// <summary>Emits only the four closed freshness fields on nested workspace snapshots even when ReasonCode is set.</summary>
+    [Fact]
+    public async Task SignedWorkspaceQueriesProjectClosedNestedFreshnessWithoutReasonCode()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configure: builder =>
+        {
+            _ = builder.Services.AddSingleton<McpCliGatewayQueryWorkspaceReadModelDecorator>(services =>
+                new McpCliGatewayQueryWorkspaceReadModelDecorator(
+                    services.GetRequiredService<EventStoreOperationalStatusReadModel>(),
+                    transformLock: snapshot => snapshot with
+                    {
+                        Freshness = snapshot.Freshness with { ReasonCode = "projection_current" },
+                    },
+                    transformStatus: snapshot => snapshot with
+                    {
+                        Freshness = snapshot.Freshness with { ReasonCode = "projection_current" },
+                        ProviderOutcome = snapshot.ProviderOutcome with
+                        {
+                            Freshness = snapshot.ProviderOutcome.Freshness with { ReasonCode = "projection_current" },
+                        },
+                    }));
+            _ = builder.Services.AddSingleton<IWorkspaceLockStatusReadModel>(services =>
+                services.GetRequiredService<McpCliGatewayQueryWorkspaceReadModelDecorator>());
+            _ = builder.Services.AddSingleton<IWorkspaceStatusReadModel>(services =>
+                services.GetRequiredService<McpCliGatewayQueryWorkspaceReadModelDecorator>());
+        });
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        object workspace = new { folderId = Folder, workspaceId = Workspace };
+
+        JsonElement lockBody = (await SuccessAsync(fixture,
+            Query("GetWorkspaceLock", "read_workspace_lock", workspace), token)).GetPayload();
+        AssertFreshness(lockBody.GetProperty("freshness"), "read_your_writes");
+        lockBody.GetProperty("freshness").TryGetProperty("reasonCode", out _).ShouldBeFalse();
+        JsonElement retryFreshness = lockBody.GetProperty("retryEligibility").GetProperty("freshness");
+        AssertFreshness(retryFreshness, "read_your_writes");
+        retryFreshness.TryGetProperty("reasonCode", out _).ShouldBeFalse();
+
+        JsonElement statusBody = (await SuccessAsync(fixture,
+            Query("GetWorkspaceStatus", "read_workspace_status", workspace) with { EntityId = Workspace }, token)).GetPayload();
+        AssertFreshness(statusBody.GetProperty("freshness"), "read_your_writes");
+        statusBody.GetProperty("freshness").TryGetProperty("reasonCode", out _).ShouldBeFalse();
+        JsonElement outcomeFreshness = statusBody.GetProperty("providerOutcome").GetProperty("freshness");
+        AssertFreshness(outcomeFreshness, "read_your_writes");
+        outcomeFreshness.TryGetProperty("reasonCode", out _).ShouldBeFalse();
+    }
+
+    /// <summary>Sanitizes secret-shaped correlation identifiers so redaction preserves required workspace correlation fields.</summary>
+    [Theory]
+    [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzdWJqZWN0In0.exampleSignature", false)]
+    [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzdWJqZWN0In0.exampleSignature", true)]
+    [InlineData("ghp_abcdefghijklmnopqrstuvwxyz1234567890", false)]
+    [InlineData("ghp_abcdefghijklmnopqrstuvwxyz1234567890", true)]
+    public async Task SignedWorkspaceQueriesSanitizeSecretShapedCorrelationId(string secretCorrelation, bool fromSnapshot)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configure: builder =>
+        {
+            _ = builder.Services.AddSingleton<IWorkspaceLockStatusReadModel>(services =>
+                new McpCliGatewayQueryWorkspaceReadModelDecorator(
+                    services.GetRequiredService<EventStoreOperationalStatusReadModel>(),
+                    transformLock: snapshot => snapshot with
+                    {
+                        CorrelationId = fromSnapshot ? secretCorrelation : null,
+                    }));
+        });
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+        string requestCorrelation = fromSnapshot ? Correlation : secretCorrelation;
+
+        JsonElement retryBody = (await SuccessAsync(fixture,
+            Query("GetWorkspaceRetryEligibility", "read_workspace_status",
+                new { folderId = Folder, workspaceId = Workspace, taskId = TaskId }) with
+            {
+                CorrelationId = requestCorrelation,
+            }, token)).GetPayload();
+        retryBody.GetProperty("correlationId").GetString().ShouldStartWith("correlation_");
+        retryBody.GetRawText().ShouldNotContain(secretCorrelation);
+
+        JsonElement lockBody = (await SuccessAsync(fixture,
+            Query("GetWorkspaceLock", "read_workspace_lock",
+                new { folderId = Folder, workspaceId = Workspace }) with
+            {
+                CorrelationId = requestCorrelation,
+            }, token)).GetPayload();
+        lockBody.GetProperty("retryEligibility").GetProperty("correlationId").GetString().ShouldStartWith("correlation_");
+        lockBody.GetRawText().ShouldNotContain(secretCorrelation);
+
+        if (!fromSnapshot)
+        {
+            JsonElement cleanupBody = (await SuccessAsync(fixture,
+                Query("GetWorkspaceCleanupStatus", "read_workspace_cleanup_status",
+                    new { folderId = Folder, workspaceId = Workspace, taskId = TaskId }) with
+                {
+                    CorrelationId = secretCorrelation,
+                }, token)).GetPayload();
+            cleanupBody.GetProperty("correlationId").GetString().ShouldStartWith("correlation_");
+            cleanupBody.GetRawText().ShouldNotContain(secretCorrelation);
+        }
+    }
+
     private static QueryEnvelope ReadinessQuery()
         => Query("ValidateProviderReadiness", "create_folder", new
         {
@@ -954,19 +1166,36 @@ public sealed class McpCliGatewayQueryHandlersTests
                         "ghp_abcdefghijklmnopqrstuvwxyz1234567890",
                         string.Concat("glpat-", "AbCdEfGh0123456789xy"),
                         "-----BEGIN OPENSSH PRIVATE KEY-----",
+                        "-----BEGIN PGP PRIVATE KEY BLOCK-----",
                         "Authorization: Bearer credential-sentinel",
                         "Proxy-Authorization: Basic credential-sentinel",
                         "Bearer credential-sentinel",
                         "Bearer a",
+                        "Bearer credential-sentinel\n",
+                        "note\nBasic dXNlcjpwYXNz\r\n",
+                        "Bearer v1:opaque:token",
+                        "Bearer opaque%2Ftoken",
                         "Basic eA==",
                         "https://user:pass@example.test/resource",
+                        "(https://user:pass@example.test)",
+                        "[https://example.test/resource?token=credential-sentinel].",
+                        "See https://example.test/resource?sig=credential-sentinel,",
+                        "`https://example.test/resource?api_key=credential-sentinel`",
                         "https://example.test/resource?view=summary&access_token=credential-sentinel",
+                        "https://example.test/app#/route?private_token=credential-sentinel",
+                        "https://example.test/resource?view=summary;job_token=credential-sentinel",
+                        "https://example.test/app#/route;session_token=credential-sentinel",
+                        "https://example.test/resource?auth_token=credential-sentinel",
+                        "https://storage.example.test/object?AWSAccessKeyId=AKIAEXAMPLE&Expires=123456",
                         "https://storage.googleapis.com/my-bucket/document?X-Goog-Signature=abc",
                         "https://storage.googleapis.com/my-bucket/document?X-Goog-Credential=abc",
                         "https://example.test/resource?access%5F%74oken=credential-sentinel",
                         "https://example.test/resource#view=summary&refresh_token=credential-sentinel",
                         "https://example.test/repository?view=summary",
+                        "(https://example.test/repository?view=summary)",
                         "https://example.test/repository?view=access_token#token-renewal",
+                        "Basic authentication required",
+                        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
                         "repository_credential_rotation_pending",
                         "refs/heads/token-renewal",
                     },
@@ -987,7 +1216,9 @@ public sealed class McpCliGatewayQueryHandlersTests
         JsonElement item = result.GetPayload().GetProperty("items")[0];
         item.EnumerateObject().Select(p => p.Name).ShouldBe(["fileVersionRef", "metadata"]);
         item.GetProperty("metadata").EnumerateArray().Select(value => value.GetString()).ShouldBe(
-            ["https://example.test/repository?view=summary", "https://example.test/repository?view=access_token#token-renewal",
+            ["https://example.test/repository?view=summary", "(https://example.test/repository?view=summary)",
+                "https://example.test/repository?view=access_token#token-renewal",
+                "Basic authentication required", "-----BEGIN PGP PUBLIC KEY BLOCK-----",
                 "repository_credential_rotation_pending", "refs/heads/token-renewal"]);
     }
 

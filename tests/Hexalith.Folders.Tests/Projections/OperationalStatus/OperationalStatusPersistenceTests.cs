@@ -497,11 +497,35 @@ public sealed class OperationalStatusPersistenceTests
         lagging.Status.ShouldBe(BranchRefPolicyReadModelStatus.Stale);
         lagging.Snapshot.ShouldBeNull();
         lagging.Freshness.Stale.ShouldBeTrue();
+        await Should.ThrowAsync<OperationalStatusUnavailableException>(() =>
+            reader.MatchesCurrentScopeAsync("tenant-a", "folder-a", "user-a", null, null, token));
         sequence.Head = 3;
         (await reader.GetAsync(request, token)).Status.ShouldBe(BranchRefPolicyReadModelStatus.Unavailable);
+        sequence.Head = -1;
+        (await reader.GetAsync(request, token)).Status.ShouldBe(BranchRefPolicyReadModelStatus.Unavailable);
+        await Should.ThrowAsync<OperationalStatusUnavailableException>(() =>
+            reader.MatchesCurrentScopeAsync("tenant-a", "folder-a", "user-a", null, null, token));
         sequence.Head = 4;
         clock.UtcNow = clock.UtcNow.AddTicks(-1);
         (await reader.GetAsync(request, token)).Status.ShouldBe(BranchRefPolicyReadModelStatus.Unavailable);
+
+        // Missing checkpoint under an existing tenant projection epoch.
+        clock.UtcNow = OperationalStatusTestData.Now;
+        BranchRefPolicyReadModelRequest absentFolderRequest = request with { FolderId = "folder-missing" };
+        sequence.Head = 0;
+        (await reader.GetAsync(absentFolderRequest, token)).Status.ShouldBe(BranchRefPolicyReadModelStatus.NotFound);
+        (await reader.MatchesCurrentScopeAsync("tenant-a", "folder-missing", "user-a", null, null, token)).ShouldBeFalse();
+        sequence.Head = 1;
+        var missingLagging = await reader.GetAsync(absentFolderRequest, token);
+        missingLagging.Status.ShouldBe(BranchRefPolicyReadModelStatus.Stale);
+        missingLagging.Snapshot.ShouldBeNull();
+        missingLagging.Freshness.Stale.ShouldBeTrue();
+        await Should.ThrowAsync<OperationalStatusUnavailableException>(() =>
+            reader.MatchesCurrentScopeAsync("tenant-a", "folder-missing", "user-a", null, null, token));
+        sequence.Head = -1;
+        (await reader.GetAsync(absentFolderRequest, token)).Status.ShouldBe(BranchRefPolicyReadModelStatus.Unavailable);
+        await Should.ThrowAsync<OperationalStatusUnavailableException>(() =>
+            reader.MatchesCurrentScopeAsync("tenant-a", "folder-missing", "user-a", null, null, token));
     }
 
     [Fact]

@@ -39,7 +39,7 @@ internal sealed class GetWorkspaceCleanupStatusGatewayQueryHandler(GatewayQueryE
             result.Status,
             result.ReasonCode,
             result.RetryEligibility,
-            result.CorrelationId,
+            correlationId = SanitizeCorrelationId(result.CorrelationId, query.CorrelationId),
             result.ObservedAt,
             result.LastAttemptedAt,
         }, result.Freshness);

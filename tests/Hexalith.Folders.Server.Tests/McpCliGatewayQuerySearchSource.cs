@@ -23,11 +23,19 @@ internal sealed class McpCliGatewayQuerySearchSource : IFolderSearchSource
     /// <summary>Gets or sets the failure, if any, returned at the continuation offset.</summary>
     internal FolderSearchSourceStatus ContinuationStatus { get; set; } = FolderSearchSourceStatus.Available;
 
+    /// <summary>Gets or sets an exception thrown on continuation probes when configured.</summary>
+    internal Exception? ContinuationException { get; set; }
+
     /// <inheritdoc/>
     public Task<FolderSearchSourceResult> SearchAsync(FolderSearchSourceRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Calls++;
+        if (request.Offset > 0 && ContinuationException is not null)
+        {
+            return Task.FromException<FolderSearchSourceResult>(ContinuationException);
+        }
+
         if (request.Offset > 0 && ContinuationStatus != FolderSearchSourceStatus.Available)
         {
             return Task.FromResult(new FolderSearchSourceResult(ContinuationStatus, [], 0, 0));

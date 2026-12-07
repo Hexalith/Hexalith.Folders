@@ -1423,6 +1423,7 @@ tests/Hexalith.Folders.Server.Tests/LifecycleDiagnosticTestService.cs
 tests/Hexalith.Folders.Server.Tests/LifecycleUnsupportedProvider.cs
 tests/Hexalith.Folders.Server.Tests/LockedActorSequenceHandler.cs
 tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryBindingReader.cs
+tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryBridgeDecorator.cs
 tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryFailureLoggerProvider.cs
 tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryFixture.cs
 tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryHandlersTests.cs
@@ -1431,6 +1432,7 @@ tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryReadModelStore.cs
 tests/Hexalith.Folders.Server.Tests/McpCliGatewayQuerySearchSource.cs
 tests/Hexalith.Folders.Server.Tests/McpCliGatewayQuerySequenceReader.cs
 tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryThrowingReadModels.cs
+tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryWorkspaceReadModelDecorator.cs
 tests/Hexalith.Folders.Server.Tests/McpCliProcessAdmissionAndAuthorizationTests.cs
 tests/Hexalith.Folders.Server.Tests/MemoriesFolderSearchSourceTests.cs
 tests/Hexalith.Folders.Server.Tests/MutationEnvelopeEndpointMatrixTests.cs
@@ -1706,11 +1708,13 @@ tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestBuilderFilter.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestHandler.cs
 tests/Hexalith.Folders.Tests/Queries/Audit/AuditQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/BranchRefPolicyReadModelTests.cs
+tests/Hexalith.Folders.Tests/Queries/ContextSearch/ContextSearchDiagnosticLogger.cs
 tests/Hexalith.Folders.Tests/Queries/ContextSearch/ContextSearchQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/ContextSearch/FolderIndexingStatusQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/FileContext/WorkspaceFileContentClassificationTests.cs
 tests/Hexalith.Folders.Tests/Queries/FileContext/WorkspaceFileContextQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/FileContext/WorkspaceFilePolicySnapshotTests.cs
+tests/Hexalith.Folders.Tests/Queries/Folders/BranchRefPolicyQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleFreshnessTests.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusAuthorizationGateTests.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusDiagnosticLogger.cs
@@ -1718,6 +1722,7 @@ tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusMetadataLeakag
 tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusNoFallbackTests.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusProjectionTests.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/FolderLifecycleStatusTestSupport.cs
+tests/Hexalith.Folders.Tests/Queries/Folders/StubBranchRefPolicyReadModel.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/TaskStatusDiagnosticLogger.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/TaskStatusQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/Folders/ThrowingLifecycleStatusReadModel.cs

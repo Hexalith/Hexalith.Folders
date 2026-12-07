@@ -254,6 +254,15 @@ internal sealed partial class GatewayQueryExecutionSupport(
     internal static FolderLifecycleFreshness Freshness(ProviderReadinessFreshness value)
         => new(value.ReadConsistency, value.ObservedAt, value.ProjectionWatermark, value.Stale, null);
 
+    /// <summary>Replaces missing or secret-shaped correlation identifiers so redaction never strips required response fields.</summary>
+    internal static string SanitizeCorrelationId(string? value, string? fallback = null)
+    {
+        string? candidate = string.IsNullOrWhiteSpace(value) ? fallback : value;
+        return string.IsNullOrWhiteSpace(candidate) || FolderSensitiveDiagnosticDetector.ContainsSecret(candidate)
+            ? $"correlation_{Guid.NewGuid():N}"
+            : candidate;
+    }
+
     /// <summary>Projects the closed Gateway freshness schema.</summary>
     internal static object ProjectFreshness(FolderLifecycleFreshness freshness, string consistency)
         => new

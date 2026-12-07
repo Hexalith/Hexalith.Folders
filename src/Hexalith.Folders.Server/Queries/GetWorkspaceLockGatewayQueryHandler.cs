@@ -49,7 +49,7 @@ internal sealed class GetWorkspaceLockGatewayQueryHandler(GatewayQueryExecutionS
                 retry.Retryable,
                 retry.RetryAfterSeconds,
                 retry.ReasonCode,
-                retry.CorrelationId,
+                correlationId = SanitizeCorrelationId(retry.CorrelationId, query.CorrelationId),
                 retry.TaskId,
                 retry.CurrentState,
                 freshness = ProjectFreshness(retry.Freshness, ReadYourWrites),

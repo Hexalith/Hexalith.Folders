@@ -254,12 +254,6 @@ public sealed class ContextSearchQueryHandler(
             && items.Count + duplicateRows >= limit;
         if (gatewayDeadline is not null)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (gatewayDeadline.IsCancellationRequested || stopwatch.Elapsed >= _gatewaySearchBudget)
-            {
-                return SafeResult(ContextSearchResultCode.QueryTimeout, query);
-            }
-
             if (hasMore)
             {
                 (ContextSearchResultCode code, hasMore) = await ProbeContinuationAsync(
@@ -274,6 +268,8 @@ public sealed class ContextSearchQueryHandler(
             cancellationToken.ThrowIfCancellationRequested();
             if (gatewayDeadline.IsCancellationRequested || stopwatch.Elapsed >= _gatewaySearchBudget)
             {
+                _logger.LogWarning("Context search timed out. Exception type: {ExceptionType}",
+                    typeof(TimeoutException).FullName);
                 return SafeResult(ContextSearchResultCode.QueryTimeout, query);
             }
         }
@@ -330,6 +326,11 @@ public sealed class ContextSearchQueryHandler(
         try
         {
             searchToken.ThrowIfCancellationRequested();
+            if (stopwatch.Elapsed >= _gatewaySearchBudget)
+            {
+                throw new TimeoutException();
+            }
+
             // Verify the same bounded raw window a following request will read. Raw totals never authorize a cursor.
             FolderSearchSourceResult page = await AwaitGatewaySearchAsync(_source.SearchAsync(request, searchToken),
                 searchToken, stopwatch).ConfigureAwait(false);

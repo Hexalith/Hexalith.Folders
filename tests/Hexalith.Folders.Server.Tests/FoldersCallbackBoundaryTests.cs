@@ -108,6 +108,7 @@ public sealed class FoldersCallbackBoundaryTests
     [InlineData("internal diagnostic tenant-secret folder-secret", HttpStatusCode.NotFound)]
     [InlineData("unknown-handler", HttpStatusCode.ServiceUnavailable)]
     [InlineData("unverified-caller", HttpStatusCode.NotFound)]
+    [InlineData("delegated-owner-unavailable", HttpStatusCode.NotFound)]
     [InlineData("allowed", HttpStatusCode.OK)]
     [InlineData("stale", HttpStatusCode.OK)]
     [InlineData("unavailable", HttpStatusCode.OK)]
@@ -121,7 +122,8 @@ public sealed class FoldersCallbackBoundaryTests
                 _ => FolderOwnerReadOutcome.Allowed,
             }), JsonSerializerOptions.Web), FolderOwnerReadQuery.QueryType,
                 new QueryResponseMetadata(IsStale: scenario == "stale", ProjectionVersion: "public-version"))
-            : QueryResult.Failure(scenario);
+            : QueryResult.Failure(scenario == "delegated-owner-unavailable"
+                ? QueryAdapterFailureReason.ReadModelUnavailable : scenario);
         if (expected == HttpStatusCode.NotFound)
         {
             supplied = supplied with
@@ -140,7 +142,24 @@ public sealed class FoldersCallbackBoundaryTests
         QueryEnvelope query = new("tenant-a", "folders", "folder-a", handler.QueryType, "{}"u8.ToArray(), "correlation", "actor");
         if (scenario == "unknown-handler") query = query with { QueryType = "not-registered" };
         if (scenario == "unverified-caller") query = query with { CallerAuthority = new("delegated-owner-query", [], ["read_metadata"]) };
-        using HttpRequestMessage request = CreateRequest(app, "/query", query, key, EventStoreWorkloadOperations.DomainServiceQuery);
+        if (scenario == "delegated-owner-unavailable")
+        {
+            query = query with
+            {
+                EntityId = "folder-a",
+                OriginalActorId = "actor",
+                AuthenticatedWorkloadId = "projects",
+                IsDelegated = true,
+                CallerAuthority = new("delegated-owner-query", [], ["read_metadata"])
+                {
+                    OriginatingContext = new("actor", "original-client", false, null, ["projects.read"], ["hexalith-eventstore"]),
+                },
+            };
+        }
+
+        using HttpRequestMessage request = CreateRequest(app, "/query", query, key,
+            EventStoreWorkloadOperations.DomainServiceQuery,
+            signedQuery: scenario == "delegated-owner-unavailable" ? query : null);
         if (scenario == "allowed") request.Headers.Add("Idempotency-Key", "legacy-owner-header");
         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
         response.StatusCode.ShouldBe(expected);
@@ -232,20 +251,35 @@ public sealed class FoldersCallbackBoundaryTests
         return app;
     }
 
-    private static HttpRequestMessage CreateRequest(WebApplication app, string route, object payload, RsaSecurityKey key, string operation)
+    private static HttpRequestMessage CreateRequest(WebApplication app, string route, object payload, RsaSecurityKey key,
+        string operation, QueryEnvelope? signedQuery = null)
     {
         HttpRequestMessage request = new(HttpMethod.Post, route) { Content = JsonContent.Create(payload) };
         CommittedRouteCatalogSnapshot catalog = app.Services.GetRequiredService<FoldersCallbackRouteCatalog>().Snapshot;
         request.Headers.Add(RouteCatalogInvocationHandler.RootHeader, catalog.RootDigest);
         request.Headers.Add(RouteCatalogInvocationHandler.EpochHeader, catalog.Epoch.ToString(System.Globalization.CultureInfo.InvariantCulture));
         request.Headers.Add(DaprAppChannelToken.HeaderName, ChannelToken);
-        request.Headers.Add(EventStoreWorkloadAuthenticationDefaults.AssertionHeaderName, CreateAssertion(key, operation));
+        request.Headers.Add(EventStoreWorkloadAuthenticationDefaults.AssertionHeaderName, CreateAssertion(key, operation, signedQuery: signedQuery));
         return request;
     }
 
-    private static string CreateAssertion(RsaSecurityKey key, string operation, string caller = "eventstore")
+    private static string CreateAssertion(RsaSecurityKey key, string operation, string caller = "eventstore", QueryEnvelope? signedQuery = null)
     {
         DateTime issued = DateTime.UtcNow;
+        Dictionary<string, object> claims = new(StringComparer.Ordinal)
+        {
+            [RouteCatalogSurfacePolicy.ClaimType] = "service",
+            [EventStoreWorkloadAuthenticationDefaults.CallerClaimType] = caller,
+            [EventStoreWorkloadAuthenticationDefaults.OperationClaimType] = operation,
+        };
+        if (signedQuery is not null)
+        {
+            foreach ((string claim, string value) in QueryCallerAuthorityBinding.Bind(signedQuery))
+            {
+                claims.Add(claim, value);
+            }
+        }
+
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer,
@@ -253,12 +287,7 @@ public sealed class FoldersCallbackBoundaryTests
             IssuedAt = issued,
             NotBefore = issued,
             Expires = issued.AddMinutes(2),
-            Claims = new Dictionary<string, object>
-            {
-                [RouteCatalogSurfacePolicy.ClaimType] = "service",
-                [EventStoreWorkloadAuthenticationDefaults.CallerClaimType] = caller,
-                [EventStoreWorkloadAuthenticationDefaults.OperationClaimType] = operation,
-            },
+            Claims = claims,
             SigningCredentials = new(key, SecurityAlgorithms.RsaSha256),
         });
     }

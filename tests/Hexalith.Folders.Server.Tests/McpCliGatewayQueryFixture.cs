@@ -96,6 +96,12 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
         set => search.ContinuationStatus = value;
     }
 
+    /// <summary>Controls the continuation request's injected exception.</summary>
+    internal Exception? SearchContinuationException
+    {
+        set => search.ContinuationException = value;
+    }
+
     /// <summary>Controls which visible and foreign tail rows the external search test source serves.</summary>
     internal void SetSearchTail(bool foreign, bool visible)
     {

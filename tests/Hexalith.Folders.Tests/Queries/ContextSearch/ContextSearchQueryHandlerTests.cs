@@ -6,6 +6,8 @@ using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.ContextSearch;
 using Hexalith.Folders.Tests.Queries.Folders;
 
+using Microsoft.Extensions.Logging;
+
 using Shouldly;
 
 using Xunit;
@@ -746,6 +748,8 @@ public sealed class ContextSearchQueryHandlerTests
     [InlineData("status-degraded", ContextSearchResultCode.ReadModelUnavailable)]
     [InlineData("status-timeout", ContextSearchResultCode.QueryTimeout)]
     [InlineData("timeout-exception", ContextSearchResultCode.QueryTimeout)]
+    [InlineData("task-canceled-timeout", ContextSearchResultCode.QueryTimeout)]
+    [InlineData("budget-exhausted-before-probe", ContextSearchResultCode.QueryTimeout)]
     [InlineData("deadline", ContextSearchResultCode.QueryTimeout)]
     [InlineData("hydration-deadline", ContextSearchResultCode.QueryTimeout)]
     [InlineData("exception", ContextSearchResultCode.ReadModelUnavailable)]
@@ -753,16 +757,26 @@ public sealed class ContextSearchQueryHandlerTests
     {
         TaskCompletionSource<FolderSearchSourceResult> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<SemanticIndexingBridgeEntry?> pendingHydration = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using CancellationTokenSource firstPageDelay = CancellationTokenSource.CreateLinkedTokenSource(token);
         RecordingFolderSearchSource source = new()
         {
             Hits = [Hit("fv-first")],
             TotalCount = 2,
+            FirstPage = scenario == "budget-exhausted-before-probe"
+                ? async (_, _) =>
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(2100), firstPageDelay.Token).ConfigureAwait(false);
+                    return new FolderSearchSourceResult(FolderSearchSourceStatus.Available, [Hit("fv-first")], 2, 1);
+                }
+                : null,
             Continuation = (_, _) => scenario switch
             {
                 "status-unavailable" => Task.FromResult(FolderSearchSourceResult.Unavailable()),
                 "status-degraded" => Task.FromResult(new FolderSearchSourceResult(FolderSearchSourceStatus.Degraded, [], 0, 0)),
                 "status-timeout" => Task.FromResult(new FolderSearchSourceResult(FolderSearchSourceStatus.Timeout, [], 0, 0)),
                 "timeout-exception" => throw new TimeoutException("private timeout details"),
+                "task-canceled-timeout" => throw new TaskCanceledException("private http timeout", new TimeoutException("private inner timeout")),
                 "deadline" => pending.Task,
                 "hydration-deadline" => Task.FromResult(new FolderSearchSourceResult(
                     FolderSearchSourceStatus.Available, [Hit("fv-tail")], 2, 1)),
@@ -773,22 +787,84 @@ public sealed class ContextSearchQueryHandlerTests
         {
             HydrateById = (fileVersionId, _) => fileVersionId == "fv-tail" ? pendingHydration.Task : null,
         };
-        CancellationToken token = TestContext.Current.CancellationToken;
+        ContextSearchDiagnosticLogger logger = new();
         try
         {
-            ContextSearchQueryResult result = await Handler(source, bridge).HandleGatewayAsync(Query(limit: 1), token)
+            ContextSearchQueryResult result = await Handler(source, bridge, logger: logger).HandleGatewayAsync(Query(limit: 1), token)
                 .WaitAsync(TimeSpan.FromSeconds(10), token);
 
             result.Code.ShouldBe(expected);
             result.Items.ShouldBeEmpty();
             result.NextCursor.ShouldBeNull();
-            source.Requests.Select(request => request.Offset).ShouldBe([0, 1]);
-            bridge.ByIdReads.ShouldBe(scenario == "hydration-deadline" ? 2 : 1);
+            source.Requests.Select(request => request.Offset)
+                .ShouldBe(scenario == "budget-exhausted-before-probe" ? [0] : [0, 1]);
+            bridge.ByIdReads.ShouldBe(scenario switch
+            {
+                "budget-exhausted-before-probe" => 0,
+                "hydration-deadline" => 2,
+                _ => 1,
+            });
+            if (scenario is "status-unavailable" or "status-degraded" or "status-timeout")
+            {
+                logger.Entries.ShouldBeEmpty();
+            }
+            else
+            {
+                var entry = logger.Entries.ShouldHaveSingleItem(scenario);
+                entry.Level.ShouldBe(LogLevel.Warning);
+                entry.Exception.ShouldBeNull();
+                string exceptionType = entry.ExceptionType.ShouldBeOfType<string>();
+                if (scenario == "timeout-exception")
+                {
+                    exceptionType.ShouldBe(typeof(TimeoutException).FullName);
+                }
+                else if (scenario == "task-canceled-timeout")
+                {
+                    exceptionType.ShouldBe(typeof(TaskCanceledException).FullName);
+                }
+                else if (scenario == "exception")
+                {
+                    exceptionType.ShouldBe(typeof(InvalidOperationException).FullName);
+                }
+                else
+                {
+                    new[]
+                    {
+                        typeof(TaskCanceledException).FullName,
+                        typeof(OperationCanceledException).FullName,
+                        typeof(TimeoutException).FullName,
+                    }.ShouldContain(exceptionType);
+                }
+
+                entry.Message.ShouldContain(exceptionType);
+                entry.Message.ShouldNotContain("private timeout details");
+                entry.Message.ShouldNotContain("private http timeout");
+                entry.Message.ShouldNotContain("private inner timeout");
+                entry.Message.ShouldNotContain("private source details");
+                entry.Message.ShouldNotContain("late continuation fault");
+                entry.Message.ShouldNotContain("late hydration fault");
+            }
         }
         finally
         {
-            pending.TrySetResult(FolderSearchSourceResult.Unavailable());
-            pendingHydration.TrySetResult(null);
+            await firstPageDelay.CancelAsync();
+            if (scenario == "deadline")
+            {
+                pending.TrySetException(new InvalidOperationException("late continuation fault"));
+            }
+            else
+            {
+                pending.TrySetResult(FolderSearchSourceResult.Unavailable());
+            }
+
+            if (scenario == "hydration-deadline")
+            {
+                pendingHydration.TrySetException(new InvalidOperationException("late hydration fault"));
+            }
+            else
+            {
+                pendingHydration.TrySetResult(null);
+            }
         }
     }
 
@@ -796,7 +872,8 @@ public sealed class ContextSearchQueryHandlerTests
         IFolderSearchSource source,
         ISemanticIndexingBridgeReadModel bridge,
         IFolderTenantAccessProjectionStore? tenantStore = null,
-        string? organizationId = "org-a")
+        string? organizationId = "org-a",
+        ILogger<ContextSearchQueryHandler>? logger = null)
     {
         FixedUtcClock clock = new(Now);
         LayeredFolderAuthorizationService authorization = new(
@@ -810,7 +887,7 @@ public sealed class ContextSearchQueryHandlerTests
             new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Allowed("folders", "dapr_policy_v1")),
             clock);
 
-        return new ContextSearchQueryHandler(authorization, source, bridge, clock);
+        return new ContextSearchQueryHandler(authorization, source, bridge, clock, logger);
     }
 
     private static ContextSearchQuery Query(
