@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 
+using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.FolderList;
 using Hexalith.Folders.Projections.SemanticIndexing;
 
@@ -40,8 +42,31 @@ public sealed class SemanticIndexingProcessManager
     {
         ArgumentNullException.ThrowIfNull(envelopes);
 
+        List<FolderProjectionEnvelope> safeEnvelopes = new(envelopes.Count);
+        foreach (FolderProjectionEnvelope envelope in envelopes)
+        {
+            if (envelope is null)
+            {
+                continue;
+            }
+
+            if (envelope.Event is WorkspaceFileMutationAccepted accepted
+                && !IsSafeBridgePathDigest(accepted.PathMetadataDigest))
+            {
+                // Fail closed before durable bridge persistence: never persist unsafe or raw path digests.
+                continue;
+            }
+
+            safeEnvelopes.Add(envelope);
+        }
+
+        if (envelopes.Count > 0 && safeEnvelopes.Count == 0)
+        {
+            return [];
+        }
+
         IReadOnlyList<SemanticIndexingBridgeEntry> applied = await _bridgeWriter
-            .ApplyFolderEventsAsync(envelopes, cancellationToken)
+            .ApplyFolderEventsAsync(safeEnvelopes, cancellationToken)
             .ConfigureAwait(false);
         List<SemanticIndexingBridgeEntry> recorded = [];
 
@@ -159,6 +184,17 @@ public sealed class SemanticIndexingProcessManager
         SemanticIndexingBridgeEntry entry,
         CancellationToken cancellationToken)
     {
+        if (!IsSafeBridgePathDigest(entry.Identity.PathMetadataDigest))
+        {
+            return await RecordAsync(
+                entry,
+                SemanticIndexingBridgeStatus.ReconciliationRequired,
+                "path_evidence_unsafe",
+                retryable: false,
+                null,
+                cancellationToken).ConfigureAwait(false);
+        }
+
         SemanticIndexingPolicyEvaluationResult policy = await _policyEvaluator
             .EvaluateAsync(entry, cancellationToken)
             .ConfigureAwait(false);
@@ -301,6 +337,24 @@ public sealed class SemanticIndexingProcessManager
                 indexedText,
                 indexedAttributes),
             cancellationToken);
+
+    private static bool IsSafeBridgePathDigest(string? pathMetadataDigest)
+    {
+        if (string.IsNullOrWhiteSpace(pathMetadataDigest))
+        {
+            return false;
+        }
+
+        if (ConfidentialCorrelationToken.TryParse(pathMetadataDigest, out _))
+        {
+            return true;
+        }
+
+        return !pathMetadataDigest.Contains('/', StringComparison.Ordinal)
+            && !pathMetadataDigest.Contains('\\', StringComparison.Ordinal)
+            && !pathMetadataDigest.Contains("..", StringComparison.Ordinal)
+            && !pathMetadataDigest.Contains("://", StringComparison.Ordinal);
+    }
 
     private static SemanticIndexingBridgeStatus MapPolicyStatus(SemanticIndexingPolicyEvaluationResult policy)
         => policy.Status == SemanticIndexingPolicyEvaluationStatus.Failed

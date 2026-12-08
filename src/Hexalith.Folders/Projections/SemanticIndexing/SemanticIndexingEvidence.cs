@@ -1,4 +1,7 @@
+using System.Text.Json.Serialization;
+
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Contracts.Confidentiality;
 
 namespace Hexalith.Folders.Projections.SemanticIndexing;
 
@@ -15,7 +18,9 @@ public sealed record SemanticIndexingEvidence
         string? actorPrincipalId = null,
         string? authorizationActionToken = null,
         string? indexedText = null,
-        IReadOnlyDictionary<string, string>? indexedAttributes = null)
+        IReadOnlyDictionary<string, string>? indexedAttributes = null,
+        string? disclosureState = null,
+        string? pathCorrelationToken = null)
     {
         if (byteLength < 0)
         {
@@ -46,6 +51,8 @@ public sealed record SemanticIndexingEvidence
         // flipped to archived. These are already C9-safe (descriptor-derived text, classification attributes).
         IndexedText = SemanticIndexingBridgeValidation.RequireOptionalValue(indexedText, nameof(indexedText));
         IndexedAttributes = indexedAttributes;
+        DisclosureState = SemanticIndexingBridgeValidation.RequireOptionalValue(disclosureState, nameof(disclosureState));
+        PathCorrelationToken = SemanticIndexingBridgeValidation.RequireOptionalValue(pathCorrelationToken, nameof(pathCorrelationToken));
     }
 
     public string? PublishedEventId { get; init; }
@@ -70,9 +77,26 @@ public sealed record SemanticIndexingEvidence
 
     public IReadOnlyDictionary<string, string>? IndexedAttributes { get; init; }
 
+    /// <summary>
+    /// Gets the optional PD8 disclosure classification (for example <c>withheld</c>) when the source
+    /// mutation carried a canonical <c>pd8_v1_</c> correlation token.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DisclosureState { get; init; }
+
+    /// <summary>
+    /// Gets the optional canonical <c>pd8_v1_</c> path correlation token carried from the durable event.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PathCorrelationToken { get; init; }
+
     public static SemanticIndexingEvidence FromMutation(WorkspaceFileMutationAccepted accepted)
     {
         ArgumentNullException.ThrowIfNull(accepted);
+
+        bool isWithheld = ConfidentialCorrelationToken.TryParse(
+            accepted.PathMetadataDigest,
+            out ConfidentialCorrelationToken? pathToken);
 
         return new SemanticIndexingEvidence(
             pathPolicyClass: accepted.PathPolicyClass,
@@ -81,6 +105,8 @@ public sealed record SemanticIndexingEvidence
             transportEvidenceKind: accepted.TransportEvidenceKind,
             observedByteLength: accepted.ObservedByteLength,
             actorPrincipalId: accepted.ActorPrincipalId,
-            authorizationActionToken: "mutate_files");
+            authorizationActionToken: "mutate_files",
+            disclosureState: isWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : null,
+            pathCorrelationToken: isWithheld ? pathToken!.Value : null);
     }
 }

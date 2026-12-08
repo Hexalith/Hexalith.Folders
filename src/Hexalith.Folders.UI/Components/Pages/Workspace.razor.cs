@@ -199,13 +199,14 @@ public partial class Workspace : ComponentBase, IDisposable
     {
         bool stale = _status!.Freshness?.Stale ?? false;
 
-        (FieldDisclosure commitDisclosure, string? commitText) = commit is null
-            ? (FieldDisclosure.Unknown, (string?)null)
-            : (ConsoleStatusText.ResolveCommitDisclosure(commit.CommitReferenceClassification),
-               ConsoleStatusText.ResolveCommitReferenceText(commit.CommitReferenceClassification));
+        (FieldDisclosure commitDisclosure, string? commitText, string? commitCorrelationToken) = commit is null
+            ? (FieldDisclosure.Unknown, (string?)null, (string?)null)
+            : ResolveCommitSummary(commit);
 
         string? repositoryBinding = NullIfBlank(lifecycle?.RepositoryBindingId);
+        FieldDisclosure repositoryBindingDisclosure = RedactionDisclosureMapper.ResolveValueOrWithheld(repositoryBinding);
         string? provider = NullIfBlank(lifecycle?.ProviderBindingRef);
+        FieldDisclosure providerDisclosure = RedactionDisclosureMapper.ResolveValueOrWithheld(provider);
 
         return new WorkspaceTrustSummaryModel
         {
@@ -223,18 +224,40 @@ public partial class Workspace : ComponentBase, IDisposable
             DirtyDisposition = _dirty?.Disposition,
             TaskId = _taskId ?? "Unknown",
             CorrelationId = _correlationId,
-            RepositoryBindingDisclosure = repositoryBinding is null ? FieldDisclosure.Unknown : FieldDisclosure.Visible,
-            RepositoryBinding = repositoryBinding,
-            ProviderDisclosure = provider is null ? FieldDisclosure.Unknown : FieldDisclosure.Visible,
-            Provider = provider,
+            RepositoryBindingDisclosure = repositoryBindingDisclosure,
+            RepositoryBinding = repositoryBindingDisclosure == FieldDisclosure.Visible ? repositoryBinding : null,
+            RepositoryBindingCorrelationToken = repositoryBindingDisclosure == FieldDisclosure.Withheld
+                ? RedactionDisclosureMapper.ExtractValidatedCorrelationToken(repositoryBinding)
+                : null,
+            ProviderDisclosure = providerDisclosure,
+            Provider = providerDisclosure == FieldDisclosure.Visible ? provider : null,
+            ProviderCorrelationToken = providerDisclosure == FieldDisclosure.Withheld
+                ? RedactionDisclosureMapper.ExtractValidatedCorrelationToken(provider)
+                : null,
             CommitReferenceDisclosure = commitDisclosure,
             CommitReferenceText = commitText,
+            CommitCorrelationToken = commitCorrelationToken,
             LatestReasonCategory = _status.LastFailureCategory,
             FreshnessObservedAt = ObservedAtOrNull(_status.Freshness),
             ProjectionWatermark = NullIfBlank(_status.Freshness?.ProjectionWatermark),
             FreshnessStale = stale,
             FreshnessReasonCode = NullIfBlank(_dirty?.Trust?.StaleReasonCode),
         };
+    }
+
+    private static (FieldDisclosure Disclosure, string? Text, string? CorrelationToken) ResolveCommitSummary(CommitEvidence commit)
+    {
+        FieldDisclosure disclosure = ConsoleStatusText.ResolveCommitDisclosure(
+            commit.CommitReferenceClassification,
+            commit.Redaction,
+            commit.ChangedPathMetadataDigest);
+        string? text = disclosure == FieldDisclosure.Visible
+            ? ConsoleStatusText.ResolveCommitReferenceText(commit.CommitReferenceClassification)
+            : null;
+        string? token = disclosure == FieldDisclosure.Withheld
+            ? RedactionDisclosureMapper.ExtractValidatedCorrelationToken(commit.ChangedPathMetadataDigest)
+            : null;
+        return (disclosure, text, token);
     }
 
     private IReadOnlyList<TrustMatrixCell> BuildTrustCells()

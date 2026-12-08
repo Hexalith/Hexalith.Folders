@@ -1,3 +1,4 @@
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Providers.Shared;
 using Microsoft.AspNetCore.Http;
 
@@ -9,6 +10,54 @@ namespace Hexalith.Folders.Server;
 internal static class FolderProblemDetailsFactory
 {
     private const string ReadKeyRejectionCode = "idempotency_key_not_allowed";
+
+    /// <summary>
+    /// Creates a fail-closed ProblemDetails result for confidential event-write boundary failures
+    /// with <c>details.visibility = "withheld"</c>, zero cleartext echoed, and non-reveal wording.
+    /// </summary>
+    /// <param name="code">The canonical confidential failure reason code.</param>
+    /// <param name="correlationId">The sanitized correlation identifier.</param>
+    /// <param name="taskId">Optional task identifier.</param>
+    /// <returns>An HTTP 422 ProblemDetails <see cref="IResult"/>.</returns>
+    public static IResult ForConfidentialWithheld(
+        string code,
+        string? correlationId,
+        string? taskId = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        string? safeTaskId = SafeSegmentId(taskId, redactSensitive: true);
+        string? safeCorrelationId = SafeSegmentId(correlationId, redactSensitive: true);
+        Dictionary<string, object?> details = new()
+        {
+            ["visibility"] = ConfidentialDisclosureStateExtensions.WithheldWireValue,
+            ["retryReasonCode"] = code,
+            ["reasonCategory"] = "validation_error",
+            ["evidenceSource"] = "confidential_event_write_boundary",
+        };
+        if (safeTaskId is not null)
+        {
+            details["taskId"] = safeTaskId;
+        }
+
+        Dictionary<string, object?> extensions = CreateExtensions(
+            category: "validation_error",
+            code: code,
+            message: "The confidential operational value could not be tokenized at the event-write boundary. No cleartext was stored.",
+            correlationId: safeCorrelationId,
+            retryable: false,
+            clientAction: "correct_input",
+            details: details);
+        if (safeTaskId is not null)
+        {
+            extensions["taskId"] = safeTaskId;
+        }
+
+        return Results.Problem(
+            type: $"https://hexalith.dev/errors/folders/{code}",
+            title: "Confidential operation withheld.",
+            statusCode: StatusCodes.Status422UnprocessableEntity,
+            extensions: extensions);
+    }
 
     /// <summary>
     /// Creates a Domain REST ProblemDetails result, including optional <c>taskId</c> extras.

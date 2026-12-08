@@ -3,6 +3,8 @@ using System.Globalization;
 using Dapr;
 using Dapr.Client;
 
+using Hexalith.Folders.Contracts.Confidentiality;
+using Hexalith.Folders.Observability;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Memories.Contracts.V1;
 
@@ -51,6 +53,11 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
         string cloudEventId = request.Source.ToUriString();
         string text = request.Content.CuratedText;
         Dictionary<string, string> attributes = new(request.Content.CuratedAttributes, StringComparer.Ordinal);
+
+        if (!ValidateMetadataOnlyEgress(text, attributes, out string guardReason))
+        {
+            return new SemanticIndexingResult(SemanticIndexingStatus.Failed, guardReason, retryable: false);
+        }
 
         SearchIndexEntryChanged entry = new()
         {
@@ -163,6 +170,11 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
             : request.IndexedText;
         Dictionary<string, string> attributes = BuildArchivedAttributes(request);
 
+        if (!ValidateMetadataOnlyEgress(text, attributes, out string guardReason))
+        {
+            return new SemanticIndexingResult(SemanticIndexingStatus.Failed, guardReason, retryable: false);
+        }
+
         SearchIndexEntryChanged entry = new()
         {
             TenantId = FoldersSemanticIndexingDefaults.IndexTenant,
@@ -228,6 +240,64 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
     // raw path/content. The loss of the original rich searchable text is an accepted, documented archive consequence.
     private static string ArchiveFallbackText(string fileVersionId)
         => string.Create(CultureInfo.InvariantCulture, $"{FoldersSemanticIndexingDefaults.StatusArchived} {fileVersionId}");
+
+    private static bool ValidateMetadataOnlyEgress(
+        string text,
+        IReadOnlyDictionary<string, string> attributes,
+        out string reasonCode)
+    {
+        if (ContainsUnsafeEgressContent(text))
+        {
+            reasonCode = "confidential_egress_blocked";
+            return false;
+        }
+
+        foreach ((string key, string value) in attributes)
+        {
+            if (string.IsNullOrWhiteSpace(key) || value is null)
+            {
+                reasonCode = "confidential_egress_blocked";
+                return false;
+            }
+
+            if (string.Equals(key, FoldersSemanticIndexingAttributes.PathCorrelationTokenAttribute, StringComparison.Ordinal)
+                && !ConfidentialCorrelationToken.TryParse(value, out _))
+            {
+                reasonCode = "confidential_egress_blocked";
+                return false;
+            }
+
+            if (ContainsUnsafeEgressContent(value))
+            {
+                reasonCode = "confidential_egress_blocked";
+                return false;
+            }
+        }
+
+        reasonCode = string.Empty;
+        return true;
+    }
+
+    private static bool ContainsUnsafeEgressContent(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        if (value.Contains('/', StringComparison.Ordinal)
+            || value.Contains('\\', StringComparison.Ordinal)
+            || value.Contains("..", StringComparison.Ordinal)
+            || value.Contains("://", StringComparison.Ordinal)
+            || value.Contains("git@", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("-----BEGIN", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return FolderAuditSanitizer.ContainsProviderCredential(value);
+    }
 
     private static Dictionary<string, string> BuildMetadata(string cloudEventId, string cloudEventType)
         => new(StringComparer.Ordinal)

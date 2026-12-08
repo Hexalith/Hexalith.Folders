@@ -159,6 +159,15 @@ public sealed class ConfidentialOperationPreAdmissionTests
         }
     }
 
+    private static readonly string TestTenantKeyBase64 =
+        Convert.ToBase64String(Enumerable.Range(1, 32).Select(static i => (byte)i).ToArray());
+
+    private static void ConfigureTenantTestKey(IDictionary<string, string?> config, string tenantId = "tenant-a")
+    {
+        config[$"Folders:Confidentiality:Tenants:{tenantId}:ActiveKeyAliasId"] = "k1";
+        config[$"Folders:Confidentiality:Tenants:{tenantId}:ActiveKeyBase64"] = TestTenantKeyBase64;
+    }
+
     [Fact]
     public async Task ProvenOpaqueHandleRestartableCommandPassesPreAdmissionGateAndReachesGateway()
     {
@@ -187,6 +196,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
             {
                 config["Folders:Confidentiality:Tenants:tenant-a:ConfidentialFields:0"] = ConfidentialOperationalFieldCatalog.RepositoryName;
                 config["Folders:Confidentiality:Tenants:tenant-a:ConfidentialFields:1"] = ConfidentialOperationalFieldCatalog.BranchRef;
+                ConfigureTenantTestKey(config);
             },
             configureServices: services =>
             {
@@ -240,6 +250,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
             {
                 config["Folders:WorkspaceFilePolicy:ProtectionMode"] = "confidential_cleartext_required";
                 config["Folders:WorkspaceFilePolicy:Restricted:0"] = "restricted/**";
+                ConfigureTenantTestKey(config);
             },
             configureServices: services =>
             {
@@ -334,6 +345,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
                 config["Folders:Confidentiality:Tenants:tenant-a:ProviderFamily"] = ProviderConfidentialCapabilityCatalog.GitHubProviderFamily;
                 config["Folders:Confidentiality:Tenants:tenant-a:ConfidentialFields:0"] = ConfidentialOperationalFieldCatalog.RepositoryName;
                 config["Folders:Confidentiality:Tenants:tenant-a:ConfidentialFields:1"] = ConfidentialOperationalFieldCatalog.BranchRef;
+                ConfigureTenantTestKey(config);
             },
             configureServices: services =>
             {
@@ -428,6 +440,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
             {
                 config["Folders:Confidentiality:Tenants:tenant-a:ConfidentialFields:0"] = ConfidentialOperationalFieldCatalog.RepositoryName;
                 config["Folders:Confidentiality:Tenants:tenant-a:ConfidentialFields:1"] = ConfidentialOperationalFieldCatalog.BranchRef;
+                ConfigureTenantTestKey(config);
             },
             configureServices: services =>
             {

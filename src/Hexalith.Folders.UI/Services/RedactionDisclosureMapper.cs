@@ -1,4 +1,5 @@
 using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.Contracts.Confidentiality;
 
 namespace Hexalith.Folders.UI.Services;
 
@@ -62,16 +63,65 @@ public static class RedactionDisclosureMapper
         };
 
     /// <summary>
+    /// Maps <see cref="ConfidentialDisclosureState"/> (PD8 confidential disclosure vocabulary) to a
+    /// presentation <see cref="FieldDisclosure"/>. Total over all four enum members; throws on unknown values.
+    /// </summary>
+    public static FieldDisclosure FromConfidentialDisclosure(ConfidentialDisclosureState state)
+        => state switch
+        {
+            ConfidentialDisclosureState.Withheld => FieldDisclosure.Withheld,
+            ConfidentialDisclosureState.Redacted => FieldDisclosure.Redacted,
+            ConfidentialDisclosureState.Unavailable => FieldDisclosure.Unknown,
+            ConfidentialDisclosureState.Absent => FieldDisclosure.Missing,
+            _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown confidential disclosure state."),
+        };
+
+    /// <summary>
     /// Convenience for the redactable audit references (<c>RedactableAuditActorReference</c>,
     /// <c>RedactableAuditOperationReference</c>, <c>RedactableDiagnosticIdentifier</c>) which each carry a
-    /// <see cref="RedactionMetadata.Visibility"/> plus a nullable value. Redaction wins even if a value leaked in.
+    /// <see cref="RedactionMetadata.Visibility"/> plus a nullable value. Redaction wins even if a value leaked in,
+    /// and a <c>withheld</c> reason code or canonical <c>pd8_v1_</c> correlation token maps to
+    /// <see cref="FieldDisclosure.Withheld"/>.
     /// </summary>
     public static FieldDisclosure FromAuditRedaction(RedactionMetadata redaction, string? value)
     {
         ArgumentNullException.ThrowIfNull(redaction);
 
-        return redaction.Visibility == RedactionMetadataVisibility.Redacted
-            ? FieldDisclosure.Redacted
-            : string.IsNullOrEmpty(value) ? FieldDisclosure.Missing : FieldDisclosure.Visible;
+        if (redaction.Visibility == RedactionMetadataVisibility.Redacted)
+        {
+            return FieldDisclosure.Redacted;
+        }
+
+        if (string.Equals(redaction.ReasonCode, ConfidentialDisclosureStateExtensions.WithheldWireValue, StringComparison.Ordinal)
+            || ConfidentialCorrelationToken.TryParse(value, out _))
+        {
+            return FieldDisclosure.Withheld;
+        }
+
+        return string.IsNullOrEmpty(value) ? FieldDisclosure.Missing : FieldDisclosure.Visible;
     }
+
+    /// <summary>
+    /// Resolves a plain nullable diagnostic identifier to <see cref="FieldDisclosure.Withheld"/> when it carries
+    /// a canonical <c>pd8_v1_</c> correlation token, <see cref="FieldDisclosure.Unknown"/> when blank, or
+    /// <see cref="FieldDisclosure.Visible"/> otherwise.
+    /// </summary>
+    public static FieldDisclosure ResolveValueOrWithheld(string? value)
+    {
+        if (ConfidentialCorrelationToken.TryParse(value, out _))
+        {
+            return FieldDisclosure.Withheld;
+        }
+
+        return string.IsNullOrWhiteSpace(value) ? FieldDisclosure.Unknown : FieldDisclosure.Visible;
+    }
+
+    /// <summary>
+    /// Returns the validated canonical <c>pd8_v1_</c> token scalar if <paramref name="value"/> is a valid
+    /// <see cref="ConfidentialCorrelationToken"/>; otherwise <see langword="null"/>.
+    /// </summary>
+    public static string? ExtractValidatedCorrelationToken(string? value)
+        => ConfidentialCorrelationToken.TryParse(value, out ConfidentialCorrelationToken? parsed)
+            ? parsed.Value
+            : null;
 }

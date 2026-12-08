@@ -1,4 +1,5 @@
 using Hexalith.EventStore.Contracts.Queries;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
@@ -37,15 +38,35 @@ internal sealed class GetCommitEvidenceGatewayQueryHandler(GatewayQueryExecution
             return Denied;
         }
 
+        bool isWithheld = string.Equals(
+                outcome.DisclosureState,
+                ConfidentialDisclosureStateExtensions.WithheldWireValue,
+                StringComparison.Ordinal)
+            || ConfidentialCorrelationToken.TryParse(outcome.ChangedPathMetadataDigest, out _)
+            || ConfidentialCorrelationToken.TryParse(outcome.CommitReferenceClassification, out _)
+            || string.Equals(
+                outcome.CommitReferenceClassification,
+                ConfidentialDisclosureStateExtensions.WithheldWireValue,
+                StringComparison.Ordinal);
+
+        string commitReferenceClassification = isWithheld
+            ? "opaque_reference"
+            : outcome.CommitReferenceClassification
+                ?? FoldersDomainServiceEndpoints.CommitReferenceClassification(result.CurrentState);
+
         return Success(new
         {
             outcome.OperationId,
             commitResultStatus = result.CurrentState,
-            commitReferenceClassification = outcome.CommitReferenceClassification
-                ?? FoldersDomainServiceEndpoints.CommitReferenceClassification(result.CurrentState),
+            commitReferenceClassification,
             changedPathMetadataDigest = outcome.ChangedPathMetadataDigest ?? "digest_unavailable",
             outcome.ProviderCorrelationReference,
-            redaction = new { visibility = "metadata_only", reasonCode = "not_redacted" },
+            redaction = new
+            {
+                visibility = "metadata_only",
+                reasonCode = isWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : "not_redacted",
+            },
+            disclosure = isWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : null,
             auditMetadataKeys = new[]
             {
                 "folder_id", "workspace_id", "operation_id", "changed_path_metadata_digest",

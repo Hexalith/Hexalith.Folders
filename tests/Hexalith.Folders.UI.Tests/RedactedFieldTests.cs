@@ -18,7 +18,9 @@ namespace Hexalith.Folders.UI.Tests;
 /// </summary>
 public sealed class RedactedFieldTests
 {
-    private const string RedactedExplanation = "Hidden by tenant policy — contact your administrator";
+    private const string RedactedExplanation = "Hidden by tenant policy — durable value restricted for this audience";
+    private const string WithheldExplanation = "Withheld — no durable cleartext exists to reveal";
+    private const string SampleCorrelationToken = "pd8_v1_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     [Fact]
     public void Visible_RendersValue_AndNoLockIcon()
@@ -72,20 +74,53 @@ public sealed class RedactedFieldTests
     {
         using BunitContext ctx = BadgeRenderingFixture.Create();
         string redacted = Token(Render(ctx, FieldDisclosure.Redacted));
+        string withheld = Token(Render(ctx, FieldDisclosure.Withheld));
         string unknown = Token(Render(ctx, FieldDisclosure.Unknown));
         string missing = Token(Render(ctx, FieldDisclosure.Missing));
 
-        new[] { redacted, unknown, missing }.Distinct(StringComparer.Ordinal).Count().ShouldBe(3);
+        new[] { redacted, withheld, unknown, missing }.Distinct(StringComparer.Ordinal).Count().ShouldBe(4);
 
-        // The redacted render is the only one carrying a lock icon — redacted is visibly distinct.
-        Render(ctx, FieldDisclosure.Redacted).FindAll("svg").Count.ShouldBeGreaterThanOrEqualTo(1);
+        // Redacted carries the lock icon; Withheld carries a distinct non-lock icon; Unknown and Missing carry no icon.
+        Render(ctx, FieldDisclosure.Redacted).FindAll("[data-fc-icon=\"lock\"]").Count.ShouldBe(1);
+        Render(ctx, FieldDisclosure.Withheld).FindAll("[data-fc-icon=\"withheld\"]").Count.ShouldBe(1);
+        Render(ctx, FieldDisclosure.Withheld).FindAll("[data-fc-icon=\"lock\"]").ShouldBeEmpty();
         Render(ctx, FieldDisclosure.Unknown).FindAll("svg").ShouldBeEmpty();
         Render(ctx, FieldDisclosure.Missing).FindAll("svg").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Withheld_RendersNonLockIcon_NoCleartextCopy_AndValidatedCorrelationTokenOnly()
+    {
+        using BunitContext ctx = BadgeRenderingFixture.Create();
+        IRenderedComponent<RedactedField> rendered = ctx.Render<RedactedField>(parameters => parameters
+            .Add(p => p.Disclosure, FieldDisclosure.Withheld)
+            .Add(p => p.Value, "synthetic-repository-name")
+            .Add(p => p.CorrelationToken, SampleCorrelationToken)
+            .Add(p => p.ColumnHeader, "Repository"));
+
+        Token(rendered).ShouldBe("withheld");
+        rendered.FindAll("[data-fc-icon=\"withheld\"]").Count.ShouldBe(1);
+        rendered.FindAll("[data-fc-icon=\"lock\"]").ShouldBeEmpty();
+        rendered.Markup.ShouldContain(WithheldExplanation);
+        rendered.Markup.ShouldNotContain("synthetic-repository-name");
+        rendered.Find("[data-testid=\"redacted-field-correlation-token\"]").TextContent.ShouldBe(SampleCorrelationToken);
+        rendered.Find("[data-testid=\"redacted-field\"]").GetAttribute("aria-label")
+            .ShouldBe($"Repository: {WithheldExplanation}");
+
+        // Invalid non-token text supplied to CorrelationToken must never be rendered.
+        IRenderedComponent<RedactedField> invalidTokenRendered = ctx.Render<RedactedField>(parameters => parameters
+            .Add(p => p.Disclosure, FieldDisclosure.Withheld)
+            .Add(p => p.Value, "synthetic/task-branch")
+            .Add(p => p.CorrelationToken, "not-a-valid-pd8-token"));
+        invalidTokenRendered.FindAll("[data-testid=\"redacted-field-correlation-token\"]").ShouldBeEmpty();
+        invalidTokenRendered.Markup.ShouldNotContain("not-a-valid-pd8-token");
+        invalidTokenRendered.Markup.ShouldNotContain("synthetic/task-branch");
     }
 
     [Theory]
     [InlineData(FieldDisclosure.Visible, "acme/widgets")]
     [InlineData(FieldDisclosure.Redacted, RedactedExplanation)]
+    [InlineData(FieldDisclosure.Withheld, WithheldExplanation)]
     [InlineData(FieldDisclosure.Unknown, "Unknown")]
     [InlineData(FieldDisclosure.Missing, "Not recorded")]
     public void Renders_AriaLabel_WithColumnHeader_ForEachState(FieldDisclosure disclosure, string announced)

@@ -6,6 +6,7 @@ using Hexalith.EventStore.ServiceDefaults.Routing;
 using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
+using Hexalith.Folders.EventStoreExtensions.Confidentiality;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Provisioning;
 using Hexalith.Folders.ServiceDefaults;
@@ -61,6 +62,11 @@ public static class FoldersServerHostComposition
         builder.Services.AddHealthChecks()
             .AddCheck<MonitoredSnapshotReadinessCheck>("monitored-snapshots", tags: [Hexalith.Folders.ServiceDefaults.Extensions.ReadinessTag]);
         builder.Services.AddFoldersOperationalStatusPersistence();
+        builder.Services.AddEventStoreReadModelStore();
+        builder.Services.RemoveAll<IConfidentialAliasStore>();
+        builder.Services.AddSingleton<IConfidentialAliasStore>(static sp => new EventStoreConfidentialAliasStore(
+            sp.GetRequiredService<Hexalith.EventStore.Client.Projections.IReadModelStore>(),
+            sp.GetService<ILogger<EventStoreConfidentialAliasStore>>()));
         builder.Services.AddOptions<FoldersProviderBindingOptions>().BindConfiguration(FoldersProviderBindingOptions.SectionName);
         builder.Services.AddFoldersDaprProviderCredentialResolution();
         builder.Services.AddFoldersProviderBindingPersistence();

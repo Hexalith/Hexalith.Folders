@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Hexalith.Folders.Queries.ContextSearch;
 
 /// <summary>
@@ -10,9 +12,15 @@ namespace Hexalith.Folders.Queries.ContextSearch;
 /// <param name="ReasonCode">The metadata-safe reason classification (e.g. <c>memories_accepted</c>, <c>content_too_large</c>).</param>
 /// <param name="Sensitivity">The sensitivity tier of the metadata.</param>
 /// <param name="Redaction">The redaction marker, visibly distinct from unknown/missing.</param>
+/// <param name="CorrelationToken">
+/// Optional canonical <c>pd8_v1_</c> correlation token when confidential operational evidence was withheld
+/// from durable storage. Omitted on non-confidential entries.
+/// </param>
 public sealed record FolderIndexingStatusItem(
     string FileVersionReference,
     string IndexingStatus,
     string ReasonCode,
     string Sensitivity,
-    string Redaction);
+    string Redaction,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? CorrelationToken = null);

@@ -137,6 +137,7 @@ src/Hexalith.Folders.Contracts/Commands/ReleaseWorkspaceLock.cs
 src/Hexalith.Folders.Contracts/Commands/RevokeFolderAccess.cs
 src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialCorrelationToken.cs
 src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialDisclosureState.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialDisclosureStateExtensions.cs
 src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationCapabilityDescriptor.cs
 src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationDurabilityClassification.cs
 src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationDurabilityClassificationExtensions.cs
@@ -228,9 +229,13 @@ src/Hexalith.Folders.EventStoreExtensions/AuthorizeContentErasureIdempotencyInte
 src/Hexalith.Folders.EventStoreExtensions/BindRepositoryIdempotencyIntentAdapter.cs
 src/Hexalith.Folders.EventStoreExtensions/ChangeNativeTaskIdempotencyIntentAdapter.cs
 src/Hexalith.Folders.EventStoreExtensions/CommitWorkspaceIdempotencyIntentAdapter.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasBindingRecord.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasCorrelationService.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasEntryRecord.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasLookupMatch.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasStoreCommitOutcome.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasStoreSnapshot.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialAliasWindowRecord.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialBindingLifecycleState.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialCorrelationResult.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialCorrelationStatus.cs
@@ -239,9 +244,13 @@ src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialKeyRetirem
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialKeyRetirementStatus.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialKeyWindowKind.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialRetirementCoverageSnapshot.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyEntryOptions.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyMaterial.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyRing.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyRingOptions.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialValueTokenizer.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfigurationConfidentialTenantKeyLoader.cs
+src/Hexalith.Folders.EventStoreExtensions/Confidentiality/EventStoreConfidentialAliasStore.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/IConfidentialAliasStore.cs
 src/Hexalith.Folders.EventStoreExtensions/Confidentiality/InMemoryConfidentialAliasStore.cs
 src/Hexalith.Folders.EventStoreExtensions/ConfigureBranchRefPolicyIdempotencyIntentAdapter.cs
@@ -328,6 +337,9 @@ src/Hexalith.Folders.Server/Authorization/Pd10TaskFolderBindingState.cs
 src/Hexalith.Folders.Server/Authorization/ScopedLayeredFolderAuthorizationResultAccessor.cs
 src/Hexalith.Folders.Server/Authorization/V2AccessState.cs
 src/Hexalith.Folders.Server/Authorization/V2ProtectedOperationFamily.cs
+src/Hexalith.Folders.Server/Confidentiality/ConfidentialEventWriteBoundary.cs
+src/Hexalith.Folders.Server/Confidentiality/ConfidentialEventWriteGuard.cs
+src/Hexalith.Folders.Server/Confidentiality/ConfidentialEventWriteOutcome.cs
 src/Hexalith.Folders.Server/Confidentiality/ConfidentialOperationPreAdmissionGate.cs
 src/Hexalith.Folders.Server/Confidentiality/ConfigurationConfidentialOperationPolicySource.cs
 src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs
@@ -1328,6 +1340,7 @@ tests/Hexalith.Folders.Contracts.Tests/OpenApi/SafetyInvariantGateTests.cs
 tests/Hexalith.Folders.Contracts.Tests/OpenApi/TenantFolderProviderContractGroupTests.cs
 tests/Hexalith.Folders.Contracts.Tests/OpenApi/WorkspaceLockContractGroupTests.cs
 tests/Hexalith.Folders.Contracts.Tests/YamlCoreScalar.cs
+tests/Hexalith.Folders.EventStore.Tests/EventStoreConfidentialAliasStoreTests.cs
 tests/Hexalith.Folders.EventStore.Tests/FoldersEventStoreHostFactory.cs
 tests/Hexalith.Folders.EventStore.Tests/Hexalith.Folders.EventStore.Tests.csproj
 tests/Hexalith.Folders.EventStore.Tests/OriginalSourceHostCompositionCollection.cs
@@ -1376,6 +1389,7 @@ tests/Hexalith.Folders.Server.Tests/CallbackQueryResultHandler.cs
 tests/Hexalith.Folders.Server.Tests/ChangingOrganizationAclPermissionEvidenceProvider.cs
 tests/Hexalith.Folders.Server.Tests/ChangingTenantAccessProjectionStore.cs
 tests/Hexalith.Folders.Server.Tests/CommitWorkspaceProcessEndpointTests.cs
+tests/Hexalith.Folders.Server.Tests/ConfidentialEventWriteBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialOperationPreAdmissionTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfigureProviderBindingEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CreateFolderEndpointTests.cs
@@ -1647,6 +1661,7 @@ tests/Hexalith.Folders.Tests/Authorization/RecordingCoreDiagnosticSeamSpy.cs
 tests/Hexalith.Folders.Tests/Authorization/RevokingFolderPermissionEvidenceProvider.cs
 tests/Hexalith.Folders.Tests/Authorization/TenantAccessAuthorizerTests.cs
 tests/Hexalith.Folders.Tests/Authorization/WorkspaceLockActionCatalogTests.cs
+tests/Hexalith.Folders.Tests/ConfidentialTokenValidatorAndProjectionTests.cs
 tests/Hexalith.Folders.Tests/ContractTypeForwardingTests.cs
 tests/Hexalith.Folders.Tests/FoldersModuleSmokeTests.cs
 tests/Hexalith.Folders.Tests/Helpers/CoordinatedEventList.cs
@@ -1776,7 +1791,9 @@ tests/Hexalith.Folders.UI.Tests/PageReadFreshnessContractTests.cs
 tests/Hexalith.Folders.UI.Tests/ProviderPageTests.cs
 tests/Hexalith.Folders.UI.Tests/ProviderSupportPageTests.cs
 tests/Hexalith.Folders.UI.Tests/UiOperationFreshnessConformanceTests.cs
+tests/Hexalith.Folders.UI.Tests/WithheldDisclosureTests.cs
 tests/Hexalith.Folders.UI.Tests/WorkspacePageTests.cs
+tests/Hexalith.Folders.Workers.Tests/ConfidentialSemanticIndexingEgressTests.cs
 tests/Hexalith.Folders.Workers.Tests/SemanticIndexingWorkerRegistrationTests.cs
 tests/fixtures/operational-status-checkpoint-v2-20261022.json
 tests/fixtures/parity-contract.schema.json

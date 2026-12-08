@@ -5,6 +5,7 @@ using Hexalith.EventStore.Contracts.Events;
 using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Server.Confidentiality;
 using Hexalith.Folders.Server.Content;
@@ -114,7 +115,10 @@ public sealed partial class FolderDomainProcessor
                     item.PathMetadata.DisplayName!,
                     item.PathMetadata.PathPolicyClass!,
                     item.PathMetadata.UnicodeNormalization!);
-                if (initialPolicy.Classify(path) is "excluded" or "restricted")
+                if (!(ConfidentialCorrelationToken.TryParse(path.NormalizedPath, out _)
+                        && path.PathPolicyClass is "content_allowed" or "metadata_only"
+                        && confidentialGate.IsFilePathConfidential(envelope.TenantId, initialPolicy.ProtectionMode))
+                    && initialPolicy.Classify(path) is "excluded" or "restricted")
                 {
                     return Reject(FolderResultCode.PathPolicyDenied);
                 }
@@ -136,10 +140,54 @@ public sealed partial class FolderDomainProcessor
                 }
             }
 
-            foreach (TranslatedFileMutationItem item in changes)
+            bool tokenizeFilePaths = false;
+            if (_confidentialBoundary is not null)
             {
-                PathMetadata path = new(item.PathMetadata.NormalizedPath!, item.PathMetadata.DisplayName!,
-                    item.PathMetadata.PathPolicyClass!, item.PathMetadata.UnicodeNormalization!);
+                ConfidentialOperationPolicySnapshot confidentialPolicy = _confidentialBoundary.ResolvePolicy(envelope.TenantId);
+                bool workspaceConfidentialActive = string.Equals(
+                    initialPolicy.ProtectionMode,
+                    ConfidentialOperationPolicySnapshot.ConfidentialCleartextRequiredProtectionMode,
+                    StringComparison.Ordinal);
+                tokenizeFilePaths = (confidentialPolicy.IsPolicyValid
+                    && confidentialPolicy.IsConfidentialModeActive
+                    && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.FilePath))
+                    || workspaceConfidentialActive;
+            }
+
+            PathMetadataPayload[] effectivePathMetadata = new PathMetadataPayload[changes.Count];
+            for (int index = 0; index < changes.Count; index++)
+            {
+                TranslatedFileMutationItem item = changes[index];
+                if (tokenizeFilePaths && _confidentialBoundary is not null)
+                {
+                    if (!_confidentialBoundary.TryTokenizeOrVerifyField(
+                        envelope.TenantId,
+                        ConfidentialOperationalFieldCatalog.FilePath,
+                        item.PathMetadata.NormalizedPath,
+                        out string tokenizedPath,
+                        out _))
+                    {
+                        return Reject(FolderResultCode.PolicyEvidenceUnavailable);
+                    }
+
+                    effectivePathMetadata[index] = new PathMetadataPayload(
+                        tokenizedPath,
+                        tokenizedPath,
+                        item.PathMetadata.PathPolicyClass,
+                        "NFC");
+                }
+                else
+                {
+                    effectivePathMetadata[index] = item.PathMetadata;
+                }
+            }
+
+            for (int index = 0; index < changes.Count; index++)
+            {
+                TranslatedFileMutationItem item = changes[index];
+                PathMetadataPayload itemPath = effectivePathMetadata[index];
+                PathMetadata path = new(itemPath.NormalizedPath!, itemPath.DisplayName!,
+                    itemPath.PathPolicyClass!, itemPath.UnicodeNormalization!);
                 WorkspaceContentBinding? existing = WorkspaceContentAuthority.ValidateIngress(initialState, scope, taskId, item.OperationId,
                     item.FileOperationKind, path, item.ContentHashReference, item.ByteLength, item.MediaType,
                     item.ExpectedLockFence, item.ExpectedFileVersion, item.OwnerFileId, clock.GetUtcNow());
@@ -210,7 +258,7 @@ public sealed partial class FolderDomainProcessor
                     OperationId: item.OperationId,
                     FileOperationKind: item.FileOperationKind,
                     TransportOperation: item.TransportOperation,
-                    PathMetadata: item.PathMetadata,
+                    PathMetadata: effectivePathMetadata[index],
                     ContentHashReference: item.ContentHashReference,
                     ByteLength: item.ByteLength,
                     MediaType: item.MediaType,

@@ -9,10 +9,13 @@ using Hexalith.EventStore.Contracts.Results;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Observability;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Queries.ProviderReadiness;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Server.Confidentiality;
 using Hexalith.Folders.Server.Provisioning;
 
 namespace Hexalith.Folders.Server;
@@ -42,7 +45,8 @@ public sealed partial class FolderDomainProcessor(
     Content.WorkspaceContentBatch? contentBatch = null,
     Hexalith.EventStore.DomainService.Content.IAuthoritativeContentStore? authoritativeContent = null,
     OrganizationAclTenantGate? organizationAclGate = null,
-    IRepositoryBindingIdempotencyAdmissionResolver? repositoryBindingAdmissionResolver = null) : IDomainProcessor, IAsyncDomainProcessor, Hexalith.EventStore.DomainService.IDomainCommandPayloadInventory
+    IRepositoryBindingIdempotencyAdmissionResolver? repositoryBindingAdmissionResolver = null,
+    ConfidentialEventWriteBoundary? confidentialBoundary = null) : IDomainProcessor, IAsyncDomainProcessor, Hexalith.EventStore.DomainService.IDomainCommandPayloadInventory
 {
     /// <inheritdoc/>
     public IReadOnlyList<Type> CommandPayloadTypes => CatalogPayloadTypes;
@@ -103,9 +107,13 @@ public sealed partial class FolderDomainProcessor(
     private readonly IOrganizationAclRepository? _actorOrganizationAclRepository = actorOrganizationAclRepository;
     private readonly OrganizationAclTenantGate? _organizationAclGate = organizationAclGate
         ?? (actorOrganizationAclRepository is not null ? new OrganizationAclTenantGate(actorOrganizationAclRepository) : null);
+    private readonly ConfidentialEventWriteBoundary? _confidentialBoundary = confidentialBoundary;
 
     public Task<DomainResult> ProcessAsync(CommandEnvelope command, object? currentState)
-        => ProcessWithObservationAsync(command, currentState, CancellationToken.None);
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return ProcessWithObservationAsync(command, currentState, CancellationToken.None);
+    }
 
     Task<DomainResult> IAsyncDomainProcessor.ProcessAsync(
         CommandEnvelope command,
@@ -121,6 +129,27 @@ public sealed partial class FolderDomainProcessor(
         cancellationToken.ThrowIfCancellationRequested();
         Stopwatch stopwatch = Stopwatch.StartNew();
         DomainResult result = await ProcessCoreAsync(command, currentState, cancellationToken).ConfigureAwait(false);
+        if (_confidentialBoundary is not null && !result.IsRejection && result.Events.Count > 0)
+        {
+            string authoritativeTenantId = _authorizationAccessor.Current?.AllowedContext?.AuthoritativeTenantId ?? command.TenantId;
+            string? workspaceFilePolicyProtectionMode = TryCaptureWorkspaceFilePolicyProtectionMode();
+            ConfidentialEventWriteOutcome guardOutcome = _confidentialBoundary.GuardEmittedEvents(
+                authoritativeTenantId,
+                result.Events,
+                workspaceFilePolicyProtectionMode);
+            if (!guardOutcome.IsAllowed)
+            {
+                result = Rejection(command, FolderResultCode.PolicyEvidenceUnavailable, null);
+            }
+            else if (!_confidentialBoundary.RecordOperationalWindows(
+                authoritativeTenantId,
+                result.Events,
+                workspaceFilePolicyProtectionMode))
+            {
+                result = Rejection(command, FolderResultCode.PolicyEvidenceUnavailable, null);
+            }
+        }
+
         stopwatch.Stop();
 
         await EmitProcessObservationAsync(command, result, stopwatch.Elapsed).ConfigureAwait(false);
@@ -949,6 +978,23 @@ public sealed partial class FolderDomainProcessor(
             return Rejection(envelope, FolderResultCode.MalformedEvidence, null);
         }
 
+        if (_confidentialBoundary is not null)
+        {
+            ConfidentialOperationEvaluationResult admission = await _confidentialBoundary
+                .EvaluateProcessAdmissionAsync(
+                    allowed.AuthoritativeTenantId,
+                    FoldersServerModule.CreateRepositoryBackedFolderCommandType,
+                    folderId: null,
+                    providerBindingRef: payload.ProviderBindingRef,
+                    correlationId: envelope.CorrelationId,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (!admission.IsAdmitted)
+            {
+                return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+            }
+        }
+
         string taskId = ReadRequiredTaskId(envelope);
         Dictionary<string, string?> principalValues = new(StringComparer.Ordinal);
         if (!string.IsNullOrWhiteSpace(envelope.UserId))
@@ -1050,6 +1096,41 @@ public sealed partial class FolderDomainProcessor(
         string externalRepositoryRef = payload.ExternalRepositoryRef ?? string.Empty;
         string branchRefPolicyRef = payload.BranchRefPolicy.PolicyRef ?? string.Empty;
         const string credentialScopeClass = "provider_binding";
+
+        if (_confidentialBoundary is not null)
+        {
+            ConfidentialOperationEvaluationResult admission = await _confidentialBoundary
+                .EvaluateProcessAdmissionAsync(
+                    allowed.AuthoritativeTenantId,
+                    FoldersServerModule.BindRepositoryCommandType,
+                    folderId: null,
+                    providerBindingRef: providerBindingRef,
+                    correlationId: envelope.CorrelationId,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (!admission.IsAdmitted)
+            {
+                return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+            }
+
+            ConfidentialOperationPolicySnapshot confidentialPolicy = _confidentialBoundary.ResolvePolicy(allowed.AuthoritativeTenantId);
+            if (confidentialPolicy.IsPolicyValid
+                && confidentialPolicy.IsConfidentialModeActive
+                && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.RepositoryName))
+            {
+                if (!_confidentialBoundary.TryTokenizeOrVerifyField(
+                    allowed.AuthoritativeTenantId,
+                    ConfidentialOperationalFieldCatalog.RepositoryName,
+                    externalRepositoryRef,
+                    out string tokenizedRepoRef,
+                    out _))
+                {
+                    return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+                }
+
+                externalRepositoryRef = tokenizedRepoRef;
+            }
+        }
 
         ProviderIdempotencyAdmission? idempotencyAdmission;
         try
@@ -1209,6 +1290,59 @@ public sealed partial class FolderDomainProcessor(
             principalValues["eventstore_envelope_user"] = envelope.UserId;
         }
 
+        string defaultRef = payload.DefaultRef ?? string.Empty;
+        IReadOnlyList<string> allowedRefPatterns = payload.AllowedRefPatterns ?? [];
+        IReadOnlyList<string>? protectedRefPatterns = payload.ProtectedRefPatterns;
+
+        if (_confidentialBoundary is not null)
+        {
+            ConfidentialOperationEvaluationResult admission = await _confidentialBoundary
+                .EvaluateProcessAdmissionAsync(
+                    allowed.AuthoritativeTenantId,
+                    FoldersServerModule.ConfigureBranchRefPolicyCommandType,
+                    folderId: envelope.AggregateId,
+                    providerBindingRef: null,
+                    correlationId: envelope.CorrelationId,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (!admission.IsAdmitted)
+            {
+                return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+            }
+
+            ConfidentialOperationPolicySnapshot confidentialPolicy = _confidentialBoundary.ResolvePolicy(allowed.AuthoritativeTenantId);
+            if (confidentialPolicy.IsPolicyValid
+                && confidentialPolicy.IsConfidentialModeActive
+                && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.BranchRef))
+            {
+                if (!_confidentialBoundary.TryTokenizeOrVerifyField(
+                        allowed.AuthoritativeTenantId,
+                        ConfidentialOperationalFieldCatalog.BranchRef,
+                        defaultRef,
+                        out string tokenizedDefaultRef,
+                        out _)
+                    || !_confidentialBoundary.TryTokenizeOrVerifyList(
+                        allowed.AuthoritativeTenantId,
+                        ConfidentialOperationalFieldCatalog.BranchRef,
+                        allowedRefPatterns,
+                        out IReadOnlyList<string>? tokenizedAllowed,
+                        out _)
+                    || !_confidentialBoundary.TryTokenizeOrVerifyList(
+                        allowed.AuthoritativeTenantId,
+                        ConfidentialOperationalFieldCatalog.BranchRef,
+                        protectedRefPatterns,
+                        out IReadOnlyList<string>? tokenizedProtected,
+                        out _))
+                {
+                    return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+                }
+
+                defaultRef = tokenizedDefaultRef;
+                allowedRefPatterns = tokenizedAllowed ?? [];
+                protectedRefPatterns = tokenizedProtected;
+            }
+        }
+
         BranchRefPolicyConfigurationRequest request = new(
             allowed.AuthoritativeTenantId,
             allowed.ActorSafeIdentifier,
@@ -1223,9 +1357,9 @@ public sealed partial class FolderDomainProcessor(
             payload.RequestSchemaVersion ?? string.Empty,
             payload.RepositoryBindingId ?? string.Empty,
             payload.PolicyRef ?? string.Empty,
-            payload.DefaultRef ?? string.Empty,
-            payload.AllowedRefPatterns ?? [],
-            payload.ProtectedRefPatterns,
+            defaultRef,
+            allowedRefPatterns,
+            protectedRefPatterns,
             envelope.CorrelationId,
             taskId,
             envelope.MessageId,
@@ -1293,6 +1427,23 @@ public sealed partial class FolderDomainProcessor(
         if (!string.IsNullOrWhiteSpace(envelope.UserId))
         {
             principalValues["eventstore_envelope_user"] = envelope.UserId;
+        }
+
+        if (_confidentialBoundary is not null)
+        {
+            ConfidentialOperationEvaluationResult admission = await _confidentialBoundary
+                .EvaluateProcessAdmissionAsync(
+                    allowed.AuthoritativeTenantId,
+                    FoldersServerModule.PrepareWorkspaceCommandType,
+                    folderId: envelope.AggregateId,
+                    providerBindingRef: null,
+                    correlationId: envelope.CorrelationId,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (!admission.IsAdmitted)
+            {
+                return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+            }
         }
 
         WorkspacePreparationRequest request = new(
@@ -1557,6 +1708,109 @@ public sealed partial class FolderDomainProcessor(
             principalValues["eventstore_envelope_user"] = envelope.UserId;
         }
 
+        PathMetadata effectivePathMetadata = new(
+            payload.PathMetadata.NormalizedPath ?? string.Empty,
+            payload.PathMetadata.DisplayName ?? string.Empty,
+            payload.PathMetadata.PathPolicyClass ?? string.Empty,
+            payload.PathMetadata.UnicodeNormalization ?? string.Empty);
+
+        if (_confidentialBoundary is not null)
+        {
+            WorkspaceFilePolicySnapshot? capturedPolicy = null;
+            IWorkspaceFilePolicySource? policySource = httpContextAccessor?.HttpContext?.RequestServices.GetService<IWorkspaceFilePolicySource>();
+            if (policySource is not null)
+            {
+                try
+                {
+                    capturedPolicy = policySource.Capture();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Content.WorkspaceContentPolicyException)
+                {
+                    return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null, callerIdempotencyKey);
+                }
+            }
+
+            string? workspaceProtectionMode = capturedPolicy?.ProtectionMode;
+            ConfidentialOperationEvaluationResult admission = await _confidentialBoundary
+                .EvaluateProcessAdmissionAsync(
+                    allowed.AuthoritativeTenantId,
+                    FoldersServerModule.MutateFilesCommandType,
+                    folderId: envelope.AggregateId,
+                    providerBindingRef: null,
+                    correlationId: envelope.CorrelationId,
+                    workspaceFilePolicyProtectionMode: workspaceProtectionMode,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (!admission.IsAdmitted)
+            {
+                return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null, callerIdempotencyKey);
+            }
+
+            ConfidentialOperationPolicySnapshot confidentialPolicy = _confidentialBoundary.ResolvePolicy(allowed.AuthoritativeTenantId);
+            bool workspaceConfidentialActive = string.Equals(
+                workspaceProtectionMode,
+                ConfidentialOperationPolicySnapshot.ConfidentialCleartextRequiredProtectionMode,
+                StringComparison.Ordinal);
+            if ((confidentialPolicy.IsPolicyValid
+                && confidentialPolicy.IsConfidentialModeActive
+                && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.FilePath))
+                || workspaceConfidentialActive)
+            {
+                if (!ConfidentialCorrelationToken.TryParse(effectivePathMetadata.NormalizedPath, out _))
+                {
+                    if (capturedPolicy is not null && capturedPolicy.Classify(effectivePathMetadata) is "excluded" or "restricted")
+                    {
+                        return Rejection(envelope, FolderResultCode.PathPolicyDenied, null, callerIdempotencyKey);
+                    }
+
+                    IWorkspacePathPolicyEvidenceProvider? pathEvidence = httpContextAccessor?.HttpContext?.RequestServices
+                        .GetService<IWorkspacePathPolicyEvidenceProvider>();
+                    if (pathEvidence is not null)
+                    {
+                        WorkspacePathPolicyEvidenceResult evidence = await pathEvidence.GetEvidenceAsync(
+                            new WorkspacePathPolicyEvidenceRequest(
+                                allowed.AuthoritativeTenantId,
+                                envelope.AggregateId,
+                                payload.WorkspaceId ?? string.Empty,
+                                taskId,
+                                payload.OperationId ?? string.Empty,
+                                WorkspacePathPolicyValidator.ComputePathMetadataDigest(effectivePathMetadata),
+                                effectivePathMetadata.PathPolicyClass)
+                            {
+                                PathMetadata = effectivePathMetadata,
+                            },
+                            cancellationToken).ConfigureAwait(false);
+                        if (evidence.Decision != WorkspacePathPolicyEvidenceDecision.NoEscape)
+                        {
+                            return Rejection(
+                                envelope,
+                                evidence.Decision == WorkspacePathPolicyEvidenceDecision.Unavailable
+                                    ? FolderResultCode.PolicyEvidenceUnavailable
+                                    : FolderResultCode.PathPolicyDenied,
+                                null,
+                                callerIdempotencyKey);
+                        }
+                    }
+                }
+
+                if (!_confidentialBoundary.TryTokenizeOrVerifyField(
+                    allowed.AuthoritativeTenantId,
+                    ConfidentialOperationalFieldCatalog.FilePath,
+                    effectivePathMetadata.NormalizedPath,
+                    out string tokenizedPath,
+                    out _))
+                {
+                    return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null, callerIdempotencyKey);
+                }
+
+                effectivePathMetadata = new PathMetadata(
+                    tokenizedPath,
+                    tokenizedPath,
+                    effectivePathMetadata.PathPolicyClass,
+                    "NFC");
+            }
+        }
+
         WorkspaceFileMutationRequest request = new(
             allowed.AuthoritativeTenantId,
             allowed.ActorSafeIdentifier,
@@ -1570,11 +1824,7 @@ public sealed partial class FolderDomainProcessor(
             payload.OperationId ?? string.Empty,
             payload.FileOperationKind ?? string.Empty,
             payload.TransportOperation ?? string.Empty,
-            new PathMetadata(
-                payload.PathMetadata.NormalizedPath ?? string.Empty,
-                payload.PathMetadata.DisplayName ?? string.Empty,
-                payload.PathMetadata.PathPolicyClass ?? string.Empty,
-                payload.PathMetadata.UnicodeNormalization ?? string.Empty),
+            effectivePathMetadata,
             payload.ContentHashReference,
             payload.ByteLength,
             payload.MediaType,
@@ -1699,6 +1949,76 @@ public sealed partial class FolderDomainProcessor(
             principalValues["eventstore_envelope_user"] = envelope.UserId;
         }
 
+        string branchRefTarget = payload.BranchRefTarget ?? string.Empty;
+        string commitMessageClassification = payload.CommitMessageClassification ?? string.Empty;
+        string changedPathMetadataDigest = payload.ChangedPathMetadataDigest ?? string.Empty;
+
+        if (_confidentialBoundary is not null)
+        {
+            ConfidentialOperationEvaluationResult admission = await _confidentialBoundary
+                .EvaluateProcessAdmissionAsync(
+                    allowed.AuthoritativeTenantId,
+                    FoldersServerModule.CommitWorkspaceCommandType,
+                    folderId: envelope.AggregateId,
+                    providerBindingRef: null,
+                    correlationId: envelope.CorrelationId,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (!admission.IsAdmitted)
+            {
+                return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+            }
+
+            ConfidentialOperationPolicySnapshot confidentialPolicy = _confidentialBoundary.ResolvePolicy(allowed.AuthoritativeTenantId);
+            if (confidentialPolicy.IsPolicyValid && confidentialPolicy.IsConfidentialModeActive)
+            {
+                if (confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.BranchRef))
+                {
+                    if (!_confidentialBoundary.TryTokenizeOrVerifyField(
+                        allowed.AuthoritativeTenantId,
+                        ConfidentialOperationalFieldCatalog.BranchRef,
+                        branchRefTarget,
+                        out string tokenizedBranch,
+                        out _))
+                    {
+                        return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+                    }
+
+                    branchRefTarget = tokenizedBranch;
+                }
+
+                if (confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.CommitMessage))
+                {
+                    if (!_confidentialBoundary.TryTokenizeOrVerifyField(
+                        allowed.AuthoritativeTenantId,
+                        ConfidentialOperationalFieldCatalog.CommitMessage,
+                        commitMessageClassification,
+                        out string tokenizedMessage,
+                        out _))
+                    {
+                        return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+                    }
+
+                    commitMessageClassification = tokenizedMessage;
+                }
+
+                if (confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.FilePath))
+                {
+                    if (!_confidentialBoundary.TryTokenizeOrVerifyField(
+                        allowed.AuthoritativeTenantId,
+                        ConfidentialOperationalFieldCatalog.FilePath,
+                        changedPathMetadataDigest,
+                        out string tokenizedDigest,
+                        out _))
+                    {
+                        return Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+                    }
+
+                    changedPathMetadataDigest = tokenizedDigest;
+                }
+            }
+        }
+
         WorkspaceCommitRequest request = new(
             allowed.AuthoritativeTenantId,
             allowed.ActorSafeIdentifier,
@@ -1711,9 +2031,9 @@ public sealed partial class FolderDomainProcessor(
             payload.WorkspaceId ?? string.Empty,
             payload.OperationId ?? string.Empty,
             payload.AuthorMetadataReference ?? string.Empty,
-            payload.BranchRefTarget ?? string.Empty,
-            payload.CommitMessageClassification ?? string.Empty,
-            payload.ChangedPathMetadataDigest ?? string.Empty,
+            branchRefTarget,
+            commitMessageClassification,
+            changedPathMetadataDigest,
             envelope.CorrelationId,
             taskId,
             envelope.MessageId,
@@ -1736,6 +2056,15 @@ public sealed partial class FolderDomainProcessor(
         }
 
         DomainResult domainResult = ToDomainResult(envelope, result);
+        if (_confidentialBoundary is not null && !domainResult.IsRejection && domainResult.Events.Count > 0)
+        {
+            ConfidentialEventWriteOutcome guardOutcome = _confidentialBoundary.GuardEmittedEvents(envelope.TenantId, domainResult.Events);
+            if (!guardOutcome.IsAllowed)
+            {
+                domainResult = Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
+            }
+        }
+
         FoldersDomainAdmissionScope.RecordCurrentFinalizedResult(domainResult);
         return domainResult;
     }
@@ -1770,6 +2099,8 @@ public sealed partial class FolderDomainProcessor(
         bool replay = IsIdempotentReplay(result.ResultPayload);
         FolderResultCode? failureCode = ReadFailureCode(result.ResultPayload);
         string? taskId = TryReadCanonicalExtension(command.Extensions, "taskId");
+        bool confidentialActive = _confidentialBoundary is not null
+            && _confidentialBoundary.ResolvePolicy(command.TenantId) is { IsPolicyValid: true, IsConfidentialModeActive: true };
         FolderAuditObservationBuilder observationBuilder = new()
         {
             OperationKind = FolderAuditOperationKind.ProcessCommand,
@@ -1785,7 +2116,7 @@ public sealed partial class FolderDomainProcessor(
             FolderId = command.AggregateId,
             Timestamp = DateTimeOffset.UtcNow,
             Duration = duration,
-            RedactionState = FolderAuditRedactionState.MetadataOnly,
+            RedactionState = confidentialActive ? FolderAuditRedactionState.Withheld : FolderAuditRedactionState.MetadataOnly,
             SanitizedCategory = result.IsRejection
                 ? "domain_rejection"
                 : replay ? "idempotent_replay"
@@ -1999,6 +2330,25 @@ public sealed partial class FolderDomainProcessor(
             correlationId: correlationId,
             taskId: taskId,
             idempotencyKey: idempotencyKey);
+    }
+
+    private string? TryCaptureWorkspaceFilePolicyProtectionMode()
+    {
+        IWorkspaceFilePolicySource? policySource = httpContextAccessor?.HttpContext?.RequestServices
+            .GetService<IWorkspaceFilePolicySource>();
+        if (policySource is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return policySource.Capture().ProtectionMode;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Content.WorkspaceContentPolicyException)
+        {
+            return null;
+        }
     }
 
     private sealed record PayloadDomainResult(string Payload, IReadOnlyList<IEventPayload> ProducedEvents)

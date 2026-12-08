@@ -4,6 +4,7 @@ using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
@@ -211,8 +212,11 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
         {
             var metadata = change.ResourceMetadata ?? throw new ContentConflictException();
             var path = MetadataPath(metadata);
+            bool tokenizedConfidentialPath = ConfidentialCorrelationToken.TryParse(path.NormalizedPath, out _)
+                && path.PathPolicyClass is "content_allowed" or "metadata_only"
+                && confidentialGate.IsFilePathConfidential(request.Scope.TenantId, policy.ProtectionMode);
             if (metadata.GetValueOrDefault("policyDigest") != policy.Digest || metadata.GetValueOrDefault("policyVersion") != policy.Version
-                || policy.Classify(path) is "excluded" or "restricted"
+                || (!tokenizedConfidentialPath && policy.Classify(path) is "excluded" or "restricted")
                 || change.ReceiptId is not null && state.ContentErasureGrants.ContainsKey(change.ReceiptId)
                 || !WorkspacePathPolicyValidator.Validate(path).IsAccepted || change.FileId != change.IncarnationId
                 || metadata.GetValueOrDefault("pathDigest") != WorkspacePathPolicyValidator.ComputePathMetadataDigest(path))

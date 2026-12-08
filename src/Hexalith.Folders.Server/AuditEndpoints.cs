@@ -1,6 +1,8 @@
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using System.Text.RegularExpressions;
 
+using Hexalith.Folders.Contracts.Confidentiality;
+
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts.Projections.Audit;
 using Hexalith.Folders.Queries.Audit;
@@ -124,7 +126,11 @@ public static partial class AuditEndpoints
 
         return result.Code switch
         {
-            AuditQueryResultCode.Allowed when result.Page is not null => Success(httpContext, result.Page, result.CorrelationId, result.TaskId),
+            AuditQueryResultCode.Allowed when result.Page is not null => Success(
+                httpContext,
+                result.Page with { Entries = [.. result.Page.Entries.Select(NormalizeAuditRecord)] },
+                result.CorrelationId,
+                result.TaskId),
             _ => MapAuditQueryResult(result.Code, result.CorrelationId, result.TaskId, AuditEvidenceSource),
         };
     }
@@ -167,7 +173,11 @@ public static partial class AuditEndpoints
 
         return result.Code switch
         {
-            AuditQueryResultCode.Allowed when result.Record is not null => Success(httpContext, result.Record, result.CorrelationId, result.TaskId),
+            AuditQueryResultCode.Allowed when result.Record is not null => Success(
+                httpContext,
+                NormalizeAuditRecord(result.Record),
+                result.CorrelationId,
+                result.TaskId),
             _ => MapAuditQueryResult(result.Code, result.CorrelationId, result.TaskId, AuditEvidenceSource),
         };
     }
@@ -515,6 +525,26 @@ public static partial class AuditEndpoints
                 taskId: taskId,
                 evidenceSource: evidenceSource),
         };
+
+    private static AuditRecord NormalizeAuditRecord(AuditRecord record)
+    {
+        if (record.ChangedPathEvidence is { } pathEvidence
+            && pathEvidence.EvidenceKind != ChangedPathEvidenceKind.Redacted
+            && (ConfidentialCorrelationToken.TryParse(pathEvidence.Reference, out ConfidentialCorrelationToken? pathToken)
+                || ConfidentialCorrelationToken.TryParse(pathEvidence.Digest, out pathToken)))
+        {
+            return record with
+            {
+                ChangedPathEvidence = new ChangedPathEvidence(
+                    ChangedPathEvidenceKind.Withheld,
+                    pathEvidence.Classification,
+                    Digest: null,
+                    Reference: pathToken.Value),
+            };
+        }
+
+        return record;
+    }
 
     private static IResult Success<T>(HttpContext httpContext, T body, string? correlationId, string? taskId)
     {

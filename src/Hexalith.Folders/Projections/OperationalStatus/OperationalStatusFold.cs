@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Globalization;
 
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Queries.Folders;
 
 namespace Hexalith.Folders.Projections.OperationalStatus;
@@ -284,12 +285,29 @@ public static class OperationalStatusFold
             };
         string providerCategory = state.WorkspaceCommitFailureCategory ?? state.WorkspaceCommitOutcomeCategory
             ?? failure ?? "redacted";
+        bool hasConfidentialTokens =
+            ConfidentialCorrelationToken.TryParse(state.WorkspaceCommitChangedPathMetadataDigest, out _)
+            || ConfidentialCorrelationToken.TryParse(state.WorkspaceCommitBranchRefTarget, out _)
+            || ConfidentialCorrelationToken.TryParse(state.WorkspaceCommitMessageClassification, out _)
+            || ConfidentialCorrelationToken.TryParse(state.ExternalRepositoryRefFingerprint, out _);
+        WorkspaceProviderOutcome providerOutcome = new(
+            state.WorkspaceCommitOperationId ?? operation,
+            providerState,
+            providerCategory,
+            "provref_unavailable",
+            retry,
+            null,
+            freshness,
+            state.WorkspaceCommitChangedPathMetadataDigest,
+            state.WorkspaceCommitReference is null ? null : "opaque_reference",
+            state.WorkspaceCommitReconciliationReference)
+        {
+            DisclosureState = hasConfidentialTokens ? ConfidentialDisclosureStateExtensions.WithheldWireValue : null,
+        };
         WorkspaceStatusReadModelSnapshot workspace = new(state.ManagedTenantId!, state.FolderId!, state.WorkspaceId!, current,
             new(state.WorkspaceTaskId!, operation, current == "committed" ? "completed" : current is "failed" or "inaccessible" ? "failed" : "accepted",
                 state.WorkspaceLifecycleUpdatedAt ?? observed), new(current, "projection", observed),
-            new(state.WorkspaceCommitOperationId ?? operation, providerState, providerCategory,
-                "provref_unavailable", retry, null, freshness, state.WorkspaceCommitChangedPathMetadataDigest,
-                state.WorkspaceCommitReference is null ? null : "opaque_reference", state.WorkspaceCommitReconciliationReference),
+            providerOutcome,
             retry, null, freshness, new(null, "unavailable"), failure, Evidence(state, WorkspaceStatusQueryHandler.ActionToken));
         WorkspaceLockStatusReadModelSnapshot locked = new(state.ManagedTenantId!, state.FolderId!, state.WorkspaceId!, current,
             state.WorkspaceLockId is null ? "unlocked" : "locked", state.WorkspaceLockId, state.WorkspaceLockHolderTaskId,

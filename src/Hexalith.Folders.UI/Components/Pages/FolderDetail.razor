@@ -44,10 +44,26 @@
                 <dt>Archived</dt>
                 <dd>@(_lifecycle.Archived ? "Yes" : "No")</dd>
                 <dt>Repository binding</dt>
-                <dd><code>@DisplayOrUnknown(_lifecycle.RepositoryBindingId)</code></dd>
+                <dd>
+                    @if (RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.RepositoryBindingId) is { } repoToken)
+                    {
+                        <RedactedField Disclosure="FieldDisclosure.Withheld" CorrelationToken="@repoToken" ColumnHeader="Repository binding" />
+                    }
+                    else
+                    {
+                        <code>@DisplayOrUnknown(_lifecycle.RepositoryBindingId)</code>
+                    }
+                </dd>
                 <dt>Provider binding</dt>
                 <dd>
-                    <code>@DisplayOrUnknown(_lifecycle.ProviderBindingRef)</code>
+                    @if (RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.ProviderBindingRef) is { } providerToken)
+                    {
+                        <RedactedField Disclosure="FieldDisclosure.Withheld" CorrelationToken="@providerToken" ColumnHeader="Provider binding" />
+                    }
+                    else
+                    {
+                        <code>@DisplayOrUnknown(_lifecycle.ProviderBindingRef)</code>
+                    }
                     <a href="@($"/folders/{FolderId}/provider")" data-testid="console-page-folder-detail-provider-link">Provider readiness</a>
                 </dd>
                 <dt>Audit &amp; timeline</dt>

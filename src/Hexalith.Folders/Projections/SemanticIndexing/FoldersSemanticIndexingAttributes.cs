@@ -57,4 +57,19 @@ public static class FoldersSemanticIndexingAttributes
 
     /// <summary>The <see cref="StatusAttribute"/> value on the archive soft-delete path.</summary>
     public const string StatusArchived = "archived";
+
+    /// <summary>
+    /// Disclosure attribute propagated when the source file mutation carried a canonical <c>pd8_v1_</c>
+    /// correlation token instead of durable cleartext path metadata.
+    /// </summary>
+    public const string DisclosureAttribute = "folders.disclosure";
+
+    /// <summary>The <see cref="DisclosureAttribute"/> value for token-only withheld operational evidence.</summary>
+    public const string DisclosureWithheld = "withheld";
+
+    /// <summary>
+    /// Attribute carrying the canonical <c>pd8_v1_</c> path correlation token when confidential path
+    /// protection is active. Never carries a raw path, filename, or unkeyed cleartext hash.
+    /// </summary>
+    public const string PathCorrelationTokenAttribute = "folders.pathCorrelationToken";
 }
