@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Hashing;
 
 namespace Hexalith.Folders.Aggregates.Folder;
@@ -425,6 +426,11 @@ public static partial class FolderCommandValidator
 
     internal static string ExternalRepositoryRefFingerprint(string tenantId, string bindingRef, string externalRef)
     {
+        if (ConfidentialCorrelationToken.TryParse(externalRef, out ConfidentialCorrelationToken? canonicalToken))
+        {
+            return canonicalToken.Value;
+        }
+
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         LengthPrefixedHash.AppendField(hash, "external-repository-ref-v1");
         LengthPrefixedHash.AppendField(hash, tenantId);
@@ -683,17 +689,20 @@ public static partial class FolderCommandValidator
         && AuthorMetadataReferencePattern().IsMatch(value);
 
     private static bool IsValidBranchRefTarget(string? value)
-        => !string.IsNullOrWhiteSpace(value)
-        && value.Length is >= 16 and <= MaxIdentifierLength
-        && BranchRefTargetPattern().IsMatch(value);
+        => ConfidentialCorrelationToken.TryParse(value, out _)
+        || (!string.IsNullOrWhiteSpace(value)
+            && value.Length is >= 16 and <= MaxIdentifierLength
+            && BranchRefTargetPattern().IsMatch(value));
 
     private static bool IsValidChangedPathMetadataDigest(string? value)
-        => !string.IsNullOrWhiteSpace(value)
-        && value.Length is >= 16 and <= MaxIdentifierLength
-        && ChangedPathMetadataDigestPattern().IsMatch(value);
+        => ConfidentialCorrelationToken.TryParse(value, out _)
+        || (!string.IsNullOrWhiteSpace(value)
+            && value.Length is >= 16 and <= MaxIdentifierLength
+            && ChangedPathMetadataDigestPattern().IsMatch(value));
 
     private static bool IsValidCommitMessageClassification(string? value)
-        => IsValidLowerSnakeMetadata(value, 80);
+        => ConfidentialCorrelationToken.TryParse(value, out _)
+        || IsValidLowerSnakeMetadata(value, 80);
 
     private static bool IsValidLowerSnakeMetadata(string? value, int maxLength)
         => !string.IsNullOrWhiteSpace(value)
@@ -991,9 +1000,10 @@ public static partial class FolderCommandValidator
     }
 
     internal static bool IsValidBranchRefToken(string? value)
-        => !string.IsNullOrWhiteSpace(value)
-        && value.Length is >= 14 and <= 91
-        && BranchRefTokenPattern().IsMatch(value);
+        => ConfidentialCorrelationToken.TryParse(value, out _)
+        || (!string.IsNullOrWhiteSpace(value)
+            && value.Length is >= 14 and <= 91
+            && BranchRefTokenPattern().IsMatch(value));
 
     internal static bool AreValidBranchRefPatterns(IReadOnlyList<string>? values, bool required)
     {

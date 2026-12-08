@@ -1,5 +1,7 @@
 using System.Collections.Frozen;
 
+using Hexalith.Folders.Contracts.Confidentiality;
+
 namespace Hexalith.Folders.Aggregates.Folder;
 
 /// <summary>Folds only explicit native owner mutation identity. Delete/add and undeclared path changes never imply rename continuity.</summary>
@@ -69,8 +71,9 @@ public static class FolderFileIdentityState
             throw new InvalidOperationException("Projects File reference is already bound.");
         }
 
-        bool exactTarget = mutation.MutationTargetDigest is { Length: 64 } target
-            && target.All(static character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+        bool exactTarget = ConfidentialCorrelationToken.TryParse(mutation.MutationTargetDigest, out _)
+            || (mutation.MutationTargetDigest is { Length: 64 } target
+                && target.All(static character => character is >= '0' and <= '9' or >= 'a' and <= 'f'));
         if (!exactTarget)
         {
             // A historic event has no exact native target. Its descriptive digest cannot establish

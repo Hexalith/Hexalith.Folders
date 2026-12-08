@@ -29,7 +29,10 @@ internal static partial class SemanticIndexingBridgeValidation
     public static string RequireMetadataReference(string value, string paramName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value, paramName);
-        if (LooksLikeUnsafeLocalPath(value) || value.Contains("://", StringComparison.Ordinal))
+        if (LooksLikeUnsafeLocalPath(value)
+            || value.Contains('/', StringComparison.Ordinal)
+            || value.Contains("..", StringComparison.Ordinal)
+            || value.Contains("://", StringComparison.Ordinal))
         {
             throw new ArgumentException("Metadata references must not contain raw paths or URI payloads.", paramName);
         }

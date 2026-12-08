@@ -1,3 +1,4 @@
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.UI.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -5,17 +6,22 @@ using Microsoft.AspNetCore.Components;
 namespace Hexalith.Folders.UI.Components;
 
 /// <summary>
-/// Story 6.4 / F-5 — the redaction affordance component. Renders each <see cref="FieldDisclosure"/>
-/// state distinctly: the redacted state shows a lock icon AND explanatory text (color/icon is never
-/// the only signal); unknown and missing render distinct muted text with no lock. Text is always
-/// present, so a redacted field never looks like a system defect (cross-cutting concern #11).
-/// A pure inline renderer — no mutation, no tooltip/popover/dialog. Pages resolve the
-/// <see cref="Disclosure"/> via <see cref="RedactionDisclosureMapper"/>.
+/// Story 6.4 / F-5 and Story 12.7-D / PD8 / UX-DR34 — the disclosure affordance component. Renders each
+/// <see cref="FieldDisclosure"/> state distinctly: <see cref="FieldDisclosure.Redacted"/> shows a lock icon
+/// plus copy stating tenant policy hides an otherwise durable value; <see cref="FieldDisclosure.Withheld"/>
+/// shows a distinct non-lock icon plus copy stating no durable cleartext exists to reveal, and renders a
+/// read-only <see cref="SafeCopyId"/> only when <see cref="CorrelationToken"/> validates as a canonical
+/// <c>pd8_v1_</c> token; <see cref="FieldDisclosure.Unknown"/> and <see cref="FieldDisclosure.Missing"/>
+/// render distinct muted text with no icon. Text is always present, so neither redaction nor withholding
+/// ever looks like a system defect (cross-cutting concern #11).
 /// </summary>
 public partial class RedactedField : ComponentBase
 {
-    /// <summary>Default redacted explanatory copy (F-5 intent, architecture line 549).</summary>
-    private const string DefaultRedactedExplanation = "Hidden by tenant policy — contact your administrator";
+    /// <summary>Default redacted explanatory copy (F-5 / PD8: policy hides an otherwise durable value).</summary>
+    private const string DefaultRedactedExplanation = "Hidden by tenant policy — durable value restricted for this audience";
+
+    /// <summary>Default withheld explanatory copy (PD8 / UX-DR34: no durable cleartext exists to reveal).</summary>
+    private const string DefaultWithheldExplanation = "Withheld — no durable cleartext exists to reveal";
 
     /// <summary>Default unknown copy.</summary>
     private const string DefaultUnknownText = "Unknown";
@@ -26,6 +32,8 @@ public partial class RedactedField : ComponentBase
     private string _disclosureToken = string.Empty;
     private string _displayText = string.Empty;
     private string? _ariaLabel;
+    private string? _validatedCorrelationToken;
+    private string _correlationTokenColumnHeader = "Correlation token";
 
     /// <summary>Gets or sets the disclosure state to render (primary input).</summary>
     [Parameter]
@@ -47,9 +55,22 @@ public partial class RedactedField : ComponentBase
     [Parameter]
     public string? ColumnHeader { get; set; }
 
-    /// <summary>Gets or sets an optional override for the redacted explanatory text; defaults to the F-5 copy.</summary>
+    /// <summary>Gets or sets an optional override for the redacted explanatory text; defaults to the F-5 / PD8 copy.</summary>
     [Parameter]
     public string? RedactedExplanation { get; set; }
+
+    /// <summary>Gets or sets an optional override for the withheld explanatory text; defaults to the PD8 / UX-DR34 copy.</summary>
+    [Parameter]
+    public string? WithheldExplanation { get; set; }
+
+    /// <summary>
+    /// Gets or sets an optional canonical <c>pd8_v1_</c> correlation token rendered inside a read-only
+    /// <see cref="SafeCopyId"/> ONLY when <see cref="Disclosure"/> is <see cref="FieldDisclosure.Withheld"/>
+    /// and the token validates via <see cref="ConfidentialCorrelationToken.TryParse"/>. Non-token text is
+    /// never rendered.
+    /// </summary>
+    [Parameter]
+    public string? CorrelationToken { get; set; }
 
     /// <summary>Gets or sets an optional override for the unknown copy; defaults to <c>"Unknown"</c>.</summary>
     [Parameter]
@@ -73,9 +94,16 @@ public partial class RedactedField : ComponentBase
 
     private bool IsRedacted => Disclosure == FieldDisclosure.Redacted;
 
+    private bool IsWithheld => Disclosure == FieldDisclosure.Withheld;
+
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
+        _validatedCorrelationToken = null;
+        _correlationTokenColumnHeader = string.IsNullOrWhiteSpace(ColumnHeader)
+            ? "Correlation token"
+            : $"{ColumnHeader} correlation token";
+
         switch (Disclosure)
         {
             case FieldDisclosure.Visible:
@@ -87,6 +115,16 @@ public partial class RedactedField : ComponentBase
                 _disclosureToken = "redacted";
                 _displayText = RedactedExplanation ?? DefaultRedactedExplanation;
                 _ariaLabel = BuildAriaLabel(_displayText);
+                break;
+            case FieldDisclosure.Withheld:
+                _disclosureToken = "withheld";
+                _displayText = WithheldExplanation ?? DefaultWithheldExplanation;
+                _ariaLabel = BuildAriaLabel(_displayText);
+                if (ConfidentialCorrelationToken.TryParse(CorrelationToken, out ConfidentialCorrelationToken? parsed))
+                {
+                    _validatedCorrelationToken = parsed.Value;
+                }
+
                 break;
             case FieldDisclosure.Unknown:
                 _disclosureToken = "unknown";

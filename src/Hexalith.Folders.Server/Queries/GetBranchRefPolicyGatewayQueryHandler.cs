@@ -1,5 +1,6 @@
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
@@ -46,6 +47,10 @@ internal sealed class GetBranchRefPolicyGatewayQueryHandler(GatewayQueryExecutio
             return Unavailable;
         }
 
+        bool isWithheld = ConfidentialCorrelationToken.TryParse(defaultRef, out _)
+            || result.AllowedRefPatterns.Any(static pattern => ConfidentialCorrelationToken.TryParse(pattern, out _))
+            || (result.ProtectedRefPatterns?.Any(static pattern => ConfidentialCorrelationToken.TryParse(pattern, out _)) == true);
+
         return Success(new
         {
             requestSchemaVersion = "v2",
@@ -54,6 +59,7 @@ internal sealed class GetBranchRefPolicyGatewayQueryHandler(GatewayQueryExecutio
             result.DefaultRef,
             result.AllowedRefPatterns,
             protectedRefPatterns = result.ProtectedRefPatterns is { Count: > 0 } ? result.ProtectedRefPatterns : null,
+            disclosure = isWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : null,
         }, result.Freshness);
     }
 }

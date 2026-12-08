@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Hexalith.Folders.Contracts.Confidentiality;
+
 namespace Hexalith.Folders.Aggregates.Folder;
 
 public static partial class WorkspacePathPolicyValidator
@@ -51,6 +53,11 @@ public static partial class WorkspacePathPolicyValidator
     {
         ArgumentNullException.ThrowIfNull(metadata);
 
+        if (ConfidentialCorrelationToken.TryParse(metadata.NormalizedPath, out ConfidentialCorrelationToken? canonicalToken))
+        {
+            return canonicalToken.Value;
+        }
+
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         AppendField(hash, "display_name");
         AppendField(hash, metadata.DisplayName);
@@ -69,6 +76,12 @@ public static partial class WorkspacePathPolicyValidator
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workspaceId);
         ArgumentNullException.ThrowIfNull(metadata);
+
+        if (ConfidentialCorrelationToken.TryParse(metadata.NormalizedPath, out ConfidentialCorrelationToken? canonicalToken))
+        {
+            return canonicalToken.Value;
+        }
+
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         AppendField(hash, "workspace_id");
         AppendField(hash, workspaceId);
@@ -90,6 +103,11 @@ public static partial class WorkspacePathPolicyValidator
 
     private static WorkspacePathPolicyDecision? ValidateNormalizedPath(string? normalizedPath)
     {
+        if (ConfidentialCorrelationToken.TryParse(normalizedPath, out _))
+        {
+            return null;
+        }
+
         if (string.IsNullOrWhiteSpace(normalizedPath) || normalizedPath.Length > MaxNormalizedPathLength)
         {
             return WorkspacePathPolicyDecision.OverLength;
@@ -176,6 +194,11 @@ public static partial class WorkspacePathPolicyValidator
 
     private static WorkspacePathPolicyDecision? ValidateDisplayName(string? displayName)
     {
+        if (ConfidentialCorrelationToken.TryParse(displayName, out _))
+        {
+            return null;
+        }
+
         if (string.IsNullOrWhiteSpace(displayName) || displayName.Length > MaxDisplayNameLength)
         {
             return WorkspacePathPolicyDecision.InvalidDisplayName;

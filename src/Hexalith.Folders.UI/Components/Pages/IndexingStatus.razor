@@ -69,6 +69,10 @@
                             {
                                 <RedactedField Disclosure="FieldDisclosure.Redacted" ColumnHeader="Disclosure" />
                             }
+                            else if (IsWithheld(row))
+                            {
+                                <RedactedField Disclosure="FieldDisclosure.Withheld" CorrelationToken="@ResolveWithheldCorrelationToken(row)" ColumnHeader="Disclosure" />
+                            }
                             else
                             {
                                 <span data-testid="console-page-indexing-status-sensitivity">@row.Sensitivity</span>

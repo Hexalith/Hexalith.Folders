@@ -12,6 +12,7 @@ using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.OperationalStatus;
 using Hexalith.Folders.Queries.ContextSearch;
 using Hexalith.Folders.Queries.FileContext;
@@ -2189,7 +2190,14 @@ public static partial class FoldersDomainServiceEndpoints
                 message: "requestSchemaVersion must be exactly v1.");
         }
 
-        if (!IsValidRepositoryBackedRequest(body)
+        ConfidentialEventWriteBoundary confidentialBoundary = httpContext.RequestServices
+            .GetRequiredService<ConfidentialEventWriteBoundary>();
+        ConfidentialOperationPolicySnapshot confidentialPolicy = confidentialBoundary.ResolvePolicy(envelope.TenantId);
+        bool allowConfidentialBranchRef = confidentialPolicy.IsPolicyValid
+            && confidentialPolicy.IsConfidentialModeActive
+            && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.BranchRef);
+
+        if (!IsValidRepositoryBackedRequest(body, allowConfidentialBranchRef)
             || string.Equals(body.FolderId, envelope.TenantId, StringComparison.Ordinal))
         {
             return FolderProblemDetailsFactory.ForDomain(
@@ -2215,14 +2223,30 @@ public static partial class FoldersDomainServiceEndpoints
             return confidentialRefusal;
         }
 
+        BranchRefPolicyHttpRequest effectiveBranchPolicy = body.BranchRefPolicy!;
+        if (allowConfidentialBranchRef)
+        {
+            if (!TryTokenizeBranchRefPolicy(
+                confidentialBoundary,
+                envelope.TenantId,
+                effectiveBranchPolicy,
+                correlationId,
+                taskId,
+                out effectiveBranchPolicy,
+                out IResult? tokenFailure))
+            {
+                return tokenFailure!;
+            }
+        }
+
         CreateRepositoryBackedFolderGatewayPayload gatewayPayload = new(
             body.RequestSchemaVersion,
             body.FolderId,
-            body.BranchRefPolicy!.RepositoryBindingId,
+            effectiveBranchPolicy.RepositoryBindingId,
             body.ProviderBindingRef,
             body.RepositoryProfileRef,
             body.FolderMetadata,
-            body.BranchRefPolicy,
+            effectiveBranchPolicy,
             CredentialScopeClass: "provider_binding");
 
         SubmitCommandResponse submitted;
@@ -2357,7 +2381,17 @@ public static partial class FoldersDomainServiceEndpoints
                 message: "requestSchemaVersion must be exactly v1.");
         }
 
-        if (!IsValidBindRepositoryRequest(body))
+        ConfidentialEventWriteBoundary confidentialBoundary = httpContext.RequestServices
+            .GetRequiredService<ConfidentialEventWriteBoundary>();
+        ConfidentialOperationPolicySnapshot confidentialPolicy = confidentialBoundary.ResolvePolicy(envelope.TenantId);
+        bool allowConfidentialRepo = confidentialPolicy.IsPolicyValid
+            && confidentialPolicy.IsConfidentialModeActive
+            && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.RepositoryName);
+        bool allowConfidentialBranchRef = confidentialPolicy.IsPolicyValid
+            && confidentialPolicy.IsConfidentialModeActive
+            && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.BranchRef);
+
+        if (!IsValidBindRepositoryRequest(body, allowConfidentialRepo, allowConfidentialBranchRef))
         {
             return FolderProblemDetailsFactory.ForDomain(
                 StatusCodes.Status400BadRequest,
@@ -2382,6 +2416,39 @@ public static partial class FoldersDomainServiceEndpoints
             return confidentialRefusal;
         }
 
+        BindRepositoryHttpRequest effectiveBody = body;
+        if (allowConfidentialRepo)
+        {
+            if (!confidentialBoundary.TryTokenizeOrVerifyField(
+                envelope.TenantId,
+                ConfidentialOperationalFieldCatalog.RepositoryName,
+                effectiveBody.ExternalRepositoryRef,
+                out string tokenizedRepoRef,
+                out ConfidentialEventWriteOutcome repoOutcome))
+            {
+                return ConfidentialEventWriteBoundary.ToWithheldProblem(repoOutcome, correlationId, taskId);
+            }
+
+            effectiveBody = effectiveBody with { ExternalRepositoryRef = tokenizedRepoRef };
+        }
+
+        if (allowConfidentialBranchRef && effectiveBody.BranchRefPolicy is not null)
+        {
+            if (!TryTokenizeBranchRefPolicy(
+                confidentialBoundary,
+                envelope.TenantId,
+                effectiveBody.BranchRefPolicy,
+                correlationId,
+                taskId,
+                out BranchRefPolicyHttpRequest tokenizedBranchPolicy,
+                out IResult? branchFailure))
+            {
+                return branchFailure!;
+            }
+
+            effectiveBody = effectiveBody with { BranchRefPolicy = tokenizedBranchPolicy };
+        }
+
         SubmitCommandResponse submitted;
         try
         {
@@ -2392,7 +2459,7 @@ public static partial class FoldersDomainServiceEndpoints
                     Domain: FoldersServerModule.DomainName,
                     AggregateId: folderId,
                     CommandType: FoldersServerModule.BindRepositoryCommandType,
-                    Payload: JsonSerializer.SerializeToElement(body, GatewayPayloadJsonOptions),
+                    Payload: JsonSerializer.SerializeToElement(effectiveBody, GatewayPayloadJsonOptions),
                     CorrelationId: correlationId,
                     Extensions: new Dictionary<string, string>
                     {
@@ -2514,7 +2581,14 @@ public static partial class FoldersDomainServiceEndpoints
                 message: "requestSchemaVersion must be exactly v1.");
         }
 
-        if (!IsValidBranchRefPolicy(body))
+        ConfidentialEventWriteBoundary confidentialBoundary = httpContext.RequestServices
+            .GetRequiredService<ConfidentialEventWriteBoundary>();
+        ConfidentialOperationPolicySnapshot confidentialPolicy = confidentialBoundary.ResolvePolicy(envelope.TenantId);
+        bool allowConfidentialBranchRef = confidentialPolicy.IsPolicyValid
+            && confidentialPolicy.IsConfidentialModeActive
+            && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.BranchRef);
+
+        if (!IsValidBranchRefPolicy(body, allowConfidentialBranchRef))
         {
             return FolderProblemDetailsFactory.ForDomain(
                 StatusCodes.Status400BadRequest,
@@ -2539,6 +2613,22 @@ public static partial class FoldersDomainServiceEndpoints
             return confidentialRefusal;
         }
 
+        BranchRefPolicyHttpRequest effectiveBody = body;
+        if (allowConfidentialBranchRef)
+        {
+            if (!TryTokenizeBranchRefPolicy(
+                confidentialBoundary,
+                envelope.TenantId,
+                effectiveBody,
+                correlationId,
+                taskId,
+                out effectiveBody,
+                out IResult? branchFailure))
+            {
+                return branchFailure!;
+            }
+        }
+
         SubmitCommandResponse submitted;
         try
         {
@@ -2549,7 +2639,7 @@ public static partial class FoldersDomainServiceEndpoints
                     Domain: FoldersServerModule.DomainName,
                     AggregateId: folderId,
                     CommandType: FoldersServerModule.ConfigureBranchRefPolicyCommandType,
-                    Payload: JsonSerializer.SerializeToElement(body, GatewayPayloadJsonOptions),
+                    Payload: JsonSerializer.SerializeToElement(effectiveBody, GatewayPayloadJsonOptions),
                     CorrelationId: correlationId,
                     Extensions: new Dictionary<string, string>
                     {
@@ -3149,6 +3239,7 @@ public static partial class FoldersDomainServiceEndpoints
             && (body.TransportOperation != "PutFileInline" || streamedBytes is not null || body.ByteLength is null or < 0 or > 262144))
             return Problem("content_evidence_invalid");
         string? receiptId = null;
+        PathMetadataHttpRequest effectivePathMetadata = body.PathMetadata!;
         try
         {
             if (body.ExpectedLockFence is null or <= 0 || body.ExpectedFileVersion is null or < 0)
@@ -3171,8 +3262,13 @@ public static partial class FoldersDomainServiceEndpoints
             var policy = policySource.Capture();
             var path = new PathMetadata(body.PathMetadata!.NormalizedPath!, body.PathMetadata.DisplayName!,
                 body.PathMetadata.PathPolicyClass!, body.PathMetadata.UnicodeNormalization!);
-            if (policy.Classify(path) is "excluded" or "restricted") return Problem("resource_unavailable");
-            if (await httpContext.RequestServices.GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+            ConfidentialOperationPreAdmissionGate confidentialGate = httpContext.RequestServices
+                .GetRequiredService<ConfidentialOperationPreAdmissionGate>();
+            bool isAlreadyTokenizedConfidentialPath = ConfidentialCorrelationToken.TryParse(path.NormalizedPath, out _)
+                && path.PathPolicyClass is "content_allowed" or "metadata_only"
+                && confidentialGate.IsFilePathConfidential(envelope.TenantId, policy.ProtectionMode);
+            if (!isAlreadyTokenizedConfidentialPath && policy.Classify(path) is "excluded" or "restricted") return Problem("resource_unavailable");
+            if (await confidentialGate
                 .EnforceForFolderOrProblemAsync(
                     envelope.TenantId,
                     FoldersServerModule.MutateFilesCommandType,
@@ -3196,10 +3292,33 @@ public static partial class FoldersDomainServiceEndpoints
                     WorkspacePathPolicyEvidenceDecision.CaseCollision => "path_validation_failed",
                     _ => "resource_unavailable",
                 });
+            ConfidentialEventWriteBoundary confidentialBoundary = httpContext.RequestServices
+                .GetRequiredService<ConfidentialEventWriteBoundary>();
+            ConfidentialOperationPolicySnapshot confidentialPolicy = confidentialBoundary.ResolvePolicy(envelope.TenantId);
+            bool pathConfidential = string.Equals(policy.ProtectionMode, ConfidentialOperationPolicySnapshot.ConfidentialCleartextRequiredProtectionMode, StringComparison.Ordinal)
+                || (confidentialPolicy.IsPolicyValid
+                    && confidentialPolicy.IsConfidentialModeActive
+                    && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.FilePath));
+            PathMetadata effectivePath = path;
+            if (pathConfidential)
+            {
+                if (!confidentialBoundary.TryTokenizeOrVerifyField(
+                    envelope.TenantId,
+                    ConfidentialOperationalFieldCatalog.FilePath,
+                    path.NormalizedPath,
+                    out string tokenizedPath,
+                    out ConfidentialEventWriteOutcome pathOutcome))
+                {
+                    return ConfidentialEventWriteBoundary.ToWithheldProblem(pathOutcome, correlationId, taskId);
+                }
+
+                effectivePath = new PathMetadata(tokenizedPath, tokenizedPath, path.PathPolicyClass, "NFC");
+                effectivePathMetadata = new PathMetadataHttpRequest(tokenizedPath, tokenizedPath, body.PathMetadata.PathPolicyClass, "NFC");
+            }
             await authority.AuthorizeAsync(httpContext.User, scope, ContentOperation.Read, scope, cancellationToken).ConfigureAwait(false);
             if (!policySource.IsCurrent(policy)) return Problem("file_policy_unavailable");
             WorkspaceContentBinding? replay = authority is WorkspaceContentAuthority owner
-                ? await owner.ValidateIngressAsync(scope, taskId, body.OperationId!, body.FileOperationKind!, path,
+                ? await owner.ValidateIngressAsync(scope, taskId, body.OperationId!, body.FileOperationKind!, effectivePath,
                     body.ContentHashReference, body.ByteLength, validation.MediaType, body.ExpectedLockFence.Value,
                     body.ExpectedFileVersion.Value, body.OwnerFileId, cancellationToken).ConfigureAwait(false) : null;
             var store = httpContext.RequestServices.GetRequiredService<IAuthoritativeContentStore>();
@@ -3237,7 +3356,7 @@ public static partial class FoldersDomainServiceEndpoints
             body.OperationId,
             body.FileOperationKind,
             body.TransportOperation,
-            body.PathMetadata,
+            effectivePathMetadata,
             body.ContentHashReference,
             body.ByteLength,
             validation.MediaType,
@@ -3383,7 +3502,20 @@ public static partial class FoldersDomainServiceEndpoints
                 taskId: taskId);
         }
 
-        if (!IsValidCommitWorkspaceRequest(body, taskId))
+        ConfidentialEventWriteBoundary confidentialBoundary = httpContext.RequestServices
+            .GetRequiredService<ConfidentialEventWriteBoundary>();
+        ConfidentialOperationPolicySnapshot confidentialPolicy = confidentialBoundary.ResolvePolicy(envelope.TenantId);
+        bool allowConfidentialBranch = confidentialPolicy.IsPolicyValid
+            && confidentialPolicy.IsConfidentialModeActive
+            && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.BranchRef);
+        bool allowConfidentialPath = confidentialPolicy.IsPolicyValid
+            && confidentialPolicy.IsConfidentialModeActive
+            && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.FilePath);
+        bool allowConfidentialMessage = confidentialPolicy.IsPolicyValid
+            && confidentialPolicy.IsConfidentialModeActive
+            && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.CommitMessage);
+
+        if (!IsValidCommitWorkspaceRequest(body, taskId, allowConfidentialBranch, allowConfidentialPath, allowConfidentialMessage))
         {
             return FolderProblemDetailsFactory.ForDomain(
                 StatusCodes.Status400BadRequest,
@@ -3408,15 +3540,63 @@ public static partial class FoldersDomainServiceEndpoints
             return confidentialRefusal;
         }
 
+        string? effectiveBranchRefTarget = body!.BranchRefTarget;
+        if (allowConfidentialBranch)
+        {
+            if (!confidentialBoundary.TryTokenizeOrVerifyField(
+                envelope.TenantId,
+                ConfidentialOperationalFieldCatalog.BranchRef,
+                effectiveBranchRefTarget,
+                out string tokenizedBranch,
+                out ConfidentialEventWriteOutcome branchOutcome))
+            {
+                return ConfidentialEventWriteBoundary.ToWithheldProblem(branchOutcome, correlationId, taskId);
+            }
+
+            effectiveBranchRefTarget = tokenizedBranch;
+        }
+
+        string? effectiveChangedPathDigest = body.ChangedPathMetadataDigest;
+        if (allowConfidentialPath)
+        {
+            if (!confidentialBoundary.TryTokenizeOrVerifyField(
+                envelope.TenantId,
+                ConfidentialOperationalFieldCatalog.FilePath,
+                effectiveChangedPathDigest,
+                out string tokenizedPath,
+                out ConfidentialEventWriteOutcome pathOutcome))
+            {
+                return ConfidentialEventWriteBoundary.ToWithheldProblem(pathOutcome, correlationId, taskId);
+            }
+
+            effectiveChangedPathDigest = tokenizedPath;
+        }
+
+        string? effectiveCommitMessage = body.CommitMessageClassification;
+        if (allowConfidentialMessage)
+        {
+            if (!confidentialBoundary.TryTokenizeOrVerifyField(
+                envelope.TenantId,
+                ConfidentialOperationalFieldCatalog.CommitMessage,
+                effectiveCommitMessage,
+                out string tokenizedMessage,
+                out ConfidentialEventWriteOutcome messageOutcome))
+            {
+                return ConfidentialEventWriteBoundary.ToWithheldProblem(messageOutcome, correlationId, taskId);
+            }
+
+            effectiveCommitMessage = tokenizedMessage;
+        }
+
         CommitWorkspaceGatewayPayload gatewayPayload = new(
-            body!.RequestSchemaVersion,
+            body.RequestSchemaVersion,
             workspaceId,
             body.OperationId,
             body.TaskId,
-            body.BranchRefTarget,
-            body.ChangedPathMetadataDigest,
+            effectiveBranchRefTarget,
+            effectiveChangedPathDigest,
             body.AuthorMetadataReference,
-            body.CommitMessageClassification,
+            effectiveCommitMessage,
             body.AuditMetadataKeys);
 
         SubmitCommandResponse submitted;
@@ -3482,7 +3662,9 @@ public static partial class FoldersDomainServiceEndpoints
             statusCode: StatusCodes.Status202Accepted);
     }
 
-    private static bool IsValidRepositoryBackedRequest(CreateRepositoryBackedFolderHttpRequest? body)
+    private static bool IsValidRepositoryBackedRequest(
+        CreateRepositoryBackedFolderHttpRequest? body,
+        bool allowConfidentialBranchRef = false)
         => body is not null
         && FolderCanonicalSegmentIdentifier.IsValid(body.FolderId)
         && !string.Equals(body.FolderId, FolderStreamName.ReservedOrganizationPermissionScope, StringComparison.Ordinal)
@@ -3490,13 +3672,18 @@ public static partial class FoldersDomainServiceEndpoints
         && FolderCanonicalSegmentIdentifier.IsValid(body.ProviderBindingRef)
         && FolderCanonicalSegmentIdentifier.IsValid(body.RepositoryProfileRef)
         && IsValidFolderMetadata(body.FolderMetadata)
-        && IsValidBranchRefPolicy(body.BranchRefPolicy);
+        && IsValidBranchRefPolicy(body.BranchRefPolicy, allowConfidentialBranchRef);
 
-    private static bool IsValidBindRepositoryRequest(BindRepositoryHttpRequest? body)
+    private static bool IsValidBindRepositoryRequest(
+        BindRepositoryHttpRequest? body,
+        bool allowConfidentialRepo = false,
+        bool allowConfidentialBranchRef = false)
         => body is not null
         && FolderCanonicalSegmentIdentifier.IsValid(body.ProviderBindingRef)
-        && FolderCanonicalSegmentIdentifier.IsValid(body.ExternalRepositoryRef)
-        && IsValidBranchRefPolicy(body.BranchRefPolicy);
+        && (allowConfidentialRepo
+            ? IsBoundedConfidentialInput(body.ExternalRepositoryRef)
+            : FolderCanonicalSegmentIdentifier.IsValid(body.ExternalRepositoryRef))
+        && IsValidBranchRefPolicy(body.BranchRefPolicy, allowConfidentialBranchRef);
 
     private static bool IsValidPrepareWorkspaceRequest(PrepareWorkspaceHttpRequest? body)
         => body is not null
@@ -3520,15 +3707,20 @@ public static partial class FoldersDomainServiceEndpoints
             or "task_cancelled"
             or "lock_revoked";
 
-    private static bool IsValidCommitWorkspaceRequest(CommitWorkspaceHttpRequest? body, string taskId)
+    private static bool IsValidCommitWorkspaceRequest(
+        CommitWorkspaceHttpRequest? body,
+        string taskId,
+        bool allowConfidentialBranch = false,
+        bool allowConfidentialPath = false,
+        bool allowConfidentialMessage = false)
         => body is not null
         && string.Equals(body.RequestSchemaVersion, "v1", StringComparison.Ordinal)
         && FolderCanonicalSegmentIdentifier.IsValid(body.OperationId)
         && string.Equals(body.TaskId, taskId, StringComparison.Ordinal)
         && IsCommitAuthorMetadataReference(body.AuthorMetadataReference)
-        && IsCommitBranchRefTarget(body.BranchRefTarget)
-        && IsCommitChangedPathMetadataDigest(body.ChangedPathMetadataDigest)
-        && IsCommitMessageClassification(body.CommitMessageClassification)
+        && (allowConfidentialBranch ? IsBoundedConfidentialInput(body.BranchRefTarget) : IsCommitBranchRefTarget(body.BranchRefTarget))
+        && (allowConfidentialPath ? IsBoundedConfidentialInput(body.ChangedPathMetadataDigest) : IsCommitChangedPathMetadataDigest(body.ChangedPathMetadataDigest))
+        && (allowConfidentialMessage ? IsBoundedConfidentialInput(body.CommitMessageClassification) : IsCommitMessageClassification(body.CommitMessageClassification))
         && body.AuditMetadataKeys is not null
         && body.AuditMetadataKeys.Count is >= 1 and <= 24
         && body.AuditMetadataKeys.Distinct(StringComparer.Ordinal).Count() == body.AuditMetadataKeys.Count
@@ -3540,20 +3732,23 @@ public static partial class FoldersDomainServiceEndpoints
         && CommitAuthorMetadataReferenceRegex.IsMatch(value);
 
     private static bool IsCommitBranchRefTarget(string? value)
-        => !string.IsNullOrWhiteSpace(value)
-        && value.Length is >= 16 and <= FoldersServerModule.MaxCanonicalIdentifierLength
-        && CommitBranchRefTargetRegex.IsMatch(value);
+        => ConfidentialCorrelationToken.TryParse(value, out _)
+        || (!string.IsNullOrWhiteSpace(value)
+            && value.Length is >= 16 and <= FoldersServerModule.MaxCanonicalIdentifierLength
+            && CommitBranchRefTargetRegex.IsMatch(value));
 
     private static bool IsCommitChangedPathMetadataDigest(string? value)
-        => !string.IsNullOrWhiteSpace(value)
-        && value.Length is >= 16 and <= FoldersServerModule.MaxCanonicalIdentifierLength
-        && CommitChangedPathMetadataDigestRegex.IsMatch(value);
+        => ConfidentialCorrelationToken.TryParse(value, out _)
+        || (!string.IsNullOrWhiteSpace(value)
+            && value.Length is >= 16 and <= FoldersServerModule.MaxCanonicalIdentifierLength
+            && CommitChangedPathMetadataDigestRegex.IsMatch(value));
 
     /// <summary>Checks the legacy classification token grammar used by commit ingress.</summary>
     internal static bool IsCommitMessageClassification(string? value)
-        => !string.IsNullOrWhiteSpace(value)
-        && value.Length <= 80
-        && CommitMessageClassificationRegex.IsMatch(value);
+        => ConfidentialCorrelationToken.TryParse(value, out _)
+        || (!string.IsNullOrWhiteSpace(value)
+            && value.Length <= 80
+            && CommitMessageClassificationRegex.IsMatch(value));
 
     internal static string GenerateCanonicalMessageId()
         => UniqueIdHelper.GenerateSortableUniqueStringId().ToLowerInvariant();
@@ -3730,32 +3925,92 @@ public static partial class FoldersDomainServiceEndpoints
         && metadata.DisplayName.Length <= 160
         && string.Equals(metadata.MetadataClass, "tenant_sensitive", StringComparison.Ordinal);
 
-    private static bool IsValidBranchRefPolicy(BranchRefPolicyHttpRequest? policy)
+    private static bool IsValidBranchRefPolicy(BranchRefPolicyHttpRequest? policy, bool allowConfidentialBranchRef = false)
         => policy is not null
         && string.Equals(policy.RequestSchemaVersion, "v1", StringComparison.Ordinal)
         && FolderCanonicalSegmentIdentifier.IsValid(policy.RepositoryBindingId)
         && FolderCanonicalSegmentIdentifier.IsValid(policy.PolicyRef)
-        && IsBranchRefPolicyIdentifier(policy.DefaultRef)
-        && AreRequiredBranchRefPatterns(policy.AllowedRefPatterns)
-        && AreOptionalBranchRefPatterns(policy.ProtectedRefPatterns)
+        && (allowConfidentialBranchRef ? IsBoundedConfidentialInput(policy.DefaultRef) : IsBranchRefPolicyIdentifier(policy.DefaultRef))
+        && AreRequiredBranchRefPatterns(policy.AllowedRefPatterns, allowConfidentialBranchRef)
+        && AreOptionalBranchRefPatterns(policy.ProtectedRefPatterns, allowConfidentialBranchRef)
         && !HasDuplicateBranchRefPatterns(policy.AllowedRefPatterns)
         && !HasDuplicateBranchRefPatterns(policy.ProtectedRefPatterns)
         && !HasDuplicateBranchRefPatterns(policy.AllowedRefPatterns, policy.ProtectedRefPatterns);
 
     private static bool IsBranchRefPolicyIdentifier(string? value)
-        => !string.IsNullOrWhiteSpace(value)
-        && value.Length is >= 14 and <= 91
-        && BranchRefPolicyRegex.IsMatch(value);
+        => ConfidentialCorrelationToken.TryParse(value, out _)
+        || (!string.IsNullOrWhiteSpace(value)
+            && value.Length is >= 14 and <= 91
+            && BranchRefPolicyRegex.IsMatch(value));
 
-    private static bool AreRequiredBranchRefPatterns(IReadOnlyList<string>? values)
+    private static bool AreRequiredBranchRefPatterns(IReadOnlyList<string>? values, bool allowConfidentialBranchRef = false)
         => values is not null
         && values.Count is >= 1 and <= MaxBranchRefPatternCount
-        && values.All(static value => IsBranchRefPolicyIdentifier(value));
+        && values.All(value => allowConfidentialBranchRef ? IsBoundedConfidentialInput(value) : IsBranchRefPolicyIdentifier(value));
 
-    private static bool AreOptionalBranchRefPatterns(IReadOnlyList<string>? values)
+    private static bool AreOptionalBranchRefPatterns(IReadOnlyList<string>? values, bool allowConfidentialBranchRef = false)
         => values is null
         || (values.Count <= MaxBranchRefPatternCount
-            && values.All(static value => IsBranchRefPolicyIdentifier(value)));
+            && values.All(value => allowConfidentialBranchRef ? IsBoundedConfidentialInput(value) : IsBranchRefPolicyIdentifier(value)));
+
+    private static bool IsBoundedConfidentialInput(string? value)
+        => !string.IsNullOrWhiteSpace(value)
+        && value.Length <= 500
+        && !value.Any(char.IsControl);
+
+    private static bool TryTokenizeBranchRefPolicy(
+        ConfidentialEventWriteBoundary boundary,
+        string tenantId,
+        BranchRefPolicyHttpRequest policy,
+        string? correlationId,
+        string? taskId,
+        out BranchRefPolicyHttpRequest tokenizedPolicy,
+        out IResult? failureResult)
+    {
+        tokenizedPolicy = policy;
+        failureResult = null;
+
+        if (!boundary.TryTokenizeOrVerifyField(
+            tenantId,
+            ConfidentialOperationalFieldCatalog.BranchRef,
+            policy.DefaultRef,
+            out string tokenizedDefaultRef,
+            out ConfidentialEventWriteOutcome defaultOutcome))
+        {
+            failureResult = ConfidentialEventWriteBoundary.ToWithheldProblem(defaultOutcome, correlationId, taskId);
+            return false;
+        }
+
+        if (!boundary.TryTokenizeOrVerifyList(
+            tenantId,
+            ConfidentialOperationalFieldCatalog.BranchRef,
+            policy.AllowedRefPatterns,
+            out IReadOnlyList<string>? tokenizedAllowed,
+            out ConfidentialEventWriteOutcome allowedOutcome))
+        {
+            failureResult = ConfidentialEventWriteBoundary.ToWithheldProblem(allowedOutcome, correlationId, taskId);
+            return false;
+        }
+
+        if (!boundary.TryTokenizeOrVerifyList(
+            tenantId,
+            ConfidentialOperationalFieldCatalog.BranchRef,
+            policy.ProtectedRefPatterns,
+            out IReadOnlyList<string>? tokenizedProtected,
+            out ConfidentialEventWriteOutcome protectedOutcome))
+        {
+            failureResult = ConfidentialEventWriteBoundary.ToWithheldProblem(protectedOutcome, correlationId, taskId);
+            return false;
+        }
+
+        tokenizedPolicy = policy with
+        {
+            DefaultRef = tokenizedDefaultRef,
+            AllowedRefPatterns = tokenizedAllowed,
+            ProtectedRefPatterns = tokenizedProtected,
+        };
+        return true;
+    }
 
     private static bool HasDuplicateBranchRefPatterns(IReadOnlyList<string>? values)
         => values is not null
@@ -4621,7 +4876,8 @@ public static partial class FoldersDomainServiceEndpoints
                             item.IndexingStatus,
                             item.ReasonCode,
                             item.Sensitivity,
-                            item.Redaction))],
+                            item.Redaction,
+                            item.CorrelationToken))],
                         result.IsTruncated,
                         ToFreshnessResponse(result.Freshness)),
                     FoldersServerJsonOptions.Response);
@@ -4691,6 +4947,9 @@ public static partial class FoldersDomainServiceEndpoints
                 }
 
                 AddBranchRefPolicySuccessHeaders(httpContext, result);
+                bool branchPolicyWithheld = ConfidentialCorrelationToken.TryParse(result.DefaultRef, out _)
+                    || result.AllowedRefPatterns.Any(static p => ConfidentialCorrelationToken.TryParse(p, out _))
+                    || result.ProtectedRefPatterns.Any(static p => ConfidentialCorrelationToken.TryParse(p, out _));
                 return Results.Json(
                     new BranchRefPolicyResponse(
                         "v1",
@@ -4703,7 +4962,8 @@ public static partial class FoldersDomainServiceEndpoints
                             result.Freshness.ReadConsistency,
                             result.Freshness.ObservedAt,
                             result.Freshness.ProjectionWatermark,
-                            result.Freshness.Stale)),
+                            result.Freshness.Stale),
+                        branchPolicyWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : null),
                     FoldersServerJsonOptions.Response);
 
             case BranchRefPolicyQueryResultCode.AuthenticationRequired:
@@ -5278,16 +5538,21 @@ public static partial class FoldersDomainServiceEndpoints
         }
 
         AddEvidenceSuccessHeaders(httpContext, correlationId);
+        bool commitWithheld = string.Equals(result.ProviderOutcome.DisclosureState, ConfidentialDisclosureStateExtensions.WithheldWireValue, StringComparison.Ordinal)
+            || string.Equals(result.ProviderOutcome.CommitReferenceClassification, ConfidentialDisclosureStateExtensions.WithheldWireValue, StringComparison.Ordinal)
+            || ConfidentialCorrelationToken.TryParse(result.ProviderOutcome.ChangedPathMetadataDigest, out _);
         return kind switch
         {
             WorkspaceEvidenceKind.CommitEvidence => Results.Json(
                 new CommitEvidenceResponse(
                     result.ProviderOutcome.OperationId,
                     result.CurrentState,
-                    result.ProviderOutcome.CommitReferenceClassification ?? CommitReferenceClassification(result.CurrentState),
+                    commitWithheld
+                        ? "opaque_reference"
+                        : result.ProviderOutcome.CommitReferenceClassification ?? CommitReferenceClassification(result.CurrentState),
                     result.ProviderOutcome.ChangedPathMetadataDigest ?? "digest_unavailable",
                     result.ProviderOutcome.ProviderCorrelationReference,
-                    new RedactionMetadataResponse("metadata_only", "not_redacted"),
+                    new RedactionMetadataResponse("metadata_only", commitWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : "not_redacted"),
                     [
                         "folder_id",
                         "workspace_id",
@@ -5297,7 +5562,8 @@ public static partial class FoldersDomainServiceEndpoints
                         "sensitive_metadata_tier",
                         "correlation_id",
                     ],
-                    ToEventuallyConsistentFreshness(result.Freshness)),
+                    ToEventuallyConsistentFreshness(result.Freshness),
+                    commitWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : null),
                 FoldersServerJsonOptions.Response),
             WorkspaceEvidenceKind.ProviderOutcome => Results.Json(
                 new WorkspaceProviderOutcomeResponse(
@@ -5803,6 +6069,20 @@ public static partial class FoldersDomainServiceEndpoints
                 }
 
                 httpContext.Response.Headers[FreshnessHeaderName] = EventuallyConsistent;
+                bool repoBindingWithheld = ConfidentialCorrelationToken.TryParse(result.RepositoryBindingId, out _)
+                    || ConfidentialCorrelationToken.TryParse(result.ProviderBindingRef, out _);
+                if (!repoBindingWithheld)
+                {
+                    IConfidentialOperationPolicySource? policySource = httpContext.RequestServices.GetService<IConfidentialOperationPolicySource>();
+                    ITenantContextAccessor? tenantAccessor = httpContext.RequestServices.GetService<ITenantContextAccessor>();
+                    if (policySource is not null && !string.IsNullOrWhiteSpace(tenantAccessor?.AuthoritativeTenantId))
+                    {
+                        ConfidentialOperationPolicySnapshot confidentialPolicy = policySource.ResolveForTenant(tenantAccessor.AuthoritativeTenantId);
+                        repoBindingWithheld = confidentialPolicy.IsPolicyValid
+                            && confidentialPolicy.IsConfidentialModeActive
+                            && confidentialPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.RepositoryName);
+                    }
+                }
 
                 return Results.Json(
                     new RepositoryBindingResponse(
@@ -5815,7 +6095,8 @@ public static partial class FoldersDomainServiceEndpoints
                             EventuallyConsistent,
                             result.Freshness.ObservedAt,
                             result.Freshness.ProjectionWatermark,
-                            result.Freshness.Stale)),
+                            result.Freshness.Stale),
+                        repoBindingWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : null),
                     FoldersServerJsonOptions.Response);
 
             case FolderLifecycleStatusResultCode.AuthenticationRequired:
@@ -6258,7 +6539,8 @@ public static partial class FoldersDomainServiceEndpoints
         string IndexingStatus,
         string ReasonCode,
         string Sensitivity,
-        string Redaction);
+        string Redaction,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CorrelationToken = null);
 
     private sealed record AcceptedCommandResponse(
         DateTimeOffset AcceptedAt,
@@ -6342,7 +6624,8 @@ public static partial class FoldersDomainServiceEndpoints
         string ProviderBindingRef,
         string BindingState,
         string SensitiveMetadataTier,
-        FreshnessMetadataResponse Freshness);
+        FreshnessMetadataResponse Freshness,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Disclosure = null);
 
     private sealed record WorkspaceTransitionEvidenceResponse(
         string WorkspaceId,
@@ -6402,7 +6685,8 @@ public static partial class FoldersDomainServiceEndpoints
         string ProviderCorrelationReference,
         RedactionMetadataResponse Redaction,
         IReadOnlyList<string> AuditMetadataKeys,
-        FreshnessMetadataResponse Freshness);
+        FreshnessMetadataResponse Freshness,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Disclosure = null);
 
     private sealed record ReconciliationStatusResponse(
         string ReconciliationId,
@@ -6433,7 +6717,8 @@ public static partial class FoldersDomainServiceEndpoints
         string DefaultRef,
         IReadOnlyList<string> AllowedRefPatterns,
         IReadOnlyList<string>? ProtectedRefPatterns,
-        FreshnessMetadataResponse Freshness);
+        FreshnessMetadataResponse Freshness,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Disclosure = null);
 
     private sealed record FileTreeResultResponse(
         IReadOnlyList<WorkspaceFileContextItem> Items,

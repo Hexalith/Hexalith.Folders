@@ -22,10 +22,10 @@
         <dd><SafeCopyId Value="@Model.WorkspaceId" ColumnHeader="Workspace" /></dd>
 
         <dt>Repository binding</dt>
-        <dd><RedactedField Disclosure="@Model.RepositoryBindingDisclosure" Value="@Model.RepositoryBinding" ColumnHeader="Repository binding" Monospace="true" /></dd>
+        <dd><RedactedField Disclosure="@Model.RepositoryBindingDisclosure" Value="@Model.RepositoryBinding" CorrelationToken="@Model.RepositoryBindingCorrelationToken" ColumnHeader="Repository binding" Monospace="true" /></dd>
 
         <dt>Provider</dt>
-        <dd><RedactedField Disclosure="@Model.ProviderDisclosure" Value="@Model.Provider" ColumnHeader="Provider" Monospace="true" /></dd>
+        <dd><RedactedField Disclosure="@Model.ProviderDisclosure" Value="@Model.Provider" CorrelationToken="@Model.ProviderCorrelationToken" ColumnHeader="Provider" Monospace="true" /></dd>
 
         <dt>Task</dt>
         <dd><SafeCopyId Value="@Model.TaskId" ColumnHeader="Task" /></dd>
@@ -70,7 +70,7 @@
         </dd>
 
         <dt>Commit reference</dt>
-        <dd><RedactedField Disclosure="@Model.CommitReferenceDisclosure" Value="@Model.CommitReferenceText" ColumnHeader="Commit reference" /></dd>
+        <dd><RedactedField Disclosure="@Model.CommitReferenceDisclosure" Value="@Model.CommitReferenceText" CorrelationToken="@Model.CommitCorrelationToken" ColumnHeader="Commit reference" /></dd>
 
         <dt>Latest reason category</dt>
         <dd><code data-testid="workspace-trust-reason-category">@_reasonCategoryToken</code></dd>

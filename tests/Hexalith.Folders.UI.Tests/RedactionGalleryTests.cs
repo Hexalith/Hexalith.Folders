@@ -33,14 +33,19 @@ public sealed class RedactionGalleryTests
         using BunitContext ctx = BadgeRenderingFixture.Create();
         IRenderedComponent<RedactionGallery> rendered = ctx.Render<RedactionGallery>();
 
-        int rowsWithLockIcon = rendered.FindAll("[data-testid=\"redacted-field\"]")
-            .Count(field => field.QuerySelectorAll("svg").Length > 0);
+        List<IElement> lockRows = rendered.FindAll("[data-testid=\"redacted-field\"]")
+            .Where(field => field.QuerySelectorAll("[data-fc-icon=\"lock\"]").Length > 0)
+            .ToList();
+        lockRows.Count.ShouldBe(1);
+        lockRows[0].GetAttribute("data-fc-disclosure").ShouldBe("redacted");
 
-        rowsWithLockIcon.ShouldBe(1);
-
-        IElement redactedRow = rendered.FindAll("[data-testid=\"redacted-field\"]")
-            .Single(field => field.QuerySelectorAll("svg").Length > 0);
-        redactedRow.GetAttribute("data-fc-disclosure").ShouldBe("redacted");
+        List<IElement> withheldRows = rendered.FindAll("[data-testid=\"redacted-field\"]")
+            .Where(field => field.QuerySelectorAll("[data-fc-icon=\"withheld\"]").Length > 0)
+            .ToList();
+        withheldRows.Count.ShouldBe(1);
+        withheldRows[0].GetAttribute("data-fc-disclosure").ShouldBe("withheld");
+        withheldRows[0].QuerySelectorAll("[data-testid=\"redacted-field-correlation-token\"]").Length.ShouldBe(1);
+        withheldRows[0].TextContent.ShouldNotContain("example/value");
     }
 
     [Fact]

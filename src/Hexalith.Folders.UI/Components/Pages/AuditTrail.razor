@@ -86,10 +86,10 @@
                             <RedactedField Disclosure="@row.TimestampDisclosure" Value="@row.Timestamp" Monospace="true" ColumnHeader="Timestamp" />
                         </td>
                         <td>
-                            <RedactedField Disclosure="@row.ActorDisclosure" Value="@row.Actor" Monospace="true" ColumnHeader="Actor" />
+                            <RedactedField Disclosure="@row.ActorDisclosure" Value="@row.Actor" CorrelationToken="@row.ActorCorrelationToken" Monospace="true" ColumnHeader="Actor" />
                         </td>
                         <td>
-                            <RedactedField Disclosure="@row.OperationDisclosure" Value="@row.Operation" Monospace="true" ColumnHeader="Operation" />
+                            <RedactedField Disclosure="@row.OperationDisclosure" Value="@row.Operation" CorrelationToken="@row.OperationCorrelationToken" Monospace="true" ColumnHeader="Operation" />
                         </td>
                         <td>
                             @if (row.TaskId is not null)
@@ -128,7 +128,7 @@
                             {
                                 <span data-testid="console-page-audit-trail-changed-path-kind">@ConsoleStatusText.ResolveChangedPathEvidenceKindLabel(kind)</span>
                             }
-                            <RedactedField Disclosure="@row.ChangedPathDisclosure" Value="@row.ChangedPathValue" Monospace="true" ColumnHeader="Changed-path evidence" MissingText="Not recorded" />
+                            <RedactedField Disclosure="@row.ChangedPathDisclosure" Value="@row.ChangedPathValue" CorrelationToken="@row.ChangedPathCorrelationToken" Monospace="true" ColumnHeader="Changed-path evidence" MissingText="Not recorded" />
                         </td>
                         <td>
                             <RedactedField Disclosure="@row.RecordRedactionDisclosure" Value="Metadata only" ColumnHeader="Redaction" />

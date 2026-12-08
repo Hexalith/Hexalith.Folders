@@ -9,6 +9,7 @@ using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts.Confidentiality;
+using Hexalith.Folders.EventStoreExtensions.Confidentiality;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.OperationalStatus;
 using Hexalith.Folders.Projections.TenantAccess;
@@ -29,6 +30,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Hexalith.Folders.Server;
@@ -130,6 +132,28 @@ public static class FoldersServerServiceCollectionExtensions
         services.TryAddSingleton<IConfidentialOperationCapabilityClassifier, ProviderConfidentialCapabilityCatalog>();
         services.TryAddScoped<IConfidentialOperationPolicySource, ConfigurationConfidentialOperationPolicySource>();
         services.TryAddScoped<ConfidentialOperationPreAdmissionGate>();
+        services.TryAddSingleton(static _ => new ConfidentialTenantKeyRing());
+        services.TryAddSingleton<IConfidentialAliasStore>(static sp =>
+        {
+            IReadModelStore? readModelStore = sp.GetService<IReadModelStore>();
+            return readModelStore is not null
+                ? new EventStoreConfidentialAliasStore(
+                    readModelStore,
+                    sp.GetService<ILogger<EventStoreConfidentialAliasStore>>())
+                : new InMemoryConfidentialAliasStore();
+        });
+        services.TryAddSingleton(static sp => new ConfidentialAliasCorrelationService(
+            sp.GetRequiredService<ConfidentialTenantKeyRing>(),
+            sp.GetRequiredService<IConfidentialAliasStore>()));
+        services.TryAddScoped(static sp => new ConfidentialEventWriteBoundary(
+            sp.GetRequiredService<IConfidentialOperationPolicySource>(),
+            sp.GetRequiredService<ConfidentialOperationPreAdmissionGate>(),
+            sp.GetRequiredService<ConfidentialTenantKeyRing>(),
+            sp.GetRequiredService<IConfidentialAliasStore>(),
+            sp.GetRequiredService<ConfidentialAliasCorrelationService>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            sp.GetService<ILogger<ConfidentialEventWriteBoundary>>()));
         services.TryAddScoped<WorkspaceOperationEvidence>();
         services.TryAddScoped<WorkspaceContentStateReader>();
         services.TryAddScoped<WorkspaceContentRejectionReader>();

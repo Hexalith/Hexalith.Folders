@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.UI.Services;
 
 namespace Hexalith.Folders.UI.Components.Models;
@@ -36,11 +37,17 @@ public sealed record AuditRecordView
     /// <summary>Actor reference value, present only when <see cref="ActorDisclosure"/> is Visible.</summary>
     public required string? Actor { get; init; }
 
+    /// <summary>Validated canonical <c>pd8_v1_</c> correlation token when <see cref="ActorDisclosure"/> is Withheld.</summary>
+    public string? ActorCorrelationToken { get; init; }
+
     /// <summary>Disclosure of the operation reference (redaction-gated).</summary>
     public required FieldDisclosure OperationDisclosure { get; init; }
 
     /// <summary>Operation reference value, present only when <see cref="OperationDisclosure"/> is Visible.</summary>
     public required string? Operation { get; init; }
+
+    /// <summary>Validated canonical <c>pd8_v1_</c> correlation token when <see cref="OperationDisclosure"/> is Withheld.</summary>
+    public string? OperationCorrelationToken { get; init; }
 
     /// <summary>Task identifier (non-secret; nullable — a missing task renders an honest Missing affordance).</summary>
     public required string? TaskId { get; init; }
@@ -69,6 +76,9 @@ public sealed record AuditRecordView
     /// <summary>Metadata-only digest/reference, present only when <see cref="ChangedPathDisclosure"/> is Visible (never a raw path).</summary>
     public required string? ChangedPathValue { get; init; }
 
+    /// <summary>Validated canonical <c>pd8_v1_</c> correlation token when <see cref="ChangedPathDisclosure"/> is Withheld.</summary>
+    public string? ChangedPathCorrelationToken { get; init; }
+
     /// <summary>Per-record redaction marker disclosure (metadata-only vs redacted-by-policy).</summary>
     public required FieldDisclosure RecordRedactionDisclosure { get; init; }
 
@@ -84,8 +94,13 @@ public sealed record AuditRecordView
         FieldDisclosure operationDisclosure =
             RedactionDisclosureMapper.FromAuditRedaction(record.OperationId.Redaction, record.OperationId.Value);
 
-        (FieldDisclosure changedPathDisclosure, ChangedPathEvidenceEvidenceKind? changedPathKind, string? changedPathValue) =
+        (FieldDisclosure changedPathDisclosure, ChangedPathEvidenceEvidenceKind? changedPathKind, string? changedPathValue, string? changedPathCorrelationToken) =
             ResolveChangedPath(record.ChangedPathEvidence);
+
+        FieldDisclosure recordRedactionDisclosure = record.Redaction.Visibility == RedactionMetadataVisibility.Metadata_only
+            && string.Equals(record.Redaction.ReasonCode, ConfidentialDisclosureStateExtensions.WithheldWireValue, StringComparison.Ordinal)
+            ? FieldDisclosure.Withheld
+            : RedactionDisclosureMapper.FromAuditVisibility(record.Redaction.Visibility);
 
         return new AuditRecordView
         {
@@ -94,8 +109,14 @@ public sealed record AuditRecordView
             Timestamp = timestamp,
             ActorDisclosure = actorDisclosure,
             Actor = actorDisclosure == FieldDisclosure.Visible ? NullIfBlank(record.ActorReference.Value) : null,
+            ActorCorrelationToken = actorDisclosure == FieldDisclosure.Withheld
+                ? RedactionDisclosureMapper.ExtractValidatedCorrelationToken(record.ActorReference.Value)
+                : null,
             OperationDisclosure = operationDisclosure,
             Operation = operationDisclosure == FieldDisclosure.Visible ? NullIfBlank(record.OperationId.Value) : null,
+            OperationCorrelationToken = operationDisclosure == FieldDisclosure.Withheld
+                ? RedactionDisclosureMapper.ExtractValidatedCorrelationToken(record.OperationId.Value)
+                : null,
             TaskId = NullIfBlank(record.TaskId),
             CorrelationId = NullIfBlank(record.CorrelationId),
             ResultStatus = record.ResultStatus,
@@ -105,7 +126,8 @@ public sealed record AuditRecordView
             ChangedPathDisclosure = changedPathDisclosure,
             ChangedPathKind = changedPathKind,
             ChangedPathValue = changedPathValue,
-            RecordRedactionDisclosure = RedactionDisclosureMapper.FromAuditVisibility(record.Redaction.Visibility),
+            ChangedPathCorrelationToken = changedPathCorrelationToken,
+            RecordRedactionDisclosure = recordRedactionDisclosure,
         };
     }
 
@@ -124,13 +146,13 @@ public sealed record AuditRecordView
             : (FieldDisclosure.Unknown, null);
     }
 
-    private static (FieldDisclosure Disclosure, ChangedPathEvidenceEvidenceKind? Kind, string? Value) ResolveChangedPath(
+    private static (FieldDisclosure Disclosure, ChangedPathEvidenceEvidenceKind? Kind, string? Value, string? CorrelationToken) ResolveChangedPath(
         ChangedPathEvidence2? evidence)
     {
         if (evidence is null)
         {
             // No changed-path evidence recorded for this audit record (AC #3 — render Missing, never blank).
-            return (FieldDisclosure.Missing, null, null);
+            return (FieldDisclosure.Missing, null, null, null);
         }
 
         // Metadata-only: surface the digest or opaque reference, never a raw path or content (S-6 / #11).
@@ -140,16 +162,22 @@ public sealed record AuditRecordView
         // digest/reference are absent then, so a classification-only disclosure would mislabel the affordance
         // (e.g. an operator_sanitized "redacted" kind would degrade to Missing/"Not recorded" and contradict
         // the "Redacted" kind label, AC #8). Redacted → the policy-hidden lock (F-5); Unavailable → an honest
-        // Unknown; the value-bearing digest/reference kinds keep the classification-gated disclosure.
+        // Unknown; a canonical pd8_v1_ correlation token → Withheld (PD8 / UX-DR34).
         FieldDisclosure disclosure = evidence.EvidenceKind switch
         {
             ChangedPathEvidenceEvidenceKind.Redacted => FieldDisclosure.Redacted,
             ChangedPathEvidenceEvidenceKind.Unavailable => FieldDisclosure.Unknown,
+            _ when evidence.Classification != DiagnosticFieldClassification.Forbidden
+                && ConfidentialCorrelationToken.TryParse(value, out _) => FieldDisclosure.Withheld,
             _ => RedactionDisclosureMapper.FromDiagnosticClassification(evidence.Classification, value is not null),
         };
 
-        // Defense in depth: a non-Visible disclosure never carries the digest/reference value.
-        return (disclosure, evidence.EvidenceKind, disclosure == FieldDisclosure.Visible ? value : null);
+        string? correlationToken = disclosure == FieldDisclosure.Withheld
+            ? RedactionDisclosureMapper.ExtractValidatedCorrelationToken(value)
+            : null;
+
+        // Defense in depth: a non-Visible disclosure never carries the raw digest/reference value.
+        return (disclosure, evidence.EvidenceKind, disclosure == FieldDisclosure.Visible ? value : null, correlationToken);
     }
 
     private static string? NullIfBlank(string? value)

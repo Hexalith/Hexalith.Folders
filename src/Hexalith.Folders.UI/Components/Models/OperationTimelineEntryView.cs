@@ -42,6 +42,9 @@ public sealed record OperationTimelineEntryView
     /// <summary>Workspace reference value, present only when <see cref="WorkspaceDisclosure"/> is Visible.</summary>
     public required string? Workspace { get; init; }
 
+    /// <summary>Validated canonical <c>pd8_v1_</c> correlation token when <see cref="WorkspaceDisclosure"/> is Withheld.</summary>
+    public string? WorkspaceCorrelationToken { get; init; }
+
     /// <summary>Lifecycle state transitioned FROM (technical metadata, secondary).</summary>
     public required LifecycleState FromState { get; init; }
 
@@ -77,6 +80,9 @@ public sealed record OperationTimelineEntryView
             CorrelationId = NullIfBlank(entry.CorrelationId),
             WorkspaceDisclosure = workspaceDisclosure,
             Workspace = workspaceDisclosure == FieldDisclosure.Visible ? NullIfBlank(entry.WorkspaceReference.Value) : null,
+            WorkspaceCorrelationToken = workspaceDisclosure == FieldDisclosure.Withheld
+                ? RedactionDisclosureMapper.ExtractValidatedCorrelationToken(entry.WorkspaceReference.Value)
+                : null,
             FromState = entry.StateTransition.FromState,
             ToState = entry.StateTransition.ToState,
             Disposition = entry.StateTransition.Disposition,

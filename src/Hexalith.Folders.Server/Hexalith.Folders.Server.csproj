@@ -2,6 +2,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsPublishable>true</IsPublishable>
+    <InvariantGlobalization>false</InvariantGlobalization>
     <EnableContainer>true</EnableContainer>
     <HexalithPublishContainer>true</HexalithPublishContainer>
     <ContainerRepository>hexalith-folders-server</ContainerRepository>

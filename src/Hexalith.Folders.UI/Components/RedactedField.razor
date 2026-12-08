@@ -9,7 +9,11 @@
       class="@AdditionalCssClass">
     @if (IsRedacted)
     {
-        <FluentIcon Value="@FoldersConsoleIcons.LockClosed16()" aria-hidden="true" />
+        <FluentIcon Value="@FoldersConsoleIcons.LockClosed16()" data-fc-icon="lock" aria-hidden="true" />
+    }
+    else if (IsWithheld)
+    {
+        <FluentIcon Value="@FoldersConsoleIcons.WithheldToken16()" data-fc-icon="withheld" aria-hidden="true" />
     }
     @if (Disclosure == Hexalith.Folders.UI.Services.FieldDisclosure.Visible)
     {
@@ -27,5 +31,11 @@
         <FluentText Size="@Typography.Secondary.Size"
                     Weight="@Typography.Secondary.Weight"
                     As="@Typography.Secondary.Tag">@_displayText</FluentText>
+        @if (IsWithheld && _validatedCorrelationToken is not null)
+        {
+            <SafeCopyId Value="@_validatedCorrelationToken"
+                        ColumnHeader="@_correlationTokenColumnHeader"
+                        CodeTestId="redacted-field-correlation-token" />
+        }
     }
 </span>

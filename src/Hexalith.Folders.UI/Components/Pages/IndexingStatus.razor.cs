@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http;
 
 using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.UI.Components.Models;
 using Hexalith.Folders.UI.Services;
 using Hexalith.FrontComposer.Contracts.Attributes;
@@ -166,6 +167,13 @@ public partial class IndexingStatus : ComponentBase, IDisposable
             FolderIndexingStatusEntryIndexingStatus.Reconciliation_required => "Reconciliation required",
             _ => "Unknown",
         };
+
+    private static bool IsWithheld(FolderIndexingStatusEntry row)
+        => string.Equals(row.Sensitivity, ConfidentialDisclosureStateExtensions.WithheldWireValue, StringComparison.Ordinal)
+            || ConfidentialCorrelationToken.TryParse(row.FileVersionReference, out _);
+
+    private static string? ResolveWithheldCorrelationToken(FolderIndexingStatusEntry row)
+        => RedactionDisclosureMapper.ExtractValidatedCorrelationToken(row.FileVersionReference);
 
     private static FieldDisclosure RedactionDisclosure(FolderIndexingStatusEntryRedaction redaction)
         => redaction == FolderIndexingStatusEntryRedaction.Redacted

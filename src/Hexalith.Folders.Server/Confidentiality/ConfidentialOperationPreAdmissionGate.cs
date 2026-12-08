@@ -29,6 +29,23 @@ public sealed partial class ConfidentialOperationPreAdmissionGate(
         classifier ?? throw new ArgumentNullException(nameof(classifier));
 
     /// <summary>
+    /// Returns <see langword="true"/> when confidential mode is active for <paramref name="tenantId"/>
+    /// and the canonical <c>file_path</c> field requires token-only persistence.
+    /// </summary>
+    /// <param name="tenantId">The authoritative managed tenant identifier.</param>
+    /// <param name="workspaceFilePolicyProtectionMode">Optional workspace file policy protection mode.</param>
+    /// <returns><see langword="true"/> when file paths are confidential; otherwise <see langword="false"/>.</returns>
+    internal bool IsFilePathConfidential(string tenantId, string? workspaceFilePolicyProtectionMode = null)
+    {
+        ConfidentialOperationPolicySnapshot policy = MergeWorkspaceFilePolicyProtectionMode(
+            _policySource.ResolveForTenant(tenantId),
+            workspaceFilePolicyProtectionMode);
+        return policy.IsPolicyValid
+            && policy.IsConfidentialModeActive
+            && policy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.FilePath);
+    }
+
+    /// <summary>
     /// Evaluates whether <paramref name="commandType"/> may proceed to admission for <paramref name="tenantId"/>.
     /// </summary>
     /// <param name="tenantId">The authoritative managed tenant identifier.</param>
@@ -305,7 +322,7 @@ public sealed partial class ConfidentialOperationPreAdmissionGate(
                 correlationId);
     }
 
-    private static ConfidentialOperationPolicySnapshot MergeWorkspaceFilePolicyProtectionMode(
+    internal static ConfidentialOperationPolicySnapshot MergeWorkspaceFilePolicyProtectionMode(
         ConfidentialOperationPolicySnapshot policy,
         string? workspaceFilePolicyProtectionMode)
     {

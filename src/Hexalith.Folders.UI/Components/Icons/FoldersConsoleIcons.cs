@@ -18,6 +18,10 @@ public static class FoldersConsoleIcons
 {
     private const string LockClosedPath = "<path d=\"M8 1a3 3 0 0 0-3 3v2H4.5A1.5 1.5 0 0 0 3 7.5v6A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 11.5 6H11V4a3 3 0 0 0-3-3Zm2 5H6V4a2 2 0 1 1 4 0v2Z\"/>";
 
+    // Story 12.7-D / PD8 / UX-DR34 — distinct non-lock 16px shield-token glyph for withheld operational
+    // evidence (no durable cleartext exists to reveal), visually distinct from LockClosed16 (policy redaction).
+    private const string WithheldTokenPath = "<path d=\"M8 1.5 2.5 3.7v4.1c0 3.3 2.3 5.8 5.5 6.7 3.2-.9 5.5-3.4 5.5-6.7V3.7L8 1.5Zm0 3a1.25 1.25 0 0 1 1.25 1.25v1.5a1.25 1.25 0 0 1-2.5 0v-1.5A1.25 1.25 0 0 1 8 4.5Zm-2.5 5.25a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1-.75-.75Z\"/>";
+
     // Story 6.6 — hand-authored 16px status glyphs for the Trust Matrix (UX-DR9 cells need an icon)
     // and the safe-error panel. Authored as core Fluent UI Icon paths for the same reason as
     // LockClosed16: the …Components.Icons package is deliberately off the reference graph.
@@ -30,6 +34,9 @@ public static class FoldersConsoleIcons
 
     /// <summary>Creates the F-5 closed-padlock affordance icon at 16px.</summary>
     public static Icon LockClosed16() => Create("LockClosed", IconSize.Size16, LockClosedPath);
+
+    /// <summary>Creates the PD8 / UX-DR34 non-lock withheld-evidence shield-token icon at 16px.</summary>
+    public static Icon WithheldToken16() => Create("WithheldToken", IconSize.Size16, WithheldTokenPath);
 
     /// <summary>Creates the success/ready status glyph at 16px.</summary>
     public static Icon CheckmarkCircle16() => Create("CheckmarkCircle", IconSize.Size16, CheckmarkCirclePath);

@@ -206,11 +206,14 @@ public sealed class AccessibilityContractSweepTests
         tokens.Distinct(StringComparer.Ordinal).Count().ShouldBe(Enum.GetValues<FieldDisclosure>().Length);
 
         Render(ctx, FieldDisclosure.Redacted, value: "SENTINEL-LEAK-6-11").Markup.ShouldNotContain("SENTINEL-LEAK-6-11");
-        Render(ctx, FieldDisclosure.Redacted).FindAll("svg").Count.ShouldBeGreaterThanOrEqualTo(1);
+        Render(ctx, FieldDisclosure.Withheld, value: "SENTINEL-LEAK-12-7-D").Markup.ShouldNotContain("SENTINEL-LEAK-12-7-D");
+        Render(ctx, FieldDisclosure.Redacted).FindAll("[data-fc-icon=\"lock\"]").Count.ShouldBe(1);
+        Render(ctx, FieldDisclosure.Withheld).FindAll("[data-fc-icon=\"withheld\"]").Count.ShouldBe(1);
+        Render(ctx, FieldDisclosure.Withheld).FindAll("[data-fc-icon=\"lock\"]").ShouldBeEmpty();
         Render(ctx, FieldDisclosure.Unknown).FindAll("svg").ShouldBeEmpty();
         Render(ctx, FieldDisclosure.Missing).FindAll("svg").ShouldBeEmpty();
 
-        foreach (FieldDisclosure disclosure in new[] { FieldDisclosure.Redacted, FieldDisclosure.Unknown, FieldDisclosure.Missing })
+        foreach (FieldDisclosure disclosure in new[] { FieldDisclosure.Redacted, FieldDisclosure.Withheld, FieldDisclosure.Unknown, FieldDisclosure.Missing })
         {
             IRenderedComponent<RedactedField> rendered = ctx.Render<RedactedField>(p => p
                 .Add(f => f.Disclosure, disclosure)

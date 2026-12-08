@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Contracts.Confidentiality;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -179,6 +180,8 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
             return new(DiagnosticReadResultCode.NotFoundSafe, null, safeCorrelationId);
         }
 
+        view = NormalizeConfidentialView(view);
+
         if (!OpsConsoleDiagnosticBounds.IsWithinBounds(view, fieldClassifications(view)))
         {
             LogBoundsExceeded(_logger, typeof(TView).Name);
@@ -213,6 +216,35 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
         Level = LogLevel.Warning,
         Message = "Ops-console diagnostics view {ViewType} exceeded metadata-only count or size bounds; returning ReadModelUnavailable.")]
     private static partial void LogBoundsExceeded(ILogger logger, string viewType);
+
+    private static TView NormalizeConfidentialView<TView>(TView view)
+        where TView : class
+    {
+        if (view is DirtyStateDiagnosticsView dirty
+            && dirty.ChangedPathEvidence is { } pathEvidence
+            && !string.Equals(pathEvidence.EvidenceKind, "redacted", StringComparison.Ordinal)
+            && (ConfidentialCorrelationToken.TryParse(pathEvidence.Reference, out ConfidentialCorrelationToken? pathToken)
+                || ConfidentialCorrelationToken.TryParse(pathEvidence.Digest, out pathToken)))
+        {
+            return (TView)(object)(dirty with
+            {
+                ChangedPathEvidence = ChangedPathEvidenceView.Withheld(pathToken, pathEvidence.Classification),
+            });
+        }
+
+        if (view is LockDiagnosticsView lockView
+            && lockView.LockReference is { } lockRef
+            && !string.Equals(lockRef.Redaction.Visibility, "redacted", StringComparison.Ordinal)
+            && ConfidentialCorrelationToken.TryParse(lockRef.Value, out ConfidentialCorrelationToken? lockToken))
+        {
+            return (TView)(object)(lockView with
+            {
+                LockReference = RedactableDiagnosticIdentifierView.Withheld(lockToken, lockRef.Classification),
+            });
+        }
+
+        return view;
+    }
 
     private static bool MatchesWorkspace(
         string viewTenantId,

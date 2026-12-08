@@ -142,9 +142,9 @@ public sealed partial class OperationsAuditDocsConformanceTests
     public void RedactionDocVocabulariesEqualWireAndPresentationEnums()
     {
         HashSet<string> wire = ParseRedactionVisibility();
-        AssertSetEquals(wire, ["metadata_only", "redacted"], "RedactionVisibility must have exactly the 2 wire members.");
+        AssertSetEquals(wire, ["metadata_only", "redacted", "withheld"], "RedactionVisibility must have exactly the 3 wire members.");
         HashSet<string> presentation = ParseEnumMembers(FieldDisclosurePath);
-        AssertSetEquals(presentation, ["Visible", "Redacted", "Unknown", "Missing"], "FieldDisclosure must have exactly the 4 presentation members.");
+        AssertSetEquals(presentation, ["Visible", "Redacted", "Withheld", "Unknown", "Missing"], "FieldDisclosure must have exactly the 5 presentation members.");
 
         HashSet<string> docWire = FirstColumnBacktickTokens(AuditDocPath, "<!-- redaction-wire-vocabulary -->");
         AssertSetEquals(docWire, wire, "audit doc wire redaction vocabulary must equal RedactionVisibility exactly.");

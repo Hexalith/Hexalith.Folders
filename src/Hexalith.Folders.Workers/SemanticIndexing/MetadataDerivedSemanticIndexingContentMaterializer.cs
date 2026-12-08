@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.SemanticIndexing;
 
 namespace Hexalith.Folders.Workers.SemanticIndexing;
@@ -44,6 +45,16 @@ internal sealed class MetadataDerivedSemanticIndexingContentMaterializer : ISema
             [FoldersSemanticIndexingAttributes.TypeClassificationAttribute] = typeClassification,
             [FoldersSemanticIndexingAttributes.WorkspaceIdAttribute] = request.Identity.WorkspaceId,
         };
+
+        if (ConfidentialCorrelationToken.TryParse(
+            request.Identity.PathMetadataDigest,
+            out ConfidentialCorrelationToken? pathToken))
+        {
+            curatedAttributes[FoldersSemanticIndexingAttributes.DisclosureAttribute] =
+                FoldersSemanticIndexingAttributes.DisclosureWithheld;
+            curatedAttributes[FoldersSemanticIndexingAttributes.PathCorrelationTokenAttribute] =
+                pathToken.Value;
+        }
 
         return ValueTask.FromResult(SemanticIndexingContentMaterializationResult.Available(
             Encoding.UTF8.GetBytes(curatedText),

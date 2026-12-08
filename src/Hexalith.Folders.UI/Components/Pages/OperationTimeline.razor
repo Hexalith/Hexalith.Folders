@@ -115,7 +115,7 @@
                             }
                         </td>
                         <td>
-                            <RedactedField Disclosure="@row.WorkspaceDisclosure" Value="@row.Workspace" Monospace="true" ColumnHeader="Workspace" />
+                            <RedactedField Disclosure="@row.WorkspaceDisclosure" Value="@row.Workspace" CorrelationToken="@row.WorkspaceCorrelationToken" Monospace="true" ColumnHeader="Workspace" />
                         </td>
                         <td data-testid="console-page-operation-timeline-transition">
                             @* Disposition is the primary visual (F-4); technical from→to is muted secondary metadata. *@

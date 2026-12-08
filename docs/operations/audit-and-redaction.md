@@ -168,10 +168,10 @@ The redaction rule (F-5 / architecture concern #11) is the **visibly-distinct** 
 Silent truncation or hiding is an operator-facing correctness bug. Two distinct vocabularies express this, and
 they are **never conflated**.
 
-### Wire vocabulary — `RedactionVisibility` (2 members)
+### Wire vocabulary — `RedactionVisibility` (3 members)
 
 The wire enum `RedactionVisibility`
-(`src/Hexalith.Folders.Contracts/Projections/Audit/RedactionVisibility.cs`) has **exactly 2 members**, plus a
+(`src/Hexalith.Folders.Contracts/Projections/Audit/RedactionVisibility.cs`) has **exactly 3 members**, plus a
 `reasonCode` matching `^[a-z][a-z0-9_]{0,79}$` on `RedactionMetadata`:
 
 <!-- redaction-wire-vocabulary -->
@@ -180,25 +180,29 @@ The wire enum `RedactionVisibility`
 |---|
 | `metadata_only` |
 | `redacted` |
+| `withheld` |
 
-### Presentation vocabulary — `FieldDisclosure` (4 members)
+### Presentation vocabulary — `FieldDisclosure` (5 members)
 
-The presentation enum `FieldDisclosure` (`src/Hexalith.Folders.UI/Services/FieldDisclosure.cs`) has **4
+The presentation enum `FieldDisclosure` (`src/Hexalith.Folders.UI/Services/FieldDisclosure.cs`) has **5
 members**, each carrying a distinct `data-fc-disclosure` token. It is **not** a wire enum (it carries no
-`[EnumMember]` attribute and never crosses the wire); it is the single rendering classification the four
-field-shaped SDK redaction signals collapse into, via `RedactionDisclosureMapper`:
+`[EnumMember]` attribute and never crosses the wire); it is the single rendering classification the
+field-shaped SDK redaction signals and confidential disclosure states collapse into, via
+`RedactionDisclosureMapper`:
 
 <!-- redaction-presentation-vocabulary -->
 
 | Disclosure | data-fc-disclosure | Affordance |
 |---|---|---|
 | `Visible` | visible | value rendered as-is |
-| `Redacted` | redacted | lock-icon affordance + explanatory text |
+| `Redacted` | redacted | lock-icon affordance + policy-hidden explanatory text |
+| `Withheld` | withheld | non-lock icon + explanatory text stating no durable cleartext exists to reveal (+ optional validated `pd8_v1_` correlation token) |
 | `Unknown` | unknown | distinct, no lock icon |
 | `Missing` | missing | distinct, no lock icon |
 
-Only `Redacted` renders a lock-icon affordance; `Unknown` and `Missing` render distinctly and carry no lock
-icon — that is how redacted stays visibly distinct from unknown and missing.
+Only `Redacted` renders a lock-icon affordance; `Withheld` renders a distinct non-lock icon and copy stating
+no durable cleartext exists to reveal; `Unknown` and `Missing` render distinctly and carry no icon — that is
+how redacted stays visibly distinct from unknown and missing.
 
 ### Redacted-implies-no-value invariant
 

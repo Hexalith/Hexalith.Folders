@@ -1,4 +1,5 @@
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.TenantAccess;
 
 using Microsoft.Extensions.Logging;
@@ -628,6 +629,12 @@ public sealed class WorkspaceStatusQueryHandler(
             return true;
         }
 
+        if (ConfidentialCorrelationToken.TryParse(value, out _))
+        {
+            reasonCode = string.Empty;
+            return true;
+        }
+
         if (value.Length is < 16 or > 128 || !value.StartsWith("digest_", StringComparison.Ordinal))
         {
             reasonCode = "changed_path_digest_invalid";
@@ -649,7 +656,7 @@ public sealed class WorkspaceStatusQueryHandler(
 
     private static bool IsCommitReferenceClassification(string? value, out string reasonCode)
     {
-        if (value is null or "opaque_reference" or "redacted" or "unavailable")
+        if (value is null or "opaque_reference" or "redacted" or "unavailable" or ConfidentialDisclosureStateExtensions.WithheldWireValue)
         {
             reasonCode = string.Empty;
             return true;

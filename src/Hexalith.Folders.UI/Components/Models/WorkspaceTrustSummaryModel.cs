@@ -61,17 +61,26 @@ public sealed record WorkspaceTrustSummaryModel
     /// <summary>Repository-binding identifier value (rendered only when the disclosure is visible).</summary>
     public string? RepositoryBinding { get; init; }
 
+    /// <summary>Validated canonical <c>pd8_v1_</c> correlation token when <see cref="RepositoryBindingDisclosure"/> is Withheld.</summary>
+    public string? RepositoryBindingCorrelationToken { get; init; }
+
     /// <summary>Disclosure for the provider-binding reference (tenant-sensitive).</summary>
     public FieldDisclosure ProviderDisclosure { get; init; } = FieldDisclosure.Unknown;
 
     /// <summary>Provider-binding reference value (rendered only when the disclosure is visible).</summary>
     public string? Provider { get; init; }
 
+    /// <summary>Validated canonical <c>pd8_v1_</c> correlation token when <see cref="ProviderDisclosure"/> is Withheld.</summary>
+    public string? ProviderCorrelationToken { get; init; }
+
     /// <summary>Disclosure for the commit reference (never a raw hash; classification only).</summary>
     public FieldDisclosure CommitReferenceDisclosure { get; init; } = FieldDisclosure.Unknown;
 
     /// <summary>Commit-reference classification text (rendered only when the disclosure is visible).</summary>
     public string? CommitReferenceText { get; init; }
+
+    /// <summary>Validated canonical <c>pd8_v1_</c> correlation token when <see cref="CommitReferenceDisclosure"/> is Withheld.</summary>
+    public string? CommitCorrelationToken { get; init; }
 
     /// <summary>Latest reason category (from <c>WorkspaceStatus.LastFailureCategory</c>); <c>Success</c> means none.</summary>
     public CanonicalErrorCategory LatestReasonCategory { get; init; } = CanonicalErrorCategory.Success;

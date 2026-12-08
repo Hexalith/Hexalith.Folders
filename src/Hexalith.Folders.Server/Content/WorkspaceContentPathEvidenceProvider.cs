@@ -1,5 +1,6 @@
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Server.Confidentiality;
 using Microsoft.AspNetCore.Http;
@@ -18,7 +19,11 @@ internal sealed class WorkspaceContentPathEvidenceProvider(IAuthoritativeContent
         {
             var policy = policies.Capture();
             var path = request.PathMetadata;
-            if (path is null || policy.Classify(path) is "excluded" or "restricted")
+            if (path is null
+                || (!(ConfidentialCorrelationToken.TryParse(path.NormalizedPath, out _)
+                        && path.PathPolicyClass is "content_allowed" or "metadata_only"
+                        && confidentialGate.IsFilePathConfidential(request.ManagedTenantId, policy.ProtectionMode))
+                    && policy.Classify(path) is "excluded" or "restricted"))
                 return new(WorkspacePathPolicyEvidenceDecision.SymlinkEscape);
             var confidentialEvaluation = await confidentialGate.EvaluateForFolderAsync(
                 request.ManagedTenantId,

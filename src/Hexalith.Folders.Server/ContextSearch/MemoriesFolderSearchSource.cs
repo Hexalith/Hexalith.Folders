@@ -1,5 +1,6 @@
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Queries.ContextSearch;
+using Hexalith.Folders.Server;
 
 using Hexalith.Memories.Client.Rest;
 
@@ -131,7 +132,8 @@ internal sealed partial class MemoriesFolderSearchSource(
         string sourceUri = scored.SourceUri;
         if (!double.IsFinite(scored.Score)
             || string.IsNullOrWhiteSpace(sourceUri)
-            || !sourceUri.StartsWith(SourceUriScheme, StringComparison.Ordinal))
+            || !sourceUri.StartsWith(SourceUriScheme, StringComparison.Ordinal)
+            || FolderSensitiveDiagnosticDetector.ContainsSecret(sourceUri))
         {
             return false;
         }
@@ -144,7 +146,7 @@ internal sealed partial class MemoriesFolderSearchSource(
             || !string.Equals(parts[3], FoldersMarker, StringComparison.Ordinal)
             || !string.Equals(parts[5], WorkspacesMarker, StringComparison.Ordinal)
             || !string.Equals(parts[7], FileVersionsMarker, StringComparison.Ordinal)
-            || parts.Any(static part => part.Length == 0))
+            || parts.Any(static part => part.Length == 0 || !IsSafeSourceUriSegment(part)))
         {
             return false;
         }
@@ -156,6 +158,28 @@ internal sealed partial class MemoriesFolderSearchSource(
             parts[6],
             parts[8],
             scored.Score);
+        return true;
+    }
+
+    private static bool IsSafeSourceUriSegment(string segment)
+    {
+        if (segment.Length > 256
+            || segment is "." or ".."
+            || segment.Contains("..", StringComparison.Ordinal)
+            || segment.Contains('\\', StringComparison.Ordinal)
+            || segment.Contains("://", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (char c in segment)
+        {
+            if (char.IsControl(c) || char.IsWhiteSpace(c))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

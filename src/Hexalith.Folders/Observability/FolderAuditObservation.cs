@@ -29,7 +29,7 @@ public sealed record FolderAuditObservation(
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public string DurationEvidence => RedactionState == FolderAuditRedactionState.Redacted
+    public string DurationEvidence => RedactionState is FolderAuditRedactionState.Redacted or FolderAuditRedactionState.Withheld
         ? FolderAuditSanitizer.DurationBucket(Duration)
         : Duration.TotalMilliseconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 

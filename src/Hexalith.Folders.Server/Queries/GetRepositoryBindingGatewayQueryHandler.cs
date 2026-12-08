@@ -1,7 +1,9 @@
 using Hexalith.EventStore.Contracts.Queries;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Server.Confidentiality;
 
 using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 
@@ -9,7 +11,8 @@ namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized GetRepositoryBinding projection through the Gateway.</summary>
 internal sealed class GetRepositoryBindingGatewayQueryHandler(GatewayQueryExecutionSupport support,
-    FolderLifecycleStatusQueryHandler handler)
+    FolderLifecycleStatusQueryHandler handler,
+    IConfidentialOperationPolicySource? confidentialPolicySource = null)
     : GatewayQueryHandler<GetRepositoryBinding>(support, EventuallyConsistent,
         "read_metadata", static payload => payload.FolderId)
 {
@@ -36,6 +39,16 @@ internal sealed class GetRepositoryBindingGatewayQueryHandler(GatewayQueryExecut
             return Denied;
         }
 
+        bool isWithheld = ConfidentialCorrelationToken.TryParse(result.RepositoryBindingId, out _)
+            || ConfidentialCorrelationToken.TryParse(result.ProviderBindingRef, out _);
+        if (!isWithheld && confidentialPolicySource is not null)
+        {
+            ConfidentialOperationPolicySnapshot policy = confidentialPolicySource.ResolveForTenant(query.TenantId);
+            isWithheld = policy.IsPolicyValid
+                && policy.IsConfidentialModeActive
+                && policy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.RepositoryName);
+        }
+
         return Success(new
         {
             result.RepositoryBindingId,
@@ -43,6 +56,7 @@ internal sealed class GetRepositoryBindingGatewayQueryHandler(GatewayQueryExecut
             result.ProviderBindingRef,
             bindingState,
             sensitiveMetadataTier = "tenant_sensitive",
+            disclosure = isWithheld ? ConfidentialDisclosureStateExtensions.WithheldWireValue : null,
         }, result.Freshness);
     }
 }

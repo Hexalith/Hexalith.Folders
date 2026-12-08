@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.Serialization;
 
 using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.FrontComposer.Contracts.Attributes;
 
 namespace Hexalith.Folders.UI.Services;
@@ -41,7 +42,8 @@ public static class ConsoleStatusText
         ["response_limit_exceeded"] = "The result exceeded the response size budget; narrow the scope.",
         ["query_timeout"] = "The query timed out before completing; try again or narrow the scope.",
         ["concurrency_conflict"] = "The operation conflicted with newer state; refresh before retrying.",
-        ["redacted"] = "The requested evidence is withheld by tenant policy.",
+        ["redacted"] = "The requested evidence is hidden by tenant policy.",
+        ["withheld"] = "This operational value is withheld from durable storage — no durable cleartext exists to reveal.",
         ["internal_error"] = "An internal error prevented this view from rendering.",
 
         // Tokens the server actually emits on the live denial path (FolderAuthorizationDenialMapper /
@@ -151,6 +153,32 @@ public static class ConsoleStatusText
             CommitEvidenceCommitReferenceClassification.Unavailable => FieldDisclosure.Unknown,
             _ => throw new ArgumentOutOfRangeException(nameof(classification), classification, "Unknown commit reference classification."),
         };
+
+    /// <summary>
+    /// Maps commit evidence classification plus optional redaction/digest metadata to a
+    /// <see cref="FieldDisclosure"/>, distinguishing policy <see cref="FieldDisclosure.Redacted"/> from
+    /// PD8 <see cref="FieldDisclosure.Withheld"/> when a <c>withheld</c> reason code or canonical
+    /// <c>pd8_v1_</c> correlation token is present.
+    /// </summary>
+    public static FieldDisclosure ResolveCommitDisclosure(
+        CommitEvidenceCommitReferenceClassification classification,
+        RedactionMetadata? redaction,
+        string? changedPathMetadataDigest)
+    {
+        if (classification == CommitEvidenceCommitReferenceClassification.Redacted
+            || redaction?.Visibility == RedactionMetadataVisibility.Redacted)
+        {
+            return FieldDisclosure.Redacted;
+        }
+
+        if (string.Equals(redaction?.ReasonCode, ConfidentialDisclosureStateExtensions.WithheldWireValue, StringComparison.Ordinal)
+            || ConfidentialCorrelationToken.TryParse(changedPathMetadataDigest, out _))
+        {
+            return FieldDisclosure.Withheld;
+        }
+
+        return ResolveCommitDisclosure(classification);
+    }
 
     /// <summary>The disclosed value shown for a commit reference (metadata classification only, never a hash).</summary>
     public static string ResolveCommitReferenceText(CommitEvidenceCommitReferenceClassification classification)

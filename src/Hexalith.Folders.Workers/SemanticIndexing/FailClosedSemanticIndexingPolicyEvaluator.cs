@@ -1,4 +1,5 @@
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
 
@@ -99,6 +100,15 @@ internal sealed class FailClosedSemanticIndexingPolicyEvaluator : ISemanticIndex
                 retryable: false);
         }
 
+        // Gate 3b: verify PathMetadataDigest is either a canonical 64-hex digest or a canonical pd8_v1_ token.
+        // Never allow raw file paths, path separators, traversal sequences, or locator URIs into indexing.
+        if (!IsSafePathDigestOrToken(entry.Identity.PathMetadataDigest))
+        {
+            return SemanticIndexingPolicyEvaluationResult.Skipped(
+                "path_evidence_unsafe",
+                retryable: false);
+        }
+
         // Gate 4 (AC3 order): sensitivity classification.
         if (IsRedactedSensitivity(pathPolicyClass))
         {
@@ -137,6 +147,30 @@ internal sealed class FailClosedSemanticIndexingPolicyEvaluator : ISemanticIndex
         return SemanticIndexingPolicyEvaluationResult.Allowed(
             "tenant_sensitive",
             "accepted_mutation_authorized");
+    }
+
+    private static bool IsSafePathDigestOrToken(string? pathMetadataDigest)
+    {
+        if (string.IsNullOrWhiteSpace(pathMetadataDigest))
+        {
+            return false;
+        }
+
+        if (ConfidentialCorrelationToken.TryParse(pathMetadataDigest, out _))
+        {
+            return true;
+        }
+
+        if (pathMetadataDigest.Length > 128
+            || pathMetadataDigest.Contains('/', StringComparison.Ordinal)
+            || pathMetadataDigest.Contains('\\', StringComparison.Ordinal)
+            || pathMetadataDigest.Contains("..", StringComparison.Ordinal)
+            || pathMetadataDigest.Contains("://", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return pathMetadataDigest.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or ':' or '-');
     }
 
     private static bool IsValidPathPolicyClass(string pathPolicyClass)

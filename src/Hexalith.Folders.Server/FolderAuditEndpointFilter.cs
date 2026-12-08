@@ -1,12 +1,15 @@
 using System.Diagnostics;
 
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Observability;
 using Hexalith.Folders.Providers.Shared;
+using Hexalith.Folders.Server.Confidentiality;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hexalith.Folders.Server;
 
@@ -120,7 +123,11 @@ public sealed class FolderAuditEndpointFilter(
             ProviderReference = ProviderReference(result),
             Timestamp = DateTimeOffset.UtcNow,
             Duration = duration,
-            RedactionState = exception is null ? FolderAuditRedactionState.MetadataOnly : FolderAuditRedactionState.Redacted,
+            RedactionState = exception is not null
+                ? FolderAuditRedactionState.Redacted
+                : IsWithheldProblem(result) || IsConfidentialTenantActive(httpContext, _tenantContext.AuthoritativeTenantId)
+                    ? FolderAuditRedactionState.Withheld
+                    : FolderAuditRedactionState.MetadataOnly,
             SanitizedCategory = destinationDenied ? ProviderDestinationProhibitedException.ReasonCode : Category(statusCode, exception, isIdempotentReplay),
             IsRetry = Header(httpContext, "X-Hexalith-Retry") is not null,
             IsIdempotentReplay = isIdempotentReplay,
@@ -325,4 +332,29 @@ public sealed class FolderAuditEndpointFilter(
         return property?.PropertyType == typeof(bool)
             && property.GetValue(valueResult.Value) is true;
     }
+
+    private static bool IsConfidentialTenantActive(HttpContext httpContext, string? tenantId)
+    {
+        if (string.IsNullOrWhiteSpace(tenantId))
+        {
+            return false;
+        }
+
+        IConfidentialOperationPolicySource? policySource = httpContext.RequestServices
+            .GetService<IConfidentialOperationPolicySource>();
+        if (policySource is null)
+        {
+            return false;
+        }
+
+        ConfidentialOperationPolicySnapshot policy = policySource.ResolveForTenant(tenantId);
+        return policy.IsPolicyValid && policy.IsConfidentialModeActive;
+    }
+
+    private static bool IsWithheldProblem(object? result)
+        => result is ProblemHttpResult problem
+            && problem.ProblemDetails.Extensions.TryGetValue("details", out object? detailsObj)
+            && detailsObj is IDictionary<string, object?> details
+            && details.TryGetValue("visibility", out object? visibilityObj)
+            && string.Equals(visibilityObj as string, "withheld", StringComparison.Ordinal);
 }

@@ -1,4 +1,5 @@
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
@@ -24,6 +25,7 @@ public sealed class FolderIndexingStatusQueryHandler(
     private const string ActorPresentIdentifier = "actor_present";
     private const string SensitivityTenant = "tenant_sensitive";
     private const string SensitivityRestricted = "restricted";
+    private const string SensitivityWithheld = "withheld";
     private const string RedactionNone = "not_redacted";
     private const string RedactionRedacted = "redacted";
     private const string UnknownReasonCode = "unknown";
@@ -104,12 +106,20 @@ public sealed class FolderIndexingStatusQueryHandler(
             .Take(MaxItems))
         {
             bool redacted = IsSensitive(entry.Evidence.PathPolicyClass);
+            string? correlationToken = TryResolveCorrelationToken(entry);
+            bool withheld = !redacted
+                && (correlationToken is not null
+                    || string.Equals(
+                        entry.Evidence.DisclosureState,
+                        ConfidentialDisclosureStateExtensions.WithheldWireValue,
+                        StringComparison.Ordinal));
             items.Add(new FolderIndexingStatusItem(
                 entry.Identity.FileVersionId,
                 entry.Status.ToStatusCode(),
                 SafeReasonCode(entry.ReasonCode),
-                redacted ? SensitivityRestricted : SensitivityTenant,
-                redacted ? RedactionRedacted : RedactionNone));
+                redacted ? SensitivityRestricted : withheld ? SensitivityWithheld : SensitivityTenant,
+                redacted ? RedactionRedacted : RedactionNone,
+                withheld ? correlationToken : null));
         }
 
         return new FolderIndexingStatusQueryResult(
@@ -125,6 +135,21 @@ public sealed class FolderIndexingStatusQueryHandler(
             query.CorrelationId,
             query.TaskId,
             AuthorizationDenial: null);
+    }
+
+    private static string? TryResolveCorrelationToken(SemanticIndexingBridgeEntry entry)
+    {
+        if (ConfidentialCorrelationToken.TryParse(entry.Evidence.PathCorrelationToken, out ConfidentialCorrelationToken? evidenceToken))
+        {
+            return evidenceToken.Value;
+        }
+
+        if (ConfidentialCorrelationToken.TryParse(entry.Identity.PathMetadataDigest, out ConfidentialCorrelationToken? digestToken))
+        {
+            return digestToken.Value;
+        }
+
+        return null;
     }
 
     private static bool IsSensitive(string? pathPolicyClass)
