@@ -1391,6 +1391,7 @@ tests/Hexalith.Folders.Server.Tests/ChangingTenantAccessProjectionStore.cs
 tests/Hexalith.Folders.Server.Tests/CommitWorkspaceProcessEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialEventWriteBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialOperationPreAdmissionTests.cs
+tests/Hexalith.Folders.Server.Tests/ConfidentialSafetyQualificationTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfigureProviderBindingEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CreateFolderEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CurrentSdkSourceHeadBoundaryTests.cs

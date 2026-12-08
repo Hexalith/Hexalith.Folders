@@ -41,6 +41,21 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
 {
     /// <summary>Enables a distinct mutation-serving process only for content qualification.</summary>
     protected virtual bool QualifyContentReplica => false;
+
+    /// <summary>Gets the workspace file policy protection mode injected on the Folders host.</summary>
+    protected virtual string WorkspaceFilePolicyProtectionMode => "non_confidential";
+
+    /// <summary>Gets optional additional human permissions added to the disposable Keycloak user for specialized qualification.</summary>
+    protected virtual IEnumerable<string> AdditionalIdentityPermissions => [];
+
+    /// <summary>Gets the fixture-owned temporary directory.</summary>
+    protected string TemporaryDirectory => _temporaryDirectory;
+
+    /// <summary>Allows derived qualification fixtures to inject additional host environment variables without altering base durability topology.</summary>
+    /// <param name="builder">The Aspire distributed application testing builder.</param>
+    protected virtual void ConfigureAdditionalHostEnvironment(IDistributedApplicationTestingBuilder builder)
+    {
+    }
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     internal ConcurrentBag<double> CommandAcknowledgementMilliseconds { get; } = [];
     internal ConcurrentBag<double> OperationalDeliveryMilliseconds { get; } = [];
@@ -175,6 +190,106 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
     /// <summary>Checks actual body-key absence after governed physical deletion without reading content into diagnostics.</summary>
     public async Task<bool> QualificationPersistedKeyExistsAsync(string key)
         => (await FolderDurabilityProcess.RunAsync("docker", "exec", _redisName!, "redis-cli", "--raw", "EXISTS", key).ConfigureAwait(false)).Trim() == "1";
+
+    /// <summary>
+    /// Sweeps every key and value across all Redis data types in this fixture's isolated Redis instance
+    /// using <c>SCAN</c>, checking raw UTF-8, JSON <c>\uXXXX</c>-escaped Unicode forms, and Base64-decoded
+    /// payload blobs without echoing any key names, payloads, or matched text into diagnostics.
+    /// </summary>
+    /// <param name="forbiddenSubstrings">The synthetic sentinels or key encodings that must have zero matches.</param>
+    /// <returns>The total Redis keys scanned, exact count of forbidden substring matches, and Base64 blobs decoded.</returns>
+    public async Task<(int TotalKeysScanned, int TotalMatches, int Base64BlobsDecoded)> SweepRedisForForbiddenSubstringsAsync(
+        IReadOnlyCollection<string> forbiddenSubstrings)
+    {
+        ArgumentNullException.ThrowIfNull(forbiddenSubstrings);
+        HashSet<string> expandedNeedles = new(StringComparer.Ordinal);
+        foreach (string candidate in forbiddenSubstrings)
+        {
+            if (string.IsNullOrEmpty(candidate))
+            {
+                continue;
+            }
+
+            _ = expandedNeedles.Add(candidate);
+            string jsonLower = ToJsonUnicodeEscaped(candidate, uppercaseHex: false);
+            string jsonUpper = ToJsonUnicodeEscaped(candidate, uppercaseHex: true);
+            if (!string.Equals(jsonLower, candidate, StringComparison.Ordinal))
+            {
+                _ = expandedNeedles.Add(jsonLower);
+                _ = expandedNeedles.Add(jsonUpper);
+            }
+        }
+
+        string[] needles = [.. expandedNeedles];
+        const string script =
+            "local b64chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'; " +
+            "local b64map={}; for i=1,#b64chars do b64map[string.byte(b64chars,i)]=i-1 end; " +
+            "local function b64decode(data) " +
+            "  local len=#data; if len<16 or (len%4)~=0 then return nil end; " +
+            "  local out={}; local oi=1; " +
+            "  for i=1,len,4 do " +
+            "    local a=b64map[string.byte(data,i)]; local b=b64map[string.byte(data,i+1)]; " +
+            "    local c3=string.byte(data,i+2); local c4=string.byte(data,i+3); " +
+            "    local c=(c3==61) and 0 or b64map[c3]; local d=(c4==61) and 0 or b64map[c4]; " +
+            "    if not a or not b or not c or not d then return nil end; " +
+            "    local n=a*262144+b*4096+c*64+d; " +
+            "    out[oi]=string.char(math.floor(n/65536)%256); oi=oi+1; " +
+            "    if c3~=61 then out[oi]=string.char(math.floor(n/256)%256); oi=oi+1 end; " +
+            "    if c4~=61 then out[oi]=string.char(n%256); oi=oi+1 end; " +
+            "  end; return table.concat(out); " +
+            "end; " +
+            "local c='0'; local scanned=0; local matches=0; local b64decoded=0; " +
+            "local function checkraw(s) if not s or #s==0 then return end; local low=string.lower(s); for i=1,#ARGV do local n=ARGV[i]; if string.find(s,n,1,true) or string.find(low,string.lower(n),1,true) then matches=matches+1 end end end; " +
+            "local function check(s) " +
+            "  if not s or #s==0 then return end; checkraw(s); " +
+            "  local norm=string.gsub(string.gsub(s,'\\\\u002[Bb]','+'),'\\\\/','/'); " +
+            "  for tok in string.gmatch(norm,'[A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/][A-Za-z0-9+/]+=?=?') do " +
+            "    local dec=b64decode(tok); if dec then b64decoded=b64decoded+1; checkraw(dec) end " +
+            "  end " +
+            "end; " +
+            "repeat local r=redis.call('SCAN',c,'COUNT',1000); c=r[1]; " +
+            "for _,k in ipairs(r[2]) do scanned=scanned+1; checkraw(k); local t=redis.call('TYPE',k).ok; " +
+            "if t=='string' then check(redis.call('GET',k)) " +
+            "elseif t=='hash' then local hv=redis.call('HGETALL',k); for j=1,#hv do check(hv[j]) end " +
+            "elseif t=='list' then local lv=redis.call('LRANGE',k,0,-1); for j=1,#lv do check(lv[j]) end " +
+            "elseif t=='set' then local sv=redis.call('SMEMBERS',k); for j=1,#sv do check(sv[j]) end " +
+            "elseif t=='zset' then local zv=redis.call('ZRANGE',k,0,-1); for j=1,#zv do check(zv[j]) end " +
+            "elseif t=='stream' then local st=redis.call('XRANGE',k,'-','+'); for j=1,#st do local fields=st[j][2]; for m=1,#fields do check(fields[m]) end end " +
+            "end end until c=='0'; return {scanned,matches,b64decoded}";
+        List<string> args = ["exec", _redisName!, "redis-cli", "--raw", "EVAL", script, "0"];
+        args.AddRange(needles);
+        string raw = await FolderDurabilityProcess.RunAsync("docker", [.. args]).ConfigureAwait(false);
+        string[] lines = raw.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length < 3)
+        {
+            throw new InvalidOperationException("Unexpected Redis sweep output.");
+        }
+
+        return (
+            int.Parse(lines[0], System.Globalization.CultureInfo.InvariantCulture),
+            int.Parse(lines[1], System.Globalization.CultureInfo.InvariantCulture),
+            int.Parse(lines[2], System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private static string ToJsonUnicodeEscaped(string value, bool uppercaseHex)
+    {
+        StringBuilder sb = new(value.Length + 16);
+        foreach (char ch in value)
+        {
+            if (ch > 0x7F)
+            {
+                _ = sb.Append(uppercaseHex
+                    ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"\\u{(int)ch:X4}")
+                    : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"\\u{(int)ch:x4}"));
+            }
+            else
+            {
+                _ = sb.Append(ch);
+            }
+        }
+
+        return sb.ToString();
+    }
 
     /// <summary>Introduces and restores bounded missing/corrupt-body faults inside the task-owned SDK Redis key, without outputting bytes.</summary>
     public async Task SetContentBodyFaultAsync(string key, string fault)
@@ -1109,10 +1224,11 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
             .WithEnvironment("Folders__WorkspaceFilePolicy__Includes__0", "**")
             .WithEnvironment("Folders__WorkspaceFilePolicy__Restricted__0", "private/**")
             .WithEnvironment("Folders__WorkspaceFilePolicy__MetadataOnly__0", "metadata/**")
-            .WithEnvironment("Folders__WorkspaceFilePolicy__ProtectionMode", "non_confidential")
+            .WithEnvironment("Folders__WorkspaceFilePolicy__ProtectionMode", WorkspaceFilePolicyProtectionMode)
             .WithEnvironment("Authentication__HumanAuthorityReceipt__ExpectedWorkload", AppId("eventstore"))
             .WithEnvironment("Memories__BaseAddress",
                 _builder.CreateResourceBuilder(_builder.Resources.OfType<ProjectResource>().Single(project => project.Name == "memories")).GetEndpoint("http"));
+        ConfigureAdditionalHostEnvironment(_builder);
 
         if (QualifyContentReplica)
         {
@@ -1516,13 +1632,19 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
         JsonArray users = (JsonNode.Parse(await client.GetStringAsync("/admin/realms/hexalith/users?username=tenant-a-user&exact=true", TestContext.Current.CancellationToken).ConfigureAwait(false))!.AsArray());
         JsonObject user = users.Single()!.AsObject();
         PrincipalId = user["id"]!.GetValue<string>();
+        JsonArray permissions = new("command:submit", "command:query", "command:replay", "create_folder", "manage_organization_acl", "read_metadata", "manage_folder_access", "mutate_files", "read_file_content",
+            "configure_provider_binding", "provider_readiness_read", "tenant-context-and-provider-binding-read", "bind_repository", "configure_branch_ref_policy",
+            "prepare_workspace", "lock_workspace", "read_workspace_lock", "read_workspace_status",
+            "read_workspace_cleanup_status", "read_task_status");
+        foreach (string extraPermission in AdditionalIdentityPermissions)
+        {
+            permissions.Add(extraPermission);
+        }
+
         user["attributes"] = new JsonObject
         {
             ["tenants"] = new JsonArray(TenantId),
-            ["permissions"] = new JsonArray("command:submit", "command:query", "command:replay", "create_folder", "manage_organization_acl", "read_metadata", "manage_folder_access", "mutate_files", "read_file_content",
-                "configure_provider_binding", "provider_readiness_read", "tenant-context-and-provider-binding-read", "bind_repository", "configure_branch_ref_policy",
-                "prepare_workspace", "lock_workspace", "read_workspace_lock", "read_workspace_status",
-                "read_workspace_cleanup_status", "read_task_status"),
+            ["permissions"] = permissions,
         };
         using HttpResponseMessage update = await client.PutAsJsonAsync("/admin/realms/hexalith/users/" + PrincipalId, user, TestContext.Current.CancellationToken).ConfigureAwait(false);
         await RequireStatusAsync(update, HttpStatusCode.NoContent, "Fresh-tenant identity claims").ConfigureAwait(false);

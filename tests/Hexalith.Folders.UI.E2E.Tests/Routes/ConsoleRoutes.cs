@@ -18,6 +18,9 @@ public static class ConsoleRoutes
     /// <summary>The development-only state-label gallery.</summary>
     public const string StateLabelGallery = "/dev/state-label-gallery";
 
+    /// <summary>The development-only redaction and withheld disclosure gallery (Story 12.7-D/E).</summary>
+    public const string RedactionGallery = "/dev/redaction-gallery";
+
     /// <summary>The folder list / discovery entry (Story 6.6).</summary>
     public const string Folders = "/folders";
 

@@ -3222,7 +3222,13 @@ public static partial class FoldersDomainServiceEndpoints
             return Problem("validation_error");
         }
 
-        FileMutationTransportValidation validation = ValidateFileMutationRequest(body, streamedBytes);
+        ConfidentialOperationPreAdmissionGate confidentialGate = httpContext.RequestServices
+            .GetRequiredService<ConfidentialOperationPreAdmissionGate>();
+        string? configuredProtectionMode = httpContext.RequestServices
+            .GetService<IConfiguration>()?["Folders:WorkspaceFilePolicy:ProtectionMode"];
+        bool allowConfidentialFilePath = confidentialGate.IsFilePathConfidential(envelope.TenantId, configuredProtectionMode);
+
+        FileMutationTransportValidation validation = ValidateFileMutationRequest(body, streamedBytes, allowConfidentialFilePath);
         if (!validation.IsAccepted)
         {
             if (validation.Result == FileMutationRequestValidationResult.InputLimitExceeded)
@@ -3260,14 +3266,27 @@ public static partial class FoldersDomainServiceEndpoints
             }
             var policySource = httpContext.RequestServices.GetRequiredService<Hexalith.Folders.Queries.FileContext.IWorkspaceFilePolicySource>();
             var policy = policySource.Capture();
+            allowConfidentialFilePath = confidentialGate.IsFilePathConfidential(envelope.TenantId, policy.ProtectionMode);
             var path = new PathMetadata(body.PathMetadata!.NormalizedPath!, body.PathMetadata.DisplayName!,
                 body.PathMetadata.PathPolicyClass!, body.PathMetadata.UnicodeNormalization!);
-            ConfidentialOperationPreAdmissionGate confidentialGate = httpContext.RequestServices
-                .GetRequiredService<ConfidentialOperationPreAdmissionGate>();
             bool isAlreadyTokenizedConfidentialPath = ConfidentialCorrelationToken.TryParse(path.NormalizedPath, out _)
                 && path.PathPolicyClass is "content_allowed" or "metadata_only"
-                && confidentialGate.IsFilePathConfidential(envelope.TenantId, policy.ProtectionMode);
-            if (!isAlreadyTokenizedConfidentialPath && policy.Classify(path) is "excluded" or "restricted") return Problem("resource_unavailable");
+                && allowConfidentialFilePath;
+            if (!isAlreadyTokenizedConfidentialPath)
+            {
+                string pathClassification = allowConfidentialFilePath
+                    ? policy.ClassifyHistoricalEvidence(new PathMetadata(
+                        path.NormalizedPath.Normalize(System.Text.NormalizationForm.FormC),
+                        path.DisplayName.Normalize(System.Text.NormalizationForm.FormC),
+                        path.PathPolicyClass,
+                        path.UnicodeNormalization))
+                    : policy.Classify(path);
+                if (pathClassification is "excluded" or "restricted")
+                {
+                    return Problem("resource_unavailable");
+                }
+            }
+
             if (await confidentialGate
                 .EnforceForFolderOrProblemAsync(
                     envelope.TenantId,
@@ -3281,17 +3300,7 @@ public static partial class FoldersDomainServiceEndpoints
             {
                 return confidentialProblem;
             }
-            var evidence = await httpContext.RequestServices.GetRequiredService<IWorkspacePathPolicyEvidenceProvider>()
-                .GetEvidenceAsync(new(envelope.TenantId, folderId, workspaceId, taskId, body.OperationId!,
-                    WorkspacePathPolicyValidator.ComputePathMetadataDigest(path), path.PathPolicyClass)
-                { PathMetadata = path }, cancellationToken).ConfigureAwait(false);
-            if (evidence.Decision != WorkspacePathPolicyEvidenceDecision.NoEscape)
-                return Problem(evidence.Decision switch
-                {
-                    WorkspacePathPolicyEvidenceDecision.Unavailable => "file_policy_unavailable",
-                    WorkspacePathPolicyEvidenceDecision.CaseCollision => "path_validation_failed",
-                    _ => "resource_unavailable",
-                });
+
             ConfidentialEventWriteBoundary confidentialBoundary = httpContext.RequestServices
                 .GetRequiredService<ConfidentialEventWriteBoundary>();
             ConfidentialOperationPolicySnapshot confidentialPolicy = confidentialBoundary.ResolvePolicy(envelope.TenantId);
@@ -3315,6 +3324,18 @@ public static partial class FoldersDomainServiceEndpoints
                 effectivePath = new PathMetadata(tokenizedPath, tokenizedPath, path.PathPolicyClass, "NFC");
                 effectivePathMetadata = new PathMetadataHttpRequest(tokenizedPath, tokenizedPath, body.PathMetadata.PathPolicyClass, "NFC");
             }
+
+            var evidence = await httpContext.RequestServices.GetRequiredService<IWorkspacePathPolicyEvidenceProvider>()
+                .GetEvidenceAsync(new(envelope.TenantId, folderId, workspaceId, taskId, body.OperationId!,
+                    WorkspacePathPolicyValidator.ComputePathMetadataDigest(effectivePath), effectivePath.PathPolicyClass)
+                { PathMetadata = effectivePath }, cancellationToken).ConfigureAwait(false);
+            if (evidence.Decision != WorkspacePathPolicyEvidenceDecision.NoEscape)
+                return Problem(evidence.Decision switch
+                {
+                    WorkspacePathPolicyEvidenceDecision.Unavailable => "file_policy_unavailable",
+                    WorkspacePathPolicyEvidenceDecision.CaseCollision => "path_validation_failed",
+                    _ => "resource_unavailable",
+                });
             await authority.AuthorizeAsync(httpContext.User, scope, ContentOperation.Read, scope, cancellationToken).ConfigureAwait(false);
             if (!policySource.IsCurrent(policy)) return Problem("file_policy_unavailable");
             WorkspaceContentBinding? replay = authority is WorkspaceContentAuthority owner
@@ -3753,7 +3774,10 @@ public static partial class FoldersDomainServiceEndpoints
     internal static string GenerateCanonicalMessageId()
         => UniqueIdHelper.GenerateSortableUniqueStringId().ToLowerInvariant();
 
-    private static FileMutationTransportValidation ValidateFileMutationRequest(FileMutationHttpRequest? body, byte[]? streamedBytes)
+    private static FileMutationTransportValidation ValidateFileMutationRequest(
+        FileMutationHttpRequest? body,
+        byte[]? streamedBytes,
+        bool allowConfidentialUnicodePath = false)
     {
         if (body is null
             || !FolderCanonicalSegmentIdentifier.IsValid(body.OperationId)
@@ -3764,12 +3788,14 @@ public static partial class FoldersDomainServiceEndpoints
                 : FileMutationRequestValidationResult.ValidationFailed);
         }
 
-        WorkspacePathPolicyResult pathPolicy = WorkspacePathPolicyValidator.Validate(new PathMetadata(
+        PathMetadata candidatePath = new(
             body.PathMetadata.NormalizedPath ?? string.Empty,
             body.PathMetadata.DisplayName ?? string.Empty,
             body.PathMetadata.PathPolicyClass ?? string.Empty,
-            body.PathMetadata.UnicodeNormalization ?? string.Empty));
-        if (!pathPolicy.IsAccepted)
+            body.PathMetadata.UnicodeNormalization ?? string.Empty);
+        WorkspacePathPolicyResult pathPolicy = WorkspacePathPolicyValidator.Validate(candidatePath);
+        if (!pathPolicy.IsAccepted
+            && !(allowConfidentialUnicodePath && IsValidConfidentialUnicodePath(candidatePath)))
         {
             return FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.PathValidationFailed);
         }
@@ -3788,6 +3814,52 @@ public static partial class FoldersDomainServiceEndpoints
                     : FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed),
             _ => FileMutationTransportValidation.Rejected(FileMutationRequestValidationResult.ValidationFailed),
         };
+    }
+
+    private static bool IsValidConfidentialUnicodePath(PathMetadata metadata)
+    {
+        if (!string.Equals(metadata.UnicodeNormalization, "NFC", StringComparison.Ordinal)
+            || metadata.PathPolicyClass is not ("content_allowed" or "metadata_only")
+            || string.IsNullOrWhiteSpace(metadata.NormalizedPath)
+            || metadata.NormalizedPath.Length > 500
+            || string.IsNullOrWhiteSpace(metadata.DisplayName)
+            || metadata.DisplayName.Length > 128
+            || metadata.NormalizedPath.StartsWith('/')
+            || metadata.NormalizedPath.EndsWith('/')
+            || metadata.NormalizedPath.Contains('\\', StringComparison.Ordinal)
+            || metadata.DisplayName.Contains('/', StringComparison.Ordinal)
+            || metadata.DisplayName.Contains('\\', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        try
+        {
+            _ = metadata.NormalizedPath.Normalize(System.Text.NormalizationForm.FormC);
+            _ = metadata.DisplayName.Normalize(System.Text.NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+
+        if (metadata.NormalizedPath.Any(static c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format)
+            || metadata.DisplayName.Any(static c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format))
+        {
+            return false;
+        }
+
+        foreach (string segment in metadata.NormalizedPath.Split('/'))
+        {
+            if (string.IsNullOrEmpty(segment)
+                || string.Equals(segment, ".", StringComparison.Ordinal)
+                || string.Equals(segment, "..", StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static FileMutationTransportValidation ValidateInlineContent(FileMutationHttpRequest body)

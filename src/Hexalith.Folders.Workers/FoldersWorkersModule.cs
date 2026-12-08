@@ -7,6 +7,7 @@ using Hexalith.Folders;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
@@ -117,10 +118,14 @@ public static partial class FoldersWorkersModule
 
         services.AddFoldersProviderReadiness();
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IConfidentialOperationCapabilityClassifier, ProviderConfidentialCapabilityCatalog>();
+        services.TryAddSingleton<IConfidentialOperationPolicySource, WorkersConfidentialOperationPolicySource>();
         services.TryAddSingleton(static sp => new RepositoryProvisioningProcessManager(
             sp.GetRequiredService<IFolderRepository>(),
             sp.GetRequiredService<IProviderCapabilityResolver>(),
-            sp.GetService<TimeProvider>()));
+            sp.GetService<TimeProvider>(),
+            sp.GetService<IConfidentialOperationPolicySource>(),
+            sp.GetService<IConfidentialOperationCapabilityClassifier>()));
 
         return services;
     }

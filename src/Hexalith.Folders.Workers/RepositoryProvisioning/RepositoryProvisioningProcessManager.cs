@@ -2,26 +2,53 @@ using System.Security.Cryptography;
 using System.Text;
 
 using Hexalith.Folders.Aggregates.Folder;
+using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Providers.Abstractions;
 
 namespace Hexalith.Folders.Workers.RepositoryProvisioning;
 
+/// <summary>
+/// Orchestrates asynchronous repository provisioning against the configured provider port while enforcing
+/// idempotency admission, stream-state invariants, and fail-closed confidential capability checks.
+/// </summary>
 public sealed class RepositoryProvisioningProcessManager
 {
     private readonly IFolderRepository _repository;
     private readonly IProviderCapabilityResolver _providerResolver;
     private readonly TimeProvider _timeProvider;
+    private readonly IConfidentialOperationPolicySource? _confidentialPolicySource;
+    private readonly IConfidentialOperationCapabilityClassifier _confidentialCapabilityClassifier;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RepositoryProvisioningProcessManager"/> class.
+    /// </summary>
+    /// <param name="repository">The folder aggregate repository.</param>
+    /// <param name="providerResolver">The provider capability resolver.</param>
+    /// <param name="timeProvider">Optional deterministic time provider.</param>
+    /// <param name="confidentialPolicySource">Optional tenant confidential operation policy source.</param>
+    /// <param name="confidentialCapabilityClassifier">Optional confidential operation capability classifier.</param>
     public RepositoryProvisioningProcessManager(
         IFolderRepository repository,
         IProviderCapabilityResolver providerResolver,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IConfidentialOperationPolicySource? confidentialPolicySource = null,
+        IConfidentialOperationCapabilityClassifier? confidentialCapabilityClassifier = null)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _providerResolver = providerResolver ?? throw new ArgumentNullException(nameof(providerResolver));
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _confidentialPolicySource = confidentialPolicySource;
+        _confidentialCapabilityClassifier = confidentialCapabilityClassifier ?? new ProviderConfidentialCapabilityCatalog();
     }
 
+    /// <summary>
+    /// Processes a <see cref="RepositoryBindingRequested"/> event, failing closed before any provider call or
+    /// stream append when confidential operation durability requirements are not met.
+    /// </summary>
+    /// <param name="requested">The repository binding request event.</param>
+    /// <param name="context">The provisioning execution context.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The metadata-only provisioning result.</returns>
     public async Task<RepositoryProvisioningResult> HandleAsync(
         RepositoryBindingRequested requested,
         RepositoryProvisioningContext context,
@@ -55,6 +82,23 @@ public sealed class RepositoryProvisioningProcessManager
         if (!IsExpectedRequestedState(state, requested))
         {
             return Result(RepositoryProvisioningResultCode.StateUnavailable, "repository_binding_request_unavailable", requested, null);
+        }
+
+        if (_confidentialPolicySource is not null)
+        {
+            ConfidentialOperationPolicySnapshot confidentialPolicy = _confidentialPolicySource.ResolveForTenant(requested.ManagedTenantId);
+            ConfidentialOperationEvaluationResult confidentialEvaluation = _confidentialCapabilityClassifier.EvaluateCommand(
+                "Hexalith.Folders.Commands.CreateRepositoryBackedFolder",
+                confidentialPolicy,
+                context.ProviderFamily);
+            if (!confidentialEvaluation.IsAdmitted)
+            {
+                return Result(
+                    RepositoryProvisioningResultCode.Failed,
+                    ConfidentialOperationEvaluationResult.ConfidentialOperationNotDurableReasonCode,
+                    requested,
+                    appendOutcome: null);
+            }
         }
 
         IGitProvider? provider = await _providerResolver.ResolveAsync(

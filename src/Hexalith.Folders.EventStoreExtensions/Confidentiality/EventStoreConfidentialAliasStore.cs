@@ -537,6 +537,57 @@ internal sealed class EventStoreConfidentialAliasStore : IConfidentialAliasStore
     }
 
     /// <inheritdoc />
+    public int CloseWindowAcrossTrackedAliases(
+        string tenantId,
+        string windowId,
+        ConfidentialKeyWindowKind kind,
+        DateTimeOffset closedAt)
+    {
+        ConfidentialAliasStoreSnapshot.ValidateTenantId(tenantId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(windowId);
+        if (!Enum.IsDefined(kind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), "Unsupported operational window kind.");
+        }
+
+        int closedCount = 0;
+        _ = ExecuteBooleanMutation(
+            tenantId,
+            "close-window-all-aliases",
+            snapshot =>
+            {
+                List<ConfidentialAliasWindowRecord>? nextWindows = null;
+                int localClosed = 0;
+
+                for (int i = 0; i < snapshot.Windows.Count; i++)
+                {
+                    ConfidentialAliasWindowRecord existing = snapshot.Windows[i];
+                    if (existing.Kind != kind
+                        || !string.Equals(existing.WindowId, windowId, StringComparison.Ordinal)
+                        || existing.IsClosed)
+                    {
+                        continue;
+                    }
+
+                    nextWindows ??= [.. snapshot.Windows];
+                    nextWindows[i] = existing with
+                    {
+                        IsClosed = true,
+                        ClosedAt = existing.ClosedAt ?? closedAt,
+                    };
+                    localClosed++;
+                }
+
+                closedCount = localClosed;
+                return nextWindows is null
+                    ? (false, null)
+                    : (true, snapshot with { Windows = nextWindows });
+            });
+
+        return closedCount;
+    }
+
+    /// <inheritdoc />
     public ConfidentialRetirementCoverageSnapshot GetRetirementCoverageSnapshot(
         string tenantId,
         string retiringKeyAliasId,
