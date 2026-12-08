@@ -186,6 +186,47 @@ public sealed class MutationEnvelopeEndpointMatrixTests
 
     [Theory]
     [MemberData(nameof(MutatingRoutes))]
+    public async Task ExpiredGatewayDispositionShouldProjectOnlyCanonicalMetadataOnEveryMutation(string routeName)
+    {
+        const string internalDetail = "protected-gateway-expiry-detail";
+        CancellationToken token = TestContext.Current.CancellationToken;
+        RecordingEventStoreGatewayClient gateway = new()
+        {
+            Failure = new EventStoreGatewayException(
+                409,
+                "Synthetic gateway rejection",
+                detail: internalDetail,
+                reasonCode: "idempotency_key_expired"),
+        };
+        await using WebApplication app = BuildApp(gateway);
+        await app.StartAsync(token).ConfigureAwait(true);
+
+        using HttpClient client = app.GetTestClient();
+        using HttpRequestMessage request = CreateValidRequest(routeName);
+        using HttpResponseMessage response = await client.SendAsync(request, token).ConfigureAwait(true);
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        gateway.Requests.ShouldHaveSingleItem();
+
+        string body = await response.Content.ReadAsStringAsync(token).ConfigureAwait(true);
+        using JsonDocument document = JsonDocument.Parse(body);
+        JsonElement problem = document.RootElement;
+        problem.GetProperty("category").GetString().ShouldBe("idempotency_key_expired");
+        problem.GetProperty("code").GetString().ShouldBe("idempotency_key_expired");
+        problem.GetProperty("title").GetString().ShouldBe("Idempotency key expired.");
+        problem.GetProperty("retryable").GetBoolean().ShouldBeFalse();
+        problem.GetProperty("clientAction").GetString().ShouldBe("refresh_state_then_submit_with_new_key");
+        problem.GetProperty("correlationId").GetString().ShouldBe("correlation-a");
+        problem.TryGetProperty("taskId", out _).ShouldBeFalse();
+        JsonElement details = problem.GetProperty("details");
+        details.GetProperty("visibility").GetString().ShouldBe("metadata_only");
+        details.TryGetProperty("taskId", out _).ShouldBeFalse();
+        body.ShouldNotContain(internalDetail);
+        body.ShouldNotContain("idempotency-a");
+    }
+
+    [Theory]
+    [MemberData(nameof(MutatingRoutes))]
     public async Task MutatingEndpointShouldRejectDuplicateJsonPropertiesBeforeGatewayAdmission(string routeName)
     {
         RecordingEventStoreGatewayClient gateway = new();
@@ -728,12 +769,16 @@ public sealed class MutationEnvelopeEndpointMatrixTests
     {
         public List<SubmitCommandRequest> Requests { get; } = [];
 
+        public EventStoreGatewayException? Failure { get; init; }
+
         public Task<SubmitCommandResponse> SubmitCommandAsync(
             SubmitCommandRequest request,
             CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
-            return Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId));
+            return Failure is null
+                ? Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId))
+                : Task.FromException<SubmitCommandResponse>(Failure);
         }
 
         public Task<EventStoreQueryResult> SubmitQueryAsync(

@@ -80,7 +80,8 @@ internal static class FolderProblemDetailsFactory
         string? message = null)
     {
         bool isReadKeyRejection = code == ReadKeyRejectionCode;
-        taskId = SafeSegmentId(taskId, redactSensitive: isReadKeyRejection);
+        // Expiry is independent of the submitted intent, including its task scope.
+        taskId = code == "idempotency_key_expired" ? null : SafeSegmentId(taskId, redactSensitive: isReadKeyRejection);
         Dictionary<string, object?> details = CreateDetails(code, category, "http_boundary");
         if (taskId is not null)
         {

@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 64ad183f21b8971be94ac52afb367058ebe4267466f93fa4e486c0a36b24ae29
+candidate_set_sha256: 1c4b2fffb08a98a2ad2af98a99fc54bb88df8efc142f569cde5da4f4176346f2
 artifact_count: 1851
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -34,16 +34,16 @@ artifacts:
     sha256: 7ff02057fa46a1ccc2e5ef6340fdb64ca53a1743e6a5282e7bdcedabd2e29f13
   - path: "docs/contract/idempotency-and-parity-rules.md"
     kind: file
-    bytes: 57662
-    sha256: c2c8c95a7a32f95b81627ba70cbd6564a10f3fc371abfbbe18d5a8e6468987d2
+    bytes: 57876
+    sha256: 1e6ab07c8283ec1dbb2638db22bd4bf7dbe8f5e99642ce20d82881e7938805d0
   - path: "docs/contract/mcpcli-folders-operation-declarations.md"
     kind: file
     bytes: 34708
     sha256: 1286fa2a05817d09c396fa6345429fd923df03487df7fbb0c40a4a3e5be3b20f
   - path: "docs/contract/parity-oracle-generator.md"
     kind: file
-    bytes: 4253
-    sha256: 960e7a5128b8800b08484576cb04593cd67d43b0d77fe7199dd01a1225713075
+    bytes: 4660
+    sha256: 8751861c1764c4dfc3657fc5268eed499ab921c5c2eb7412a624dd4741dc1284
   - path: "docs/contract/pd10-v2-candidate.md"
     kind: file
     bytes: 4821
@@ -1538,8 +1538,8 @@ artifacts:
     sha256: 680c34881dbf447915b3ee91cc5eb0ecb63b63d43317019bb0c44c8ff3f81b5f
   - path: "src/Hexalith.Folders.Server/FolderProblemDetailsFactory.cs"
     kind: file
-    bytes: 20084
-    sha256: 13765d627ae18c1ff14f184e7af510fecff44d50ea41de9ee95ac7b9ed55cd6a
+    bytes: 20211
+    sha256: c6adb9e426405ceea559c40e40e3e54886862b7462199625978121a3f8be0898
   - path: "src/Hexalith.Folders.Server/FolderRepositoryStartupAssertion.cs"
     kind: file
     bytes: 1761
@@ -1582,8 +1582,8 @@ artifacts:
     sha256: bf59f6303f6c355fb9e7f489d12cdf435167095e8d953c408f23ea06fa8a7c31
   - path: "src/Hexalith.Folders.Server/FoldersDomainServiceEndpoints.cs"
     kind: file
-    bytes: 302379
-    sha256: 5216b99c01c00c64e43c39600512a9a60eacd443cdb283f54a07f1cae6b911d1
+    bytes: 302502
+    sha256: afa558747cde2a455a4c634c3bccd8f2e110fcc3280d32cfda245adf39a19259
   - path: "src/Hexalith.Folders.Server/FoldersDomainServiceRequestHandler.cs"
     kind: file
     bytes: 10009
@@ -5326,8 +5326,8 @@ artifacts:
     sha256: 7448ea6d8d60a14b97065d97c80a46edeb7c1474d5971300e1f9ba1b42a95d5e
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/ParityOracleGeneratorTests.cs"
     kind: file
-    bytes: 64688
-    sha256: 14f3d1c581e05bd6de443a6cc7852ff1a5071d10a0e6b97b38aff94f74fac3e5
+    bytes: 67674
+    sha256: b8d6a28e6aa140fb7ce38558f723f949f4838e26d19714b3a4360c519d8cdc3e
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/Pd10CandidateCoverage.cs"
     kind: file
     bytes: 8115
@@ -5946,8 +5946,8 @@ artifacts:
     sha256: a835dae701624417c646b8f6ca3eeb3450642019c9207e75a75776907cef07a3
   - path: "tests/Hexalith.Folders.Server.Tests/MutationEnvelopeEndpointMatrixTests.cs"
     kind: file
-    bytes: 36253
-    sha256: ab1851916673faf819a89a802514709726e026433cff698de717ca61b12cde7e
+    bytes: 38708
+    sha256: 5802c38d16b49d9a3cf8b4fad13dbf580d7e08e9790b85454d9737ae6e551e2f
   - path: "tests/Hexalith.Folders.Server.Tests/MutationSubmitEnvelopeAssertions.cs"
     kind: file
     bytes: 683
@@ -6238,8 +6238,8 @@ artifacts:
     sha256: 25027101a0db0e8fc96eea4f1a604e6b5d2266e17d69d555f19f3a502ba8c6b1
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionTests.cs"
     kind: file
-    bytes: 115150
-    sha256: ee699ea88b22c2390f05d3a8ac3fd34cea20006569e21a4275d0ab2230f8af07
+    bytes: 115257
+    sha256: bba96383f7a7530936a4064d1cd81daedc8d4d9bc1df41c1e62ab8e0c8002c73
   - path: "tests/Hexalith.Folders.Server.Tests/WorkspaceContentProductionValidator.cs"
     kind: file
     bytes: 783
@@ -7050,8 +7050,8 @@ artifacts:
     sha256: fd4c9c0ca46c5346fadd398dffc235e346d29b38d25b827590747b8cfd81f3b0
   - path: "tests/Hexalith.Folders.Tests/Queries/ContextSearch/ContextSearchQueryHandlerTests.cs"
     kind: file
-    bytes: 45815
-    sha256: 311b2b4d21c7f1e73c11910d5bea0c585be62f0e70ff8dfc4eb9a6ece3d0f178
+    bytes: 45811
+    sha256: b8d95467b995d85100169f628131152ed2bab48ceb4189e1e8995851123087d4
   - path: "tests/Hexalith.Folders.Tests/Queries/ContextSearch/FolderIndexingStatusQueryHandlerTests.cs"
     kind: file
     bytes: 18190
@@ -7230,8 +7230,8 @@ artifacts:
     sha256: da233aa3b6614ba414f5a713a5c857ab001c8645cb71521e2e216f6ed40a3013
   - path: "tests/fixtures/previous-spine.yaml"
     kind: file
-    bytes: 78457
-    sha256: 46f2f5ab164dac6d02a300fe90e1923fa38cd3386b854436274db90b48cc5e1e
+    bytes: 83860
+    sha256: 8e6aa64c236970d3ec8459a264974d664a749a764d29e5e42e99930dc86ca417
   - path: "tests/load/Hexalith.Folders.LoadTests.csproj"
     kind: file
     bytes: 625
@@ -7382,8 +7382,8 @@ artifacts:
     sha256: e4f2de0f80b8de3807bf6e807c6b23bf38bcbe24c0e5ce75263257b61f00a6cd
   - path: "tests/tools/parity-oracle-generator/Program.cs"
     kind: file
-    bytes: 85864
-    sha256: ad4319821f1aab82a264879cbbfd7f8e5ca86aa376fef40f616489ba72eb270c
+    bytes: 87444
+    sha256: ef93acc43bb2c05574e71c0738ba7a0b6e197a28f26a7c1ea64eaa0a081c80e4
   - path: "tests/tools/parity-oracle-generator/README.md"
     kind: file
     bytes: 6693

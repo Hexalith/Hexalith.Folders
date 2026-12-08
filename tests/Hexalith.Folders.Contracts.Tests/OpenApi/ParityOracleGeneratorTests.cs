@@ -150,6 +150,64 @@ public sealed class ParityOracleGeneratorTests
         (result.Output + result.Error).ShouldContain(expected, Case.Insensitive);
     }
 
+    [Theory]
+    [InlineData("required", "false")]
+    [InlineData("in", "query")]
+    [InlineData("name", "Other-Key")]
+    public void GeneratorRejectsMutationsWithoutARequiredWireIdempotencyHeader(string field, string value)
+    {
+        string directory = NewTempDirectory("hexalith-parity-wire-key");
+        YamlMappingNode root = LoadYamlMapping(_openApiFilePath);
+        YamlMappingNode parameter = RequiredMapping(RequiredMapping(root, "components"), "parameters")
+            .Children[new YamlScalarNode("IdempotencyKey")].ShouldBeOfType<YamlMappingNode>();
+        parameter.Children[new YamlScalarNode(field)] = new YamlScalarNode(value);
+        string contract = Path.Combine(directory, "candidate.yaml");
+        using (StreamWriter writer = new(contract, false, new UTF8Encoding(false)))
+        {
+            new YamlStream(new YamlDocument(root)).Save(writer, false);
+        }
+
+        AssertGeneratorRejectsWithoutWriting(contract, directory, "lacks required idempotency metadata");
+    }
+
+    [Fact]
+    public void GeneratorRejectsAReadThatDeclaresAnOptionalIdempotencyHeader()
+    {
+        string directory = NewTempDirectory("hexalith-parity-read-wire-key");
+        string contract = WriteMutatedContract(directory, operation =>
+        {
+            RequiredSequence(operation, "parameters").Add(new YamlMappingNode
+            {
+                { "name", "idempotency-key" },
+                { "in", "header" },
+                { "required", "false" },
+                { "schema", new YamlMappingNode { { "type", "string" } } },
+            });
+        }, readOperation: true);
+
+        AssertGeneratorRejectsWithoutWriting(contract, directory, "accepts idempotency metadata");
+    }
+
+    [Theory]
+    [InlineData("      x-hexalith-idempotency-ttl-tier: commit\n", "      x-hexalith-idempotency-ttl-tier: mutation\n", "CommitWorkspace")]
+    [InlineData("      - archive_reason_code\n      - folder_id\n", "      - folder_id\n", "ArchiveFolder")]
+    public void GeneratorRejectsWellFormedIdempotencyDriftAgainstPreviousSpine(string before, string after, string operationId)
+    {
+        string directory = NewTempDirectory("hexalith-parity-idempotency-baseline");
+        string candidate = Path.Combine(directory, "candidate.yaml");
+        string output = Path.Combine(directory, "parity.yaml");
+        string source = NormalizeLineEndings(File.ReadAllText(_openApiFilePath));
+        source.ShouldContain(before);
+        File.WriteAllText(candidate, source.Replace(before, after, StringComparison.Ordinal), new UTF8Encoding(false));
+        File.WriteAllText(output, "unchanged oracle sentinel");
+
+        GeneratorResult result = RunGeneratorDetailed(candidate, output);
+
+        result.ExitCode.ShouldNotBe(0);
+        (result.Output + result.Error).ShouldContain($"previous-spine-drift: idempotency contract fingerprint is missing or changed for '{operationId}'.");
+        File.ReadAllText(output).ShouldBe("unchanged oracle sentinel");
+    }
+
     [Fact]
     public void GeneratedOutcomeMappingPopulatesEveryDeclaredErrorCategory()
     {

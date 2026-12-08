@@ -3433,7 +3433,10 @@ public static partial class FoldersDomainServiceEndpoints
                 return Problem("validation_error");
             }
             if (ex.StatusCode is 403 or 404) return Problem("resource_unavailable");
-            if (ex.StatusCode == 503) return Problem("file_policy_unavailable");
+            if (ex.StatusCode == 503 && SafeGatewayReasonCode(ex.ReasonCode) != "idempotency_admission_unavailable")
+            {
+                return Problem("file_policy_unavailable");
+            }
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
         catch (OperationCanceledException)
