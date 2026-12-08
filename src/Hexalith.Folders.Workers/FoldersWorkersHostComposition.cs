@@ -17,6 +17,16 @@ public static class FoldersWorkersHostComposition
     public static void AddFoldersWorkersHost(this WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+
+        string? confidentialKeysFile = builder.Configuration["Folders:Confidentiality:KeyConfigFilePath"];
+        if (!string.IsNullOrWhiteSpace(confidentialKeysFile))
+        {
+            builder.Configuration.AddJsonFile(confidentialKeysFile, optional: false, reloadOnChange: true);
+        }
+
+        // Preserve live ConfigurationManager reload watchers if downstream registration helpers inspect IConfiguration.
+        builder.Services.AddSingleton<IConfiguration>(builder.Configuration);
+
         builder.AddServiceDefaults();
         builder.Services.AddFoldersTenantEventWorkers();
         builder.Services.AddEventStoreHttpHostSecurity();

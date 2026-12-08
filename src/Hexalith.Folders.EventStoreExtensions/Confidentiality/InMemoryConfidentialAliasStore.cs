@@ -463,6 +463,43 @@ internal sealed class InMemoryConfidentialAliasStore : IConfidentialAliasStore
     }
 
     /// <inheritdoc />
+    public int CloseWindowAcrossTrackedAliases(
+        string tenantId,
+        string windowId,
+        ConfidentialKeyWindowKind kind,
+        DateTimeOffset closedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tenantId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(windowId);
+
+        lock (_sync)
+        {
+            Dictionary<string, Dictionary<string, Dictionary<string, (DateTimeOffset OpenedAt, DateTimeOffset? ExpiresAt, bool IsClosed, DateTimeOffset? ClosedAt)>>> store =
+                SelectWindowStore(kind);
+
+            if (!store.TryGetValue(tenantId, out Dictionary<string, Dictionary<string, (DateTimeOffset OpenedAt, DateTimeOffset? ExpiresAt, bool IsClosed, DateTimeOffset? ClosedAt)>>? tenantWindows))
+            {
+                return 0;
+            }
+
+            int closedCount = 0;
+            foreach (Dictionary<string, (DateTimeOffset OpenedAt, DateTimeOffset? ExpiresAt, bool IsClosed, DateTimeOffset? ClosedAt)> keyWindows in tenantWindows.Values)
+            {
+                if (!keyWindows.TryGetValue(windowId, out (DateTimeOffset OpenedAt, DateTimeOffset? ExpiresAt, bool IsClosed, DateTimeOffset? ClosedAt) window)
+                    || window.IsClosed)
+                {
+                    continue;
+                }
+
+                keyWindows[windowId] = (window.OpenedAt, window.ExpiresAt, true, window.ClosedAt ?? closedAt);
+                closedCount++;
+            }
+
+            return closedCount;
+        }
+    }
+
+    /// <inheritdoc />
     public ConfidentialRetirementCoverageSnapshot GetRetirementCoverageSnapshot(
         string tenantId,
         string retiringKeyAliasId,

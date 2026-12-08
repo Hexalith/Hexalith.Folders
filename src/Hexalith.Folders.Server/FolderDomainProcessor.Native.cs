@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Hexalith.EventStore.Contracts.Commands;
@@ -15,7 +16,10 @@ namespace Hexalith.Folders.Server;
 
 public sealed partial class FolderDomainProcessor
 {
-    private async Task<DomainResult> ProcessNativeTaskAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
+    private async Task<DomainResult> ProcessNativeTaskAsync(
+        CommandEnvelope envelope,
+        StrongBox<bool> processFinalizationStarted,
+        CancellationToken cancellationToken)
     {
         var http = httpContextAccessor?.HttpContext;
         if (http is null || _actorFolderRepository is not ActorFoldedFolderRepository || authoritativeContent is null)
@@ -72,13 +76,13 @@ public sealed partial class FolderDomainProcessor
                 if (publication.AcceptedSdkKey is null || publication.AcceptedSdkKey != request.AcceptedKey
                     || publication.LockFence != request.LockFence
                     || state.IdempotencyFingerprints.GetValueOrDefault(publication.CommandId) != request.Fingerprint)
-                    return CompleteNativeTaskResult(Rejection(envelope, FolderResultCode.IdempotencyConflict, null), finalizationStarted);
+                    return CompleteNativeTaskResult(Rejection(envelope, FolderResultCode.IdempotencyConflict, null), finalizationStarted, processFinalizationStarted);
                 if (state.TaskClosures.TryGetValue(FolderState.TaskBindingKey(scope.WorkspaceId, command.TaskId), out var closed))
                 {
                     DomainResult closureResult = closed.TerminalState == "native_completed" && closed.OperationId == publication.CommandId
                         && HasRetainedNativeDecision(current, scope, command.TaskId, request)
                         ? new DomainResult([]) : Rejection(envelope, FolderResultCode.AppendConflict, null);
-                    return CompleteNativeTaskResult(closureResult, finalizationStarted);
+                    return CompleteNativeTaskResult(closureResult, finalizationStarted, processFinalizationStarted);
                 }
             }
             else if (request.Operation == "release" && request.LockFence > 0 && request.LockId is { } releasedLock
@@ -162,20 +166,23 @@ public sealed partial class FolderDomainProcessor
                 Convert.ToHexStringLower(SHA256.HashData(envelope.Payload)), now);
             _ = state.Apply([changed], FolderStreamName.Create(scope.TenantId, scope.AggregateId));
             decisions.Add(changed);
-            return CompleteNativeTaskResult(new([.. decisions]), finalizationStarted);
+            return CompleteNativeTaskResult(new([.. decisions]), finalizationStarted, processFinalizationStarted);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (UnauthorizedAccessException) { return CompleteNativeTaskResult(Rejection(envelope, FolderResultCode.TenantMismatch, null), finalizationStarted); }
-        catch (WorkspaceNativeConflictException conflict) { return CompleteNativeTaskResult(Rejection(envelope, conflict.Code == "idempotency_conflict" ? FolderResultCode.IdempotencyConflict : FolderResultCode.AppendConflict, null), finalizationStarted); }
-        catch (ContentConflictException) { return CompleteNativeTaskResult(Rejection(envelope, FolderResultCode.AppendConflict, null), finalizationStarted); }
-        catch (Exception) { return CompleteNativeTaskResult(Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null), finalizationStarted); }
+        catch (UnauthorizedAccessException) { return CompleteNativeTaskResult(Rejection(envelope, FolderResultCode.TenantMismatch, null), finalizationStarted, processFinalizationStarted); }
+        catch (WorkspaceNativeConflictException conflict) { return CompleteNativeTaskResult(Rejection(envelope, conflict.Code == "idempotency_conflict" ? FolderResultCode.IdempotencyConflict : FolderResultCode.AppendConflict, null), finalizationStarted, processFinalizationStarted); }
+        catch (ContentConflictException) { return CompleteNativeTaskResult(Rejection(envelope, FolderResultCode.AppendConflict, null), finalizationStarted, processFinalizationStarted); }
+        catch (Exception) { return CompleteNativeTaskResult(Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null), finalizationStarted, processFinalizationStarted); }
     }
 
-    private static DomainResult CompleteNativeTaskResult(DomainResult result, bool finalizationStarted)
+    private static DomainResult CompleteNativeTaskResult(
+        DomainResult result,
+        bool finalizationStarted,
+        StrongBox<bool> processFinalizationStarted)
     {
         if (finalizationStarted)
         {
-            FoldersDomainAdmissionScope.RecordCurrentFinalizedResult(result);
+            processFinalizationStarted.Value = true;
         }
 
         return result;

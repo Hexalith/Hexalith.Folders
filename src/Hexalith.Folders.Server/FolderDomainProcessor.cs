@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -128,11 +129,12 @@ public sealed partial class FolderDomainProcessor(
     {
         cancellationToken.ThrowIfCancellationRequested();
         Stopwatch stopwatch = Stopwatch.StartNew();
-        DomainResult result = await ProcessCoreAsync(command, currentState, cancellationToken).ConfigureAwait(false);
+        StrongBox<bool> finalizationStarted = new(false);
+        DomainResult result = await ProcessCoreAsync(command, currentState, finalizationStarted, cancellationToken).ConfigureAwait(false);
+        string authoritativeTenantId = _authorizationAccessor.Current?.AllowedContext?.AuthoritativeTenantId ?? command.TenantId;
+        string? workspaceFilePolicyProtectionMode = TryCaptureWorkspaceFilePolicyProtectionMode();
         if (_confidentialBoundary is not null && !result.IsRejection && result.Events.Count > 0)
         {
-            string authoritativeTenantId = _authorizationAccessor.Current?.AllowedContext?.AuthoritativeTenantId ?? command.TenantId;
-            string? workspaceFilePolicyProtectionMode = TryCaptureWorkspaceFilePolicyProtectionMode();
             ConfidentialEventWriteOutcome guardOutcome = _confidentialBoundary.GuardEmittedEvents(
                 authoritativeTenantId,
                 result.Events,
@@ -150,9 +152,19 @@ public sealed partial class FolderDomainProcessor(
             }
         }
 
+        if (finalizationStarted.Value)
+        {
+            FoldersDomainAdmissionScope.RecordCurrentFinalizedResult(result);
+        }
+
         stopwatch.Stop();
 
-        await EmitProcessObservationAsync(command, result, stopwatch.Elapsed).ConfigureAwait(false);
+        await EmitProcessObservationAsync(
+            command,
+            authoritativeTenantId,
+            workspaceFilePolicyProtectionMode,
+            result,
+            stopwatch.Elapsed).ConfigureAwait(false);
 
         return result;
     }
@@ -160,6 +172,7 @@ public sealed partial class FolderDomainProcessor(
     private async Task<DomainResult> ProcessCoreAsync(
         CommandEnvelope command,
         object? currentState,
+        StrongBox<bool> finalizationStarted,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -252,7 +265,7 @@ public sealed partial class FolderDomainProcessor(
         }
 
         if (command.CommandType == FoldersServerModule.NativeTaskCommandType)
-            return await ProcessNativeTaskAsync(command, cancellationToken).ConfigureAwait(false);
+            return await ProcessNativeTaskAsync(command, finalizationStarted, cancellationToken).ConfigureAwait(false);
 
         if (command.CommandType == FoldersServerModule.AuthorizeContentErasureCommandType)
             return ProcessContentErasure(command);
@@ -265,7 +278,7 @@ public sealed partial class FolderDomainProcessor(
 
         if (string.Equals(command.CommandType, FoldersServerModule.CommitWorkspaceCommandType, StringComparison.Ordinal))
         {
-            return await ProcessCommitWorkspaceAsync(command, cancellationToken).ConfigureAwait(false);
+            return await ProcessCommitWorkspaceAsync(command, finalizationStarted, cancellationToken).ConfigureAwait(false);
         }
 
         return Rejection(command, FolderResultCode.UnsupportedCommandType, null);
@@ -1895,7 +1908,10 @@ public sealed partial class FolderDomainProcessor(
         return new PayloadDomainResult("{\"status\":\"accepted\"}", [accepted]);
     }
 
-    private async Task<DomainResult> ProcessCommitWorkspaceAsync(CommandEnvelope envelope, CancellationToken cancellationToken)
+    private async Task<DomainResult> ProcessCommitWorkspaceAsync(
+        CommandEnvelope envelope,
+        StrongBox<bool> finalizationStarted,
+        CancellationToken cancellationToken)
     {
         string taskId = ReadRequiredTaskId(envelope);
         CommitWorkspacePayload? payload;
@@ -2056,16 +2072,7 @@ public sealed partial class FolderDomainProcessor(
         }
 
         DomainResult domainResult = ToDomainResult(envelope, result);
-        if (_confidentialBoundary is not null && !domainResult.IsRejection && domainResult.Events.Count > 0)
-        {
-            ConfidentialEventWriteOutcome guardOutcome = _confidentialBoundary.GuardEmittedEvents(envelope.TenantId, domainResult.Events);
-            if (!guardOutcome.IsAllowed)
-            {
-                domainResult = Rejection(envelope, FolderResultCode.PolicyEvidenceUnavailable, null);
-            }
-        }
-
-        FoldersDomainAdmissionScope.RecordCurrentFinalizedResult(domainResult);
+        finalizationStarted.Value = true;
         return domainResult;
     }
 
@@ -2094,13 +2101,23 @@ public sealed partial class FolderDomainProcessor(
         return value;
     }
 
-    private async ValueTask EmitProcessObservationAsync(CommandEnvelope command, DomainResult result, TimeSpan duration)
+    private async ValueTask EmitProcessObservationAsync(
+        CommandEnvelope command,
+        string authoritativeTenantId,
+        string? workspaceFilePolicyProtectionMode,
+        DomainResult result,
+        TimeSpan duration)
     {
         bool replay = IsIdempotentReplay(result.ResultPayload);
         FolderResultCode? failureCode = ReadFailureCode(result.ResultPayload);
         string? taskId = TryReadCanonicalExtension(command.Extensions, "taskId");
-        bool confidentialActive = _confidentialBoundary is not null
-            && _confidentialBoundary.ResolvePolicy(command.TenantId) is { IsPolicyValid: true, IsConfidentialModeActive: true };
+        ConfidentialOperationPolicySnapshot? mergedPolicy = _confidentialBoundary is not null
+            ? ConfidentialOperationPreAdmissionGate.MergeWorkspaceFilePolicyProtectionMode(
+                _confidentialBoundary.ResolvePolicy(authoritativeTenantId),
+                workspaceFilePolicyProtectionMode)
+            : null;
+        bool withholdTelemetry = mergedPolicy is not null
+            && (!mergedPolicy.IsPolicyValid || mergedPolicy.IsConfidentialModeActive);
         FolderAuditObservationBuilder observationBuilder = new()
         {
             OperationKind = FolderAuditOperationKind.ProcessCommand,
@@ -2116,7 +2133,7 @@ public sealed partial class FolderDomainProcessor(
             FolderId = command.AggregateId,
             Timestamp = DateTimeOffset.UtcNow,
             Duration = duration,
-            RedactionState = confidentialActive ? FolderAuditRedactionState.Withheld : FolderAuditRedactionState.MetadataOnly,
+            RedactionState = withholdTelemetry ? FolderAuditRedactionState.Withheld : FolderAuditRedactionState.MetadataOnly,
             SanitizedCategory = result.IsRejection
                 ? "domain_rejection"
                 : replay ? "idempotent_replay"

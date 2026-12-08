@@ -297,6 +297,189 @@ public sealed class EventStoreConfidentialAliasStoreTests
         keyRing.GetActiveKeyAliasId(TenantA, T0).ShouldBe("k1");
     }
 
+    [Fact]
+    public void ConfigurationKeyLoaderSyncsLiveRotationAndSkipsExpiredOverlapOnRestartWithoutPoisoningActiveKey()
+    {
+        byte[] key1 = CreateKey(31);
+        byte[] key2 = CreateKey(32);
+        string key1Base64 = Convert.ToBase64String(key1);
+        string key2Base64 = Convert.ToBase64String(key2);
+
+        InMemoryReadModelStoreStub backingStore = new();
+        EventStoreConfidentialAliasStore aliasStore = new(backingStore);
+
+        // Live rotation in-place on an already-loaded tenant key ring.
+        using ConfidentialTenantKeyRing liveRing = new();
+        Dictionary<string, string?> configMap = new(StringComparer.Ordinal)
+        {
+            ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"] = "k1",
+            ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"] = key1Base64,
+            ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:IsActive"] = "true",
+        };
+        IConfiguration configBefore = new ConfigurationBuilder().AddInMemoryCollection(configMap).Build();
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(configBefore, liveRing, TenantA, T0).ShouldBeTrue();
+        liveRing.GetActiveKeyAliasId(TenantA, T0).ShouldBe("k1");
+
+        ConfidentialAliasCorrelationService liveService = new(liveRing, aliasStore);
+        ConfidentialCorrelationResult minted = liveService.CorrelateOrMint(
+            TenantA,
+            ConfidentialOperationalFieldCatalog.RepositoryName,
+            RepoSentinel,
+            T0);
+        minted.IsSuccess.ShouldBeTrue();
+
+        // Update config to rotate k1 -> overlap and k2 -> active on the SAME key ring.
+        IConfiguration configRotated = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"] = "k1",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"] = key1Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:IsActive"] = "false",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:ExpiresAt"] = T0.AddHours(1).ToString("O", CultureInfo.InvariantCulture),
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:KeyAliasId"] = "k2",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:KeyBase64"] = key2Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:IsActive"] = "true",
+            })
+            .Build();
+
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(configRotated, liveRing, TenantA, T0.AddMinutes(5)).ShouldBeTrue();
+        liveRing.GetActiveKeyAliasId(TenantA, T0.AddMinutes(5)).ShouldBe("k2");
+        liveRing.GetKeyState(TenantA, "k1", T0.AddMinutes(5)).ShouldBe(ConfidentialKeyAliasState.Overlap);
+
+        ConfidentialCorrelationResult promoted = liveService.CorrelateOrMint(
+            TenantA,
+            ConfidentialOperationalFieldCatalog.RepositoryName,
+            RepoSentinel,
+            T0.AddMinutes(6));
+        promoted.IsSuccess.ShouldBeTrue();
+        promoted.Status.ShouldBe(ConfidentialCorrelationStatus.MatchedPreviousKeyPromoted);
+        promoted.CanonicalToken.ShouldBe(minted.CanonicalToken);
+
+        // Live reload updating ExpiresAt on an already-loaded overlap key, then expiring it in place,
+        // and finally removing an overlap key that disappears from reloaded config — all without host restart.
+        DateTimeOffset tightenedExpiry = T0.AddMinutes(30);
+        IConfiguration configTightenedExpiry = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"] = "k1",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"] = key1Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:IsActive"] = "false",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:ExpiresAt"] = tightenedExpiry.ToString("O", CultureInfo.InvariantCulture),
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:KeyAliasId"] = "k2",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:KeyBase64"] = key2Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:IsActive"] = "true",
+            })
+            .Build();
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(configTightenedExpiry, liveRing, TenantA, T0.AddMinutes(10)).ShouldBeTrue();
+        liveRing.GetKeyExpiresAt(TenantA, "k1").ShouldBe(tightenedExpiry);
+        liveRing.GetKeyState(TenantA, "k1", T0.AddMinutes(10)).ShouldBe(ConfidentialKeyAliasState.Overlap);
+
+        // Reload with k1 already expired on the SAME live ring -> k1 transitions to Expired and zeroizes while k2 stays Active.
+        IConfiguration configExpiredOverlapLive = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"] = "k1",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"] = key1Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:IsActive"] = "false",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:ExpiresAt"] = T0.AddMinutes(11).ToString("O", CultureInfo.InvariantCulture),
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:KeyAliasId"] = "k2",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:KeyBase64"] = key2Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:IsActive"] = "true",
+            })
+            .Build();
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(configExpiredOverlapLive, liveRing, TenantA, T0.AddMinutes(12)).ShouldBeTrue();
+        liveRing.GetActiveKeyAliasId(TenantA, T0.AddMinutes(12)).ShouldBe("k2");
+        liveRing.GetKeyState(TenantA, "k1", T0.AddMinutes(12)).ShouldBe(ConfidentialKeyAliasState.Expired);
+        liveRing.IsKeyMaterialZeroed(TenantA, "k1").ShouldBeTrue();
+
+        // Reload removing a live overlap key from config -> disappeared overlap transitions to Removed and zeroizes without restart.
+        byte[] key3 = CreateKey(33);
+        string key3Base64 = Convert.ToBase64String(key3);
+        IConfiguration configRotatedToK3 = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"] = "k2",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"] = key2Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:IsActive"] = "false",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:ExpiresAt"] = T0.AddHours(3).ToString("O", CultureInfo.InvariantCulture),
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:KeyAliasId"] = "k3",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:KeyBase64"] = key3Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:1:IsActive"] = "true",
+            })
+            .Build();
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(configRotatedToK3, liveRing, TenantA, T0.AddMinutes(13)).ShouldBeTrue();
+        liveRing.GetActiveKeyAliasId(TenantA, T0.AddMinutes(13)).ShouldBe("k3");
+        liveRing.GetKeyState(TenantA, "k2", T0.AddMinutes(13)).ShouldBe(ConfidentialKeyAliasState.Overlap);
+
+        IConfiguration configRemovedK2 = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"] = "k3",
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"] = key3Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:IsActive"] = "true",
+            })
+            .Build();
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(configRemovedK2, liveRing, TenantA, T0.AddMinutes(14)).ShouldBeTrue();
+        liveRing.GetActiveKeyAliasId(TenantA, T0.AddMinutes(14)).ShouldBe("k3");
+        liveRing.GetKeyState(TenantA, "k2", T0.AddMinutes(14)).ShouldBe(ConfidentialKeyAliasState.Removed);
+        liveRing.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeTrue();
+
+        // Simulated restart AFTER k1 overlap expired: stale expired overlap entry must be skipped without poisoning k2.
+        using ConfidentialTenantKeyRing restartedRing = new();
+        DateTimeOffset afterOverlapExpiry = T0.AddHours(2);
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(configRotated, restartedRing, TenantA, afterOverlapExpiry).ShouldBeTrue();
+        restartedRing.GetActiveKeyAliasId(TenantA, afterOverlapExpiry).ShouldBe("k2");
+        restartedRing.GetKeyState(TenantA, "k1", afterOverlapExpiry).ShouldBeNull();
+
+        ConfidentialAliasCorrelationService restartedService = new(restartedRing, aliasStore);
+        ConfidentialCorrelationResult afterRestart = restartedService.CorrelateOrMint(
+            TenantA,
+            ConfidentialOperationalFieldCatalog.RepositoryName,
+            RepoSentinel,
+            afterOverlapExpiry);
+        afterRestart.IsSuccess.ShouldBeTrue();
+        afterRestart.Status.ShouldBe(ConfidentialCorrelationStatus.MatchedActiveAlias);
+        afterRestart.CanonicalToken.ShouldBe(minted.CanonicalToken);
+
+        // An expired active key must still fail closed.
+        IConfiguration expiredActiveConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Folders:Confidentiality:Tenants:tenant-a:ActiveKeyAliasId"] = "k3",
+                ["Folders:Confidentiality:Tenants:tenant-a:ActiveKeyBase64"] = key2Base64,
+                ["Folders:Confidentiality:Tenants:tenant-a:ActiveKeyExpiresAt"] = T0.AddHours(1).ToString("O", CultureInfo.InvariantCulture),
+            })
+            .Build();
+        using ConfidentialTenantKeyRing failedRing = new();
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(expiredActiveConfig, failedRing, TenantA, afterOverlapExpiry).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void CloseWindowAcrossTrackedAliasesClosesExpiredKeyWindowsCleanly()
+    {
+        InMemoryReadModelStoreStub backingStore = new();
+        EventStoreConfidentialAliasStore durableStore = new(backingStore);
+        InMemoryConfidentialAliasStore memoryStore = new();
+
+        foreach (IConfidentialAliasStore store in new IConfidentialAliasStore[] { durableStore, memoryStore })
+        {
+            store.RegisterOpenWindow(TenantA, "k1-expired", "lock-expired-1", ConfidentialKeyWindowKind.Lease, T0, T0.AddHours(2));
+            store.RegisterOpenWindow(TenantA, "k1-expired", "retry-expired-1", ConfidentialKeyWindowKind.Retry, T0, expiresAt: null);
+
+            ConfidentialRetirementCoverageSnapshot open = store.GetRetirementCoverageSnapshot(TenantA, "k1-expired", "k2-active", T0.AddMinutes(5));
+            open.OpenLeaseCount.ShouldBe(1);
+            open.OpenRetryCount.ShouldBe(1);
+
+            store.CloseWindowAcrossTrackedAliases(TenantA, "lock-expired-1", ConfidentialKeyWindowKind.Lease, T0.AddMinutes(10)).ShouldBe(1);
+            store.CloseWindowAcrossTrackedAliases(TenantA, "retry-expired-1", ConfidentialKeyWindowKind.Retry, T0.AddMinutes(10)).ShouldBe(1);
+            store.CloseWindowAcrossTrackedAliases(TenantA, "lock-expired-1", ConfidentialKeyWindowKind.Lease, T0.AddMinutes(11)).ShouldBe(0);
+
+            ConfidentialRetirementCoverageSnapshot closed = store.GetRetirementCoverageSnapshot(TenantA, "k1-expired", "k2-active", T0.AddMinutes(12));
+            closed.OpenLeaseCount.ShouldBe(0);
+            closed.OpenRetryCount.ShouldBe(0);
+        }
+    }
+
     private static byte[] CreateKey(byte seed)
     {
         byte[] key = new byte[32];

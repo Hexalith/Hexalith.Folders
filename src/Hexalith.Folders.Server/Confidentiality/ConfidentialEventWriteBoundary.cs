@@ -306,7 +306,7 @@ public sealed partial class ConfidentialEventWriteBoundary
                     break;
 
                 case WorkspaceLockReleased lockReleased:
-                    TryCloseWindowAcrossLiveKeys(tenantId, lockReleased.LockId, ConfidentialKeyWindowKind.Lease, lockReleased.OccurredAt);
+                    TryCloseWindowAcrossTrackedAliases(tenantId, lockReleased.LockId, ConfidentialKeyWindowKind.Lease, lockReleased.OccurredAt);
                     break;
 
                 case WorkspaceNativeTaskChanged nativeTask when nativeTask.Operation is "acquire" or "renew":
@@ -325,7 +325,7 @@ public sealed partial class ConfidentialEventWriteBoundary
                     break;
 
                 case WorkspaceNativeTaskChanged nativeTask when nativeTask.Operation is "release" or "complete":
-                    TryCloseWindowAcrossLiveKeys(tenantId, nativeTask.LockId, ConfidentialKeyWindowKind.Lease, nativeTask.OccurredAt);
+                    TryCloseWindowAcrossTrackedAliases(tenantId, nativeTask.LockId, ConfidentialKeyWindowKind.Lease, nativeTask.OccurredAt);
                     break;
 
                 case WorkspaceCommitOutcomeUnknown commitUnknown:
@@ -344,11 +344,11 @@ public sealed partial class ConfidentialEventWriteBoundary
                     break;
 
                 case WorkspaceCommitSucceeded commitSucceeded:
-                    TryCloseWindowAcrossLiveKeys(tenantId, commitSucceeded.OperationId, ConfidentialKeyWindowKind.Retry, commitSucceeded.OccurredAt);
+                    TryCloseWindowAcrossTrackedAliases(tenantId, commitSucceeded.OperationId, ConfidentialKeyWindowKind.Retry, commitSucceeded.OccurredAt);
                     break;
 
                 case WorkspaceCommitFailed commitFailed:
-                    TryCloseWindowAcrossLiveKeys(tenantId, commitFailed.OperationId, ConfidentialKeyWindowKind.Retry, commitFailed.OccurredAt);
+                    TryCloseWindowAcrossTrackedAliases(tenantId, commitFailed.OperationId, ConfidentialKeyWindowKind.Retry, commitFailed.OccurredAt);
                     break;
             }
         }
@@ -411,7 +411,7 @@ public sealed partial class ConfidentialEventWriteBoundary
         }
     }
 
-    private void TryCloseWindowAcrossLiveKeys(
+    private void TryCloseWindowAcrossTrackedAliases(
         string tenantId,
         string windowId,
         ConfidentialKeyWindowKind kind,
@@ -424,18 +424,7 @@ public sealed partial class ConfidentialEventWriteBoundary
 
         try
         {
-            (ConfidentialTenantKeyMaterial? activeKey, IReadOnlyList<ConfidentialTenantKeyMaterial> overlapKeys, _, _) =
-                _keyRing.GetEvaluationSnapshot(tenantId, closedAt);
-
-            if (activeKey is not null)
-            {
-                _ = _aliasStore.TryCloseWindow(tenantId, activeKey.KeyAliasId, windowId, kind, closedAt);
-            }
-
-            foreach (ConfidentialTenantKeyMaterial overlap in overlapKeys)
-            {
-                _ = _aliasStore.TryCloseWindow(tenantId, overlap.KeyAliasId, windowId, kind, closedAt);
-            }
+            _ = _aliasStore.CloseWindowAcrossTrackedAliases(tenantId, windowId, kind, closedAt);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

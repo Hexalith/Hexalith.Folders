@@ -350,10 +350,26 @@ public sealed class SemanticIndexingProcessManager
             return true;
         }
 
-        return !pathMetadataDigest.Contains('/', StringComparison.Ordinal)
-            && !pathMetadataDigest.Contains('\\', StringComparison.Ordinal)
-            && !pathMetadataDigest.Contains("..", StringComparison.Ordinal)
-            && !pathMetadataDigest.Contains("://", StringComparison.Ordinal);
+        ReadOnlySpan<char> hex = pathMetadataDigest.AsSpan();
+        if (hex.StartsWith("pathmeta_", StringComparison.Ordinal))
+        {
+            hex = hex["pathmeta_".Length..];
+        }
+
+        if (hex.Length != 64)
+        {
+            return false;
+        }
+
+        foreach (char c in hex)
+        {
+            if (!char.IsAsciiHexDigit(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static SemanticIndexingBridgeStatus MapPolicyStatus(SemanticIndexingPolicyEvaluationResult policy)

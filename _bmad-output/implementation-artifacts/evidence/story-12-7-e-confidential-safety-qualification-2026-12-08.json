@@ -1,0 +1,309 @@
+{
+  "schema": "hexalith.folders.confidential-safety-qualification/v1",
+  "story": "12.7-E",
+  "title": "Deployed confidential safety qualification, rotation, restart/replay, provider handoff, and index-egress proof",
+  "recordedUtc": "2026-12-08T13:41:00Z",
+  "governanceScope": {
+    "qualificationEnvironment": "local-disposable-aspire-dapr-mtls",
+    "stagingOrProductionPromoted": false,
+    "storyClosureClaimed": false,
+    "approvalPolicy": "docs/governance/approval-policy.md",
+    "authorityRelock": "_bmad-output/planning-artifacts/authority-relock/2026-09-17/A5-C9-PD8.md",
+    "note": "This receipt records local disposable Aspire/Dapr/Redis/Forgejo/Keycloak/EventStore/Folders/Workers/Memories qualification evidence only. Staging or production promotion and Story 12.7 governance closure remain solely with Jerome per docs/governance/approval-policy.md."
+  },
+  "requirementTraces": [
+    "R7",
+    "R11",
+    "R13",
+    "R14",
+    "R15",
+    "R16"
+  ],
+  "repositoryProvenance": {
+    "branch": "feat/story-12-7-e-deployed-safety-evidence",
+    "baselineHeadSha": "b437781cc85fa8b1bc04cf3820773f825170b8b3",
+    "workingTreeDirty": true,
+    "submodules": {
+      "references/Hexalith.AI.Tools": "592c4e12b91e014676a06290f3c426a29196a743",
+      "references/Hexalith.Builds": "d4d4ba5d13d1e5c1ab6a5450930a24913f98e091",
+      "references/Hexalith.CiCd": "507b2ae2bf9bef0c89ce9e1d9afcbc0f9727f698",
+      "references/Hexalith.Commons": "69948bfd6b1efbd2a1a06d797cd03c9ea80a98dd",
+      "references/Hexalith.EventStore": "65f49f196c3025fed383b595d991f1514e61b2b3",
+      "references/Hexalith.FrontComposer": "90bd0f62c12412184299abade0dd91f18d8301fb",
+      "references/Hexalith.McpCli": "77fe9ad83937f9cef3d2fdda8491f19e7ce800c6",
+      "references/Hexalith.Memories": "91c34b00488070067e7a0564e40f795248161408",
+      "references/Hexalith.Parties": "cc8a91e896a680cc1df8e24a8658277adbca8153",
+      "references/Hexalith.Platform": "cc6e18ef28aa5317030eba893dc66e6cfd084d37",
+      "references/Hexalith.PolymorphicSerializations": "2cfe7aafde70afc1594f6b741556621e15b3d212",
+      "references/Hexalith.Projects": "d4c5d47a7d9850e4f83a2b53f91ac28c68a30556",
+      "references/Hexalith.Tenants": "c6c774f0a50bc096f496bd71a54f79cdb7476c97"
+    }
+  },
+  "buildVerification": {
+    "targetFramework": "net11.0",
+    "configuration": "Debug",
+    "eventStoreCatalogVersion": "6.0.0",
+    "frontComposerSourceQualificationNote": "references/Hexalith.Builds (v6.17.0) selects EventStore 6.0.0 while references/Hexalith.FrontComposer source build gate ValidateFrontComposerEventStoreVersion does not yet qualify 6.0.0; Debug source build was verified cleanly using Hexalith.Folders.CI.slnx with -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=6.0.0 -p:HexalithFrontComposerFromSource=false -p:HexalithFrontComposerTestingFromSource=false (0 warnings, 0 errors), plus Hexalith.Memories.Server built in Debug source mode (0 warnings, 0 errors).",
+    "commands": [
+      {
+        "command": "dotnet restore Hexalith.Folders.CI.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=6.0.0 -p:HexalithFrontComposerFromSource=false -p:HexalithFrontComposerTestingFromSource=false",
+        "exitCode": 0
+      },
+      {
+        "command": "dotnet build Hexalith.Folders.CI.slnx -c Debug --no-restore -m:1 -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=6.0.0 -p:HexalithFrontComposerFromSource=false -p:HexalithFrontComposerTestingFromSource=false",
+        "exitCode": 0,
+        "warnings": 0,
+        "errors": 0
+      },
+      {
+        "command": "dotnet build references/Hexalith.Memories/src/Hexalith.Memories.Server/Hexalith.Memories.Server.csproj -c Debug -m:1 -p:UseHexalithProjectReferences=true -p:UseNuGetDeps=false -p:HexalithEventStoreVersion=6.0.0",
+        "exitCode": 0,
+        "warnings": 0,
+        "errors": 0
+      }
+    ],
+    "whitespaceFormattingCheck": {
+      "command": "dotnet format whitespace <project.csproj> --no-restore --verify-no-changes",
+      "projectsVerified": [
+        "src/Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj",
+        "src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj",
+        "src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj",
+        "tests/Hexalith.Folders.EventStore.Tests/Hexalith.Folders.EventStore.Tests.csproj",
+        "tests/Hexalith.Folders.Server.Tests/Hexalith.Folders.Server.Tests.csproj",
+        "tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj",
+        "tests/Hexalith.Folders.UI.E2E.Tests/Hexalith.Folders.UI.E2E.Tests.csproj",
+        "tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj"
+      ],
+      "exitCode": 0
+    }
+  },
+  "artifactDigestsSha256": {
+    "src/Hexalith.Folders.EventStoreExtensions/bin/Debug/net11.0/Hexalith.Folders.EventStoreExtensions.dll": "eaec1402eecda42da4cdae610e040ed470d5cbb546c1c17e9700ab4e75eea3cd",
+    "src/Hexalith.Folders.Server/bin/Debug/net11.0/Hexalith.Folders.Server.dll": "f51780a54ccdb2b0b638032db440580dbfb5935d33440adc5ccf5ca0a1a818fe",
+    "src/Hexalith.Folders.Workers/bin/Debug/net11.0/Hexalith.Folders.Workers.dll": "c80d3c0e751ae0e524a91703183fc1fd7571d922e9c63cad7c3b6f216aa23f32",
+    "src/Hexalith.Folders.EventStore/bin/Debug/net11.0/Hexalith.Folders.EventStore.dll": "e6cd463a5b59028c375b06656bd5201105dd033a73568ac0321652a75329f2ce",
+    "tests/Hexalith.Folders.EventStore.Tests/bin/Debug/net11.0/Hexalith.Folders.EventStore.Tests.dll": "711f2c301becd5a3293f56134cecde0f1833dbd0d746f3be158f429edbe6d283",
+    "tests/Hexalith.Folders.Server.Tests/bin/Debug/net11.0/Hexalith.Folders.Server.Tests.dll": "a968a10054c381a8cb2ff79d7b521e3194088d47f319967fe73d5f8af3ebee36",
+    "tests/Hexalith.Folders.Workers.Tests/bin/Debug/net11.0/Hexalith.Folders.Workers.Tests.dll": "1f2b02d8c1dc01f52b59dd7d7cebc31e4344e75769c0cf01611fbf5d14ea363e",
+    "tests/Hexalith.Folders.Tests/bin/Debug/net11.0/Hexalith.Folders.Tests.dll": "07a18993c3ed392eb892d7affa4d1bcc025407ff4c6c5fbadeb1ae6bccdcc197",
+    "tests/Hexalith.Folders.UI.E2E.Tests/bin/Debug/net11.0/Hexalith.Folders.UI.E2E.Tests.dll": "234668a89f402e14630ed07383199f67a21ff493c688f69d9e98a301cd25bc33",
+    "tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll": "feed9d93907096dbda228dd8d616216033fc013ab39d23c685dee3c4c9037d24",
+    "tests/Hexalith.Folders.Contracts.Tests/bin/Debug/net11.0/Hexalith.Folders.Contracts.Tests.dll": "c09a973dc98ef735a3e04fbe50b825636b9582d7b8bf4c7e0e1edf8c375e2ece",
+    "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml": "c6b34bf4fe8f941063b617b07f3c7dbfdd5387ceb7fd6f4222b9fab6b1e14d45"
+  },
+  "verificationSuites": [
+    {
+      "name": "EventStoreConfidentialityInProcess",
+      "command": "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 dotnet tests/Hexalith.Folders.EventStore.Tests/bin/Debug/net11.0/Hexalith.Folders.EventStore.Tests.dll -noLogo -noColor -class Hexalith.Folders.EventStore.Tests.ConfidentialValueTokenizerTests -class Hexalith.Folders.EventStore.Tests.ConfidentialAliasKeyRotationTests -class Hexalith.Folders.EventStore.Tests.EventStoreConfidentialAliasStoreTests",
+      "exitCode": 0,
+      "total": 42,
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 0.257,
+      "traces": [
+        "R11",
+        "R13",
+        "R14",
+        "R16"
+      ]
+    },
+    {
+      "name": "ServerConfidentialSafetyQualification",
+      "command": "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 dotnet tests/Hexalith.Folders.Server.Tests/bin/Debug/net11.0/Hexalith.Folders.Server.Tests.dll -noLogo -noColor -class Hexalith.Folders.Server.Tests.ConfidentialSafetyQualificationTests -class Hexalith.Folders.Server.Tests.ConfidentialEventWriteBoundaryTests -class Hexalith.Folders.Server.Tests.ConfidentialOperationPreAdmissionTests",
+      "exitCode": 0,
+      "total": 61,
+      "passed": 61,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 13.111,
+      "traces": [
+        "R7",
+        "R11",
+        "R13",
+        "R14",
+        "R16"
+      ]
+    },
+    {
+      "name": "WorkersProviderGuardAndMemoriesEgress",
+      "command": "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 dotnet tests/Hexalith.Folders.Workers.Tests/bin/Debug/net11.0/Hexalith.Folders.Workers.Tests.dll -noLogo -noColor -class Hexalith.Folders.Workers.Tests.ConfidentialIndexEgressAndProviderHandoffTests",
+      "exitCode": 0,
+      "total": 29,
+      "passed": 29,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 0.366,
+      "traces": [
+        "R7",
+        "R11",
+        "R13",
+        "R16"
+      ]
+    },
+    {
+      "name": "DomainConfidentialTokenValidatorAndProjection",
+      "command": "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 dotnet tests/Hexalith.Folders.Tests/bin/Debug/net11.0/Hexalith.Folders.Tests.dll -noLogo -noColor -class Hexalith.Folders.Tests.ConfidentialTokenValidatorAndProjectionTests",
+      "exitCode": 0,
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 0.563,
+      "traces": [
+        "R11",
+        "R13",
+        "R16"
+      ]
+    },
+    {
+      "name": "PlaywrightRedactionGalleryUiE2E",
+      "command": "dotnet tests/Hexalith.Folders.UI.E2E.Tests/bin/Debug/net11.0/Hexalith.Folders.UI.E2E.Tests.dll -noLogo -noColor -class Hexalith.Folders.UI.E2E.Tests.StateLabels.RedactionGalleryE2ETests",
+      "exitCode": 0,
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 3.846,
+      "browser": "chromium",
+      "route": "/dev/redaction-gallery",
+      "traces": [
+        "R14",
+        "R16"
+      ]
+    },
+    {
+      "name": "Pd10ConformanceSetPendingManifest",
+      "command": "python3 scripts/generate-pd10-v2-conformance-set.py --repository-root . && dotnet tests/Hexalith.Folders.Contracts.Tests/bin/Debug/net11.0/Hexalith.Folders.Contracts.Tests.dll -noLogo -noColor -class Hexalith.Folders.Contracts.Tests.OpenApi.Pd10ConformanceSetTests",
+      "exitCode": 0,
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 6.156,
+      "traces": [
+        "R15",
+        "R16"
+      ]
+    },
+    {
+      "name": "AppHostBootstrapEvidenceAndTopology",
+      "command": "dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -noLogo -noColor -class Hexalith.Folders.AppHost.Tests.FolderDurabilityBootstrapEvidenceTests && dotnet tests/Hexalith.Folders.IntegrationTests/bin/Debug/net11.0/Hexalith.Folders.IntegrationTests.dll -noLogo -noColor -class Hexalith.Folders.IntegrationTests.AspireTopologyTests",
+      "exitCode": 0,
+      "total": 42,
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 0.902,
+      "traces": [
+        "R15",
+        "R16"
+      ]
+    },
+    {
+      "name": "DeployedAspireConfidentialDurabilityAcceptance",
+      "command": "HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py --owner disposable-folders-acceptance --lifetime-seconds 900 -- dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll -noLogo -noColor -explicit on -showLiveOutput -class Hexalith.Folders.AppHost.Tests.ConfidentialDurabilityAcceptanceTests",
+      "exitCode": 0,
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 255.3,
+      "traces": [
+        "R7",
+        "R11",
+        "R13",
+        "R14",
+        "R16"
+      ]
+    }
+  ],
+  "deployedQualificationDetails": {
+    "runOwnedWorkloadEnrollment": {
+      "qualification": "run-owned enrollment",
+      "provisioned": true,
+      "keycloakVersion": "26.6.4",
+      "keycloakImageId": "sha256:0aae0de7fca85525f727d3354df17896092de8bb26ae4c12d89c77e5df8cbce4",
+      "providerSha256": "f25f8b6a5a06f85d3a88808d592bc92e6cfeaf98a21c23d0470b23e1a7c155ef",
+      "resourceCount": 7,
+      "workloadCount": 6,
+      "observedRemainingContainers": 0,
+      "observedRemainingTemporaryPaths": 0
+    },
+    "deployedLogSha256": "b3272fbcb94d50ad84fd8d0bd0f91585b299641e2db9aa4faf20e6b05e7493b0",
+    "unicodeNfcVerification": {
+      "invariantGlobalization": false,
+      "canonicalTokenFormat": "pd8_v1_<64hex>",
+      "canonicalTokenLength": 71,
+      "nfcNfdEquivalenceVerified": true
+    },
+    "milestonesVerified": [
+      "nfc-tokenization",
+      "held-lock-k1",
+      "cleartext-branch-k1",
+      "cleartext-path-sentinel-k1",
+      "cleartext-nfd-k1",
+      "workers-memories-withheld",
+      "pre-admission-422-commit",
+      "restart-1-pid-change",
+      "k1-to-k2-alias-promotion",
+      "pre-admission-422-bind",
+      "restart-2-pid-change",
+      "expired-overlap-restart-and-release",
+      "rotated-k2-lock",
+      "rotated-k2-release",
+      "stream-read-sweep",
+      "redis-full-scan-sweep"
+    ],
+    "hostProcessReplacements": {
+      "restart1KeyRotationK1ToK2": {
+        "folders": {
+          "beforePid": 1100577,
+          "afterPid": 1154434
+        },
+        "folders-workers": {
+          "beforePid": 1100573,
+          "afterPid": 1156260
+        },
+        "folders-workers-replica": {
+          "beforePid": 1085948,
+          "afterPid": 1158178
+        },
+        "eventstore": {
+          "beforePid": 1100386,
+          "afterPid": 1161393
+        }
+      },
+      "restart2ExpiredOverlapK1WithActiveK2": {
+        "folders": {
+          "beforePid": 1154434,
+          "afterPid": 1174025
+        },
+        "folders-workers": {
+          "beforePid": 1156260,
+          "afterPid": 1175411
+        },
+        "folders-workers-replica": {
+          "beforePid": 1158178,
+          "afterPid": 1177573
+        },
+        "eventstore": {
+          "beforePid": 1161393,
+          "afterPid": 1180261
+        }
+      }
+    },
+    "streamReadDecodedPayloadSweep": {
+      "foldersSwept": 3,
+      "totalStreamEventsSwept": 35,
+      "totalMatches": 0
+    },
+    "redisFullKeyspaceSweep": {
+      "method": "SCAN across string, hash, list, set, zset, and stream keys and values including JSON \\uXXXX escapes and Base64 payload decoding",
+      "totalKeysScanned": 811,
+      "base64BlobsDecoded": 5728,
+      "forbiddenNeedles": 31,
+      "totalMatches": 0
+    }
+  }
+}

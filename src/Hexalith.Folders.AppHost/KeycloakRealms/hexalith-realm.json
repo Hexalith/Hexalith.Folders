@@ -403,7 +403,7 @@
           "config": {
             "user.attribute": "global_admin",
             "claim.name": "global_admin",
-            "jsonType.label": "String",
+            "jsonType.label": "boolean",
             "multivalued": "false",
             "id.token.claim": "true",
             "access.token.claim": "true",
@@ -497,7 +497,7 @@
           "config": {
             "user.attribute": "global_admin",
             "claim.name": "global_admin",
-            "jsonType.label": "String",
+            "jsonType.label": "boolean",
             "multivalued": "false",
             "id.token.claim": "true",
             "access.token.claim": "true",

@@ -19,6 +19,7 @@ internal sealed class ConfidentialTenantKeyMaterial : IDisposable
     private readonly byte[] _keyFingerprint = new byte[SHA256.HashSizeInBytes];
 
     private ConfidentialKeyAliasState _state;
+    private DateTimeOffset? _expiresAt;
     private DateTimeOffset? _closedAt;
     private bool _isZeroized;
     private bool _disposed;
@@ -53,7 +54,7 @@ internal sealed class ConfidentialTenantKeyMaterial : IDisposable
         TenantId = tenantId;
         KeyAliasId = keyAliasId;
         ActivatedAt = activatedAt;
-        ExpiresAt = expiresAt;
+        _expiresAt = expiresAt;
         _state = ConfidentialKeyAliasState.Active;
 
         ComputeKeyFingerprint(tenantId, keyBytes, _keyFingerprint);
@@ -78,7 +79,16 @@ internal sealed class ConfidentialTenantKeyMaterial : IDisposable
     /// <summary>
     /// Gets the optional expiration timestamp for this key alias.
     /// </summary>
-    internal DateTimeOffset? ExpiresAt { get; }
+    internal DateTimeOffset? ExpiresAt
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _expiresAt;
+            }
+        }
+    }
 
     /// <summary>
     /// Gets the timestamp when this key alias transitioned to a closed state, if any.
@@ -263,6 +273,32 @@ internal sealed class ConfidentialTenantKeyMaterial : IDisposable
     }
 
     /// <summary>
+    /// Updates the optional expiration timestamp for a live key alias and immediately evaluates expiration against <paramref name="asOf"/>.
+    /// </summary>
+    /// <param name="expiresAt">The updated optional expiration timestamp; when set, must be later than <see cref="ActivatedAt"/> or already at/before <paramref name="asOf"/>.</param>
+    /// <param name="asOf">The deterministic evaluation timestamp.</param>
+    /// <returns><see langword="true"/> if the key alias is live or transitioned to <see cref="ConfidentialKeyAliasState.Expired"/>; otherwise <see langword="false"/>.</returns>
+    internal bool UpdateExpiresAt(DateTimeOffset? expiresAt, DateTimeOffset asOf)
+    {
+        lock (_sync)
+        {
+            if (_disposed || _state is not (ConfidentialKeyAliasState.Active or ConfidentialKeyAliasState.Overlap))
+            {
+                return false;
+            }
+
+            if (expiresAt.HasValue && expiresAt.Value <= ActivatedAt && expiresAt.Value > asOf)
+            {
+                throw new ArgumentException("Key expiration must be later than activation time.", nameof(expiresAt));
+            }
+
+            _expiresAt = expiresAt;
+            RefreshExpirationLocked(asOf);
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Marks this key alias explicitly removed and immediately zeroes its key buffer when transitioning from a live state.
     /// </summary>
     /// <param name="removedAt">The removal timestamp.</param>
@@ -356,11 +392,11 @@ internal sealed class ConfidentialTenantKeyMaterial : IDisposable
     {
         if (!_disposed
             && _state is ConfidentialKeyAliasState.Active or ConfidentialKeyAliasState.Overlap
-            && ExpiresAt.HasValue
-            && asOf >= ExpiresAt.Value)
+            && _expiresAt.HasValue
+            && asOf >= _expiresAt.Value)
         {
             _state = ConfidentialKeyAliasState.Expired;
-            _closedAt ??= ExpiresAt.Value;
+            _closedAt ??= _expiresAt.Value;
             ZeroKeyBytesLocked();
         }
     }

@@ -54,6 +54,19 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
         string text = request.Content.CuratedText;
         Dictionary<string, string> attributes = new(request.Content.CuratedAttributes, StringComparer.Ordinal);
 
+        if (!ValidateEgressIdentifiers(
+                request.ManagedTenantId,
+                request.OrganizationId,
+                request.FolderId,
+                request.FileVersionId,
+                request.CorrelationId,
+                request.TaskId,
+                cloudEventId,
+                out string idGuardReason))
+        {
+            return new SemanticIndexingResult(SemanticIndexingStatus.Failed, idGuardReason, retryable: false);
+        }
+
         if (!ValidateMetadataOnlyEgress(text, attributes, out string guardReason))
         {
             return new SemanticIndexingResult(SemanticIndexingStatus.Failed, guardReason, retryable: false);
@@ -113,6 +126,19 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (!ValidateEgressIdentifiers(
+                request.ManagedTenantId,
+                request.OrganizationId,
+                request.FolderId,
+                request.FileVersionId,
+                request.CorrelationId,
+                request.TaskId,
+                request.IndexedEventId,
+                out string guardReason))
+        {
+            return new SemanticIndexingResult(SemanticIndexingStatus.Failed, guardReason, retryable: false);
+        }
+
         // The removal targets exactly the upserted document: AggregateId is reconstructed identically to the upsert
         // and cloudevent.id is the same stable source URI the upsert used (Story 10.4 AC5). Memories KeyDeleteAsync is
         // idempotent (deleting a missing key is a no-op), so re-delivery is harmless.
@@ -169,6 +195,19 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
             ? ArchiveFallbackText(request.FileVersionId)
             : request.IndexedText;
         Dictionary<string, string> attributes = BuildArchivedAttributes(request);
+
+        if (!ValidateEgressIdentifiers(
+                request.ManagedTenantId,
+                request.OrganizationId,
+                request.FolderId,
+                request.FileVersionId,
+                request.CorrelationId,
+                request.TaskId,
+                request.IndexedEventId,
+                out string idGuardReason))
+        {
+            return new SemanticIndexingResult(SemanticIndexingStatus.Failed, idGuardReason, retryable: false);
+        }
 
         if (!ValidateMetadataOnlyEgress(text, attributes, out string guardReason))
         {
@@ -240,6 +279,112 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
     // raw path/content. The loss of the original rich searchable text is an accepted, documented archive consequence.
     private static string ArchiveFallbackText(string fileVersionId)
         => string.Create(CultureInfo.InvariantCulture, $"{FoldersSemanticIndexingDefaults.StatusArchived} {fileVersionId}");
+
+    private static bool ValidateEgressIdentifiers(
+        string managedTenantId,
+        string organizationId,
+        string folderId,
+        string fileVersionId,
+        string correlationId,
+        string taskId,
+        string cloudEventId,
+        out string reasonCode)
+    {
+        if (string.Equals(managedTenantId.Trim(), "system", StringComparison.OrdinalIgnoreCase)
+            || !IsSafeIdentifierSegment(managedTenantId)
+            || !IsSafeIdentifierSegment(organizationId)
+            || !IsSafeIdentifierSegment(folderId)
+            || !IsSafeIdentifierSegment(fileVersionId)
+            || !IsSafeIdentifierSegment(correlationId)
+            || !IsSafeIdentifierSegment(taskId)
+            || !IsSafeSourceEventId(managedTenantId, cloudEventId))
+        {
+            reasonCode = "confidential_egress_blocked";
+            return false;
+        }
+
+        reasonCode = string.Empty;
+        return true;
+    }
+
+    private static bool IsSafeIdentifierSegment(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || ContainsUnsafeEgressContent(value))
+        {
+            return false;
+        }
+
+        foreach (char c in value)
+        {
+            if (char.IsWhiteSpace(c) || char.IsControl(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsSafeSourceEventId(string managedTenantId, string cloudEventId)
+    {
+        if (string.IsNullOrWhiteSpace(managedTenantId)
+            || string.Equals(managedTenantId.Trim(), "system", StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(cloudEventId)
+            || cloudEventId.Contains('\\', StringComparison.Ordinal)
+            || cloudEventId.Contains('%', StringComparison.Ordinal)
+            || cloudEventId.Contains("..", StringComparison.Ordinal)
+            || cloudEventId.Contains("git@", StringComparison.OrdinalIgnoreCase)
+            || cloudEventId.Contains("-----BEGIN", StringComparison.OrdinalIgnoreCase)
+            || cloudEventId.Contains("Bearer ", StringComparison.OrdinalIgnoreCase)
+            || FolderAuditSanitizer.ContainsProviderCredential(cloudEventId))
+        {
+            return false;
+        }
+
+        foreach (char c in cloudEventId)
+        {
+            if (char.IsWhiteSpace(c) || char.IsControl(c))
+            {
+                return false;
+            }
+        }
+
+        string expectedPrefix = $"folders://{managedTenantId}/";
+        if (!cloudEventId.StartsWith(expectedPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(cloudEventId, UriKind.Absolute, out Uri? uri)
+            || !string.Equals(uri.Scheme, "folders", StringComparison.Ordinal)
+            || !string.Equals(uri.Authority, managedTenantId, StringComparison.Ordinal)
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || !string.IsNullOrEmpty(uri.Query)
+            || !string.IsNullOrEmpty(uri.Fragment)
+            || !uri.IsDefaultPort
+            || uri.AbsolutePath.Length <= 1)
+        {
+            return false;
+        }
+
+        string remainder = cloudEventId[expectedPrefix.Length..];
+        if (string.IsNullOrEmpty(remainder))
+        {
+            return false;
+        }
+
+        foreach (string segment in remainder.Split('/'))
+        {
+            if (string.IsNullOrEmpty(segment)
+                || string.Equals(segment, ".", StringComparison.Ordinal)
+                || string.Equals(segment, "..", StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static bool ValidateMetadataOnlyEgress(
         string text,

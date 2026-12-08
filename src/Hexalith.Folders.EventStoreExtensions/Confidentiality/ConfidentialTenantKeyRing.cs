@@ -195,6 +195,59 @@ internal sealed class ConfidentialTenantKeyRing : IDisposable
     }
 
     /// <summary>
+    /// Registers an additional live overlap 256-bit key for a tenant without changing the current active key.
+    /// </summary>
+    /// <param name="tenantId">The authoritative canonical tenant identifier.</param>
+    /// <param name="keyAliasId">The tenant-unique overlap key alias identifier.</param>
+    /// <param name="keyBytes">The 256-bit overlap key material.</param>
+    /// <param name="activatedAt">The deterministic UTC activation timestamp.</param>
+    /// <param name="expiresAt">Optional expiration timestamp strictly later than <paramref name="activatedAt"/>.</param>
+    internal void RegisterOverlapKey(
+        string tenantId,
+        string keyAliasId,
+        ReadOnlySpan<byte> keyBytes,
+        DateTimeOffset activatedAt,
+        DateTimeOffset? expiresAt = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tenantId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(keyAliasId);
+        ValidateKeyBytesAndExpiration(keyBytes, activatedAt, expiresAt);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+
+        byte[] candidateFingerprint = new byte[SHA256.HashSizeInBytes];
+        try
+        {
+            ConfidentialTenantKeyMaterial.ComputeKeyFingerprint(tenantId, keyBytes, candidateFingerprint);
+
+            _sync.EnterWriteLock();
+            try
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                if (!_keysByTenant.TryGetValue(tenantId, out Dictionary<string, ConfidentialTenantKeyMaterial>? tenantKeys))
+                {
+                    tenantKeys = new Dictionary<string, ConfidentialTenantKeyMaterial>(StringComparer.Ordinal);
+                    _keysByTenant[tenantId] = tenantKeys;
+                }
+
+                EnsureNoDuplicateAliasOrMaterialLocked(tenantKeys, keyAliasId, candidateFingerprint);
+
+                ConfidentialTenantKeyMaterial overlapMaterial = new(tenantId, keyAliasId, keyBytes, activatedAt, expiresAt);
+                overlapMaterial.TransitionToOverlap();
+                tenantKeys[keyAliasId] = overlapMaterial;
+            }
+            finally
+            {
+                _sync.ExitWriteLock();
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(candidateFingerprint);
+        }
+    }
+
+    /// <summary>
     /// Captures an atomic evaluation snapshot of a tenant's active and overlap keys as of <paramref name="asOf"/>.
     /// </summary>
     /// <param name="tenantId">The authoritative canonical tenant identifier.</param>
@@ -342,6 +395,86 @@ internal sealed class ConfidentialTenantKeyRing : IDisposable
         }
 
         return material.RefreshAndGetState(asOf);
+    }
+
+    /// <summary>
+    /// Gets the configured expiration timestamp of a specific tenant key alias, if present.
+    /// </summary>
+    /// <param name="tenantId">The authoritative canonical tenant identifier.</param>
+    /// <param name="keyAliasId">The key alias identifier.</param>
+    /// <returns>The key alias expiration timestamp, or <see langword="null"/> if absent or non-expiring.</returns>
+    internal DateTimeOffset? GetKeyExpiresAt(string tenantId, string keyAliasId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tenantId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(keyAliasId);
+        return ExecuteWithReadScope(() =>
+            _keysByTenant.TryGetValue(tenantId, out Dictionary<string, ConfidentialTenantKeyMaterial>? tenantKeys)
+            && tenantKeys.TryGetValue(keyAliasId, out ConfidentialTenantKeyMaterial? material)
+                ? material.ExpiresAt
+                : null);
+    }
+
+    /// <summary>
+    /// Gets the alias identifiers of all currently live overlap keys for a tenant as of <paramref name="asOf"/>.
+    /// </summary>
+    /// <param name="tenantId">The authoritative canonical tenant identifier.</param>
+    /// <param name="asOf">The deterministic evaluation timestamp.</param>
+    /// <returns>The ordered list of live overlap key alias identifiers.</returns>
+    internal IReadOnlyList<string> GetLiveOverlapKeyAliasIds(string tenantId, DateTimeOffset asOf)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tenantId);
+        return ExecuteWithReadScope(() =>
+        {
+            if (!_keysByTenant.TryGetValue(tenantId, out Dictionary<string, ConfidentialTenantKeyMaterial>? tenantKeys))
+            {
+                return Array.Empty<string>();
+            }
+
+            List<string> overlapAliases = [];
+            foreach (ConfidentialTenantKeyMaterial material in tenantKeys.Values)
+            {
+                if (material.RefreshAndGetState(asOf) == ConfidentialKeyAliasState.Overlap)
+                {
+                    overlapAliases.Add(material.KeyAliasId);
+                }
+            }
+
+            overlapAliases.Sort(StringComparer.Ordinal);
+            return (IReadOnlyList<string>)overlapAliases;
+        });
+    }
+
+    /// <summary>
+    /// Updates the optional expiration timestamp on an already-loaded live tenant key alias and evaluates expiration as of <paramref name="asOf"/>.
+    /// </summary>
+    /// <param name="tenantId">The authoritative canonical tenant identifier.</param>
+    /// <param name="keyAliasId">The key alias identifier.</param>
+    /// <param name="expiresAt">The updated optional expiration timestamp.</param>
+    /// <param name="asOf">The deterministic evaluation timestamp.</param>
+    /// <returns><see langword="true"/> if the live key alias was updated; otherwise <see langword="false"/>.</returns>
+    internal bool UpdateKeyExpiration(string tenantId, string keyAliasId, DateTimeOffset? expiresAt, DateTimeOffset asOf)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tenantId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(keyAliasId);
+        return ExecuteWithWriteScope(() =>
+        {
+            if (!_keysByTenant.TryGetValue(tenantId, out Dictionary<string, ConfidentialTenantKeyMaterial>? tenantKeys)
+                || !tenantKeys.TryGetValue(keyAliasId, out ConfidentialTenantKeyMaterial? material))
+            {
+                return false;
+            }
+
+            bool updated = material.UpdateExpiresAt(expiresAt, asOf);
+            if (updated
+                && material.RefreshAndGetState(asOf) == ConfidentialKeyAliasState.Expired
+                && _activeKeyAliasByTenant.TryGetValue(tenantId, out string? activeId)
+                && string.Equals(activeId, keyAliasId, StringComparison.Ordinal))
+            {
+                _activeKeyAliasByTenant[tenantId] = null;
+            }
+
+            return updated;
+        });
     }
 
     /// <summary>

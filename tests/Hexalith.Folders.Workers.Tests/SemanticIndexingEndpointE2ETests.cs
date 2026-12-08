@@ -379,7 +379,7 @@ public sealed class SemanticIndexingEndpointE2ETests
             "add",
             "PutFileInline",
             "tenant-sensitive",
-            "path-digest-a",
+            "pathmeta_" + new string('a', 64),
             "sha256:a",
             128,
             "text/plain",

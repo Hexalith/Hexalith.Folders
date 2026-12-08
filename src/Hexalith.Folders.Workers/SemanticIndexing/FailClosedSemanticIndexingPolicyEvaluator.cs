@@ -161,16 +161,26 @@ internal sealed class FailClosedSemanticIndexingPolicyEvaluator : ISemanticIndex
             return true;
         }
 
-        if (pathMetadataDigest.Length > 128
-            || pathMetadataDigest.Contains('/', StringComparison.Ordinal)
-            || pathMetadataDigest.Contains('\\', StringComparison.Ordinal)
-            || pathMetadataDigest.Contains("..", StringComparison.Ordinal)
-            || pathMetadataDigest.Contains("://", StringComparison.Ordinal))
+        ReadOnlySpan<char> hex = pathMetadataDigest.AsSpan();
+        if (hex.StartsWith("pathmeta_", StringComparison.Ordinal))
+        {
+            hex = hex["pathmeta_".Length..];
+        }
+
+        if (hex.Length != 64)
         {
             return false;
         }
 
-        return pathMetadataDigest.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or ':' or '-');
+        foreach (char c in hex)
+        {
+            if (!char.IsAsciiHexDigit(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsValidPathPolicyClass(string pathPolicyClass)

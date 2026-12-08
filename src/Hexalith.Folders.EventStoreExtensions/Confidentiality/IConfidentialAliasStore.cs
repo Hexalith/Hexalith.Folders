@@ -176,6 +176,21 @@ internal interface IConfidentialAliasStore
         DateTimeOffset closedAt);
 
     /// <summary>
+    /// Closes a previously registered lease or retry window across all tracked key aliases for <paramref name="tenantId"/>,
+    /// including key aliases that have since rotated, expired, or been removed from the active key ring.
+    /// </summary>
+    /// <param name="tenantId">The authoritative canonical tenant identifier.</param>
+    /// <param name="windowId">The opaque identifier for the lease or retry window.</param>
+    /// <param name="kind">Whether the window is a lease or retry window.</param>
+    /// <param name="closedAt">The deterministic UTC close timestamp.</param>
+    /// <returns>The number of open operational windows closed across tracked key aliases.</returns>
+    int CloseWindowAcrossTrackedAliases(
+        string tenantId,
+        string windowId,
+        ConfidentialKeyWindowKind kind,
+        DateTimeOffset closedAt);
+
+    /// <summary>
     /// Captures a tenant-wide active-alias coverage and open lease/retry snapshot for governed key-alias retirement.
     /// </summary>
     /// <param name="tenantId">The authoritative canonical tenant identifier.</param>

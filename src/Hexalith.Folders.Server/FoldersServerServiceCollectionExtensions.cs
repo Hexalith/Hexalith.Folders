@@ -129,7 +129,8 @@ public static class FoldersServerServiceCollectionExtensions
         services.TryAddScoped<WorkspaceLockReleaseService>();
         services.AddAuthoritativeContent<WorkspaceContentAuthority>(options => options.MaximumBodyBytes = 1048576);
         services.TryAddScoped<IWorkspaceFilePolicySource, ConfigurationWorkspaceFilePolicySource>();
-        services.TryAddSingleton<IConfidentialOperationCapabilityClassifier, ProviderConfidentialCapabilityCatalog>();
+        services.TryAddSingleton<IConfidentialOperationCapabilityClassifier>(static sp =>
+            CreateConfidentialCapabilityCatalog(sp.GetService<IConfiguration>()));
         services.TryAddScoped<IConfidentialOperationPolicySource, ConfigurationConfidentialOperationPolicySource>();
         services.TryAddScoped<ConfidentialOperationPreAdmissionGate>();
         services.TryAddSingleton(static _ => new ConfidentialTenantKeyRing());
@@ -278,5 +279,83 @@ public static class FoldersServerServiceCollectionExtensions
         services.TryAddSingleton<ISemanticIndexingBridgeReadModel>(static sp => sp.GetRequiredService<EventStoreSemanticIndexingBridgeStore>());
 
         return services;
+    }
+
+    /// <summary>
+    /// Builds the fail-closed confidential operation capability catalog, loading optional verified opaque-handle
+    /// overrides from <c>Folders:Confidentiality:VerifiedOpaqueHandleOverrides</c> and rejecting any override
+    /// lacking proven opaque-handle evidence or zero local cleartext persistence.
+    /// </summary>
+    /// <param name="configuration">Optional application configuration.</param>
+    /// <returns>The configured <see cref="ProviderConfidentialCapabilityCatalog"/>.</returns>
+    internal static ProviderConfidentialCapabilityCatalog CreateConfidentialCapabilityCatalog(IConfiguration? configuration)
+    {
+        if (configuration is null)
+        {
+            return new ProviderConfidentialCapabilityCatalog();
+        }
+
+        IConfigurationSection overridesSection = configuration.GetSection("Folders:Confidentiality:VerifiedOpaqueHandleOverrides");
+        if (!overridesSection.Exists())
+        {
+            return new ProviderConfidentialCapabilityCatalog();
+        }
+
+        List<ConfidentialOperationCapabilityDescriptor> overrides = [];
+        foreach (IConfigurationSection entry in overridesSection.GetChildren())
+        {
+            string? providerFamily = entry["ProviderFamily"]?.Trim();
+            string? operationId = entry["OperationId"]?.Trim();
+            string? fieldId = entry["FieldId"]?.Trim();
+
+            if (string.IsNullOrWhiteSpace(providerFamily)
+                || string.IsNullOrWhiteSpace(operationId)
+                || string.IsNullOrWhiteSpace(fieldId))
+            {
+                throw new InvalidOperationException("Verified opaque-handle capability override requires providerFamily, operationId, and fieldId.");
+            }
+
+            if (!ParseRequiredStrictTrue(entry["HasProvenOpaqueProviderHandle"]))
+            {
+                throw new InvalidOperationException("Verified opaque-handle capability override requires HasProvenOpaqueProviderHandle=true.");
+            }
+
+            ConfidentialOperationLocalPersistenceCheck persistenceCheck = new(
+                PersistsInGitMetadata: ParseOptionalStrictBoolean(entry["PersistsInGitMetadata"]),
+                PersistsInCheckoutPath: ParseOptionalStrictBoolean(entry["PersistsInCheckoutPath"]),
+                PersistsInProcessManagerState: ParseOptionalStrictBoolean(entry["PersistsInProcessManagerState"]),
+                PersistsInDurableRetryState: ParseOptionalStrictBoolean(entry["PersistsInDurableRetryState"]),
+                PersistsInScratchDisk: ParseOptionalStrictBoolean(entry["PersistsInScratchDisk"]));
+
+            if (persistenceCheck != ConfidentialOperationLocalPersistenceCheck.None)
+            {
+                throw new InvalidOperationException("Verified opaque-handle capability override requires zero local cleartext persistence.");
+            }
+
+            overrides.Add(ConfidentialOperationCapabilityDescriptor.OpaqueHandleRestartable(
+                providerFamily,
+                operationId,
+                fieldId,
+                ConfidentialOperationLocalPersistenceCheck.None));
+        }
+
+        return overrides.Count == 0
+            ? new ProviderConfidentialCapabilityCatalog()
+            : new ProviderConfidentialCapabilityCatalog(overrides);
+    }
+
+    private static bool ParseRequiredStrictTrue(string? raw)
+        => bool.TryParse(raw?.Trim(), out bool parsed) && parsed;
+
+    private static bool ParseOptionalStrictBoolean(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        return bool.TryParse(raw.Trim(), out bool parsed)
+            ? parsed
+            : throw new InvalidOperationException("Verified opaque-handle capability override contains an invalid boolean flag.");
     }
 }

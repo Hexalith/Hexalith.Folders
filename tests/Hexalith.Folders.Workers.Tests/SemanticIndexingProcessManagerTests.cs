@@ -520,7 +520,7 @@ public sealed class SemanticIndexingProcessManagerTests
             fileOperationKind,
             fileOperationKind == "remove" ? "metadataOnlyRemoval" : "PutFileInline",
             pathPolicyClass,
-            "path-digest-a",
+            "pathmeta_" + new string('a', 64),
             contentHashReference,
             fileOperationKind == "remove" ? null : byteLength,
             fileOperationKind == "remove" ? null : mediaType,

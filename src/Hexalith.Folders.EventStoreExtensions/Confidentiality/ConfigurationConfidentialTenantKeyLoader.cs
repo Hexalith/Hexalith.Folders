@@ -81,18 +81,9 @@ internal static class ConfigurationConfidentialTenantKeyLoader
             return false;
         }
 
-        if (keyRing.GetActiveKeyAliasId(tenantId, loadedAt) is not null)
-        {
-            return true;
-        }
-
         lock (TenantLoadGate)
         {
-            if (keyRing.GetActiveKeyAliasId(tenantId, loadedAt) is not null)
-            {
-                return true;
-            }
-
+            string? currentActiveAliasId = keyRing.GetActiveKeyAliasId(tenantId, loadedAt);
             IConfigurationSection? tenantSection = FindOrdinalTenantSection(
                 configuration
                     .GetSection(ConfidentialTenantKeyRingOptions.SectionName)
@@ -101,7 +92,7 @@ internal static class ConfigurationConfidentialTenantKeyLoader
 
             if (tenantSection is null)
             {
-                return false;
+                return currentActiveAliasId is not null;
             }
 
             try
@@ -109,17 +100,54 @@ internal static class ConfigurationConfidentialTenantKeyLoader
                 List<ConfidentialTenantKeyEntryOptions> entries = ReadTenantEntries(tenantSection);
                 if (entries.Count == 0)
                 {
+                    return currentActiveAliasId is not null;
+                }
+
+                (ConfidentialTenantKeyEntryOptions activeEntry, List<ConfidentialTenantKeyEntryOptions> liveOverlaps, List<string> expiredOverlapAliases) =
+                    PartitionActiveAndLiveOverlapEntries(entries, loadedAt);
+
+                if (activeEntry.ExpiresAt.HasValue && activeEntry.ExpiresAt.Value <= loadedAt)
+                {
+                    string expiredActiveAliasId = activeEntry.KeyAliasId!.Trim();
+                    _ = keyRing.ExpireKeyAlias(tenantId, expiredActiveAliasId, loadedAt);
                     return false;
                 }
 
-                RegisterTenantKeys(keyRing, tenantId, entries, loadedAt);
-                return keyRing.GetActiveKeyAliasId(tenantId, loadedAt) is not null;
+                string configuredActiveAliasId = activeEntry.KeyAliasId!.Trim();
+                bool activeMatches = string.Equals(currentActiveAliasId, configuredActiveAliasId, StringComparison.Ordinal);
+                bool activeExpirationMatches = activeMatches
+                    && keyRing.GetKeyExpiresAt(tenantId, configuredActiveAliasId) == activeEntry.ExpiresAt;
+
+                HashSet<string> configuredLiveOverlapSet = liveOverlaps
+                    .Select(static overlap => overlap.KeyAliasId!.Trim())
+                    .ToHashSet(StringComparer.Ordinal);
+                HashSet<string> expiredOverlapSet = expiredOverlapAliases.ToHashSet(StringComparer.Ordinal);
+
+                bool hasMissingOrChangedLiveOverlap = liveOverlaps.Any(overlap =>
+                {
+                    string aliasId = overlap.KeyAliasId!.Trim();
+                    ConfidentialKeyAliasState? state = keyRing.GetKeyState(tenantId, aliasId, loadedAt);
+                    return state is null
+                        || (state == ConfidentialKeyAliasState.Overlap
+                            && keyRing.GetKeyExpiresAt(tenantId, aliasId) != overlap.ExpiresAt);
+                });
+
+                IReadOnlyList<string> currentlyLiveOverlaps = keyRing.GetLiveOverlapKeyAliasIds(tenantId, loadedAt);
+                bool hasStaleLiveOverlap = currentlyLiveOverlaps.Any(aliasId =>
+                    !configuredLiveOverlapSet.Contains(aliasId)
+                    && !string.Equals(aliasId, configuredActiveAliasId, StringComparison.Ordinal));
+                bool hasLiveExpiredOverlap = expiredOverlapSet.Any(aliasId =>
+                    keyRing.GetKeyState(tenantId, aliasId, loadedAt) is ConfidentialKeyAliasState.Active or ConfidentialKeyAliasState.Overlap);
+
+                if (activeMatches && activeExpirationMatches && !hasMissingOrChangedLiveOverlap && !hasStaleLiveOverlap && !hasLiveExpiredOverlap)
+                {
+                    return true;
+                }
+
+                SynchronizeTenantKeysLocked(keyRing, tenantId, activeEntry, liveOverlaps, expiredOverlapAliases, loadedAt);
+                return string.Equals(keyRing.GetActiveKeyAliasId(tenantId, loadedAt), configuredActiveAliasId, StringComparison.Ordinal);
             }
-            catch (InvalidOperationException)
-            {
-                return keyRing.GetActiveKeyAliasId(tenantId, loadedAt) is not null;
-            }
-            catch (Exception ex) when (ex is ArgumentException or FormatException)
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
             {
                 return false;
             }
@@ -127,8 +155,8 @@ internal static class ConfigurationConfidentialTenantKeyLoader
     }
 
     /// <summary>
-    /// Registers an ordered list of key entries for a single tenant, placing overlap keys first and
-    /// ending with the single active key.
+    /// Registers an ordered list of key entries for a single tenant, skipping already-expired overlap entries
+    /// while preserving and activating the single live active key.
     /// </summary>
     /// <param name="keyRing">The target key ring.</param>
     /// <param name="tenantId">The authoritative canonical managed tenant identifier.</param>
@@ -149,6 +177,22 @@ internal static class ConfigurationConfidentialTenantKeyLoader
             return;
         }
 
+        (ConfidentialTenantKeyEntryOptions activeEntry, List<ConfidentialTenantKeyEntryOptions> liveOverlaps, List<string> expiredOverlapAliases) =
+            PartitionActiveAndLiveOverlapEntries(entries, loadedAt);
+
+        if (activeEntry.ExpiresAt.HasValue && activeEntry.ExpiresAt.Value <= loadedAt)
+        {
+            throw new ArgumentException("Active confidential tenant key is already expired.", nameof(entries));
+        }
+
+        SynchronizeTenantKeysLocked(keyRing, tenantId, activeEntry, liveOverlaps, expiredOverlapAliases, loadedAt);
+    }
+
+    private static (ConfidentialTenantKeyEntryOptions ActiveEntry, List<ConfidentialTenantKeyEntryOptions> LiveOverlaps, List<string> ExpiredOverlapAliases)
+        PartitionActiveAndLiveOverlapEntries(
+            IReadOnlyList<ConfidentialTenantKeyEntryOptions> entries,
+            DateTimeOffset loadedAt)
+    {
         List<ConfidentialTenantKeyEntryOptions> overlapEntries = [];
         ConfidentialTenantKeyEntryOptions? activeEntry = null;
 
@@ -187,7 +231,21 @@ internal static class ConfigurationConfidentialTenantKeyLoader
             }
         }
 
-        overlapEntries.Sort(static (left, right) =>
+        List<ConfidentialTenantKeyEntryOptions> liveOverlaps = [];
+        List<string> expiredOverlapAliases = [];
+        foreach (ConfidentialTenantKeyEntryOptions overlap in overlapEntries)
+        {
+            if (overlap.ExpiresAt.HasValue && overlap.ExpiresAt.Value <= loadedAt)
+            {
+                // Track already-expired overlap entries so live reloads can expire already-loaded keys without bricking a valid active key.
+                expiredOverlapAliases.Add(overlap.KeyAliasId!.Trim());
+                continue;
+            }
+
+            liveOverlaps.Add(overlap);
+        }
+
+        liveOverlaps.Sort(static (left, right) =>
         {
             DateTimeOffset leftTime = left.ActivatedAt ?? DateTimeOffset.MinValue;
             DateTimeOffset rightTime = right.ActivatedAt ?? DateTimeOffset.MinValue;
@@ -197,28 +255,105 @@ internal static class ConfigurationConfidentialTenantKeyLoader
                 : string.Compare(left.KeyAliasId, right.KeyAliasId, StringComparison.Ordinal);
         });
 
-        List<ConfidentialTenantKeyEntryOptions> ordered = [.. overlapEntries, activeEntry];
-        bool initialized = keyRing.GetActiveKeyAliasId(tenantId, loadedAt) is not null;
+        return (activeEntry, liveOverlaps, expiredOverlapAliases);
+    }
 
-        foreach (ConfidentialTenantKeyEntryOptions entry in ordered)
+    private static void SynchronizeTenantKeysLocked(
+        ConfidentialTenantKeyRing keyRing,
+        string tenantId,
+        ConfidentialTenantKeyEntryOptions activeEntry,
+        List<ConfidentialTenantKeyEntryOptions> liveOverlaps,
+        List<string> expiredOverlapAliases,
+        DateTimeOffset loadedAt)
+    {
+        HashSet<string> configuredLiveOverlapAliases = new(StringComparer.Ordinal);
+        foreach (ConfidentialTenantKeyEntryOptions overlap in liveOverlaps)
         {
-            byte[] keyBuffer = Decode256BitKey(entry);
+            string overlapAliasId = overlap.KeyAliasId!.Trim();
+            _ = configuredLiveOverlapAliases.Add(overlapAliasId);
+
+            ConfidentialKeyAliasState? existingState = keyRing.GetKeyState(tenantId, overlapAliasId, loadedAt);
+            if (existingState is not null)
+            {
+                if (existingState == ConfidentialKeyAliasState.Overlap
+                    && keyRing.GetKeyExpiresAt(tenantId, overlapAliasId) != overlap.ExpiresAt)
+                {
+                    _ = keyRing.UpdateKeyExpiration(tenantId, overlapAliasId, overlap.ExpiresAt, loadedAt);
+                }
+
+                continue;
+            }
+
+            byte[] overlapBuffer = Decode256BitKey(overlap);
             try
             {
-                DateTimeOffset activatedAt = entry.ActivatedAt ?? loadedAt;
-                if (!initialized)
+                DateTimeOffset activatedAt = overlap.ActivatedAt ?? loadedAt;
+                keyRing.RegisterOverlapKey(tenantId, overlapAliasId, overlapBuffer, activatedAt, overlap.ExpiresAt);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(overlapBuffer);
+            }
+        }
+
+        string activeAliasId = activeEntry.KeyAliasId!.Trim();
+        string? currentActiveAliasId = keyRing.GetActiveKeyAliasId(tenantId, loadedAt);
+        if (string.Equals(currentActiveAliasId, activeAliasId, StringComparison.Ordinal))
+        {
+            if (keyRing.GetKeyExpiresAt(tenantId, activeAliasId) != activeEntry.ExpiresAt)
+            {
+                _ = keyRing.UpdateKeyExpiration(tenantId, activeAliasId, activeEntry.ExpiresAt, loadedAt);
+            }
+        }
+        else
+        {
+            byte[] activeBuffer = Decode256BitKey(activeEntry);
+            try
+            {
+                DateTimeOffset activatedAt = activeEntry.ActivatedAt ?? loadedAt;
+                if (currentActiveAliasId is null)
                 {
-                    keyRing.RegisterInitialActiveKey(tenantId, entry.KeyAliasId!.Trim(), keyBuffer, activatedAt, entry.ExpiresAt);
-                    initialized = true;
+                    keyRing.RegisterInitialActiveKey(tenantId, activeAliasId, activeBuffer, activatedAt, activeEntry.ExpiresAt);
                 }
                 else
                 {
-                    keyRing.RotateActiveKey(tenantId, entry.KeyAliasId!.Trim(), keyBuffer, activatedAt, entry.ExpiresAt);
+                    keyRing.RotateActiveKey(tenantId, activeAliasId, activeBuffer, activatedAt, activeEntry.ExpiresAt);
                 }
             }
             finally
             {
-                CryptographicOperations.ZeroMemory(keyBuffer);
+                CryptographicOperations.ZeroMemory(activeBuffer);
+            }
+
+            // If the newly rotated previous active key is now listed in liveOverlaps with an explicit ExpiresAt, sync its expiration too.
+            if (currentActiveAliasId is not null)
+            {
+                ConfidentialTenantKeyEntryOptions? previousConfig = liveOverlaps.FirstOrDefault(entry =>
+                    string.Equals(entry.KeyAliasId!.Trim(), currentActiveAliasId, StringComparison.Ordinal));
+                if (previousConfig is not null
+                    && keyRing.GetKeyExpiresAt(tenantId, currentActiveAliasId) != previousConfig.ExpiresAt)
+                {
+                    _ = keyRing.UpdateKeyExpiration(tenantId, currentActiveAliasId, previousConfig.ExpiresAt, loadedAt);
+                }
+            }
+        }
+
+        HashSet<string> expiredAliasSet = new(expiredOverlapAliases, StringComparer.Ordinal);
+        foreach (string expiredAliasId in expiredAliasSet)
+        {
+            if (!string.Equals(expiredAliasId, activeAliasId, StringComparison.Ordinal))
+            {
+                _ = keyRing.ExpireKeyAlias(tenantId, expiredAliasId, loadedAt);
+            }
+        }
+
+        foreach (string liveOverlapAliasId in keyRing.GetLiveOverlapKeyAliasIds(tenantId, loadedAt))
+        {
+            if (!configuredLiveOverlapAliases.Contains(liveOverlapAliasId)
+                && !expiredAliasSet.Contains(liveOverlapAliasId)
+                && !string.Equals(liveOverlapAliasId, activeAliasId, StringComparison.Ordinal))
+            {
+                _ = keyRing.RemoveKeyAlias(tenantId, liveOverlapAliasId, loadedAt);
             }
         }
     }
