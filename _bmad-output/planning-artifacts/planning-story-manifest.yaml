@@ -6367,16 +6367,17 @@ stories:
   - NFR54
   - NFR77
   - AR-CURRENT-12
-  story_lifecycle_status: backlog
+  story_lifecycle_status: done
   prerequisites:
   - DEC-A8-HOLD
   - '12.1'
   - DEC-A5-C9
   execution_rank: 22
   decision_status: not-applicable
-  execution_authorization_status: held
-  delivery_evidence_status: open
-  evidence_posture: open-governed-delivery-evidence-required
+  execution_authorization_status: completed
+  delivery_evidence_status: accepted
+  delivery_evidence_path: _bmad-output/implementation-artifacts/evidence/story-12-7-e-confidential-safety-qualification-2026-12-08.json
+  evidence_posture: completed-evidence-preserved
 - id: '13.1'
   title: Forgejo SSRF egress guard for private and metadata IPs
   epic_id: 13

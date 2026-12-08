@@ -3,7 +3,7 @@ title: 'Story 12.7-E — Deployed confidential safety qualification, rotation, r
 type: feature
 ticket: 7
 created: '2026-12-08'
-status: built
+status: done
 baseline_revision: b437781cc85fa8b1bc04cf3820773f825170b8b3
 route: full
 route_source: auto
