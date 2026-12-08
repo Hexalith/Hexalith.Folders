@@ -798,6 +798,40 @@ public sealed class McpCliProcessAdmissionAndAuthorizationTests
             ["mutate_files"]).ConfigureAwait(true);
         conflictingPathsRejected.Code.ShouldBe(nameof(FolderResultCode.PathPolicyDenied));
 
+        RejectedWirePayload duplicateOperationIdRejected = await harness.ExecuteRejectedAsync(
+            OpaqueFolderId,
+            FoldersServerModule.MutateFilesCommandType,
+            SerializeDecorated(new ContractsMutateFiles(
+                [
+                    new FileMutationRequest(
+                        0,
+                        1,
+                        FileMutationRequestFileOperationKind.Add,
+                        FileMutationRequestTransportOperation.PutFileInline,
+                        "Opaque_FileOp1_01ARZ3NDEKT",
+                        new ContractsPathMetadata("docs/a.txt", "a.txt", PathMetadataPathPolicyClass.ContentAllowed, PathMetadataUnicodeNormalization.NFC),
+                        ContentHashReference: smallHash,
+                        ByteLength: smallBytes.Length,
+                        InlineContent: new PutFileInline("text/plain", Convert.ToBase64String(smallBytes))),
+                    new FileMutationRequest(
+                        0,
+                        1,
+                        FileMutationRequestFileOperationKind.Add,
+                        FileMutationRequestTransportOperation.PutFileInline,
+                        "Opaque_FileOp1_01ARZ3NDEKT",
+                        new ContractsPathMetadata("docs/b.txt", "b.txt", PathMetadataPathPolicyClass.ContentAllowed, PathMetadataUnicodeNormalization.NFC),
+                        ContentHashReference: smallHash,
+                        ByteLength: smallBytes.Length,
+                        InlineContent: new PutFileInline("text/plain", Convert.ToBase64String(smallBytes))),
+                ],
+                OpaqueFolderId,
+                OpaqueWorkspaceId,
+                OpaqueIdempotencyKey,
+                OpaqueTaskId)),
+            folderEvents,
+            ["mutate_files"]).ConfigureAwait(true);
+        duplicateOperationIdRejected.Code.ShouldBe(nameof(FolderResultCode.ValidationFailed));
+
         RejectedWirePayload removeWithContentRejected = await harness.ExecuteRejectedAsync(
             OpaqueFolderId,
             FoldersServerModule.MutateFilesCommandType,
