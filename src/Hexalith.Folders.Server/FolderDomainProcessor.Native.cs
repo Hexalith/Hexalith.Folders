@@ -6,6 +6,7 @@ using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Server.Confidentiality;
 using Hexalith.Folders.Server.Content;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,7 +40,16 @@ public sealed partial class FolderDomainProcessor
             WorkspaceOperationEvidence.RequireScope(state, scope);
             var policySource = http.RequestServices.GetRequiredService<IWorkspaceFilePolicySource>();
             var policy = policySource.Capture();
-            if (policy.ProtectionMode != "non_confidential") throw new ContentConflictException();
+            var confidentialGate = http.RequestServices.GetRequiredService<ConfidentialOperationPreAdmissionGate>();
+            var confidentialEvaluation = await confidentialGate.EvaluateForFolderAsync(
+                scope.TenantId,
+                FoldersServerModule.NativeTaskCommandType,
+                scope.AggregateId,
+                envelope.CorrelationId,
+                providerBindingRef: state.ProviderBindingRef,
+                workspaceFilePolicyProtectionMode: policy.ProtectionMode,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!confidentialEvaluation.IsAdmitted) throw new ContentConflictException();
             _ = WorkspaceNativeEndpoints.Timing(http.RequestServices.GetRequiredService<IConfiguration>());
             WorkspaceContentBinding? publication = null;
             if (request.Operation == "complete")

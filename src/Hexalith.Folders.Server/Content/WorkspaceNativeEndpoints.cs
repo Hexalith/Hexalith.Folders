@@ -6,6 +6,7 @@ using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Server.Confidentiality;
 using Hexalith.Folders.Server.Provisioning;
 using Hexalith.Folders.Queries.FileContext;
 using Microsoft.AspNetCore.Http;
@@ -55,7 +56,19 @@ internal static partial class WorkspaceNativeEndpoints
             if (lease) await evidence.AuthorizeAsync(scope, task!, deadline.Token, "lock_workspace").ConfigureAwait(false);
             var policySource = http.RequestServices.GetRequiredService<IWorkspaceFilePolicySource>();
             var policy = policySource.Capture();
-            if (policy.ProtectionMode != "non_confidential") throw new WorkspaceContentPolicyException("confidential_operation_not_durable");
+            if (await http.RequestServices.GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+                .EnforceForFolderOrProblemAsync(
+                    scope.TenantId,
+                    lease ? FoldersServerModule.NativeTaskCommandType : FoldersServerModule.MutateFilesCommandType,
+                    folderId,
+                    correlation,
+                    task,
+                    native: true,
+                    workspaceFilePolicyProtectionMode: policy.ProtectionMode,
+                    cancellationToken: deadline.Token).ConfigureAwait(false) is { } confidentialProblem)
+            {
+                return confidentialProblem;
+            }
             byte[] bytes = await FoldersDomainServiceEndpoints.ReadBoundedContentAsync(http.Request.Body, 16384, deadline.Token).ConfigureAwait(false);
             if (!lease)
             {

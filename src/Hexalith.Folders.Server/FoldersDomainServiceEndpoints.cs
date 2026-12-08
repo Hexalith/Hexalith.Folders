@@ -18,6 +18,7 @@ using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Queries.FolderAccess;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server.Authentication;
+using Hexalith.Folders.Server.Confidentiality;
 using Hexalith.Folders.Server.Content;
 using Hexalith.Folders.Server.Provisioning;
 using Hexalith.EventStore.DomainService.Content;
@@ -2200,6 +2201,20 @@ public static partial class FoldersDomainServiceEndpoints
                 taskId: taskId);
         }
 
+        IResult? confidentialRefusal = await httpContext.RequestServices
+            .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+            .EnforceForBindingOrProblemAsync(
+                envelope.TenantId,
+                FoldersServerModule.CreateRepositoryBackedFolderCommandType,
+                body.ProviderBindingRef,
+                correlationId,
+                taskId,
+                cancellationToken).ConfigureAwait(false);
+        if (confidentialRefusal is not null)
+        {
+            return confidentialRefusal;
+        }
+
         CreateRepositoryBackedFolderGatewayPayload gatewayPayload = new(
             body.RequestSchemaVersion,
             body.FolderId,
@@ -2353,6 +2368,20 @@ public static partial class FoldersDomainServiceEndpoints
                 taskId: taskId);
         }
 
+        IResult? confidentialRefusal = await httpContext.RequestServices
+            .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+            .EnforceForBindingOrProblemAsync(
+                envelope.TenantId,
+                FoldersServerModule.BindRepositoryCommandType,
+                body.ProviderBindingRef,
+                correlationId,
+                taskId,
+                cancellationToken).ConfigureAwait(false);
+        if (confidentialRefusal is not null)
+        {
+            return confidentialRefusal;
+        }
+
         SubmitCommandResponse submitted;
         try
         {
@@ -2494,6 +2523,20 @@ public static partial class FoldersDomainServiceEndpoints
                 retryable: false,
                 correlationId: correlationId,
                 taskId: taskId);
+        }
+
+        IResult? confidentialRefusal = await httpContext.RequestServices
+            .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+            .EnforceForFolderOrProblemAsync(
+                envelope.TenantId,
+                FoldersServerModule.ConfigureBranchRefPolicyCommandType,
+                folderId,
+                correlationId,
+                taskId,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (confidentialRefusal is not null)
+        {
+            return confidentialRefusal;
         }
 
         SubmitCommandResponse submitted;
@@ -2638,6 +2681,20 @@ public static partial class FoldersDomainServiceEndpoints
                 retryable: false,
                 correlationId: correlationId,
                 taskId: taskId);
+        }
+
+        IResult? confidentialRefusal = await httpContext.RequestServices
+            .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+            .EnforceForFolderOrProblemAsync(
+                envelope.TenantId,
+                FoldersServerModule.PrepareWorkspaceCommandType,
+                folderId,
+                correlationId,
+                taskId,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (confidentialRefusal is not null)
+        {
+            return confidentialRefusal;
         }
 
         PrepareWorkspaceGatewayPayload gatewayPayload = new(
@@ -3101,13 +3158,33 @@ public static partial class FoldersDomainServiceEndpoints
             httpContext.Items["Folders:ContentExpectedFence"] = body.ExpectedLockFence.Value;
             var scope = new ContentScope(envelope.TenantId, "folders", folderId, workspaceId);
             var authority = httpContext.RequestServices.GetRequiredService<IContentAuthority>();
-            await authority.AuthorizeAsync(httpContext.User, scope, ContentOperation.Read, scope, cancellationToken).ConfigureAwait(false);
+            httpContext.Items[WorkspaceContentAuthority.DeferConfidentialCheckItem] = true;
+            try
+            {
+                await authority.AuthorizeAsync(httpContext.User, scope, ContentOperation.Read, scope, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                httpContext.Items.Remove(WorkspaceContentAuthority.DeferConfidentialCheckItem);
+            }
             var policySource = httpContext.RequestServices.GetRequiredService<Hexalith.Folders.Queries.FileContext.IWorkspaceFilePolicySource>();
             var policy = policySource.Capture();
             var path = new PathMetadata(body.PathMetadata!.NormalizedPath!, body.PathMetadata.DisplayName!,
                 body.PathMetadata.PathPolicyClass!, body.PathMetadata.UnicodeNormalization!);
             if (policy.Classify(path) is "excluded" or "restricted") return Problem("resource_unavailable");
-            if (policy.ProtectionMode != "non_confidential") return Problem("confidential_operation_not_durable");
+            if (await httpContext.RequestServices.GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+                .EnforceForFolderOrProblemAsync(
+                    envelope.TenantId,
+                    FoldersServerModule.MutateFilesCommandType,
+                    folderId,
+                    correlationId,
+                    taskId,
+                    native,
+                    workspaceFilePolicyProtectionMode: policy.ProtectionMode,
+                    cancellationToken: cancellationToken).ConfigureAwait(false) is { } confidentialProblem)
+            {
+                return confidentialProblem;
+            }
             var evidence = await httpContext.RequestServices.GetRequiredService<IWorkspacePathPolicyEvidenceProvider>()
                 .GetEvidenceAsync(new(envelope.TenantId, folderId, workspaceId, taskId, body.OperationId!,
                     WorkspacePathPolicyValidator.ComputePathMetadataDigest(path), path.PathPolicyClass)
@@ -3315,6 +3392,20 @@ public static partial class FoldersDomainServiceEndpoints
                 retryable: false,
                 correlationId: correlationId,
                 taskId: taskId);
+        }
+
+        IResult? confidentialRefusal = await httpContext.RequestServices
+            .GetRequiredService<ConfidentialOperationPreAdmissionGate>()
+            .EnforceForFolderOrProblemAsync(
+                envelope.TenantId,
+                FoldersServerModule.CommitWorkspaceCommandType,
+                folderId,
+                correlationId,
+                taskId,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (confidentialRefusal is not null)
+        {
+            return confidentialRefusal;
         }
 
         CommitWorkspaceGatewayPayload gatewayPayload = new(

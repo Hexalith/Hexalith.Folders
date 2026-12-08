@@ -73,6 +73,7 @@ internal static class Oq2ProblemProjection
         TupleKey(422, "state_transition_invalid", "state_transition_invalid", false, "revise_request", ["attemptedTransition", "currentState", "visibility"]),
         TupleKey(422, "state_transition_invalid", "state_transition_invalid", false, "revise_request", ["visibility"]),
         TupleKey(422, "unsupported_provider_capability", "unsupported_provider_capability", false, "contact_operator", ["visibility"]),
+        TupleKey(422, "validation_error", "confidential_operation_not_durable", false, "correct_input", ["visibility"]),
         TupleKey(422, "workspace_preparation_failed", "workspace_preparation_failed", false, "revise_request", ["visibility"]),
         TupleKey(423, "lock_conflict", "workspace_locked", true, "retry", ["lockStatus", "visibility"]),
         TupleKey(428, "authorization_revocation_detected", "authorization_revocation_detected", false, "contact_operator", ["currentState", "visibility"]),

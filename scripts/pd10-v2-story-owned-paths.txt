@@ -137,6 +137,15 @@ src/Hexalith.Folders.Contracts/Commands/ReleaseWorkspaceLock.cs
 src/Hexalith.Folders.Contracts/Commands/RevokeFolderAccess.cs
 src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialCorrelationToken.cs
 src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialDisclosureState.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationCapabilityDescriptor.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationDurabilityClassification.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationDurabilityClassificationExtensions.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationEvaluationResult.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationLocalPersistenceCheck.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationPolicySnapshot.cs
+src/Hexalith.Folders.Contracts/Confidentiality/ConfidentialOperationalFieldCatalog.cs
+src/Hexalith.Folders.Contracts/Confidentiality/IConfidentialOperationCapabilityClassifier.cs
+src/Hexalith.Folders.Contracts/Confidentiality/IConfidentialOperationPolicySource.cs
 src/Hexalith.Folders.Contracts/Content/WorkspaceContentErasureRequest.cs
 src/Hexalith.Folders.Contracts/Content/WorkspaceNativeLeaseRequest.cs
 src/Hexalith.Folders.Contracts/Content/WorkspaceNativeTaskCommand.cs
@@ -319,6 +328,8 @@ src/Hexalith.Folders.Server/Authorization/Pd10TaskFolderBindingState.cs
 src/Hexalith.Folders.Server/Authorization/ScopedLayeredFolderAuthorizationResultAccessor.cs
 src/Hexalith.Folders.Server/Authorization/V2AccessState.cs
 src/Hexalith.Folders.Server/Authorization/V2ProtectedOperationFamily.cs
+src/Hexalith.Folders.Server/Confidentiality/ConfidentialOperationPreAdmissionGate.cs
+src/Hexalith.Folders.Server/Confidentiality/ConfigurationConfidentialOperationPolicySource.cs
 src/Hexalith.Folders.Server/Content/AuthoritativeWorkspaceFileContextSource.cs
 src/Hexalith.Folders.Server/Content/ConfigurationWorkspaceFilePolicySource.cs
 src/Hexalith.Folders.Server/Content/WorkspaceContentAuthority.cs
@@ -843,6 +854,7 @@ src/Hexalith.Folders/Providers/Abstractions/ProviderCapabilityProfileVersion.cs
 src/Hexalith.Folders/Providers/Abstractions/ProviderCommitRequest.cs
 src/Hexalith.Folders/Providers/Abstractions/ProviderCommitResolvedSource.cs
 src/Hexalith.Folders/Providers/Abstractions/ProviderCommitResult.cs
+src/Hexalith.Folders/Providers/Abstractions/ProviderConfidentialCapabilityCatalog.cs
 src/Hexalith.Folders/Providers/Abstractions/ProviderCredentialMode.cs
 src/Hexalith.Folders/Providers/Abstractions/ProviderCredentialReferenceResolutionRequest.cs
 src/Hexalith.Folders/Providers/Abstractions/ProviderCredentialReferenceResolutionResult.cs
@@ -1364,6 +1376,7 @@ tests/Hexalith.Folders.Server.Tests/CallbackQueryResultHandler.cs
 tests/Hexalith.Folders.Server.Tests/ChangingOrganizationAclPermissionEvidenceProvider.cs
 tests/Hexalith.Folders.Server.Tests/ChangingTenantAccessProjectionStore.cs
 tests/Hexalith.Folders.Server.Tests/CommitWorkspaceProcessEndpointTests.cs
+tests/Hexalith.Folders.Server.Tests/ConfidentialOperationPreAdmissionTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfigureProviderBindingEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CreateFolderEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CurrentSdkSourceHeadBoundaryTests.cs
@@ -1667,6 +1680,7 @@ tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusRoun
 tests/Hexalith.Folders.Tests/Projections/OperationalStatus/RoundFiveOperationalHistory.cs
 tests/Hexalith.Folders.Tests/Projections/SemanticIndexing/SemanticIndexingBridgeProjectionTests.cs
 tests/Hexalith.Folders.Tests/Projections/TenantAccess/FolderTenantAccessHandlerTests.cs
+tests/Hexalith.Folders.Tests/Providers/Abstractions/ConfidentialOperationCapabilityCatalogTests.cs
 tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityBoundaryTests.cs
 tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityDiscoveryWorkflowTests.cs
 tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityFailureTests.cs
@@ -1751,6 +1765,7 @@ tests/Hexalith.Folders.Tests/Queries/OpsConsole/CountingOpsConsoleDiagnosticsRea
 tests/Hexalith.Folders.Tests/Queries/OpsConsole/OpsConsoleDiagnosticsQueryHandlerBoundsTests.cs
 tests/Hexalith.Folders.Tests/Queries/ProviderReadiness/DurableProviderBindingTests.cs
 tests/Hexalith.Folders.UI.Tests/AuditTrailPageTests.cs
+tests/Hexalith.Folders.UI.Tests/ConfidentialCopyGuardTests.cs
 tests/Hexalith.Folders.UI.Tests/ConsoleErrorPanelTests.cs
 tests/Hexalith.Folders.UI.Tests/ConsoleErrorPresenterTests.cs
 tests/Hexalith.Folders.UI.Tests/DiagnosticTestContext.cs

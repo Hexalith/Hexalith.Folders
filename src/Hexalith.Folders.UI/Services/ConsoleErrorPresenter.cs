@@ -29,7 +29,11 @@ public static class ConsoleErrorPresenter
         if (exception.ProblemDetails is { } problem)
         {
             string category = ConsoleStatusText.ResolveErrorReasonToken(problem.Category);
-            if (ConsoleStatusText.IsKnownReasonToken(category))
+            if (problem.Code == CanonicalErrorCode.Confidential_operation_not_durable)
+            {
+                reasonToken = "confidential_operation_not_durable";
+            }
+            else if (ConsoleStatusText.IsKnownReasonToken(category))
             {
                 reasonToken = category;
             }
@@ -70,6 +74,7 @@ public static class ConsoleErrorPresenter
             ProblemDetailsClientAction.Refresh_state_then_submit_with_new_key => "refresh_state_then_submit_with_new_key",
             ProblemDetailsClientAction.Do_not_retry => "do_not_retry",
             ProblemDetailsClientAction.Restart_query => "restart_query",
+            ProblemDetailsClientAction.Correct_input => "correct_input",
             _ => "no_action",
         };
 }

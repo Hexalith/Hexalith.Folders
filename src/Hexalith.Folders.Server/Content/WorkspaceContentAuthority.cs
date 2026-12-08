@@ -7,6 +7,7 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Queries.FileContext;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Authorization;
+using Hexalith.Folders.Server.Confidentiality;
 using Microsoft.AspNetCore.Http;
 
 namespace Hexalith.Folders.Server.Content;
@@ -15,12 +16,14 @@ namespace Hexalith.Folders.Server.Content;
 internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationService authorization,
     ITenantContextAccessor tenant, IEventStoreClaimTransformEvidenceAccessor claims,
     ILayeredFolderAuthorizationResultAccessor processAuthorization, WorkspaceContentStateReader source,
-    IWorkspaceFilePolicySource policies, IEventStoreGatewayClient gateway, IHttpContextAccessor http, TimeProvider clock) : IContentAuthority
+    IWorkspaceFilePolicySource policies, IEventStoreGatewayClient gateway, IHttpContextAccessor http, TimeProvider clock,
+    ConfidentialOperationPreAdmissionGate confidentialGate) : IContentAuthority
 {
     /// <summary>Identifies the current context query task throughout scoped content reauthorization.</summary>
     internal const string TaskItem = "Folders:WorkspaceContentTask";
     internal const string ActionItem = "Folders:WorkspaceContentAction";
     internal const string EvaluationItem = "Folders:WorkspaceContentEvaluation";
+    internal const string DeferConfidentialCheckItem = "Folders:DeferConfidentialContentCheck";
     internal static readonly object ContextReadSourceItem = new();
     private WorkspaceFilePolicySnapshot? _snapshot;
 
@@ -114,8 +117,18 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
         {
             _snapshot ??= Capture();
             if (!policies.IsCurrent(_snapshot)) throw new WorkspaceContentPolicyException("file_policy_unavailable");
-            if (_snapshot.ProtectionMode != "non_confidential")
-                throw new WorkspaceContentPolicyException("confidential_operation_not_durable");
+            if (http.HttpContext?.Items.ContainsKey(DeferConfidentialCheckItem) != true)
+            {
+                var evaluation = await confidentialGate.EvaluateForFolderAsync(
+                    scope.TenantId,
+                    FoldersServerModule.MutateFilesCommandType,
+                    scope.AggregateId,
+                    correlationId: http.HttpContext is not null ? FolderHttpHeaderReader.ReadHeader(http.HttpContext, "X-Correlation-Id") : null,
+                    workspaceFilePolicyProtectionMode: _snapshot.ProtectionMode,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (!evaluation.IsAdmitted)
+                    throw new WorkspaceContentPolicyException("confidential_operation_not_durable");
+            }
         }
         if (resource is ContentTaskSealRequest seal)
         {
@@ -170,7 +183,14 @@ internal sealed class WorkspaceContentAuthority(LayeredFolderAuthorizationServic
     {
         cancellationToken.ThrowIfCancellationRequested();
         var policy = _snapshot ?? Capture();
-        if (policy.ProtectionMode != "non_confidential") throw new WorkspaceContentPolicyException("confidential_operation_not_durable");
+        var evaluation = await confidentialGate.EvaluateForFolderAsync(
+            request.Scope.TenantId,
+            FoldersServerModule.MutateFilesCommandType,
+            request.Scope.AggregateId,
+            correlationId: http.HttpContext is not null ? FolderHttpHeaderReader.ReadHeader(http.HttpContext, "X-Correlation-Id") : null,
+            workspaceFilePolicyProtectionMode: policy.ProtectionMode,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!evaluation.IsAdmitted) throw new WorkspaceContentPolicyException("confidential_operation_not_durable");
         if (bytes.Length > 1048576 || !policies.IsCurrent(policy)) throw new WorkspaceContentPolicyException("file_policy_unavailable");
         await AuthorizeAsync(principal, request.Scope, ContentOperation.Upload, request, cancellationToken).ConfigureAwait(false);
         if (!policies.IsCurrent(policy)) throw new WorkspaceContentPolicyException("file_policy_unavailable");
