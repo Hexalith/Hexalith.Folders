@@ -3,7 +3,7 @@ title: 'Story 12.7-A — Versioned confidential correlation token'
 type: feature
 ticket: 7
 created: '2026-12-06'
-status: in-progress
+status: done
 baseline_revision: b9794da565659612141cad0e23fe615ebdeda128
 route: oneshot
 route_source: auto
@@ -54,4 +54,4 @@ The isolated pre-change AppHost started, reported the Folders resource up, and s
 
 **Slice 12.7-A verified:** Debug build passed with zero warnings and errors. The tokenizer class passed 18 cases, the separate invariant-globalization check passed, and PD10 passed all 21 cases after byte-for-byte regeneration of the pending candidate derivative. No test in these runs was skipped. Whitespace verification passed for all three new C# files.
 
-**Parent Story 12.7 remains in progress:** B–E are unchanged and unverified by this work. No changes to the ticket entry, authority manifest, or approved decision payload.
+**Parent Story 12.7 closed (2026-12-08):** Slices `12.7-A` through `12.7-E` are merged on `main` (`c596b50e`, PRs #25, #26, #29, #30), with local disposable Aspire/Dapr mTLS qualification evidence recorded in `_bmad-output/implementation-artifacts/evidence/story-12-7-e-confidential-safety-qualification-2026-12-08.json` and accepted/closed by Jerome per `docs/governance/approval-policy.md`. Historical approvals, `A5-C9-PD8.md`, and locked `hexalith.folders.v2.yaml` remain unchanged.

@@ -108,5 +108,14 @@ after = [1]
 hitl = false
 risk = "high"
 v6_key = "12-7-protect-confidential-operational-values"
-references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
-notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 22.", "Named prerequisites in the authority manifest: DEC-A8-HOLD, DEC-A5-C9."]
+references = [
+  "_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md",
+  "_bmad-output/planning-artifacts/planning-story-manifest.yaml",
+  "_bmad-output/implementation-artifacts/evidence/story-12-7-e-confidential-safety-qualification-2026-12-08.json",
+]
+notes = [
+  "Manifest authorization: completed (accepted/closed 2026-12-08).",
+  "Manifest execution rank: 22.",
+  "Named prerequisites in the authority manifest: DEC-A8-HOLD, DEC-A5-C9.",
+  "Decision: 2026-12-08, Jerome accepted and closed Story 12.7 under docs/governance/approval-policy.md after slices 12.7-A through 12.7-E merged on main (c596b50e, PRs #25, #26, #29, #30) with qualification evidence in _bmad-output/implementation-artifacts/evidence/story-12-7-e-confidential-safety-qualification-2026-12-08.json.",
+]
