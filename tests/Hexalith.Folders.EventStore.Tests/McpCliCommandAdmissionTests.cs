@@ -837,6 +837,108 @@ public sealed class McpCliCommandAdmissionTests
         serializedSemantic.ShouldNotContain(OpaqueIdempotencyKey);
     }
 
+    [Fact]
+    public async Task GatewayAdmissionRejectsOperationsShapedAccessEffectUnsafeIdentifiersAndInvalidC10BatchMetadata()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using FoldersDeclaredAdmissionFixture fixture = await FoldersDeclaredAdmissionFixture.CreateAsync().ConfigureAwait(true);
+        await fixture.ActivateAsync().ConfigureAwait(true);
+
+        static SubmitCommand CreateSubmit(string commandType, byte[] payload, string taskId = OpaqueTaskId)
+            => new(
+                MessageIdFirst,
+                TenantId,
+                FoldersServerModule.DomainName,
+                OpaqueFolderId,
+                commandType,
+                payload,
+                OpaqueCorrelationId,
+                OpaqueUserId,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["taskId"] = taskId },
+                IdempotencyKey: OpaqueIdempotencyKey);
+
+        byte[] v1OperationsWithEffect = SerializeV1(new
+        {
+            requestSchemaVersion = "v1",
+            operations = new[] { new { principalKind = "user", principalId = OpaqueUserId, action = "mutate_files" } },
+            effect = "revoke",
+        });
+        byte[] unversionedOperationsWithEffect = SerializeV1(new
+        {
+            operations = new[] { new { principalKind = "user", principalId = OpaqueUserId, action = "mutate_files" } },
+            effect = "grant",
+        });
+        foreach (string accessCommandType in new[] { FoldersServerModule.GrantFolderAccessCommandType, FoldersServerModule.RevokeFolderAccessCommandType })
+        {
+            _ = await Should.ThrowAsync<ArgumentException>(() => fixture.Registry.ResolveAsync(
+                CreateSubmit(accessCommandType, v1OperationsWithEffect), token)).ConfigureAwait(true);
+            _ = await Should.ThrowAsync<ArgumentException>(() => fixture.Registry.ResolveAsync(
+                CreateSubmit(accessCommandType, unversionedOperationsWithEffect), token)).ConfigureAwait(true);
+        }
+
+        byte[] unsafeKeyCreate = SerializeDecorated(new CreateFolder(
+            new FolderMetadata("Safe Folder", SensitiveMetadataTier.TenantSensitive),
+            "SecretValue_01ARZ3NDEKTSV4RRFF",
+            OpaqueFolderId));
+        _ = await Should.ThrowAsync<ArgumentException>(() => fixture.Registry.ResolveAsync(
+            CreateSubmit(FoldersServerModule.CreateFolderCommandType, unsafeKeyCreate), token)).ConfigureAwait(true);
+
+        byte[] validCreate = SerializeDecorated(new CreateFolder(
+            new FolderMetadata("Safe Folder", SensitiveMetadataTier.TenantSensitive),
+            OpaqueIdempotencyKey,
+            OpaqueFolderId));
+        foreach (string unsafeTaskId in new[] { "SecretValue_01ARZ3NDEKTSV4RRFF", "task-auth-01" })
+        {
+            _ = await Should.ThrowAsync<ArgumentException>(() => fixture.Registry.ResolveAsync(
+                CreateSubmit(FoldersServerModule.CreateFolderCommandType, validCreate, unsafeTaskId), token)).ConfigureAwait(true);
+        }
+
+        byte[] body = Encoding.UTF8.GetBytes("valid small content");
+        string hash = "hashref_" + Convert.ToHexStringLower(SHA256.HashData(body));
+        PutFileInline inline = new("text/plain", Convert.ToBase64String(body));
+
+        MutateFiles[] invalidBatches =
+        [
+            new(
+                [
+                    new FileMutationRequest(0, 1, FileMutationRequestFileOperationKind.Add, FileMutationRequestTransportOperation.PutFileInline,
+                        OperationId, new PathMetadata("docs/a.txt", "a.txt", PathMetadataPathPolicyClass.ContentAllowed, PathMetadataUnicodeNormalization.NFC),
+                        ContentHashReference: hash, ByteLength: body.Length, InlineContent: inline),
+                    new FileMutationRequest(0, 1, FileMutationRequestFileOperationKind.Add, FileMutationRequestTransportOperation.PutFileInline,
+                        OperationIdSecond, new PathMetadata("docs/A.txt", "A.txt", PathMetadataPathPolicyClass.ContentAllowed, PathMetadataUnicodeNormalization.NFC),
+                        ContentHashReference: hash, ByteLength: body.Length, InlineContent: inline),
+                ],
+                OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey, OpaqueTaskId),
+            new(
+                [
+                    new FileMutationRequest(0, 1, FileMutationRequestFileOperationKind.Add, FileMutationRequestTransportOperation.PutFileInline,
+                        OperationId, new PathMetadata("../escape.txt", "escape.txt", PathMetadataPathPolicyClass.ContentAllowed, PathMetadataUnicodeNormalization.NFC),
+                        ContentHashReference: hash, ByteLength: body.Length, InlineContent: inline),
+                ],
+                OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey, OpaqueTaskId),
+            new(
+                [
+                    new FileMutationRequest(0, 1, FileMutationRequestFileOperationKind.Add, FileMutationRequestTransportOperation.PutFileInline,
+                        OperationId, new PathMetadata(".git/config", "config", PathMetadataPathPolicyClass.ContentAllowed, PathMetadataUnicodeNormalization.NFC),
+                        ContentHashReference: hash, ByteLength: body.Length, InlineContent: inline),
+                ],
+                OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey, OpaqueTaskId),
+            new(
+                [
+                    new FileMutationRequest(0, 1, FileMutationRequestFileOperationKind.Add, FileMutationRequestTransportOperation.PutFileInline,
+                        OperationId, new PathMetadata("docs/valid.txt", "valid.txt", PathMetadataPathPolicyClass.ContentAllowed, PathMetadataUnicodeNormalization.NFC),
+                        OwnerFileId: "bad owner id", ContentHashReference: hash, ByteLength: body.Length, InlineContent: inline),
+                ],
+                OpaqueFolderId, OpaqueWorkspaceId, OpaqueIdempotencyKey, OpaqueTaskId),
+        ];
+
+        foreach (MutateFiles invalidBatch in invalidBatches)
+        {
+            _ = await Should.ThrowAsync<ArgumentException>(() => fixture.Registry.ResolveAsync(
+                CreateSubmit(FoldersServerModule.MutateFilesCommandType, SerializeDecorated(invalidBatch)), token)).ConfigureAwait(true);
+        }
+    }
+
     private static (string CommandType, string AggregateId, byte[] V1Payload, byte[] V2Payload) BuildV1AndV2Pair(string id)
     {
         byte[] inlineBytes = Encoding.UTF8.GetBytes(InlineContentSecret);

@@ -24,6 +24,11 @@ internal static class FolderAccessIdempotencyIntent
 
         try
         {
+            if (root.TryGetProperty("effect", out _))
+            {
+                throw new JsonException("Folder access canonical intent rejects caller-supplied effect.");
+            }
+
             if (root.TryGetProperty("operations", out JsonElement operations))
             {
                 if (operations.ValueKind != JsonValueKind.Array
@@ -43,11 +48,6 @@ internal static class FolderAccessIdempotencyIntent
                 if (root.TryGetProperty("requestSchemaVersion", out _))
                 {
                     throw new JsonException("Decorated folder access canonical intent must not carry requestSchemaVersion.");
-                }
-
-                if (root.TryGetProperty("effect", out _))
-                {
-                    throw new JsonException("Folder access canonical intent rejects caller-supplied effect.");
                 }
 
                 FoldersCanonicalIntentBuilder.VerifyRequiredMatchingFolderId(root, command.AggregateId);

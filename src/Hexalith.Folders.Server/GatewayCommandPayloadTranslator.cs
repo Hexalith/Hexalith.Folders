@@ -717,7 +717,13 @@ internal static class GatewayCommandPayloadTranslator
                 }
 
                 string normalizedPath = item!.PathMetadata.NormalizedPath ?? string.Empty;
-                if (!operationIds.Add(item.OperationId) || HasConflictingPath(paths, normalizedPath))
+                if (!operationIds.Add(item.OperationId))
+                {
+                    failureCode = FolderResultCode.ValidationFailed;
+                    return false;
+                }
+
+                if (HasConflictingPath(paths, normalizedPath))
                 {
                     failureCode = FolderResultCode.PathPolicyDenied;
                     return false;

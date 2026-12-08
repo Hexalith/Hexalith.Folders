@@ -5,10 +5,8 @@ using System.Text.Json.Serialization;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Routing;
 using Hexalith.EventStore.DomainService;
-using Hexalith.Folders.Aggregates;
 using Hexalith.Folders.Contracts.Commands;
 using Hexalith.Folders.Contracts.Commands.Models;
-using Hexalith.Folders.Contracts.Projections.Audit;
 
 namespace Hexalith.Folders.EventStore;
 
@@ -137,7 +135,7 @@ internal sealed class GatewayCommandIntentAdapter<TPayload>(IDeclaredIdempotency
     }
 
     private static bool IsProcessIdentifier(string? value)
-        => value is { Length: <= 128 } && StreamNameSegment.IsValid(value) && !ProviderCredentialShape.IsPresent(value);
+        => DecoratedCommandContentEvidence.IsSafeEvidenceIdentifier(value);
 
     private static void RejectExplicitNulls(JsonElement node, string path)
     {
@@ -172,6 +170,7 @@ internal sealed class GatewayCommandIntentAdapter<TPayload>(IDeclaredIdempotency
 
         long totalBytes = 0;
         HashSet<string> operations = new(StringComparer.OrdinalIgnoreCase);
+        List<string> paths = new(batch.Changes.Length);
         for (int index = 0; index < batch.Changes.Length; index++)
         {
             FileMutationRequest change = batch.Changes[index];
@@ -179,11 +178,20 @@ internal sealed class GatewayCommandIntentAdapter<TPayload>(IDeclaredIdempotency
             JsonElement path = rawChange.GetProperty("pathMetadata");
             ValidateEnumToken(path.GetProperty("pathPolicyClass"), change.PathMetadata.PathPolicyClass);
             ValidateEnumToken(path.GetProperty("unicodeNormalization"), change.PathMetadata.UnicodeNormalization);
+            if (!DecoratedCommandContentEvidence.IsValidPathMetadata(change.PathMetadata)
+                || DecoratedCommandContentEvidence.HasConflictingPath(paths, change.PathMetadata.NormalizedPath)
+                || (change.OwnerFileId is not null && !DecoratedCommandContentEvidence.IsCanonicalOwnerFileId(change.OwnerFileId)))
+            {
+                throw new JsonException("Invalid decorated file path metadata or owner file identifier.");
+            }
+
             if (change.ExpectedFileVersion < 0 || change.ExpectedLockFence < 1
                 || !IsProcessIdentifier(change.OperationId) || !operations.Add(change.OperationId))
             {
                 throw new JsonException("Invalid decorated file version, fence or operation identifier.");
             }
+
+            paths.Add(change.PathMetadata.NormalizedPath);
 
             string? kind = FoldersCanonicalIntentBuilder.ReadString(rawChange, "fileOperationKind");
             string? transport = FoldersCanonicalIntentBuilder.ReadString(rawChange, "transportOperation");
