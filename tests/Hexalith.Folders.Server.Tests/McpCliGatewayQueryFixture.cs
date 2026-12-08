@@ -273,6 +273,7 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
             "hash_metadata", 15, "text/plain", "inline", 15, User, Correlation, TaskId, "key-file", "fingerprint-file", now);
         BranchRefPolicyConfigured policy = new(Tenant, Tenant, Folder, Binding, "branch_policy_gateway", "branch_ref_main",
             ["branch_ref_feature", "branch_ref_release"], [], User, Correlation, TaskId, "key-policy", "fingerprint-policy", now);
+        BranchRefPolicyConfigured configuredPolicy = configureBranchPolicy?.Invoke(policy) ?? policy;
         List<IFolderEvent> history =
         [
             new FolderCreated(Tenant, Tenant, Folder, "Gateway Folder", null, null, [], FolderLifecycleState.Active,
@@ -281,7 +282,7 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
                 User, Correlation, HistoricalTaskId, "key-binding", "fingerprint-binding", now),
             new RepositoryBound(Tenant, Tenant, Folder, Binding, ProviderBinding, Correlation, HistoricalTaskId,
                 "key-bound", "fingerprint-bound", now),
-            configureBranchPolicy?.Invoke(policy) ?? policy,
+            configuredPolicy,
             new WorkspacePreparationRequested(Tenant, Tenant, Folder, Workspace, Binding, "branch_policy_gateway", "workspace-policy",
                 User, Correlation, TaskId, "prepare-key", "prepare-fingerprint", now),
             new FolderWorkspaceLifecycleEventRecorded(Tenant, Tenant, Folder, Workspace, FolderWorkspaceLifecycleEvent.WorkspacePrepared,
@@ -364,7 +365,7 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
         (await permissions.GetCurrentAsync(Tenant, Folder, token).ConfigureAwait(false)).ShouldNotBeNull().LastSequence.ShouldBe(history.Count);
         (await app.Services.GetRequiredService<SharedProjectionEpochCoordinator>().ReadAsync<OperationalStatusCheckpoint>(
             OperationalStatusGeneration.Scope(Tenant), OperationalStatusKeys.Checkpoint(Tenant, Folder), token).ConfigureAwait(false))
-            .Value.ShouldNotBeNull().State.BranchRefPolicy.ShouldNotBeNull().PolicyRef.ShouldBe("branch_policy_gateway");
+            .Value.ShouldNotBeNull().State.BranchRefPolicy.ShouldNotBeNull().PolicyRef.ShouldBe(configuredPolicy.PolicyRef);
         Store.Reads.Clear();
     }
 }

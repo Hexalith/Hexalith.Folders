@@ -3766,6 +3766,7 @@ public static partial class FoldersDomainServiceEndpoints
         && protectedPatterns is not null
         && allowed.Intersect(protectedPatterns, StringComparer.Ordinal).Any();
 
+    /// <summary>Determines whether a correlation identifier satisfies the Gateway correlation token grammar.</summary>
     internal static bool IsSafeGatewayCorrelationId(string? value)
         => !string.IsNullOrWhiteSpace(value)
         && value.Length <= FoldersServerModule.MaxCanonicalIdentifierLength

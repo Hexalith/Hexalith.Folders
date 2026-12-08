@@ -37,11 +37,15 @@ public sealed class TenantAccessAuthorizer(
 
         if (PreauthorizedRequestContext.Covers(context.AuthoritativeTenantId, context.PrincipalId))
         {
-            return Result(
+            return new(
                 TenantAccessOutcome.Allowed,
+                Code(TenantAccessOutcome.Allowed),
                 context.AuthoritativeTenantId,
-                freshnessStatus: TenantProjectionFreshnessStatus.Fresh,
-                source: "preauthorized-request");
+                PreauthorizedRequestContext.Current?.FreshnessWatermark,
+                null,
+                null,
+                TenantProjectionFreshnessStatus.Fresh,
+                "preauthorized-request");
         }
 
         if (string.IsNullOrWhiteSpace(context.AuthoritativeTenantId))

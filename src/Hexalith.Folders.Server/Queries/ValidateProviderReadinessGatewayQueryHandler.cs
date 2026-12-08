@@ -58,6 +58,6 @@ internal sealed class ValidateProviderReadinessGatewayQueryHandler(GatewayQueryE
             result.RemediationCategory,
             result.ProviderReference,
             result.CorrelationId,
-        }, Freshness(result.Freshness));
+        }, Freshness(result.Freshness, query.TenantId));
     }
 }
