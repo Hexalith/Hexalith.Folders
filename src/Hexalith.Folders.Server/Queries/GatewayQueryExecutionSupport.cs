@@ -250,9 +250,18 @@ internal sealed partial class GatewayQueryExecutionSupport(
     internal static FolderLifecycleFreshness Freshness(EffectivePermissionsFreshness value)
         => new(value.ReadConsistency, value.ObservedAt, value.ProjectionWatermark, value.Stale, value.ReasonCode);
 
-    /// <summary>Normalizes the provider freshness evidence.</summary>
-    internal static FolderLifecycleFreshness Freshness(ProviderReadinessFreshness value)
-        => new(value.ReadConsistency, value.ObservedAt, value.ProjectionWatermark, value.Stale, null);
+    /// <summary>Normalizes provider freshness evidence, recovering the verified tenant-access watermark when preauthorization skipped re-reading it.</summary>
+    internal static FolderLifecycleFreshness Freshness(ProviderReadinessFreshness value, string tenantId)
+    {
+        string? watermark = value.ProjectionWatermark ?? PreauthorizedRequestContext.Current?.FreshnessWatermark;
+        if (watermark is not null && !Pd10OpaqueIdentifier.IsValid(watermark)
+            && !watermark.StartsWith(tenantId + ":", StringComparison.Ordinal))
+        {
+            watermark = null;
+        }
+
+        return new(value.ReadConsistency, value.ObservedAt, watermark, value.Stale, null);
+    }
 
     /// <summary>Replaces missing or secret-shaped correlation identifiers so redaction never strips required response fields.</summary>
     internal static string SanitizeCorrelationId(string? value, string? fallback = null)
@@ -284,14 +293,14 @@ internal sealed partial class GatewayQueryExecutionSupport(
         string? projectionTenant = separator < 0 ? null : watermark[..separator];
         if (projectionTenant is not null && !FolderStreamName.TryValidateTenant(projectionTenant, out _))
         {
-            return watermark;
+            return null;
         }
 
         ReadOnlySpan<char> nativeSequence = watermark.AsSpan(separator + 1);
         if (!long.TryParse(nativeSequence, NumberStyles.None, CultureInfo.InvariantCulture, out long sequence)
             || sequence <= 0 || !nativeSequence.SequenceEqual(sequence.ToString(CultureInfo.InvariantCulture)))
         {
-            return projectionTenant is null ? watermark : null;
+            return null;
         }
 
         PreauthorizedRequestState? scope = PreauthorizedRequestContext.Current;

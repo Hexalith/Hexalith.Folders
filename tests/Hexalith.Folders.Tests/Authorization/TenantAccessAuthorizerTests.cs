@@ -111,6 +111,7 @@ public sealed class TenantAccessAuthorizerTests
                 TestContext.Current.CancellationToken);
 
             result.Outcome.ShouldBe(TenantAccessOutcome.Allowed);
+            result.ProjectionWatermark.ShouldBe("watermark-1");
             result.Source.ShouldBe("preauthorized-request");
         }
         finally

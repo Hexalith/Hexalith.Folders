@@ -1,8 +1,6 @@
 using Hexalith.EventStore.Contracts.Queries;
-using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.ProviderReadiness;
-using Hexalith.Folders.Server.Authorization;
 
 using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 
@@ -30,20 +28,12 @@ internal sealed class GetProviderBindingGatewayQueryHandler(GatewayQueryExecutio
                 ? Unavailable : Denied;
         }
 
-        // The inner authorizer reuses the provider-scoped Gateway authorization without returning its watermark.
-        string? watermark = result.Freshness.ProjectionWatermark ?? PreauthorizedRequestContext.Current?.FreshnessWatermark;
-        if (watermark is not null && !Pd10OpaqueIdentifier.IsValid(watermark)
-            && !watermark.StartsWith(query.TenantId + ":", StringComparison.Ordinal))
-        {
-            watermark = null;
-        }
-
         return Success(new
         {
             result.ProviderBindingRef,
             result.ProviderFamilyRef,
             result.CapabilityProfileRef,
             redaction = "credential_reference_redacted",
-        }, Freshness(result.Freshness with { ProjectionWatermark = watermark }));
+        }, Freshness(result.Freshness, query.TenantId));
     }
 }

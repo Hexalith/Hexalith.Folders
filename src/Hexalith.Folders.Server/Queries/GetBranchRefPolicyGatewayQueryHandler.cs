@@ -37,7 +37,9 @@ internal sealed class GetBranchRefPolicyGatewayQueryHandler(GatewayQueryExecutio
         }
 
         // The shared redactor must not turn a success into an incomplete branch policy.
-        if (FolderSensitiveDiagnosticDetector.ContainsSecret(defaultRef)
+        if (FolderSensitiveDiagnosticDetector.ContainsSecret(result.RepositoryBindingId)
+            || FolderSensitiveDiagnosticDetector.ContainsSecret(result.PolicyRef)
+            || FolderSensitiveDiagnosticDetector.ContainsSecret(defaultRef)
             || result.AllowedRefPatterns.Any(FolderSensitiveDiagnosticDetector.ContainsSecret)
             || result.ProtectedRefPatterns?.Any(FolderSensitiveDiagnosticDetector.ContainsSecret) == true)
         {

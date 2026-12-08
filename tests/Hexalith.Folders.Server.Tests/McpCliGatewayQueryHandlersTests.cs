@@ -963,6 +963,33 @@ public sealed class McpCliGatewayQueryHandlersTests
         body.ShouldNotContain(Binding);
     }
 
+    /// <summary>Fails closed when required branch policy identifiers match secret patterns that redaction would strip.</summary>
+    [Theory]
+    [InlineData(true, "ghp_", "abcdefghijklmnopqrstuvwxyz1234567890")]
+    [InlineData(false, "glpat-", "AbCdEfGh0123456789xy")]
+    public async Task SignedBranchPolicyRejectsSecretShapedRequiredIdentifiers(
+        bool secretRepositoryBindingId,
+        string secretPrefix,
+        string secretSuffix)
+    {
+        string secretValue = string.Concat(secretPrefix, secretSuffix);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var fixture = await McpCliGatewayQueryFixture.CreateAsync(token, configureBranchPolicy: policy => secretRepositoryBindingId
+            ? policy with { RepositoryBindingId = secretValue }
+            : policy with { PolicyRef = secretValue });
+        await using var fixtureLifetime = fixture.ConfigureAwait(true);
+
+        using HttpResponseMessage response = await fixture.PostAsync(
+            Query("GetBranchRefPolicy", "read_branch_ref_policy", new { folderId = Folder }), token);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        string body = await response.Content.ReadAsStringAsync(token);
+        JsonSerializer.Deserialize<QueryResult>(body, JsonSerializerOptions.Web).ShouldBe(
+            QueryResult.Failure(QueryAdapterFailureReason.ReadModelUnavailable));
+        body.ShouldNotContain(secretValue);
+        body.ShouldNotContain("branch_policy_gateway");
+        body.ShouldNotContain(Binding);
+    }
+
     /// <summary>Projects one public watermark across sibling reads without changing the native source version.</summary>
     [Fact]
     public async Task SignedOperationalFreshnessProjectsOpaqueWatermarkWithoutChangingNativeVersion()
@@ -1014,9 +1041,14 @@ public sealed class McpCliGatewayQueryHandlersTests
             .ShouldBe(watermark);
         ReadOpaqueWatermark(await SuccessAsync(fixture, ProviderBindingQuery(Tenant), token), Tenant + ":1")
             .ShouldBe(watermark);
+        ReadOpaqueWatermark(await SuccessAsync(fixture, ReadinessQuery(), token), Tenant + ":1")
+            .ShouldBe(watermark);
 
         await fixture.AdvanceTenantAccessAsync(token);
-        ReadOpaqueWatermark(await SuccessAsync(fixture, query, token), Tenant + ":2").ShouldNotBe(watermark);
+        string advancedWatermark = ReadOpaqueWatermark(await SuccessAsync(fixture, query, token), Tenant + ":2");
+        advancedWatermark.ShouldNotBe(watermark);
+        ReadOpaqueWatermark(await SuccessAsync(fixture, ReadinessQuery(), token), Tenant + ":2")
+            .ShouldBe(advancedWatermark);
     }
 
     /// <summary>Omits unusable retained tenant watermark evidence from the signed provider response.</summary>
@@ -1024,6 +1056,7 @@ public sealed class McpCliGatewayQueryHandlersTests
     [InlineData(Tenant + ":0001")]
     [InlineData(Tenant + ":0")]
     [InlineData("tenant-other:1")]
+    [InlineData("Tenant_A:1")]
     [InlineData("legacy")]
     public async Task SignedProviderBindingOmitsUnusableRetainedTenantAccessWatermark(string nativeWatermark)
     {
@@ -1032,9 +1065,39 @@ public sealed class McpCliGatewayQueryHandlersTests
         await using var fixtureLifetime = fixture.ConfigureAwait(true);
         await fixture.SetTenantFreshnessAsync(stale: false, token, nativeWatermark);
 
-        QueryResult result = await SuccessAsync(fixture, ProviderBindingQuery(ProviderBinding), token);
-        result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBeNull();
-        result.GetPayload().GetProperty("freshness").TryGetProperty("projectionWatermark", out _).ShouldBeFalse();
+        foreach (QueryEnvelope query in new[] { ProviderBindingQuery(ProviderBinding), ReadinessQuery() })
+        {
+            QueryResult result = await SuccessAsync(fixture, query, token);
+            result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBeNull();
+            result.GetPayload().GetProperty("freshness").TryGetProperty("projectionWatermark", out _).ShouldBeFalse();
+        }
+    }
+
+    /// <summary>Omits unrecognized non-opaque watermarks from both the payload and response metadata.</summary>
+    [Theory]
+    [InlineData("legacy")]
+    [InlineData("0")]
+    [InlineData("0001")]
+    [InlineData("Tenant_A:1")]
+    [InlineData("foo/bar:1")]
+    public void SuccessOmitsUnrecognizedNonOpaqueWatermarks(string nativeWatermark)
+    {
+        PreauthorizedRequestContext.Begin(new(Tenant, User, Folder, null, null, "read_metadata", "read_metadata", null)
+        {
+            UsesGatewayQueryContract = true,
+        });
+        try
+        {
+            QueryResult result = GatewayQueryExecutionSupport.Success(new { folderId = Folder }, "get-folder-lifecycle-status",
+                "eventually_consistent", new("eventually_consistent", DateTimeOffset.UnixEpoch, nativeWatermark, false, null));
+            result.Success.ShouldBeTrue();
+            result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBeNull();
+            result.GetPayload().GetProperty("freshness").TryGetProperty("projectionWatermark", out _).ShouldBeFalse();
+        }
+        finally
+        {
+            PreauthorizedRequestContext.End();
+        }
     }
 
     /// <summary>Distinguishes native projection positions and scopes and rejects mismatched tenant watermarks.</summary>
