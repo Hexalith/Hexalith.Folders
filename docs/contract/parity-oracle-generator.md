@@ -31,7 +31,7 @@ tests/fixtures/parity-contract.yaml
 | Idempotency and parity rules | Adapter semantics, sourcing rules, CLI and MCP behavioral parity expectations |
 | Architecture Adapter Parity Contract | Behavioral parity dimensions and bounded adapter expectations |
 | Parity row schema | Allowed row shape and enum bounds |
-| Previous spine baseline | Historical v1 route, status-code, and error-category fingerprints for symmetric comparison with v2 |
+| Previous spine baseline | Historical v1 status and error fingerprints, plus v2 route, status, error, and idempotency contract drift |
 | Story 1.12 helper provenance | Helper identity only; not hash construction policy |
 
 Conflicts fail as `prerequisite-drift`; the generator does not invent fallback policy.
@@ -45,6 +45,8 @@ Safe provenance is emitted as comments containing content hashes and source name
 ## Validation
 
 Baseline initialization requires an explicit v2 candidate `--contract`. It creates a new target; replacing an existing target additionally requires `--force-baseline-overwrite`. Invalid candidates are rejected before replacement. Approval sources must be repository-relative files without symbolic-link or reparse-point traversal. Audit keys must be unique canonical lowercase names, parameter names must normalize without dropping unsupported characters, and read-consistency objects must follow the declared vocabulary.
+
+Each baseline operation has an idempotency fingerprint over its key requirement, ordered equivalence fields, retention tier, behavior cells, and read-key rejection. Changing a valid tier or removing an equivalence field makes generation fail with `previous-spine-drift` until the baseline change is reviewed. This fingerprint adds no v1 behavior metadata and does not change the historical v1 hash.
 
 Focused tests in `tests/Hexalith.Folders.Contracts.Tests/OpenApi/ParityOracleGeneratorTests.cs` verify operation coverage, row schema requirements and enums, mutating/non-mutating idempotency rules, deterministic bytes, metadata-only output, and fail-closed missing idempotency metadata.
 

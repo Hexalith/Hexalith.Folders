@@ -390,7 +390,11 @@ static IReadOnlyList<OperationModel> EnumerateOperations(YamlMappingNode root, L
                 .ToArray();
             string[] statusCodes = ReadResponseStatusCodes(operation, operationId);
             string? readConsistency = ReadConsistencyClass(operation);
-            bool hasIdempotencyKey = HasIdempotencyKey(parameters, operation);
+            // An operation-level parameter overrides a path-level parameter of the same name and location.
+            ParameterModel? idempotencyHeader = parameters.LastOrDefault(static p => p.IsIdempotencyHeader);
+            bool declaresIdempotencyKey = operation.Children.ContainsKey(new YamlScalarNode("x-hexalith-idempotency-key"));
+            bool requiresIdempotencyKey = idempotencyHeader is { IsRequired: true }
+                && ReadNestedScalar(operation, "x-hexalith-idempotency-key", "required") == "true";
             string? idempotencyTier = ReadOptionalScalar(operation, "x-hexalith-idempotency-ttl-tier");
             IReadOnlyDictionary<string, string> idempotencyBehavior = ReadIdempotencyBehavior(operation);
             string? readKeyRejection = ReadOptionalScalar(operation, "x-hexalith-read-idempotency-key");
@@ -406,7 +410,8 @@ static IReadOnlyList<OperationModel> EnumerateOperations(YamlMappingNode root, L
                 OperationId: operationId,
                 Tags: tags,
                 Parameters: parameters,
-                HasIdempotencyKey: hasIdempotencyKey,
+                HasIdempotencyKey: requiresIdempotencyKey,
+                DeclaresIdempotencyKey: declaresIdempotencyKey || idempotencyHeader is not null,
                 IdempotencyFields: idempotencyFields,
                 IdempotencyTier: idempotencyTier,
                 IdempotencyBehavior: idempotencyBehavior,
@@ -552,7 +557,7 @@ static void ValidateOperationInventory(IReadOnlyList<OperationModel> operations,
         }
         else
         {
-            if (operation.HasIdempotencyKey || operation.IdempotencyFields.Count > 0)
+            if (operation.DeclaresIdempotencyKey || operation.IdempotencyFields.Count > 0)
             {
                 throw new InvalidOperationException($"prerequisite-drift: non-mutating operation {operation.OperationId} accepts idempotency metadata.");
             }
@@ -712,6 +717,11 @@ static void ValidatePreviousSpine(string previousSpinePath, IReadOnlyList<Operat
                 || errorFingerprint != Fingerprint(current.ErrorCategories))
             {
                 throw new InvalidOperationException($"previous-spine-drift: error vocabulary changed for '{operationId}'.");
+            }
+
+            if (ReadOptionalScalar(operation, "idempotency_contract_fingerprint_sha256") != IdempotencyContractFingerprint(current))
+            {
+                throw new InvalidOperationException($"previous-spine-drift: idempotency contract fingerprint is missing or changed for '{operationId}'.");
             }
         }
 
@@ -942,7 +952,7 @@ static string RenderBaseline(IReadOnlyList<OperationModel> operations, string co
         historicalByOperationId = EnumerateOperations(ParseYaml(historicalV1Path, historicalBytes), [])
             .ToDictionary(o => o.OperationId, StringComparer.Ordinal);
     }
-    builder.Append("intent: PD10 v2 baseline with route, status-code, and canonical-error fingerprints for symmetric drift detection.\n");
+    builder.Append("intent: PD10 v2 baseline with route, status-code, canonical-error, and idempotency fingerprints for symmetric drift detection.\n");
     builder.Append("ownership:\n");
     builder.Append("  owner_workstream: Phase 1 Contract Spine and drift-detection stories\n");
     builder.Append("  future_test_use: Symmetric drift detection input for parity-oracle generation.\n");
@@ -973,6 +983,7 @@ static string RenderBaseline(IReadOnlyList<OperationModel> operations, string co
         }
         builder.Append("    status_code_fingerprint_sha256: ").Append(Fingerprint(operation.StatusCodes)).Append('\n');
         builder.Append("    error_vocabulary_fingerprint_sha256: ").Append(Fingerprint(operation.ErrorCategories)).Append('\n');
+        builder.Append("    idempotency_contract_fingerprint_sha256: ").Append(IdempotencyContractFingerprint(operation)).Append('\n');
         OperationModel historical = historicalByOperationId[operation.OperationId];
         builder.Append("    historical_v1_status_codes:\n");
         foreach (string statusCode in historical.StatusCodes)
@@ -1089,6 +1100,7 @@ static IEnumerable<ParameterModel> EnumerateParameters(YamlMappingNode mapping, 
     {
         YamlMappingNode parameter = node.AsMapping("parameter");
         string name;
+        string wireName;
         if (parameter.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? referenceNode))
         {
             string referencePath = referenceNode.AsScalar("$ref").Value ?? string.Empty;
@@ -1113,13 +1125,20 @@ static IEnumerable<ParameterModel> EnumerateParameters(YamlMappingNode mapping, 
             _ = NormalizeName(componentParameterName, $"{source} at {referencePath}");
             string referenceFragment = referencePath.Split('/').Last();
             name = StripParameterReferenceSuffix(referenceFragment);
+            wireName = componentParameterName;
+            parameter = component;
         }
         else
         {
             name = RequiredScalar(parameter, "name");
+            wireName = name;
         }
 
-        yield return new ParameterModel(NormalizeName(name, source), name);
+        yield return new ParameterModel(
+            NormalizeName(name, source),
+            IsIdempotencyHeader: ReadOptionalScalar(parameter, "in") == "header"
+                && string.Equals(wireName, "Idempotency-Key", StringComparison.OrdinalIgnoreCase),
+            IsRequired: ReadOptionalScalar(parameter, "required") == "true");
     }
 }
 
@@ -1158,10 +1177,6 @@ static string StripParameterReferenceSuffix(string referenceFragment)
 
     return referenceFragment;
 }
-
-static bool HasIdempotencyKey(IReadOnlyList<ParameterModel> parameters, YamlMappingNode operation) =>
-    parameters.Any(p => p.Field == "idempotency_key")
-    && string.Equals(ReadNestedScalar(operation, "x-hexalith-idempotency-key", "required"), "true", StringComparison.Ordinal);
 
 static string? ReadOptionalScalar(YamlMappingNode mapping, string key)
     => mapping.Children.TryGetValue(new YamlScalarNode(key), out YamlNode? node)
@@ -1597,6 +1612,16 @@ static string Sha256(string value) =>
 
 static string Fingerprint(IEnumerable<string> values) => Sha256(string.Join("\n", values));
 
+static string IdempotencyContractFingerprint(OperationModel operation)
+    => Sha256(JsonSerializer.Serialize(new
+    {
+        operation.HasIdempotencyKey,
+        operation.IdempotencyFields,
+        operation.IdempotencyTier,
+        Behavior = operation.IdempotencyBehavior.OrderBy(static cell => cell.Key, StringComparer.Ordinal),
+        operation.ReadKeyRejection,
+    }));
+
 // Keep the normalized digest stable across UTF-8 BOM and newline differences.
 static string NormalizedSha256(byte[] bytes) => Sha256(DecodeUtf8(bytes).NormalizeLineEndings());
 
@@ -1741,6 +1766,7 @@ internal sealed record OperationModel(
     IReadOnlyList<string> Tags,
     IReadOnlyList<ParameterModel> Parameters,
     bool HasIdempotencyKey,
+    bool DeclaresIdempotencyKey,
     IReadOnlyList<string> IdempotencyFields,
     string? IdempotencyTier,
     IReadOnlyDictionary<string, string> IdempotencyBehavior,
@@ -1786,7 +1812,7 @@ internal sealed record OperationModel(
     }
 }
 
-internal sealed record ParameterModel(string Field, string Name);
+internal sealed record ParameterModel(string Field, bool IsIdempotencyHeader, bool IsRequired);
 internal sealed record AuthorizationMetadata(string Requirement, string TenantAuthority, string SafeDenial);
 internal sealed record Diagnostic(string Level, string Category, string? OperationId, string? SourcePointer, string Message);
 internal sealed record OutcomeMapping(int CliExitCode, string McpFailureKind, string PreSdkErrorClass);

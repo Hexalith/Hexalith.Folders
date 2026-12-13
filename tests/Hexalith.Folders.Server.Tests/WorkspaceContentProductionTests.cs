@@ -365,6 +365,7 @@ public sealed class WorkspaceContentProductionTests
     [InlineData(403, null, null, 404, "resource_unavailable")]
     [InlineData(404, null, null, 404, "resource_unavailable")]
     [InlineData(503, null, null, 503, "file_policy_unavailable")]
+    [InlineData(503, "idempotency_admission_unavailable", null, 503, "idempotency_admission_unavailable")]
     public async Task GatewayDenialUsesVerifiedRetainedOrCanonicalSafeOutcome(
         int gatewayStatus, string? reason, string? rejectionCode, int expectedStatus, string expectedCode)
     {

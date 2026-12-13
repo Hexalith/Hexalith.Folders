@@ -769,7 +769,7 @@ public sealed class ContextSearchQueryHandlerTests
                     await Task.Delay(TimeSpan.FromMilliseconds(2100), firstPageDelay.Token).ConfigureAwait(false);
                     return new FolderSearchSourceResult(FolderSearchSourceStatus.Available, [Hit("fv-first")], 2, 1);
                 }
-                : null,
+            : null,
             Continuation = (_, _) => scenario switch
             {
                 "status-unavailable" => Task.FromResult(FolderSearchSourceResult.Unavailable()),

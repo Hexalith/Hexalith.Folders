@@ -2,7 +2,7 @@ version: pd10-v2-candidate-baseline
 source_marker: generated-from-pd10-v2-openapi
 contract_sha256: 30be9a66ac92593d1c9e529c467c4f4bc546f6a971de844e2ba79771807eff0c
 historical_v1_sha256: 3c3c668071cfaad3e6318626c03051039d00771a4d1afe29ab49df28f71ae4e2
-intent: PD10 v2 baseline with route, status-code, and canonical-error fingerprints for symmetric drift detection.
+intent: PD10 v2 baseline with route, status-code, canonical-error, and idempotency fingerprints for symmetric drift detection.
 ownership:
   owner_workstream: Phase 1 Contract Spine and drift-detection stories
   future_test_use: Symmetric drift detection input for parity-oracle generation.
@@ -58,6 +58,7 @@ operations:
       - 'workspace_locked'
     status_code_fingerprint_sha256: 591812b62c9753e9541e730e0757209f92dca8cb7a0a166c099ae9d8d61f8510
     error_vocabulary_fingerprint_sha256: e5b44b0f046beae37150ccc952d222cbd9a2050df5cb5c47e5c474b3b1cb52f0
+    idempotency_contract_fingerprint_sha256: 6c6eaf5431ef63cda95c9501338969b84b9940c41245eedfa3af51873f5738da
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -119,6 +120,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3237e1066c8b6eaa12e77991c10864585849ed9b897144fcc875b110baa3e1ab
     error_vocabulary_fingerprint_sha256: 74e5608156d18cf812c6adf4513a991aead7c7aa59b8877117db5d0c15285905
+    idempotency_contract_fingerprint_sha256: 78c6c8e72b1160fc1d3d088145c78ec1c4ffa76cb1e0e648b7a03008e41ed95f
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -169,6 +171,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: c555ee5b6632077c013283e2c609f7a3a9029ce1df31280796aa81b42a156d37
     error_vocabulary_fingerprint_sha256: 315f61cfc5d078d2aad30867fc85c26976b29f779c05b7e813b26d32a92969df
+    idempotency_contract_fingerprint_sha256: 8985b89bd45dac236c3b8183da39915ad075ac190aa761ad203fe32564790b64
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -239,6 +242,7 @@ operations:
       - 'workspace_locked'
     status_code_fingerprint_sha256: 591812b62c9753e9541e730e0757209f92dca8cb7a0a166c099ae9d8d61f8510
     error_vocabulary_fingerprint_sha256: e5b44b0f046beae37150ccc952d222cbd9a2050df5cb5c47e5c474b3b1cb52f0
+    idempotency_contract_fingerprint_sha256: d9a48a4bb37d9b6d548068febe6807979537b1dbf3dbf9ad37a3362640c5dbb9
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -316,6 +320,7 @@ operations:
       - 'workspace_not_ready'
     status_code_fingerprint_sha256: c555ee5b6632077c013283e2c609f7a3a9029ce1df31280796aa81b42a156d37
     error_vocabulary_fingerprint_sha256: 77b77fbce5d59f056f53fd1f3198e6713ec1cf65f7c12a22abecb3b6dc6f0ca4
+    idempotency_contract_fingerprint_sha256: e4ca6b3828a1d0024045682142d71b0f5f526c7fe5c5b769bb3603fd0a752ba7
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -376,6 +381,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3237e1066c8b6eaa12e77991c10864585849ed9b897144fcc875b110baa3e1ab
     error_vocabulary_fingerprint_sha256: 74e5608156d18cf812c6adf4513a991aead7c7aa59b8877117db5d0c15285905
+    idempotency_contract_fingerprint_sha256: 9a2de3f20387cb0f90acda70fb8a2865e2e84f81ec6622e95854961b5370eb50
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -419,6 +425,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3237e1066c8b6eaa12e77991c10864585849ed9b897144fcc875b110baa3e1ab
     error_vocabulary_fingerprint_sha256: 35330c449204edec74f58e9f637eed82103c98e8af806bf34a11e4c00acf1517
+    idempotency_contract_fingerprint_sha256: dac673c87a8f0972d836d3eb6c1a6a3be10a0b1265c38b82035d1e52184dc828
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -461,6 +468,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3237e1066c8b6eaa12e77991c10864585849ed9b897144fcc875b110baa3e1ab
     error_vocabulary_fingerprint_sha256: 74e5608156d18cf812c6adf4513a991aead7c7aa59b8877117db5d0c15285905
+    idempotency_contract_fingerprint_sha256: c80da886bf876c4f849bd62b6151c5ff0c0456f652158b72f7f03a78f1ee5e37
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -507,6 +515,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: c555ee5b6632077c013283e2c609f7a3a9029ce1df31280796aa81b42a156d37
     error_vocabulary_fingerprint_sha256: 5485d3026236f4ac48cb71bd3c53e5d158918993bc1e68d51e42355e32ca03b9
+    idempotency_contract_fingerprint_sha256: d9bcdc512c012e375075493d4ed384f6b1aa55304c1f0eed999d0e8bdc2b6e25
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -552,6 +561,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -592,6 +602,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -631,6 +642,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -673,6 +685,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: b969c5bf3821e3b5e7833c4efe0f156fbf5328b54873f998199f32003b46e864
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -714,6 +727,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 5e81897cab329fa7de7a7e665deb37084cf7fbfa3d86b78ae4b54216a3f73897
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -756,6 +770,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: 46fe69323b226b151da95727a07db79398e8c13cfef9726920aa3e6e0774d06a
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -807,6 +822,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 202ad2cfd2d0db95abaf164756ef88e8acf761d5d73eaa075374f6c54a0b84be
     error_vocabulary_fingerprint_sha256: 9cb1eb0eec5a19abb26f27494630b179b1f20c45d07f9ffadae6fa4cb0ef75f4
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '400'
@@ -850,6 +866,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 344cc29c2cd9a472d49529b567c66f265a92cebb8e86af9a52afdbf11f4c8b94
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '400'
@@ -885,6 +902,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 5e81897cab329fa7de7a7e665deb37084cf7fbfa3d86b78ae4b54216a3f73897
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -926,6 +944,7 @@ operations:
       - 'workspace_locked'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: 3ac9583de13929e5f1ad9a9354215ac91aa0f33537fdceaeba558d5fa57e3011
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -968,6 +987,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1010,6 +1030,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: 162b703400e22debe0c30bb1b4257d4dba0e4b06906c2483d5d84d26acc7be1a
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1049,6 +1070,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1091,6 +1113,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 5b1c4b845c14675e7a1a04f2edb51cdc98f94a7ba5274f355bdf3914c922467e
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1138,6 +1161,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: 6892a85c5adeabeeb6dc210b182ecc8eae674273810326be866cd6da6db24a8a
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1181,6 +1205,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 544be076c2bc415a880311ecccc775f0dfa7ae0ceb35375fcc814cdc78c73b73
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1221,6 +1246,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: 6892a85c5adeabeeb6dc210b182ecc8eae674273810326be866cd6da6db24a8a
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1265,6 +1291,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 40ffe8d0a2648c4ba2796874940631d5019bc82f6c58d9d1250465241423d808
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1305,6 +1332,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1349,6 +1377,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: c2f86f11b62d6af6b39179561847a5d887d311e487b4684ef2111385d6b25199
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1392,6 +1421,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1429,6 +1459,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1469,6 +1500,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: e0f682d1fd247a0a19b52f163b9e8957fe707cadb04f054d8cade582edc0db99
     error_vocabulary_fingerprint_sha256: 3ae8762e5fa11bacc2163c09cbda2ce1d59551a234eb37866dfd99262841faef
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1512,6 +1544,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: afb89d540d70a4d4f86de7575f238014ad1dea79ef439e3df1b5de7829bbf42c
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1552,6 +1585,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 54b7d4b7acd23330599f8cb753ee458d0e14e126da4051e607610837dd0cd381
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1589,6 +1623,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 5e81897cab329fa7de7a7e665deb37084cf7fbfa3d86b78ae4b54216a3f73897
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1632,6 +1667,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 202ad2cfd2d0db95abaf164756ef88e8acf761d5d73eaa075374f6c54a0b84be
     error_vocabulary_fingerprint_sha256: 9cb1eb0eec5a19abb26f27494630b179b1f20c45d07f9ffadae6fa4cb0ef75f4
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '400'
@@ -1681,6 +1717,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: eaab642c5ccb2f36a35f421e80f261fa116e5badcdac426587e391c4cab20653
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1722,6 +1759,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 6e4e934db67d544f26ff6bd83cc3da954145d3e1ba37e1735e33840abe7b018e
     error_vocabulary_fingerprint_sha256: 5e81897cab329fa7de7a7e665deb37084cf7fbfa3d86b78ae4b54216a3f73897
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1766,6 +1804,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 202ad2cfd2d0db95abaf164756ef88e8acf761d5d73eaa075374f6c54a0b84be
     error_vocabulary_fingerprint_sha256: 9cb1eb0eec5a19abb26f27494630b179b1f20c45d07f9ffadae6fa4cb0ef75f4
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '400'
@@ -1815,6 +1854,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3c6912a1f4cd0c64212ce54372312c1f62a6aa4bf86b2f212f32474d893b59cf
     error_vocabulary_fingerprint_sha256: eaab642c5ccb2f36a35f421e80f261fa116e5badcdac426587e391c4cab20653
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'
@@ -1870,6 +1910,7 @@ operations:
       - 'workspace_locked'
     status_code_fingerprint_sha256: d657016a4a5bdbdbbae6d80af9e7a221f0446428fd741b6c0b52175d61f3d875
     error_vocabulary_fingerprint_sha256: 823d056b3e43bc91c829f8c1ed9b9d723aa608ab247dd7ca30d7359b1351b93b
+    idempotency_contract_fingerprint_sha256: 556f4a6ed8516abdf7d3ae760240ee588f87c082bcfc5eac81138c1405bdf9e1
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -1934,6 +1975,7 @@ operations:
       - 'workspace_preparation_failed'
     status_code_fingerprint_sha256: c555ee5b6632077c013283e2c609f7a3a9029ce1df31280796aa81b42a156d37
     error_vocabulary_fingerprint_sha256: ae9329cfd74b73b9b4696a005ebf702ef12400ce5f1614634e98fca12cebbbf3
+    idempotency_contract_fingerprint_sha256: 41aa9747165a3a5f1edf29f5635aa6c36f700cf89161bee29ed26d71b7042461
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -1994,6 +2036,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: fb8669eb6c0c0699e0ff9370a39658e6b0e8ff039cca2045f31129352a498641
     error_vocabulary_fingerprint_sha256: 59cb71765ab07945346c8f51011904869125c2ab2c35bb2512f2cdf0c4223405
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '206'
@@ -2055,6 +2098,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: d657016a4a5bdbdbbae6d80af9e7a221f0446428fd741b6c0b52175d61f3d875
     error_vocabulary_fingerprint_sha256: bcecb5efbc80809126ed13c8eab90d05337d4b6dd292faff546595ead5f70628
+    idempotency_contract_fingerprint_sha256: d4646c5da1ebfc7f8995c06f3a37bdc42b92a4d1800f4ae0790198496a97b6d8
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -2122,6 +2166,7 @@ operations:
       - 'workspace_locked'
     status_code_fingerprint_sha256: 591812b62c9753e9541e730e0757209f92dca8cb7a0a166c099ae9d8d61f8510
     error_vocabulary_fingerprint_sha256: e97a6bd28df0c29055554ad27ebfd7ded16361a85cd30dc762f6cbb28c4d0d7c
+    idempotency_contract_fingerprint_sha256: 5bbe87037ecf693e06356c4701edc045602444183fa15cdd76bbe769cd07eebd
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -2184,6 +2229,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 202ad2cfd2d0db95abaf164756ef88e8acf761d5d73eaa075374f6c54a0b84be
     error_vocabulary_fingerprint_sha256: 9cb1eb0eec5a19abb26f27494630b179b1f20c45d07f9ffadae6fa4cb0ef75f4
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '400'
@@ -2233,6 +2279,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 202ad2cfd2d0db95abaf164756ef88e8acf761d5d73eaa075374f6c54a0b84be
     error_vocabulary_fingerprint_sha256: bb61375b91d2a6ee1f699a7977b037214b5ac8de5430f2cc81eb344f231b19f7
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '400'
@@ -2279,6 +2326,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 3237e1066c8b6eaa12e77991c10864585849ed9b897144fcc875b110baa3e1ab
     error_vocabulary_fingerprint_sha256: 74e5608156d18cf812c6adf4513a991aead7c7aa59b8877117db5d0c15285905
+    idempotency_contract_fingerprint_sha256: 16c92c2e5e7c3324406097cb3a8881de9b46367ff67ade1e764e14ff4ee5d323
     historical_v1_status_codes:
       - '202'
       - '400'
@@ -2324,6 +2372,7 @@ operations:
       - 'validation_error'
     status_code_fingerprint_sha256: 34fc545dd2f984559f96820f49c9b10e218c13a6ebdbc2d6451fab514e813f19
     error_vocabulary_fingerprint_sha256: 490e09452457e1afb73829c2e25ce38bc8696dc3a18849d08544e78abe28123b
+    idempotency_contract_fingerprint_sha256: 7bccb3a979ca919802e47e9bd1539be3990011ff47780537f3b7d9bfd86a9fb8
     historical_v1_status_codes:
       - '200'
       - '401'

@@ -23,7 +23,7 @@ OpenAPI Contract Spine field-name mapping (Story 1.5 row name → Story 1.7 Open
 
 Generated SDK helpers mirror the Spine's declared payload fields. EventStore remains the authority for tenant/key admission and compares a descriptor built by a registered server adapter after authorization and canonical validation.
 
-The inventory below is derived from the v2 Contract Spine. The historical v1 Spine remains byte-stable under its approved PD10 fingerprint; aligning its new OQ8 behavior metadata requires governed reapproval. The parity generator fails when a v2 mutation lacks a required key, equivalence fields, fixed tier, conflict/expiry error, or any of the five behavior cells, and when a v2 read lacks canonical key rejection.
+The inventory below is derived from the v2 Contract Spine. The historical v1 Spine remains byte-stable under its approved PD10 fingerprint; aligning its new OQ8 behavior metadata requires governed reapproval. The parity generator requires both a mandatory `Idempotency-Key` wire header and matching key metadata on each mutation, together with equivalence fields, a fixed tier, canonical conflict and expiry, and all five behavior cells. Reads must declare canonical rejection and must not advertise even an optional key header. The previous-spine snapshot detects changes to these rules even when the new metadata is well-formed.
 
 ## Current Generated OQ8 Inventory
 

@@ -56,3 +56,11 @@ Authorized developers and AI agents can persist folder lifecycle and file conten
 ## Notes
 
 - Decision: On 2026-12-05, Jerome authorized scoped execution for Story 12.7 under `docs/governance/approval-policy.md` (`DEC-A5-C9` already accepted and Story 12.1 done) and cleared its gate marker; Stories 12.4 and 12.5 stay held pending ordinary story execution authorization and their open story prerequisites.
+
+### Story 12.6 unblock decision (2026-12-08)
+
+Jérôme confirmed the December 8 unblock proposal based on the [Story 12.6 plan](tickets/story-12-6-implement-durable-all-mutations-idempotency-and-expired-key-plan.md) and the [EventStore OQ8 handoff](https://github.com/Hexalith/Hexalith.EventStore/blob/3934b7f686d5ab9fd5df7385fb02b427cf5b6d8c/_bmad-output/implementation-artifacts/4-8-eventstore-oq8-platform-evidence.yaml#L56-L68). Keep 12.6 held, review the independent Folders contract and response corrections separately, and request a qualified EventStore release. Story 12.1 is done. No dependency change, hold release, or 12.6 or OQ8 closure is authorized by this decision.
+
+EventStore Gateway and release maintainers must deliver durable admission with current Folders authorization enforced before admission or disclosure of replay, conflict, or expiry, including on direct Gateway ingress. The release handoff must identify the exact published packages and Gateway artifact, bind the production proof to them, and explicitly approve Folders consumption and runtime pinning. Bring adoption back to Jérôme when that evidence is available.
+
+Before 12.6 can close, Folders must pass exact-package restore and build, FrontComposer/AppHost compatibility, the full Server lane, generated C13 and surface parity, and the deployed multi-host durable matrix. That matrix must prove authorization and no protected work before admission, including Add/Change content preparation, plus persisted replay, conflict, expiry, restart, recovery, no duplicate effects, and metadata-only disclosure. The separate OQ8 evidence gate remains open and follows 12.6.

@@ -70,7 +70,7 @@ dotnet test --project tests/Hexalith.Folders.Testing.Tests/Hexalith.Folders.Test
     --filter-class Hexalith.Folders.Testing.Tests.Integration.EventuallyTests --output Detailed
 ```
 
-For integration failures, prefer inspecting the failing request, headers, correlation ID, idempotency key, and generated test artifacts before widening to the whole solution. Browser headed/debug mode is intentionally not part of the default lane; the UI E2E lane (`tests/Hexalith.Folders.UI.E2E.Tests`) is the live 67-test Playwright lane, blocking in CI as `e2e-gates` and `accessibility-gates`.
+For integration failures, prefer inspecting the failing request, headers, correlation ID, idempotency key, and generated test artifacts before widening to the whole solution. Browser headed/debug mode is intentionally not part of the default lane; the UI E2E lane (`tests/Hexalith.Folders.UI.E2E.Tests`) is the live 68-test Playwright lane, blocking in CI as `e2e-gates` and `accessibility-gates`.
 
 ## Architecture
 
@@ -85,7 +85,7 @@ For integration failures, prefer inspecting the failing request, headers, correl
 
 - Prefer unit tests for pure domain rules, state transitions, and input validation.
 - Use integration tests for EventStore, Dapr, Aspire, provider, and REST boundary behavior.
-- Keep browser tests thin and reserve the UI E2E lane (`tests/Hexalith.Folders.UI.E2E.Tests`) for the live, blocking 67-test read-only operations-console smoke and accessibility coverage. See that project's `README.md` for the route and selector contract.
+- Keep browser tests thin and reserve the UI E2E lane (`tests/Hexalith.Folders.UI.E2E.Tests`) for the live, blocking 68-test read-only operations-console smoke and accessibility coverage. See that project's `README.md` for the route and selector contract.
 - Use factories with explicit overrides instead of static fixture objects when creating scenario data.
 - Keep assertions visible in test bodies; helpers should arrange, extract, poll, or normalize.
 - Every test that creates external state must own cleanup or use a fixture that does.
@@ -129,7 +129,7 @@ This gate validates OpenAPI 3.1 contract-spine alignment between `src/Hexalith.F
 
 ## UI End-to-End Lane
 
-`tests/Hexalith.Folders.UI.E2E.Tests` is the Playwright-on-.NET lane for the read-only operations console. It runs 67 tests (Accessibility 23, Responsive 28, Smoke 12, StateLabels 4) against an in-process console host. CI blocks on `e2e-gates` (full lane) and `accessibility-gates` (the 23-test Accessibility subset). See `docs/operations/e2e-ci-gates.md`.
+`tests/Hexalith.Folders.UI.E2E.Tests` is the Playwright-on-.NET lane for the read-only operations console. It runs 68 tests (Accessibility 23, Responsive 28, Smoke 12, StateLabels 5) against an in-process console host. CI blocks on `e2e-gates` (full lane) and `accessibility-gates` (the 23-test Accessibility subset). See `docs/operations/e2e-ci-gates.md`.
 
 Bootstrap (once per machine):
 
