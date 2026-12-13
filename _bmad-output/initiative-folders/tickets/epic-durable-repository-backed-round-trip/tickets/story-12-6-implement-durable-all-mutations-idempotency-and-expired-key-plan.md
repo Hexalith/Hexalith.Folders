@@ -1,8 +1,10 @@
 ---
 ticket: 6
-status: "in-progress"
+status: in-progress
 type: "feature"
 baseline_revision: "ebefb2836d5debe6735b60d070d805cee55168c5"
+blocked_at: "2026-12-08"
+blocked_reason: "EventStore Gateway and release maintainers must publish exact artifacts with production proof of current Folders authorization before admission or disposition disclosure, including direct Gateway ingress, and explicitly approve Folders consumption and runtime pinning. Tracking: https://github.com/Hexalith/Hexalith.EventStore/issues/441. Return the qualified handoff to Jérôme for adoption."
 ---
 
 # Story 12.6 · Implement durable all-mutations idempotency and expired-key precedence
