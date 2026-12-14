@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: d707949534b90430278beee2a1d40747866080f51e8925748f13dff461ffb698
+candidate_set_sha256: cf84a2b49599199f97ffe6bc0a308c241dab665d6fc6984cca44ed25f80369d9
 artifact_count: 1851
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -6034,8 +6034,8 @@ artifacts:
     sha256: 938b5936a35ac55f1454729422f0f4607b86f3cf12c5f451f8caae6deca0d722
   - path: "tests/Hexalith.Folders.Server.Tests/Pd10RuntimeProblemVocabularyConformanceTests.cs"
     kind: file
-    bytes: 111613
-    sha256: 0de64248d618887cab6baa0fcef8e906f75044e0738e032176bffbb0c9c8e900
+    bytes: 111638
+    sha256: af965d0d7800d8cee99fe002ce93bcf651606f0b108dad314fab64a01ad7e3b1
   - path: "tests/Hexalith.Folders.Server.Tests/Pd10V2ConfidentialRefusalAuditSink.cs"
     kind: file
     bytes: 438
