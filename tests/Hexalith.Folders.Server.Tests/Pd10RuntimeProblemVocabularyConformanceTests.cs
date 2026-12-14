@@ -1174,7 +1174,7 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
         // Expected inventory of Results.Problem(...) call sites per server source file:
         // - Authorization/FoldersDomainAuthorizationAdmissionStage.cs (3): internal EventStore /process admission stage (401, 400, SafeAclBootstrapDenial)
         // - FolderAuthorizationDenialMapper.cs (1): v1 layered authorization denial mapper (DW-39 tracked; intercepted on v2)
-        // - FolderProblemDetailsFactory.cs (4): ForDomain, ForAudit, ForProviderReadiness, ForOpsConsole
+        // - FolderProblemDetailsFactory.cs (5): ForDomain, ForAudit, ForProviderReadiness, ForOpsConsole, ForConfidentialWithheld
         // - FoldersDomainServiceEndpoints.Content.cs (2): ContentProblem, PrivateContentProblem
         // - FoldersDomainServiceEndpoints.cs (3): /project 503/422 internal callbacks (2) + v1 GetFolderLifecycleStatus freshness 400 (1)
         // - FoldersDomainServiceRequestHandler.cs (2): internal EventStore /process processor cardinality guards (501, 500)
@@ -1182,7 +1182,7 @@ public sealed class Pd10RuntimeProblemVocabularyConformanceTests
         {
             ["Authorization/FoldersDomainAuthorizationAdmissionStage.cs"] = 3,
             ["FolderAuthorizationDenialMapper.cs"] = 1,
-            ["FolderProblemDetailsFactory.cs"] = 4,
+            ["FolderProblemDetailsFactory.cs"] = 5,
             ["FoldersDomainServiceEndpoints.Content.cs"] = 2,
             ["FoldersDomainServiceEndpoints.cs"] = 3,
             ["FoldersDomainServiceRequestHandler.cs"] = 2,

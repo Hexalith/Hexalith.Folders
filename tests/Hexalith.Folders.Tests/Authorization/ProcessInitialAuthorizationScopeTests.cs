@@ -131,15 +131,20 @@ public sealed class ProcessInitialAuthorizationScopeTests
             permissions.Calls.ShouldBe(3);
         }
 
-        // Out-of-order disposal of nested scopes must not clobber the active inner scope.
+        // The request handler owns the ambient slot for both nested authorization leases.
         LayeredFolderAuthorizationContext outerContext = MutationContext("folder-outer", "create_folder");
         LayeredFolderAuthorizationContext innerContext = MutationContext("folder-inner", "create_folder");
-        IDisposable outerLease = ProcessInitialAuthorizationScope.Enter(outerContext, initial);
-        IDisposable innerLease = ProcessInitialAuthorizationScope.Enter(innerContext, initial);
+        LayeredFolderAuthorizationResult outerInitial = await service.AuthorizeAsync(outerContext, TestContext.Current.CancellationToken);
+        LayeredFolderAuthorizationResult innerInitial = await service.AuthorizeAsync(innerContext, TestContext.Current.CancellationToken);
+
+        using IDisposable slot = ProcessInitialAuthorizationScope.OpenSlot();
+        using IDisposable outerLease = ProcessInitialAuthorizationScope.Enter(outerContext, outerInitial);
+        using IDisposable innerLease = ProcessInitialAuthorizationScope.Enter(innerContext, innerInitial);
         outerLease.Dispose();
+
         ProcessInitialAuthorizationScope.TryConsume(innerContext, out LayeredFolderAuthorizationResult? innerConsumed).ShouldBeTrue();
-        innerConsumed.ShouldNotBeNull();
-        innerLease.Dispose();
+        innerConsumed.ShouldBeSameAs(innerInitial);
+        ProcessInitialAuthorizationScope.TryConsume(innerContext, out _).ShouldBeFalse();
     }
 
     [Fact]

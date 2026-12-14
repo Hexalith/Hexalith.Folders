@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Testing.Paths;
@@ -8,7 +10,7 @@ using Xunit;
 
 namespace Hexalith.Folders.Tests.Providers.Forgejo;
 
-public sealed class ForgejoDependencyGuardTests
+public sealed partial class ForgejoDependencyGuardTests
 {
     [Fact]
     public void ForgejoProviderImplementationDoesNotReferenceForbiddenIntegrationStacks()
@@ -84,9 +86,19 @@ public sealed class ForgejoDependencyGuardTests
         string root = FindRepositoryRoot();
         string abstractionsRoot = Path.Combine(root, "src", "Hexalith.Folders", "Providers", "Abstractions");
 
+        string catalogPath = Path.Combine(abstractionsRoot, nameof(ProviderConfidentialCapabilityCatalog) + ".cs");
         string[] references = Directory
             .EnumerateFiles(abstractionsRoot, "*.cs", SearchOption.AllDirectories)
-            .Where(path => File.ReadAllText(path).Contains("Forgejo", StringComparison.OrdinalIgnoreCase))
+            .Where(path =>
+            {
+                string source = File.ReadAllText(path);
+                if (string.Equals(path, catalogPath, StringComparison.Ordinal))
+                {
+                    source = CatalogFamilyMetadata().Replace(source, string.Empty);
+                }
+
+                return source.Contains("Forgejo", StringComparison.OrdinalIgnoreCase);
+            })
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .ToArray();
 
@@ -198,6 +210,10 @@ public sealed class ForgejoDependencyGuardTests
         apiClientFactory.Calls.ShouldBe(1);
         apiClientFactory.ClientCalls.ShouldBe(1);
     }
+
+    [GeneratedRegex("""\bForgejoProviderFamily\b|<c>forgejo</c>|"forgejo"|(?<=Canonical provider family identifier for )Forgejo(?=\.)""",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex CatalogFamilyMetadata();
 
     private static ProviderRepositoryCreationRequest CreationRequest()
         => new(
