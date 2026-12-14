@@ -191,6 +191,7 @@ public sealed class ConfidentialAliasKeyRotationTests
         CancellationToken testCancellationToken = TestContext.Current.CancellationToken;
         ConcurrentBag<int> observedActiveCounts = [];
         ConcurrentBag<ConfidentialCorrelationResult> observedCorrelations = [];
+        TaskCompletionSource firstObservation = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(testCancellationToken);
 
         Task[] readers = [.. Enumerable.Range(0, 6).Select(worker => Task.Run(
@@ -207,24 +208,28 @@ public sealed class ConfidentialAliasKeyRotationTests
                         ? service.CorrelateOrMint(TenantA, RepoField, "concurrent-value", now)
                         : service.CorrelateExisting(TenantA, RepoField, "concurrent-value", now);
                     observedCorrelations.Add(correlated);
+                    firstObservation.TrySetResult();
                     iteration++;
                 }
             },
             testCancellationToken))];
 
-        Task rotator = Task.Run(
-            () =>
-            {
-                for (int i = 1; i <= rotationCount; i++)
-                {
-                    service.RotateActiveKey(TenantA, $"k{i}", CreateKey((byte)(20 + i)), _t0.AddSeconds(i));
-                }
-            },
-            testCancellationToken);
+        try
+        {
+            // Let a reader observe the ring before rotation can complete.
+            await Task.WhenAny(firstObservation.Task, Task.WhenAny(readers))
+                .WaitAsync(testCancellationToken).ConfigureAwait(true);
 
-        await rotator.ConfigureAwait(true);
-        await cts.CancelAsync().ConfigureAwait(true);
-        await Task.WhenAll(readers).ConfigureAwait(true);
+            for (int i = 1; i <= rotationCount; i++)
+            {
+                service.RotateActiveKey(TenantA, $"k{i}", CreateKey((byte)(20 + i)), _t0.AddSeconds(i));
+            }
+        }
+        finally
+        {
+            await cts.CancelAsync().ConfigureAwait(true);
+            await Task.WhenAll(readers).ConfigureAwait(true);
+        }
 
         observedActiveCounts.ShouldNotBeEmpty();
         observedActiveCounts.ShouldAllBe(count => count == 1);
