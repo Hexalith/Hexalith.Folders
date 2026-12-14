@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 9ad75b92d1cb8b1b61d8824519771ff8a5fb47475f4937d91004d28b560ae24c
+candidate_set_sha256: 123ee3f25f1c0636f2787ee5b2372262457d40e34f9e9107c5b465dd29b75ce7
 artifact_count: 1851
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -75,7 +75,7 @@ artifacts:
   - path: "docs/sdk/cli-reference.md"
     kind: file
     bytes: 12340
-    sha256: 0f1f2d6e93c45e30f889a2b3963fbd0697f89d8e8a98a50b86d41957b74b35ba
+    sha256: 6c900e7141ef2eab74c78697059b6475eb450c5f17a7bee10da80da1ec263605
   - path: "docs/sdk/mcp-reference.md"
     kind: file
     bytes: 11085
