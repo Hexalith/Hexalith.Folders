@@ -12,6 +12,8 @@
                       Condition="'$(HexalithEventStoreFromSource)' == 'true'" PrivateAssets="all" />
     <PackageReference Include="Hexalith.EventStore.DomainService"
                       Condition="'$(HexalithEventStoreFromSource)' != 'true'" PrivateAssets="all" />
+    <!-- Resolve the patched central version without enabling transitive pinning for the SDK graph. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Hexalith.Folders.EventStore" />
