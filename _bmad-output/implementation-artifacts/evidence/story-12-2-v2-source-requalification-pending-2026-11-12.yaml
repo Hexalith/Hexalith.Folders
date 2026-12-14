@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 123ee3f25f1c0636f2787ee5b2372262457d40e34f9e9107c5b465dd29b75ce7
+candidate_set_sha256: d707949534b90430278beee2a1d40747866080f51e8925748f13dff461ffb698
 artifact_count: 1851
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -6654,8 +6654,8 @@ artifacts:
     sha256: 12f216a58da5d46317f6eb32b93b3c00058b39700b18e6601b3aea2c2cf9e143
   - path: "tests/Hexalith.Folders.Tests/Authorization/ProcessInitialAuthorizationScopeTests.cs"
     kind: file
-    bytes: 22174
-    sha256: 19536143ec3605a243d926593553792f29a3af51e8d1e02dbede44404140e53f
+    bytes: 22625
+    sha256: f2588009719afaf539daa04f00ee06387669c95d8ee83bbaaf667e1624f65ab8
   - path: "tests/Hexalith.Folders.Tests/Authorization/ReadyRepositoryCreationReadinessValidator.cs"
     kind: file
     bytes: 1237
@@ -6818,8 +6818,8 @@ artifacts:
     sha256: 77ccc1f8ccc8a7bbe9980f5a824fdeb7b5ac2e2c9d635456f487ce0f3a19d321
   - path: "tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityBoundaryTests.cs"
     kind: file
-    bytes: 7001
-    sha256: 836d3730b2360a94db00924673b8026342888af6c896615d6558e978e4278356
+    bytes: 7602
+    sha256: d355ae2ff3b73279bf86ebdbd12d83006b9fc9c26364d31c827e7c18cae21c79
   - path: "tests/Hexalith.Folders.Tests/Providers/Abstractions/ProviderCapabilityDiscoveryWorkflowTests.cs"
     kind: file
     bytes: 8329
@@ -6838,8 +6838,8 @@ artifacts:
     sha256: 73d57cdc909c7bbf883b285eabe14872e820fbff53356942b509660ada5ec202
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoDependencyGuardTests.cs"
     kind: file
-    bytes: 15053
-    sha256: 1e04bd40e11443d5740fcc5db24766141fed7435707cfe32335efc590390bd39
+    bytes: 15746
+    sha256: 24d78cab100fbe3018d423b3dd9e283cede41b3606b332ac7f434557b3a831ee
   - path: "tests/Hexalith.Folders.Tests/Providers/Forgejo/ForgejoFixedCredentialResolver.cs"
     kind: file
     bytes: 731

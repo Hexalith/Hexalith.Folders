@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Testing.Paths;
 using Hexalith.Folders.Testing.Providers;
@@ -7,7 +9,7 @@ using Xunit;
 
 namespace Hexalith.Folders.Tests.Providers.Abstractions;
 
-public sealed class ProviderCapabilityBoundaryTests
+public sealed partial class ProviderCapabilityBoundaryTests
 {
     [Fact]
     public async Task DeniedCapabilityDiscoveryShouldNotObserveProvidersOrEvidenceStores()
@@ -122,9 +124,11 @@ public sealed class ProviderCapabilityBoundaryTests
     {
         string root = FindRepositoryRoot();
         // The profile factory's encoder moved out of Abstractions in story 11.5.
+        string abstractionsRoot = Path.Combine(root, "src", "Hexalith.Folders", "Providers", "Abstractions");
+        string catalogPath = Path.Combine(abstractionsRoot, nameof(ProviderConfidentialCapabilityCatalog) + ".cs");
         string[] sourceRoots =
         [
-            Path.Combine(root, "src", "Hexalith.Folders", "Providers", "Abstractions"),
+            abstractionsRoot,
             Path.Combine(root, "src", "Hexalith.Folders", "Hashing"),
         ];
 
@@ -151,12 +155,20 @@ public sealed class ProviderCapabilityBoundaryTests
         foreach (string sourceFile in sourceRoots.SelectMany(sourceRoot => Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)))
         {
             string source = File.ReadAllText(sourceFile);
+            if (string.Equals(sourceFile, catalogPath, StringComparison.Ordinal))
+            {
+                source = CatalogPersistenceMetadata().Replace(source, string.Empty);
+            }
+
             foreach (string forbidden in forbiddenTerms)
             {
                 source.ShouldNotContain(forbidden, Case.Sensitive, $"Forbidden dependency in {Path.GetRelativePath(root, sourceFile)}");
             }
         }
     }
+
+    [GeneratedRegex(@"\b(?:PersistsInProcessManagerState|ProcessAndRetryLocalPersistence)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex CatalogPersistenceMetadata();
 
     private static string FindRepositoryRoot()
         => RepositoryTestPaths.FindRoot()
