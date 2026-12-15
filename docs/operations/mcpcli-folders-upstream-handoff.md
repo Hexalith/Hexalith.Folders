@@ -14,8 +14,26 @@ The signed catalog omitted C01 and C10 for non-UI callers, and neither
 McpCli head posted either command. The direct and chained probes observed
 denials and no changes to the measured state. Fixture setup failed before
 an authorized human could persist the required effects. Hosted qualification
-and explicit owner approval of the exact releases and hashes remain open.
+remains open.
 [Redacted connected K12 receipt](../evidence/mcpcli-folders-handoff/connected-ad23-k12-2026-12-14.md)
+
+### Folders package approval
+
+On 2026-12-15, Folders owner Jérôme Piquot replied “I approve” to the
+Story 6.1 handoff. This records conditional approval to enroll the exact
+published Folders package pair below once full release qualification passes.
+Both packages come from `17e4b2b3eba173933c0b536032a308233a825023`.
+[Connected K12 receipt and package identities](../evidence/mcpcli-folders-handoff/connected-ad23-k12-2026-12-14.md#exact-inputs)
+
+| NuGet package | Version | Archive SHA-256 |
+| --- | --- | --- |
+| Hexalith.Folders.Contracts | `2.6.2` | `f3d8463c034a8a2f9626f496d67beae1134aec23ce132d84a016035ea1b25351` |
+| Hexalith.Folders.Aspire | `2.6.2` | `6b3a8416e2b028872d6c31e2b15397c1759d9f4f16899a011d00f88169f681a3` |
+
+Story 6.1 stays blocked on hosted qualification, seeded-target denial and
+persisted human-intake evidence, Folders 5.13 and enrollment-level 5.14,
+dependency closure review, and approval of the release-bound inventory,
+vector and companion-plan hashes.
 
 ## Exact inputs for the 2026-12-03 recheck
 
