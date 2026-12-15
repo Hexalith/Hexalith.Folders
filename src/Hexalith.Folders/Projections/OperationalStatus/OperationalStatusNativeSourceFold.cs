@@ -48,13 +48,19 @@ internal sealed class OperationalStatusNativeSourceFold(string tenantId, string 
         {
             if (item.Sequence == candidate.Sequence)
             {
-                _candidateFound = item.MessageId == candidate.MessageId && item.Digest == candidate.Digest && candidate.Source is { } supplied
-                    && supplied.GlobalPosition == source.GlobalPosition && supplied.UserId == source.UserId
-                    && supplied.Timestamp.EqualsExact(source.Timestamp)
-                    && supplied.EventTypeName == source.EventTypeName && supplied.CorrelationId == source.CorrelationId
-                    && supplied.SerializationFormat == source.SerializationFormat
-                    && supplied.MetadataVersion == source.MetadataVersion && supplied.StoredPayloadVersion == source.StoredPayloadVersion
-                    && supplied.Payload.AsSpan().SequenceEqual(source.Payload);
+                ProjectionEventDto expected = candidate.IsAlreadyUpcast
+                    ? OperationalStatusEventReader.Upcast(source)
+                    : source;
+                string expectedDigest = candidate.IsAlreadyUpcast
+                    ? OperationalStatusEventReader.ReadEffective(expected).Digest
+                    : item.Digest;
+                _candidateFound = item.MessageId == candidate.MessageId && expectedDigest == candidate.Digest && candidate.Source is { } supplied
+                    && supplied.GlobalPosition == expected.GlobalPosition && supplied.UserId == expected.UserId
+                    && supplied.Timestamp.EqualsExact(expected.Timestamp)
+                    && supplied.EventTypeName == expected.EventTypeName && supplied.CorrelationId == expected.CorrelationId
+                    && supplied.SerializationFormat == expected.SerializationFormat
+                    && supplied.MetadataVersion == expected.MetadataVersion && supplied.StoredPayloadVersion == expected.StoredPayloadVersion
+                    && supplied.Payload.AsSpan().SequenceEqual(expected.Payload);
                 _candidateConflict |= !_candidateFound;
             }
             else if (item.MessageId == candidate.MessageId) _messageReused = true;

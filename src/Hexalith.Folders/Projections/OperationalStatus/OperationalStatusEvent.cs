@@ -13,4 +13,7 @@ public sealed record OperationalStatusEvent(long Sequence, string MessageId, Dat
 {
     /// <summary>Gets original transport metadata for the SDK-owned durable delivery journal.</summary>
     public Hexalith.EventStore.Contracts.Projections.ProjectionEventDto? Source { get; init; }
+
+    /// <summary>Gets whether <see cref="Source"/> already carries SDK-upcast effective payload bytes.</summary>
+    internal bool IsAlreadyUpcast { get; init; }
 }

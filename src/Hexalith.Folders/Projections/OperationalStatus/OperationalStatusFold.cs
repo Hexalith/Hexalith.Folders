@@ -69,9 +69,9 @@ public static class OperationalStatusFold
             observed = item.Timestamp > observed ? item.Timestamp : observed;
             requiredViews[item.Sequence] = new(state.WorkspaceId,
                 state.WorkspaceLifecycleState is null ? null : state.WorkspaceTaskId);
-            if (item.Event is not null && state.WorkspaceLifecycleState is not null)
+            if (item.Event is not null && AffectsWorkspaceOrTask(item.Event) && state.WorkspaceLifecycleState is not null)
             {
-                // Rejected requests advance source evidence, never rewrite task outcomes.
+                // Rejected requests and unrelated folder events advance source evidence without rewriting workspace/task outcomes or extending C3 TTLs.
                 if (!string.IsNullOrWhiteSpace(state.WorkspaceId))
                 {
                     workspaces[state.WorkspaceId] = Workspace(state, sequence, digest, observed);
@@ -113,6 +113,24 @@ public static class OperationalStatusFold
         checkpoint = checkpoint with { IntegrityDigest = OperationalStatusIntegrity.Checkpoint(checkpoint) };
         return new(checkpoint, state.IsCreated ? Lifecycle(state, sequence, observed) : null!, workspaces, tasks, requiredViews);
     }
+
+    /// <summary>Returns whether a folder event can modify workspace or task operational views.</summary>
+    internal static bool AffectsWorkspaceOrTask(IFolderEvent value) => value is
+        RepositoryBindingRequested
+        or ExistingRepositoryBindingRequested
+        or RepositoryBound
+        or RepositoryBindingReplayed
+        or RepositoryBindingFailed
+        or ProviderOutcomeUnknown
+        or WorkspacePreparationRequested
+        or FolderWorkspaceLifecycleEventRecorded
+        or WorkspaceNativeTaskChanged
+        or WorkspaceLockAcquired
+        or WorkspaceLockReleased
+        or WorkspaceFileMutationAccepted
+        or WorkspaceCommitSucceeded
+        or WorkspaceCommitFailed
+        or WorkspaceCommitOutcomeUnknown;
 
     /// <summary>Checks the stored checkpoint identity and required source evidence.</summary>
     public static bool Valid(OperationalStatusCheckpoint value, string tenantId, string folderId)

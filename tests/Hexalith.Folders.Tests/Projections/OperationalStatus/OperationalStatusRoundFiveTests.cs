@@ -95,7 +95,8 @@ public sealed class OperationalStatusRoundFiveTests
         store.Snapshot<OperationalStatusTaskCompletion>("statestore", OperationalStatusKeys.TaskCompletion("tenant-a", "folder-a", taskId)).ShouldBe(completion);
         (await Reader(store, clock, grown.Length).GetAsync(Request(taskId), token)).Status.ShouldBe(TaskStatusReadModelStatus.NotFound);
         var rebuilt = await writer.PrepareRebuildAsync("tenant-a", "folder-a", grown, grown.Length, token);
-        rebuilt.ShouldNotContain(item => item.Key == key || item.Key == OperationalStatusKeys.Evidence(key));
+        rebuilt.Where(static item => item.Kind == ReadModelBatchOperationKind.Write)
+            .ShouldNotContain(item => item.Key == key || item.Key == OperationalStatusKeys.Evidence(key));
         (await NamedOperationalStatusRebuildFixture.RebuildAsync(store, "tenant-a", "folder-a", "expired-rebuild",
             grown, grown.Length, token, clock: clock)).IsSuccess.ShouldBeTrue();
         store.Snapshot<TaskStatusReadModelSnapshot>("statestore", key).ShouldBeNull();

@@ -8,7 +8,16 @@ Folders 5.13, enrollment-level 5.14, and McpCli 6.1 open. This is an enrollment
 blocker handoff, not acceptance, a release receipt, or retirement approval.
 See the [recheck evidence](../evidence/mcpcli-folders-handoff/recheck-2026-12-03.json).
 
-## Exact inputs
+The 2026-12-14 local diagnostic with Folders `2.6.2`, EventStore `6.0.0`
+and Tenants `8.1.3` passed the connected discovery and pre-submission checks.
+The signed catalog omitted C01 and C10 for non-UI callers, and neither
+McpCli head posted either command. The direct and chained probes observed
+denials and no changes to the measured state. Fixture setup failed before
+an authorized human could persist the required effects. Hosted qualification
+and explicit owner approval of the exact releases and hashes remain open.
+[Redacted connected K12 receipt](../evidence/mcpcli-folders-handoff/connected-ad23-k12-2026-12-14.md)
+
+## Exact inputs for the 2026-12-03 recheck
 
 | Input | Verified identity |
 | --- | --- |
@@ -34,7 +43,7 @@ identifier round-trip coverage.
 | CLI `send` and MCP `send_command`, with configured recording Gateway | Not attempted | Both reject each command with `unknown_operation`. CLI exits 2, MCP sets `isError`, and the recording Gateway receives **zero POSTs**. |
 | CLI and MCP discovery with schema-v3 Gateway metadata | Not used as a control | **Fails the absence gate.** Both show C01 and C10 with `executable: false`, `nonExecutableReason: unknown_operation`. |
 
-Connected discovery is the remaining AD-23 blocker. Folders still exports the
+Connected discovery was a blocker in the 2026-12-03 recheck. That Folders build exports the
 legacy command routes as public, and the [EventStore metadata endpoint](https://github.com/Hexalith/Hexalith.EventStore/blob/b100b81c756c257dd3b58fe21a465890323d1680/src/Hexalith.EventStore/Controllers/RoutingCatalogMetadataController.cs)
 exports every public route. [McpCli reconciliation](https://github.com/Hexalith/Hexalith.McpCli/blob/6ba00dde1c3ab42d79708a49a2136d0a416866b6/src/Hexalith.McpCli.Core/Catalog/CatalogService.cs)
 intentionally shows Gateway-served entries without local Contracts as

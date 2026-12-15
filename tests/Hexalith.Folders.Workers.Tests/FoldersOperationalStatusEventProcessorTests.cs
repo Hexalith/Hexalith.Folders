@@ -110,4 +110,69 @@ public sealed class FoldersOperationalStatusEventProcessorTests
             .ProcessAsync(source, TestContext.Current.CancellationToken));
         store.Count.ShouldBe(0);
     }
+
+    [Fact]
+    public void UnrelatedDomainUpcasterDoesNotBreakProviderBindingEvolutionRegistry()
+    {
+        var unrelated = new TestDomainEventUpcaster(
+            typeof(Hexalith.Folders.Aggregates.Folder.FolderCreated).FullName!, 1);
+        Should.Throw<InvalidOperationException>(() => new Hexalith.EventStore.Client.Events.EventPayloadEvolutionRegistry(
+            [typeof(Hexalith.Folders.Aggregates.Organization.ProviderBindingConfigured)], [unrelated]));
+
+        var scoped = FoldersProviderBindingEventProcessor.CreateEvolutionRegistry([unrelated]);
+        var binding = new Hexalith.Folders.Aggregates.Organization.ProviderBindingConfigured(
+            "tenant-a",
+            "tenant-a",
+            "binding-a",
+            "github",
+            "cred-a",
+            Hexalith.Folders.Aggregates.Organization.OrganizationProviderBindingPolicy.Empty,
+            Hexalith.Folders.Aggregates.Organization.OrganizationProviderBindingPolicy.Empty,
+            "corr-a",
+            "task-a",
+            "key-a",
+            "fp-a",
+            "configured",
+            OperationalStatusTestData.Now);
+        byte[] payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+            binding, Hexalith.EventStore.Contracts.Serialization.EventStorePayloadSerialization.Options);
+        var resolved = scoped.Read(typeof(Hexalith.Folders.Aggregates.Organization.ProviderBindingConfigured).FullName!, 1, payload, 1);
+        resolved.EventType.ShouldBe(typeof(Hexalith.Folders.Aggregates.Organization.ProviderBindingConfigured));
+
+        var brokenProviderUpcaster = new TestDomainEventUpcaster(
+            typeof(Hexalith.Folders.Aggregates.Organization.ProviderBindingConfigured).FullName!, 1, "Hexalith.Folders.UnknownTarget");
+        Should.Throw<InvalidOperationException>(() =>
+            FoldersProviderBindingEventProcessor.CreateEvolutionRegistry([brokenProviderUpcaster]));
+    }
+
+    [Fact]
+    public void ProviderBindingEvolutionRegistryScopesTargetsTransitiveChainsAndGuardsInvalidInputs()
+    {
+        string providerFullName = typeof(Hexalith.Folders.Aggregates.Organization.ProviderBindingConfigured).FullName!;
+        string providerShortName = nameof(Hexalith.Folders.Aggregates.Organization.ProviderBindingConfigured);
+
+        // Null-element guard.
+        Should.Throw<ArgumentNullException>(() =>
+            FoldersProviderBindingEventProcessor.CreateEvolutionRegistry([null!]));
+
+        // Unqualified short-name upcasters must not be matched into the provider-binding registry.
+        var shortSourceUpcaster = new TestDomainEventUpcaster(providerShortName, 1);
+        var shortTargetUpcaster = new TestDomainEventUpcaster("Hexalith.Other.LegacyBinding", 1, providerShortName);
+        _ = FoldersProviderBindingEventProcessor.CreateEvolutionRegistry([shortSourceUpcaster, shortTargetUpcaster]);
+
+        // Target-matching selects a renaming upcaster targeting ProviderBindingConfigured's full name.
+        var targetMatchingUpcaster = new TestDomainEventUpcaster("Hexalith.Folders.LegacyProviderBindingV0", 1, providerFullName);
+        InvalidOperationException targetFailure = Should.Throw<InvalidOperationException>(() =>
+            FoldersProviderBindingEventProcessor.CreateEvolutionRegistry([targetMatchingUpcaster]));
+        targetFailure.Message.ShouldContain("Hexalith.Folders.LegacyProviderBindingV0");
+
+        // Transitive closure pulls in earlier hops whose TargetEventTypeName only joins on a subsequent pass.
+        // Placing hop1 (with invalid FromVersion=0) before hop2 verifies the fixpoint loop pulls hop1 in via hop2's EventTypeName.
+        var hop1 = new TestDomainEventUpcaster("Hexalith.Folders.LegacyProviderBindingV0", 0, "Hexalith.Folders.LegacyProviderBindingV1");
+        var hop2 = new TestDomainEventUpcaster("Hexalith.Folders.LegacyProviderBindingV1", 1, providerFullName);
+        InvalidOperationException transitiveFailure = Should.Throw<InvalidOperationException>(() =>
+            FoldersProviderBindingEventProcessor.CreateEvolutionRegistry([hop1, hop2]));
+        transitiveFailure.Message.ShouldContain("Hexalith.Folders.LegacyProviderBindingV0");
+        transitiveFailure.Message.ShouldContain("invalid version 0");
+    }
 }

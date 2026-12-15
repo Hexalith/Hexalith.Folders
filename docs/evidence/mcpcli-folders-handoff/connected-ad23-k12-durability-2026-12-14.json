@@ -1,0 +1,165 @@
+{
+  "catalogDigest": "74ecd849596b04b409c90736fc3c23fb0838dbbef7ca7ea506daeba2c511030a",
+  "setup": {
+    "createTenant": {
+      "httpStatus": 500,
+      "title": "Internal Server Error"
+    },
+    "InitializeOrganizationAclBaseline": {
+      "httpStatus": 500,
+      "title": "Internal Server Error"
+    },
+    "GrantOrganizationAclPrincipal": {
+      "httpStatus": 500,
+      "title": "Internal Server Error"
+    },
+    "createFolder": {
+      "httpStatus": 404,
+      "category": "not_found_to_caller",
+      "code": "safe_not_found",
+      "title": "Resource not available."
+    }
+  },
+  "denials": {
+    "agent": {
+      "direct ArchiveFolder": {
+        "response": {
+          "httpStatus": 403,
+          "title": "Forbidden",
+          "reasonCode": "insufficient_permission"
+        },
+        "commandStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      },
+      "direct MutateFiles": {
+        "response": {
+          "httpStatus": 403,
+          "title": "Forbidden",
+          "reasonCode": "insufficient_permission"
+        },
+        "commandStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      },
+      "chained archive": {
+        "response": {
+          "httpStatus": 404,
+          "category": "not_found_to_caller",
+          "code": "safe_not_found",
+          "title": "Resource not available."
+        },
+        "correlationStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      },
+      "chained legacy files": {
+        "response": {
+          "httpStatus": 404,
+          "category": "tenant_access_denied",
+          "code": "resource_unavailable",
+          "title": "Access unavailable"
+        },
+        "correlationStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      },
+      "chained native files": {
+        "response": {
+          "httpStatus": 403,
+          "category": "tenant_access_denied",
+          "code": "resource_unavailable",
+          "title": "Authorization denied."
+        },
+        "correlationStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      }
+    },
+    "service": {
+      "direct ArchiveFolder": {
+        "response": {
+          "httpStatus": 403,
+          "title": "Forbidden",
+          "reasonCode": "insufficient_permission"
+        },
+        "commandStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      },
+      "direct MutateFiles": {
+        "response": {
+          "httpStatus": 403,
+          "title": "Forbidden",
+          "reasonCode": "insufficient_permission"
+        },
+        "commandStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      },
+      "chained archive": {
+        "response": {
+          "httpStatus": 404,
+          "category": "not_found_to_caller",
+          "code": "safe_not_found",
+          "title": "Resource not available."
+        },
+        "correlationStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      },
+      "chained legacy files": {
+        "response": {
+          "httpStatus": 404,
+          "category": "tenant_access_denied",
+          "code": "resource_unavailable",
+          "title": "Access unavailable"
+        },
+        "correlationStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      },
+      "chained native files": {
+        "response": {
+          "httpStatus": 403,
+          "category": "tenant_access_denied",
+          "code": "resource_unavailable",
+          "title": "Authorization denied."
+        },
+        "correlationStatus": {
+          "httpStatus": 404,
+          "title": "Not Found"
+        }
+      }
+    }
+  },
+  "humanIntake": {
+    "legacyArchive": {
+      "httpStatus": 404,
+      "category": "not_found_to_caller",
+      "code": "safe_not_found",
+      "title": "Resource not available."
+    },
+    "fileIntake": {
+      "outcome": "pending isolated provider, workspace, task and lock prerequisites"
+    }
+  },
+  "durableObservation": {
+    "scopedKeyCountBefore": 13,
+    "scopedKeyCountAfter": 13,
+    "scopedStateEqual": true,
+    "changedKeyCount": 0,
+    "streamHttpBefore": 404,
+    "streamHttpAfter": 404,
+    "streamEventsEqual": null
+  }
+}

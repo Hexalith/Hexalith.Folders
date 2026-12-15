@@ -28,10 +28,48 @@ public sealed class OperationalStatusRoundSixTests
         store.SeedRaw("statestore", key, forged);
         store.SeedRaw("statestore", OperationalStatusKeys.Evidence(key), evidence);
         store.SeedRaw("statestore", OperationalStatusKeys.Applicability(key), OperationalStatusViewApplicability.Create(key, evidence));
-        history.Add(RoundFiveOperationalHistory.Grant(OperationalStatusTestData.Now.AddSeconds(1)));
+        history.Add(history.OfType<Hexalith.Folders.Aggregates.Folder.WorkspacePreparationRequested>().Single() with
+        {
+            WorkspaceId = "workspace-b",
+            TaskId = "task-a",
+            OccurredAt = OperationalStatusTestData.Now.AddSeconds(1),
+        });
         var grown = OperationalStatusTestData.Sources(history);
-        await Should.ThrowAsync<OperationalStatusUnavailableException>(() => writer.ApplyAsync("tenant-a", "folder-a", "next-policy", [grown[^1]], token));
+        await Should.ThrowAsync<OperationalStatusUnavailableException>(() => writer.ApplyAsync("tenant-a", "folder-a", "next-workspace-same-task", [grown[^1]], token));
         store.Snapshot<OperationalStatusCheckpoint>("statestore", OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"))!.Sequence.ShouldBe(source.Length);
+    }
+
+    [Fact]
+    public async Task ForgedTerminalWithoutEvidenceOrCompletionRejectedInTaskMaterializationLoopAsync()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        OperationalStatusTestStore store = new();
+        OperationalStatusClock clock = new();
+        OperationalStatusProjectionWriter writer = new(store, store, store, clock, scanner: Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner);
+        List<Hexalith.Folders.Aggregates.Folder.IFolderEvent> history = [.. OperationalStatusTestData.LockedPrefix(OperationalStatusTestData.Now)];
+        var source = OperationalStatusTestData.Sources(history);
+        (await writer.ApplyAsync("tenant-a", "folder-a", "locked", source, token)).IsSuccess.ShouldBeTrue();
+        string key = OperationalStatusKeys.Task("tenant-a", "folder-a", "task-a");
+        var forged = store.Snapshot<TaskStatusReadModelSnapshot>("statestore", key)! with
+        {
+            CurrentState = "ready",
+            TerminalState = "ready",
+            LastOperationId = "forged-operation",
+        };
+        store.SeedRaw("statestore", key, forged);
+        var evidence = await store.TryReadEtagAsync("statestore", OperationalStatusKeys.Evidence(key), token);
+        (await store.TryEraseAsync("statestore", OperationalStatusKeys.Evidence(key), evidence.Etag, token)).ShouldBeTrue();
+        history.Add(history.OfType<Hexalith.Folders.Aggregates.Folder.WorkspacePreparationRequested>().Single() with
+        {
+            WorkspaceId = "workspace-b",
+            TaskId = "task-a",
+            OccurredAt = OperationalStatusTestData.Now.AddSeconds(1),
+        });
+        var grown = OperationalStatusTestData.Sources(history);
+        await Should.ThrowAsync<OperationalStatusUnavailableException>(() =>
+            writer.ApplyAsync("tenant-a", "folder-a", "next-workspace-same-task", [grown[^1]], token));
+        store.Snapshot<OperationalStatusCheckpoint>("statestore", OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"))!
+            .Sequence.ShouldBe(source.Length);
     }
 
     [Theory]
@@ -245,7 +283,12 @@ public sealed class OperationalStatusRoundSixTests
         (await store.TryEraseAsync("statestore", OperationalStatusKeys.Evidence(key), evidence.Etag, token)).ShouldBeTrue();
         history.Add(RoundFiveOperationalHistory.Grant(OperationalStatusTestData.Now.AddSeconds(1)));
         var grown = OperationalStatusTestData.Sources(history);
-        (await writer.ApplyAsync("tenant-a", "folder-a", "next-policy", [grown[^1]], token)).IsSuccess.ShouldBeTrue();
+        await Should.ThrowAsync<OperationalStatusUnavailableException>(() =>
+            writer.ApplyAsync("tenant-a", "folder-a", "next-policy", [grown[^1]], token));
+        store.Snapshot<OperationalStatusCheckpoint>("statestore", OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"))!
+            .Sequence.ShouldBe(source.Length);
+        (await NamedOperationalStatusRebuildFixture.RebuildAsync(store, "tenant-a", "folder-a", "repair-missing-evidence",
+            grown, grown.Length, token, clock: clock)).IsSuccess.ShouldBeTrue();
         store.Snapshot<TaskStatusReadModelSnapshot>("statestore", key).ShouldBe(original);
         (await Reader(store, clock, grown.Length).GetAsync(TaskRequest(), token)).Snapshot!.LastOperationId.ShouldBe(original.LastOperationId);
     }

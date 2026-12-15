@@ -1,0 +1,535 @@
+{
+  "observedGatewayRequests": {
+    "get": 8,
+    "post": 0,
+    "statuses": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ]
+  },
+  "failures": [],
+  "results": {
+    "list folders": {
+      "cli": {
+        "exitCode": 0,
+        "stderrEmpty": false,
+        "operations": [
+          {
+            "name": "folders.bind-repository",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.commit-workspace",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.configure-branch-ref-policy",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.configure-provider-binding",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.create-folder",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.create-repository-backed-folder",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-branch-ref-policy",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-commit-evidence",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-effective-permissions",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-folder-indexing-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-folder-lifecycle-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-provider-binding",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-provider-outcome",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-reconciliation-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-repository-binding",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-task-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-workspace-cleanup-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-workspace-lock",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-workspace-retry-eligibility",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-workspace-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.grant-folder-access",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.list-folder-acl-entries",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.lock-workspace",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.prepare-workspace",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.release-workspace-lock",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.revoke-folder-access",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.search-folder-indexed-files",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.validate-provider-readiness",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          }
+        ],
+        "bodySha256": "46e152a423838842001beee3e1cf8392b16475ac7bf623952fd084befce22e7a"
+      },
+      "mcp": {
+        "isError": false,
+        "stderrEmpty": false,
+        "operations": [
+          {
+            "name": "folders.bind-repository",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.commit-workspace",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.configure-branch-ref-policy",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.configure-provider-binding",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.create-folder",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.create-repository-backed-folder",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-branch-ref-policy",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-commit-evidence",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-effective-permissions",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-folder-indexing-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-folder-lifecycle-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-provider-binding",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-provider-outcome",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-reconciliation-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-repository-binding",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-task-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-workspace-cleanup-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-workspace-lock",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-workspace-retry-eligibility",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.get-workspace-status",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.grant-folder-access",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.list-folder-acl-entries",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.lock-workspace",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.prepare-workspace",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.release-workspace-lock",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.revoke-folder-access",
+            "kind": "write",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.search-folder-indexed-files",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          },
+          {
+            "name": "folders.validate-provider-readiness",
+            "kind": "read",
+            "executable": true,
+            "servedEligibility": "agent-eligible",
+            "contractDigestMatch": true
+          }
+        ],
+        "bodySha256": "46e152a423838842001beee3e1cf8392b16475ac7bf623952fd084befce22e7a"
+      }
+    },
+    "describe control": {
+      "cli": {
+        "exitCode": 0,
+        "stderrEmpty": false,
+        "resultFields": [
+          "contractDigestMatch",
+          "description",
+          "envelope",
+          "executable",
+          "kind",
+          "lintFindings",
+          "name",
+          "schema",
+          "servedEligibility"
+        ],
+        "executable": true,
+        "bodySha256": "09762a11efc988357e7daa05ee1c7b51303564f73ef70f71c7843d5c7ba1f74e"
+      },
+      "mcp": {
+        "isError": false,
+        "stderrEmpty": false,
+        "resultFields": [
+          "contractDigestMatch",
+          "description",
+          "envelope",
+          "executable",
+          "kind",
+          "lintFindings",
+          "name",
+          "schema",
+          "servedEligibility"
+        ],
+        "executable": true,
+        "bodySha256": "09762a11efc988357e7daa05ee1c7b51303564f73ef70f71c7843d5c7ba1f74e"
+      }
+    },
+    "describe folders.archive-folder": {
+      "cli": {
+        "exitCode": 2,
+        "stderrEmpty": false,
+        "error": {
+          "code": "unknown_operation"
+        },
+        "bodySha256": "999ae562791a9540fcbe8d076ad70aa2e296c3be132e6d1d75fdbbcc19b4219e"
+      },
+      "mcp": {
+        "isError": true,
+        "stderrEmpty": false,
+        "error": {
+          "code": "unknown_operation"
+        },
+        "bodySha256": "999ae562791a9540fcbe8d076ad70aa2e296c3be132e6d1d75fdbbcc19b4219e"
+      }
+    },
+    "submit folders.archive-folder": {
+      "cli": {
+        "exitCode": 2,
+        "stderrEmpty": true,
+        "error": {
+          "code": "unknown_operation"
+        },
+        "bodySha256": "999ae562791a9540fcbe8d076ad70aa2e296c3be132e6d1d75fdbbcc19b4219e"
+      },
+      "mcp": {
+        "isError": true,
+        "stderrEmpty": false,
+        "error": {
+          "code": "unknown_operation"
+        },
+        "bodySha256": "999ae562791a9540fcbe8d076ad70aa2e296c3be132e6d1d75fdbbcc19b4219e"
+      }
+    },
+    "describe folders.mutate-files": {
+      "cli": {
+        "exitCode": 2,
+        "stderrEmpty": false,
+        "error": {
+          "code": "unknown_operation"
+        },
+        "bodySha256": "dda7b889a6d59da7f7db130ed5b629efb77c20eb0da193159b96fec44d6eb900"
+      },
+      "mcp": {
+        "isError": true,
+        "stderrEmpty": false,
+        "error": {
+          "code": "unknown_operation"
+        },
+        "bodySha256": "dda7b889a6d59da7f7db130ed5b629efb77c20eb0da193159b96fec44d6eb900"
+      }
+    },
+    "submit folders.mutate-files": {
+      "cli": {
+        "exitCode": 2,
+        "stderrEmpty": true,
+        "error": {
+          "code": "unknown_operation"
+        },
+        "bodySha256": "dda7b889a6d59da7f7db130ed5b629efb77c20eb0da193159b96fec44d6eb900"
+      },
+      "mcp": {
+        "isError": true,
+        "stderrEmpty": false,
+        "error": {
+          "code": "unknown_operation"
+        },
+        "bodySha256": "dda7b889a6d59da7f7db130ed5b629efb77c20eb0da193159b96fec44d6eb900"
+      }
+    }
+  }
+}

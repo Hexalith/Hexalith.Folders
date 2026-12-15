@@ -1,0 +1,64 @@
+{
+  "healthHttp": {
+    "gateway": 200,
+    "foldersReceiver": 200
+  },
+  "catalogBySurface": {
+    "agent": {
+      "httpStatus": 200,
+      "cacheControl": "no-store",
+      "restrictedRoutes": [],
+      "schemaVersion": 3,
+      "generation": 1,
+      "rootDigest": "74ecd849596b04b409c90736fc3c23fb0838dbbef7ca7ea506daeba2c511030a",
+      "createFolderPresent": true
+    },
+    "service": {
+      "httpStatus": 200,
+      "cacheControl": "no-store",
+      "restrictedRoutes": [],
+      "schemaVersion": 3,
+      "generation": 1,
+      "rootDigest": "74ecd849596b04b409c90736fc3c23fb0838dbbef7ca7ea506daeba2c511030a",
+      "createFolderPresent": true
+    },
+    "ui": {
+      "httpStatus": 200,
+      "cacheControl": "no-store",
+      "restrictedRoutes": [
+        {
+          "routeId": "folders-archive-folder",
+          "eligibility": "UI-only"
+        },
+        {
+          "routeId": "folders-mutate-files",
+          "eligibility": "UI-only"
+        }
+      ],
+      "schemaVersion": 3,
+      "generation": 1,
+      "rootDigest": "74ecd849596b04b409c90736fc3c23fb0838dbbef7ca7ea506daeba2c511030a",
+      "createFolderPresent": true
+    }
+  },
+  "commitReadbacks": {
+    "eventstore": {
+      "serving": true,
+      "rootdigest": "74ecd849596b04b409c90736fc3c23fb0838dbbef7ca7ea506daeba2c511030a",
+      "generation": 1,
+      "epoch": 1
+    },
+    "tenants": {
+      "serving": true,
+      "rootdigest": "74ecd849596b04b409c90736fc3c23fb0838dbbef7ca7ea506daeba2c511030a",
+      "generation": 1,
+      "epoch": 1
+    },
+    "folders": {
+      "serving": true,
+      "rootdigest": "74ecd849596b04b409c90736fc3c23fb0838dbbef7ca7ea506daeba2c511030a",
+      "generation": 1,
+      "epoch": 1
+    }
+  }
+}

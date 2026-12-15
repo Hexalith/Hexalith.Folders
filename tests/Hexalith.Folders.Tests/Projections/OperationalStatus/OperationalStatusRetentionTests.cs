@@ -36,9 +36,14 @@ public sealed class OperationalStatusRetentionTests
         (await writer.ApplyAsync("tenant-a", "folder-a", "expired-duplicate", [sources[^1]], TestContext.Current.CancellationToken))
             .Status.ShouldBe(ReadModelBatchStatus.AlreadyCompleted);
         store.Count.ShouldBe(before);
-        (await writer.PrepareRebuildAsync("tenant-a", "folder-a", sources, sources.Length, TestContext.Current.CancellationToken))
+        var expiredRebuild = await writer.PrepareRebuildAsync("tenant-a", "folder-a", sources, sources.Length, TestContext.Current.CancellationToken);
+        expiredRebuild.Where(static item => item.Kind == ReadModelBatchOperationKind.Write)
             .Select(item => item.Key).Order().ShouldBe(new[] { OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"),
                 OperationalStatusKeys.TaskCompletion("tenant-a", "folder-a", "task-a") }.Order());
+        expiredRebuild.Where(static item => item.Kind == ReadModelBatchOperationKind.Delete)
+            .Select(item => item.Key).ShouldNotContain(OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"));
+        expiredRebuild.Where(static item => item.Kind == ReadModelBatchOperationKind.Delete)
+            .Select(item => item.Key).ShouldNotContain(OperationalStatusKeys.TaskCompletion("tenant-a", "folder-a", "task-a"));
     }
 
     [Fact]

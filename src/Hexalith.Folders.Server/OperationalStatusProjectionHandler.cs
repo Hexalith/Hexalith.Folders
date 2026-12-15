@@ -88,11 +88,17 @@ public sealed class OperationalStatusProjectionHandler(OperationalStatusProjecti
             _foldDiagnostics.Write("FoldCatchUp", new KeyValuePair<string, long>(delivery.SourceStream, delivery.EnvelopePosition));
         ProjectionRequest request = JsonSerializer.Deserialize<ProjectionRequest>(delivery.CanonicalPayload, JsonSerializerOptions.Web)
             ?? throw new InvalidOperationException("Operational delivery is unreadable.");
-        if (request.Domain != "folders" || request.AggregateId != delivery.SourceStream || request.Events.Length != 1)
+        if (request.Domain != "folders"
+            || string.IsNullOrWhiteSpace(request.TenantId)
+            || request.AggregateId != delivery.SourceStream
+            || request.Events is not { Length: 1 }
+            || request.Events[0] is not { } dto)
             throw new InvalidOperationException("Operational delivery scope conflicts.");
         if (OrganizationAclOperationalSource.IsCompletePrefix(request))
         {
-            if (request.Events[0].GlobalPosition != delivery.EnvelopePosition || request.Events[0].SequenceNumber != delivery.OwnerSequenceNumber)
+            if (dto.GlobalPosition <= 0 || delivery.EnvelopePosition <= 0
+                || dto.GlobalPosition != delivery.EnvelopePosition
+                || dto.SequenceNumber != delivery.OwnerSequenceNumber)
                 throw new InvalidOperationException("Organization ACL delivery position differs from its source.");
             cancellationToken.ThrowIfCancellationRequested();
             return [];
@@ -170,8 +176,23 @@ public sealed class OperationalStatusProjectionHandler(OperationalStatusProjecti
             foreach (SharedProjectionMutation operation in operations)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (operation is null || string.IsNullOrWhiteSpace(operation.Key))
+                    throw new InvalidOperationException("Operational rebuild operation is unreadable.");
+                if (operation.Kind == ReadModelBatchOperationKind.Delete)
+                {
+                    if (operation.CanonicalValue is not { Length: 0 }
+                        || !string.IsNullOrEmpty(operation.ValueTypeName)
+                        || operation.ExpiresAtUtc is not null
+                        || operation.TimeToLive is not null
+                        || !IsRetirableViewKey(operation.Key))
+                        throw new InvalidOperationException("Unexpected operational rebuild delete metadata.");
+                    yield return ReadModelBatchOperation.Delete(operation.Key, ReadModelBatchConcurrency.IdempotentAbsent);
+                    continue;
+                }
                 if (operation.Kind != ReadModelBatchOperationKind.Write)
                     throw new InvalidOperationException("Unexpected operational rebuild operation.");
+                if (operation.CanonicalValue is null)
+                    throw new InvalidOperationException("Operational rebuild write payload is missing.");
                 JsonObject value = JsonNode.Parse(operation.CanonicalValue)!.AsObject();
                 if (operation.ExpiresAtUtc is { } deadline)
                 {
@@ -188,6 +209,13 @@ public sealed class OperationalStatusProjectionHandler(OperationalStatusProjecti
             }
         }
     }
+    private static bool IsRetirableViewKey(string key)
+        => key.StartsWith("projection:folders:operational-status:lifecycle:", StringComparison.Ordinal)
+            || key.StartsWith("projection:folders:operational-status:workspace:", StringComparison.Ordinal)
+            || key.StartsWith("projection:folders:operational-status:task:", StringComparison.Ordinal)
+            || key.StartsWith("projection:folders:operational-status:evidence:", StringComparison.Ordinal)
+            || key.StartsWith("projection:folders:operational-status:applicability:", StringComparison.Ordinal);
+
     private static OperationalStatusEvent[] Read(ProjectionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

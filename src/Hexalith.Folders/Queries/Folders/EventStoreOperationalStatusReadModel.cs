@@ -53,7 +53,7 @@ public sealed class EventStoreOperationalStatusReadModel(SharedProjectionEpochCo
                 new(request.ManagedTenantId, request.PrincipalId, request.ActionToken, request.TaskId,
                     request.CorrelationId, request.AuthorizationWatermark)));
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return BranchRefPolicyReadModelResult.Unavailable("read_model_unavailable", clock.UtcNow);
         }
@@ -134,7 +134,7 @@ public sealed class EventStoreOperationalStatusReadModel(SharedProjectionEpochCo
             }
             return FolderLifecycleStatusReadModelResult.Available(snapshot);
         }
-        catch (Exception failure) when (failure is not OperationCanceledException)
+        catch (Exception failure) when (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return FolderLifecycleStatusReadModelResult.Unavailable("read_model_unavailable", clock.UtcNow);
         }
@@ -168,7 +168,7 @@ public sealed class EventStoreOperationalStatusReadModel(SharedProjectionEpochCo
             }
             return WorkspaceLockStatusReadModelResult.Available(snapshot);
         }
-        catch (Exception failure) when (failure is not OperationCanceledException)
+        catch (Exception failure) when (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return WorkspaceLockStatusReadModelResult.Unavailable("read_model_unavailable", clock.UtcNow);
         }
@@ -207,7 +207,7 @@ public sealed class EventStoreOperationalStatusReadModel(SharedProjectionEpochCo
             };
             return WorkspaceStatusReadModelResult.Available(snapshot);
         }
-        catch (Exception failure) when (failure is not OperationCanceledException)
+        catch (Exception failure) when (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return WorkspaceStatusReadModelResult.Unavailable("read_model_unavailable", clock.UtcNow);
         }
@@ -245,7 +245,7 @@ public sealed class EventStoreOperationalStatusReadModel(SharedProjectionEpochCo
             }
             return WorkspaceCleanupStatusReadModelResult.Available(snapshot);
         }
-        catch (Exception failure) when (failure is not OperationCanceledException)
+        catch (Exception failure) when (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return WorkspaceCleanupStatusReadModelResult.Unavailable("read_model_unavailable", clock.UtcNow);
         }
@@ -284,7 +284,7 @@ public sealed class EventStoreOperationalStatusReadModel(SharedProjectionEpochCo
             }
             return TaskStatusReadModelResult.Available(snapshot);
         }
-        catch (Exception failure) when (failure is not OperationCanceledException)
+        catch (Exception failure) when (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return TaskStatusReadModelResult.Unavailable("read_model_unavailable", clock.UtcNow);
         }
@@ -378,8 +378,6 @@ public sealed class EventStoreOperationalStatusReadModel(SharedProjectionEpochCo
                 throw new InvalidOperationException("Known operational view is missing.");
             if (head > checkpoint.Sequence)
             {
-                if (requireView && clock.UtcNow - checkpoint.ObservedAt >= OperationalStatusKeys.Retention)
-                    return (null, absent, "missing");
                 return (null, absent with { Stale = true, ReasonCode = "projection_stale" }, "stale");
             }
             return (null, absent, "missing");
@@ -396,7 +394,9 @@ public sealed class EventStoreOperationalStatusReadModel(SharedProjectionEpochCo
             || freshness.ObservedAt - clock.UtcNow > ClockSkewTolerance)
             throw new InvalidOperationException("Operational view is invalid.");
         if (clock.UtcNow - freshness.ObservedAt >= OperationalStatusKeys.Retention)
-            return (null, freshness, "missing");
+            return head > checkpoint.Sequence
+                ? (null, absent with { Stale = true, ReasonCode = "projection_stale" }, "stale")
+                : (null, freshness, "missing");
         if (!requireCurrentSequence)
         {
             var applicability = selected.Value[applicabilityKey]?.Deserialize<OperationalStatusViewApplicability>(WireJson);

@@ -15,7 +15,57 @@ namespace Hexalith.Folders.Workers;
 /// <summary>Durably projects existing provider configuration before acknowledging its ordered delivery.</summary>
 public sealed class FoldersProviderBindingEventProcessor(EventStoreProviderReadinessBindingReadModel readModel)
 {
-    private static readonly EventPayloadEvolutionRegistry Evolution = new([typeof(ProviderBindingConfigured)], []);
+    private static readonly EventPayloadEvolutionRegistry Evolution = CreateEvolutionRegistry(
+        EventPayloadEvolutionRegistry.DiscoverUpcasters(typeof(ProviderBindingConfigured).Assembly));
+
+    /// <summary>Builds the provider-binding evolution registry scoped to chains touching <see cref="ProviderBindingConfigured"/>.</summary>
+    internal static EventPayloadEvolutionRegistry CreateEvolutionRegistry(IEnumerable<IEventPayloadUpcaster> discoveredUpcasters)
+    {
+        ArgumentNullException.ThrowIfNull(discoveredUpcasters);
+        IEventPayloadUpcaster[] all = discoveredUpcasters.ToArray();
+        foreach (IEventPayloadUpcaster step in all)
+        {
+            ArgumentNullException.ThrowIfNull(step, nameof(discoveredUpcasters));
+        }
+        HashSet<string> relevantNames = new(StringComparer.Ordinal)
+        {
+            typeof(ProviderBindingConfigured).FullName!,
+        };
+        List<IEventPayloadUpcaster> selected = [];
+        HashSet<IEventPayloadUpcaster> added = [];
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (IEventPayloadUpcaster step in all)
+            {
+                if (added.Contains(step))
+                {
+                    continue;
+                }
+                bool matchesSource = !string.IsNullOrWhiteSpace(step.EventTypeName) && relevantNames.Contains(step.EventTypeName);
+                bool matchesTarget = !string.IsNullOrWhiteSpace(step.TargetEventTypeName) && relevantNames.Contains(step.TargetEventTypeName);
+                if (!matchesSource && !matchesTarget)
+                {
+                    continue;
+                }
+                added.Add(step);
+                selected.Add(step);
+                if (!string.IsNullOrWhiteSpace(step.EventTypeName))
+                {
+                    relevantNames.Add(step.EventTypeName);
+                }
+                if (!string.IsNullOrWhiteSpace(step.TargetEventTypeName))
+                {
+                    relevantNames.Add(step.TargetEventTypeName);
+                }
+                changed = true;
+            }
+        }
+        while (changed);
+
+        return new EventPayloadEvolutionRegistry([typeof(ProviderBindingConfigured)], selected);
+    }
 
     /// <summary>Processes one provider-binding actor event or ignores an unrelated actor.</summary>
     public async Task ProcessAsync(EventStoreDomainEventEnvelope envelope, CancellationToken cancellationToken = default)
