@@ -1,16 +1,17 @@
 using System;
-using System.IO;
 
 using Hexalith.Folders.AdapterCore;
+using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.Mcp.Configuration;
 
 namespace Hexalith.Folders.Mcp.Credentials;
 
 /// <summary>
 /// Resolves the bearer token from server configuration using the Adapter Parity Contract credential
-/// precedence and fails closed (returns <see langword="null"/>) when no token is available, before any HTTP
-/// call. The resolver is metadata-only: it never returns, logs, or otherwise exposes the token-file path,
-/// the auth section, or the token text in any diagnostic.
+/// precedence and fails closed when no token is available or when a configured token file violates
+/// owner-only (<c>0600</c>) permissions, before any HTTP call. The resolver is metadata-only: it never
+/// returns, logs, or otherwise exposes the token-file path, the auth section, or the token text in any
+/// diagnostic.
 /// </summary>
 /// <remarks>
 /// Precedence (AC #7): <b>(1)</b> the <c>HEXALITH_TOKEN</c> environment variable → <b>(2)</b> the inline
@@ -28,20 +29,47 @@ internal sealed class McpCredentialResolver
     private readonly FoldersMcpAuthOptions _auth;
     private readonly Func<string, string?> _environment;
     private readonly Func<string, string?> _fileReader;
+    private readonly CredentialFilePermissionPolicy _permissionPolicy;
+    private readonly ICredentialFilePlatform? _platform;
 
     /// <summary>Initializes a new instance of the <see cref="McpCredentialResolver"/> class.</summary>
     /// <param name="auth">The configured authentication options.</param>
     /// <param name="environment">An environment-variable reader (injected by tests).</param>
-    /// <param name="fileReader">A path-to-contents reader returning <see langword="null"/> when the file cannot be read (injected by tests).</param>
+    /// <param name="fileReader">A path-to-contents reader returning <see langword="null"/> when the file is absent (injected by tests).</param>
+    /// <param name="permissionPolicy">The permission policy applied when validating or reading token files.</param>
+    /// <param name="platform">Optional platform seam for hermetic tests.</param>
     public McpCredentialResolver(
         FoldersMcpAuthOptions auth,
         Func<string, string?>? environment = null,
-        Func<string, string?>? fileReader = null)
+        Func<string, string?>? fileReader = null,
+        CredentialFilePermissionPolicy permissionPolicy = CredentialFilePermissionPolicy.FailClosed,
+        ICredentialFilePlatform? platform = null)
     {
         ArgumentNullException.ThrowIfNull(auth);
         _auth = auth;
         _environment = environment ?? Environment.GetEnvironmentVariable;
+        _permissionPolicy = permissionPolicy;
+        _platform = platform;
         _fileReader = fileReader ?? ReadFileOrNull;
+    }
+
+    /// <summary>
+    /// Validates a configured token file at server startup when it exists, failing closed with
+    /// <see cref="UnsafeCredentialFileException"/> if unsafe while keeping an absent token file non-fatal.
+    /// </summary>
+    public void ValidateConfiguredTokenFileAtStartup()
+    {
+        string? tokenFilePath = ResolveConfiguredTokenFilePath();
+        if (string.IsNullOrWhiteSpace(tokenFilePath))
+        {
+            return;
+        }
+
+        OwnerOnlyCredentialFile.ValidateExisting(
+            tokenFilePath,
+            _permissionPolicy,
+            allowMissing: true,
+            platform: _platform);
     }
 
     /// <summary>
@@ -56,24 +84,16 @@ internal sealed class McpCredentialResolver
             () => _auth.Token,
             () =>
             {
-                string? tokenFilePath = _environment(TokenFileEnvironmentVariable) is { } envPath && !string.IsNullOrWhiteSpace(envPath)
-                    ? envPath
-                    : _auth.TokenFile;
+                string? tokenFilePath = ResolveConfiguredTokenFilePath();
                 return string.IsNullOrWhiteSpace(tokenFilePath) ? null : _fileReader(tokenFilePath);
             });
     }
 
-    private static string? ReadFileOrNull(string path)
-    {
-        try
-        {
-            return File.ReadAllText(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
-        {
-            // Metadata-only: the path and the underlying failure are never surfaced; a missing/unreadable
-            // token file is indistinguishable from "no token configured" and yields credential_missing.
-            return null;
-        }
-    }
+    private string? ResolveConfiguredTokenFilePath()
+        => _environment(TokenFileEnvironmentVariable) is { } envPath && !string.IsNullOrWhiteSpace(envPath)
+            ? envPath
+            : _auth.TokenFile;
+
+    private string? ReadFileOrNull(string path)
+        => OwnerOnlyCredentialFile.ReadTextOrNull(path, _permissionPolicy, platform: _platform);
 }

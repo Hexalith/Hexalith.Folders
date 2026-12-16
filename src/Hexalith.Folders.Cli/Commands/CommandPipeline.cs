@@ -8,6 +8,7 @@ using Hexalith.Folders.Cli.Errors;
 using Hexalith.Folders.Cli.Rendering;
 using Hexalith.Folders.Client.Convenience;
 using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.CredentialFiles;
 
 namespace Hexalith.Folders.Cli.Commands;
 
@@ -154,6 +155,10 @@ internal sealed class CommandPipeline
         {
             return UsageError(global, correlationId, BearerTransportPolicy.RejectionMessage);
         }
+        catch (UnsafeCredentialFileException)
+        {
+            return UsageError(global, correlationId, CredentialFileConstants.RejectionMessage);
+        }
         catch (CliUsageException usage)
         {
             // Body-shape validation that runs before the HTTP call: pre-SDK usage error.
@@ -213,7 +218,17 @@ internal sealed class CommandPipeline
 
     private bool TryResolveToken(GlobalOptions global, string correlationId, out string? token, out int credentialFailureCode)
     {
-        token = _dependencies.Credentials.ResolveToken(global.Token);
+        try
+        {
+            token = _dependencies.Credentials.ResolveToken(global.Token);
+        }
+        catch (UnsafeCredentialFileException)
+        {
+            token = null;
+            credentialFailureCode = UsageError(global, correlationId, CredentialFileConstants.RejectionMessage);
+            return false;
+        }
+
         if (string.IsNullOrWhiteSpace(token))
         {
             // Pre-SDK: no credential anywhere → 65, before any HTTP call. No path/token leaked.

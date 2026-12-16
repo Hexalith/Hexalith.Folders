@@ -10,6 +10,7 @@
        Story 5.5 extended the reader additively (transport columns + read_consistency_class); the linked
        files below pick up the extension transparently. -->
   <ItemGroup>
+    <Compile Include="..\shared\AuditLeakage\*.cs" Link="AuditLeakage\%(Filename)%(Extension)" />
     <Compile Include="..\shared\Parity\ParityOracle.cs">
       <Link>Parity\ParityOracle.cs</Link>
     </Compile>

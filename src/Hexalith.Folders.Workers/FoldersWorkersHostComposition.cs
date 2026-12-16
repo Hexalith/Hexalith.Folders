@@ -1,4 +1,8 @@
+using System.Runtime.CompilerServices;
+
 using Hexalith.EventStore.ServiceDefaults.Authentication;
+using Hexalith.Folders.CredentialFileConfiguration;
+using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.ServiceDefaults;
 
@@ -6,23 +10,36 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Hexalith.Folders.Workers;
 
 /// <summary>Composes the actual Workers host with shared durable tenant authority.</summary>
-public static class FoldersWorkersHostComposition
+public static partial class FoldersWorkersHostComposition
 {
+    private const string ConfidentialKeyConfigFilePathKey = "Folders:Confidentiality:KeyConfigFilePath";
+    private const string ConfidentialKeyConfigPermissionPolicyKey = "Folders:Confidentiality:KeyConfigPermissionPolicy";
+    private const string ConfidentialKeyReloadLoggerServiceKey = "Folders:Confidentiality:ReloadLogger";
+
     /// <summary>Registers observability, callbacks, and the EventStore tenant projection store.</summary>
     /// <param name="builder">The Workers application builder.</param>
     public static void AddFoldersWorkersHost(this WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        string? confidentialKeysFile = builder.Configuration["Folders:Confidentiality:KeyConfigFilePath"];
-        if (!string.IsNullOrWhiteSpace(confidentialKeysFile))
-        {
-            builder.Configuration.AddJsonFile(confidentialKeysFile, optional: false, reloadOnChange: true);
-        }
+        StrongBox<ILogger?> reloadLoggerBox = new();
+        builder.Services.AddKeyedSingleton(ConfidentialKeyReloadLoggerServiceKey, reloadLoggerBox);
+        LoadConfidentialKeyConfigFile(
+            builder.Configuration,
+            builder.Configuration,
+            logger: null,
+            onReloadRejected: reason =>
+            {
+                if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
+                {
+                    LogConfidentialKeyReloadRejected(activeLogger, CredentialFileConstants.RejectionMessage, reason);
+                }
+            });
 
         // Preserve live ConfigurationManager reload watchers if downstream registration helpers inspect IConfiguration.
         builder.Services.AddSingleton<IConfiguration>(builder.Configuration);
@@ -55,6 +72,13 @@ public static class FoldersWorkersHostComposition
     public static WebApplication UseFoldersWorkersPipeline(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        if (app.Services.GetKeyedService<StrongBox<ILogger?>>(ConfidentialKeyReloadLoggerServiceKey) is { } reloadLoggerBox
+            && app.Services.GetService<ILoggerFactory>() is { } loggerFactory)
+        {
+            Volatile.Write(ref reloadLoggerBox.Value, loggerFactory.CreateLogger(typeof(FoldersWorkersHostComposition)));
+        }
+
         app.UseCloudEvents();
         app.UseAuthentication();
         app.UseEventStoreHttpHostSecurity();
@@ -67,4 +91,110 @@ public static class FoldersWorkersHostComposition
         app.MapDefaultEndpoints(EventStoreWorkloadAuthenticationDefaults.SidecarChannelPolicy);
         return app;
     }
+
+    /// <summary>
+    /// Loads the optional mounted confidential key configuration file (<c>Folders:Confidentiality:KeyConfigFilePath</c>)
+    /// through <see cref="OwnerOnlyJsonConfigurationSource"/> so both initial startup and live reloads are
+    /// handle-verified against owner-only (<c>0600</c>) file invariants.
+    /// </summary>
+    /// <param name="configurationBuilder">The configuration builder to register the handle-verified JSON source on.</param>
+    /// <param name="currentConfiguration">The current configuration used to read the file path and permission policy.</param>
+    /// <param name="logger">Optional metadata-only logger notified if initial load or reload is rejected.</param>
+    /// <param name="onReloadRejected">Optional metadata-only callback invoked when a live reload is rejected.</param>
+    /// <param name="platform">Optional credential-file platform seam for hermetic tests.</param>
+    /// <exception cref="UnsafeCredentialFileException">
+    /// Thrown with the constant metadata-only diagnostic when the permission policy is invalid or the initial
+    /// key configuration file fails owner-only verification or JSON parsing.
+    /// </exception>
+    internal static void LoadConfidentialKeyConfigFile(
+        IConfigurationBuilder configurationBuilder,
+        IConfiguration currentConfiguration,
+        ILogger? logger = null,
+        Action<CredentialFileFailureReason>? onReloadRejected = null,
+        ICredentialFilePlatform? platform = null)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        ArgumentNullException.ThrowIfNull(currentConfiguration);
+
+        string? confidentialKeysFile = currentConfiguration[ConfidentialKeyConfigFilePathKey];
+        if (string.IsNullOrWhiteSpace(confidentialKeysFile))
+        {
+            return;
+        }
+
+        CredentialFilePermissionPolicy policy = ParseKeyConfigPermissionPolicy(
+            currentConfiguration[ConfidentialKeyConfigPermissionPolicyKey],
+            logger);
+
+        Action<CredentialFileFailureReason>? combinedReloadCallback = logger is null
+            ? onReloadRejected
+            : reason =>
+            {
+                LogConfidentialKeyReloadRejected(logger, CredentialFileConstants.RejectionMessage, reason);
+                onReloadRejected?.Invoke(reason);
+            };
+
+        try
+        {
+            configurationBuilder.Add(new OwnerOnlyJsonConfigurationSource(
+                confidentialKeysFile,
+                policy,
+                reloadOnChange: true,
+                platform: platform,
+                onReloadRejected: combinedReloadCallback));
+        }
+        catch (UnsafeCredentialFileException ex)
+        {
+            if (logger is not null)
+            {
+                LogConfidentialKeyLoadRejected(logger, CredentialFileConstants.RejectionMessage, ex.Reason);
+            }
+
+            throw;
+        }
+    }
+
+    private static CredentialFilePermissionPolicy ParseKeyConfigPermissionPolicy(string? rawPolicy, ILogger? logger)
+    {
+        if (string.IsNullOrWhiteSpace(rawPolicy))
+        {
+            return CredentialFilePermissionPolicy.FailClosed;
+        }
+
+        string trimmed = rawPolicy.Trim();
+        if (string.Equals(trimmed, nameof(CredentialFilePermissionPolicy.FailClosed), StringComparison.OrdinalIgnoreCase))
+        {
+            return CredentialFilePermissionPolicy.FailClosed;
+        }
+
+        if (string.Equals(trimmed, nameof(CredentialFilePermissionPolicy.RepairUnsafePermissions), StringComparison.OrdinalIgnoreCase))
+        {
+            return CredentialFilePermissionPolicy.RepairUnsafePermissions;
+        }
+
+        if (logger is not null)
+        {
+            LogConfidentialKeyLoadRejected(logger, CredentialFileConstants.RejectionMessage, CredentialFileFailureReason.InvalidFormat);
+        }
+
+        throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+    }
+
+    [LoggerMessage(
+        EventId = 13301,
+        Level = LogLevel.Error,
+        Message = "Confidential key configuration load rejected: {RejectionMessage} (reason: {FailureReason}).")]
+    private static partial void LogConfidentialKeyLoadRejected(
+        ILogger logger,
+        string rejectionMessage,
+        CredentialFileFailureReason failureReason);
+
+    [LoggerMessage(
+        EventId = 13302,
+        Level = LogLevel.Warning,
+        Message = "Confidential key configuration reload rejected; retaining prior valid configuration: {RejectionMessage} (reason: {FailureReason}).")]
+    private static partial void LogConfidentialKeyReloadRejected(
+        ILogger logger,
+        string rejectionMessage,
+        CredentialFileFailureReason failureReason);
 }

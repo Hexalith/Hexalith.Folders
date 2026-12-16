@@ -28,4 +28,8 @@
   <ItemGroup>
     <PackageReference Include="Dapr.AspNetCore" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../shared/CredentialFiles/*.cs" Link="CredentialFiles/%(Filename)%(Extension)" />
+    <Compile Include="../shared/CredentialFileConfiguration/*.cs" Link="CredentialFileConfiguration/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

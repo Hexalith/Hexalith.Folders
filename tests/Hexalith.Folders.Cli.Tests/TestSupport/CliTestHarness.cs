@@ -94,8 +94,5 @@ internal sealed class CliTestHarness
     /// <param name="tenantSection">The tenant section name.</param>
     /// <param name="token">The token to store.</param>
     public void WriteCredentialsFile(string tenantSection, string token)
-    {
-        string json = "{\"tenants\":{\"" + tenantSection + "\":{\"token\":\"" + token + "\"}}}";
-        System.IO.File.WriteAllText(CredentialsFilePath, json);
-    }
+        => new CredentialStore(CredentialsFilePath).WriteToken(tenantSection, token);
 }

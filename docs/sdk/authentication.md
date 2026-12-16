@@ -115,3 +115,31 @@ The CLI and MCP adapters resolve the bearer token without you hand-coding a hand
 
 In every adapter, the resolved token only sets the `Authorization` header; tenant and principal authority
 still come exclusively from the validated claims described above.
+
+## Credential-file owner-only (`0600`) permissions
+
+Approved credential and key files — CLI `~/.hexalith/credentials.json`, MCP `HEXALITH_FOLDERS_AUTH_TOKENFILE` /
+`folders:auth:tokenFile`, and Server/Workers `Folders:Confidentiality:KeyConfigFilePath` — must be owner-only
+regular files (Unix mode `0600`, or a protected owner-only ACL on Windows):
+
+- **Atomic creation, replacement, and restoration** — newly created private parent directories use Unix mode
+  `0700`, and files are created as sibling temporary files with mode `0600` before secret bytes are written,
+  flushed to disk, and atomically renamed into place with no non-`0600` observation window.
+- **Handle-verified fail-closed reads** — reads open files without following symlinks or blocking on special
+  files and verify regular-file type, effective owner, owner read/write access, exact `0600` mode (or protected
+  owner-only Windows ACL), and a 64 KiB size cap on the open handle before reading secret bytes.
+- **Default fail-closed rejection and constant diagnostics** — unsafe permissions, denied owner access
+  (`0000`/`0200` or owner-deny ACLs), wrong owners, symlinks, non-regular files, oversize files, timeouts, and
+  I/O faults fail closed with the constant metadata-only diagnostic
+  `Credential file must be an owner-only regular file (Unix mode 0600).` No secret value, token, key, local
+  path, or raw OS error text is emitted. The CLI exits `64` (`client_configuration_error`); MCP exits `1` on
+  an unsafe existing startup `TokenFile` (while keeping an absent `TokenFile` non-fatal) and returns per-call
+  `usage_error`; Server and Workers abort startup on an unsafe or malformed initial key file.
+- **Handle-verified key-config live reload and explicit repair opt-in** — Server and Workers load
+  `Folders:Confidentiality:KeyConfigFilePath` through a handle-verified reloadable JSON configuration provider
+  that applies valid atomic `0600` key rotations and fails closed (retaining the prior valid configuration and
+  emitting at most a metadata-only warning) when a reloaded file is unsafe or malformed. Permission repair is
+  disabled by default (`FailClosed`); operators may opt in explicitly via
+  `Folders:Confidentiality:KeyConfigPermissionPolicy=RepairUnsafePermissions` to repair an owner-owned regular
+  file that retains owner read/write access (symlinks, non-regular files, wrong owners, and owner-denied files
+  always fail closed).

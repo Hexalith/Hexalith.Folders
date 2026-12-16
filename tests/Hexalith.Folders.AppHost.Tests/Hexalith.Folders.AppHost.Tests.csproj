@@ -25,6 +25,7 @@
          (publish a real SearchIndexEntryChanged/Removed through the worker pub/sub component, then query folders-index).
          Brings Dapr.Client and Hexalith.Memories.Contracts in transitively. -->
     <ProjectReference Include="..\..\src\Hexalith.Folders.Workers\Hexalith.Folders.Workers.csproj" />
+    <Compile Include="..\..\src\shared\CredentialFiles\*.cs" Link="CredentialFiles\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

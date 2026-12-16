@@ -7,6 +7,7 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 
+using Hexalith.Folders.CredentialFiles;
 using Hexalith.Platform.Composition;
 
 using Microsoft.Extensions.Configuration;
@@ -50,8 +51,7 @@ public sealed class WorkloadEnrollmentConfigurationTests
         try
         {
             byte[] bytes = Encoding.UTF8.GetBytes(json);
-            await File.WriteAllBytesAsync(owned, bytes, TestContext.Current.CancellationToken).ConfigureAwait(true);
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(owned, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            OwnerOnlyCredentialFile.WriteBytesAtomic(owned, bytes, cancellationToken: TestContext.Current.CancellationToken);
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [PlatformWorkloadEnrollment.ConfigurationPrefix + "ManifestPath"] = owned,

@@ -8,6 +8,7 @@ using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 
 using Hexalith.Folders.Contracts.Confidentiality;
+using Hexalith.Folders.CredentialFiles;
 
 namespace Hexalith.Folders.AppHost.Tests;
 
@@ -104,17 +105,14 @@ public sealed class ConfidentialDurabilityAcceptanceFixture : FolderDurabilityAc
     /// <param name="confidentialFields">The canonical C9 field identifiers enabled for this tenant.</param>
     /// <param name="keys">The ordered key entries (overlap and active).</param>
     /// <param name="cancellationToken">A cancellation token.</param>
-    internal async Task WriteKeyConfigAsync(
+    internal Task WriteKeyConfigAsync(
         IReadOnlyList<string> confidentialFields,
         IReadOnlyList<object> keys,
         CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(KeyConfigFilePath)!);
         string json = SerializeKeyConfig(confidentialFields, keys);
-        string tempPath = KeyConfigFilePath + ".tmp";
-        await File.WriteAllTextAsync(tempPath, json, Encoding.UTF8, cancellationToken).ConfigureAwait(false);
-        File.Move(tempPath, KeyConfigFilePath, overwrite: true);
-        File.SetLastWriteTimeUtc(KeyConfigFilePath, DateTime.UtcNow);
+        OwnerOnlyCredentialFile.WriteTextAtomic(KeyConfigFilePath, json, cancellationToken: cancellationToken);
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -141,10 +139,7 @@ public sealed class ConfidentialDurabilityAcceptanceFixture : FolderDurabilityAc
     }
 
     private void WriteKeyConfigSync(IReadOnlyList<string> confidentialFields, IReadOnlyList<object> keys)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(KeyConfigFilePath)!);
-        File.WriteAllText(KeyConfigFilePath, SerializeKeyConfig(confidentialFields, keys), Encoding.UTF8);
-    }
+        => OwnerOnlyCredentialFile.WriteTextAtomic(KeyConfigFilePath, SerializeKeyConfig(confidentialFields, keys));
 
     private string SerializeKeyConfig(IReadOnlyList<string> confidentialFields, IReadOnlyList<object> keys)
     {

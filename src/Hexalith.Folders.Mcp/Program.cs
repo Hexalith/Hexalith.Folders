@@ -1,6 +1,7 @@
 using System.Reflection;
 
 using Hexalith.Folders.AdapterCore;
+using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.Mcp.Composition;
 using Hexalith.Folders.Mcp.Configuration;
 using Hexalith.Folders.Mcp.Credentials;
@@ -34,12 +35,25 @@ if (string.IsNullOrWhiteSpace(baseAddress)
 }
 
 // Auth config values feed the resolver, which layers HEXALITH_TOKEN / HEXALITH_FOLDERS_AUTH_TOKENFILE on top.
+// Validate any existing configured TokenFile at startup (exit 1 on unsafe; absent stays non-fatal per AC #7).
 FoldersMcpAuthOptions auth = new()
 {
     Token = builder.Configuration[$"{FoldersMcpOptions.SectionName}:auth:token"],
     TokenFile = builder.Configuration[$"{FoldersMcpOptions.SectionName}:auth:tokenFile"],
 };
-builder.Services.AddSingleton(new McpCredentialResolver(auth));
+McpCredentialResolver credentialResolver = new(auth);
+try
+{
+    credentialResolver.ValidateConfiguredTokenFileAtStartup();
+}
+catch (UnsafeCredentialFileException)
+{
+    await Console.Error.WriteLineAsync(CredentialFileConstants.RejectionMessage)
+        .ConfigureAwait(false);
+    return 1;
+}
+
+builder.Services.AddSingleton(credentialResolver);
 
 // Typed SDK client over the configured endpoint, with the bearer token attached by a DelegatingHandler
 // (the module never owns auth — Story 5.1/5.2 pattern). Dependency direction stays MCP → Client → Contracts.

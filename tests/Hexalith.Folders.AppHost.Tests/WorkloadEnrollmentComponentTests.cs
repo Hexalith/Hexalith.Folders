@@ -15,6 +15,7 @@ using Hexalith.EventStore.Contracts.Identity;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
+using Hexalith.Folders.CredentialFiles;
 using Hexalith.Platform.Composition;
 
 using Microsoft.AspNetCore.Builder;
@@ -55,8 +56,7 @@ public sealed class WorkloadEnrollmentComponentTests
         try
         {
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(manifest.ToJsonString());
-            await File.WriteAllBytesAsync(owned, bytes, TestContext.Current.CancellationToken).ConfigureAwait(true);
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(owned, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            OwnerOnlyCredentialFile.WriteBytesAtomic(owned, bytes, cancellationToken: TestContext.Current.CancellationToken);
             IDistributedApplicationTestingBuilder builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Hexalith_Folders_AppHost>(
                 ["--EnableKeycloak=true", "--KeycloakPersistent=false", "--Folders:WorkloadEnrollment:DeferToCohort=true"], TestContext.Current.CancellationToken).ConfigureAwait(true);
             await using var scope = builder.ConfigureAwait(true);
@@ -150,12 +150,12 @@ public sealed class WorkloadEnrollmentComponentTests
             if (fault == "directory") changed["directory"] = Path.GetTempPath();
             try
             {
-                await File.WriteAllTextAsync(receiptPath, changed.ToJsonString(), TestContext.Current.CancellationToken).ConfigureAwait(true);
+                OwnerOnlyCredentialFile.WriteTextAtomic(receiptPath, changed.ToJsonString(), cancellationToken: TestContext.Current.CancellationToken);
                 (await Should.ThrowAsync<InvalidOperationException>(() => PlatformRunOwnedWorkloadEnrollment.AdoptAsync(builder, tenant, TestContext.Current.CancellationToken)))
                     .Message.ShouldContain(code);
                 File.Exists(Path.Combine(Path.GetDirectoryName(receiptPath)!, "request.json")).ShouldBeFalse("A refused receipt publishes no request.");
             }
-            finally { await File.WriteAllBytesAsync(receiptPath, receiptBytes, TestContext.Current.CancellationToken).ConfigureAwait(true); }
+            finally { OwnerOnlyCredentialFile.WriteBytesAtomic(receiptPath, receiptBytes, cancellationToken: TestContext.Current.CancellationToken); }
         }
         PlatformRunOwnedWorkloadEnrollment? enrollment = await PlatformRunOwnedWorkloadEnrollment.AdoptAsync(builder, tenant, TestContext.Current.CancellationToken).ConfigureAwait(true);
         enrollment.ShouldNotBeNull();
@@ -188,13 +188,13 @@ public sealed class WorkloadEnrollmentComponentTests
                 foreach (string field in new[] { "authority", "issuer", "tokenEndpoint" })
                     changed[field] = changed[field]!.GetValue<string>().Replace("localhost", "127.0.0.1", StringComparison.Ordinal);
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(changed.ToJsonString());
-            await File.WriteAllBytesAsync(manifestPath, bytes, TestContext.Current.CancellationToken).ConfigureAwait(true);
+            OwnerOnlyCredentialFile.WriteBytesAtomic(manifestPath, bytes, cancellationToken: TestContext.Current.CancellationToken);
             builder.Configuration[PlatformWorkloadEnrollment.ConfigurationPrefix + "ManifestSha256"] = Convert.ToHexString(SHA256.HashData(bytes));
             await Should.ThrowAsync<InvalidOperationException>(() => PlatformWorkloadEnrollment.ConfigureAsync(builder, TestContext.Current.CancellationToken, fault == "tenant" ? "foreign-tenant" : tenant));
             foreach (ProjectResource resource in PlatformWorkloadEnrollmentInventory.Cohort(builder))
                 (await EnvironmentAsync(builder, resource))["Authentication__WorkloadIssuer__EnableResourceBindingRequests"].ShouldBe("false");
         }
-        await File.WriteAllBytesAsync(manifestPath, manifestBytes, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        OwnerOnlyCredentialFile.WriteBytesAtomic(manifestPath, manifestBytes, cancellationToken: TestContext.Current.CancellationToken);
         builder.Configuration[PlatformWorkloadEnrollment.ConfigurationPrefix + "ManifestSha256"] = Convert.ToHexString(SHA256.HashData(manifestBytes));
         (await PlatformWorkloadEnrollment.ConfigureAsync(builder, TestContext.Current.CancellationToken, tenant).ConfigureAwait(true)).ShouldBeTrue();
         foreach (ProjectResource resource in PlatformWorkloadEnrollmentInventory.Cohort(builder))

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 
 using Hexalith.Folders.Cli.Credentials;
+using Hexalith.Folders.CredentialFiles;
 
 using Shouldly;
 
@@ -76,14 +77,14 @@ public sealed class CredentialResolverTests : IDisposable
     [Fact]
     public void MalformedCredentialsFileFallsThroughToFlag()
     {
-        System.IO.File.WriteAllText(_credentialsPath, "{ not json");
+        OwnerOnlyCredentialFile.WriteTextAtomic(_credentialsPath, "{ not json", cancellationToken: TestContext.Current.CancellationToken);
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
         resolver.ResolveToken("flag-token").ShouldBe("flag-token");
     }
 
     private void WriteCredentials(string section, string token)
-        => System.IO.File.WriteAllText(_credentialsPath, "{\"tenants\":{\"" + section + "\":{\"token\":\"" + token + "\"}}}");
+        => new CredentialStore(_credentialsPath).WriteToken(section, token);
 
     public void Dispose()
     {

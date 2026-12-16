@@ -22,6 +22,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\shared\AdapterCore\*.cs" Link="AdapterCore\%(Filename)%(Extension)" />
+    <Compile Include="..\shared\CredentialFiles\*.cs" Link="CredentialFiles\%(Filename)%(Extension)" />
     <Using Include="Hexalith.Folders.AdapterCore.MutationSourcing" Alias="MutationSourcing" />
     <Using Include="Hexalith.Folders.AdapterCore.QuerySourcing" Alias="QuerySourcing" />
   </ItemGroup>

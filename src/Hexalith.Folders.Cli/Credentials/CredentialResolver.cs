@@ -1,13 +1,15 @@
 using System;
 
 using Hexalith.Folders.AdapterCore;
+using Hexalith.Folders.CredentialFiles;
 
 namespace Hexalith.Folders.Cli.Credentials;
 
 /// <summary>
 /// Resolves the bearer token using the Adapter Parity Contract precedence and fails closed when no token is
-/// available, before any HTTP call. The resolver is metadata-only: it never returns or logs the file path,
-/// the tenant section, or the token text in any diagnostic.
+/// available or when the credentials file violates owner-only (<c>0600</c>) permissions, before any HTTP call.
+/// The resolver is metadata-only: it never returns or logs the file path, the tenant section, or the token text
+/// in any diagnostic.
 /// </summary>
 /// <remarks>
 /// Precedence (AC #6): <b>(1)</b> <c>HEXALITH_TOKEN</c> environment variable → <b>(2)</b>
@@ -22,10 +24,19 @@ internal sealed class CredentialResolver
     /// <summary>Initializes a new instance of the <see cref="CredentialResolver"/> class.</summary>
     /// <param name="environment">An environment-variable reader (injected by tests).</param>
     /// <param name="credentialsFilePath">An explicit credentials-file path (injected by tests); when null the default <c>~/.hexalith/credentials.json</c> is used.</param>
-    public CredentialResolver(Func<string, string?>? environment = null, string? credentialsFilePath = null)
+    /// <param name="permissionPolicy">The permission policy applied when reading the credentials file.</param>
+    /// <param name="platform">Optional platform seam for hermetic tests.</param>
+    public CredentialResolver(
+        Func<string, string?>? environment = null,
+        string? credentialsFilePath = null,
+        CredentialFilePermissionPolicy permissionPolicy = CredentialFilePermissionPolicy.FailClosed,
+        ICredentialFilePlatform? platform = null)
     {
         _environment = environment ?? Environment.GetEnvironmentVariable;
-        _store = new CredentialStore(credentialsFilePath ?? CredentialStore.DefaultFilePath(_environment));
+        _store = new CredentialStore(
+            credentialsFilePath ?? CredentialStore.DefaultFilePath(_environment),
+            permissionPolicy,
+            platform);
     }
 
     /// <summary>

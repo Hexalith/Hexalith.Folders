@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Hexalith.Folders.AdapterCore;
 using Hexalith.Folders.Client.Convenience;
 using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.Mcp.Credentials;
 using Hexalith.Folders.Mcp.Errors;
 
@@ -117,7 +118,18 @@ internal sealed class ToolPipeline
 
     private bool TryResolveCredential(string correlation, out string failure)
     {
-        if (string.IsNullOrWhiteSpace(_credentials.ResolveToken()))
+        string? token;
+        try
+        {
+            token = _credentials.ResolveToken();
+        }
+        catch (UnsafeCredentialFileException)
+        {
+            failure = Failure(McpFailure.UsageError(correlation, CredentialFileConstants.RejectionMessage));
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(token))
         {
             // Pre-SDK: no credential resolved anywhere → credential_missing, before any HTTP call.
             failure = Failure(McpFailure.Credentials(correlation));
@@ -140,6 +152,10 @@ internal sealed class ToolPipeline
         catch (UnsafeBearerTransportException)
         {
             return Failure(McpFailure.UsageError(correlation, BearerTransportPolicy.RejectionMessage));
+        }
+        catch (UnsafeCredentialFileException)
+        {
+            return Failure(McpFailure.UsageError(correlation, CredentialFileConstants.RejectionMessage));
         }
         catch (McpUsageException usage)
         {

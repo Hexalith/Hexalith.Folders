@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 
+using Hexalith.Folders.CredentialFiles;
+
 namespace Hexalith.Folders.AppHost.Tests;
 
 /// <summary>Owns a supported disposable Forgejo remote, private TLS trust and a private secret-store lease.</summary>
@@ -97,11 +99,10 @@ internal sealed class OperationalProviderFixture(string directory, string runId)
         using HttpResponseMessage granted = await client.PutAsJsonAsync($"api/v1/repos/{Owner}/{Repository}/collaborators/{Observer}",
             new { permission = "read" }, deadline.Token).ConfigureAwait(false);
         granted.EnsureSuccessStatusCode();
-        await File.WriteAllTextAsync(SecretFile, JsonSerializer.Serialize(new Dictionary<string, object>
+        OwnerOnlyCredentialFile.WriteTextAtomic(SecretFile, JsonSerializer.Serialize(new Dictionary<string, object>
         {
             [CredentialReference] = new Dictionary<string, string> { ["access_token"] = credential },
-        })).ConfigureAwait(false);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(SecretFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }));
     }
 
     /// <inheritdoc/>
