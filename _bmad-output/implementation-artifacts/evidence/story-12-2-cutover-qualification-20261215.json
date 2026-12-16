@@ -1,0 +1,423 @@
+{
+  "schema": "hexalith.folders.story-12-2.cutover-qualification-evidence/v1",
+  "recordedUtc": "2026-12-15T12:59:50Z",
+  "scope": "local-disposable-qualification-only",
+  "supersedesPriorRun": "story-12-2-cutover-qualification-20261213-requalified.json",
+  "historicalEvidencePreserved": [
+    "story-12-2-cutover-qualification-20261213.json",
+    "story-12-2-cutover-qualification-20261213-requalified.json"
+  ],
+  "enrollmentKind": "run-owned",
+  "enrollmentScopeNote": "Platform Story 2.12 disposable run-owned authority inside run-with-temp only (Keycloak 26.6.4, 7 resources, 6 workloads); claims no owner-provisioned or staging enrollment.",
+  "storyStatus": "in-review",
+  "executionHold": "DEC-A8-HOLD",
+  "stagingGate": "blocked-on-platform-story-10-1-enrollment-and-consumer-verification",
+  "overallVerdict": "passed",
+  "passingChecks": [
+    "original_expiry",
+    "restart",
+    "duplicate_delivery",
+    "atomic_promotion",
+    "rollback_and_recovery"
+  ],
+  "failingChecks": [],
+  "pd10PendingConformanceSet": {
+    "manifest": "_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml",
+    "artifactCount": 1851,
+    "candidateSetSha256": "988513b1c591332e4f3ac1fc5e1bf20c6deed25096311a520f438f5879f5020f",
+    "approvalStatus": "pending-a6b",
+    "productionExposure": "disabled"
+  },
+  "revisions": {
+    "reviewedPrePatchFoldersCommit": "98bd1beda9c8572232cfcfc02fe4d51c1a774baf",
+    "seededPrePatchFoldersCommit": "600dadc3ec943e3e604011e8f30e10313a5a5ab6",
+    "prePatchEquivalenceNote": "git diff 98bd1beda9c8572232cfcfc02fe4d51c1a774baf..600dadc3ec943e3e604011e8f30e10313a5a5ab6 -- 'src/**/*.cs' is empty (0 bytes); 600dadc3 adds only the already-merged PrivateAssets=all Microsoft.Bcl.Cryptography package reference in Hexalith.Folders.EventStoreExtensions.csproj for NU1903.",
+    "candidateFoldersCommit": "eb86965e1777d347639514d7a93a17316a46cc53",
+    "candidateCommitNote": "Rebased December 14 Story 12.2 candidate (including all 19 post-2026-12-14 review patches). Subsequent HEAD commit 931da9dc81dcc30dfc5eb0e83ce29d01208d3b46 touches docs/operations/mcpcli-folders-upstream-handoff.md only (0 bytes diff in src/ and tests/).",
+    "candidateDiffFromSeededBaselineSha256": "4a0187c600b1018e167dd019c99d39ac35f6f4db2f835bae7022d02f1cbf8fd5",
+    "candidateDiffCommand": "git diff --binary 600dadc3ec943e3e604011e8f30e10313a5a5ab6..eb86965e1777d347639514d7a93a17316a46cc53 -- src/ tests/",
+    "eventStoreCatalogPackageVersion": "6.0.0",
+    "dependencyMode": "package",
+    "dependencyModeProperties": "-c Debug -p:UseNuGetDeps=true -p:UseHexalithProjectReferences=false",
+    "pinnedSubmodulesInCandidateCommit": {
+      "references/Hexalith.AI.Tools": "fbd7d5b2b6ca3d3812e85b34962ff50871958771",
+      "references/Hexalith.Builds": "acefd8f54695ad722e0a339881a90906c9dc173d",
+      "references/Hexalith.CiCd": "36888efb1ffeaa306bfb5e8ba86cce3e2060f8fd",
+      "references/Hexalith.Commons": "2da44d58a8c9df9e3ce44a8b1cfda773aa26a670",
+      "references/Hexalith.EventStore": "d66002db98ba5147decff3c10739f293bd16a240",
+      "references/Hexalith.FrontComposer": "88f3bc22d182bb69da986c81fb5241a29bc1264f",
+      "references/Hexalith.McpCli": "2814add1a942589ca5f7fd7283e2b3b756466200",
+      "references/Hexalith.Memories": "c9b3ec0628754a36a630d851a0db77a63b16beef",
+      "references/Hexalith.Parties": "69aa8414d86935bf513cd2a158de1b82e8aff5ab",
+      "references/Hexalith.Platform": "b96d43b0ae1690e60dd00cb14214ff9964e27a69",
+      "references/Hexalith.PolymorphicSerializations": "f1239cf43b557abbe9354bff137a73a2801b48bc",
+      "references/Hexalith.Projects": "0d60fb6cc198ed30f9fbaca00087ee1db2bb4bb6",
+      "references/Hexalith.Tenants": "5436c44ce79f65ca20eef29b08fef2d90b3cbf7c"
+    },
+    "workspaceCheckedOutSubmodulesUsedInTempRun": {
+      "references/Hexalith.AI.Tools": "98902e7b7c448ad8cda4d5012df7e955b80f9581",
+      "references/Hexalith.Builds": "fc7d4456b2f958047a6fa5b65c57ab94060eb3a8",
+      "references/Hexalith.CiCd": "1ce916e19b43e13d50fe4044bf2574dfece7e063",
+      "references/Hexalith.Commons": "43c6a4dbf274f9ac2e7e1a292eeb3e01a3775716",
+      "references/Hexalith.EventStore": "c8e57d2714b7cd54368b9e960aa53758daf012a5",
+      "references/Hexalith.FrontComposer": "bd07c121e3f8e97a8a600ddbd600132ed340a5a2",
+      "references/Hexalith.McpCli": "881daa6fd9e1a5262f64569c3cf18f0b8aa475bd",
+      "references/Hexalith.Memories": "ec5e505b574b55356d3a66bf34e29c38ab5a8ee9",
+      "references/Hexalith.Parties": "4bc70be73b57ff629cdcb706697cf618de2bfba5",
+      "references/Hexalith.Platform": "b18b35cae5c01f63d6f00d4b057148b5890871ee",
+      "references/Hexalith.PolymorphicSerializations": "d00a0423b021ad2999b6c91276d1e3cc4ec37230",
+      "references/Hexalith.Projects": "fa955a4591973150a86a8727ed65249548a4a2cb",
+      "references/Hexalith.Tenants": "fd6ff08a0bb27f1934518b26e93bbcf5551f65fe"
+    },
+    "submoduleProvenanceNote": "Package mode (UseNuGetDeps=true, UseHexalithProjectReferences=false) resolved catalog-pinned Hexalith.EventStore 6.0.0 NuGet packages identically across baseline and candidate; workspace submodules were cloned read-only into run-with-temp without modifying the repository or initializing nested submodules."
+  },
+  "artifacts": {
+    "baselineServer": {
+      "Hexalith.Folders.dll": {
+        "sha256": "8edc51cb013b36c9910e4e33c3801a21b5a534a8251804d11d2c3adc09948ec8",
+        "mvid": "4d20e8e3-a0dc-4c60-ad64-c6908c759620"
+      },
+      "Hexalith.Folders.Server.dll": {
+        "sha256": "5327c7cade9c83566682264ec7df53f2101cca10e66a367fb3f9cc96326afcd7",
+        "mvid": "da98b8c0-87dd-4a45-ba22-cfd9312fd88e"
+      }
+    },
+    "baselineWorkers": {
+      "Hexalith.Folders.dll": {
+        "sha256": "8edc51cb013b36c9910e4e33c3801a21b5a534a8251804d11d2c3adc09948ec8",
+        "mvid": "4d20e8e3-a0dc-4c60-ad64-c6908c759620"
+      },
+      "Hexalith.Folders.Workers.dll": {
+        "sha256": "08bef4f7c85abb2ddd88c1f050ec8225e6f57bf51d858c86df16dbb091354e34",
+        "mvid": "f201e380-b6ca-41f1-8edf-dc7832d9a2a2"
+      }
+    },
+    "candidateServer": {
+      "Hexalith.Folders.dll": {
+        "sha256": "1dabe0a4d0b8e7e7dc882adffbeeb2bc5b72869ebbbf3abf6067e363c2cc0ec9",
+        "mvid": "5032dc12-f059-4d75-9add-edb5c315bf6c"
+      },
+      "Hexalith.Folders.Server.dll": {
+        "sha256": "b515e487bb62bfe58c565c3663411de9063a2618817c5b599947c5a2c7d3aa9f",
+        "mvid": "b9c7f87a-a6e8-4cd4-8936-24b7f17cf4ac"
+      }
+    },
+    "candidateWorkers": {
+      "Hexalith.Folders.dll": {
+        "sha256": "1dabe0a4d0b8e7e7dc882adffbeeb2bc5b72869ebbbf3abf6067e363c2cc0ec9",
+        "mvid": "5032dc12-f059-4d75-9add-edb5c315bf6c"
+      },
+      "Hexalith.Folders.Workers.dll": {
+        "sha256": "83600d1e099390b539d7c36fed3de1f0d5621a8a87398caab04f6c4c4f05f5f1",
+        "mvid": "8b2b7689-dbe3-4c91-94e3-79a94bf63887"
+      }
+    },
+    "eventStoreAndPlatform": {
+      "Hexalith.EventStore.Client.dll": {
+        "sha256": "7608fac90589e4ced74586ed86d86b6e6df2586592bfdaf9853060f446de6ea5",
+        "mvid": "f9ef8a19-ee6f-4c59-8616-d36079eaa060"
+      },
+      "Hexalith.EventStore.Contracts.dll": {
+        "sha256": "b7c72199193e47c2d12ad6c8e8d32cecc66da15a00ad351bec2caaae0fe05850",
+        "mvid": "01bcbd71-7703-4173-a74f-31b465670e1c"
+      },
+      "Hexalith.EventStore.DomainService.dll": {
+        "sha256": "c14334e34329122f5741301a2ca0d20aeea7b93195c89d66b5b7912bb6c3ed61",
+        "mvid": "c2b7d73a-028c-4d4a-9e40-ebba7cbe1a7b"
+      },
+      "Hexalith.EventStore.ServiceDefaults.dll": {
+        "sha256": "b404573c34c762fe7e6aad71034a410963994ae9bf71d0684c62b64bcbc7f0f7",
+        "mvid": "62809f4d-af6f-4cb5-883a-bc3665badf70"
+      },
+      "Hexalith.Folders.EventStore.dll (baseline)": {
+        "sha256": "730934a96c3013ccbe2292e104b1b10a455a2655b86cde57f12f73b5dc354997",
+        "mvid": "d3f41cc2-25c4-43d0-bbbc-11e27e76d21a"
+      },
+      "Hexalith.Folders.EventStore.dll (candidate)": {
+        "sha256": "2a2f14db3d2d39c6363a3c97b6ce8ee322370609737c4fe1d70d011e76336823",
+        "mvid": "f91b1871-d88f-465b-85f8-6526cee7951c"
+      },
+      "keycloak-workload-binding-1.0.0-SNAPSHOT.jar": {
+        "sha256": "f25f8b6a5a06f85d3a88808d592bc92e6cfeaf98a21c23d0470b23e1a7c155ef"
+      }
+    }
+  },
+  "execution": {
+    "wrapper": "run-with-temp",
+    "fixture": "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs",
+    "frontComposerGuard": "ValidateFrontComposerEventStoreVersion passed (6.0.0)",
+    "seedExitCode": 0,
+    "qualificationExitCode": 0,
+    "elapsedSeconds": 587.392,
+    "containersBefore": 0,
+    "containersBetweenPhases": 0,
+    "containersAfter": 0,
+    "observedRemainingContainers": 0,
+    "observedRemainingTemporaryPaths": 0,
+    "baselineLoadedModulesVerified": true,
+    "candidateLoadedModulesVerified": true,
+    "snapshotNonRoutingAuthorityKeyCount": 771
+  },
+  "prePatchSeedProof": {
+    "passed": true,
+    "curr": {
+      "prePatchWatermark": 11,
+      "originalWorkspaceSequence": 10,
+      "restampedDeltaSeconds": 24.712,
+      "prePatchTtlSeconds": 34559999,
+      "retainedPrefixEventCount": 11,
+      "retainedPrefixSha256": "f6092e12928127be3c7352845cb6aabf4f6454dc1e796825bdff1dc6a1efa55c"
+    },
+    "hist": {
+      "prePatchTaskWatermark": "10",
+      "prePatchTaskEvidenceSequence": 10,
+      "originalTaskSequence": 9,
+      "prePatchTaskTtlSeconds": 34559996,
+      "retainedPrefixEventCount": 11,
+      "retainedPrefixSha256": "37d390283b265066ac24d327e370528f0c22fa9b6d74faa42870208c0c93e2d4"
+    },
+    "ctrl": {
+      "prePatchWatermark": 11,
+      "retainedPrefixEventCount": 11,
+      "retainedPrefixSha256": "284cde28e740cbc9d46d5dcb17d7b56b06839d098a5dae85902e75df58894acb"
+    },
+    "controlTenant": {
+      "activeGeneration": 0,
+      "isBuilding": false,
+      "pendingDeliveryCount": 0,
+      "checkpointSequence": 8,
+      "checkpointDigest": "67719D880D4B21CDB05CF83FCF0060F902472B90B23E771A250920512FD8E77E",
+      "workspaceDigest": "bdd33ef9079e6910f8c20bfea11383d1fc05485db945856be33a2e44e7f42224",
+      "taskDigest": "ec20b9ae6fe11d8255c659c1b0bd86445ad798fcb7e25f6ca6fd0a51b3dde51b"
+    }
+  },
+  "reviewFindingReproduction": {
+    "passed": true,
+    "historicalRestampedWorkspaceStatus": 200,
+    "historicalRestampedTaskStatus": 503,
+    "unaffectedControlStatus": 200,
+    "stillCurrentPastOriginalDeadlineStatus": 200,
+    "stillCurrentTaskPastOriginalDeadlineStatus": 200
+  },
+  "checks": {
+    "original_expiry": {
+      "passed": true,
+      "promotedGeneration": 1,
+      "deliberateAppendedEvents": {
+        "curr": 2,
+        "ctrl": 1
+      },
+      "retainedPrefixesVerifiedIntact": true,
+      "beforeDeadlineStatuses": {
+        "currWs": 200,
+        "currTask": 200,
+        "histWs": 200,
+        "histTask": 200,
+        "activeWs": 200,
+        "ctrlWs": 200
+      },
+      "remainingTtlSeconds": {
+        "currWsTtl": 111,
+        "currWsEvTtl": 111,
+        "currTaskTtl": 112,
+        "currTaskEvTtl": 111,
+        "currWsTtlAfterUnrelated": 108
+      },
+      "atBoundaryPresentStatus": {
+        "ws": 404,
+        "task": 404
+      },
+      "afterBoundaryPresentStatus": {
+        "ws": 404,
+        "task": 404
+      },
+      "laggingExpiredPresent": {
+        "httpStatus": 503,
+        "directOperationalStatus": "Stale",
+        "directOperationalCode": "projection_stale"
+      },
+      "laggingExpiredErased": {
+        "httpStatus": 503,
+        "directOperationalStatus": "Stale",
+        "directOperationalCode": "projection_stale"
+      },
+      "afterPhysicalRemovalStatus": 404,
+      "unexpiredMissingViewWithEvidenceStatus": 503,
+      "reopenClosedTaskStatus": 422,
+      "failedAndInaccessibleLiveRedisSupplement": {
+        "mode": "live-redis-direct-projection-pipeline",
+        "passed": true,
+        "failedOriginalSequence": 9,
+        "failedBeforeStatus": "Available",
+        "failedTaskState": "failed",
+        "failedAtDeadlineStatus": "NotFound",
+        "failedAfterDeadlineStatus": "NotFound",
+        "inaccessibleOriginalSequence": 7,
+        "inaccessibleBeforeStatus": "Available",
+        "inaccessibleTaskState": "inaccessible",
+        "inaccessibleAtDeadlineStatus": "NotFound",
+        "inaccessibleAfterDeadlineStatus": "NotFound"
+      }
+    },
+    "restart": {
+      "passed": true,
+      "operationId": "01m9wwdg802d9tzfrm9rdkrdbt",
+      "deliberateAppendedEvents": {
+        "curr": 1
+      },
+      "retainedPrefixesVerifiedIntact": true,
+      "fencedDeliveryStatus": 500,
+      "restart1AllHostPidsChanged": true,
+      "restart2AllHostPidsChanged": true,
+      "restart1Pids": {
+        "folders": {
+          "before": 1906577,
+          "after": 1910863
+        },
+        "folders-workers": {
+          "before": 1907397,
+          "after": 1912095
+        },
+        "folders-workers-replica": {
+          "before": 1907840,
+          "after": 1912506
+        }
+      },
+      "restart2Pids": {
+        "folders": {
+          "before": 1910863,
+          "after": 1913663
+        },
+        "folders-workers": {
+          "before": 1912095,
+          "after": 1914223
+        },
+        "folders-workers-replica": {
+          "before": 1912506,
+          "after": 1914907
+        }
+      },
+      "finalActiveGeneration": 1,
+      "finalCheckpointSequence": 12,
+      "finalPendingDeliveries": 0,
+      "histTerminalAfterRestart2Status": 200,
+      "currOriginalDeadlinePreserved": true,
+      "currRemainingTtlAfterRestartsSeconds": 263
+    },
+    "duplicate_delivery": {
+      "passed": true,
+      "deliberateAppendedEvents": {
+        "curr": 2
+      },
+      "retainedPrefixesVerifiedIntact": true,
+      "beforeCaptureDuplicateStatus": 200,
+      "fencedDuplicateStatus": 500,
+      "fencedNewDeliveryStatus": 500,
+      "afterPromotionDuplicateStatus": 200,
+      "afterPromotionDeadlinePreserved": true,
+      "conflictingPayloadStatus": 500,
+      "conflictingPayloadFailedClosed": true,
+      "emptyPlanRaceTriggered": true,
+      "emptyPlanRaceCheckpointBefore": 12,
+      "emptyPlanRaceCheckpointAdvancedSameGen": 13,
+      "emptyPlanRaceObservedHttpStatus": 500,
+      "emptyPlanRaceFailedClosed": true
+    },
+    "atomic_promotion": {
+      "passed": true,
+      "deliberateAppendedEvents": {
+        "curr": 1
+      },
+      "retainedPrefixesVerifiedIntact": true,
+      "generationBefore": 0,
+      "generationDuringStage": 0,
+      "generationAfterCommit": 1,
+      "generationAfterVerify": 1,
+      "historicalStatusBeforeStage": 503,
+      "historicalStatusDuringStage": 503,
+      "historicalStatusAfterVerify": 200,
+      "historicalTaskStatusAfterVerify": 200,
+      "postCaptureCaughtUpSequence": 12,
+      "pendingAfterVerify": 0,
+      "controlTenantUnchanged": true,
+      "foreignDenialDuringStage": 404,
+      "foreignDenialAfterVerify": 404,
+      "unauthorizedRebuildStatus": 401
+    },
+    "rollback_and_recovery": {
+      "passed": true,
+      "deliberateAppendedEvents": {
+        "curr": 1
+      },
+      "retainedPrefixesVerifiedIntact": true,
+      "preCommitAbort": {
+        "passed": true,
+        "operationId": "01m9wwh53wkwfcp8wqrwk4wkf4",
+        "abortPhase": "Aborted",
+        "activeGenerationAfterAbort": 0,
+        "isBuildingAfterAbort": false,
+        "pendingAfterAbort": 0,
+        "priorGenDrainedSequence": 12
+      },
+      "postCommitRecovery": {
+        "passed": true,
+        "committedOperationId": "01m9wwj0g8nr6zx4xs7fer5tkv",
+        "interruptRestartAllHostPidsChanged": true,
+        "interruptRestartPids": {
+          "folders": {
+            "before": 1932162,
+            "after": 1936163
+          },
+          "folders-workers": {
+            "before": 1932685,
+            "after": 1936342
+          },
+          "folders-workers-replica": {
+            "before": 1933111,
+            "after": 1936915
+          }
+        },
+        "abortAfterCommitStatus": "Failed",
+        "abortAfterCommitReason": "delivery_identity_conflict",
+        "generationUnreversedAfterAbort": 1,
+        "verifyResumedStatus": "AlreadyCompleted",
+        "expiredPrePatchWorkspaceAfterCommit": 404,
+        "expiredPrePatchTaskAfterCommit": 404,
+        "damagedCutoverContainedStatus": 503,
+        "freshRepairOperationId": "01m9wwjkvh06ydy7abtzyqbwds",
+        "finalRepairedGeneration": 2,
+        "unexpiredViewRestoredStatus": 200,
+        "expiredPrePatchWorkspaceAfterRepair": 404,
+        "expiredPrePatchTaskAfterRepair": 404
+      }
+    }
+  },
+  "cutoverBlockers": [],
+  "remainingOpenGates": [
+    {
+      "id": "BLOCKER-12-2-QUAL-03",
+      "category": "cross-repo-enrollment-mismatch",
+      "summary": "Debug/source EventStore v7+ vs pinned Platform b96d43b0 domain-service:process unbound-only enrollment mismatch remains open for source-mode qualification; this qualification ran in package mode against catalog-pinned Hexalith.EventStore 6.0.0 NuGet packages."
+    },
+    {
+      "id": "EXT-ES-EVENT-EVOLUTION-TRANSFORMING-IDENTITY",
+      "category": "governed-payload-evolution",
+      "summary": "Original-byte identity across SDK intake, catch-up, and rebuild for transforming/renaming upcasters (plus provider-binding rename dispatch) remains tracked prior to introducing transforming or renaming upcasters (zero exist in v1 inventory today)."
+    },
+    {
+      "id": "SM4-AND-BOUNDED-HISTORY-RERUN",
+      "category": "performance-and-capacity-acceptance",
+      "summary": "Live SM4 and bounded-history acceptance re-run on the December 14 candidate runtime remains open if required before closure."
+    },
+    {
+      "id": "PLATFORM-STORY-10-1-STAGING-GATE",
+      "category": "external-staging-gate",
+      "summary": "Platform Story 10.1 staging release selection, owner-provisioned Keycloak enrollment, and deployed-consumer verification remain blocked-before-hosted-render."
+    },
+    {
+      "id": "DEC-A8-HOLD-AND-GOVERNANCE-APPROVALS",
+      "category": "governance",
+      "summary": "DEC-A8-HOLD stays active, Story 12.2 stays in-review, and Jerome's PD10/A6b approval on 988513b1... plus separate closure decision remain open."
+    }
+  ]
+}

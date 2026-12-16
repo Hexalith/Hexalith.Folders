@@ -62,3 +62,7 @@ Release stakeholders can close ratified security and operational-truth defects o
 - parent — `_bmad-output/initiative-folders/initiative-folders.md`, Requirements
 - canonical story definitions — `_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md`, Epic 13
 - execution authority — `_bmad-output/planning-artifacts/planning-story-manifest.yaml`
+
+## Notes
+
+- Decision: On 2026-12-16, Jerome authorized scoped execution for Story 13.3 under `docs/governance/approval-policy.md` and cleared its execution hold; remaining planned Epic 13 stories stay held pending ordinary story execution authorization.

@@ -27,12 +27,14 @@ references = [
   "_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md",
   "_bmad-output/planning-artifacts/planning-story-manifest.yaml",
   "_bmad-output/implementation-artifacts/evidence/story-12-2-committed-cohort-20261130.json",
+  "_bmad-output/implementation-artifacts/evidence/story-12-2-cutover-qualification-20261215.json",
 ]
 notes = [
   "Manifest authorization: held. Migration does not change it.",
   "Manifest execution rank: 21.",
   "Named prerequisites in the authority manifest: DEC-A8-HOLD, EXT-ES-EVENT-EVOLUTION.",
   "Decision: 2026-12-05, Jerome approved the focused Story 12.2 replan for tracker documentation only. Carry forward the 2026-11-30 qualification on Folders d4a22d5: all three disposable live scenarios (operational durability, authenticated folder durability, and bounded-history replay) passed with zero skips, and SM4 passed (command acknowledgement p95 692.763 ms against 1,000 ms and status-read p95 165.281 ms against 500 ms). This is not staging, deployed-consumer, or closure evidence.",
+  "Decision: 2026-12-16, Jerome recorded the 2026-12-15 local disposable package-mode cutover qualification on candidate eb86965e (Hexalith.EventStore 6.0.0 NuGet, run-owned Keycloak 26.6.4, all 5 cutover checks passed, 0 cutover blockers, superseding the 2026-12-13 re-qualified run). Story 12.2 stays in review with its 5 recorded open gates (PLATFORM-STORY-10-1-STAGING-GATE, DEC-A8-HOLD-AND-GOVERNANCE-APPROVALS, SM4-AND-BOUNDED-HISTORY-RERUN, BLOCKER-12-2-QUAL-03, EXT-ES-EVENT-EVOLUTION-TRANSFORMING-IDENTITY); PD10/A6b approval on 988513b1... and any SM4/bounded-history re-run are deferred until staging/closure.",
   "First open external handoff: Platform Story 10.1 (Enroll Folders into staging). The Hexalith.Platform Administrator who owns the shared staging Keycloak realm confirms the exact staging release and supplies the owner-approved manifest for its actual cohort, replicas, and grants through protected Folders:WorkloadEnrollment:ManifestPath and Folders:WorkloadEnrollment:ManifestSha256 references. The metadata-only receipt records approval of the provider artifact, TLS origin, and signer, plus successful Platform consumer verification. This unlocks collection of deployed evidence once staging execution is authorized. Platform Story 2.12 run-owned enrollment does not satisfy this handoff.",
   "Open deployed-consumer evidence: Platform and Folders record bound source reads, critical flows, and eligible McpCli operations against the exact staging release and actual deployed consumers.",
   "Open PD10/A6b approval: Jerome records a decision for the selected current candidate after its technical checks. Historical regeneration and prior approvals do not approve the current candidate.",
