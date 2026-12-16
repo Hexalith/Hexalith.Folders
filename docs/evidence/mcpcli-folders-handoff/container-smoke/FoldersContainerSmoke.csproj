@@ -1,0 +1,22 @@
+<Project Sdk="Aspire.AppHost.Sdk/17.0.0">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Configuration>Release</Configuration>
+    <Configurations>Release</Configurations>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SuppressAspireAppHostSdkObsoleteWarning>true</SuppressAspireAppHostSdkObsoleteWarning>
+    <AspireUseCliBundle>true</AspireUseCliBundle>
+    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Hexalith.Folders.Aspire" Version="[$(FoldersAspireVersion)]" />
+    <Content Include="DaprComponents/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="images.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RequireFoldersReleaseVersion" BeforeTargets="CollectPackageReferences;PrepareForBuild">
+    <Error Condition="'$(FoldersAspireVersion)' == ''" Text="Set FoldersAspireVersion to the exact helper release under test." />
+  </Target>
+</Project>
