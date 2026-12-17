@@ -1,7 +1,10 @@
 ---
 title: "Consolidate deterministic time, context, and path test helpers"
 ticket: 7
-status: built
+status: in-review
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 ---
 
 # Consolidate deterministic time, context, and path test helpers
@@ -64,9 +67,9 @@ The 2026-12-17 board reconciliation places Story 11.7 in review. Commit `9a3282d
 - [x] [Review][Decision] (`F18`, `low`, `blind-hunter+edge-case-hunter+intent-alignment`) No consumer migration note for approved Server-to-core interface relocation — **resolved (Option 1, 2026-12-17): accepted without retroactive migration note (`Server` is non-packable; `v2.5.0`–`v2.7.0` already shipped)** [src/Hexalith.Folders/Authorization/ITenantContextAccessor.cs:1].
 - [x] [Review][Decision] (`F19`, `low`, `blind-hunter+intent-alignment`) Archived `spec-11-7` inserted approved exception inside `<frozen-after-approval>` without a proposal reference — **resolved (Option 1, 2026-12-17): preserve archived approval record untouched per `AGENTS.md`** [_bmad-output/implementation-artifacts/spec-11-7-consolidate-deterministic-time-context-and-path-test-helpers.md:28].
 - [x] [Review][Decision] (`F20`, `low`, `blind-hunter+edge-case-hunter+intent-alignment`) Archived `spec-11-7` cites `c26184fc` instead of parent `c815de07`, states no commit was created, omits three suite runs, and leaves stale `Code Map` — **resolved (Option 1, 2026-12-17): preserve archived `spec-11-7` untouched; superseded by the `41c24f97` + `bfa77871` record above** [_bmad-output/implementation-artifacts/spec-11-7-consolidate-deterministic-time-context-and-path-test-helpers.md:109].
-- [ ] [Review][Patch] (`F1`, `medium`, `verification-gap+blind-hunter+intent-alignment`) Add `src/Hexalith.Folders.Testing/{Authentication,Paths,Time}` to `scripts/pd10-v2-coverage-roots.txt` and `Pd10CandidateCoverage.RequiredPaths`, add omission `[InlineData]` cases in `Pd10ConformanceSetTests`, and regenerate the pending PD10 manifest (3 digest updates only; authorized 2026-12-17) [scripts/pd10-v2-coverage-roots.txt:7]
-- [ ] [Review][Patch] (`F2`, `medium`, `verification-gap+blind-hunter`) Add isolated subprocess test covering `RepositoryTestPaths.FindRootFromAppBaseOrCurrentDirectory` CWD fallback, dual-root app-base precedence, and both-miss returning `null` [tests/Hexalith.Folders.Testing.Tests/Unit/RepositoryTestPathsTests.cs:119]
-- [ ] [Review][Patch] (`F3`, `medium`, `verification-gap+blind-hunter`) Add executable package-only consumer probe in `validate-consumer-package-references.py` referencing only `Hexalith.Folders.Testing` and exercising all five helpers and both relocated `Hexalith.Folders.Authorization` interfaces [scripts/validate-consumer-package-references.py:55]
+- [x] [Review][Patch] (`F1`, `medium`, `verification-gap+blind-hunter+intent-alignment`) Add `src/Hexalith.Folders.Testing/{Authentication,Paths,Time}` to `scripts/pd10-v2-coverage-roots.txt` and `Pd10CandidateCoverage.RequiredPaths`, add omission `[InlineData]` cases in `Pd10ConformanceSetTests`, and regenerate the pending PD10 manifest (3 digest updates only; authorized 2026-12-17) [scripts/pd10-v2-coverage-roots.txt:7]
+- [x] [Review][Patch] (`F2`, `medium`, `verification-gap+blind-hunter`) Add isolated subprocess test covering `RepositoryTestPaths.FindRootFromAppBaseOrCurrentDirectory` CWD fallback, dual-root app-base precedence, and both-miss returning `null` [tests/Hexalith.Folders.Testing.Tests/Unit/RepositoryTestPathsTests.cs:119]
+- [x] [Review][Patch] (`F3`, `medium`, `verification-gap+blind-hunter`) Add executable package-only consumer probe in `validate-consumer-package-references.py` referencing only `Hexalith.Folders.Testing` and exercising all five helpers and both relocated `Hexalith.Folders.Authorization` interfaces [scripts/validate-consumer-package-references.py:55]
 - [x] [Review][Defer] (`F4`, `medium`, `blind-hunter`) Track pre-existing flaky concurrent-writer test `OperationalStatusPersistenceTests.IndependentWritersForTheSameDeliveryConvergeWithoutDoubleAdvance` outside Story 11.7 prose [tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusPersistenceTests.cs:55] — deferred: pre-existing intermittent failure not caused by `9a3282d9`; passed on `41c24f97` in CI run `49995279767` (3,375 total, 0 failed, 0 skipped, 2 explicit not run); recorded in `_bmad-output/initiative-folders/deferred-work.md` (and open a standalone GitHub issue/backlog ticket if desired per `hexalith-llm-instructions.md:360`).
 
 #### Rejected (21)
@@ -92,3 +95,26 @@ The 2026-12-17 board reconciliation places Story 11.7 in review. Commit `9a3282d
 - `R78` (`intent-alignment`, `low`): Archived `spec-11-7` says 128 invalidated entries vs 120 modified / 10 removed / 7 added in YAML; `Pd10ConformanceSetTests` enforces exact current digests.
 - `R80` (`intent-alignment`, `low`): Keeping production `FixedUtcClock` where only `IUtcClock` is needed (66 files / 190 matches) is an intentional boundary (Blind 1).
 - `R81` (`intent-alignment`, `low`): Exposing `Set` on `TestTenantContextAccessor` and keeping thin per-file `FindRepositoryRoot()` wrappers is an ergonomics choice whose change adds churn with no defect.
+
+## Review Triage Log
+
+| Quick review finding | Verdict and route | Evidence |
+|---|---|---|
+| F1, PD10 inventory could silently omit shared helpers | Medium, existing approved patch | The generator and independent closure both missed the extracted helper directories. Five omission cases cover the existing helper files. |
+| F2, public repository lookup lacked isolated coverage | Medium, existing approved patch | The seeded tests bypassed the public wrapper. A relocated subprocess exercises both misses, the working-directory fallback, and app-base precedence. |
+| F3, packed Testing API lacked an executable check | Medium, existing approved patch | The generic package consumers compiled an empty class. The new executable references Testing and exercises the five helpers and two core authorization interfaces. |
+| Repository-path assertion failures disclosed absolute paths | Low, patch | The original assertions passed resolved checkout and temporary paths as expected and actual strings. The assertions now compare paths ordinally and report only the lookup scenario. |
+| F5, historical Builds pin rewind | Medium, existing owner disposition | CiCd restored the pin in `41c24f97eac1b86fe6df315af989dbcfe6a2898a`. The current patch uses the CiCd pin from the verification base. |
+
+## Review patch verification (2026-12-17)
+
+- The isolated verification checkout used published `main` at `8a852fbe7678593b58915d9d1dd6fa65d63cf9c1`, its tracked Builds pin `1baff7c591cc184838d7b269301626b1b13c9ee3` (`v6.20.0`), and the local review patch (SHA-256 `9406d05c8ac313730cf45c50df9b662d252832ae6fe521cac132bd2d1c6338a7`). Aspire start and describe succeeded on the base, and the isolated AppHost stopped successfully.
+- Release restore and build succeeded with zero warnings and errors. The full Testing suite passed 198/198, including the isolated subprocess, and the complete Contracts hook passed 731/731. All 38 focused PD10 tests passed. The pending manifest still lists 1,867 inputs. Its three approved input digests and the aggregate digest changed. Its approval and routing metadata matched the base.
+- The release-package dry run validated all six packages and five isolated consumers. The Testing consumer used a single package reference and exercised the five helpers and both core authorization interfaces. The Python release-package contract tests passed 5/5.
+- The full browser hook passed 68/68 on the single rerun after an intermittent focus failure in `FolderNavigationInteractionTests.OpenFolder_AfterTheCircuitConnects_NavigatesToTheFolderDetail`. The standalone accessibility lane passed 23/23. The intermittent browser failure is recorded in `deferred-work.md`.
+- Whitespace, Release-mode analyzers, safety invariants, governance completeness, security redaction, the contract spine, and contract parity passed. The first analyzer invocation used the default dependency mode and hit Aspire workspace-loading diagnostics. The Release-mode run used the same package graph as the build.
+- `python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.Server.Tests` exited 1. The default run reported 2 failures and 11 explicit cases not run out of 2,106. The same two signed callbacks and freshness assertions failed in the 58-case gateway class. The hook stopped before the explicit workload checks.
+- `dotnet tests/Hexalith.Folders.IntegrationTests/bin/Release/net11.0/Hexalith.Folders.IntegrationTests.dll -noLogo -noColor` exited 1. Eight of 904 cases failed in `AspireTopologyTests` because the EventStore SDK could not find `DaprComponents/accesscontrol.yaml` in the test output. The focused topology run reproduced those eight failures.
+- `CI=true UseNuGetDeps=true python3 -B references/Hexalith.Builds/Github/lib/ci_pipeline.py --phase unit --repository Hexalith/Hexalith.Folders` exited 2. `McpCliGatewayToActorPersistenceTests.UnauthorizedRevokedAndForgedTenantCommandsFailClosedWithZeroPersistedMutations` received `InvalidOperationException` where it expected `DomainServiceSafeDenialException` (1 of 279 EventStore cases). The focused test reproduced the failure. Samples and CLI passed in the shared stage. LoadTests, MCP, Testing, UI, and Workers passed separately after the shared stage stopped.
+- The complete Client hook passed 461/461. The Core hook reported zero failures out of 3,375, with the two explicit provider cases omitted under the disposition above. The AppHost hook reported zero failures in the 198-case model suite with its 18 expected explicit cases and passed all five Keycloak cohort checks.
+- **Verdict:** All three review patches passed their checks. Story 11.7 remains in review while the repository-level failures block closure.

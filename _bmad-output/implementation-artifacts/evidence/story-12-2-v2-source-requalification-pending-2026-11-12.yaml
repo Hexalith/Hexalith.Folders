@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: a213db80f982e92f5ff998f3d54b4743696ca00cc37372d373fc02b0fc567d73
+candidate_set_sha256: cad82fd86c20b11f4a895d56025ffaf8fe6ce241a3659548d87334d759a1ef37
 artifact_count: 1867
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -110,8 +110,8 @@ artifacts:
     sha256: 2c129ee0460c8504cd2c69a1345ebd89e75bae8418cc6551ea23e992e1f75deb
   - path: "scripts/pd10-v2-coverage-roots.txt"
     kind: file
-    bytes: 405
-    sha256: 58a40a8e1ac985408e1c1c801b4d96f39ad3d63df1bca0de48060ddeab3a5db7
+    bytes: 518
+    sha256: 1425783b30fd0d5db6e52e1109a5102b89d350790b0a6e301be65a34111299c7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
     bytes: 135209
@@ -5390,12 +5390,12 @@ artifacts:
     sha256: b8d6a28e6aa140fb7ce38558f723f949f4838e26d19714b3a4360c519d8cdc3e
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/Pd10CandidateCoverage.cs"
     kind: file
-    bytes: 8115
-    sha256: 7e0ff11c833ca964b5f8b0900d54fd329df6a1dda582e4fc2908388ac127d141
+    bytes: 8297
+    sha256: 1e4f0ba2f605ae53b57fb3eacace860a2e84684e10ba96d98ac16c3c2d17ce55
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/Pd10ConformanceSetTests.cs"
     kind: file
-    bytes: 11509
-    sha256: 9c91c8687d23f829a3d29c029af8b0a0afc0abd5f4d69a0b48ac5ef220b61cd7
+    bytes: 11937
+    sha256: 59f26a046626398fe1501df3c6f1d105dd2c941e779c5b58d92fc4bec57ae60e
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/Pd10V2CandidateContractTests.cs"
     kind: file
     bytes: 10895

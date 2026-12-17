@@ -102,7 +102,12 @@ internal static class Pd10CandidateCoverage
         }
         foreach (string directory in new[]
         {
-            "src/Hexalith.Folders.Cli", "src/Hexalith.Folders.Mcp", "src/shared",
+            "src/Hexalith.Folders.Cli",
+            "src/Hexalith.Folders.Mcp",
+            "src/Hexalith.Folders.Testing/Authentication",
+            "src/Hexalith.Folders.Testing/Paths",
+            "src/Hexalith.Folders.Testing/Time",
+            "src/shared",
             "tests/Hexalith.Folders.Contracts.Tests",
         })
         {

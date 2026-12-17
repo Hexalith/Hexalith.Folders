@@ -115,6 +115,11 @@ public sealed class Pd10ConformanceSetTests
     [InlineData("src/Hexalith.Folders.Contracts/Aggregates/StreamNameSegment.cs")]
     [InlineData("src/Hexalith.Folders/Hashing/LengthPrefixedHash.cs")]
     [InlineData("src/Hexalith.Folders.Server/Authentication/HumanAuthorityReceiptVerifier.cs")]
+    [InlineData("src/Hexalith.Folders.Testing/Authentication/TestClaimTransformEvidenceAccessor.cs")]
+    [InlineData("src/Hexalith.Folders.Testing/Authentication/TestTenantContextAccessor.cs")]
+    [InlineData("src/Hexalith.Folders.Testing/Paths/CanonicalPathTestData.cs")]
+    [InlineData("src/Hexalith.Folders.Testing/Paths/RepositoryTestPaths.cs")]
+    [InlineData("src/Hexalith.Folders.Testing/Time/FixedTimeProvider.cs")]
     [InlineData("tests/tools/Task36FoldObserver/Task36FoldObserver.csproj")]
     [InlineData("tests/tools/Task36FoldObserver/FoldDiagnosticObserver.cs")]
     public void CandidateCoverageRejectsAnOmittedExtractedOrTransitiveDependency(string removedPath)

@@ -18,6 +18,8 @@ from release_package_contract import ROOT, validate_packages
 EXTENSION_PACKAGE = "Hexalith.Folders.EventStoreExtensions"
 EXTENSION_CONTRACTS_PACKAGE = "Hexalith.Folders.Contracts"
 EXTENSION_LOADER_PROBE = ROOT / "tests" / "tools" / "EventStoreExtensionConsumer" / "Program.cs"
+TESTING_PACKAGE = "Hexalith.Folders.Testing"
+TESTING_PROBE = ROOT / "tests" / "tools" / "TestingPackageConsumer" / "Program.cs"
 EXTENSION_CONSUMER_PACKAGES = {
     name.casefold()
     for name in (
@@ -32,7 +34,12 @@ EXTENSION_CONSUMER_PACKAGES = {
 
 
 def write_consumer(
-    root: pathlib.Path, name: str, packages: dict[str, str], program: pathlib.Path | None = None
+    root: pathlib.Path,
+    name: str,
+    packages: dict[str, str],
+    program: pathlib.Path | None = None,
+    *,
+    aspnet_framework: bool = True,
 ) -> pathlib.Path:
     """Write an isolated package-only consumer project."""
 
@@ -47,7 +54,8 @@ def write_consumer(
     if program is not None:
         element_tree.SubElement(properties, "OutputType").text = "Exe"
     references = element_tree.SubElement(root_element, "ItemGroup")
-    element_tree.SubElement(references, "FrameworkReference", {"Include": "Microsoft.AspNetCore.App"})
+    if aspnet_framework:
+        element_tree.SubElement(references, "FrameworkReference", {"Include": "Microsoft.AspNetCore.App"})
     for package_id, version in packages.items():
         element_tree.SubElement(references, "PackageReference", {"Include": package_id, "Version": version})
     element_tree.ElementTree(root_element).write(project, encoding="utf-8", xml_declaration=False)
@@ -136,11 +144,15 @@ def main() -> int:
             {EXTENSION_PACKAGE: version, "Hexalith.EventStore.Server": server_version},
             EXTENSION_LOADER_PROBE,
         )
+        testing_consumer = write_consumer(
+            root, "TestingPackageConsumer", {TESTING_PACKAGE: version}, TESTING_PROBE, aspnet_framework=False
+        )
         projects = [
             write_consumer(root, "PrimaryPackagesConsumer", dict.fromkeys(package_ids[:split], version)),
             write_consumer(root, "ExtendedPackagesConsumer", dict.fromkeys(package_ids[split:], version)),
             extension_consumer,
             loader_consumer,
+            testing_consumer,
         ]
         environment = os.environ.copy()
         environment["NUGET_PACKAGES"] = str(root / ".nuget" / "packages")
@@ -162,14 +174,15 @@ def main() -> int:
                 check=True,
             )
 
-        subprocess.run(
-            ["dotnet", "run", "--project", str(loader_consumer), "--configuration", "Release", "--no-build"],
-            cwd=loader_consumer.parent,
-            env=environment,
-            check=True,
-        )
+        for project in (loader_consumer, testing_consumer):
+            subprocess.run(
+                ["dotnet", "run", "--project", str(project), "--configuration", "Release", "--no-build"],
+                cwd=project.parent,
+                env=environment,
+                check=True,
+            )
 
-    print(f"Validated four package-only consumers for all {len(package_ids)} packages at {version}.")
+    print(f"Validated {len(projects)} package-only consumers for all {len(package_ids)} packages at {version}.")
     return 0
 
 
