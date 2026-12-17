@@ -20,6 +20,7 @@ public sealed class Pd10V2ContractTests
     public void V2PublishesExactly49ProtectedOperationsWithClosedPreObservationOutcomes()
     {
         YamlMappingNode root = LoadMapping(V2Path);
+        YamlMappingNode schemas = Mapping(Mapping(root, "components"), "schemas");
         YamlMappingNode paths = Mapping(root, "paths");
         List<(string Path, YamlMappingNode Operation)> operations = [];
         foreach (KeyValuePair<YamlNode, YamlNode> pathEntry in paths.Children)
@@ -42,11 +43,39 @@ public sealed class Pd10V2ContractTests
         foreach ((string _, YamlMappingNode operation) in operations)
         {
             string operationId = Scalar(operation, "operationId");
-            string[] statuses = Mapping(operation, "responses").Children.Keys.Select(Scalar).ToArray();
+            YamlMappingNode responses = Mapping(operation, "responses");
+            string[] statuses = responses.Children.Keys.Select(Scalar).ToArray();
             statuses.ShouldContain("401", operationId);
             statuses.ShouldContain("404", operationId);
             statuses.ShouldContain("503", operationId);
             statuses.ShouldNotContain("403", operationId);
+
+            Scalar(Mapping(responses, "401"), "$ref").ShouldBe("#/components/responses/AuthenticationFailure401", operationId);
+            Scalar(Mapping(responses, "404"), "$ref").ShouldBe("#/components/responses/SafeDenial404", operationId);
+
+            YamlMappingNode unavailable503 = Mapping(responses, "503");
+            if (unavailable503.Children.TryGetValue(new YamlScalarNode("$ref"), out YamlNode? direct503Ref))
+            {
+                Scalar(direct503Ref).ShouldBe("#/components/responses/ProtectedOperationUnavailable503", operationId);
+            }
+            else
+            {
+                string unavailableSchemaRef = Scalar(
+                    Mapping(Mapping(Mapping(unavailable503, "content"), "application/problem+json"), "schema"),
+                    "$ref");
+                unavailableSchemaRef.ShouldStartWith("#/components/schemas/", Case.Sensitive, operationId);
+                string unavailableSchemaName = unavailableSchemaRef["#/components/schemas/".Length..];
+                if (unavailableSchemaName != "AuthorityUnavailableProblem")
+                {
+                    string[] oneOfRefs = Sequence(Mapping(schemas, unavailableSchemaName), "oneOf")
+                        .Children
+                        .OfType<YamlMappingNode>()
+                        .Where(branch => branch.Children.ContainsKey(new YamlScalarNode("$ref")))
+                        .Select(branch => Scalar(branch, "$ref"))
+                        .ToArray();
+                    oneOfRefs.ShouldContain("#/components/schemas/AuthorityUnavailableProblem", operationId);
+                }
+            }
 
             string[] categories = Sequence(operation, "x-hexalith-canonical-error-categories").Children.Select(Scalar).ToArray();
             categories.ShouldContain("authentication_failure", operationId);
@@ -81,10 +110,18 @@ public sealed class Pd10V2ContractTests
     public void FolderScopedDiagnosticsAndTaskStatusCarryExplicitFolderAuthorityAndTaskBinding()
     {
         YamlMappingNode paths = Mapping(LoadMapping(V2Path), "paths");
-        paths.Children.Keys.Select(Scalar).ShouldContain("/api/v2/folders/{folderId}/ops-console/readiness-diagnostics");
-        paths.Children.Keys.Select(Scalar).ShouldContain("/api/v2/folders/{folderId}/ops-console/projection-freshness");
+        string readinessPath = "/api/v2/folders/{folderId}/ops-console/readiness-diagnostics";
+        string freshnessPath = "/api/v2/folders/{folderId}/ops-console/projection-freshness";
+        paths.Children.Keys.Select(Scalar).ShouldContain(readinessPath);
+        paths.Children.Keys.Select(Scalar).ShouldContain(freshnessPath);
         string taskPath = "/api/v2/folders/{folderId}/tasks/{taskId}/status";
         paths.Children.Keys.Select(Scalar).ShouldContain(taskPath);
+
+        YamlMappingNode readiness = Mapping(Mapping(paths, readinessPath), "get");
+        Sequence(Mapping(readiness, "x-hexalith-authorization"), "requiredScopes").Children.Select(Scalar).ShouldContain("folder");
+
+        YamlMappingNode freshness = Mapping(Mapping(paths, freshnessPath), "get");
+        Sequence(Mapping(freshness, "x-hexalith-authorization"), "requiredScopes").Children.Select(Scalar).ShouldContain("folder");
 
         YamlMappingNode task = Mapping(Mapping(paths, taskPath), "get");
         YamlMappingNode authorization = Mapping(task, "x-hexalith-authorization");

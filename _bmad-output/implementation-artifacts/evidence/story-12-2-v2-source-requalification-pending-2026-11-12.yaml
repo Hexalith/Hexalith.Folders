@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: cad82fd86c20b11f4a895d56025ffaf8fe6ce241a3659548d87334d759a1ef37
+candidate_set_sha256: 08ec2b504b10bbbe57cb240a196a5c4702c30a0c6e7c3876bcf1f5645af38d80
 artifact_count: 1867
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -98,8 +98,8 @@ artifacts:
     sha256: 9be8e942357177c29d9fb185cde3226926c7f429a8ee264c6c9d459baacfd27c
   - path: "scripts/generate-pd10-v2-contract.py"
     kind: file
-    bytes: 67933
-    sha256: 38d67dc43e5640b5ea899a416aeec90bfa804ee4e1259f19862cd4fec9a737fb
+    bytes: 68394
+    sha256: b29f84cc9b315b92e76d002dd180478c82bc7947c78d17dccca220ed1c4c691f
   - path: "scripts/generate-pd10-v2-runtime-catalog.py"
     kind: file
     bytes: 4534
@@ -5338,8 +5338,8 @@ artifacts:
     sha256: 2bae1840f9ca5d938ef9eee894663db64eada29dfe23633ea42e76981e2b562b
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/AuthorizationMatrixContractTests.cs"
     kind: file
-    bytes: 47617
-    sha256: c118071700588801cba6a4b38675595aa4a4b9cb9660fc73edd32e9411477dd4
+    bytes: 49540
+    sha256: 6a13daa24cfcd2e62362c0d9cb52e130d4383dff1d9ca320e9ab908ccb542d7c
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/CommitStatusContractGroupTests.cs"
     kind: file
     bytes: 25823
@@ -5402,12 +5402,12 @@ artifacts:
     sha256: 2832954bfcd49d03ae6559db0f60e73d4de00d614facb02ea5b8e6804aa8dd44
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/Pd10V2ContractTests.cs"
     kind: file
-    bytes: 25483
-    sha256: ae750e7884a22803d87810573fccd836af746cfc73b15a1d1a4bec64b81bab76
+    bytes: 27774
+    sha256: 4e7d98f8cd4cad6e859c5df88ca6e7062336010db3ac5f653f60e0df1638b0d3
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/Pd10V2GeneratorTests.cs"
     kind: file
-    bytes: 12586
-    sha256: a7ead88bb00eea3197ea2165a2fc8a006711cfc0059c2b04066df3a996fda63e
+    bytes: 13693
+    sha256: 8cb283f7e1af52355ac47acf875ed47ea60bb715ccf355eadc7e32e414921f15
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/ProviderCompatibilityCatalogContractTests.cs"
     kind: file
     bytes: 15445

@@ -12,6 +12,7 @@ public sealed class Pd10V2GeneratorTests
     private static readonly string RepositoryRoot = FindRepositoryRoot();
     private static readonly string GeneratorPath = Path.Combine(RepositoryRoot, "scripts", "generate-pd10-v2-contract.py");
     private static readonly string SourcePath = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Contracts", "openapi", "baselines", "hexalith.folders.v1.pd10.yaml");
+    private static readonly string ActiveV1Path = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Contracts", "openapi", "hexalith.folders.v1.yaml");
     private static readonly string MatrixPath = Path.Combine(RepositoryRoot, "docs", "contract", "authorization-matrix.md");
     private static readonly string CandidatePath = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Contracts", "openapi", "hexalith.folders.v2.yaml");
     private static readonly string RuntimeCatalogGeneratorPath = Path.Combine(RepositoryRoot, "scripts", "generate-pd10-v2-runtime-catalog.py");
@@ -183,6 +184,20 @@ public sealed class Pd10V2GeneratorTests
     }
 
     [Fact]
+    public void GeneratorAcceptsExplicitActiveV1OverlayAndRejectsOutputAlias()
+    {
+        string output = NewTempPath("candidate-explicit-active-v1.yaml");
+
+        Run(SourcePath, MatrixPath, output, out string diagnostics, ActiveV1Path).ShouldBe(0, diagnostics);
+        File.ReadAllBytes(output).ShouldBe(File.ReadAllBytes(CandidatePath));
+
+        string before = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(ActiveV1Path)));
+        Run(SourcePath, MatrixPath, ActiveV1Path, out string aliasDiagnostics, ActiveV1Path).ShouldNotBe(0);
+        aliasDiagnostics.ShouldContain("must not alias", Case.Insensitive);
+        Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(ActiveV1Path))).ShouldBe(before);
+    }
+
+    [Fact]
     public void RuntimeCatalogGeneratorReproducesTheCommittedCatalogByteForByte()
     {
         string output = NewTempPath("Pd10V2RuntimeResponseCatalog.g.cs");
@@ -220,7 +235,7 @@ public sealed class Pd10V2GeneratorTests
         diagnostics.ShouldContain("Duplicate operation row", Case.Sensitive);
     }
 
-    private static int Run(string source, string matrix, string output, out string diagnostics)
+    private static int Run(string source, string matrix, string output, out string diagnostics, string? activeV1 = null)
     {
         ProcessStartInfo startInfo = new("python3")
         {
@@ -236,6 +251,11 @@ public sealed class Pd10V2GeneratorTests
         startInfo.ArgumentList.Add(matrix);
         startInfo.ArgumentList.Add("--output");
         startInfo.ArgumentList.Add(output);
+        if (!string.IsNullOrWhiteSpace(activeV1))
+        {
+            startInfo.ArgumentList.Add("--active-v1");
+            startInfo.ArgumentList.Add(activeV1);
+        }
 
         using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start the PD10 v2 generator.");
         string stdout = process.StandardOutput.ReadToEnd();

@@ -196,11 +196,18 @@ CONTEXT_QUERY_OPERATIONS = {
 }
 
 
+def default_active_v1_path() -> Path:
+    return Path(__file__).resolve().parents[1].joinpath(
+        "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml"
+    )
+
+
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--matrix", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--active-v1", default=default_active_v1_path(), type=Path)
     return parser.parse_args()
 
 
@@ -1012,7 +1019,11 @@ def build_runtime_problem_inventory(node: Any, *, include_direct: bool = True) -
     return [inventory[key] for key in sorted(inventory, key=lambda item: tuple(str(part) for part in item))]
 
 
-def transform(source: dict[str, Any], matrix: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def transform(
+    source: dict[str, Any],
+    matrix: dict[str, dict[str, Any]],
+    active_v1_path: Path | None = None,
+) -> dict[str, Any]:
     contract: dict[str, Any] = {}
     for key, value in copy.deepcopy(source).items():
         contract[key] = value
@@ -1028,11 +1039,8 @@ def transform(source: dict[str, Any], matrix: dict[str, dict[str, Any]]) -> dict
     components = contract["components"]
     # Carry only the approved content changes forward from the active v1 contract.
     # The disabled candidate keeps its own decorated batch transport.
-    active_v1 = yaml.safe_load(
-        Path(__file__).resolve().parents[1].joinpath(
-            "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml"
-        ).read_text(encoding="utf-8")
-    )
+    resolved_active_v1 = active_v1_path if active_v1_path is not None else default_active_v1_path()
+    active_v1 = yaml.safe_load(resolved_active_v1.read_text(encoding="utf-8"))
     active_components = active_v1["components"]
     file_operations = {
         operation["operationId"]: operation
@@ -1474,9 +1482,11 @@ def main() -> int:
         raise ValueError("Candidate output must not alias the immutable historical v1 source.")
     if arguments.output.resolve() == arguments.matrix.resolve():
         raise ValueError("Candidate output must not alias the authorization matrix input.")
+    if arguments.output.resolve() == arguments.active_v1.resolve():
+        raise ValueError("Candidate output must not alias the active v1 overlay input.")
     source = yaml.safe_load(arguments.source.read_text(encoding="utf-8"))
     matrix = read_matrix(arguments.matrix)
-    candidate = transform(source, matrix)
+    candidate = transform(source, matrix, arguments.active_v1)
     validate_declared_examples(candidate)
     validate_declared_statuses_have_runtime_tuples(candidate)
     serialized = yaml.safe_dump(candidate, sort_keys=False, allow_unicode=False, width=160)

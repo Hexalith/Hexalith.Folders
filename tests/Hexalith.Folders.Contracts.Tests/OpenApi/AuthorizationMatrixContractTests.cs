@@ -519,6 +519,40 @@ public sealed class AuthorizationMatrixContractTests
     }
 
     [Fact]
+    public void AuthorizationMatrixMatchesV2CandidateAccessStatesFamiliesAndPerOperationFamilyBindings()
+    {
+        MatrixDocument matrix = LoadMatrix();
+        YamlMappingNode root = LoadYamlMapping(OpenApiPath);
+        YamlMappingNode candidateMetadata = RequiredMapping(root, "x-hexalith-pd10-candidate");
+
+        string[] candidateAccessStates = [.. ChildValues(candidateMetadata, "accessStates")];
+        string[] matrixAccessStates = [.. CanonicalActors, .. matrix.NegativeStates.Select(state => state.State)];
+        candidateAccessStates.Length.ShouldBe(14);
+        candidateAccessStates.ShouldBe(matrixAccessStates, ignoreOrder: true);
+
+        string[] candidateFamilies = [.. ChildValues(candidateMetadata, "protectedOperationFamilies")];
+        string[] matrixFamilies = [.. matrix.Families.Select(family => family.Family)];
+        candidateFamilies.Length.ShouldBe(11);
+        candidateFamilies.ShouldBe(matrixFamilies, ignoreOrder: true);
+        candidateFamilies.ShouldContain("incident-evidence");
+
+        SpineOperation[] spine = LoadSpineOperations();
+        spine.Length.ShouldBe(matrix.Operations.Length);
+        Dictionary<string, SpineOperation> spineById = spine.ToDictionary(operation => operation.OperationId, StringComparer.Ordinal);
+        foreach (OperationRow row in matrix.Operations)
+        {
+            spineById.TryGetValue(row.OperationId, out SpineOperation? declared).ShouldBeTrue(row.OperationId);
+            declared!.OperationFamily.ShouldBe(row.Family, row.OperationId);
+        }
+
+        foreach (FamilyRow family in matrix.Families)
+        {
+            spine.Count(operation => operation.OperationFamily == family.Family)
+                .ShouldBe(family.OperationCount, family.Family);
+        }
+    }
+
+    [Fact]
     public void AuthorizationMatrixFamilyVocabularyStaysDisjointFromC13TransportClassification()
     {
         MatrixDocument matrix = LoadMatrix();
@@ -864,6 +898,7 @@ public sealed class AuthorizationMatrixContractTests
                     RequiredScalar(operation, "operationId"),
                     verb.ToUpperInvariant(),
                     route,
+                    RequiredScalar(RequiredMapping(operation, "x-hexalith-authorization"), "operationFamily"),
                     parameterNames.Contains("folderId", StringComparer.Ordinal),
                     parameterNames.Contains("workspaceId", StringComparer.Ordinal),
                     parameterNames.Contains("taskId", StringComparer.Ordinal)
@@ -1074,6 +1109,7 @@ public sealed class AuthorizationMatrixContractTests
         string OperationId,
         string Method,
         string Path,
+        string OperationFamily,
         bool HasFolderScope,
         bool HasWorkspaceScope,
         bool HasTaskScope,
