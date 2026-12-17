@@ -66,3 +66,4 @@ Release stakeholders can close ratified security and operational-truth defects o
 ## Notes
 
 - Decision: On 2026-12-16, Jerome authorized scoped execution for Story 13.3 under `docs/governance/approval-policy.md` and cleared its execution hold; remaining planned Epic 13 stories stay held pending ordinary story execution authorization.
+- Decision: On 2026-12-17, Jerome kept Story 13.3 in `review` pending one full multi-lens code review pass and authorized scoped execution for Stories 13.2 and 13.6 under `docs/governance/approval-policy.md`, clearing their execution holds while keeping remaining planned Epic 13 stories (`13.4`, `13.5`, `13.7`) held.
