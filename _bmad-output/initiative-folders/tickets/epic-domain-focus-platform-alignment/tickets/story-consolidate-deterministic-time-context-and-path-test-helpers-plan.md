@@ -1,7 +1,7 @@
 ---
 title: "Consolidate deterministic time, context, and path test helpers"
 ticket: 7
-status: in-review
+status: done
 review: quick
 review_source: pinned
 lenses_ran: [quick]
@@ -25,7 +25,11 @@ The 2026-12-17 board reconciliation places Story 11.7 in review. Commit `9a3282d
 
 ## CI regression follow-up (2026-12-17)
 
-Commit `78c66f3f` passed the complete hosted Server hook and Stage 4 integration tests. Locally, all 58 gateway query cases, 904 integration cases, 38 focused PD10 cases, 68 browser cases, and 23 accessibility cases passed. The hosted browser hook reproduced the previously recorded `OpenFolder_AfterTheCircuitConnects_NavigatesToTheFolderDetail` focus failure. Story 11.7 remains in review pending a successful full run on `main`. [Hosted CI run](https://github.com/Hexalith/Hexalith.Folders/actions/runs/50133602866)
+Commit `78c66f3f` passed the complete hosted Server hook and Stage 4 integration tests. Locally, all 58 gateway query cases, 904 integration cases, 38 focused PD10 cases, 68 browser cases, and 23 accessibility cases passed. The hosted browser hook reproduced the previously recorded `OpenFolder_AfterTheCircuitConnects_NavigatesToTheFolderDetail` focus failure. This run left Story 11.7 in review. [Hosted CI run](https://github.com/Hexalith/Hexalith.Folders/actions/runs/50133602866)
+
+## Closure on main (2026-12-17)
+
+Story 11.7 closed after full hosted CI passed on `2e813d2a` with the CiCd-owned Builds pin `v6.21.0`. The complete Server hook, Stage 4 integration tests, and complete AppHost and browser hook passed. The browser test fix in `8c13266f` waits for interactive controls before exercising keyboard focus and navigation. It passed ten focused repetitions and all 68 browser tests locally, followed by two successful full hosted runs. [Product CI](https://github.com/Hexalith/Hexalith.Folders/actions/runs/50140378041) · [CI at closure](https://github.com/Hexalith/Hexalith.Folders/actions/runs/50146361747)
 
 ## Closure verification and verdict (2026-12-17)
 

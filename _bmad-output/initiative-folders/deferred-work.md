@@ -3818,6 +3818,7 @@ archived: 2026-12-01
   summary: Investigate the intermittent focus assertion failure in `FolderNavigationInteractionTests.OpenFolder_AfterTheCircuitConnects_NavigatesToTheFolderDetail`.
   evidence: The Open folder button stayed disabled during the first unfiltered browser run on the Story 11.7 review patch. The single full rerun passed all 68 cases with the same inputs.
   recurrence: Hosted CI reproduced the focus failure on `78c66f3f` after the Server hook and Stage 4 integration tests passed. The same browser suite passed all 68 cases locally. The smoke test now waits for the page controls to become interactive before pressing Tab. [Hosted failure](https://github.com/Hexalith/Hexalith.Folders/actions/runs/50133602866/job/154587153736)
+  resolution: Commit `8c13266f` passed ten focused repetitions and the full local browser suite. The full hosted browser hook then passed on `0a09860e` and on `2e813d2a`. [CI at closure](https://github.com/Hexalith/Hexalith.Folders/actions/runs/50146361747)
 
 ## Deferred from: code review of story-credential-file-0600-permissions-plan (2026-12-17)
 
