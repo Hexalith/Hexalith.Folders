@@ -23,6 +23,10 @@ The 2026-12-17 board reconciliation places Story 11.7 in review. Commit `9a3282d
 - Record the disposition of the two manual external-provider cases omitted from the archived core run and run them if required by the closure gate. Track `OperationalStatusPersistenceTests.IndependentWritersForTheSameDeliveryConvergeWithoutDoubleAdvance` as a pre-existing intermittent failure. It passed on the single full rerun with the same test selection.
 - Record the review outcome before closing the story.
 
+## CI regression follow-up (2026-12-17)
+
+Commit `78c66f3f` passed the complete hosted Server hook and Stage 4 integration tests. Locally, all 58 gateway query cases, 904 integration cases, 38 focused PD10 cases, 68 browser cases, and 23 accessibility cases passed. The hosted browser hook reproduced the previously recorded `OpenFolder_AfterTheCircuitConnects_NavigatesToTheFolderDetail` focus failure. Story 11.7 remains in review pending a successful full run on `main`. [Hosted CI run](https://github.com/Hexalith/Hexalith.Folders/actions/runs/50133602866)
+
 ## Closure verification and verdict (2026-12-17)
 
 - **Verdict:** **Blocked — hold in `review` for Jerome’s closure decision.** Frontmatter `status: built`, board `state: review`, and all existing approvals (2026-12-03 bounded refactor and pending PD10 refresh; 2026-12-16 execution-hold clearance) are preserved unchanged.

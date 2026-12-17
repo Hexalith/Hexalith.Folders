@@ -3817,3 +3817,9 @@ archived: 2026-12-01
 - source_plan: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-consolidate-deterministic-time-context-and-path-test-helpers-plan.md`
   summary: Investigate the intermittent focus assertion failure in `FolderNavigationInteractionTests.OpenFolder_AfterTheCircuitConnects_NavigatesToTheFolderDetail`.
   evidence: The Open folder button stayed disabled during the first unfiltered browser run on the Story 11.7 review patch. The single full rerun passed all 68 cases with the same inputs.
+  recurrence: Hosted CI reproduced the focus failure on `78c66f3f` after the Server hook and Stage 4 integration tests passed. The same browser suite passed all 68 cases locally. The smoke test now waits for the page controls to become interactive before pressing Tab. [Hosted failure](https://github.com/Hexalith/Hexalith.Folders/actions/runs/50133602866/job/154587153736)
+
+## Deferred from: code review of story-credential-file-0600-permissions-plan (2026-12-17)
+
+- Concurrent credential updates can drop a tenant entry (`src/Hexalith.Folders.Cli/Credentials/CredentialStore.cs:119`). Pre-existing read-merge-replace race. Track the race separately. Current callers are test fixtures.
+- Evidence for production credential-file producers and mounted permissions remains with Story 13.7 release qualification. Jerome approved keeping this work in the existing release scope.
