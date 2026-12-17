@@ -183,8 +183,12 @@ public sealed class McpCliGatewayQueryHandlersTests
         })
         {
             QueryEnvelope foreign = input with { TenantId = "other-tenant" };
-            (await DenialAsync(fixture, input, token, signed: foreign)).ShouldBe(denied);
+            // EventStore rejects a mismatched signed tenant at the callback boundary before Folders runs.
+            using HttpResponseMessage response = await fixture.PostAsync(input, token, signedEnvelope: foreign);
+            response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, input.QueryType);
+            (await response.Content.ReadAsByteArrayAsync(token)).Length.ShouldBe(0);
         }
+        fixture.Store.Reads.ShouldBeEmpty();
         (await DenialAsync(fixture, lifecycle with { UserId = RevokedUser, OriginalActorId = RevokedUser }, token)).ShouldBe(denied);
         (await DenialAsync(fixture, lifecycle with { CallerAuthority = new("authenticated-caller", [], ["write_only"]) }, token)).ShouldBe(denied);
         (await DenialAsync(fixture, Query("GetFolderLifecycleStatus", "read_metadata", new { folderId = "opaque_MissingFolder" }, "opaque_MissingFolder"), token)).ShouldBe(denied);
@@ -990,42 +994,36 @@ public sealed class McpCliGatewayQueryHandlersTests
         body.ShouldNotContain(Binding);
     }
 
-    /// <summary>Projects one public watermark across sibling reads without changing the native source version.</summary>
+    /// <summary>Projects a stable public watermark for each source cut without restamping workspace evidence.</summary>
     [Fact]
     public async Task SignedOperationalFreshnessProjectsOpaqueWatermarkWithoutChangingNativeVersion()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
         var fixture = await McpCliGatewayQueryFixture.CreateAsync(token);
         await using var fixtureLifetime = fixture.ConfigureAwait(true);
-        string nativeSequence = fixture.Source.Heads[(Tenant, Folder)].ToString(CultureInfo.InvariantCulture);
+        string folderSequence = fixture.Source.Heads[(Tenant, Folder)].ToString(CultureInfo.InvariantCulture);
+        string workspaceSequence = fixture.WorkspaceProjectionSequence.ToString(CultureInfo.InvariantCulture);
         object folder = new { folderId = Folder };
         object workspace = new { folderId = Folder, workspaceId = Workspace };
 
         QueryEnvelope branch = Query("GetBranchRefPolicy", "read_branch_ref_policy", folder);
-        QueryResult branchResult = await SuccessAsync(fixture, branch, token);
-        branchResult.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBe(nativeSequence);
-        string watermark = branchResult.GetPayload().GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldNotBeNull();
-        watermark.ShouldMatch("^[A-Za-z0-9][A-Za-z0-9_-]{15,127}$");
-        watermark.ShouldNotBe(nativeSequence);
+        string folderWatermark = ReadOpaqueWatermark(await SuccessAsync(fixture, branch, token), folderSequence);
+        ReadOpaqueWatermark(await SuccessAsync(fixture, branch with { CorrelationId = "same-projection-new-request" }, token), folderSequence)
+            .ShouldBe(folderWatermark);
+        ReadOpaqueWatermark(await SuccessAsync(fixture, Query("GetFolderLifecycleStatus", "read_metadata", folder), token), folderSequence)
+            .ShouldBe(folderWatermark);
 
-        (QueryEnvelope Query, string? NestedEvidence)[] siblings =
-        [
-            (branch with { CorrelationId = "same-projection-new-request" }, null),
-            (Query("GetFolderLifecycleStatus", "read_metadata", folder), null),
-            (Query("GetWorkspaceLock", "read_workspace_lock", workspace), "retryEligibility"),
-            (Query("GetWorkspaceStatus", "read_workspace_status", workspace), "providerOutcome"),
-        ];
-        foreach (var sibling in siblings)
-        {
-            QueryResult result = await SuccessAsync(fixture, sibling.Query, token);
-            result.Metadata.ShouldNotBeNull().ProjectionVersion.ShouldBe(nativeSequence);
-            JsonElement payload = result.GetPayload();
-            payload.GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldBe(watermark);
-            if (sibling.NestedEvidence is { } nested)
-            {
-                payload.GetProperty(nested).GetProperty("freshness").GetProperty("projectionWatermark").GetString().ShouldBe(watermark);
-            }
-        }
+        // ACL events advance the folder stream without changing the retained workspace evidence.
+        QueryResult workspaceLock = await SuccessAsync(fixture, Query("GetWorkspaceLock", "read_workspace_lock", workspace), token);
+        string workspaceWatermark = ReadOpaqueWatermark(workspaceLock, workspaceSequence);
+        workspaceWatermark.ShouldNotBe(folderWatermark);
+        workspaceLock.GetPayload().GetProperty("retryEligibility").GetProperty("freshness")
+            .GetProperty("projectionWatermark").GetString().ShouldBe(workspaceWatermark);
+
+        QueryResult workspaceStatus = await SuccessAsync(fixture, Query("GetWorkspaceStatus", "read_workspace_status", workspace), token);
+        ReadOpaqueWatermark(workspaceStatus, workspaceSequence).ShouldBe(workspaceWatermark);
+        workspaceStatus.GetPayload().GetProperty("providerOutcome").GetProperty("freshness")
+            .GetProperty("projectionWatermark").GetString().ShouldBe(workspaceWatermark);
     }
 
     /// <summary>Projects a stable tenant watermark across provider bindings and keeps the native proof version.</summary>
@@ -1295,9 +1293,9 @@ public sealed class McpCliGatewayQueryHandlersTests
     }
 
     private static async Task<string> DenialAsync(McpCliGatewayQueryFixture fixture, QueryEnvelope input, CancellationToken token,
-        QueryEnvelope? signed = null, bool sign = true, bool withIdempotency = false)
+        bool sign = true, bool withIdempotency = false)
     {
-        using HttpResponseMessage response = await fixture.PostAsync(input, token, signed, sign, withIdempotency).ConfigureAwait(true);
+        using HttpResponseMessage response = await fixture.PostAsync(input, token, signQuery: sign, withIdempotency: withIdempotency).ConfigureAwait(true);
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound, input.QueryType);
         (await response.Content.ReadFromJsonAsync<QueryResult>(token).ConfigureAwait(true)).ShouldBe(QueryResult.Failure("safe-denial"));
         return await response.Content.ReadAsStringAsync(token).ConfigureAwait(true);

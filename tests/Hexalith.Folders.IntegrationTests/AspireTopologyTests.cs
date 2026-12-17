@@ -16,7 +16,7 @@ namespace Hexalith.Folders.IntegrationTests;
 
 public sealed class AspireTopologyTests
 {
-    private const string DaprConfigPath = "DaprComponents/accesscontrol.yaml";
+    private static readonly string DaprConfigPath = RepositoryPath("src/Hexalith.Folders.AppHost/DaprComponents/accesscontrol.yaml");
 
     /// <summary>Retains domain-service and human scopes while admitting only the two enrolled source readers' exact grant.</summary>
     [Fact]

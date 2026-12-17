@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 74169fccf25c37eae51bbc24a61711ad9e85b000bfe99581e7e74814297f2c2d
+candidate_set_sha256: ffaa9704eac96f2669a41deb6985550a4ab4a9200f1b5ff1dad322ff0c88f83f
 artifact_count: 1867
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -5478,8 +5478,8 @@ artifacts:
     sha256: fb20e98f0d964599e4c2b6c8a13152a47672ae61064c790cb14f2a5afbd90cb8
   - path: "tests/Hexalith.Folders.IntegrationTests/AspireTopologyTests.cs"
     kind: file
-    bytes: 38839
-    sha256: cb17a27df6bd1a8f3afa31c2796c4778d709eb225eb728e70990df10fd74cd0b
+    bytes: 38894
+    sha256: 7c7de0717e0e63c2c62c385b45399cfa16798bf36069eb1dc2b4e55ec0981dca
   - path: "tests/Hexalith.Folders.IntegrationTests/Authorization/ContextReadAuthorityTests.cs"
     kind: file
     bytes: 34581
@@ -5970,12 +5970,12 @@ artifacts:
     sha256: d93f77e0dfc17bd18590fb30021adb8e501c1b86f2697704688fc833bbf7880c
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryFixture.cs"
     kind: file
-    bytes: 22807
-    sha256: 090d7336efe5b4dc92c5341cfdef9428cd96a450db7756135806200a8f853386
+    bytes: 23030
+    sha256: c750ab3d233af377fb3618e8388063552e5179a824e6090df56940ee8b5b9a98
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryHandlersTests.cs"
     kind: file
-    bytes: 78687
-    sha256: 61e5b7aee749f677a8dfdcce109b0fd289845eccb41d6dd7ae5e3be616fb1462
+    bytes: 79089
+    sha256: 7ae71b206dc7f446ed704093163704bb968c4ea6afd24c0129fbc13e0e7158aa
   - path: "tests/Hexalith.Folders.Server.Tests/McpCliGatewayQueryOversizedBridge.cs"
     kind: file
     bytes: 2354

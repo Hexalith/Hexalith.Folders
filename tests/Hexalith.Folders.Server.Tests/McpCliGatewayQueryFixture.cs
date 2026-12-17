@@ -90,6 +90,9 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
     /// <summary>Gets the observation time persisted for the operational projection.</summary>
     internal DateTimeOffset SourceObservedAt => now;
 
+    /// <summary>Gets the sequence of the last workspace event in the seeded folder stream.</summary>
+    internal int WorkspaceProjectionSequence { get; private set; }
+
     /// <summary>Controls the continuation request's source outcome.</summary>
     internal FolderSearchSourceStatus SearchContinuationStatus
     {
@@ -295,6 +298,7 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
                 CommitOperation, "unknown_provider_outcome", Reconciliation, true, "authorref_gateway", "branchref_gateway",
                 "user_supplied", "digest_path_metadata", User, Correlation, TaskId, "commit-key", "commit-fingerprint", now),
         ];
+        WorkspaceProjectionSequence = history.Count;
         foreach (string action in _folderActions)
         {
             history.Add(new FolderAccessGranted(Tenant, Tenant, Folder, FolderAccessPrincipalKind.User, User, action, User, Correlation,
