@@ -1102,7 +1102,10 @@ public sealed class McpCliGatewayToActorPersistenceTests
             string domain,
             string version = "v1",
             CancellationToken cancellationToken = default)
-            => Task.FromResult<DomainServiceRegistration?>(new("folders-server", "process", tenantId, domain, version));
+            => Task.FromResult<DomainServiceRegistration?>(new("folders-server", "process", tenantId, domain, version)
+            {
+                SupportsSafeDenial = true,
+            });
     }
 
     private sealed class ControlledPermissionEvidenceProvider : IFolderPermissionEvidenceProvider

@@ -81,7 +81,10 @@ public static class FoldersCommandCatalog
         string discriminator = "Hexalith.Folders.Commands." + command;
         return new(new("folders-" + operation, "command", "folders", discriminator, null, "v1", 1,
             "workload", EventStoreOperationIdentifiers.DomainServiceProcess, null, [],
-            new(payloadType, "exact", Array.AsReadOnly(new[] { discriminator }), "domain-service", null, Array.Empty<string>())),
+            new(payloadType, "exact", Array.AsReadOnly(new[] { discriminator }), "domain-service", null, Array.Empty<string>())
+            {
+                SupportsSafeDenial = true,
+            }),
             "hexalith-folders", operation, "folders-contract-spine-v2",
             new("folders-" + operation + "-descriptor", 1, Array.AsReadOnly<IdempotencyDescriptorField>(
             [
