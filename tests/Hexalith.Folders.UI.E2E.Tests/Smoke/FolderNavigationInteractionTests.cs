@@ -75,6 +75,9 @@ public sealed class FolderNavigationInteractionTests : IClassFixture<Interactive
 
         ILocator folderId = _page.GetByTestId("console-page-folders-id-input");
         ILocator openFolder = _page.GetByTestId("console-page-folders-open");
+        // Wait for the controls on this page to become interactive before sending Tab.
+        await Assertions.Expect(folderId).ToBeEnabledAsync();
+        await Assertions.Expect(openFolder).ToHaveJSPropertyAsync("disabled", false);
         await Assertions.Expect(openFolder).ToBeDisabledAsync();
         await folderId.PressAsync("Tab");
         await Assertions.Expect(openFolder).ToBeFocusedAsync();
