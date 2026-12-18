@@ -3840,3 +3840,8 @@ archived: 2026-12-01
 ## Deferred from: code review of story-rate-limiting-timeouts-body-caps-and-sensitive-value-filter-plan (2026-12-18)
 
 - Story 13.6, F13 · Resolved during the 2026-12-18 review follow-up. `WorkspaceFileStreamUploadExtensions.UploadWorkspaceFileAsync` now bounds input reads before dispatch. `WorkspaceFileStreamUploadTests` covers stalled input cancellation, zero sends and the full multipart envelope.
+
+## Deferred from: code review of story-credential-file-0600-permissions-plan (2026-12-18)
+
+- (F18, medium) Unix ReadNativeStat skips Linux POSIX ACL extended attributes (src/shared/CredentialFiles/UnixCredentialFilePlatform.cs:687-701) — Pre-existing in `6f369213` (not introduced by this change; Linux `ACL_MASK=0` already blocks access while mode is `0600`). Track separately to inspect or reject/strip `system.posix_acl_access` extended attributes on Linux so dormant ACL entries cannot reactivate if group bits are later widened.
+- (F51, low) Windows WriteAllBytesAtomic fails for valid 226-255 character filenames (src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs:97) — Pre-existing in `6f369213` (both Unix and Windows used `$'.{fileName}.{hex}.tmp'`, and NTFS itself caps filenames at 255 UTF-16 chars). Switch to a fixed-prefix `.cred.<hex>.tmp` temp name in a future cleanup if 226–255 char credential filenames are needed.
