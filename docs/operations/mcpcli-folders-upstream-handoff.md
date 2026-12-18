@@ -17,6 +17,31 @@ an authorized human could persist the required effects. Hosted qualification
 remains open.
 [Redacted connected K12 receipt](../evidence/mcpcli-folders-handoff/connected-ad23-k12-2026-12-14.md)
 
+### Hosted Story 5.13 preflight, 2026-12-18
+
+**Blocked before dispatch.** Jérôme Piquot published the EventStore Gateway 7.1.0 image from `dd6675c3b4fb612bd29273fde91205a95ca1d435`. The publication run verified Linux amd64 child manifest `sha256:63c149575698a4821cd7bc2890106c0d2e9a98935c5535d749b4e625a43a1d1b`. [Owner receipt](https://github.com/Hexalith/Hexalith.EventStore/issues/455#issuecomment-7819456474) · [Image publication run](https://github.com/Hexalith/Hexalith.EventStore/actions/runs/50146236141)
+
+| Published image in `registry.hexalith.com` | Version | OCI index digest |
+| --- | --- | --- |
+| `eventstore` | 7.1.0 | `sha256:96ffb95206feafc35c149bcca59dfab3875c38c93a4080a999ab3ecd641ce9b7` |
+| `tenants` | 8.1.3 | `sha256:f08cf4f8b9a192288ff696afdf13065faf32e81d47ce5f86f2575d4d5128892b` |
+| `hexalith-folders-server` | 2.7.0 | `sha256:645cd0b4ff63d550f091c095e275c7c8d573b4aa40c6908e931df14a0066e2c1` |
+| `hexalith-folders-workers` | 2.7.0 | `sha256:8b908d4365d9ff2e42d7e1f8d6545594267cedb7044735d84fa91f476793a878` |
+| `hexalith-folders-ui` | 2.7.0 | `sha256:ac87944ab2f48ed5fd0cc78e796e666c541e253c16987a141236d3bacbcbb0e8` |
+
+The McpCli package record binds Tenants Contracts and Server to `793d805d7220fc0e40f8d4bedcd371bd480e9927`, and Folders Contracts and Aspire to `600dadc3ec943e3e604011e8f30e10313a5a5ab6`. It records the four Tenants and Folders index digests above and an audited restore of all eight candidate packages. The independent registry check in this preflight stopped at `skopeo inspect --raw docker://registry.hexalith.com/eventstore:7.1.0` with `authentication required`. [McpCli candidate and registry record](https://github.com/Hexalith/Hexalith.McpCli/blob/2a6967666cdeb6952cbc5d90a61c6bf45a85df88/_bmad-output/initiative-mcpcli/tickets/epic-replace-and-retire-the-folders-cli-and-mcp-server/epic-replace-and-retire-the-folders-cli-and-mcp-server.md#hosted-folders-513-package-candidate)
+
+| Missing hosted input | Owner | Evidence needed for these pins |
+| --- | --- | --- |
+| Signed callback profile | EventStore Gateway and Folders receiver maintainers | Redacted deployment profile for the signed `/process` callback with receiver audience, Gateway caller and process grant, Dapr channel and human-authority receipt bindings, valid ACL task metadata and tenant-access projection readiness. |
+| Delegated tenant bootstrap profile | Tenants and EventStore Gateway maintainers | Confirmation of the Tenants image and redacted fresh-store profile binding the delegated administrator to the validated subject, the Tenants bound command and scoped stream-read authority. Include bootstrap completion and current administrator readback. |
+| Locked-workspace file fixture | Jérôme Piquot and Folders Hosting/Operations | Approval reference for the provider and repository, seeded workspace, active lock and matching task on the pinned receiver and workers. Private Forgejo also requires the deployment approval and verified network-rule reference. |
+| UI startup | Folders Hosting/Operations, with Jérôme Piquot | Passing hosted startup and readiness receipt bound to the exact 2.7.0 UI digest and deployment profile. Confirm the matching Folders artifacts. |
+
+The owner request remains open for those inputs. The December 16 local diagnostic used Gateway 6.0.0 and Folders 2.6.2. It recorded unchanged state after archive denials and one persisted human archive on the legacy route. Its UI exited during startup and its locked-workspace file lane remained open. [Owner request](https://github.com/Hexalith/Hexalith.EventStore/issues/455#issuecomment-7805806764) · [Earlier diagnostic receipt](https://github.com/Hexalith/Hexalith.McpCli/blob/13d5e0f4432ef0efda3d356b126d56d09ad559da/evidence/folders-story-5-13-20261216/receipt.md)
+
+**Hosted results for the selected pins:** run URL and signed schema-v3 catalog digest unavailable. Agent and service durable denial checks and signed human intake were unrun. Once inputs are confirmed, Jérôme and Folders Hosting/Operations own the isolated run with CiCd and McpCli support. Its redacted receipt must bind the run and catalog to the pins above, compare stream, admission and content state before and after direct and chained denials, and record the human archive event and persisted file events with exact receipt-backed body equality on both legacy and native routes. Retain equality results without file bodies. Story 5.13 remains open and McpCli 6.1 remains blocked.
+
 ### Folders package approval
 
 On 2026-12-15, Folders owner Jérôme Piquot replied “I approve” to the
