@@ -3,7 +3,7 @@ title: 'Fail-safe fallback authorization policy and sidecar-only app port'
 type: bugfix
 ticket: '2'
 created: '2026-12-17'
-status: ready-for-dev
+status: in-progress
 baseline_revision: '75342a54011f8f8ba99233d3da3db410c17a18c5'
 route: full
 route_source: pinned
