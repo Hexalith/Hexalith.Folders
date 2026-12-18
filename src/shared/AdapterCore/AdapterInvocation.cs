@@ -7,10 +7,29 @@ using Newtonsoft.Json;
 namespace Hexalith.Folders.AdapterCore;
 
 /// <summary>Shared invocation sourcing and SDK request-validation classification.</summary>
-internal static class AdapterInvocation
+internal sealed class AdapterInvocation
 {
+    // One instance per async invocation, never stored on a pooled HTTP handler.
+    private static readonly AsyncLocal<AdapterInvocation?> Current = new();
+
+    private AdapterInvocation() { }
+
+    /// <summary>Starts tracking the point after which cancellation cannot rule out a mutation.</summary>
+    internal static void Begin() => Current.Value = new AdapterInvocation();
+
+    /// <summary>Gets whether the request has reached the outbound transport.</summary>
+    internal static bool DispatchStarted => Current.Value?.Dispatched == true;
+
+    private bool Dispatched { get; set; }
+
+    /// <summary>Marks dispatch after local input and credential checks.</summary>
+    internal static void MarkDispatch()
+    {
+        if (Current.Value is { } invocation) invocation.Dispatched = true;
+    }
+
     /// <summary>Resolves the caller's correlation ID or the SDK's fresh identifier.</summary>
-    public static string ResolveCorrelationId(string? value) => CorrelationAndTaskId.ResolveCorrelationId(value);
+    public static string ResolveCorrelationId(string? value) => CorrelationAndTaskId.ResolveCorrelationId(value is not null && MetadataOnlyJson.Redact(value) != value ? null : value);
 
     /// <summary>Validates a caller-sourced task ID without generating or normalizing it.</summary>
     public static bool TryResolveTaskId(string? value, out string taskId)

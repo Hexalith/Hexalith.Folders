@@ -26,12 +26,12 @@ internal static class FolderCommand
             pipeline,
             global,
             [createBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.CreateFolderAsync(
+            async (parseResult, client, sourcing, ct) => await client.CreateFolderAsync(
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<CreateFolderRequest>(parseResult.GetValue(createBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<CreateFolderRequest>(parseResult.GetValue(createBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         Option<string?> repoBackedBody = CommandOptions.Request();
         command.Subcommands.Add(CommandFactory.Mutation(
@@ -40,12 +40,12 @@ internal static class FolderCommand
             pipeline,
             global,
             [repoBackedBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.CreateRepositoryBackedFolderAsync(
+            async (parseResult, client, sourcing, ct) => await client.CreateRepositoryBackedFolderAsync(
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<CreateRepositoryBackedFolderRequest>(parseResult.GetValue(repoBackedBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<CreateRepositoryBackedFolderRequest>(parseResult.GetValue(repoBackedBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         Option<string> bindFolderId = CommandOptions.RequiredId("--folder-id", "Opaque folder identifier.");
         Option<string?> bindBody = CommandOptions.Request();
@@ -55,13 +55,13 @@ internal static class FolderCommand
             pipeline,
             global,
             [bindFolderId, bindBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.BindRepositoryAsync(
+            async (parseResult, client, sourcing, ct) => await client.BindRepositoryAsync(
                 parseResult.GetValue(bindFolderId)!,
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<BindRepositoryRequest>(parseResult.GetValue(bindBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<BindRepositoryRequest>(parseResult.GetValue(bindBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         Option<string> getBindingFolderId = CommandOptions.RequiredId("--folder-id", "Opaque folder identifier.");
         Option<string> getBindingId = CommandOptions.RequiredId("--repository-binding-id", "Opaque repository binding identifier.");
@@ -103,13 +103,13 @@ internal static class FolderCommand
             pipeline,
             global,
             [archiveFolderId, archiveBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.ArchiveFolderAsync(
+            async (parseResult, client, sourcing, ct) => await client.ArchiveFolderAsync(
                 parseResult.GetValue(archiveFolderId)!,
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<ArchiveFolderRequest>(parseResult.GetValue(archiveBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<ArchiveFolderRequest>(parseResult.GetValue(archiveBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         Option<string> permsFolderId = CommandOptions.RequiredId("--folder-id", "Opaque folder identifier.");
         Option<string?> permsFreshness = CommandOptions.Freshness();
@@ -167,14 +167,14 @@ internal static class FolderCommand
             pipeline,
             global,
             [updateFolderId, updateEntryId, updateBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.UpdateFolderAclEntryAsync(
+            async (parseResult, client, sourcing, ct) => await client.UpdateFolderAclEntryAsync(
                 parseResult.GetValue(updateFolderId)!,
                 parseResult.GetValue(updateEntryId)!,
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<UpdateFolderAclEntryRequest>(parseResult.GetValue(updateBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<UpdateFolderAclEntryRequest>(parseResult.GetValue(updateBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         return acl;
     }
@@ -191,13 +191,13 @@ internal static class FolderCommand
             pipeline,
             global,
             [setFolderId, setBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.ConfigureBranchRefPolicyAsync(
+            async (parseResult, client, sourcing, ct) => await client.ConfigureBranchRefPolicyAsync(
                 parseResult.GetValue(setFolderId)!,
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<BranchRefPolicyRequest>(parseResult.GetValue(setBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<BranchRefPolicyRequest>(parseResult.GetValue(setBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         Option<string> getFolderId = CommandOptions.RequiredId("--folder-id", "Opaque folder identifier.");
         Option<string?> getFreshness = CommandOptions.Freshness();

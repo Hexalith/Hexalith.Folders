@@ -1,3 +1,4 @@
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 
@@ -116,27 +117,7 @@ public static partial class FolderAuditSanitizer
     }
 
     private static bool IsSensitiveDiagnosticValue(string value)
-    {
-        string canonical = value.ToLowerInvariant();
-        return canonical.Contains("token", StringComparison.Ordinal)
-            || canonical.Contains("synthetic", StringComparison.Ordinal)
-            || canonical.Contains("secret", StringComparison.Ordinal)
-            || canonical.Contains("password", StringComparison.Ordinal)
-            || canonical.Contains("credential", StringComparison.Ordinal)
-            || canonical.Contains("repository", StringComparison.Ordinal)
-            || canonical.Contains("repo_", StringComparison.Ordinal)
-            || canonical.Contains("repo-", StringComparison.Ordinal)
-            || canonical.Contains("://", StringComparison.Ordinal)
-            || canonical.Contains('@', StringComparison.Ordinal)
-            || canonical.Contains('\\', StringComparison.Ordinal)
-            || canonical.Contains('/', StringComparison.Ordinal)
-            || canonical.Contains("diff", StringComparison.Ordinal)
-            || canonical.Contains("payload", StringComparison.Ordinal)
-            || canonical.Contains("privatekey", StringComparison.Ordinal)
-            || canonical.Contains("private_key", StringComparison.Ordinal)
-            || canonical.Contains("installation", StringComparison.Ordinal)
-            || ContainsProviderCredential(value);
-    }
+        => ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value);
 
     [GeneratedRegex("\\A[A-Za-z0-9._:-]+\\z", RegexOptions.Compiled)]
     private static partial Regex IdentifierPattern();

@@ -20,7 +20,7 @@ internal static class ForgejoRegisteredDestinationFixture
         await using var leaseScope = lease.ConfigureAwait(false);
         IForgejoApiClient client = await factory.CreateAsync(
             new(ForgejoProviderConstants.ProductHeader, new Uri($"https://{host}/"),
-                ForgejoProviderConstants.ApiSurfaceVersion, ProviderCredentialMode.UserDelegatedReference, "binding-a", "corr-a"),
+                ForgejoProviderConstants.ApiSurfaceVersion, ProviderCredentialMode.UserDelegatedReference, "binding-a", "corr-a", "tenant-a"),
             lease, token).ConfigureAwait(false);
         await using var clientScope = client.ConfigureAwait(false);
         if (mutation)

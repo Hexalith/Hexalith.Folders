@@ -27,6 +27,14 @@ titled `Hexalith.Folders Operations Console`, with Dapr app id `folders-ui`. It 
 All examples below use opaque synthetic identifiers (for example `folder_01HZY7Z6N7J4Q2X8Y9V0FLD001`,
 `tenant-001`, `operation-001`) and placeholder hosts only.
 
+### Connection capacity
+
+Ordinary HTTP requests and active SignalR transport requests each have 100 slots by default. Configure
+`Folders:Ingress:ConcurrencyLimit` and `Folders:Ingress:InteractiveConcurrencyLimit` separately.
+A full pool rejects new work in that pool immediately with HTTP 429. SignalR manages connection lifetime.
+Negotiation and short sends use the ordinary request deadline. The per-user window still covers both
+pools and backend reads, so opening another connection does not reset a user's allowance.
+
 ## Routed page inventory
 
 The console exposes **12 routed pages**: **10 operator pages** plus **2 dev-only galleries**. Each page renders

@@ -27,6 +27,8 @@ internal class SafeBearerTokenHandler : DelegatingHandler
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        AdapterInvocation.MarkDispatch();
         return base.SendAsync(request, cancellationToken);
     }
 }

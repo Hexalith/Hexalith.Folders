@@ -5,6 +5,7 @@ using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Providers.Shared;
+using Hexalith.Folders.Providers.RateLimiting;
 using Shouldly;
 using Xunit;
 
@@ -12,6 +13,26 @@ namespace Hexalith.Folders.Tests.Providers.Forgejo;
 
 public sealed class ForgejoHttpApiClientTests
 {
+    [Theory]
+    [InlineData(1, "RateLimit")]
+    [InlineData(2, "AmbiguousMutationResponse")]
+    public async Task QuotaDenialIsDistinctFromAnUnconfirmedWrite(int tenantLimit, string failure)
+    {
+        using var limiter = ProviderRateLimitChaosTests.CreateLimiter(new() { TenantLimit = tenantLimit });
+        RecordingHttpMessageHandler handler = new(
+            JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""),
+            new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using HttpClient http = new(new ProviderRateLimitingHandler(handler, limiter, "tenant-a", "forgejo", token));
+        ForgejoHttpApiClient client = new(http, new Uri("https://forgejo.example.test/"));
+        await using var scope = client.ConfigureAwait(false);
+
+        ForgejoRepositoryCreationResult result = await client.CreateRepositoryAsync(CreationRequest(), token);
+        result.FailureCondition.ToString().ShouldBe(failure);
+        handler.Requests.Count.ShouldBe(tenantLimit);
+        handler.Requests.Count(request => request.Method == HttpMethod.Post).ShouldBe(tenantLimit - 1);
+    }
+
     [Theory]
     [InlineData("available", true)]
     [InlineData("deleted", false)]
@@ -454,7 +475,7 @@ public sealed class ForgejoHttpApiClientTests
                 ForgejoProviderConstants.ApiSurfaceVersion,
                 ProviderCredentialMode.UserDelegatedReference,
                 "binding-a",
-                "correlation-a"),
+                "correlation-a", "tenant-a"),
             lease,
             TestContext.Current.CancellationToken);
         await using var clientScope = client.ConfigureAwait(false);

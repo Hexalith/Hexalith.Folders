@@ -8,4 +8,5 @@ internal sealed record ForgejoApiClientRequest(
     string ApiSurfaceVersion,
     ProviderCredentialMode CredentialMode,
     string ProviderBindingRef,
-    string CorrelationId);
+    string CorrelationId,
+    string ManagedTenantId);

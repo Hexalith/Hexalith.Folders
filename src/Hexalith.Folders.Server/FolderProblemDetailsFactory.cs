@@ -9,8 +9,6 @@ namespace Hexalith.Folders.Server;
 /// </summary>
 internal static class FolderProblemDetailsFactory
 {
-    private const string ReadKeyRejectionCode = "idempotency_key_not_allowed";
-
     /// <summary>
     /// Creates a fail-closed ProblemDetails result for confidential event-write boundary failures
     /// with <c>details.visibility = "withheld"</c>, zero cleartext echoed, and non-reveal wording.
@@ -79,9 +77,8 @@ internal static class FolderProblemDetailsFactory
         string? taskId,
         string? message = null)
     {
-        bool isReadKeyRejection = code == ReadKeyRejectionCode;
         // Expiry is independent of the submitted intent, including its task scope.
-        taskId = code == "idempotency_key_expired" ? null : SafeSegmentId(taskId, redactSensitive: isReadKeyRejection);
+        taskId = code == "idempotency_key_expired" ? null : SafeSegmentId(taskId, redactSensitive: true);
         Dictionary<string, object?> details = CreateDetails(code, category, "http_boundary");
         if (taskId is not null)
         {
@@ -97,7 +94,7 @@ internal static class FolderProblemDetailsFactory
             category,
             code,
             message ?? DomainMessageFor(category),
-            isReadKeyRejection ? SafeSegmentId(correlationId, redactSensitive: true) : correlationId,
+            SafeSegmentId(correlationId, redactSensitive: true),
             retryable,
             FolderCanonicalErrorMapper.ClientActionFor(category, retryable),
             details);
@@ -137,8 +134,7 @@ internal static class FolderProblemDetailsFactory
         string? todoRef = null,
         string evidenceSource = "audit")
     {
-        bool isReadKeyRejection = code == ReadKeyRejectionCode;
-        taskId = SafeSegmentId(taskId, redactSensitive: isReadKeyRejection);
+        taskId = SafeSegmentId(taskId, redactSensitive: true);
         Dictionary<string, object?> details = CreateDetails(code, category, evidenceSource);
         if (!string.IsNullOrWhiteSpace(todoRef))
         {
@@ -154,7 +150,7 @@ internal static class FolderProblemDetailsFactory
             category,
             code,
             message ?? AuditMessageFor(category),
-            isReadKeyRejection ? SafeSegmentId(correlationId, redactSensitive: true) : correlationId,
+            SafeSegmentId(correlationId, redactSensitive: true),
             retryable,
             retryable ? "retry" : "no_action",
             details);
@@ -296,7 +292,7 @@ internal static class FolderProblemDetailsFactory
             ["category"] = category,
             ["code"] = code,
             ["message"] = message,
-            ["correlationId"] = correlationId,
+            ["correlationId"] = correlationId ?? FoldersDomainServiceEndpoints.GenerateCanonicalMessageId(),
             ["retryable"] = retryable,
             ["clientAction"] = clientAction,
             ["details"] = details,

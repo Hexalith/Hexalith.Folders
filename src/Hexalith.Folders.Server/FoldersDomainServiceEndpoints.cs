@@ -1440,7 +1440,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -1604,7 +1604,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -1787,7 +1787,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -1950,7 +1950,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -2272,7 +2272,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -2472,7 +2472,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -2652,7 +2652,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -2818,7 +2818,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -2969,7 +2969,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -3121,7 +3121,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -3439,7 +3439,7 @@ public static partial class FoldersDomainServiceEndpoints
             }
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -3646,7 +3646,7 @@ public static partial class FoldersDomainServiceEndpoints
         {
             return ToArchiveGatewayProblem(ex, correlationId, taskId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -5938,8 +5938,8 @@ public static partial class FoldersDomainServiceEndpoints
                 category: "validation_error",
                 code: "validation_error",
                 retryable: false,
-                correlationId: FolderProblemDetailsFactory.SafeSegmentId(correlationId, redactSensitive: false),
-                taskId: FolderProblemDetailsFactory.SafeSegmentId(taskId, redactSensitive: false));
+                correlationId: FolderProblemDetailsFactory.SafeSegmentId(correlationId, redactSensitive: true),
+                taskId: FolderProblemDetailsFactory.SafeSegmentId(taskId, redactSensitive: true));
         }
 
         return ValidateReadFreshness(httpContext, correlationId, taskId, expectedFreshness);

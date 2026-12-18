@@ -53,7 +53,7 @@ internal static class GitHubRegisteredDestinationFixture
         IGitHubApiClientFactory factory = registrations.GetRequiredService<IGitHubApiClientFactory>();
         factory.ShouldBeOfType<OctokitGitHubApiClientFactory>();
         return factory.CreateAsync(new(
-            "Synthetic-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference, "binding-a", "corr-a"),
+            "Synthetic-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference, "binding-a", "corr-a", "tenant-a"),
             lease, token);
     }
 }

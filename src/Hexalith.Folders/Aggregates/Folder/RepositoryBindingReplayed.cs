@@ -1,4 +1,4 @@
-using Hexalith.Folders.Observability;
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using Hexalith.Folders.Providers.Shared;
 
 namespace Hexalith.Folders.Aggregates.Folder;
@@ -50,8 +50,7 @@ public sealed record RepositoryBindingReplayed(
     public static string? SanitizePriorOperationReference(string? value)
         => value is not null
             && ProviderAdapterGuards.IsSafeOperationReference(value)
-            && !FolderAuditSanitizer.ContainsProviderCredential(value)
-            && !ContainsSensitiveMarker(value)
+            && !ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value)
             ? value
             : null;
 
@@ -66,8 +65,7 @@ public sealed record RepositoryBindingReplayed(
             : ProviderAdapterGuards.IsSafeFingerprint(value)
                 ? value
                 : ProviderAdapterGuards.IsSafeOperationReference(value)
-                    && !FolderAuditSanitizer.ContainsProviderCredential(value)
-                    && !ContainsSensitiveMarker(value)
+                    && !ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value)
                     && !value.Contains("repository", StringComparison.OrdinalIgnoreCase)
                     && !value.Contains("repo_", StringComparison.OrdinalIgnoreCase)
                     && !value.Contains("repo-", StringComparison.OrdinalIgnoreCase)
@@ -135,12 +133,4 @@ public sealed record RepositoryBindingReplayed(
             idempotencyKey,
             idempotencyFingerprint,
             occurredAt);
-
-    private static bool ContainsSensitiveMarker(string value)
-        => value.Contains("secret", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("token", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("password", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("credential", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("bearer", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("apikey", StringComparison.OrdinalIgnoreCase);
 }

@@ -19,11 +19,13 @@ public static class WorkspaceFileStreamUploadExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
         if (descriptor.ExpectedLockFence is null or <= 0 || descriptor.ExpectedFileVersion is null or < 0)
             throw new ArgumentException("Explicit observed lock and file version fences are required.", nameof(descriptor));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
         using var buffer = new MemoryStream();
         byte[] chunk = new byte[8192];
         while (true)
         {
-            int count = await content.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
+            int count = await content.ReadAsync(chunk, deadline.Token).AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
             if (count == 0) break;
             if (buffer.Length + count > FileUpload.MaximumFileBytes) throw new FileContentLimitExceededException(nameof(content));
             await buffer.WriteAsync(chunk.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
@@ -57,7 +59,8 @@ public static class WorkspaceFileStreamUploadExtensions
             ownerFileId = descriptor.OwnerFileId,
             expectedLockFence = descriptor.ExpectedLockFence,
             expectedFileVersion = descriptor.ExpectedFileVersion,
-            inlineContent = inline ? new { mediaType = descriptor.MediaType, contentBytes = Convert.ToBase64String(bytes), contentMediaType = descriptor.ContentMediaType } : null,
+            // The byte[] converter writes Base64 directly. Encoding a string first can expand '+' to six JSON bytes.
+            inlineContent = inline ? new { mediaType = descriptor.MediaType, contentBytes = bytes, contentMediaType = descriptor.ContentMediaType } : null,
             streamDescriptor = inline ? null : new
             {
                 mediaType = descriptor.MediaType,
@@ -74,6 +77,9 @@ public static class WorkspaceFileStreamUploadExtensions
             var body = new ByteArrayContent(bytes); body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
             multipart.Add(body, "content"); request.Content = multipart;
         }
+        // This helper also accepts a caller-owned HttpClient outside the typed SDK pipeline.
+        await FoldersTransportLimitsHandler.BufferRequestAsync(request.Content,
+            inline ? 524_288 : FileUpload.MaximumFileBytes, deadline.Token).ConfigureAwait(false);
         request.Headers.Add("Idempotency-Key", idempotencyKey); request.Headers.Add("X-Correlation-Id", correlationId);
         request.Headers.Add("X-Hexalith-Task-Id", taskId);
         return await client.SendAsync(request, cancellationToken).ConfigureAwait(false);

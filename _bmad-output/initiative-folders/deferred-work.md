@@ -3828,3 +3828,15 @@ archived: 2026-12-01
 - source_plan: `_bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/story-fail-safe-fallback-authorization-policy-and-sidecar-only-app-plan.md`
   summary: Handle `LayeredAuthorizationOutcomeCodes.AuthenticationDenied` in `Pd10V2CandidateCompatibilitySeam.AuthorizeTenantFolderCreationAsync` so reserved `"system"` tenant requests return `401` (`AuthenticationRequired`) instead of `404` (`SafeDenial`).
   evidence: Verified in `src/Hexalith.Folders.Server/Pd10V2CandidateCompatibilitySeam.cs:1390-1401` (unlike `AuthorizeAsync` at lines `570-582`, `AuthorizeTenantFolderCreationAsync` omits `AuthenticationDenied` and falls through to `Denied(...)`); pre-existing on `main`, outside Story 13.2's diff.
+
+- source_plan: `_bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/story-rate-limiting-timeouts-body-caps-and-sensitive-value-filter-plan.md`
+  summary: Align the three documentation gate runners with the adopted CI policy through Hexalith.CiCd.
+  evidence: The operations-audit, provider-error and consumer documentation scripts each require a retired ContractSpineWorkflowAndBaselineCiWire method. Their executable classes pass, but all three runners fail GATE-VACUOUS on the unchanged starting revision and on the reviewed code. The workflow assertions were retired in b2a4ce7e7ce5dd136f187c788b5005cb655bbe0d.
+
+- source_plan: `_bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/story-rate-limiting-timeouts-body-caps-and-sensitive-value-filter-plan.md`
+  summary: Investigate intermittent duplicate operational delivery failures between concurrent writers.
+  evidence: The full domain hook failed IndependentWritersForTheSameDeliveryConvergeWithoutDoubleAdvance once at OperationalStatusProjectionWriter.cs line 214. The writer reads the checkpoint and receipts separately and can observe a concurrent completion between reads. The same test passed in the full Release project run. Neither the projection writer nor this test was changed for Story 13.6.
+
+## Deferred from: code review of story-rate-limiting-timeouts-body-caps-and-sensitive-value-filter-plan (2026-12-18)
+
+- Story 13.6, F13 · Resolved during the 2026-12-18 review follow-up. `WorkspaceFileStreamUploadExtensions.UploadWorkspaceFileAsync` now bounds input reads before dispatch. `WorkspaceFileStreamUploadTests` covers stalled input cancellation, zero sends and the full multipart envelope.

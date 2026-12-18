@@ -1,3 +1,4 @@
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Providers.Shared;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -26,14 +27,16 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
     private readonly string _accessToken;
     private readonly string _productHeader;
     private readonly string _apiVersion;
+    private readonly TimeSpan _requestTimeout;
 
     public OctokitGitHubApiClient(
         GitHubClient client,
         Func<HttpMessageHandler> operationHandlerFactory,
         string accessToken,
         string productHeader,
-        string apiVersion)
+        string apiVersion, TimeSpan? requestTimeout = null)
     {
+        _requestTimeout = requestTimeout ?? GitHubTransportOptions.DefaultRequestTimeout;
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _operationHandlerFactory = operationHandlerFactory ?? throw new ArgumentNullException(nameof(operationHandlerFactory));
         _accessToken = !string.IsNullOrWhiteSpace(accessToken)
@@ -329,12 +332,20 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         request = request with { Changes = snapshot };
 
         bool mutationDispatched = false;
-        if (!TryCreateOperationHttpClient(out HttpClient? operationHttpClient))
+        if (!TryCreateOperationHttpClient(out HttpClient? operationHttpClient, out ProviderRateLimitingHandler? admission))
         {
             return GitHubFileMutationResult.Failure(GitHubApiFailureCondition.ServerUnavailable);
         }
 
         using HttpClient httpClient = operationHttpClient;
+        // Three discovery reads, one blob per add/change, one tree write and its readback.
+        int remaining = 2 + snapshot.Count(static change => change.Kind != ProviderFileChangeKind.Remove);
+        if (admission is not null && remaining + 3 > admission.BurstLimit)
+        {
+            // A retry against an empty window cannot make this stage fit.
+            return GitHubFileMutationResult.Failure(GitHubApiFailureCondition.ValidationFailure) with { AdmissionDenied = true };
+        }
+
         try
         {
             using HttpResponseMessage refResponse = await SendAsync(
@@ -421,6 +432,12 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 return GitHubFileMutationResult.Failure(GitHubApiFailureCondition.ReservationInvalidated);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            if (admission is not null && !admission.TryReserve(remaining))
+            {
+                return GitHubFileMutationResult.Failure(GitHubApiFailureCondition.PrimaryRateLimit, TimeSpan.FromMinutes(1)) with { AdmissionDenied = true };
+            }
+
             List<Dictionary<string, object?>> treeEntries = new(request.Changes.Count);
 
             foreach (ProviderResolvedFileChange change in request.Changes)
@@ -452,7 +469,7 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                     {
                         return GitHubFileMutationResult.Failure(MapRawResponse(
                             blobResponse,
-                            mutationDispatched: true,
+                            mutationDispatched,
                             GitHubApiFailureCondition.ContentPolicyViolation), RetryAfter(blobResponse));
                     }
 
@@ -497,7 +514,7 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
             {
                 return GitHubFileMutationResult.Failure(MapRawResponse(
                     treeResponse,
-                    mutationDispatched: true,
+                    mutationDispatched,
                     GitHubApiFailureCondition.ContentPolicyViolation), RetryAfter(treeResponse));
             }
 
@@ -628,7 +645,7 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
             {
                 return GitHubCommitResult.Failure(MapRawResponse(
                     commitResponse,
-                    mutationDispatched: true,
+                    mutationDispatched,
                     GitHubApiFailureCondition.ValidationFailure), RetryAfter(commitResponse));
             }
 
@@ -915,9 +932,15 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
             _ => GitHubRepositoryCreationResult.Failure(GitHubApiFailureCondition.UnexpectedTransportFailure),
         };
 
-    private HttpClient CreateOperationHttpClient()
+    private HttpClient CreateOperationHttpClient(out ProviderRateLimitingHandler? admission)
     {
-        HttpClient client = new(_operationHandlerFactory(), disposeHandler: true);
+        HttpMessageHandler handler = _operationHandlerFactory();
+        admission = handler as ProviderRateLimitingHandler;
+        HttpClient client = new(handler, disposeHandler: true)
+        {
+            Timeout = _requestTimeout,
+            MaxResponseContentBufferSize = 1_048_576,
+        };
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
         client.DefaultRequestHeaders.UserAgent.ParseAdd(_productHeader);
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
@@ -926,10 +949,14 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
     }
 
     private bool TryCreateOperationHttpClient([NotNullWhen(true)] out HttpClient? client)
+        => TryCreateOperationHttpClient(out client, out _);
+
+    private bool TryCreateOperationHttpClient([NotNullWhen(true)] out HttpClient? client, out ProviderRateLimitingHandler? admission)
     {
+        admission = null;
         try
         {
-            client = CreateOperationHttpClient();
+            client = CreateOperationHttpClient(out admission);
             return true;
         }
         catch (Exception)
@@ -1003,7 +1030,30 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
             request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
         }
 
-        return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(client.Timeout);
+        HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+        try
+        {
+            if (response.IsSuccessStatusCode)
+            {
+                int limit = method == HttpMethod.Get && uri.AbsolutePath.Contains("/git/trees/", StringComparison.Ordinal)
+                    ? MaximumTreeResponseBytes : MaximumFileBytes;
+                await response.Content.LoadIntoBufferAsync(limit, deadline.Token).ConfigureAwait(false);
+            }
+
+            return response;
+        }
+        catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
+        {
+            response.Dispose();
+            throw new GitHubResponseLimitExceededException();
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 
     private static async Task<HttpResponseMessage> SendMutationAsync(
@@ -1016,11 +1066,14 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
     {
         callerCancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(markDispatched);
-        using CancellationTokenSource timeout = new(MaximumMutationRequestElapsed);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(callerCancellationToken);
+        timeout.CancelAfter(MaximumMutationRequestElapsed);
         bool denied = false;
         try
         {
-            return await SendAsync(client, method, uri, body, timeout.Token).ConfigureAwait(false);
+            HttpResponseMessage response = await SendAsync(client, method, uri, body, timeout.Token).ConfigureAwait(false);
+            denied = ProviderRateLimitingHandler.IsLocalDenial(response);
+            return response;
         }
         catch (Exception exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
         {

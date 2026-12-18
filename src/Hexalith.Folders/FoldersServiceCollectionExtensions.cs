@@ -13,6 +13,7 @@ using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Credentials;
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Providers.GitHub;
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Providers.Shared;
 using Hexalith.Folders.Queries.Audit;
 using Hexalith.Folders.Queries.ContextSearch;
@@ -240,6 +241,16 @@ public static class FoldersServiceCollectionExtensions
         services.AddFoldersObservability();
         services.TryAddSingleton<IGitHubCredentialResolver, UnconfiguredGitHubCredentialResolver>();
         services.TryAddSingleton<IForgejoCredentialResolver, UnconfiguredForgejoCredentialResolver>();
+        services.AddOptions<ProviderRateLimitingOptions>()
+            .Configure<IServiceProvider>(static (options, provider) => provider.GetService<IConfiguration>()?
+                .GetSection("Folders:Providers:RateLimiting").Bind(options))
+            .Validate(static options => options.TenantLimit is > 0 and <= 30
+                && options.GlobalLimit is > 0 and <= 60
+                && options.MaximumRetries is >= 0 and <= 3
+                && options.MaximumWait >= TimeSpan.Zero && options.MaximumWait <= TimeSpan.FromSeconds(10),
+                "Provider quotas and retry budgets must remain within the I-8 limits.")
+            .ValidateOnStart();
+        services.TryAddSingleton<IProviderRateLimiter, TokenBucketProviderRateLimiter>();
         services.AddOptions<GitHubTransportOptions>()
             .Configure<IServiceProvider>(static (options, provider) => provider.GetService<IConfiguration>()?
                 .GetSection(GitHubTransportOptions.SectionName).Bind(options))
@@ -259,7 +270,9 @@ public static class FoldersServiceCollectionExtensions
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPostConfigureOptions<HttpClientFactoryOptions>, ForgejoHttpClientOptionsPostConfigure>());
         services.TryAddSingleton<IForgejoApiClientFactory>(static sp => new ForgejoHttpApiClientFactory(
-            sp.GetRequiredService<IHttpClientFactory>()));
+            sp.GetRequiredService<IHttpMessageHandlerFactory>(),
+            sp.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>(),
+            sp.GetRequiredService<IProviderRateLimiter>()));
         services.TryAddSingleton<IProviderCapabilityAuthorizer, ProviderReadinessCapabilityAuthorizer>();
         services.TryAddSingleton<IProviderRepositoryTargetResolver, UnconfiguredProviderRepositoryTargetResolver>();
         services.TryAddSingleton<IProviderOperationSourceResolver, UnconfiguredProviderOperationSourceResolver>();

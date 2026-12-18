@@ -532,6 +532,15 @@ public sealed class AuditOpsConsoleContractGroupTests
                         && !relative.StartsWith("Providers/GitHub/", StringComparison.Ordinal)
                         && !relative.StartsWith("Providers/Forgejo/", StringComparison.Ordinal)
                         && !relative.StartsWith("Providers/Shared/", StringComparison.Ordinal)
+                        // Story 13.6 adds shared quota primitives. Keep rejecting new provider adapters.
+                        && relative is not ("Providers/RateLimiting/IProviderRateLimiter.cs"
+                            or "Providers/RateLimiting/ProviderRateLimitLease.cs"
+                            or "Providers/RateLimiting/ProviderRateLimitingHandler.cs"
+                            or "Providers/RateLimiting/DeadlineStream.cs"
+                            or "Providers/RateLimiting/MeteredContent.cs"
+                            or "Providers/RateLimiting/ProviderRateLimitingOptions.cs"
+                            or "Providers/RateLimiting/ProviderRateLimitChaosTelemetry.cs"
+                            or "Providers/RateLimiting/TokenBucketProviderRateLimiter.cs")
                         && MatchesGlob(relative, pattern);
                 })
                 .ToArray();

@@ -1,3 +1,4 @@
+using Hexalith.Folders.SensitiveDiagnostics;
 using Hexalith.Folders.Client.Generated;
 using Hexalith.Folders.UI.Components.Models;
 
@@ -48,7 +49,7 @@ public static class ConsoleErrorPresenter
         return new ConsoleErrorView(
             reasonToken,
             ConsoleStatusText.ResolveErrorExplanation(reasonToken),
-            correlationId,
+            ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(correlationId) ? "[redacted]" : correlationId,
             retryable,
             clientAction,
             ResolveDisposition(reasonToken));

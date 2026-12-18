@@ -67,6 +67,8 @@ src/Hexalith.Folders.Client/Convenience/WorkspaceFileStreamUploadExtensions.cs
 src/Hexalith.Folders.Client/FoldersClientModule.cs
 src/Hexalith.Folders.Client/FoldersClientOptions.cs
 src/Hexalith.Folders.Client/FoldersClientServiceCollectionExtensions.cs
+src/Hexalith.Folders.Client/FoldersTransportLimitException.cs
+src/Hexalith.Folders.Client/FoldersTransportLimitsHandler.cs
 src/Hexalith.Folders.Client/Generated/Client.ResponseCapture.cs
 src/Hexalith.Folders.Client/Generated/HexalithFoldersClient.g.cs
 src/Hexalith.Folders.Client/Generated/HexalithFoldersIdempotencyHelpers.g.cs
@@ -280,6 +282,7 @@ src/Hexalith.Folders.Mcp/Credentials/McpCredentialResolver.cs
 src/Hexalith.Folders.Mcp/Errors/FailureKindProjection.cs
 src/Hexalith.Folders.Mcp/Errors/McpFailure.cs
 src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj
+src/Hexalith.Folders.Mcp/Infrastructure/BoundedStdioInput.cs
 src/Hexalith.Folders.Mcp/Infrastructure/MetadataOnlyJson.cs
 src/Hexalith.Folders.Mcp/Program.cs
 src/Hexalith.Folders.Mcp/Resources/AuditTrailResource.cs
@@ -1024,6 +1027,14 @@ src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClient.cs
 src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClientFactory.cs
 src/Hexalith.Folders/Providers/GitHub/PooledGitHubHttpMessageHandler.cs
 src/Hexalith.Folders/Providers/GitHub/UnconfiguredGitHubCredentialResolver.cs
+src/Hexalith.Folders/Providers/RateLimiting/DeadlineStream.cs
+src/Hexalith.Folders/Providers/RateLimiting/IProviderRateLimiter.cs
+src/Hexalith.Folders/Providers/RateLimiting/MeteredContent.cs
+src/Hexalith.Folders/Providers/RateLimiting/ProviderRateLimitChaosTelemetry.cs
+src/Hexalith.Folders/Providers/RateLimiting/ProviderRateLimitLease.cs
+src/Hexalith.Folders/Providers/RateLimiting/ProviderRateLimitingHandler.cs
+src/Hexalith.Folders/Providers/RateLimiting/ProviderRateLimitingOptions.cs
+src/Hexalith.Folders/Providers/RateLimiting/TokenBucketProviderRateLimiter.cs
 src/Hexalith.Folders/Providers/Shared/CanonicalEvidenceWriter.cs
 src/Hexalith.Folders/Providers/Shared/FoldersProviderDestinationOptions.cs
 src/Hexalith.Folders/Providers/Shared/ProviderAdapterGuards.cs
@@ -1260,6 +1271,7 @@ src/Hexalith.Folders/Queries/ProviderReadiness/VerifiedProviderBindingScope.cs
 src/shared/AdapterCore/AdapterInvocation.cs
 src/shared/AdapterCore/BearerTransportPolicy.cs
 src/shared/AdapterCore/CredentialSources.cs
+src/shared/AdapterCore/InputTimeoutException.cs
 src/shared/AdapterCore/LoopbackBypassProxy.cs
 src/shared/AdapterCore/MetadataOnlyContractResolver.cs
 src/shared/AdapterCore/MetadataOnlyJson.cs
@@ -1267,6 +1279,7 @@ src/shared/AdapterCore/MutationSourcing.cs
 src/shared/AdapterCore/QuerySourcing.cs
 src/shared/AdapterCore/RequestBodyParser.cs
 src/shared/AdapterCore/SafeBearerTokenHandler.cs
+src/shared/AdapterCore/TransportFailure.cs
 src/shared/AdapterCore/UnsafeBearerTransportException.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs
@@ -1291,6 +1304,10 @@ src/shared/HostSecurity/DaprAppChannelOptions.cs
 src/shared/HostSecurity/DaprAppChannelRoutePolicy.cs
 src/shared/HostSecurity/DaprAppChannelStartupValidator.cs
 src/shared/HostSecurity/IDaprAppChannelConnectionFeature.cs
+src/shared/Ingress/FoldersIngress.cs
+src/shared/Ingress/FoldersServerIngressOptions.cs
+src/shared/Ingress/FoldersSubscription.cs
+src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilitySourceReadConfiguration.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilitySourceReadConfigurationTests.cs
@@ -1554,7 +1571,9 @@ tests/Hexalith.Folders.Server.Tests/RecordingServerOrganizationAclRepository.cs
 tests/Hexalith.Folders.Server.Tests/RepositoryBackedFolderEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/SafeAuthorizationDenialMappingTests.cs
 tests/Hexalith.Folders.Server.Tests/ScopeCheckingFolderPermissionEvidenceProvider.cs
+tests/Hexalith.Folders.Server.Tests/Security/ContentNeutralizationTests.cs
 tests/Hexalith.Folders.Server.Tests/Security/DaprAppChannelAndBearerBoundaryTests.cs
+tests/Hexalith.Folders.Server.Tests/Security/IngressLimitTests.cs
 tests/Hexalith.Folders.Server.Tests/ServerEndpointRegistrationTests.cs
 tests/Hexalith.Folders.Server.Tests/ServerSmokeTests.cs
 tests/Hexalith.Folders.Server.Tests/ServiceDefaultsHealthEndpointTests.cs
@@ -1767,6 +1786,7 @@ tests/Hexalith.Folders.Tests/Providers/GitHub/RecordingProviderRepositoryTargetR
 tests/Hexalith.Folders.Tests/Providers/GitHub/StalledGitHubResponseContent.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/ThrowingProviderRepositoryTargetResolver.cs
 tests/Hexalith.Folders.Tests/Providers/GitHub/ThrowingReadOnlyList.cs
+tests/Hexalith.Folders.Tests/Providers/ProviderRateLimitChaosTests.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/OverproducingProviderSupportEvidenceReadModel.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderReadinessValidationServiceTests.cs
 tests/Hexalith.Folders.Tests/Providers/Readiness/ProviderSupportEvidenceQueryHandlerTests.cs
@@ -1830,6 +1850,7 @@ tests/load/Hexalith.Folders.LoadTests.csproj
 tests/shared/AuditLeakage/AuditLeakageCorpus.cs
 tests/shared/AuditLeakage/AuditLeakageMatcher.cs
 tests/shared/AuditLeakage/AuditLeakageSample.cs
+tests/shared/AuditLeakage/UntrustedContentSamples.cs
 tests/shared/EventStore/RecordingDaprClient.cs
 tests/shared/NativeContent/NativeContentAuthority.cs
 tests/shared/NativeContent/NativeContentClock.cs

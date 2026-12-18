@@ -1,12 +1,25 @@
+@using Hexalith.Folders.SensitiveDiagnostics
+@using Microsoft.AspNetCore.WebUtilities
+@inject NavigationManager Navigation
+
 <CascadingAuthenticationState>
     <Router AppAssembly="typeof(Program).Assembly">
         <Found Context="routeData">
-            <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
-                <NotAuthorized>
-                    <p role="alert">Authentication is required to access this resource.</p>
-                </NotAuthorized>
-            </AuthorizeRouteView>
-            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+            @if (routeData.RouteValues.Values.OfType<string>().Any(ConvergedSensitiveValueFilter.ContainsDisclosureLeak)
+                || QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query).Values
+                    .SelectMany(static values => values).Any(ConvergedSensitiveValueFilter.ContainsDisclosureLeak))
+            {
+                <RedactedField Disclosure="@Hexalith.Folders.UI.Services.FieldDisclosure.Redacted" />
+            }
+            else
+            {
+                <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+                    <NotAuthorized>
+                        <p role="alert">Authentication is required to access this resource.</p>
+                    </NotAuthorized>
+                </AuthorizeRouteView>
+                <FocusOnNavigate RouteData="routeData" Selector="h1" />
+            }
         </Found>
     </Router>
 </CascadingAuthenticationState>

@@ -130,8 +130,9 @@ public sealed class BearerTransportTests
             handler = delegating.InnerHandler!;
         }
 
-        handler.ShouldBeOfType<HttpClientHandler>().AllowAutoRedirect.ShouldBeFalse();
-        ((HttpClientHandler)handler).Proxy.ShouldBeOfType<LoopbackBypassProxy>();
+        handler.ShouldBeOfType<SocketsHttpHandler>().AllowAutoRedirect.ShouldBeFalse();
+        ((SocketsHttpHandler)handler).ConnectTimeout.ShouldBe(TimeSpan.FromSeconds(5));
+        ((SocketsHttpHandler)handler).Proxy.ShouldBeOfType<LoopbackBypassProxy>();
     }
 
     [Fact]

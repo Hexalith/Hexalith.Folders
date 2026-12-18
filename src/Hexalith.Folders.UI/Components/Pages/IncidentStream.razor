@@ -177,8 +177,8 @@
     {
         @* Connected evidence (UX-DR19): cross-link back to the folder's authoritative diagnostic views. *@
         <p data-testid="console-page-incident-stream-back-links">
-            <a href="@($"/folders/{Folder}/operation-timeline")" data-testid="console-page-incident-stream-operation-timeline-link">Operation timeline</a>
-            <a href="@($"/folders/{Folder}/audit-trail")" data-testid="console-page-incident-stream-audit-trail-link">Audit trail</a>
+            <a href="@($"/folders/{Uri.EscapeDataString(Folder)}/operation-timeline")" data-testid="console-page-incident-stream-operation-timeline-link">Operation timeline</a>
+            <a href="@($"/folders/{Uri.EscapeDataString(Folder)}/audit-trail")" data-testid="console-page-incident-stream-audit-trail-link">Audit trail</a>
         </p>
     }
 </div>

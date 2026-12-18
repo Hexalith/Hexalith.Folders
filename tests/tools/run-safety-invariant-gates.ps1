@@ -91,6 +91,36 @@ try {
         exit $testExitCode
     }
 
+    # Exercise runtime behavior independently of the contract inventory's frozen test count.
+    $runtimeChecks = @{
+        'Server.Tests' = @('Security.ContentNeutralizationTests', 'Security.IngressLimitTests', 'Pd10V2RequestFolderAuthorizationTests')
+        'Tests' = @('Providers.ProviderRateLimitChaosTests', 'Providers.GitHub.OctokitGitHubApiClientTests',
+            'Providers.GitHub.GitHubProviderTests',
+            'Providers.Forgejo.ForgejoHttpApiClientTests', 'Providers.Shared.ProviderEgressRegistrationTests', 'Observability.FolderAuditObservationTests',
+            'Aggregates.Folder.WorkspacePathPolicyValidatorTests', 'Providers.Forgejo.ForgejoSmartHttpGitTransportTests')
+        'UI.Tests' = @('RedactedFieldTests', 'SafeCopyIdTests', 'UiSecurityHardeningTests')
+        'Client.Tests' = @('FoldersClientRegistrationTests', 'WorkspaceFileStreamUploadTests', 'FileUploadConvenienceTests')
+        'Workers.Tests' = @('ConfidentialIndexEgressAndProviderHandoffTests', 'SemanticIndexingProcessManagerTests')
+        'Cli.Tests' = @('AdapterCoreCompatibilityTests', 'FileUploadTransportTests')
+        'Mcp.Tests' = @('AdapterCoreCompatibilityTests')
+    }
+    foreach ($suite in $runtimeChecks.Keys) {
+        $project = "Hexalith.Folders.$suite"
+        foreach ($class in $runtimeChecks[$suite]) {
+            $output = & dotnet "tests/$project/bin/Release/net11.0/$project.dll" -noLogo -noColor -class "$project.$class" 2>&1
+            if ($LASTEXITCODE -ne 0 -or ($output -join ' ') -notmatch 'Total:\s+[1-9]\d*') {
+                Write-SafetyReport -Status 'failed' -ExitCode 1
+                throw "Runtime safety gate failed or ran no tests for $class"
+            }
+        }
+    }
+
+    & python3 (Join-Path $scriptRoot 'verify-ingress-hosts.py')
+    if ($LASTEXITCODE -ne 0) {
+        Write-SafetyReport -Status 'failed' -ExitCode $LASTEXITCODE
+        exit $LASTEXITCODE
+    }
+
     Write-SafetyReport -Status 'passed'
 }
 finally {

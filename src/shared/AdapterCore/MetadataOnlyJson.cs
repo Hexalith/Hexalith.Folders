@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Hexalith.Folders.SensitiveDiagnostics;
+
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
@@ -39,6 +41,19 @@ internal static class MetadataOnlyJson
             }
         }
 
+        foreach (JValue leaf in token is JContainer tree ? tree.Descendants().OfType<JValue>() : [(JValue)token])
+        {
+            if (leaf.Value is string text && leaf.Type == JTokenType.String)
+            {
+                string? field = (leaf.Parent as JProperty)?.Name;
+                // Authorized path/media metadata and closed error vocabularies legitimately contain
+                // slashes or words such as "repository" and "credential". Still screen them for secrets.
+                bool authorized = field is "normalizedPath" or "mediaType" or "contentMediaType"
+                    or "category" or "kind" or "code" or "clientAction" or "reasonCategory" or "retryReasonCode";
+                leaf.Value = Redact(text, authorized || text == CredentialFiles.CredentialFileConstants.RejectionMessage);
+            }
+        }
+
         using StringWriter output = new(serializer.Culture);
         using JsonTextWriter json = new(output)
         {
@@ -54,13 +69,20 @@ internal static class MetadataOnlyJson
         return output.ToString();
     }
 
+    /// <summary>Filters untrusted metadata, including terminal control characters.</summary>
+    internal static string Redact(string value, bool authorized = false)
+        => value.Any(char.IsControl)
+            || (authorized ? ConvergedSensitiveValueFilter.ContainsDisclosureLeak(value) : ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value))
+            ? "[redacted]" : value;
+
     private static void RemoveContentProperties(JToken token)
     {
         // Dictionary entries and JSON tokens bypass the reflected property resolver.
         if (token is JContainer container)
         {
             foreach (JProperty property in container.Descendants().OfType<JProperty>()
-                .Where(property => MetadataOnlyContractResolver.IsContentProperty(property.Name)).ToArray())
+                .Where(property => MetadataOnlyContractResolver.IsContentProperty(property.Name)
+                    || ConvergedSensitiveValueFilter.ContainsDisclosureLeak(property.Name)).ToArray())
             {
                 property.Remove();
             }
@@ -78,6 +100,7 @@ internal static class MetadataOnlyJson
         JsonValueKind.Object => new JObject(element.EnumerateObject()
             .Select(property => new JProperty(property.Name, ConvertRawValue(property.Value)))),
         JsonValueKind.Array => new JArray(element.EnumerateArray().Select(ConvertRawValue)),
+        JsonValueKind.String => new JValue(element.GetString()),
         // The parser has validated each leaf. Retain its spelling, including numeric precision.
         _ => new JRaw(element.GetRawText()),
     };

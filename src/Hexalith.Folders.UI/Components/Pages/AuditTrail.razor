@@ -16,7 +16,7 @@
     <h1>Audit · @FolderId</h1>
 
     <p>
-        <a href="@($"/folders/{FolderId}/operation-timeline")" data-testid="console-page-audit-trail-timeline-link">Operation timeline</a>
+        <a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/operation-timeline")" data-testid="console-page-audit-trail-timeline-link">Operation timeline</a>
     </p>
 
     @if (_loading)

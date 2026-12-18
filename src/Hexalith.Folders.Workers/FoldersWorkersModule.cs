@@ -1,3 +1,4 @@
+using Hexalith.Folders.Ingress;
 using Dapr;
 using Hexalith.EventStore.Client.Registration;
 using Hexalith.EventStore.Client.Subscriptions;
@@ -11,6 +12,7 @@ using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Workers.RepositoryProvisioning;
 using Hexalith.Folders.Workers.SemanticIndexing;
 using Hexalith.Folders.Workers.Tenants.TenantEventHandlers;
@@ -125,7 +127,10 @@ public static partial class FoldersWorkersModule
             sp.GetRequiredService<IProviderCapabilityResolver>(),
             sp.GetService<TimeProvider>(),
             sp.GetService<IConfidentialOperationPolicySource>(),
-            sp.GetService<IConfidentialOperationCapabilityClassifier>()));
+            sp.GetService<IConfidentialOperationCapabilityClassifier>())
+        {
+            RateLimiter = sp.GetRequiredService<IProviderRateLimiter>(),
+        });
 
         return services;
     }
@@ -169,7 +174,7 @@ public static partial class FoldersWorkersModule
                 EventStoreDomainEventProcessingResult.FailedInvalidPayload => Results.Problem(statusCode: StatusCodes.Status500InternalServerError),
                 _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError),
             };
-        }).WithTopic(new TopicOptions
+        }).WithMetadata(new FoldersSubscription(options.TopicName)).WithTopic(new TopicOptions
         {
             PubsubName = options.PubSubName,
             Name = options.TopicName,
@@ -261,7 +266,7 @@ public static partial class FoldersWorkersModule
                 FoldersSemanticIndexingEventProcessingResult.FailedInvalidPayload => Results.Ok(),
                 _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError),
             };
-        }).WithTopic(new TopicOptions
+        }).WithMetadata(new FoldersSubscription(FoldersSemanticIndexingDefaults.DomainEventsTopicName)).WithTopic(new TopicOptions
         {
             PubsubName = SubscriptionPubSubName(endpoints.ServiceProvider.GetRequiredService<IConfiguration>()),
             Name = FoldersSemanticIndexingDefaults.DomainEventsTopicName,

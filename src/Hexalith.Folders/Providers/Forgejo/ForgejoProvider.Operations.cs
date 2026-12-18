@@ -1417,7 +1417,8 @@ public sealed partial class ForgejoProvider
                     ForgejoProviderConstants.ApiSurfaceVersion,
                     credentialMode,
                     providerBindingRef,
-                    correlationId),
+                    correlationId,
+                    managedTenantId),
                 credential,
                 cancellationToken).ConfigureAwait(false);
             return client is null

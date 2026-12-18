@@ -9,7 +9,9 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 
+using Hexalith.Folders.Observability;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Providers.Forgejo;
 using Hexalith.Folders.Providers.GitHub;
 using Hexalith.Folders.Tests.Providers.Forgejo;
@@ -796,6 +798,15 @@ public sealed class ProviderEgressRegistrationTests
             });
         ServiceCollection services = new();
         services.AddSingleton(policy);
+        bool testRecovery = mutation && crossAuthority && redirectStatus == 307;
+        TimeSpan refill = TimeSpan.FromSeconds(2);
+        if (testRecovery)
+        {
+            services.AddSingleton<IProviderRateLimiter>(sp => new TokenBucketProviderRateLimiter(
+                sp.GetRequiredService<IOptions<ProviderRateLimitingOptions>>(), TimeProvider.System,
+                sp.GetRequiredService<IFolderTelemetryEmitter>(), refill));
+        }
+
         services.AddFoldersProviderReadiness();
         AddDefaultHttpBehavior(services);
         await using ServiceProvider registrations = services.BuildServiceProvider();
@@ -818,6 +829,19 @@ public sealed class ProviderEgressRegistrationTests
         HttpClient.DefaultProxy = new WebProxy(new Uri($"http://127.0.0.1:{((IPEndPoint)proxy.LocalEndpoint).Port}"));
         try
         {
+            if (testRecovery)
+            {
+                var limiter = registrations.GetRequiredService<IProviderRateLimiter>();
+                limiter.TryReserve("tenant-a", provider, limiter.BurstLimit).ShouldBeTrue();
+                string? rejected = provider == "github"
+                    ? await GitHubRegisteredDestinationFixture.ExecuteAsync(registrations, CredentialSentinel, host, mutation, token, raw: false).ConfigureAwait(true)
+                    : await ForgejoRegisteredDestinationFixture.ExecuteAsync(registrations, CredentialSentinel, host, mutation, token).ConfigureAwait(true);
+                rejected.ShouldBe(provider == "github" ? "SecondaryRateLimit" : "RateLimit");
+                connections.ShouldBe(0);
+                observations.ShouldBeEmpty();
+                await Task.Delay(refill + TimeSpan.FromMilliseconds(100), token);
+            }
+
             string? failure = provider.StartsWith("github", StringComparison.Ordinal)
                 ? await GitHubRegisteredDestinationFixture.ExecuteAsync(registrations, CredentialSentinel, host, mutation, token, raw: provider == "github-raw").ConfigureAwait(true)
                 : await ForgejoRegisteredDestinationFixture.ExecuteAsync(registrations, CredentialSentinel, host, mutation, token).ConfigureAwait(true);

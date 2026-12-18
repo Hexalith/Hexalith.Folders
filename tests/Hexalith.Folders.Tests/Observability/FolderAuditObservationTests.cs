@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
 
@@ -346,6 +347,67 @@ public sealed class FolderAuditObservationTests
                 $"Operational tag name leaked sample '{sampleId}'.");
             AuditLeakageMatcher.Contains(tag.Value as string ?? string.Empty, sentinel).ShouldBeFalse(
                 $"Operational tag leaked sample '{sampleId}'.");
+        }
+    }
+
+    [Fact]
+    public async Task ScreenedObservationsReachTraceAndAuditSinksWithoutSensitiveValues()
+    {
+        using var root = new Activity("audit-control").Start();
+        Activity? captured = null;
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = static source => source.Name == FolderTelemetryNames.ActivitySourceName,
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.ParentSpanId == root.SpanId) captured = activity;
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+        foreach (AuditLeakageSample sample in AuditLeakageCorpus.Samples)
+        {
+            foreach (string value in new[] { sample.Value, Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(sample.Value)) })
+            {
+                captured = null;
+                InMemoryFolderAuditObserver audit = new();
+                FolderTelemetryEmitter emitter = new([audit], NullLogger<FolderTelemetryEmitter>.Instance);
+                await emitter.EmitAsync(new FolderAuditObservationBuilder
+                {
+                    OperationKind = FolderAuditOperationKind.RestMutation,
+                    TenantId = value,
+                    CorrelationId = value,
+                    TaskId = value,
+                    SanitizedCategory = value,
+                }.Build(), TestContext.Current.CancellationToken).ConfigureAwait(true);
+                var record = audit.Observations.ShouldHaveSingleItem();
+                (record.CorrelationId is null && record.TaskId is null && record.SanitizedCategory is null
+                    && record.TenantId == "tenant_unknown").ShouldBeTrue(sample.Id);
+                var tags = captured.ShouldNotBeNull().TagObjects.ToDictionary();
+                tags[FolderTelemetryNames.CategoryTag].ShouldBe("none");
+                tags.Values.OfType<string>().Any(text => text.Contains(value, StringComparison.Ordinal)).ShouldBeFalse(sample.Id);
+            }
+        }
+    }
+
+    [Fact]
+    public void OperationalSignalsExcludeEncodedCorpusFields()
+    {
+        foreach (AuditLeakageSample sample in AuditLeakageCorpus.Samples)
+        {
+            foreach (string value in new[] { sample.Value, Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(sample.Value)) })
+            {
+                List<KeyValuePair<string, object?>> tags = CaptureOperationalSignalTags(emitter =>
+                {
+                    emitter.RecordProjectionLag(900, value);
+                    emitter.RecordDeadLetterDepth(value, 5);
+                    emitter.RecordStaleLock(value);
+                    emitter.RecordCleanupFailure(value, value, false);
+                });
+                tags.ShouldNotBeEmpty();
+                tags.Any(tag => tag.Value is string text && text.Contains(value, StringComparison.Ordinal))
+                    .ShouldBeFalse(sample.Id);
+            }
         }
     }
 

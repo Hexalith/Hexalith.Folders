@@ -51,6 +51,22 @@ public sealed class FolderDetailPageTests
     }
 
     [Fact]
+    public void BindingValuesAreScreenedEvenIfTheReadSucceeds()
+    {
+        (BunitContext ctx, IClient client, _) = DiagnosticTestContext.Create();
+        using BunitContext _ctx = ctx;
+        FolderLifecycleStatus status = Lifecycle();
+        status.RepositoryBindingId = "AKIA" + new string('A', 16);
+        status.ProviderBindingRef = "owner@example.invalid";
+        client.GetFolderLifecycleStatusAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ReadConsistencyClass?>(), Arg.Any<CancellationToken>())
+            .Returns(status);
+        IRenderedComponent<FolderDetail> rendered = ctx.Render<FolderDetail>(p => p.Add(d => d.FolderId, "folder-1"));
+        rendered.WaitForAssertion(() => rendered.FindAll("code").Count(node => node.TextContent == "[redacted]").ShouldBe(2));
+        rendered.Markup.Contains(status.RepositoryBindingId, StringComparison.Ordinal).ShouldBeFalse();
+        rendered.Markup.Contains(status.ProviderBindingRef, StringComparison.Ordinal).ShouldBeFalse();
+    }
+
+    [Fact]
     public void DeniedLifecycle_RendersSafeDenial_WithoutIdentityLeak()
     {
         (BunitContext ctx, IClient client, _) = DiagnosticTestContext.Create();

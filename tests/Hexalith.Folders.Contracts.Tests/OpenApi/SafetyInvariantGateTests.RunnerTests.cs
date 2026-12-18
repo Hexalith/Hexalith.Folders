@@ -57,6 +57,11 @@ public sealed partial class SafetyInvariantGateTests
             }
 
             start.ArgumentList.Add("""
+                function global:python3 {
+                    if ((Split-Path -Leaf $args[0]) -ne 'verify-ingress-hosts.py') { throw 'Unexpected live check' }
+                    $global:LASTEXITCODE = 0
+                    'synthetic transport check invoked'
+                }
                 function global:dotnet {
                     if ($args[0] -in 'restore', 'build') {
                         $global:LASTEXITCODE = 0
@@ -87,6 +92,8 @@ public sealed partial class SafetyInvariantGateTests
             process.ExitCode.ShouldBe(expectedExitCode);
             output.Contains("synthetic restore invoked", StringComparison.Ordinal).ShouldBe(!skipBuild);
             output.Contains("synthetic build invoked", StringComparison.Ordinal).ShouldBe(!skipBuild);
+            output.Contains("synthetic transport check invoked", StringComparison.Ordinal)
+                .ShouldBe(missingFile is null && testExitCode == 0);
             output.Contains("synthetic test host invoked", StringComparison.Ordinal).ShouldBe(missingFile is null);
             output.Contains("SAFETY-PREREQUISITE-DRIFT:", StringComparison.Ordinal).ShouldBe(missingFile is not null);
             output.Contains(checkout.FullName, StringComparison.Ordinal).ShouldBeFalse();

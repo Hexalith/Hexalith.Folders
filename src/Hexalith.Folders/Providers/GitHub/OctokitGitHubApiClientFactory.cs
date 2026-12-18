@@ -1,3 +1,4 @@
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Providers.Shared;
 using Microsoft.Extensions.Options;
 
@@ -15,6 +16,7 @@ internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory, I
     private readonly Func<HttpMessageHandler> _octokitHandlerFactory;
     private readonly Func<HttpMessageHandler> _operationHandlerFactory;
     private readonly TimeSpan _requestTimeout;
+    private readonly IProviderRateLimiter? _limiter;
 
     internal OctokitGitHubApiClientFactory()
     {
@@ -23,8 +25,9 @@ internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory, I
         _requestTimeout = GitHubTransportOptions.DefaultRequestTimeout;
     }
 
-    public OctokitGitHubApiClientFactory(IOptions<GitHubTransportOptions> options, ProviderDestinationPolicy policy)
+    public OctokitGitHubApiClientFactory(IOptions<GitHubTransportOptions> options, ProviderDestinationPolicy policy, IProviderRateLimiter limiter)
     {
+        _limiter = limiter;
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(policy);
         _requestTimeout = options.Value.RequestTimeout;
@@ -36,8 +39,10 @@ internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory, I
     internal OctokitGitHubApiClientFactory(
         Func<HttpMessageHandler> octokitHandlerFactory,
         Func<HttpMessageHandler> operationHandlerFactory,
-        TimeSpan? requestTimeout = null)
+        TimeSpan? requestTimeout = null,
+        IProviderRateLimiter? limiter = null)
     {
+        _limiter = limiter;
         _octokitHandlerFactory = octokitHandlerFactory ?? throw new ArgumentNullException(nameof(octokitHandlerFactory));
         _operationHandlerFactory = operationHandlerFactory ?? throw new ArgumentNullException(nameof(operationHandlerFactory));
         _requestTimeout = requestTimeout ?? GitHubTransportOptions.DefaultRequestTimeout;
@@ -52,7 +57,11 @@ internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory, I
         ArgumentNullException.ThrowIfNull(credential);
         cancellationToken.ThrowIfCancellationRequested();
 
-        IHttpClient transport = new HttpClientAdapter(() => new GitHubResponseBufferingHandler(_octokitHandlerFactory()));
+        HttpMessageHandler Meter(HttpMessageHandler handler)
+            => _limiter is null ? handler
+                : new ProviderRateLimitingHandler(handler, _limiter, request.ManagedTenantId, "github", cancellationToken, _requestTimeout);
+
+        IHttpClient transport = new HttpClientAdapter(() => new GitHubResponseBufferingHandler(Meter(_octokitHandlerFactory())));
         IHttpClient versionedHttpClient = new GitHubApiVersionHttpClient(transport, request.ApiVersion);
         versionedHttpClient.SetRequestTimeout(_requestTimeout);
         Connection connection = new(new ProductHeaderValue(request.ProductHeader), versionedHttpClient);
@@ -63,10 +72,10 @@ internal sealed class OctokitGitHubApiClientFactory : IGitHubApiClientFactory, I
 
         return ValueTask.FromResult<IGitHubApiClient>(new OctokitGitHubApiClient(
             client,
-            _operationHandlerFactory,
+            () => Meter(_operationHandlerFactory()),
             credential.AccessToken,
             request.ProductHeader,
-            request.ApiVersion));
+            request.ApiVersion, _requestTimeout));
     }
 
     public void Dispose() => _sharedHandler?.Dispose();

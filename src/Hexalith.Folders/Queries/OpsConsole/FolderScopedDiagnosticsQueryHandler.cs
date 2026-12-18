@@ -1,3 +1,4 @@
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using System.Text.RegularExpressions;
 
 using Hexalith.Folders.Authorization;
@@ -115,7 +116,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogReadModelFailure(_logger, ex, ex.GetType().FullName);
+            LogReadModelFailure(_logger, ex.GetType().Name);
             return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -171,7 +172,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogReadModelFailure(_logger, ex, ex.GetType().FullName);
+            LogReadModelFailure(_logger, ex.GetType().Name);
             return new(DiagnosticReadResultCode.ReadModelUnavailable, null, safeCorrelationId);
         }
 
@@ -210,7 +211,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Ops-console diagnostics read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}")]
-    private static partial void LogReadModelFailure(ILogger logger, Exception exception, string? exceptionType);
+    private static partial void LogReadModelFailure(ILogger logger, string? exceptionType);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
@@ -278,6 +279,7 @@ public sealed partial class FolderScopedDiagnosticsQueryHandler(
 
     private static string SafeCorrelationId(string? value)
         => !string.IsNullOrWhiteSpace(value) && CanonicalIdentifierPattern().IsMatch(value.Trim())
+            && !ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value)
             ? value.Trim()
             : $"correlation_{Guid.NewGuid():N}";
 

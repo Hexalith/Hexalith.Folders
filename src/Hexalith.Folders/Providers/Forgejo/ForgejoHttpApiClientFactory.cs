@@ -1,5 +1,10 @@
 using System.Net.Http.Headers;
+
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Providers.Shared;
+
+using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 
 namespace Hexalith.Folders.Providers.Forgejo;
 
@@ -7,6 +12,7 @@ internal sealed class ForgejoHttpApiClientFactory : IForgejoApiClientFactory
 {
     internal const string HttpClientName = "Hexalith.Folders.Forgejo";
     private static readonly HttpMessageHandler SharedHandler = ProviderDestinationPolicy.Default.CreateHandler();
+    private readonly Func<string, CancellationToken, HttpClient>? _meteredClientFactory;
     private readonly Func<HttpClient> _httpClientFactory;
 
     public ForgejoHttpApiClientFactory()
@@ -17,10 +23,24 @@ internal sealed class ForgejoHttpApiClientFactory : IForgejoApiClientFactory
     {
     }
 
-    internal ForgejoHttpApiClientFactory(IHttpClientFactory httpClientFactory)
-        : this(() => httpClientFactory.CreateClient(HttpClientName))
+    internal ForgejoHttpApiClientFactory(
+        IHttpMessageHandlerFactory handlers,
+        IOptionsMonitor<HttpClientFactoryOptions> options,
+        IProviderRateLimiter limiter)
+        : this()
     {
-        ArgumentNullException.ThrowIfNull(httpClientFactory);
+        // The named handler is pooled. Keep verified tenant state on the individual client.
+        _meteredClientFactory = (tenantId, token) =>
+        {
+            HttpClient client = new(new ProviderRateLimitingHandler(
+                handlers.CreateHandler(HttpClientName), limiter, tenantId, "forgejo", token));
+            foreach (Action<HttpClient> configure in options.Get(HttpClientName).HttpClientActions)
+            {
+                configure(client);
+            }
+
+            return client;
+        };
     }
 
     internal ForgejoHttpApiClientFactory(Func<HttpClient> httpClientFactory)
@@ -37,7 +57,9 @@ internal sealed class ForgejoHttpApiClientFactory : IForgejoApiClientFactory
         ArgumentNullException.ThrowIfNull(credential);
         cancellationToken.ThrowIfCancellationRequested();
 
-        HttpClient client = _httpClientFactory();
+        // This client is also passed to the native smart-HTTP session. Each pack request
+        // therefore shares the same budget as discovery and repository creation.
+        HttpClient client = _meteredClientFactory?.Invoke(request.ManagedTenantId, cancellationToken) ?? _httpClientFactory();
         client.BaseAddress = request.BaseUri;
         client.DefaultRequestHeaders.Clear();
         ForgejoAuthorizationHeader authorization = ForgejoAuthorizationHeader.FromBearerToken(credential);

@@ -123,7 +123,6 @@ public sealed class WorkspaceFileContextQueryHandler(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(
-                ex,
                 "Workspace file context source failed safely. Exception type: {ExceptionType}",
                 ex.GetType().FullName);
             return SafeResult(WorkspaceFileContextResultCode.ReadModelUnavailable, query);

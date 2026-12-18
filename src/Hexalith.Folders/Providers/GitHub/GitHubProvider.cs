@@ -155,7 +155,8 @@ public sealed partial class GitHubProvider : IGitProvider
                     GitHubProviderConstants.RestApiVersion,
                     credentialMode,
                     request.ProviderBindingRef,
-                    request.CorrelationId),
+                    request.CorrelationId,
+                    request.ManagedTenantId),
                 credential,
                 cancellationToken).ConfigureAwait(false);
 
@@ -326,7 +327,8 @@ public sealed partial class GitHubProvider : IGitProvider
                     GitHubProviderConstants.RestApiVersion,
                     credentialMode,
                     request.ProviderBindingRef,
-                    request.CorrelationId),
+                    request.CorrelationId,
+                    request.ManagedTenantId),
                 credential,
                 cancellationToken).ConfigureAwait(false);
 
@@ -491,7 +493,8 @@ public sealed partial class GitHubProvider : IGitProvider
                     GitHubProviderConstants.RestApiVersion,
                     credentialMode,
                     request.ProviderBindingRef,
-                    request.CorrelationId),
+                    request.CorrelationId,
+                    request.ManagedTenantId),
                 credential,
                 cancellationToken).ConfigureAwait(false);
 

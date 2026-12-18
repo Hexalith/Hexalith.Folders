@@ -12,11 +12,13 @@ each rule is at most 256 characters and the combined character limit is 25,600. 
 default. Missing, invalid or changing policy fails closed. `confidential_cleartext_required` rejects durable
 execution before upload; the Story 12.7 token capability is required before such execution can be enabled.
 
-The v1 add and change routes accept JSON inline content through 262,144 decoded bytes. From 262,145 through
-1,048,576 bytes, send `multipart/form-data` with exactly two ordered parts. The first part, `metadata`, is a
+The v1 add and change routes accept JSON inline content through 262,144 decoded bytes. From 262,145 bytes,
+send `multipart/form-data` with exactly two ordered parts. The first part, `metadata`, is a
 JSON document of at most 16 KiB with `transportOperation: PutFileStream`, a top-level `contentHashReference`
 and `byteLength`, and `streamDescriptor` with `mediaType` and `declaredLength`. The second part, `content`,
-carries the actual bytes. The server verifies observed length and SHA-256 before a replay or upload. A JSON
+carries the actual bytes. Q2 limits the **entire serialized request** to 1,048,576 bytes, inclusive.
+Subtract metadata, headers and multipart delimiters from that budget. A full 1 MiB file cannot fit.
+The SDK checks the complete envelope before sending. The server verifies observed length and SHA-256 before a replay or upload. A JSON
 `PutFileStream` request returns 400 `content_evidence_invalid`. The Client's `UploadWorkspaceFileAsync`
 helper chooses inline or multipart transport using the actual stream. Public v2 stays disabled.
 

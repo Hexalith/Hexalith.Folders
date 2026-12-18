@@ -31,7 +31,7 @@ using Xunit;
 /// </para>
 /// </summary>
 [Collection(PlaywrightCollection.Name)]
-public sealed class ConsoleZoomReflowGateTests : IClassFixture<DenseIdentifierConsoleHostFixture>, IAsyncLifetime
+public sealed class ConsoleZoomReflowGateTests : IAsyncLifetime
 {
     private const int BaseWidth = 1280;
     private const int BaseHeight = 800;
@@ -58,14 +58,14 @@ public sealed class ConsoleZoomReflowGateTests : IClassFixture<DenseIdentifierCo
 }";
 
     private readonly PlaywrightFixture _playwright;
-    private readonly DenseIdentifierConsoleHostFixture _host;
+    // Each cold browser uses the same hermetic identity. Give each theory case its own request budget.
+    private readonly DenseIdentifierConsoleHostFixture _host = new();
     private IBrowserContext? _context;
     private IPage? _page;
 
-    public ConsoleZoomReflowGateTests(PlaywrightFixture playwright, DenseIdentifierConsoleHostFixture host)
+    public ConsoleZoomReflowGateTests(PlaywrightFixture playwright)
     {
         _playwright = playwright;
-        _host = host;
     }
 
     /// <summary>The UX-DR31 terminal surfaces (route key, page-content root, key surface) under dense-identifier stress.</summary>
@@ -82,6 +82,7 @@ public sealed class ConsoleZoomReflowGateTests : IClassFixture<DenseIdentifierCo
 
     public async ValueTask InitializeAsync()
     {
+        await _host.InitializeAsync().ConfigureAwait(false);
         _context = await _playwright.CreateAuthenticatedContextAsync(_host.BaseAddress, new BrowserNewContextOptions
         {
             ViewportSize = new ViewportSize { Width = BaseWidth, Height = BaseHeight },
@@ -91,14 +92,21 @@ public sealed class ConsoleZoomReflowGateTests : IClassFixture<DenseIdentifierCo
 
     public async ValueTask DisposeAsync()
     {
-        if (_page is not null)
+        try
         {
-            await _page.CloseAsync().ConfigureAwait(false);
-        }
+            if (_page is not null)
+            {
+                await _page.CloseAsync().ConfigureAwait(false);
+            }
 
-        if (_context is not null)
+            if (_context is not null)
+            {
+                await _context.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
         {
-            await _context.DisposeAsync().ConfigureAwait(false);
+            await _host.DisposeAsync().ConfigureAwait(false);
         }
     }
 

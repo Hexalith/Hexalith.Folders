@@ -228,7 +228,7 @@ internal sealed class ProviderDestinationPolicy
             UseProxy = false,
             UseCookies = false,
             AllowAutoRedirect = false,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
+            ConnectTimeout = TimeSpan.FromSeconds(5),
             // Each request, including an admitted redirect, gets freshly vetted DNS answers.
             PooledConnectionLifetime = TimeSpan.Zero,
             // Neither the built-in HTTP span nor exported HTTP metrics may carry a private locator.

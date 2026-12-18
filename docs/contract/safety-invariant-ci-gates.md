@@ -4,13 +4,15 @@ Story 1.15 wires the metadata-only safety gate for the Contract Spine, generated
 
 ## Local Command
 
-Run with PowerShell 7 and the SDK version in `global.json` from the repository root.
+Run from the repository root with PowerShell 7, the SDK version in `global.json`, and Python 3 with the `cryptography` package. The process checks need permission to bind ephemeral loopback ports.
 
 ```powershell
 .\tests\tools\run-safety-invariant-gates.ps1
 ```
 
-The command is offline and deterministic. It restores, builds, and runs the same focused safety tests that CI invokes. It does not require Aspire, Dapr sidecars, Keycloak, Redis, GitHub, Forgejo, provider credentials, tenant seed data, production secrets, network calls, or nested submodule initialization.
+After restore and build, the tests run offline. Story 13.6 adds provider throttling, content neutralization and redaction checks alongside the contract inventory. A synthetic provider exercises retry and concurrency limits without contacting GitHub or Forgejo.
+
+`tests/tools/verify-ingress-hosts.py` starts the Release Server, Workers, UI and EventStore processes on loopback and exercises CLI and MCP over standard input and output. It uses ephemeral test identities and a local backend to check admission, body limits, stalled connections, deadlines, cancellation and safe errors. The test process uses reduced limits for selected scenarios. It requires no Aspire orchestration, sidecars, external identity service, production secrets or nested submodule initialization.
 
 CI can pass `-SkipRestoreBuild` after an existing repository-root restore/build lane. `-NoRestore` remains an alias for older local notes, but new documentation should use `-SkipRestoreBuild` so the flag describes what it skips.
 
@@ -18,7 +20,7 @@ Before launching the tests, the runner checks for the Release test assembly, its
 
 ## CI Job
 
-The existing `contract-spine-gates` workflow invokes `./tests/tools/run-safety-invariant-gates.ps1 -SkipRestoreBuild` after the focused contract/generated-artifact gate. The workflow keeps one restore and one build lane, uses `global.json`, checks out with `submodules: false`, and does not upload scanner inputs, contaminated fixtures, assertion diffs, generated snippets, local paths, or full logs.
+The module's after-unit-tests action runs the complete Contracts, Client, core provider and Server projects. It also runs `python3 -B tests/tools/verify-ingress-hosts.py` against the shared Release outputs. This loopback check requires Python 3 with the cryptography package and local sockets. It reports only check names and outcomes. Run the focused `./tests/tools/run-safety-invariant-gates.ps1 -SkipRestoreBuild` locally to repeat the contract inventory, runtime suites and process checks.
 
 ## Gate Inputs
 

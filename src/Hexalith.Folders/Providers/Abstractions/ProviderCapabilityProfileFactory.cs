@@ -1,7 +1,7 @@
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 
 using Hexalith.Folders.Hashing;
 
@@ -317,26 +317,7 @@ public static partial class ProviderCapabilityProfileFactory
         => values.Any(pair => IsSensitive(pair.Key) || IsSensitive(pair.Value));
 
     private static bool IsSensitive(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        string canonical = value.Trim().ToLowerInvariant();
-        return canonical.Contains("token", StringComparison.Ordinal)
-            || canonical.Contains("secret", StringComparison.Ordinal)
-            || canonical.Contains("password", StringComparison.Ordinal)
-            || canonical.Contains("privatekey", StringComparison.Ordinal)
-            || canonical.Contains("private key", StringComparison.Ordinal)
-            || canonical.Contains("credential_url", StringComparison.Ordinal)
-            || canonical.Contains("://", StringComparison.Ordinal)
-            || canonical.Contains("diff --git", StringComparison.Ordinal)
-            || canonical.Contains("providerpayload", StringComparison.Ordinal)
-            || canonical.Contains("@", StringComparison.Ordinal)
-            || ProviderTokenPattern().IsMatch(value)
-            || JwtPattern().IsMatch(value);
-    }
+        => ConvergedSensitiveValueFilter.ContainsUnsafeProviderMetadata(value);
 
     private static void AddIfChanged(List<string> changed, string dimension, string current, string candidate)
     {
@@ -345,10 +326,4 @@ public static partial class ProviderCapabilityProfileFactory
             changed.Add(dimension);
         }
     }
-
-    [GeneratedRegex("gh[pousr]_[a-zA-Z0-9_]{20,}", RegexOptions.CultureInvariant)]
-    private static partial Regex ProviderTokenPattern();
-
-    [GeneratedRegex("eyJ[a-zA-Z0-9_-]{10,}\\.[a-zA-Z0-9_-]{5,}\\.[a-zA-Z0-9_-]{5,}", RegexOptions.CultureInvariant)]
-    private static partial Regex JwtPattern();
 }

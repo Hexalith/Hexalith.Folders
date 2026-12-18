@@ -37,21 +37,21 @@ using Xunit;
 /// </para>
 /// </summary>
 [Collection(PlaywrightCollection.Name)]
-public sealed class ResponsiveViewportSmokeTests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
+public sealed class ResponsiveViewportSmokeTests : IAsyncLifetime
 {
     // Synthetic identifiers only (AC #12) — never real tenant / folder / workspace data.
     private const string FolderId = "folder-123";
     private const string WorkspaceId = "workspace-abc";
 
     private readonly PlaywrightFixture _playwright;
-    private readonly AspireConsoleHostFixture _host;
+    // Each cold browser uses the same hermetic identity. Give each theory case its own request budget.
+    private readonly AspireConsoleHostFixture _host = new();
     private IBrowserContext? _context;
     private IPage? _page;
 
-    public ResponsiveViewportSmokeTests(PlaywrightFixture playwright, AspireConsoleHostFixture host)
+    public ResponsiveViewportSmokeTests(PlaywrightFixture playwright)
     {
         _playwright = playwright;
-        _host = host;
     }
 
     /// <summary>
@@ -94,20 +94,28 @@ public sealed class ResponsiveViewportSmokeTests : IClassFixture<AspireConsoleHo
 
     public async ValueTask InitializeAsync()
     {
+        await _host.InitializeAsync().ConfigureAwait(false);
         _context = await _playwright.CreateAuthenticatedContextAsync(_host.BaseAddress).ConfigureAwait(false);
         _page = await _context.NewPageAsync().ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (_page is not null)
+        try
         {
-            await _page.CloseAsync().ConfigureAwait(false);
-        }
+            if (_page is not null)
+            {
+                await _page.CloseAsync().ConfigureAwait(false);
+            }
 
-        if (_context is not null)
+            if (_context is not null)
+            {
+                await _context.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
         {
-            await _context.DisposeAsync().ConfigureAwait(false);
+            await _host.DisposeAsync().ConfigureAwait(false);
         }
     }
 

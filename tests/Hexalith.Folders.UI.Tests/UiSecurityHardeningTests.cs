@@ -177,6 +177,42 @@ public sealed class UiSecurityHardeningTests
         inner.SentRequests.ShouldAllBe(auth => auth == $"Bearer {BearerSentinel}");
     }
 
+    [Fact]
+    public async Task InteractiveReadsShareTheVerifiedUserWindowAcrossBackendRequests()
+    {
+        var settings = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
+        settings["Folders:Ingress:PermitLimit"] = "1";
+        (IServiceCollection services, _, _) = CompositionRootFactory.Build(settings, Environments.Production);
+        using ServiceProvider provider = services.BuildServiceProvider();
+        CapturingInnerHandler transport = new();
+        var handler = provider.GetRequiredService<BearerTokenDelegatingHandler>();
+        handler.InnerHandler = transport;
+        using HttpClient client = new(handler);
+        var authentication = Substitute.For<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>();
+        using var circuit = new BackendCircuitIdentity(authentication);
+        foreach (var (actor, expected) in new[] { ("user-a", 200), ("user-a", 429), ("user-b", 200) })
+        {
+            ClaimsPrincipal user = new(new ClaimsIdentity(
+                [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, actor)], "verified"));
+            authentication.GetAuthenticationStateAsync().Returns(
+                new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(user));
+            await circuit.CreateInboundActivityHandler(async _ =>
+            {
+                using var response = await client.GetAsync("https://folders.invalid/resource", TestContext.Current.CancellationToken).ConfigureAwait(true);
+                ((int)response.StatusCode).ShouldBe(expected);
+                if (expected == 429)
+                {
+                    response.Headers.RetryAfter.ShouldNotBeNull();
+                    string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+                    body.ShouldContain("provider_rate_limited");
+                    body.ShouldContain("redacted");
+                }
+            })(null!);
+        }
+
+        transport.SentRequests.Count.ShouldBe(2);
+    }
+
     private sealed class CapturingInnerHandler : HttpMessageHandler
     {
         public List<string?> SentRequests { get; } = [];

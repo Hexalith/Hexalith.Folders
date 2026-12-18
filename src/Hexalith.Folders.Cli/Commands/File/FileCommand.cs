@@ -2,6 +2,7 @@ using System;
 using System.CommandLine;
 using System.IO;
 
+using Hexalith.Folders.AdapterCore;
 using Hexalith.Folders.Cli.Errors;
 using Hexalith.Folders.Client.Convenience;
 using Hexalith.Folders.Client.Generated;
@@ -59,7 +60,7 @@ internal static class FileCommand
             {
                 if (parseResult.GetValue(expectedFileVersion) < 0 || parseResult.GetValue(expectedLockFence) <= 0)
                     throw new CliUsageException("File upload requires an observed nonnegative version and positive lock fence.");
-                ReadOnlyMemory<byte> content = ReadFileBytes(parseResult.GetValue(file)!);
+                using Stream content = OpenContent(parseResult.GetValue(file)!);
                 FileUploadDescriptor descriptor = new()
                 {
                     ExpectedFileVersion = parseResult.GetValue(expectedFileVersion),
@@ -79,9 +80,20 @@ internal static class FileCommand
                     },
                 };
 
-                return await client
-                    .UploadFileAsync(descriptor, content, sourcing.IdempotencyKey, sourcing.CorrelationId, sourcing.TaskId, ct)
-                    .ConfigureAwait(false);
+                try
+                {
+                    return await client
+                        .UploadFileAsync(descriptor, content, sourcing.IdempotencyKey, sourcing.CorrelationId, sourcing.TaskId, ct)
+                        .ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested && !AdapterInvocation.DispatchStarted)
+                {
+                    throw new InputTimeoutException();
+                }
+                catch (IOException) when (!AdapterInvocation.DispatchStarted)
+                {
+                    throw new CliUsageException("The --file content could not be read.");
+                }
             });
     }
 
@@ -96,29 +108,26 @@ internal static class FileCommand
             pipeline,
             global,
             [folderId, workspaceId, body],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.RemoveFileAsync(
+            async (parseResult, client, sourcing, ct) => await client.RemoveFileAsync(
                 parseResult.GetValue(folderId)!,
                 parseResult.GetValue(workspaceId)!,
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<RemoveFileRequest>(parseResult.GetValue(body)),
-                ct)));
+                await CommandOptions.ReadRequiredBodyAsync<RemoveFileRequest>(parseResult.GetValue(body), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false));
     }
 
-    private static ReadOnlyMemory<byte> ReadFileBytes(string source)
+    private static Stream OpenContent(string source)
     {
         try
         {
             if (source == "-")
             {
-                using Stream stdin = Console.OpenStandardInput();
-                using MemoryStream buffer = new();
-                stdin.CopyTo(buffer);
-                return buffer.ToArray();
+                return Console.OpenStandardInput();
             }
 
-            return System.IO.File.ReadAllBytes(source);
+            return System.IO.File.OpenRead(source);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
         {

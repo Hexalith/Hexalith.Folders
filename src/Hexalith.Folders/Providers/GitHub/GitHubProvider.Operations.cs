@@ -205,7 +205,7 @@ public sealed partial class GitHubProvider
         }
 
         GitHubCredentialLease credential = credentialResult.Credential.ShouldNotBeNullForProvider();
-        IGitHubApiClient? client = await CreateClientSafelyAsync(request.ProviderBindingRef, request.CorrelationId, credentialMode, credential, cancellationToken).ConfigureAwait(false);
+        IGitHubApiClient? client = await CreateClientSafelyAsync(request.ManagedTenantId, request.ProviderBindingRef, request.CorrelationId, credentialMode, credential, cancellationToken).ConfigureAwait(false);
         if (client is null)
         {
             await credential.DisposeAsync().ConfigureAwait(false);
@@ -249,7 +249,7 @@ public sealed partial class GitHubProvider
         if (!result.IsSuccess)
         {
             (ProviderFailureCategory Category, string ReasonCode) mapped = GitHubFailureMapper.ToProviderOperationFailure(result.FailureCondition);
-            if (result.FailureCondition is GitHubApiFailureCondition.CancellationBeforeDispatch or GitHubApiFailureCondition.ReservationInvalidated
+            if (result.AdmissionDenied || result.FailureCondition is GitHubApiFailureCondition.CancellationBeforeDispatch or GitHubApiFailureCondition.ReservationInvalidated
                 || (result.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited && !result.PriorObjectWriteConfirmed))
             {
                 bool finalized = await FinalizeNoDispatchAsync(operationReference, generation, mapped.Category, mapped.ReasonCode, result.RetryAfter).ConfigureAwait(false);
@@ -416,7 +416,7 @@ public sealed partial class GitHubProvider
         }
 
         GitHubCredentialLease credential = credentialResult.Credential.ShouldNotBeNullForProvider();
-        IGitHubApiClient? client = await CreateClientSafelyAsync(request.ProviderBindingRef, request.CorrelationId, credentialMode, credential, cancellationToken).ConfigureAwait(false);
+        IGitHubApiClient? client = await CreateClientSafelyAsync(request.ManagedTenantId, request.ProviderBindingRef, request.CorrelationId, credentialMode, credential, cancellationToken).ConfigureAwait(false);
         if (client is null)
         {
             await credential.DisposeAsync().ConfigureAwait(false);
@@ -605,7 +605,7 @@ public sealed partial class GitHubProvider
         }
 
         GitHubCredentialLease credential = credentialResult.Credential.ShouldNotBeNullForProvider();
-        IGitHubApiClient? client = await CreateClientSafelyAsync(request.ProviderBindingRef, request.CorrelationId, credentialMode, credential, cancellationToken).ConfigureAwait(false);
+        IGitHubApiClient? client = await CreateClientSafelyAsync(request.ManagedTenantId, request.ProviderBindingRef, request.CorrelationId, credentialMode, credential, cancellationToken).ConfigureAwait(false);
         if (client is null)
         {
             await credential.DisposeAsync().ConfigureAwait(false);
@@ -935,6 +935,7 @@ public sealed partial class GitHubProvider
     }
 
     private async ValueTask<IGitHubApiClient?> CreateClientSafelyAsync(
+        string managedTenantId,
         string providerBindingRef,
         string correlationId,
         ProviderCredentialMode credentialMode,
@@ -948,7 +949,8 @@ public sealed partial class GitHubProvider
                 GitHubProviderConstants.RestApiVersion,
                 credentialMode,
                 providerBindingRef,
-                correlationId), credential, cancellationToken).ConfigureAwait(false);
+                correlationId,
+                managedTenantId), credential, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -1339,12 +1341,13 @@ public sealed partial class GitHubProvider
     private static bool IsFileMutationResultWellFormed(GitHubFileMutationResult result)
         => result.IsSuccess
             ? result.FailureCondition == GitHubApiFailureCondition.None
-                && !result.PriorObjectWriteConfirmed
+                && !result.PriorObjectWriteConfirmed && !result.AdmissionDenied
                 && result.RetryAfter is null
                 && ProviderGitOperationResolvedTarget.IsGitObjectId(result.TreeSha)
             : Enum.IsDefined(result.FailureCondition)
                 && result.FailureCondition != GitHubApiFailureCondition.None
                 && result.TreeSha is null
+                && (!result.AdmissionDenied || result.FailureCondition is GitHubApiFailureCondition.PrimaryRateLimit or GitHubApiFailureCondition.ValidationFailure)
                 && (!result.PriorObjectWriteConfirmed || result.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited)
                 && (result.RetryAfter is null || SafeRetryAfter(result.RetryAfter) == result.RetryAfter);
 

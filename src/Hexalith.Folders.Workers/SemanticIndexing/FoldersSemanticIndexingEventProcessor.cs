@@ -1,3 +1,4 @@
+using Hexalith.Folders.SensitiveDiagnostics;
 using System.Text.Json;
 
 using Hexalith.EventStore.Client.Subscriptions;
@@ -43,7 +44,7 @@ public sealed class FoldersSemanticIndexingEventProcessor
         // a redelivered event re-applies to the same bridge entry, whose fingerprint short-circuits re-indexing, so a
         // non-stale entry is never sent to Memories twice. No in-process dedup is kept here — a per-request set would
         // reset on every Dapr delivery (the processor is transient) and only give a false sense of idempotency.
-        if (string.IsNullOrWhiteSpace(envelope.EventTypeName) || envelope.Payload is null || envelope.Payload.Length == 0)
+        if (string.IsNullOrWhiteSpace(envelope.EventTypeName) || envelope.Payload is null || envelope.Payload.Length is 0 or > 1_048_576)
         {
             LogUnprocessablePayload(envelope);
             return FoldersSemanticIndexingEventProcessingResult.FailedInvalidPayload;
@@ -86,10 +87,14 @@ public sealed class FoldersSemanticIndexingEventProcessor
     private void LogUnprocessablePayload(EventStoreDomainEventEnvelope envelope)
         => _logger?.LogWarning(
             "Dropping unprocessable folders semantic-indexing event (metadata-only): MessageId={MessageId}, TenantId={TenantId}, EventType={EventType}, Sequence={Sequence}.",
-            envelope.MessageId,
-            envelope.TenantId,
-            envelope.EventTypeName,
+            SafeIdentifier(envelope.MessageId),
+            SafeIdentifier(envelope.TenantId),
+            SafeIdentifier(envelope.EventTypeName),
             envelope.SequenceNumber);
+
+    private static string SafeIdentifier(string? value)
+        => value is { Length: > 0 and <= 256 } && !value.Any(char.IsControl)
+            && !ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value) ? value : "[redacted]";
 
     private static Type[] SupportedEventTypes()
         =>

@@ -1,3 +1,4 @@
+using Hexalith.Folders.Ingress;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 
@@ -68,6 +69,7 @@ public static partial class FoldersServerHostComposition
         // Validate before any registration so an invalid mode fails host startup.
         FoldersApiRoutingMode mode = FoldersApiRouting.ResolveMode(builder.Configuration);
 
+        builder.Services.AddFoldersIngress(builder.Configuration, actorClaim: "sub");
         builder.Services.AddFoldersServer();
         if (!builder.Environment.IsDevelopment())
         {
@@ -171,14 +173,6 @@ public static partial class FoldersServerHostComposition
 
         app.UseFoldersDaprAppChannelBoundary();
 
-        // Dapr's CloudEvents middleware never forwards pubsubname as a header, so forward it
-        // from the structured CloudEvent JSON body first for MapEventStoreDomainEvents() checks.
-        app.Use(ForwardCloudEventPubSubNameAsync);
-        app.UseCloudEvents(new CloudEventsMiddlewareOptions
-        {
-            ForwardCloudEventPropertiesAsHeaders = true,
-            IncludedCloudEventPropertiesAsHeaders = ["id", "source", "topic", "pubsubname", "type", "specversion"],
-        });
         app.UseBearerTransportGuard(mode == FoldersApiRoutingMode.V1Only
             ? null
             : Pd10V2CandidateCompatibilitySeam.RejectInsecureBearerTransportAsync);
@@ -188,6 +182,18 @@ public static partial class FoldersServerHostComposition
         {
             // The seam rewrites /api/v2 requests onto their v1 handlers, so it must run before routing
             // selects an endpoint. V1Only keeps the implicit routing position unchanged.
+            // The candidate seam reads the body and can short-circuit before endpoint routing.
+            // Admit authenticated requests before that work. Preserve its anonymous denial path.
+            app.UseWhen(static context => context.User.Identity?.IsAuthenticated == true
+                && Pd10V2CandidateCompatibilitySeam.IsCandidatePath(context.Request.Path.Value ?? string.Empty), branch =>
+            {
+                branch.UseFoldersIngress(RequestBodyLimit, Pd10V2CandidateCompatibilitySeam.DeferInputLimit);
+                branch.Use(static (context, next) =>
+                {
+                    context.Items[typeof(FoldersServerIngressOptions)] = true;
+                    return next(context);
+                });
+            });
             app.UsePd10V2CandidateCompatibilitySeam();
             app.UseRouting();
             if (mode == FoldersApiRoutingMode.V2Only)
@@ -198,6 +204,17 @@ public static partial class FoldersServerHostComposition
 
         app.UseEventStoreHttpHostSecurity();
         app.UseAuthorization();
+        app.UseWhen(static context => !context.Items.ContainsKey(typeof(FoldersServerIngressOptions)),
+            static branch => branch.UseFoldersIngress(RequestBodyLimit));
+        // Dapr's CloudEvents middleware never forwards pubsubname as a header, so forward it
+        // from the structured CloudEvent JSON body first for MapEventStoreDomainEvents() checks.
+        app.Use(ForwardCloudEventPubSubNameAsync);
+        app.UseCloudEvents(new CloudEventsMiddlewareOptions
+        {
+            ForwardCloudEventPropertiesAsHeaders = true,
+            IncludedCloudEventPropertiesAsHeaders = ["id", "source", "topic", "pubsubname", "type", "specversion"],
+        });
+
         if (mode != FoldersApiRoutingMode.V2Only)
         {
             app.UseHistoricalMutationAuthorization();
@@ -214,6 +231,20 @@ public static partial class FoldersServerHostComposition
         app.UseEventStoreDevelopmentDomainCatalog();
 
         return app;
+    }
+
+    private static int? RequestBodyLimit(HttpRequest request)
+    {
+        string path = (request.Path.Value ?? string.Empty).TrimEnd('/');
+        if (IsServerCallbackPath(path)) return 1_048_576;
+        if (path.EndsWith("/files/add", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/files/change", StringComparison.OrdinalIgnoreCase))
+        {
+            return request.ContentType?.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase) == true
+                ? 1_048_576 : 524_288;
+        }
+
+        return null;
     }
 
     private static bool IsServerCallbackPath(string normalizedPath)
@@ -239,7 +270,13 @@ public static partial class FoldersServerHostComposition
             && request.ContentType?.StartsWith("application/cloudevents+json", StringComparison.OrdinalIgnoreCase) == true)
         {
             _ = request.Headers.Remove(CloudEventPubSubNameHeader);
-            request.EnableBuffering();
+            if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody == false)
+            {
+                await next(context).ConfigureAwait(false);
+                return;
+            }
+
+            // Admission has bounded and rewound the entire CloudEvent.
             try
             {
                 using JsonDocument document = await JsonDocument.ParseAsync(request.Body, cancellationToken: context.RequestAborted)

@@ -1377,6 +1377,27 @@ public sealed partial class GitHubProviderTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StageBudgetDenialRecordsNoDispatchAndOnlyRetriesTemporaryExhaustion(bool temporary)
+    {
+        var store = RecordingProviderOperationOutcomeStore.Acquired();
+        var result = await OperationProvider(
+            RecordingProviderOperationSourceResolver.Success(),
+            RecordingGitHubCredentialResolver.Success("token-sentinel"),
+            RecordingGitHubApiClient.StageAdmissionDenied(temporary),
+            store).StageFileChangesAsync(FileMutationRequest(), TestContext.Current.CancellationToken);
+
+        result.FailureCategory.ShouldBe(temporary ? ProviderFailureCategory.ProviderRateLimited : ProviderFailureCategory.ProviderValidationFailed);
+        result.Retryable.ShouldBe(temporary);
+        result.ReconciliationReference.ShouldBeNull();
+        var record = store.Records.ShouldHaveSingleItem();
+        record.Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+        record.Retryable.ShouldBe(temporary);
+        record.RetryAfter.ShouldBe(temporary ? TimeSpan.FromMinutes(1) : null);
+    }
+
     [Fact]
     public async Task CredentialNoDispatchFinalizationPreservesSanitizedRetryEvidence()
     {

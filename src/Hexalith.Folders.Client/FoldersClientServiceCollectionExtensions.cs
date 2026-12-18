@@ -73,6 +73,15 @@ public static class FoldersClientServiceCollectionExtensions
                 .GetRequiredService<IOptions<FoldersClientOptions>>()
                 .Value;
             httpClient.BaseAddress = options.BaseAddress;
-        });
+            httpClient.Timeout = TimeSpan.FromSeconds(30);
+            httpClient.MaxResponseContentBufferSize = Convenience.FileUpload.MaximumFileBytes;
+        })
+        .RemoveAllLoggers()
+        .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
+        {
+            ConnectTimeout = TimeSpan.FromSeconds(5),
+            AllowAutoRedirect = false,
+        })
+        .AddHttpMessageHandler(static () => new FoldersTransportLimitsHandler());
     }
 }

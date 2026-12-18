@@ -36,8 +36,8 @@ internal static class ResultRenderer
             case AcceptedCommand accepted:
                 // Surface acceptance fields truthfully, including idempotent-replay (never hidden).
                 console.Out.WriteLine($"status: {accepted.Status}");
-                console.Out.WriteLine($"correlationId: {accepted.CorrelationId}");
-                console.Out.WriteLine($"taskId: {accepted.TaskId}");
+                console.Out.WriteLine($"correlationId: {AdapterCore.MetadataOnlyJson.Redact(accepted.CorrelationId)}");
+                console.Out.WriteLine($"taskId: {AdapterCore.MetadataOnlyJson.Redact(accepted.TaskId)}");
                 console.Out.WriteLine($"idempotentReplay: {accepted.IdempotentReplay.ToString(CultureInfo.InvariantCulture).ToLowerInvariant()}");
                 console.Out.WriteLine($"acceptedAt: {accepted.AcceptedAt.ToString("O", CultureInfo.InvariantCulture)}");
                 break;
@@ -53,7 +53,8 @@ internal static class ResultRenderer
     /// <param name="console">The console.</param>
     /// <param name="output">The selected output mode.</param>
     /// <param name="problem">The typed problem details.</param>
-    public static void RenderProblem(ICliConsole console, OutputMode output, ProblemDetails problem)
+    /// <param name="retryAfterSeconds">Validated server delay for a rate-limit response.</param>
+    public static void RenderProblem(ICliConsole console, OutputMode output, ProblemDetails problem, int? retryAfterSeconds = null)
     {
         // Project from typed fields only — never echo problem.Response raw body, which could carry content.
         ProjectedProblem projected = new(
@@ -63,7 +64,8 @@ internal static class ResultRenderer
             problem.CorrelationId,
             problem.Retryable,
             problem.ClientAction.ToString(),
-            problem.Details);
+            problem.Details,
+            retryAfterSeconds);
 
         if (output == OutputMode.Json)
         {
@@ -73,10 +75,11 @@ internal static class ResultRenderer
 
         console.Error.WriteLine($"error: {projected.Category}");
         console.Error.WriteLine($"code: {projected.Code}");
-        console.Error.WriteLine($"message: {projected.Message}");
-        console.Error.WriteLine($"correlationId: {projected.CorrelationId}");
+        console.Error.WriteLine($"message: {AdapterCore.MetadataOnlyJson.Redact(projected.Message)}");
+        console.Error.WriteLine($"correlationId: {AdapterCore.MetadataOnlyJson.Redact(projected.CorrelationId)}");
         console.Error.WriteLine($"retryable: {projected.Retryable.ToString(CultureInfo.InvariantCulture).ToLowerInvariant()}");
         console.Error.WriteLine($"clientAction: {projected.ClientAction}");
+        RenderRetryDelay(console, retryAfterSeconds);
     }
 
     /// <summary>
@@ -116,7 +119,8 @@ internal static class ResultRenderer
         string message,
         string correlationId,
         bool retryable,
-        string clientAction)
+        string clientAction,
+        int? retryAfterSeconds = null)
     {
         if (output == OutputMode.Json)
         {
@@ -128,6 +132,7 @@ internal static class ResultRenderer
                 correlationId,
                 retryable,
                 clientAction,
+                retryAfterSeconds,
             }));
             return;
         }
@@ -138,6 +143,15 @@ internal static class ResultRenderer
         console.Error.WriteLine($"correlationId: {correlationId}");
         console.Error.WriteLine($"retryable: {retryable.ToString(CultureInfo.InvariantCulture).ToLowerInvariant()}");
         console.Error.WriteLine($"clientAction: {clientAction}");
+        RenderRetryDelay(console, retryAfterSeconds);
+    }
+
+    private static void RenderRetryDelay(ICliConsole console, int? retryAfterSeconds)
+    {
+        if (retryAfterSeconds.HasValue)
+        {
+            console.Error.WriteLine($"retryAfterSeconds: {retryAfterSeconds.Value.ToString(CultureInfo.InvariantCulture)}");
+        }
     }
 
     private sealed record ProjectedProblem(
@@ -147,5 +161,6 @@ internal static class ResultRenderer
         string CorrelationId,
         bool Retryable,
         string ClientAction,
-        Details Details);
+        Details Details,
+        int? RetryAfterSeconds);
 }

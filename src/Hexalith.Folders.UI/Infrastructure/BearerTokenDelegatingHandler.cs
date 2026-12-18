@@ -1,4 +1,10 @@
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Threading.RateLimiting;
+
+using Hexalith.Folders.Ingress;
+using Microsoft.Extensions.Options;
 
 using Hexalith.Folders.AdapterCore;
 
@@ -18,10 +24,16 @@ internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public BearerTokenDelegatingHandler(IHttpContextAccessor httpContextAccessor)
+    private readonly PartitionedRateLimiter<HttpContext>? _limiter;
+    private readonly TimeSpan _retryAfter;
+
+    public BearerTokenDelegatingHandler(IHttpContextAccessor httpContextAccessor,
+        PartitionedRateLimiter<HttpContext>? limiter = null, IOptions<FoldersServerIngressOptions>? settings = null)
     {
         ArgumentNullException.ThrowIfNull(httpContextAccessor);
         _httpContextAccessor = httpContextAccessor;
+        _limiter = limiter;
+        _retryAfter = TimeSpan.FromSeconds(settings?.Value.WindowSeconds ?? 60);
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(
@@ -30,6 +42,22 @@ internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
     {
         ArgumentNullException.ThrowIfNull(request);
         BearerTransportPolicy.Validate(request.RequestUri);
+
+        // Static rendering has already paid for the HTTP request. Interactive activity may
+        // issue many backend reads over the same authenticated SignalR connection.
+        if (_limiter is not null && BackendCircuitIdentity.Current.Value is { } principal)
+        {
+            using RateLimitLease lease = _limiter.AttemptAcquire(new DefaultHttpContext { User = principal });
+            if (!lease.IsAcquired)
+            {
+                return new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(_retryAfter) },
+                    RequestMessage = request,
+                    Content = JsonContent.Create(FoldersIngress.Problem(429), new MediaTypeHeaderValue("application/problem+json")),
+                };
+            }
+        }
 
         HttpContext? httpContext = _httpContextAccessor.HttpContext;
         if (httpContext is not null)

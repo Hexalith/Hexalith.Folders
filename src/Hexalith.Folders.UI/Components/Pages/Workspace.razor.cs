@@ -285,7 +285,7 @@ public partial class Workspace : ComponentBase, IDisposable
                 TrustDimensionDeriver.FromProviderOutcome(providerOutcome),
                 "Provider binding, credential-reference status, readiness, and failure diagnostics.",
                 ObservedAtOrNull(_status.ProviderOutcome?.Freshness),
-                $"/folders/{FolderId}/provider",
+                $"/folders/{Uri.EscapeDataString(FolderId)}/provider",
                 "Provider readiness page"),
             new TrustMatrixCell(
                 "Workspace lifecycle",
@@ -313,7 +313,7 @@ public partial class Workspace : ComponentBase, IDisposable
                 TrustDimensionState.Unknown,
                 "Metadata-only audit trail and operation timeline for this folder.",
                 null,
-                $"/folders/{FolderId}/audit-trail",
+                $"/folders/{Uri.EscapeDataString(FolderId)}/audit-trail",
                 "Audit trail page"),
         ];
     }

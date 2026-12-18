@@ -37,6 +37,7 @@ internal static class RequestBody
     public static T ReadRequired<T>(string? requestJson)
         where T : new()
     {
+        RequestBodyParser.ValidateSize(requestJson);
         if (string.IsNullOrWhiteSpace(requestJson))
         {
             throw new McpUsageException("The request body is required for this operation.");

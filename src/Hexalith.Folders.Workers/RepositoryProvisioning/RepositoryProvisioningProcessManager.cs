@@ -4,6 +4,7 @@ using System.Text;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.RateLimiting;
 
 namespace Hexalith.Folders.Workers.RepositoryProvisioning;
 
@@ -13,6 +14,9 @@ namespace Hexalith.Folders.Workers.RepositoryProvisioning;
 /// </summary>
 public sealed class RepositoryProvisioningProcessManager
 {
+    /// <summary>Checks host capacity after admission, before resolving a provider or its credentials.</summary>
+    internal IProviderRateLimiter? RateLimiter { get; init; }
+
     private readonly IFolderRepository _repository;
     private readonly IProviderCapabilityResolver _providerResolver;
     private readonly TimeProvider _timeProvider;
@@ -101,10 +105,32 @@ public sealed class RepositoryProvisioningProcessManager
             }
         }
 
-        IGitProvider? provider = await _providerResolver.ResolveAsync(
-            context.ProviderFamily,
-            context.ProviderKey,
-            cancellationToken).ConfigureAwait(false);
+        // The transport debits actual attempts. A dry check here avoids resolving credentials
+        // while exhausted without charging a successful creation twice.
+        if (RateLimiter?.HasCapacity(requested.ManagedTenantId, context.ProviderFamily) == false)
+        {
+            return Result(
+                RepositoryProvisioningResultCode.ProviderUnavailable,
+                ProviderFailureCategory.ProviderRateLimited.ToCategoryCode(),
+                requested,
+                appendOutcome: null);
+        }
+
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        IGitProvider? provider;
+        try
+        {
+            provider = await _providerResolver.ResolveAsync(
+                context.ProviderFamily,
+                context.ProviderKey,
+                deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return Result(RepositoryProvisioningResultCode.ProviderUnavailable, "provider_timeout", requested, null);
+        }
+
         if (provider is null)
         {
             return AppendOutcome(
@@ -137,9 +163,9 @@ public sealed class RepositoryProvisioningProcessManager
         {
             providerResult = await provider.CreateRepositoryAsync(
                 providerRequest,
-                cancellationToken).ConfigureAwait(false);
+                deadline.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
         {
             // An IGitProvider maps post-dispatch ambiguity to a result itself, so a cancellation that
             // escapes the port did not reach dispatch and performed no mutation. Reporting it as an

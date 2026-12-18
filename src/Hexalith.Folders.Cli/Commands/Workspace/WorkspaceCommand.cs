@@ -24,45 +24,45 @@ internal static class WorkspaceCommand
             "Prepare a workspace (mutating).",
             pipeline,
             global,
-            static (parseResult, client, sourcing, folderId, workspaceId, body, ct) => CommandFactory.AsObject(
+            static async (parseResult, client, sourcing, folderId, workspaceId, body, ct) => await
                 client.PrepareWorkspaceAsync(
                     folderId,
                     workspaceId,
                     sourcing.IdempotencyKey,
                     sourcing.CorrelationId,
                     sourcing.TaskId,
-                    CommandOptions.ReadRequiredBody<PrepareWorkspaceRequest>(body),
-                    ct))));
+                    await CommandOptions.ReadRequiredBodyAsync<PrepareWorkspaceRequest>(body, ct).ConfigureAwait(false),
+                    ct).ConfigureAwait(false)));
 
         command.Subcommands.Add(PrepareLikeMutation(
             "lock",
             "Lock a workspace (mutating).",
             pipeline,
             global,
-            static (parseResult, client, sourcing, folderId, workspaceId, body, ct) => CommandFactory.AsObject(
+            static async (parseResult, client, sourcing, folderId, workspaceId, body, ct) => await
                 client.LockWorkspaceAsync(
                     folderId,
                     workspaceId,
                     sourcing.IdempotencyKey,
                     sourcing.CorrelationId,
                     sourcing.TaskId,
-                    CommandOptions.ReadRequiredBody<LockWorkspaceRequest>(body),
-                    ct))));
+                    await CommandOptions.ReadRequiredBodyAsync<LockWorkspaceRequest>(body, ct).ConfigureAwait(false),
+                    ct).ConfigureAwait(false)));
 
         command.Subcommands.Add(PrepareLikeMutation(
             "release",
             "Release a workspace lock (mutating).",
             pipeline,
             global,
-            static (parseResult, client, sourcing, folderId, workspaceId, body, ct) => CommandFactory.AsObject(
+            static async (parseResult, client, sourcing, folderId, workspaceId, body, ct) => await
                 client.ReleaseWorkspaceLockAsync(
                     folderId,
                     workspaceId,
                     sourcing.IdempotencyKey,
                     sourcing.CorrelationId,
                     sourcing.TaskId,
-                    CommandOptions.ReadRequiredBody<ReleaseWorkspaceLockRequest>(body),
-                    ct))));
+                    await CommandOptions.ReadRequiredBodyAsync<ReleaseWorkspaceLockRequest>(body, ct).ConfigureAwait(false),
+                    ct).ConfigureAwait(false)));
 
         command.Subcommands.Add(WorkspaceQuery(
             "get-lock",

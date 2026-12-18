@@ -1,4 +1,22 @@
 <Project>
+  <!-- Friend assemblies see each other's internals. Keep the upstream copies in
+       distinct namespaces without introducing new project references. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders.EventStoreExtensions'">
+    <DefineConstants>$(DefineConstants);FOLDERS_EVENTSTORE_FILTER</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders.Contracts'">
+    <DefineConstants>$(DefineConstants);FOLDERS_CONTRACTS_FILTER</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders'">
+    <DefineConstants>$(DefineConstants);FOLDERS_DOMAIN_FILTER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^Hexalith[.]Folders([.](Contracts|Server|Workers|EventStore|EventStoreExtensions|Client|Cli|Mcp|UI|ServiceDefaults))?$'))">
+    <Compile Include="$(MSBuildThisFileDirectory)src/shared/SensitiveDiagnostics/*.cs" Link="SensitiveDiagnostics/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^Hexalith[.]Folders[.](Server|Workers|UI|EventStore)$'))">
+    <Compile Include="$(MSBuildThisFileDirectory)src/shared/Ingress/*.cs" Link="Ingress/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 
   <!-- Microsoft.Testing.Platform coverage collection is provided by this extension.
        Add it after each project body so the root props path remains stable across ProjectReference builds. -->

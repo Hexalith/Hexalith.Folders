@@ -65,15 +65,12 @@ internal sealed class CliApplication
         ArgumentNullException.ThrowIfNull(args);
 
         RootCommand root = BuildRootCommand();
-        ParseResult parseResult = root.Parse(args);
+        ParseResult parseResult = root.Parse(args, new ParserConfiguration { ResponseFileTokenReplacer = null });
 
         if (parseResult.Errors.Count > 0)
         {
-            foreach (System.CommandLine.Parsing.ParseError error in parseResult.Errors)
-            {
-                _dependencies.Console.Error.WriteLine(error.Message);
-            }
-
+            // Parser messages can include the original token, including content or credentials.
+            _dependencies.Console.Error.WriteLine("Invalid command arguments. Use --help for usage.");
             return FoldersExitCodes.UsageError;
         }
 

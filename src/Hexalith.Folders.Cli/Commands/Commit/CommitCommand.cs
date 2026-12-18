@@ -31,14 +31,14 @@ internal static class CommitCommand
             pipeline,
             global,
             [commitFolderId, commitWorkspaceId, commitBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.CommitWorkspaceAsync(
+            async (parseResult, client, sourcing, ct) => await client.CommitWorkspaceAsync(
                 parseResult.GetValue(commitFolderId)!,
                 parseResult.GetValue(commitWorkspaceId)!,
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<CommitWorkspaceRequest>(parseResult.GetValue(commitBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<CommitWorkspaceRequest>(parseResult.GetValue(commitBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         command.Subcommands.Add(OperationQuery(
             "evidence",

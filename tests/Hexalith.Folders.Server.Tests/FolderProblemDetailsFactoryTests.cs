@@ -81,7 +81,17 @@ public sealed class FolderProblemDetailsFactoryTests
             ProblemHttpResult problem = result.ShouldBeOfType<ProblemHttpResult>();
             problem.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
             problem.ProblemDetails.Extensions["code"].ShouldBe(code);
-            problem.ProblemDetails.Extensions["correlationId"].ShouldBe(expectedCorrelationId);
+            string actual = problem.ProblemDetails.Extensions["correlationId"].ShouldBeOfType<string>();
+            if (expectedCorrelationId is null)
+            {
+                actual.ShouldNotBeNullOrWhiteSpace();
+                FolderSensitiveDiagnosticDetector.IsSensitive(actual).ShouldBeFalse();
+                (actual == correlationId).ShouldBeFalse();
+            }
+            else
+            {
+                actual.ShouldBe(expectedCorrelationId);
+            }
             if (expectedTaskId is null)
             {
                 problem.ProblemDetails.Extensions.ShouldNotContainKey("taskId");

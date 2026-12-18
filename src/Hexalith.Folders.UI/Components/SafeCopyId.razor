@@ -1,19 +1,27 @@
 @namespace Hexalith.Folders.UI.Components
 @using Microsoft.JSInterop
+@using Hexalith.Folders.SensitiveDiagnostics
 @inject IJSRuntime Js
 
 @* Story 6.6 / UX-DR27 / AC #9 — a safe identifier: monospace value plus a read-only copy-to-clipboard
    affordance. There is no editable field and no mutation: the button only copies the displayed value to
    the clipboard, so it never trips the 5-selector command-suppression guard. *@
-<span class="fc-safe-copy" data-testid="safe-copy">
-    <code data-testid="@CodeTestId">@Value</code>
-    <button type="button"
-            class="fc-safe-copy-button"
-            data-testid="safe-copy-button"
-            aria-label="@_copyLabel"
-            title="@_copyLabel"
-            @onclick="CopyAsync">Copy</button>
-</span>
+@if (ConvergedSensitiveValueFilter.ContainsDisclosureLeak(Value))
+{
+    <RedactedField Disclosure="@Hexalith.Folders.UI.Services.FieldDisclosure.Redacted" ColumnHeader="@ColumnHeader" />
+}
+else
+{
+    <span class="fc-safe-copy" data-testid="safe-copy">
+        <code data-testid="@CodeTestId">@Value</code>
+        <button type="button"
+                class="fc-safe-copy-button"
+                data-testid="safe-copy-button"
+                aria-label="@_copyLabel"
+                title="@_copyLabel"
+                @onclick="CopyAsync">Copy</button>
+    </span>
+}
 
 @code {
     /// <summary>Gets or sets the identifier value to display (monospace) and copy.</summary>
@@ -37,7 +45,7 @@
 
     private async Task CopyAsync()
     {
-        if (!string.IsNullOrEmpty(Value))
+        if (!string.IsNullOrEmpty(Value) && !ConvergedSensitiveValueFilter.ContainsDisclosureLeak(Value))
         {
             // Read-only clipboard copy of an already-displayed safe identifier — no server mutation.
             try

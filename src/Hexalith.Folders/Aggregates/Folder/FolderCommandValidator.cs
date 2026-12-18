@@ -1,3 +1,4 @@
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
@@ -33,27 +34,6 @@ public static partial class FolderCommandValidator
     // inside opaque identifiers and are matched only at lower-snake-case word boundaries.
     // Substring matching identifier-shaped terms would silently null valid tenant IDs such
     // as `tenant-authority` or `acme-display-prod` from result echoes.
-    private static readonly string[] ForbiddenMetadataSubstrings =
-    [
-        "credential",
-        "token",
-        "secret",
-        "repository",
-        "repo-",
-        "repo_",
-        "raw file",
-        "file content",
-        "diff --git",
-        "generated context",
-        "provider payload",
-        "synthetic",
-        "unauthorized",
-        "@",
-        "://",
-        "\\",
-        "/",
-        "|",
-    ];
 
     // Identifier-only blocklist: matched at whole-word boundaries inside lower-snake-case
     // canonical identifiers (split on `-`, `_`, `.`). A term is "present" only if it equals
@@ -980,7 +960,7 @@ public static partial class FolderCommandValidator
         string canonical = value!.ToLower(CultureInfo.InvariantCulture);
 
         // Substring scan catches payload-shaped leakage (path/URL/email markers).
-        if (ForbiddenMetadataSubstrings.Any(term => canonical.Contains(term, StringComparison.Ordinal)))
+        if (ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value))
         {
             return false;
         }
@@ -1051,7 +1031,7 @@ public static partial class FolderCommandValidator
         // Free-form metadata uses both blocklists as substring scans; tenant operators do
         // not put `branch`/`auth`/`display` into folder display names today and the
         // conservative stance here protects against PII leaking through DisplayName.
-        if (ForbiddenMetadataSubstrings.Any(term => canonical.Contains(term, StringComparison.Ordinal)))
+        if (ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value))
         {
             return false;
         }

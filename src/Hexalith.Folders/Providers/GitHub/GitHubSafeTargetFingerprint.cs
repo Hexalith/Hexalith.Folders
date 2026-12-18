@@ -1,3 +1,4 @@
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using System.Security.Cryptography;
 
 using Hexalith.Folders.Hashing;
@@ -38,7 +39,11 @@ internal static class GitHubSafeTargetFingerprint
             || request.TargetEvidence.Metadata.Keys.Any(static key => UnsafeKeys.Contains(key))
             || request.TargetEvidence.Metadata.Any(static pair => !IsSafeMetadataKey(pair.Key) || !IsSafeMetadataValue(pair.Value)))
         {
-            failureReason = "unsafe_github_target_metadata";
+            failureReason = request.TargetEvidence?.Metadata is { } metadataValues
+                && !metadataValues.Keys.Any(UnsafeKeys.Contains)
+                && metadataValues.Values.Any(ConvergedSensitiveValueFilter.ContainsSecret)
+                ? "sensitive_provider_metadata_rejected"
+                : "unsafe_github_target_metadata";
             return false;
         }
 
@@ -416,12 +421,7 @@ internal static class GitHubSafeTargetFingerprint
     private static bool IsSafeMetadataValue(string? value)
         => value is { Length: > 0 and <= 512 }
             && !string.IsNullOrWhiteSpace(value)
-            && !value.Contains("://", StringComparison.Ordinal)
-            && !value.Contains('@', StringComparison.Ordinal)
-            && !value.Contains("secret", StringComparison.OrdinalIgnoreCase)
-            && !value.Contains("token", StringComparison.OrdinalIgnoreCase)
-            && !value.Contains("password", StringComparison.OrdinalIgnoreCase)
-            && !value.Contains("diff --git", StringComparison.OrdinalIgnoreCase);
+            && !ConvergedSensitiveValueFilter.ContainsUnsafeProviderMetadata(value);
 
     private static bool IsSafeMetadataKey(string? value)
         => value is { Length: > 0 and <= 128 }

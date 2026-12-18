@@ -1,3 +1,4 @@
+using Hexalith.Folders.Ingress;
 using System.Runtime.CompilerServices;
 
 using Hexalith.EventStore.ServiceDefaults.Authentication;
@@ -47,6 +48,7 @@ public static partial class FoldersWorkersHostComposition
         builder.Services.AddSingleton<IConfiguration>(builder.Configuration);
 
         builder.AddServiceDefaults();
+        builder.Services.AddFoldersIngress(builder.Configuration, permits: 200, windowSeconds: 10, concurrency: 32, bodyLimit: 1_048_576);
         builder.Services.AddFoldersTenantEventWorkers();
         builder.Services.AddEventStoreHttpHostSecurity();
         Hexalith.EventStore.ServiceDefaults.Routing.DevelopmentRouteCatalogBootstrap.AddEventStoreDevelopmentRouteCatalogBootstrap(
@@ -83,10 +85,11 @@ public static partial class FoldersWorkersHostComposition
         }
 
         app.UseFoldersDaprAppChannelBoundary();
-        app.UseCloudEvents();
         app.UseAuthentication();
         app.UseEventStoreHttpHostSecurity();
         app.UseAuthorization();
+        app.UseFoldersIngress();
+        app.UseCloudEvents();
         if (!app.Configuration.GetValue<bool>("Dapr:DeclarativeSubscriptions"))
         {
             app.MapSubscribeHandler().RequireEventStoreChannel();

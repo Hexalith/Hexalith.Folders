@@ -126,6 +126,27 @@ internal static class FileTools
     {
         try
         {
+            // Reject before allocating a decoded array, including the final padded quartet.
+            if (contentBase64.Length > (FileUpload.MaximumFileBytes + 2) / 3 * 4)
+            {
+                throw new FileContentLimitExceededException(nameof(contentBase64));
+            }
+
+            if (!System.Buffers.Text.Base64.IsValid(contentBase64, out int decodedLength))
+            {
+                throw new FormatException();
+            }
+
+            if (decodedLength > FileUpload.MaximumFileBytes)
+            {
+                throw new FileContentLimitExceededException(nameof(contentBase64));
+            }
+
+            if (decodedLength > FileUpload.InlineTransportBoundaryBytes)
+            {
+                throw new FileUploadStreamingRequiredException();
+            }
+
             return Convert.FromBase64String(contentBase64);
         }
         catch (FormatException)

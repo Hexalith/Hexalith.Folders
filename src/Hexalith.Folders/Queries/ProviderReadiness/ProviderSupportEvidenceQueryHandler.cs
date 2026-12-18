@@ -92,7 +92,7 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogReadModelFailure(_logger, ex, ex.GetType().FullName);
+            LogReadModelFailure(_logger, ex.GetType().Name);
             return SafeResult(
                 ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable,
                 "read_model_unavailable",
@@ -140,7 +140,7 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                LogReadModelFailure(_logger, ex, ex.GetType().FullName);
+                LogReadModelFailure(_logger, ex.GetType().Name);
                 return SafeResult(
                     ProviderSupportEvidenceQueryResultCode.ReadModelUnavailable,
                     "read_model_unavailable",
@@ -239,7 +239,7 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Provider support evidence read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}")]
-    private static partial void LogReadModelFailure(ILogger logger, Exception exception, string? exceptionType);
+    private static partial void LogReadModelFailure(ILogger logger, string? exceptionType);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

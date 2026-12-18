@@ -21,6 +21,7 @@
     <HexalithAspireHostingDaprVersion>17.0.0-preview.1.261120-0454</HexalithAspireHostingDaprVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="System.Threading.RateLimiting" Version="11.0.0" />
     <PackageVersion Update="Aspire.Hosting" Version="17.0.1" />
     <PackageVersion Update="Aspire.Hosting.Redis" Version="17.0.1" />
     <PackageVersion Update="Aspire.Hosting.Testing" Version="17.0.1" />

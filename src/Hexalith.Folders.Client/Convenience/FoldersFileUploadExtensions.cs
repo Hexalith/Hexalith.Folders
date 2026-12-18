@@ -228,22 +228,20 @@ public static class FoldersFileUploadExtensions
 
     private static async Task<ReadOnlyMemory<byte>> ReadInlineCandidateAsync(Stream content, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (content.CanSeek && content.Length - content.Position > FileUpload.MaximumFileBytes)
+        {
+            throw new FileContentLimitExceededException(nameof(content));
+        }
+
         // Read at most one byte past the boundary so an over-boundary stream is detected without buffering
         // unbounded content into memory.
         int capacity = FileUpload.InlineTransportBoundaryBytes + 1;
         byte[] buffer = new byte[capacity];
-        int total = 0;
-
-        while (total < capacity)
-        {
-            int read = await content.ReadAsync(buffer.AsMemory(total, capacity - total), cancellationToken).ConfigureAwait(false);
-            if (read == 0)
-            {
-                break;
-            }
-
-            total += read;
-        }
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        int total = await content.ReadAtLeastAsync(buffer, capacity, throwOnEndOfStream: false, deadline.Token)
+            .AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
 
         if (total > FileUpload.InlineTransportBoundaryBytes)
         {

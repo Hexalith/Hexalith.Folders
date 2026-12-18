@@ -1,5 +1,7 @@
 using System.Net;
 
+using Hexalith.Folders.Providers.RateLimiting;
+
 namespace Hexalith.Folders.Providers.Shared;
 
 /// <summary>Admits absolute requests and follows only bounded, same-authority read redirects.</summary>
@@ -62,14 +64,22 @@ internal sealed class ProviderDestinationHttpHandler(
                 }
 
                 Uri current = redirected?.RequestUri ?? original;
-                response.Dispose();
                 redirected?.Dispose();
                 redirected = null;
-                if (followed == MaximumRedirects || !Uri.TryCreate(current, location, out Uri? next)
-                    || !policy.TryCanonicalize(next, out Uri target)
-                    || !ProviderDestinationPolicy.IsSameAuthority(original, target))
+                Uri target;
+                using (HttpResponseMessage redirect = response)
                 {
-                    throw new ProviderDestinationProhibitedException();
+                    if (followed == MaximumRedirects || !Uri.TryCreate(current, location, out Uri? next)
+                        || !policy.TryCanonicalize(next, out target)
+                        || !ProviderDestinationPolicy.IsSameAuthority(original, target))
+                    {
+                        throw new ProviderDestinationProhibitedException();
+                    }
+
+                    if (ProviderRateLimitingHandler.AdmitRedirect(request, redirect) is { } denied)
+                    {
+                        return denied;
+                    }
                 }
 
                 redirected = new HttpRequestMessage(request.Method, target)

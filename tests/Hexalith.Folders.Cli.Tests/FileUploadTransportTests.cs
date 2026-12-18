@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Hexalith.Folders.Cli.Tests.TestSupport;
 using Hexalith.Folders.Client.Convenience;
 using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.Tests.Shared.AuditLeakage;
 
 using Newtonsoft.Json;
 
@@ -57,6 +58,35 @@ public sealed class FileUploadTransportTests : IDisposable
         handler.RequestBody!.ShouldContain("PutFileInline");
         handler.RequestBody.ShouldContain("\"pathPolicyClass\":\"metadata_only\"");
         handler.RequestBody.ShouldContain("\"expectedFileVersion\":0"); handler.RequestBody.ShouldContain("\"expectedLockFence\":1");
+    }
+
+    [Fact]
+    public async Task DisplayTextRemainsOneJsonValueAtTheCommandBoundary()
+    {
+        System.IO.File.WriteAllBytes(_contentPath, [1]);
+        int sent = 0;
+        foreach (string value in UntrustedContentSamples.Values)
+        {
+            CliTestHarness harness = new();
+            var handler = harness.UseRealClient(HttpStatusCode.Accepted, TestData.AcceptedJson());
+            int exit = await harness.RunAsync("file", "add", "--expected-file-version", "0", "--expected-lock-fence", "1",
+                "--folder-id", "folder_1", "--workspace-id", "workspace_1", "--operation-id", "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                "--file", _contentPath, "--path", "docs/item.md", "--display-name", value, "--media-type", "text/plain",
+                "--base-address", BaseAddress, "--token", Token, "--task-id", "task_1", "--idempotency-key", "key_1");
+            if (exit == FoldersExitCodes.UsageError)
+            {
+                (handler.Request is null).ShouldBeTrue();
+                continue;
+            }
+
+            exit.ShouldBe(FoldersExitCodes.Success);
+            sent++;
+            var path = Newtonsoft.Json.Linq.JObject.Parse(handler.RequestBody!)["pathMetadata"]!;
+            (path["displayName"]?.ToString() == value).ShouldBeTrue();
+            path["normalizedPath"]?.ToString().ShouldBe("docs/item.md");
+        }
+
+        sent.ShouldBeGreaterThan(0);
     }
 
     [Theory]

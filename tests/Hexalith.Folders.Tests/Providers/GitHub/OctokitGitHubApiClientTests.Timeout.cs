@@ -46,12 +46,13 @@ public sealed partial class OctokitGitHubApiClientTests
             await Task.Delay(Timeout.InfiniteTimeSpan, token).ConfigureAwait(true);
             throw new InvalidOperationException("The simulated transport must finish by cancellation.");
         });
-        OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, options.RequestTimeout);
+        using var limiter = ProviderRateLimitChaosTests.CreateLimiter();
+        using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, options.RequestTimeout, limiter);
         await using GitHubCredentialLease credential = GitHubCredentialLease.CreateForTesting("token-sentinel");
         IGitHubApiClient client = await factory.CreateAsync(
             new GitHubApiClientRequest(
                 "Hexalith-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference,
-                "provider-binding-a", "correlation-a"),
+                "provider-binding-a", "correlation-a", "tenant-a"),
             credential,
             TestContext.Current.CancellationToken);
         GitHubRepositoryBindingResult result = await client.ValidateRepositoryBindingAsync(BindingRequest(), deadline.Token);

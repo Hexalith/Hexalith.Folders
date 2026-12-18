@@ -101,6 +101,20 @@ composition remains fail-closed until an authoritative tenant policy source supp
 resolver, and live GitHub readiness is still owned by Story 3.3. These limits mean the implementation must not
 be advertised as full GitHub provider readiness.
 
+### GitHub staging capacity
+
+A stage normally costs three discovery reads, one blob write per addition or change, one tree write
+and one verification read. Removals need no blob. With 30 tenant tokens and 60 shared GitHub tokens per
+minute, a fresh tenant can stage 25 additions or changes on this path. The domain count limit of 100
+entries still applies separately.
+
+After validating the base tree, the adapter reserves the remaining known calls against both balances
+before writing. A temporary shortfall returns a retryable rate limit with a 60-second delay. A stage
+that cannot fit a fresh window returns a non-retryable validation failure before making a request.
+Neither case writes objects. Unused tokens expire with the window. Redirects and extra traversal of
+truncated trees consume additional tokens. An uncertain result after a write requires reconciliation.
+Do not split an atomic change automatically.
+
 ### OQ4 provider compatibility catalog and the C12 drift lanes
 
 `docs/contract/provider-compatibility-catalog.md` is the canonical, versioned provider compatibility catalog.

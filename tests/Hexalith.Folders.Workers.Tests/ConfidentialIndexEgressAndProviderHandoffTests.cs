@@ -1,3 +1,5 @@
+using System.Text;
+
 using Dapr.Client;
 
 using Hexalith.Folders.Aggregates.Folder;
@@ -7,7 +9,9 @@ using Hexalith.Folders.Projections.FolderList;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Testing.Time;
+using Hexalith.Folders.Tests.Shared.AuditLeakage;
 using Hexalith.Folders.Workers.RepositoryProvisioning;
 using Hexalith.Folders.Workers.SemanticIndexing;
 
@@ -91,6 +95,32 @@ public sealed class ConfidentialIndexEgressAndProviderHandoffTests
         await resolver.DidNotReceiveWithAnyArgs().ResolveAsync(default!, default!, default).ConfigureAwait(true);
         await provider.DidNotReceiveWithAnyArgs().CreateRepositoryAsync(default!, default).ConfigureAwait(true);
         repository.EventsAppended.ShouldBe(eventsBefore);
+    }
+
+    [Fact]
+    public async Task ProvisioningQuotaDenialDoesNotResolveOrAppend()
+    {
+        const string family = ProviderConfidentialCapabilityCatalog.ForgejoProviderFamily;
+        var repository = SeedRequestedFolder();
+        int before = repository.EventsAppended;
+        var resolver = Substitute.For<IProviderCapabilityResolver>();
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton<IFolderRepository>(repository);
+        services.AddSingleton(resolver);
+        services.AddFoldersRepositoryProvisioningWorkers();
+        using var provider = services.BuildServiceProvider();
+        var limiter = provider.GetRequiredService<IProviderRateLimiter>();
+        limiter.TryReserve(TenantId, family, limiter.BurstLimit).ShouldBeTrue();
+
+        var result = await provider.GetRequiredService<RepositoryProvisioningProcessManager>()
+            .HandleAsync(CreateRequestedEvent(), CreateProvisioningContext(family), TestContext.Current.CancellationToken);
+
+        result.Code.ShouldBe(RepositoryProvisioningResultCode.ProviderUnavailable);
+        result.ReasonCode.ShouldBe("provider_rate_limited");
+        result.AppendOutcome.ShouldBeNull();
+        await resolver.DidNotReceiveWithAnyArgs().ResolveAsync(default!, default!, default);
+        repository.EventsAppended.ShouldBe(before);
     }
 
     /// <summary>
@@ -309,6 +339,35 @@ public sealed class ConfidentialIndexEgressAndProviderHandoffTests
         result.Retryable.ShouldBeFalse();
         await daprClient.DidNotReceiveWithAnyArgs().PublishEventAsync<SearchIndexEntryRemoved>(
             default!, default!, default!, default(Dictionary<string, string>)!, default).ConfigureAwait(true);
+    }
+
+    /// <summary>Unsafe diagnostic identifiers must never reach an indexing subscription.</summary>
+    [Fact]
+    public async Task RemovalBlocksEntireLeakageCorpusBeforeDaprPublish()
+    {
+        DaprClient daprClient = Substitute.For<DaprClient>();
+        MemoriesSemanticIndexingPort port = new(daprClient);
+        string validEventId = $"folders://{TenantId}/organizations/{OrganizationId}/folders/{FolderId}/workspaces/{WorkspaceId}/file-versions/{FileVersionId}";
+        foreach (AuditLeakageSample sample in AuditLeakageCorpus.Samples)
+        {
+            foreach (string value in new[] { sample.Value, Convert.ToBase64String(Encoding.UTF8.GetBytes(sample.Value)) })
+            {
+                SemanticIndexingResult result = await port.RemoveFileVersionAsync(
+                    new SemanticIndexingRemovalRequest(TenantId, OrganizationId, FolderId, FileVersionId, validEventId, value, "task-1"),
+                    TestContext.Current.CancellationToken).ConfigureAwait(true);
+                result.Status.ShouldBe(SemanticIndexingStatus.Failed, sample.Id);
+            }
+        }
+
+        foreach (string value in UntrustedContentSamples.Values)
+        {
+            SemanticIndexingResult result = await port.RemoveFileVersionAsync(
+                new SemanticIndexingRemovalRequest(TenantId, OrganizationId, FolderId, FileVersionId, validEventId, value, "task-1"),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+            result.Status.ShouldBe(SemanticIndexingStatus.Failed);
+        }
+
+        daprClient.ReceivedCalls().Any().ShouldBeFalse();
     }
 
     /// <summary>

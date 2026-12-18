@@ -1,3 +1,4 @@
+using Hexalith.Folders.Ingress;
 using Hexalith.EventStore;
 using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.Extensions;
@@ -11,7 +12,6 @@ using Hexalith.EventStore.SignalRHub;
 using Hexalith.Folders.EventStore;
 using Hexalith.Folders.Server;
 
-using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -48,8 +48,19 @@ if (builder.Configuration.GetValue<bool>("EventStore:Testing:OriginalSource:Enab
     throw new InvalidOperationException("Synthetic original-primary fixture requires an explicitly selected Debug source proof build.");
 #endif
 
+builder.Services.AddFoldersIngress(builder.Configuration, bodyLimit: 1_048_576);
 WebApplication app = builder.Build();
 
+app.Use(static (context, next) =>
+{
+    if (context.Request.Headers.TryGetValue(CorrelationIdMiddleware.HeaderName, out var values)
+        && values.Any(Hexalith.Folders.SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDiagnosticLeak))
+    {
+        context.Request.Headers.Remove(CorrelationIdMiddleware.HeaderName);
+    }
+
+    return next(context);
+});
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.MapDefaultEndpoints();
@@ -70,6 +81,7 @@ if (app.Configuration.GetValue("EventStore:OpenApi:Enabled", true))
 
 app.UseEventStoreHttpHostSecurity();
 app.UseAuthorization();
+app.UseFoldersRequestLimits();
 if (!string.IsNullOrEmpty(app.Configuration["EventStore:RouteCatalog:DevelopmentBootstrap:CatalogPath"]))
 {
     Hexalith.EventStore.ServiceDefaults.Routing.FiniteRouteCatalogReceiver.UseFiniteDevelopmentRouteCatalogReceiver(app,
@@ -100,12 +112,6 @@ if (signalROptions?.Enabled == true)
         .RequireAuthorization(EventStoreHttpHostSecurityExtensions.HumanPolicy);
     _ = app.MapSignalRRuntimeProofEndpoints();
 }
-
-app.Lifetime.ApplicationStarted.Register(() =>
-{
-    KestrelServerOptions? kestrelOptions = app.Services.GetService<KestrelServerOptions>();
-    _ = kestrelOptions?.Limits.MaxRequestBodySize = 1_048_576;
-});
 
 app.Run();
 

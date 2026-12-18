@@ -91,6 +91,7 @@ public static partial class FoldersDomainServiceEndpoints
                 ["code"] = code,
                 ["message"] = message,
                 ["correlationId"] = correlationId is { Length: >= 16 } && IsSafeGatewayCorrelationId(correlationId)
+                    && !FolderSensitiveDiagnosticDetector.IsSensitive(correlationId)
                     && !correlationId.Contains('.') && char.IsAsciiLetterOrDigit(correlationId[0])
                     ? correlationId : GenerateCanonicalMessageId(),
                 ["retryable"] = retryable,
@@ -122,8 +123,8 @@ public static partial class FoldersDomainServiceEndpoints
                 ["category"] = category,
                 ["code"] = code,
                 ["message"] = status == 404 ? "The requested resource is not available to the caller." : "The workspace content operation could not be completed.",
-                ["correlationId"] = correlationId,
-                ["taskId"] = taskId,
+                ["correlationId"] = FolderCanonicalPathIdentifier.IsSafeDiagnosticId(correlationId) ? correlationId : GenerateCanonicalMessageId(),
+                ["taskId"] = FolderCanonicalPathIdentifier.IsSafeDiagnosticId(taskId) ? taskId : null,
                 ["retryable"] = retryable,
                 ["clientAction"] = action,
                 ["details"] = new Dictionary<string, object?> { ["visibility"] = "metadata_only" },

@@ -1,3 +1,4 @@
+using Hexalith.Folders.SensitiveDiagnostics;
 using System.Globalization;
 
 using Dapr;
@@ -336,7 +337,7 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
             || cloudEventId.Contains("git@", StringComparison.OrdinalIgnoreCase)
             || cloudEventId.Contains("-----BEGIN", StringComparison.OrdinalIgnoreCase)
             || cloudEventId.Contains("Bearer ", StringComparison.OrdinalIgnoreCase)
-            || FolderAuditSanitizer.ContainsProviderCredential(cloudEventId))
+            || ConvergedSensitiveValueFilter.ContainsDisclosureLeak(cloudEventId))
         {
             return false;
         }
@@ -375,7 +376,8 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
 
         foreach (string segment in remainder.Split('/'))
         {
-            if (string.IsNullOrEmpty(segment)
+            if (ContainsUnsafeEgressContent(segment)
+                || string.IsNullOrEmpty(segment)
                 || string.Equals(segment, ".", StringComparison.Ordinal)
                 || string.Equals(segment, "..", StringComparison.Ordinal))
             {
@@ -399,7 +401,7 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
 
         foreach ((string key, string value) in attributes)
         {
-            if (string.IsNullOrWhiteSpace(key) || value is null)
+            if (string.IsNullOrWhiteSpace(key) || ConvergedSensitiveValueFilter.ContainsDisclosureLeak(key) || value is null)
             {
                 reasonCode = "confidential_egress_blocked";
                 return false;
@@ -424,25 +426,9 @@ internal sealed class MemoriesSemanticIndexingPort : ISemanticIndexingPort
     }
 
     private static bool ContainsUnsafeEgressContent(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        if (value.Contains('/', StringComparison.Ordinal)
-            || value.Contains('\\', StringComparison.Ordinal)
-            || value.Contains("..", StringComparison.Ordinal)
-            || value.Contains("://", StringComparison.Ordinal)
-            || value.Contains("git@", StringComparison.OrdinalIgnoreCase)
+        => value.Contains("..", StringComparison.Ordinal)
             || value.Contains("-----BEGIN", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return FolderAuditSanitizer.ContainsProviderCredential(value);
-    }
+            || ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value);
 
     private static Dictionary<string, string> BuildMetadata(string cloudEventId, string cloudEventType)
         => new(StringComparer.Ordinal)

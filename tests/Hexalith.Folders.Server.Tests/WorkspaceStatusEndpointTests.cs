@@ -205,7 +205,9 @@ public sealed class WorkspaceStatusEndpointTests
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         problem.RootElement.GetProperty("code").GetString().ShouldBe("idempotency_key_not_allowed");
-        problem.RootElement.GetProperty("correlationId").ValueKind.ShouldBe(JsonValueKind.Null);
+        string? correlation = problem.RootElement.GetProperty("correlationId").GetString();
+        correlation.ShouldNotBeNullOrWhiteSpace();
+        (correlation == "installation-reference").ShouldBeFalse();
         problem.RootElement.TryGetProperty("taskId", out _).ShouldBeFalse();
         readModel.Calls.ShouldBe(0);
     }

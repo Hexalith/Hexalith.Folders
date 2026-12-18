@@ -17,7 +17,7 @@ internal static partial class WorkspaceNativeEndpoints
             || request.ContentHashReference.AsSpan(8).IndexOfAnyExcept("0123456789abcdef") >= 0
             || request.ByteLength is < 0 or > 262144 || !Bounded(request.MediaType, 128) || request.LockFence < 0
             || request.PathMetadata is not { } path || !Bounded(path.NormalizedPath, 1024) || !Bounded(path.DisplayName, 256)
-            || path.PathPolicyClass != "metadata_only" || path.UnicodeNormalization != "NFC")
+            || path.PathPolicyClass != "metadata_only" || !WorkspacePathPolicyValidator.Validate(path).IsAccepted)
             throw new ArgumentException("Invalid native evidence.");
     }
     internal static void ValidateLease(WorkspaceNativeLeaseRequest request)

@@ -36,8 +36,9 @@ internal static class BearerTransportPolicy
     }
 
     /// <summary>Creates the adapters' primary transport with redirects disabled and HTTP loopback proxy bypass.</summary>
-    public static HttpClientHandler CreatePrimaryHandler() => new()
+    public static SocketsHttpHandler CreatePrimaryHandler() => new()
     {
+        ConnectTimeout = TimeSpan.FromSeconds(5),
         AllowAutoRedirect = false,
         Proxy = new LoopbackBypassProxy(HttpClient.DefaultProxy),
     };

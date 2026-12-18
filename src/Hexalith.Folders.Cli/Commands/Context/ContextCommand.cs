@@ -49,15 +49,15 @@ internal static class ContextCommand
             "GetFolderFileMetadata",
             pipeline,
             global,
-            static (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => CommandFactory.AsObject(
+            static async (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => await
                 client.GetFolderFileMetadataAsync(
                     folderId,
                     workspaceId,
                     sourcing.CorrelationId,
                     sourcing.TaskId!,
                     freshness,
-                    CommandOptions.ReadRequiredBody<FileMetadataRequest>(body),
-                    ct))));
+                    await CommandOptions.ReadRequiredBodyAsync<FileMetadataRequest>(body, ct).ConfigureAwait(false),
+                    ct).ConfigureAwait(false)));
 
         command.Subcommands.Add(BodyQuery(
             "search",
@@ -65,15 +65,15 @@ internal static class ContextCommand
             "SearchFolderFiles",
             pipeline,
             global,
-            static (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => CommandFactory.AsObject(
+            static async (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => await
                 client.SearchFolderFilesAsync(
                     folderId,
                     workspaceId,
                     sourcing.CorrelationId,
                     sourcing.TaskId!,
                     freshness,
-                    CommandOptions.ReadRequiredBody<FileSearchRequest>(body),
-                    ct))));
+                    await CommandOptions.ReadRequiredBodyAsync<FileSearchRequest>(body, ct).ConfigureAwait(false),
+                    ct).ConfigureAwait(false)));
 
         command.Subcommands.Add(BodyQuery(
             "glob",
@@ -81,15 +81,15 @@ internal static class ContextCommand
             "GlobFolderFiles",
             pipeline,
             global,
-            static (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => CommandFactory.AsObject(
+            static async (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => await
                 client.GlobFolderFilesAsync(
                     folderId,
                     workspaceId,
                     sourcing.CorrelationId,
                     sourcing.TaskId!,
                     freshness,
-                    CommandOptions.ReadRequiredBody<FileGlobRequest>(body),
-                    ct))));
+                    await CommandOptions.ReadRequiredBodyAsync<FileGlobRequest>(body, ct).ConfigureAwait(false),
+                    ct).ConfigureAwait(false)));
 
         command.Subcommands.Add(BodyQuery(
             "read-range",
@@ -97,15 +97,15 @@ internal static class ContextCommand
             "ReadFileRange",
             pipeline,
             global,
-            static (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => CommandFactory.AsObject(
+            static async (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => await
                 client.ReadFileRangeAsync(
                     folderId,
                     workspaceId,
                     sourcing.CorrelationId,
                     sourcing.TaskId!,
                     freshness,
-                    CommandOptions.ReadRequiredBody<FileRangeReadRequest>(body),
-                    ct))));
+                    await CommandOptions.ReadRequiredBodyAsync<FileRangeReadRequest>(body, ct).ConfigureAwait(false),
+                    ct).ConfigureAwait(false)));
 
         command.Subcommands.Add(BodyQuery(
             "index-search",
@@ -113,15 +113,15 @@ internal static class ContextCommand
             "SearchFolderIndexedFiles",
             pipeline,
             global,
-            static (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => CommandFactory.AsObject(
+            static async (parseResult, client, sourcing, folderId, workspaceId, freshness, body, ct) => await
                 client.SearchFolderIndexedFilesAsync(
                     folderId,
                     workspaceId,
                     sourcing.CorrelationId,
                     sourcing.TaskId!,
                     freshness,
-                    CommandOptions.ReadRequiredBody<ContextIndexSearchRequest>(body),
-                    ct))));
+                    await CommandOptions.ReadRequiredBodyAsync<ContextIndexSearchRequest>(body, ct).ConfigureAwait(false),
+                    ct).ConfigureAwait(false)));
 
         Option<string> indexingStatusFolderId = CommandOptions.RequiredId("--folder-id", "Opaque folder identifier.");
         Option<string?> indexingStatusFreshness = CommandOptions.Freshness();

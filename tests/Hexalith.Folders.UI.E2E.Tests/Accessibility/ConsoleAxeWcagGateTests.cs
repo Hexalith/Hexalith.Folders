@@ -30,7 +30,7 @@ using Xunit;
 /// the not-color-alone sweeps by the bUnit <c>AccessibilityContractSweepTests</c> (the gate is a UNION, AD2).
 /// </summary>
 [Collection(PlaywrightCollection.Name)]
-public sealed class ConsoleAxeWcagGateTests : IClassFixture<AccessibilityConsoleHostFixture>, IAsyncLifetime
+public sealed class ConsoleAxeWcagGateTests : IAsyncLifetime
 {
     /// <summary>The cumulative WCAG 2.0/2.1/2.2 level-A + AA tag set axe is filtered to (AC #1).</summary>
     private static readonly AxeRunOptions WcagAaOptions = new()
@@ -43,14 +43,14 @@ public sealed class ConsoleAxeWcagGateTests : IClassFixture<AccessibilityConsole
     };
 
     private readonly PlaywrightFixture _playwright;
-    private readonly AccessibilityConsoleHostFixture _host;
+    // Each cold browser uses the same hermetic identity. Give each theory case its own request budget.
+    private readonly AccessibilityConsoleHostFixture _host = new();
     private IBrowserContext? _context;
     private IPage? _page;
 
-    public ConsoleAxeWcagGateTests(PlaywrightFixture playwright, AccessibilityConsoleHostFixture host)
+    public ConsoleAxeWcagGateTests(PlaywrightFixture playwright)
     {
         _playwright = playwright;
-        _host = host;
     }
 
     /// <summary>
@@ -71,20 +71,28 @@ public sealed class ConsoleAxeWcagGateTests : IClassFixture<AccessibilityConsole
 
     public async ValueTask InitializeAsync()
     {
+        await _host.InitializeAsync().ConfigureAwait(false);
         _context = await _playwright.CreateAuthenticatedContextAsync(_host.BaseAddress).ConfigureAwait(false);
         _page = await _context.NewPageAsync().ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (_page is not null)
+        try
         {
-            await _page.CloseAsync().ConfigureAwait(false);
-        }
+            if (_page is not null)
+            {
+                await _page.CloseAsync().ConfigureAwait(false);
+            }
 
-        if (_context is not null)
+            if (_context is not null)
+            {
+                await _context.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
         {
-            await _context.DisposeAsync().ConfigureAwait(false);
+            await _host.DisposeAsync().ConfigureAwait(false);
         }
     }
 

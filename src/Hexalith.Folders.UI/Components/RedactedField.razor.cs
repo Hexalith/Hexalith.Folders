@@ -1,4 +1,5 @@
 using Hexalith.Folders.Contracts.Confidentiality;
+using Hexalith.Folders.SensitiveDiagnostics;
 using Hexalith.Folders.UI.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -92,7 +93,7 @@ public partial class RedactedField : ComponentBase
     [Parameter]
     public bool Monospace { get; set; }
 
-    private bool IsRedacted => Disclosure == FieldDisclosure.Redacted;
+    private bool IsRedacted => _disclosureToken == "redacted";
 
     private bool IsWithheld => Disclosure == FieldDisclosure.Withheld;
 
@@ -104,7 +105,9 @@ public partial class RedactedField : ComponentBase
             ? "Correlation token"
             : $"{ColumnHeader} correlation token";
 
-        switch (Disclosure)
+        FieldDisclosure effective = Disclosure == FieldDisclosure.Visible && ConvergedSensitiveValueFilter.ContainsDisclosureLeak(Value)
+            ? FieldDisclosure.Redacted : Disclosure;
+        switch (effective)
         {
             case FieldDisclosure.Visible:
                 _disclosureToken = "visible";

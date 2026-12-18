@@ -21,6 +21,9 @@ runs:
     - name: Run complete Server project including explicit security controls
       shell: bash
       run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.Server.Tests
+    - name: Verify Release host and adapter ingress limits
+      shell: bash
+      run: python3 -B tests/tools/verify-ingress-hosts.py
     - name: Check package archives and dependency inventory
       shell: bash
       run: python3 -m scripts.tests.test_release_packages

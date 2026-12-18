@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using Hexalith.Folders.Tests.Shared.AuditLeakage;
 using Hexalith.Folders.UI.Components;
 using Hexalith.Folders.UI.Services;
 
@@ -21,6 +22,45 @@ public sealed class RedactedFieldTests
     private const string RedactedExplanation = "Hidden by tenant policy — durable value restricted for this audience";
     private const string WithheldExplanation = "Withheld — no durable cleartext exists to reveal";
     private const string SampleCorrelationToken = "pd8_v1_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    [Fact]
+    public void UntrustedLabelsRemainInertText()
+    {
+        using BunitContext ctx = BadgeRenderingFixture.Create();
+        foreach (string value in UntrustedContentSamples.Values)
+        {
+            IRenderedComponent<RedactedField> rendered = Render(ctx, FieldDisclosure.Visible, value: value);
+            rendered.FindAll("script, [onload], a, iframe").Count.ShouldBe(0);
+            rendered.Markup.ShouldNotContain(">49<");
+        }
+    }
+
+    [Fact]
+    public void DisclosureCannotRenderCorpusValuesEvenWhenMarkedVisible()
+    {
+        using BunitContext ctx = BadgeRenderingFixture.Create();
+        foreach (AuditLeakageSample sample in AuditLeakageCorpus.Samples)
+        {
+            foreach (string value in new[] { sample.Value, Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(sample.Value)) })
+            {
+                IRenderedComponent<RedactedField> rendered = Render(ctx, FieldDisclosure.Visible, value: value);
+                Token(rendered).ShouldBe("redacted", sample.Id);
+                rendered.Markup.Contains(value, StringComparison.Ordinal).ShouldBeFalse(sample.Id);
+            }
+        }
+    }
+
+    [Fact]
+    public void LabelledLocalPathsAreHiddenWhileRepositoryNamesRemainVisible()
+    {
+        using BunitContext ctx = BadgeRenderingFixture.Create();
+        foreach (string value in new[] { "label=/private/item", "label:/private/item", "\"/private/item\"" })
+        {
+            Token(Render(ctx, FieldDisclosure.Visible, value: value)).ShouldBe("redacted");
+        }
+
+        Token(Render(ctx, FieldDisclosure.Visible, value: "acme/widgets")).ShouldBe("visible");
+    }
 
     [Fact]
     public void Visible_RendersValue_AndNoLockIcon()

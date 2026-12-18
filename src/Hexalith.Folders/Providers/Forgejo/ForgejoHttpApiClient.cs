@@ -1,3 +1,4 @@
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Providers.Shared;
 using System.Globalization;
 using System.Net;
@@ -57,10 +58,10 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         cancellationToken.ThrowIfCancellationRequested();
 
         bool nativeProfileAvailable = ForgejoSmartHttpGitTransport.IsPinnedNativeProfileAvailable();
-        ForgejoApiFailureCondition? userFailure = await ReadAuthenticatedUserAsync(cancellationToken).ConfigureAwait(false);
+        (ForgejoApiFailureCondition? userFailure, TimeSpan? retryAfter) = await ReadAuthenticatedUserAsync(cancellationToken).ConfigureAwait(false);
         if (userFailure is not null)
         {
-            return ForgejoReadinessResult.Failure(userFailure.Value);
+            return ForgejoReadinessResult.Failure(userFailure.Value, retryAfter);
         }
 
         HttpResponseMessage response;
@@ -180,12 +181,12 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
             return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.ValidationFailure);
         }
 
-        ForgejoApiFailureCondition? versionFailure = await PreflightLiveVersionAsync(
+        (ForgejoApiFailureCondition? versionFailure, TimeSpan? retryAfter) = await PreflightLiveVersionAsync(
             request.SupportedSnapshotVersion,
             cancellationToken).ConfigureAwait(false);
         if (versionFailure is not null)
         {
-            return ForgejoRepositoryCreationResult.Failure(versionFailure.Value);
+            return ForgejoRepositoryCreationResult.Failure(versionFailure.Value, retryAfter);
         }
 
         Dictionary<string, object?> body = new(StringComparer.Ordinal)
@@ -209,6 +210,11 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                 httpRequest,
                 HttpCompletionOption.ResponseHeadersRead,
                 cancellationToken).ConfigureAwait(false);
+
+            if (ProviderRateLimitingHandler.IsLocalDenial(response))
+            {
+                return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.RateLimit, RetryAfter(response));
+            }
 
             if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
             {
@@ -304,12 +310,12 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
             return ForgejoRepositoryBindingResult.Failure(ForgejoApiFailureCondition.UnsupportedRefOperation);
         }
 
-        ForgejoApiFailureCondition? versionFailure = await PreflightLiveVersionAsync(
+        (ForgejoApiFailureCondition? versionFailure, TimeSpan? retryAfter) = await PreflightLiveVersionAsync(
             request.SupportedSnapshotVersion,
             cancellationToken).ConfigureAwait(false);
         if (versionFailure is not null)
         {
-            return ForgejoRepositoryBindingResult.Failure(versionFailure.Value);
+            return ForgejoRepositoryBindingResult.Failure(versionFailure.Value, retryAfter);
         }
 
         try
@@ -489,7 +495,7 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         }
     }
 
-    private async Task<ForgejoApiFailureCondition?> ReadAuthenticatedUserAsync(CancellationToken cancellationToken)
+    private async Task<(ForgejoApiFailureCondition? Failure, TimeSpan? RetryAfter)> ReadAuthenticatedUserAsync(CancellationToken cancellationToken)
     {
         HttpResponseMessage response;
         try
@@ -498,15 +504,15 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return ForgejoApiFailureCondition.ServerUnavailable;
+            return (ForgejoApiFailureCondition.ServerUnavailable, null);
         }
         catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
         {
-            return ForgejoApiFailureCondition.EndpointDestinationProhibited;
+            return (ForgejoApiFailureCondition.EndpointDestinationProhibited, null);
         }
         catch (HttpRequestException)
         {
-            return ForgejoApiFailureCondition.UnexpectedTransportFailure;
+            return (ForgejoApiFailureCondition.UnexpectedTransportFailure, null);
         }
 
         using (response)
@@ -516,28 +522,28 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                 ForgejoApiFailureCondition.AuthenticationRequired);
             if (responseFailure is not null)
             {
-                return responseFailure;
+                return (responseFailure, RetryAfter(response));
             }
 
             try
             {
                 using JsonDocument? document = await ReadJsonDocumentAsync(response, cancellationToken).ConfigureAwait(false);
-                return IsAuthenticatedUser(document)
+                return (IsAuthenticatedUser(document)
                     ? null
-                    : ForgejoApiFailureCondition.MalformedResponse;
+                    : ForgejoApiFailureCondition.MalformedResponse, null);
             }
             catch (JsonException)
             {
-                return ForgejoApiFailureCondition.MalformedResponse;
+                return (ForgejoApiFailureCondition.MalformedResponse, null);
             }
             catch (IOException)
             {
-                return ForgejoApiFailureCondition.UnexpectedTransportFailure;
+                return (ForgejoApiFailureCondition.UnexpectedTransportFailure, null);
             }
         }
     }
 
-    private async Task<ForgejoApiFailureCondition?> PreflightLiveVersionAsync(
+    private async Task<(ForgejoApiFailureCondition? Failure, TimeSpan? RetryAfter)> PreflightLiveVersionAsync(
         string expectedSnapshotVersion,
         CancellationToken cancellationToken)
     {
@@ -548,19 +554,19 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return ForgejoApiFailureCondition.CancellationBeforeDispatch;
+            return (ForgejoApiFailureCondition.CancellationBeforeDispatch, null);
         }
         catch (OperationCanceledException)
         {
-            return ForgejoApiFailureCondition.ServerUnavailable;
+            return (ForgejoApiFailureCondition.ServerUnavailable, null);
         }
         catch (HttpRequestException exception) when (ProviderDestinationProhibitedException.IsDenial(exception))
         {
-            return ForgejoApiFailureCondition.EndpointDestinationProhibited;
+            return (ForgejoApiFailureCondition.EndpointDestinationProhibited, null);
         }
         catch (HttpRequestException)
         {
-            return ForgejoApiFailureCondition.UnexpectedTransportFailure;
+            return (ForgejoApiFailureCondition.UnexpectedTransportFailure, null);
         }
 
         using (response)
@@ -570,9 +576,9 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                 ForgejoApiFailureCondition.VersionIncompatible);
             if (responseFailure is not null)
             {
-                return responseFailure == ForgejoApiFailureCondition.NotFoundOrHidden
+                return (responseFailure == ForgejoApiFailureCondition.NotFoundOrHidden
                     ? ForgejoApiFailureCondition.VersionIncompatible
-                    : responseFailure;
+                    : responseFailure, RetryAfter(response));
             }
 
             try
@@ -584,19 +590,19 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                     && version.ValueKind == JsonValueKind.String
                         ? version.GetString()
                         : null;
-                return productVersion is not null
+                return (productVersion is not null
                     && ForgejoSupportedVersionCatalog.TryFind(productVersion, out ForgejoSupportedVersionEntry observedVersion)
                     && string.Equals(observedVersion.Version, expectedSnapshotVersion, StringComparison.Ordinal)
                     ? null
-                    : ForgejoApiFailureCondition.VersionIncompatible;
+                    : ForgejoApiFailureCondition.VersionIncompatible, null);
             }
             catch (JsonException)
             {
-                return ForgejoApiFailureCondition.MalformedResponse;
+                return (ForgejoApiFailureCondition.MalformedResponse, null);
             }
             catch (IOException)
             {
-                return ForgejoApiFailureCondition.UnexpectedTransportFailure;
+                return (ForgejoApiFailureCondition.UnexpectedTransportFailure, null);
             }
         }
     }

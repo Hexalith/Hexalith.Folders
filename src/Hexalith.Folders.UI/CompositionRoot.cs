@@ -1,3 +1,4 @@
+using Hexalith.Folders.Ingress;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 
@@ -10,6 +11,7 @@ using Hexalith.Folders.UI.Services;
 using Hexalith.FrontComposer.Contracts.Rendering;
 using Hexalith.FrontComposer.Shell.Extensions;
 
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -63,6 +65,7 @@ internal static class CompositionRoot
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
 
+        services.AddFoldersIngress(configuration, permits: 300);
         services.AddRazorComponents()
             .AddInteractiveServerComponents();
 
@@ -98,6 +101,7 @@ internal static class CompositionRoot
             .AddCheck("live", static () => HealthCheckResult.Healthy(), tags: ["live"]);
 
         services.AddHttpContextAccessor();
+        services.AddScoped<CircuitHandler, BackendCircuitIdentity>();
         services.AddTransient<BearerTokenDelegatingHandler>();
 
         ConfigureFoldersClient(services, configuration);
@@ -194,6 +198,7 @@ internal static class CompositionRoot
         app.UseBearerTransportGuard();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseFoldersIngress();
         app.MapStaticAssets().RequireAuthorization();
         app.UseStaticFiles();
         app.UseRequestLocalization();

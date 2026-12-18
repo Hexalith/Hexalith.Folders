@@ -70,14 +70,14 @@
         <section id="console-page-workspace-section-audit-trail" aria-label="Audit trail" data-testid="console-page-workspace-section-audit-trail">
             <h2>Audit trail</h2>
             <p>Metadata-only audit-trail and operation-timeline evidence for this folder (read-only).</p>
-            <p><a href="@($"/folders/{FolderId}/audit-trail")" data-testid="console-page-workspace-audit-trail-link">Open audit trail</a></p>
-            <p><a href="@($"/folders/{FolderId}/operation-timeline")" data-testid="console-page-workspace-operation-timeline-link">Open operation timeline</a></p>
+            <p><a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/audit-trail")" data-testid="console-page-workspace-audit-trail-link">Open audit trail</a></p>
+            <p><a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/operation-timeline")" data-testid="console-page-workspace-operation-timeline-link">Open operation timeline</a></p>
         </section>
 
         <section id="console-page-workspace-section-provider-readiness" aria-label="Provider readiness" data-testid="console-page-workspace-section-provider-readiness">
             <h2>Provider readiness</h2>
             <p>Provider binding, credential-reference status, readiness, and failure diagnostics for this folder.</p>
-            <p><a href="@($"/folders/{FolderId}/provider")" data-testid="console-page-workspace-provider-link">Open provider readiness diagnostics</a></p>
+            <p><a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/provider")" data-testid="console-page-workspace-provider-link">Open provider readiness diagnostics</a></p>
         </section>
 
         <section id="console-page-workspace-section-lock-task-history" aria-label="Lock and task history" data-testid="console-page-workspace-section-lock-task-history">

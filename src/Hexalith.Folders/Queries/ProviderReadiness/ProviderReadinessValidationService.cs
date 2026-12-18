@@ -1,3 +1,4 @@
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -6,7 +7,6 @@ using System.Text.RegularExpressions;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
-using Hexalith.Folders.Observability;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.Shared;
@@ -861,18 +861,7 @@ public sealed partial class ProviderReadinessValidationService(
     }
 
     private static bool ContainsUnsafeTargetMetadataValue(string value)
-        => value.Contains("token", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("secret", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("password", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("://", StringComparison.Ordinal)
-            || value.Contains("@", StringComparison.Ordinal)
-            || value.Contains("diff --git", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("providerpayload", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("privatekey", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("private key", StringComparison.OrdinalIgnoreCase)
-            || FolderAuditSanitizer.ContainsProviderCredential(value)
-            || JwtPattern().IsMatch(value)
-            || PemPattern().IsMatch(value);
+        => ConvergedSensitiveValueFilter.ContainsUnsafeProviderMetadata(value);
 
     private static bool IsClaimTransformEvidenceValid(
         EventStoreClaimTransformEvidence evidence,
@@ -959,31 +948,7 @@ public sealed partial class ProviderReadinessValidationService(
         && CanonicalIdentifierPattern().IsMatch(value);
 
     private static bool IsSensitiveDiagnosticValue(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        string canonical = value.Trim().ToLowerInvariant();
-        return canonical.Contains("token", StringComparison.Ordinal)
-            || canonical.Contains("secret", StringComparison.Ordinal)
-            || canonical.Contains("password", StringComparison.Ordinal)
-            || canonical.Contains("credential", StringComparison.Ordinal)
-            || canonical.Contains("repository", StringComparison.Ordinal)
-            || canonical.Contains("repo_", StringComparison.Ordinal)
-            || canonical.Contains("repo-", StringComparison.Ordinal)
-            || canonical.Contains("://", StringComparison.Ordinal)
-            || canonical.Contains("@", StringComparison.Ordinal)
-            || canonical.Contains("diff --git", StringComparison.Ordinal)
-            || canonical.Contains("providerpayload", StringComparison.Ordinal)
-            || canonical.Contains("privatekey", StringComparison.Ordinal)
-            || canonical.Contains("private key", StringComparison.Ordinal)
-            || canonical.Contains("installation", StringComparison.Ordinal)
-            || FolderAuditSanitizer.ContainsProviderCredential(value)
-            || JwtPattern().IsMatch(value)
-            || PemPattern().IsMatch(value);
-    }
+        => ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value);
 
     private static string Sha256(string value)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
@@ -993,10 +958,4 @@ public sealed partial class ProviderReadinessValidationService(
 
     [GeneratedRegex("\\A[a-z0-9][a-z0-9._:/-]{0,255}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex SafeMetadataTokenPattern();
-
-    [GeneratedRegex("eyJ[a-zA-Z0-9_-]{10,}\\.[a-zA-Z0-9_-]{5,}\\.[a-zA-Z0-9_-]{5,}", RegexOptions.CultureInvariant)]
-    private static partial Regex JwtPattern();
-
-    [GeneratedRegex("-----BEGIN [A-Z ]*PRIVATE KEY-----", RegexOptions.CultureInvariant)]
-    private static partial Regex PemPattern();
 }

@@ -20,6 +20,49 @@ public sealed partial class OctokitGitHubApiClientTests
     private const string BaseTreeSha = "4444444444444444444444444444444444444444";
     private const string BlobSha = "5555555555555555555555555555555555555555";
 
+    [Theory]
+    [InlineData(25, 0, 30)]
+    [InlineData(25, 1, 3)]
+    [InlineData(26, 0, 0)]
+    [InlineData(100, 0, 0)]
+    public async Task StagingChecksBothBudgetsBeforeObjectCreation(int count, int used, int expectedRequests)
+    {
+        using var limiter = ProviderRateLimitChaosTests.CreateLimiter();
+        if (used > 0) limiter.TryReserve("tenant-a", "github", used).ShouldBeTrue();
+        ProviderResolvedFileChange[] changes = Enumerable.Range(0, count).Select(i =>
+            new ProviderResolvedFileChange(i, ProviderFileChangeKind.Add, FormattableString.Invariant($"docs/new-{i}.txt"),
+                "one"u8.ToArray(), ProviderFileContentType.RegularFile)).ToArray();
+        int calls = 0;
+        RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls switch
+        {
+            1 => JsonResponse(HttpStatusCode.OK, ReferenceJson(HeadSha)),
+            2 => JsonResponse(HttpStatusCode.OK, CommitJson(HeadSha, BaseTreeSha)),
+            3 => JsonResponse(HttpStatusCode.OK, BaseTreeJson()),
+            _ when calls <= count + 3 => JsonResponse(HttpStatusCode.Created, BlobJson(BlobSha)),
+            _ when calls == count + 4 => JsonResponse(HttpStatusCode.Created, TreeJson(TreeSha)),
+            _ => JsonResponse(HttpStatusCode.OK, ResultingTreeJson(TreeSha, changes.Select(c => (c.Path, BlobSha)).ToArray())),
+        }));
+        using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+        await using GitHubCredentialLease credential = GitHubCredentialLease.CreateForTesting("token-sentinel");
+        CancellationToken token = TestContext.Current.CancellationToken;
+        IGitHubApiClient client = await factory.CreateAsync(
+            new("Hexalith-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference,
+                "provider-binding-a", "correlation-a", "tenant-a"), credential, token);
+        var result = await client.StageFileChangesAsync(FileMutationTransportRequest() with { Changes = changes }, token);
+        calls.ShouldBe(expectedRequests);
+        if (expectedRequests == 30)
+        {
+            result.IsSuccess.ShouldBeTrue();
+            limiter.HasCapacity("tenant-a", "github").ShouldBeFalse();
+            return;
+        }
+
+        result.AdmissionDenied.ShouldBeTrue();
+        handler.Requests.ShouldAllBe(static request => request.Method == HttpMethod.Get);
+        result.FailureCondition.ShouldBe(used > 0 ? GitHubApiFailureCondition.PrimaryRateLimit : GitHubApiFailureCondition.ValidationFailure);
+        result.RetryAfter.HasValue.ShouldBe(used > 0);
+    }
+
     [Fact]
     public async Task StageFileChangesUsesGitDataInCallerOrderWithoutContentsWriteOrRefMovement()
     {
@@ -122,7 +165,7 @@ public sealed partial class OctokitGitHubApiClientTests
                     "2022-11-28",
                     ProviderCredentialMode.AppInstallationReference,
                     "provider-binding-a",
-                    "correlation-a"),
+                    "correlation-a", "tenant-a"),
                 credential,
                 TestContext.Current.CancellationToken);
         }

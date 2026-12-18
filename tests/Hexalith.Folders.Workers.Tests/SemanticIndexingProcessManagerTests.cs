@@ -6,7 +6,12 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.FolderList;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Tests.Shared.AuditLeakage;
 using Hexalith.Folders.Workers.SemanticIndexing;
+
+using Microsoft.Extensions.Logging;
+
+using NSubstitute;
 
 using Shouldly;
 using Xunit;
@@ -545,6 +550,32 @@ public sealed class SemanticIndexingProcessManagerTests
             "idempotency-archive-a",
             "fingerprint-archive-a",
             OccurredAt);
+
+    [Fact]
+    public async Task InvalidCallbacksScreenStructuredAndRenderedWarningFields()
+    {
+        SemanticIndexingProcessManager manager = new(new RecordingBridgeWriter(), new AllowingPolicyEvaluator(),
+            new MetadataDerivedSemanticIndexingContentMaterializer(), Substitute.For<ISemanticIndexingPort>(), TimeProvider.System);
+        var logger = Substitute.For<ILogger<FoldersSemanticIndexingEventProcessor>>();
+        FoldersSemanticIndexingEventProcessor processor = new(manager, logger);
+        foreach (var (id, value) in AuditLeakageCorpus.Samples.Select(sample => (sample.Id, sample.Value)).Append(("control", "event-a")))
+        {
+            logger.ClearReceivedCalls();
+            EventStoreDomainEventEnvelope envelope = new(value, "folder-a", value, value, 1, OccurredAt, "corr", "json", []);
+            var result = await processor.ProcessAsync(envelope, TestContext.Current.CancellationToken);
+            result.ShouldBe(FoldersSemanticIndexingEventProcessingResult.FailedInvalidPayload);
+            var arguments = logger.ReceivedCalls().Single(call => call.GetMethodInfo().Name == "Log").GetArguments();
+            arguments[0].ShouldBe(LogLevel.Warning);
+            var fields = ((IEnumerable<KeyValuePair<string, object?>>)arguments[2]!).ToDictionary();
+            string expected = id == "control" ? value : "[redacted]";
+            foreach (string key in new[] { "MessageId", "TenantId", "EventType" })
+            {
+                Equals(fields[key], expected).ShouldBeTrue(id);
+            }
+
+            arguments[2]!.ToString()!.Contains(value, StringComparison.Ordinal).ShouldBe(id == "control", id);
+        }
+    }
 
     private static EventStoreDomainEventEnvelope Envelope(WorkspaceFileMutationAccepted mutation)
         => new(

@@ -219,7 +219,8 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
                         ForgejoProviderConstants.ApiSurfaceVersion,
                         credentialMode,
                         request.ProviderBindingRef,
-                        request.CorrelationId),
+                        request.CorrelationId,
+                        request.ManagedTenantId),
                     credential,
                     cancellationToken).ConfigureAwait(false);
             }
@@ -510,7 +511,8 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
                         ForgejoProviderConstants.ApiSurfaceVersion,
                         credentialMode,
                         request.ProviderBindingRef,
-                        request.CorrelationId),
+                        request.CorrelationId,
+                        request.ManagedTenantId),
                     credential,
                     cancellationToken).ConfigureAwait(false);
             }
@@ -777,7 +779,8 @@ public sealed partial class ForgejoProvider : IGitProvider, ICanonicalProviderAd
                         ForgejoProviderConstants.ApiSurfaceVersion,
                         credentialMode,
                         request.ProviderBindingRef,
-                        request.CorrelationId),
+                        request.CorrelationId,
+                        request.ManagedTenantId),
                     credential,
                     cancellationToken).ConfigureAwait(false);
             }

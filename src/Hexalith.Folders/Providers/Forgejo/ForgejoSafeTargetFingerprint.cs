@@ -1,3 +1,4 @@
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using System.Security.Cryptography;
 
 using Hexalith.Folders.Hashing;
@@ -490,12 +491,7 @@ internal static class ForgejoSafeTargetFingerprint
 
     private static bool IsSafeMetadataValue(string? value)
         => !string.IsNullOrWhiteSpace(value)
-            && !value.Contains("://", StringComparison.Ordinal)
-            && !value.Contains('@', StringComparison.Ordinal)
-            && !value.Contains("secret", StringComparison.OrdinalIgnoreCase)
-            && !value.Contains("token", StringComparison.OrdinalIgnoreCase)
-            && !value.Contains("password", StringComparison.OrdinalIgnoreCase)
-            && !value.Contains("diff --git", StringComparison.OrdinalIgnoreCase);
+            && !ConvergedSensitiveValueFilter.ContainsUnsafeProviderMetadata(value);
 
     private static bool IsSafeMetadataKey(string? value)
         => value is { Length: > 0 and <= 128 }

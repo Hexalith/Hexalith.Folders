@@ -45,6 +45,8 @@ public sealed class FoldersClientRegistrationTests
         using HttpClient httpClient = factory.CreateClient(nameof(IClient));
 
         httpClient.BaseAddress.ShouldBe(BaseAddress);
+        httpClient.Timeout.ShouldBe(TimeSpan.FromSeconds(30));
+        httpClient.MaxResponseContentBufferSize.ShouldBe(1_048_576);
     }
 
     [Fact]
@@ -67,5 +69,36 @@ public sealed class FoldersClientRegistrationTests
         using ServiceProvider provider = services.BuildServiceProvider();
 
         _ = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IClient>());
+    }
+
+    [Theory]
+    [InlineData(65_535, 1_048_575)]
+    [InlineData(65_536, 1_048_576)]
+    [InlineData(65_537, 1)]
+    [InlineData(1, 1_048_577)]
+    public async Task CapsApplyEvenWithResponseHeadersRead(int requestBytes, int responseBytes)
+    {
+        ServiceCollection services = new();
+        var probe = new TransportProbeHandler(responseBytes);
+        services.AddFoldersClient(options => options.BaseAddress = BaseAddress)
+            .ConfigurePrimaryHttpMessageHandler(() => probe);
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using HttpClient client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IClient));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "query") { Content = new ByteArrayContent(new byte[requestBytes]) };
+
+        Task<HttpResponseMessage> SendAsync() =>
+            client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+
+        if (requestBytes > 65_536 || responseBytes > 1_048_576)
+        {
+            var exception = await Should.ThrowAsync<FoldersTransportLimitException>(SendAsync);
+            exception.IsRequest.ShouldBe(requestBytes > 65_536);
+            probe.Calls.ShouldBe(requestBytes > 65_536 ? 0 : 1);
+            return;
+        }
+
+        using HttpResponseMessage response = await SendAsync();
+        response.Content.Headers.ContentLength.ShouldBe(responseBytes);
+        probe.Calls.ShouldBe(1);
     }
 }

@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
+
 namespace Hexalith.Folders.Queries.OpsConsole;
 
 /// <summary>
@@ -38,6 +40,20 @@ public static class OpsConsoleDiagnosticBounds
             return false;
         }
 
-        return JsonSerializer.SerializeToUtf8Bytes(view, SizingJsonOptions).Length <= MaxSerializedPayloadBytes;
+        byte[] serialized = JsonSerializer.SerializeToUtf8Bytes(view, SizingJsonOptions);
+        if (serialized.Length > MaxSerializedPayloadBytes) return false;
+
+        // Inspect values after JSON unescaping, without treating schema names as credentials.
+        Utf8JsonReader reader = new(serialized);
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.String
+                && ConvergedSensitiveValueFilter.ContainsDisclosureLeak(reader.GetString()))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

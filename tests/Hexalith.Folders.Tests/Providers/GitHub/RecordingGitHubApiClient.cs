@@ -107,6 +107,14 @@ internal sealed class RecordingGitHubApiClient(
             PriorObjectWriteConfirmed = priorObjectWriteConfirmed,
         });
 
+    public static RecordingGitHubApiClient StageAdmissionDenied(bool temporary)
+        => new(SuccessReadiness(), fileMutationResult: GitHubFileMutationResult.Failure(
+            temporary ? GitHubApiFailureCondition.PrimaryRateLimit : GitHubApiFailureCondition.ValidationFailure,
+            temporary ? TimeSpan.FromMinutes(1) : null) with
+        {
+            AdmissionDenied = true,
+        });
+
     public static RecordingGitHubApiClient FileMutationThrows(Exception exception)
         => new(SuccessReadiness(), fileMutationException: exception);
 

@@ -26,13 +26,13 @@ internal static class ProviderCommand
             pipeline,
             global,
             [configureRef, configureBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.ConfigureProviderBindingAsync(
+            async (parseResult, client, sourcing, ct) => await client.ConfigureProviderBindingAsync(
                 parseResult.GetValue(configureRef)!,
                 sourcing.IdempotencyKey,
                 sourcing.CorrelationId,
                 sourcing.TaskId,
-                CommandOptions.ReadRequiredBody<ConfigureProviderBindingRequest>(parseResult.GetValue(configureBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<ConfigureProviderBindingRequest>(parseResult.GetValue(configureBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         Option<string> getRef = CommandOptions.RequiredId("--provider-binding-ref", "Opaque provider binding reference.");
         Option<string?> getFreshness = CommandOptions.Freshness();
@@ -58,11 +58,11 @@ internal static class ProviderCommand
             global,
             taskIdRequired: false,
             [readinessFreshness, readinessBody],
-            (parseResult, client, sourcing, ct) => CommandFactory.AsObject(client.ValidateProviderReadinessAsync(
+            async (parseResult, client, sourcing, ct) => await client.ValidateProviderReadinessAsync(
                 sourcing.CorrelationId,
                 CommandOptions.ParseFreshness(parseResult.GetValue(readinessFreshness), "ValidateProviderReadiness"),
-                CommandOptions.ReadRequiredBody<ValidateProviderReadinessRequest>(parseResult.GetValue(readinessBody)),
-                ct))));
+                await CommandOptions.ReadRequiredBodyAsync<ValidateProviderReadinessRequest>(parseResult.GetValue(readinessBody), ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false)));
 
         Option<string?> evidenceFreshness = CommandOptions.Freshness();
         Option<string?> evidenceCursor = CommandOptions.Cursor();

@@ -250,7 +250,8 @@ public static partial class Pd10V2CandidateCompatibilitySeam
                 return;
             }
 
-            if (RequiresRequestBody(descriptor) && context.Request.ContentLength > MaximumRequestBodyBytes)
+            if (context.Items.ContainsKey(DeferredInputLimitItem)
+                || (RequiresRequestBody(descriptor) && context.Request.ContentLength > MaximumRequestBodyBytes))
             {
                 // Known oversized bodies are not read. Disclosure waits until authorization is audited.
                 context.Items[DeferredInputLimitItem] = true;
@@ -1818,7 +1819,7 @@ public static partial class Pd10V2CandidateCompatibilitySeam
         => ValidateCorrelationId(Header(context, "X-Correlation-Id"));
 
     private static string? ValidateCorrelationId(string? value)
-        => Pd10OpaqueIdentifier.IsValid(value) ? value : null;
+        => Pd10OpaqueIdentifier.IsValid(value) && !FolderSensitiveDiagnosticDetector.IsSensitive(value!) ? value : null;
 
     [LoggerMessage(
         EventId = 1018,
@@ -1862,7 +1863,11 @@ public static partial class Pd10V2CandidateCompatibilitySeam
         return detection?.CanHaveBody == true;
     }
 
-    private static bool IsCandidatePath(string path)
+    /// <summary>Records an ingress refusal without exposing it before candidate authorization.</summary>
+    internal static void DeferInputLimit(HttpContext context) => context.Items[DeferredInputLimitItem] = true;
+
+    /// <summary>Identifies paths handled by the candidate seam before routing.</summary>
+    internal static bool IsCandidatePath(string path)
         => path == CandidatePrefix || path.StartsWith(CandidatePrefix + "/", StringComparison.Ordinal);
 
     private static string? Value(IReadOnlyDictionary<string, string> values, string key)

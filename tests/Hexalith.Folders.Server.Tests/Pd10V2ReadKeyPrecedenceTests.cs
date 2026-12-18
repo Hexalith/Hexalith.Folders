@@ -21,6 +21,7 @@ public sealed class Pd10V2ReadKeyPrecedenceTests
     [Theory]
     [InlineData("corr_safe_0123456789", "corr_safe_0123456789")]
     [InlineData("installation-0123456789", "correlation_absent")]
+    [InlineData("ASIA0000000000000000", "correlation_absent")]
     public async Task EveryGeneratedReadRejectsAKeyBeforeAuthorizationOrSourceAccess(string correlation, string expectedCorrelation)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions

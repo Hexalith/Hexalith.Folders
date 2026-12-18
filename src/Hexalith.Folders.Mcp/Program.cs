@@ -5,6 +5,7 @@ using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.Mcp.Composition;
 using Hexalith.Folders.Mcp.Configuration;
 using Hexalith.Folders.Mcp.Credentials;
+using Hexalith.Folders.Mcp.Infrastructure;
 using Hexalith.Folders.Mcp.Tooling;
 
 using Microsoft.Extensions.Configuration;
@@ -16,7 +17,11 @@ HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
 // Logging to stderr only — stdout is reserved for the MCP JSON-RPC protocol channel.
 builder.Logging.ClearProviders();
+// Do not forward framework request dumps, exception details, or the host's local content root.
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Warning);
+builder.Logging.AddFilter("Microsoft.Extensions.Hosting.Internal.Host", LogLevel.None);
+builder.Logging.AddFilter("ModelContextProtocol", LogLevel.None);
 
 // Resolve the transport endpoint (config error → fail fast at startup; the tool-call path then always has
 // a valid client). Token resolution is intentionally NOT fail-fast: per AC #7 a missing token surfaces as
@@ -65,6 +70,9 @@ string version = Assembly.GetExecutingAssembly()
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
     ?.InformationalVersion ?? "0.0.0";
 
+using Stream stdin = Console.OpenStandardInput();
+using Stream stdout = Console.OpenStandardOutput();
+using BoundedStdioInput input = new(stdin);
 builder.Services
     .AddMcpServer(options => options.ServerInfo = new()
     {
@@ -72,9 +80,23 @@ builder.Services
         Version = version,
         Description = "Hexalith Folders MCP server — tools and resources for the canonical folder lifecycle, wrapping the Folders SDK with cross-adapter behavioral parity (idempotency/correlation/task-id sourcing, canonical failure kinds, metadata-only output).",
     })
-    .WithStdioServerTransport()
+    .WithStreamServerTransport(input, stdout)
     .WithToolsFromAssembly()
     .WithResourcesFromAssembly();
 
-await builder.Build().RunAsync().ConfigureAwait(false);
+try
+{
+    await builder.Build().RunAsync().ConfigureAwait(false);
+}
+catch (Exception) when (input.LimitExceeded)
+{
+    // The host can wrap the transport exception during shutdown. Report only the bounded reason.
+}
+
+if (input.LimitExceeded)
+{
+    await Console.Error.WriteLineAsync("input_limit_exceeded").ConfigureAwait(false);
+    return 69;
+}
+
 return 0;

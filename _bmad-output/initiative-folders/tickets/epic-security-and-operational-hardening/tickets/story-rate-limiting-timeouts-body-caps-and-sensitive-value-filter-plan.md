@@ -1,12 +1,15 @@
 ---
 ticket: '6'
 created: '2026-12-17'
-status: ready-for-dev
+status: in-review
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 baseline_revision: '75342a54011f8f8ba99233d3da3db410c17a18c5'
 route: full
 route_source: pinned
 risk: high
-last_completed_task: 0
+last_completed_task: 8
 context:
   - _bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/epic-security-and-operational-hardening.md
   - _bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/tickets.toml
@@ -104,7 +107,7 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 ## Execution Plan
 
 ### Task 1: Converge Sensitive-Value Filter with Normalization & Encoding Detection
-- **Status:** [ ]
+- **Status:** [x]
 - **Work:** Create shared compile-included canonical filter (`src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs`, plus normalization helper if split cleanly one-type-per-file) compiled into `Contracts`, `Folders`, `EventStoreExtensions`, `Server`, `Workers`, `Client`, `Cli`, `Mcp`, `UI`, and `ServiceDefaults` without altering `scaffold-project-references.xml`.
   - Include normalized decoding before token/pattern matching: Unicode NFC normalization + zero-width character stripping, single-pass URL `%XX` decoding, JSON `\uXXXX`/`\/` unescaping, and bounded Base64 token window inspection (preserving existing `FolderSensitiveDiagnosticDetectorTests` pass/fail guarantees while preventing false positives on safe dotted identifiers/version tokens/`provider_rate_limited` etc.).
   - Cover all `audit-leakage-corpus.json` patterns including `AKIA`/`ASIA` (fixing corpus #1 miss), unanchored `glpat-`/`gh[pousr]_`/`github_pat_` (fixing `OrganizationProviderBindingSecretDetector`), RFC-valid JWT (`eyJ...` header), PEM private keys, Bearer/Basic headers, credentialed URLs, connection strings, diffs, and path/email leaks (`ContainsSecret` vs `ContainsDiagnosticLeak`).
@@ -113,7 +116,7 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 - `[x]` Traces to AC1, `R1..R13`, `SEC-12`, `HXF-SEC-006`, `NFR70`, `NFR71`, `NFR73`, `NFR84`.
 
 ### Task 2: Enforce Redaction & Metadata-Only Logging Across Server, Queries, Telemetry, Audit & Errors
-- **Status:** [ ]
+- **Status:** [x]
 - **Work:** Audit and fix every un-redacted channel discovered in Server and `Folders`:
   - Fix `AuditEndpoints.cs` and `FoldersDomainServiceEndpoints.cs` (`redactSensitive: true` / full redaction); route `GatewayQueryExecutionSupport.Redact`, `FolderProblemDetailsFactory`, `FolderAuditEndpointFilter`, `TenantScopedDiagnosticsQueryHandler`, and `FolderScopedDiagnosticsQueryHandler` through the converged filter.
   - Eliminate raw `Exception` arguments passed directly to `ILogger` (`AuditTrailQueryHandler`, `WorkspaceFileContextQueryHandler`, diagnostics query handlers) — log sanitized type/error-code/correlation metadata only.
@@ -122,7 +125,7 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 - `[x]` Traces to AC1, `HXF-SEC-006`, `NFR70`, `NFR71`, `NFR73`.
 
 ### Task 3: Server Ingress Hardening — Kestrel Limits, SEC-10 Rate Limiter, Timeouts & Cancellation
-- **Status:** [ ]
+- **Status:** [x]
 - **Work:** Wire ASP.NET Core / Kestrel protection in `FoldersServerHostComposition.cs` & `FoldersServerServiceCollectionExtensions.cs` (and configurable `FoldersServerIngressOptions`):
   - Configure Kestrel limits: `MaxRequestBodySize` default (`65,536` B for JSON/control endpoints; route-level `[RequestSizeLimit]` / per-endpoint cap `524,288` B for `PutFileInline` base64 JSON and `1,048,576` B for D-9 stream & Dapr CloudEvent routes), `RequestHeadersTimeout` (`10s`), `KeepAliveTimeout` (`60s`), `MinRequestBodyDataRate` (`240 B/s`, `5s` grace).
   - Add bounded request buffering helper replacing raw `request.EnableBuffering()` in `ForwardCloudEventPubSubNameAsync` and uncapped `ReadFromJsonAsync<T>` across domain/readiness/context endpoints so oversized bodies return safe canonical `413` BEFORE deserialization or handler execution.
@@ -132,7 +135,7 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 - `[x]` Traces to AC1, `SEC-10`, `HXF-SEC-005`, `C4`, `C13`, `NFR1`, `NFR2`, `NFR25-NFR28`, `NFR58`.
 
 ### Task 4: Workers Host Hardening & Cancellation Safety
-- **Status:** [ ]
+- **Status:** [x]
 - **Work:** Harden `FoldersWorkersHostComposition.cs` and `FoldersWorkersModule.cs`:
   - Configure Kestrel limits (`MaxRequestBodySize = 1_048_576` for Dapr envelopes, `MinRequestBodyDataRate`, `RequestHeadersTimeout`), `AddRateLimiter` / `UseRateLimiter` (bounded Dapr worker concurrency & per-subscription window), and `AddRequestTimeouts` / `UseRequestTimeouts`.
   - Audit `RepositoryProvisioningProcessManager`, `FoldersSemanticIndexingEventProcessor`, and `MemoriesSemanticIndexingPort` to enforce timeout/`CancellationToken` propagation, bounded payload reads, and converged sensitive filtering on all error/diagnostic paths.
@@ -140,7 +143,7 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 - `[x]` Traces to AC1, `HXF-SEC-005`, `HXF-SEC-006`, `NFR25-NFR30`, `NFR58`.
 
 ### Task 5: UI Host, BFF HTTP Client & Razor Content-Neutralization Hardening
-- **Status:** [ ]
+- **Status:** [x]
 - **Work:**
   - Add Kestrel limits (`MaxRequestBodySize = 65_536`, `MinRequestBodyDataRate`, `RequestHeadersTimeout`), `AddRateLimiter`/`UseRateLimiter`, and `AddRequestTimeouts`/`UseRequestTimeouts` in `Hexalith.Folders.UI` (`Program.cs` / `CompositionRoot.cs`), plus `HttpClient` connect/request timeout (`30s`) and bounded `MaxResponseContentBufferSize` (`1_048_576` B) on UI backend client calls.
   - Escape `@FolderId` and `@Folder` with `Uri.EscapeDataString(...)` in Razor `href` attributes across `Workspace.razor`, `FolderDetail.razor`, `AuditTrail.razor`, `OperationTimeline.razor`, and `IncidentStream.razor`.
@@ -148,7 +151,7 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 - `[x]` Traces to AC1, AC2, `HXF-SEC-005`, `NFR25-NFR28`, `NFR78`.
 
 ### Task 6: Client SDK, CLI & MCP Transport Hardening
-- **Status:** [ ]
+- **Status:** [x]
 - **Work:**
   - Configure `SocketsHttpHandler.ConnectTimeout` (`5s`), `HttpClient.Timeout` (`30s`), and `MaxResponseContentBufferSize` (`1_048_576` B) in `FoldersClientServiceCollectionExtensions.cs`, `Cli/Composition/FoldersClientFactory.cs`, and `Mcp/Composition/FoldersClientRegistration.cs`.
   - Add bounded pre-read byte checks before buffering file/JSON arguments/stdin/streams in `Cli` (`CommandPipeline`, `FileCommand`) and `Mcp` (`ToolPipeline`, `FileTools`, `ContextTools`) matching C4/D-9 (`65,536` / `262,144` / `1,048,576` B) with fail-fast safe errors.
@@ -157,7 +160,7 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 - `[x]` Traces to AC1, `NFR25-NFR28`, `NFR58`, `NFR70`, `C4`.
 
 ### Task 7: Provider I-8 Tenant & Global Token Buckets, Bounded Retry/Backoff & C12 Drift Signal
-- **Status:** [ ]
+- **Status:** [x]
 - **Work:** Create `src/Hexalith.Folders/Providers/RateLimiting/` (`IProviderRateLimiter`, `TokenBucketProviderRateLimiter`, `ProviderRateLimitingOptions`, `ProviderRateLimitLease`, `ProviderRateLimitChaosTelemetry` — one type per `.cs` file) using `System.Threading.RateLimiting.TokenBucketRateLimiter`:
   - Per-tenant bucket + global reconciliation/provider bucket integrated into Forgejo (`ForgejoHttpApiClient*`, `ForgejoSmartHttpGitTransport`) and GitHub (`OctokitGitHubApiClient`) outbound operations and `RepositoryProvisioningProcessManager`.
   - Bounded pre-dispatch-only retry/backoff/jitter honoring clamped `RetryAfter` (`Retry-After` within inline cap else fail cleanly with `ProviderRateLimited` + retry guidance); NEVER retry post-dispatch mutations (`unknown_provider_outcome` / `reconciliation_required`).
@@ -166,7 +169,7 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 - `[x]` Traces to AC2, `I-8`, `C12`, `PG1-PG3`, `NFR31-NFR36`, `FR38`, `FR55`.
 
 ### Task 8: Provider Rate-Limit Chaos Gate, Content Neutralization (`NFR78`) Gate & Deployed-Host Verification
-- **Status:** [ ]
+- **Status:** [x]
 - **Work:** Implement and wire active automated gates & proofs:
   - **ProviderRateLimitChaosTests:** Deterministic bounded synthetic 429 storm across mock Forgejo/GitHub + I-8 buckets verifying bounded queue depth/memory, fast saturation shedding, zero mutation double-dispatch, and timely C12 drift signal.
   - **ContentNeutralizationTests (`NFR78`):** Parameterized attack matrix across Server, Workers, UI, CLI, and MCP (`;`/`|`/`$(...)` command injection payloads, `..`/symlink/ADS/NUL path escapes, `{{7*7}}`/`${env}`/`@(1+1)` template payloads, `<script>`/`javascript:`/`onload=` active payloads).
@@ -192,8 +195,165 @@ Implement **Story 13.6: Rate limiting, timeouts, body caps, and sensitive-value 
 
 ## Verification Summary
 
-- Planned commands (post-approval after implementation):
-  - `python3 scripts/generate-pd10-v2-conformance-set.py --repository-root .`
-  - `dotnet build Hexalith.Folders.CI.slnx --configuration Release -p:UseNuGetDeps=true -warnaserror`
-  - `dotnet test` across `Contracts.Tests`, `Folders.Tests`, `Server.Tests`, `Workers.Tests`, `Client.Tests`, `Cli.Tests`, `Mcp.Tests`, `UI.Tests`, `IntegrationTests` (Release `-p:UseNuGetDeps=true`)
-  - Offline CI gate runners (`run-safety-invariant-gates.ps1`, `run-security-redaction-ci-gates.ps1`, `run-operations-audit-docs-gates.ps1`, `run-provider-error-docs-gates.ps1`, `run-consumer-docs-gates.ps1`, `run-contract-parity-ci-gates.ps1`)
+**2026-12-18 · In review.** Tasks 1–8 are implemented. The PD10 refresh and the Release test sweep ran. Task 9 remains open because three documentation runners fail on both the original revision and the reviewed tree.
+
+### Release evidence
+
+All builds and test runs used isolated workspaces under `run-with-temp`. Local logs are in `.artifacts/13.6/`.
+
+- `python3 scripts/generate-pd10-v2-conformance-set.py --repository-root .` refreshed the pending set. The PD10 contract, conformance and scaffold suites passed. Historical sets are unchanged.
+- `dotnet restore Hexalith.Folders.CI.slnx -p:Configuration=Release -p:UseNuGetDeps=true` and `dotnet build Hexalith.Folders.CI.slnx --configuration Release -p:UseNuGetDeps=true -warnaserror --no-restore -m:4` passed with zero warnings and zero errors.
+- `dotnet test --project tests/<project>/<project>.csproj -c Release -p:UseNuGetDeps=true --no-build` passed 10,391 tests across ten projects. Counts below exclude explicit cases.
+
+| Hexalith.Folders project suffix | Passed | Explicit cases outside the standard run |
+|---|---:|---|
+| Contracts.Tests | 734 | 0 |
+| Tests | 3,390 | 2 external provider cases |
+| Server.Tests | 2,119 | 11 Keycloak cases, all passed separately |
+| Workers.Tests | 289 | 0 |
+| Client.Tests | 465 | 0 |
+| Cli.Tests | 842 | 0 |
+| Mcp.Tests | 782 | 0 |
+| UI.Tests | 587 | 0 |
+| IntegrationTests | 904 | 0 |
+| EventStore.Tests | 279 | 0 |
+
+- `python3 tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.<suffix>` passed for Contracts.Tests, Client.Tests, Server.Tests (including all 11 live Keycloak cases) and Tests. The Tests hook passed on rerun after an intermittent concurrent projection failure recorded in the deferred-work log. The two explicit external provider cases were not run.
+- `python3 tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.UI.E2E.Tests` passed all 68 cases after giving each cold browser case in the accessibility and responsive suites its own host. The initial run had 11 failures when independent browser contexts exhausted the shared hermetic identity budget. The 300-per-minute production limit and all browser assertions remain intact.
+- `pwsh -NoProfile -File tests/tools/run-safety-invariant-gates.ps1 -SkipRestoreBuild` passed after fixing inherited interrupt handling in background jobs. It exercised the compiled Server, Workers, UI and EventStore over loopback and CLI/MCP subprocesses. Provider 429 storms used synthetic transports. The test Server used the coexistence seam for denial coverage. Production stays V1Only.
+- `pwsh -NoProfile -File tests/tools/run-security-redaction-ci-gates.ps1` and `pwsh -NoProfile -File tests/tools/run-contract-parity-ci-gates.ps1 -SkipRestoreBuild` passed.
+- `dotnet format whitespace Hexalith.Folders.CI.slnx --verify-no-changes --no-restore --include ./src/ ./tests/ ./samples/` and `dotnet format analyzers Hexalith.Folders.CI.slnx --verify-no-changes --no-restore --severity warn --include ./src/ ./tests/ ./samples/ --exclude-diagnostics CA1822 CA2007` passed in Release package mode.
+
+### Outstanding verification
+
+Each of the following commands exited 1 with `GATE-VACUOUS` for one missing required method. The same failures reproduced on unchanged `06419f79`. All executable cases in the three conformance classes passed in Contracts.Tests.
+
+- `pwsh -NoProfile -File tests/tools/run-operations-audit-docs-gates.ps1 -SkipRestoreBuild -Configuration Release`
+- `pwsh -NoProfile -File tests/tools/run-provider-error-docs-gates.ps1 -SkipRestoreBuild -Configuration Release`
+- `pwsh -NoProfile -File tests/tools/run-consumer-docs-gates.ps1 -SkipRestoreBuild -Configuration Release`
+
+Each runner expects a `ContractSpineWorkflowAndBaselineCiWire…DocsGate` method retired by `b2a4ce7e`. The selectors and cardinality checks are intact. The repository prohibits reinstating workflow YAML assertions. This local failure has no hosted run URL and is recorded for Hexalith.CiCd in the deferred-work log.
+
+The optional `run-with-temp timeout 25 aspire run --non-interactive` startup failed because FrontComposer lacks qualification for the pinned EventStore 7.1.0. The approved Q3 process checks ran independently.
+
+## Review Triage Log
+
+The quick review used the recorded baseline. The diff also contains the already committed Story 13.2 changes and an unrelated handoff document edit. Neither belongs to this implementation. All patch entries below were applied and retested. The multipart decision follows frozen Q2.
+
+| Finding | Verdict | Evidence and disposition |
+|---|---|---|
+| Ingress problem shape | High, patch | The closed SDK tuples accept only visibility in details. Remove the additional fields for 408, 413 and 429. |
+| Multipart boundary | Medium, decision | The existing multipart helper adds metadata and framing to the file. A file of exactly 1 MiB exceeds the approved Q2 total body cap. Enforce the approved 1,048,576-byte total including framing. The maximum usable file is smaller than the file-only limit described by the workspace content guide. |
+| Candidate correlation | High, patch | The opaque identifier grammar admits credential shapes. Screen candidate correlation before both denial and audit output. |
+| EventStore correlation | High, patch | Platform middleware accepts alphanumeric correlation headers. Screen the input before platform reflection. |
+| Native errors | High, patch | Native and retention failures can reach PrivateContentProblem before identifier validation. Screen both task and correlation there. |
+| Folder disclosure | High, patch | DisplayOrUnknown prints nonblank binding strings. Apply the disclosure policy there too. |
+| Interactive UI quota | Medium, patch | Blazor events share a connection. Enforce the UI budget on backend sends as well as HTTP requests. |
+| Provider isolation | Medium, patch | Both adapters resolve one singleton. Key its existing buckets by provider as required by I-8. |
+| Streaming concurrency | High, patch | ResponseHeadersRead returns before consumption. Extend admission to the bounded response body. |
+| GitHub deadline | High, patch | The raw read can outlive the private send token. Apply the deadline during body consumption. |
+| GitHub mutation evidence | High, patch | The adapter checked only the presence of the remaining-quota header. Require validated exhaustion before classifying a remote refusal. |
+| GitHub reset | Medium, patch | Observe reads Retry-After alone. Honor the provider reset fallback within the same bounded wait policy. |
+| Adapter timeout | High, patch | A mutation timeout can follow dispatch. Avoid retry guidance when the outcome is unknown. |
+| Process evidence | Medium, patch | Release processes exercised transport protections, but adapter failures were local only. Extend real transport coverage and keep deterministic provider storms and the channel sweep in the same safety gate. |
+| Opaque identifier regression | Medium, patch | Two server tests found a 256-character identifier was rejected after decoding to binary zeros. Preserve binary identifiers while testing raw control characters and encoded secrets. |
+| Browser isolation | Medium, patch | The E2E host shared one authenticated actor across cold browser contexts. Scope the four affected hosts to individual cases. All 68 cases passed on recheck. |
+
+## Code Review
+
+### 2026-12-18
+
+**Initial review complete.** 2 decision-needed, 28 patch, 1 deferred, 7 rejected. Eight findings are high priority and 23 are medium. The findings describe the tree before the fixes below. Checked entries indicate the subsequent disposition.
+
+Reviewed 139 uncommitted files against `06419f79` (+3,625 / −927), including 24 new files. Excluded the unrelated McpCli handoff and already committed Story 13.2. The independent lenses were Blind Hunter, Edge Case Hunter, Verification Gap Reviewer and Intent Alignment Auditor. This assessment follows the earlier quick review. Its open items take precedence over earlier completion claims.
+
+**AC1 at review time.** Shared admission, deadline and filtering code is in place. Error compatibility, denial ordering, input versus dispatch failures and full channel coverage still need work.
+
+**AC2 at review time.** The safety runner executes the chaos and neutralization suites. The storm demonstrates five remote refusals and 995 immediate local denials. It leaves registered provider behavior, precise signal timing and execution boundaries unproven. The default budget can interrupt an admitted multi-file operation after writes.
+
+#### Verification on the reviewed tree
+
+- The isolated Release package restore and build succeeded with zero warnings and errors. The PD10 generator output matched the pending 1,897-entry manifest byte for byte.
+- `pwsh -NoProfile -File tests/tools/run-safety-invariant-gates.ps1 -SkipRestoreBuild` passed on the isolated Release build, including 70 contract checks, selected runtime suites, all four loopback hosts and both stdio adapters.
+- Saved Release logs account for 10,391 passed tests across ten projects. This review used those logs for the broad sweep. Five test files differ from that snapshot, the process harness and four browser fixtures. The earlier browser recheck covers the latter.
+- **Task 9 stays open.** Each exact command under Outstanding verification was rerun and exited 1 with `GATE-VACUOUS` for one missing method. The unchanged selectors still name the retired workflow checks at [tests/tools/run-operations-audit-docs-gates.ps1:43], [tests/tools/run-provider-error-docs-gates.ps1:47] and [tests/tools/run-consumer-docs-gates.ps1:38]. Baseline logs show the same failures. Coordinate the correction with Hexalith.CiCd, preserve non-vacuity checks and rerun all three before closing Task 9.
+
+#### Decisions
+
+- [x] [Review][Decision] **High · F8 · GitHub change sets** [src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClient.cs:429] — With no refill, three reads, 26 blob writes and tree creation use all 30 tenant tokens. The readback at line 514 is refused and reported as ambiguous. The contract permits 100 changes.
+  - **Applied option B, atomic admission.** After discovery and validation, reserve the blob writes, tree creation and first readback together under the same lock on the tenant and GitHub balances. Each actual send still acquires a concurrency slot. There are no refunds. The provider catalog requires individual blobs, so the adapter keeps the existing wire format.
+  - **Trade-off.** A temporary shortfall records `NoDispatch` and allows retry after 60 seconds. A stage larger than a fresh burst fails validation without HTTP. The default path admits 25 additions or changes, since 3 + 25 + 2 = 30. Removals cost no blob call. This protects the write sequence but leaves the full 100-addition case unsupported. Do not silently split an atomic operation. Extra traversal, redirects and remote failures remain separately metered and can still require reconciliation.
+- [x] [Review][Decision] **Medium · F11 · Long-lived connections** [src/shared/Ingress/FoldersIngress.cs:61] — Upgraded UI and SignalR connections can hold ordinary HTTP slots until disconnect. At saturation, even short reads are refused.
+  - **Applied option A, separate pools.** Trusted SignalR endpoint metadata selects the interactive pool for GET and CONNECT transport requests. Negotiation and short sends use ordinary HTTP. Each pool defaults to 100 slots, with no queue. This permits 200 concurrent requests across the two pools. Size them separately with `Folders:Ingress:InteractiveConcurrencyLimit` and `Folders:Ingress:ConcurrencyLimit`.
+  - **Trade-off.** SignalR manages long poll and upgraded lifetimes. Ordinary deadlines, user quotas and circuit backend admission remain active. A single shared pool would need an extra reservation policy to guarantee HTTP capacity.
+
+#### High-priority corrections
+
+- [x] [Review][Patch] **F1 · Preserve required correlation IDs** [src/Hexalith.Folders.Server/FolderProblemDetailsFactory.cs:97] — Domain and audit errors write null after screening, violating both schemas and SDK `Required.Always`. Use a safe generated replacement and round-trip both responses through the SDK. Replace the null expectation in `ContentNeutralizationTests`.
+- [x] [Review][Patch] **F2 · Handle split UTF-8 characters** [src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs:72] — A partial character invalidates a whole Base64 window, losing earlier matches. Preserve complete characters at overlapping edges and test multibyte boundaries with binary controls.
+- [x] [Review][Patch] **F3 · Redact labelled local paths** [src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs:126] — The disclosure rule misses assignment and quotation delimiters. Extend boundary handling and test gateway and UI output alongside authorized relative names.
+- [x] [Review][Patch] **F4 · Preserve uncertain mutation results** [src/shared/AdapterCore/TransportFailure.cs:28] — Cancellation and oversized replies take precedence over mutation ambiguity. Track dispatch and require reconciliation when acceptance is possible. Test both adapters after a backend receives a mutation, including a lost or over-budget acknowledgement.
+- [x] [Review][Patch] **F5 · Restore candidate denial precedence** [src/Hexalith.Folders.Server/FoldersServerHostComposition.cs:185] — Early 413 bypasses the candidate's deferred limit and authorization audit. The loopback check at [tests/tools/verify-ingress-hosts.py:148] expects this with conflicting tenant evidence. Keep buffering bounded, defer error disclosure until the authorization result and test denied 404 versus authorized 413. Production remains V1Only.
+- [x] [Review][Patch] **F6 · Preserve raw URL evidence** [src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs:56] — Decoding reserved delimiters before matching can hide credentialed URLs from disclosure checks. Inspect original and normalized forms and cover encoded delimiters.
+- [x] [Review][Patch] **F7 · Restore embedded binding checks** [src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs:30] — Whole-string anchors narrow the former three-part credential check. Restore embedded matching for binding policy metadata and retain benign dotted identifier controls.
+
+#### Medium-priority corrections
+
+- [x] [Review][Patch] **F9 · Use the rejecting lease's retry interval** [src/shared/Ingress/FoldersIngress.cs:73] — A one-second EventStore consumer limit can emit a 60-second delay. Read lease metadata first and test both windows.
+- [x] [Review][Patch] **F10 · Preserve EventStore admission** [src/Hexalith.Folders.EventStore/Program.cs:68] — Swagger can complete before admission and platform quotas no longer see authorization failures. Restore early platform coverage without double charging or changing required denial results.
+- [x] [Review][Patch] **F12 · Classify local upload failures** [src/Hexalith.Folders.Client/Convenience/FoldersFileUploadExtensions.cs:241] — Local read expiry or I/O failure reaches the CLI mutation fallback before HTTP. Distinguish input failures as the JSON reader does and prove bounded exit and zero sends with stalled stdin.
+- [x] [Review][Patch] **F14 · Reuse the slot on redirect** [src/Hexalith.Folders/Providers/RateLimiting/ProviderRateLimitingHandler.cs:33] — Debit redirect tokens without reserving a second concurrent slot. Test after refill with all slots occupied.
+- [x] [Review][Patch] **F15 · Prove tenant isolation over loopback** [tests/tools/verify-ingress-hosts.py:145] — A single principal and an unseeded 404 cannot distinguish missing data from correct denial. Seed an authorized control, use two verified tenants, exhaust one and check the other's success plus zero denied effects.
+- [x] [Review][Patch] **F16 · Exercise registrations in the safety runner** [tests/tools/run-safety-invariant-gates.ps1:95] — Include SDK registration, UI hardening and registered adapter quota cases so a broken production pipeline fails the focused gate.
+- [x] [Review][Patch] **F17 · Avoid rewinding an empty callback** [src/Hexalith.Folders.Server/FoldersServerHostComposition.cs:291] — Bodyless requests skip ingress buffering. Avoid setting Position on a non-seekable request and check malformed empty CloudEvents over Kestrel.
+- [x] [Review][Patch] **F18 · Align verified identity selection** [src/shared/Ingress/FoldersIngress.cs:86] — The Server authorizes by `sub` but the limiter prefers NameIdentifier. Use the host's authoritative claim mapping and test differing claims without changing the UI identity source.
+- [x] [Review][Patch] **F19 · Release completed provider reads** [src/Hexalith.Folders/Providers/RateLimiting/MeteredContent.cs:35] — GitHub retains buffered responses across later calls. Release once buffering ends or narrow disposal scopes, retaining a slot throughout live streams.
+- [x] [Review][Patch] **F20 · Verify unknown-length bodies** [tests/Hexalith.Folders.Server.Tests/Security/IngressLimitTests.cs:39] — Exercise chunked input through ingress. Check exact bytes at the limit and canonical 413 with zero handler calls one byte over.
+- [x] [Review][Patch] **F21 · Verify worker provisioning admission** [tests/Hexalith.Folders.Workers.Tests/RepositoryProvisioningProcessManagerTests.cs:470] — Exhaust the registered bucket after policy admission. Require a quota result, no provider resolution or append and unchanged durable state.
+- [x] [Review][Patch] **F22 · Test real stream lease ownership** [tests/Hexalith.Folders.Tests/Providers/ProviderRateLimitChaosTests.cs:143] — The buffering test misses the pack stream. Stall a stream read, observe cancellation and verify slot ownership through disposal independently of token balances.
+- [x] [Review][Patch] **F23 · Assert precise drift timing** [tests/Hexalith.Folders.Tests/Providers/ProviderRateLimitChaosTests.cs:74] — Release refusals individually and assert silence through four, one signal on five and no repeated signal during sustained drift.
+- [x] [Review][Patch] **F24 · Capture worker warnings** [src/Hexalith.Folders.Workers/SemanticIndexing/FoldersSemanticIndexingEventProcessor.cs:87] — Test rendered warnings and structured fields for invalid callback identifiers against the corpus and benign controls.
+- [x] [Review][Patch] **F25 · Cover identifier copying** [src/Hexalith.Folders.UI/Components/SafeCopyId.razor:9] — Test sensitive identifiers directly for a visible redaction state, absent copy affordance and no clipboard invocation. Retain the benign copy control.
+- [x] [Review][Patch] **F26 · Align multipart guidance with Q2** [src/Hexalith.Folders.Server/FoldersServerHostComposition.cs:236] — Metadata and framing reduce usable file bytes below the inclusive file maximum in [docs/contract/file-context-contract-groups.md:102]. Keep the approved total cap, preflight the complete envelope and test exact and over-limit serialized requests.
+- [x] [Review][Patch] **F27 · Check actual output sinks** [tests/tools/verify-ingress-hosts.py:99] — Host output is discarded. Capture logs, exported traces and persisted evidence in memory for corpus checks. Report only sample identifiers and safe outcomes.
+- [x] [Review][Patch] **F28 · Correlate early denials** [src/shared/Ingress/FoldersIngress.cs:182] — Early responses precede endpoint audit and create unrelated identifiers. Reuse a verified safe correlation or generate one once and connect it to metadata-only refusal evidence without resource lookups.
+- [x] [Review][Patch] **F29 · Verify quota recovery through adapters** [tests/Hexalith.Folders.Tests/Providers/ProviderRateLimitChaosTests.cs:48] — Exercise both registered factories with controlled transports across exhaustion and refill. Verify bounded work, downstream outcomes and single mutation dispatch.
+- [x] [Review][Patch] **F30 · Exercise content consumers** [tests/Hexalith.Folders.Server.Tests/Security/ContentNeutralizationTests.cs:102] — Trace the shared inert vectors to actual path, command and rendering consumers. Assert safe arguments and inert text where applicable and document boundaries with no evaluator.
+- [x] [Review][Patch] **F31 · Run the process proof in CI** [tests/tools/run-safety-invariant-gates.ps1:115] — Adopted actions run complete test projects, but the runner test stubs Python. Invoke the process proof through a module product hook with its prerequisites and update the outdated CI job description. Preserve centrally owned workflows.
+
+#### Originally deferred, now addressed
+
+- [x] [Review][Defer] **Medium · F13 · Bound the public stream helper** [src/Hexalith.Folders.Client/Convenience/WorkspaceFileStreamUploadExtensions.cs:25] — The pre-existing raw HTTP helper can wait indefinitely for input before the typed transport deadline applies. The helper now applies a 30-second source deadline and bounded serialization. The stalled-input test verifies cancellation without a send.
+
+#### Rejected
+
+- **R2 · Dynamic keys** — False for the reviewed output path. No reachable arbitrary string-valued extension dictionary was identified in the generated result model.
+- **R11 · Provider tree size** — False as a new C4 regression. The internal 7 MiB provider tree budget predates this work. C4 bounds serialized Folders responses.
+- **R13 · Operation-wide retry count** — False under CC9, which defines the budget per call.
+- **R14 · GitHub 403 drift** — False under Q2, which defines the thresholds for 429 responses. Adapter-level 403 classification remains separate.
+- **R24 · Already buffered content** — False for the registered production paths inspected. The generated client creates fresh content and the primary handler streams the response.
+- **R45 · Release-wide requalification** — False as a new story obligation. NFR traces alone do not require new release scans or benchmarks in this diff.
+- **R46 · Documentation runner regression** — False as an introduced defect. The same failures appear on the baseline. They still block Task 9.
+
+### Applied review fixes, 2026-12-18
+
+**Status remains in review.** Task 8 is the last completed task. Keep Task 9 open until all three documentation runners listed under Outstanding verification pass without reducing coverage. The unrelated McpCli handoff, the committed 13.2 changes and the approved sections remain outside this work.
+
+| Findings | Implementation and evidence |
+|---|---|
+| F1–F3, F6–F7, F25 | Domain, audit and private content errors generate safe replacement correlation IDs. SDK round trips, overlapping UTF-8 windows, raw and decoded URLs, embedded credentials, labelled paths, benign names and redacted clipboard behavior are covered. |
+| F4, F12–F13, F26 | CLI and MCP track actual transport dispatch. A canceled or oversized mutation acknowledgement requires reconciliation. A stalled CLI upload exits before the backend sees a request. The public stream helper checks serialized metadata and multipart framing within 1,048,576 bytes. Tests cover exact and one-byte-over envelopes. The operations guide explains the reduced payload size. The approved domain limit and its digest remain unchanged. |
+| F5, F9–F11, F15, F17–F18, F20, F28 | The candidate defers 413 until authorization. Known and unknown lengths, zero handler calls, server subject selection, lease retry intervals and correlation with the request activity are covered. Two signed tenants exercise independent quotas on the Release Server. The positive 200 control and exact handler count run on a separate loopback Kestrel fixture with trusted test identities. The production process has no seeded folder. |
+| F8, F14, F19, F21–F23, F29 | The registered GitHub and Forgejo TLS fixtures exhaust admission, observe zero connections, refill on a shortened test period, then dispatch a single mutation. The production period remains 60 seconds. Stage tests cover 25, 26 and 100 additions, depleted balances and durable no-dispatch evidence. Worker denial prevents resolution and appends. Redirects reuse slots, completed buffering releases them, and live streams retain them through disposal. The storm checks the actual metric after each of five refusals. |
+| F24, F27, F30 | The worker test checks structured fields and rendered messages. An activity listener and in-memory audit observer inspect emitted evidence. Host stdout and stderr are screened in memory for synthetic markers. No external collector or durable production store was inspected. The CLI parses the shared inert vectors as arguments and either rejects them locally or preserves a single JSON field. The workspace path validator rejects them, and Razor renders inert content. These paths invoke no shell or template interpreter. |
+| F16, F31 | The focused safety runner now includes the SDK, UI, worker and registered provider suites. The module after-unit-tests action runs the process checks against Release binaries. Python 3, cryptography and loopback sockets are required. No central workflow or documentation selector changed. |
+
+#### Verification after fixes
+
+- **AC1** passed the focused host, UI, adapter, error compatibility and disclosure checks. The final loopback run exercised all four compiled hosts and both stdio adapters. With one long poll active past the HTTP deadline, a second poll received 429 and an ordinary page read returned 200. EventStore charged Swagger denials and kept its probe available. The SDK now writes inline bytes directly as JSON Base64 so escaping cannot inflate a valid 262,144-byte payload over the wire cap.
+- **AC2** passed the focused registered transport, chaos and inert-content checks. The local GitHub limit on large stages is recorded under F8. Full support for 100 additions would require a separate provider or budget decision. Only synthetic provider transports were used.
+- Release restore and build succeeded with zero warnings and errors. The pending PD10 set was regenerated twice with identical output. The approved section matches `06419f79`. Whitespace and analyzer verification both exited 0 with workspace-loading warnings. `git diff --check HEAD` passed.
+- The complete standard runs passed **8,290** tests across Contracts (734), core (3,401), Client (467), CLI (843), MCP (782), UI (589), Workers (291), EventStore (279) and Integration (904). Two external provider tests were outside the standard run. The previously intermittent operational-status test passed on the full core rerun. The isolated copy included the pinned McpCli and Memories source fixtures required by the contract and topology checks.
+- **Server verification was split.** The broad run of `dotnet test --project tests/Hexalith.Folders.Server.Tests/Hexalith.Folders.Server.Tests.csproj -c Release -p:UseNuGetDeps=true --no-build` exited 2 with 2,120 passed, 11 explicit cases skipped and two failures in the new oversized-request fixture. Its invalid envelope returned 400. With valid request headers, both authorized cases returned 413. All 70 tests across the six changed Server classes then passed together. The complete Server project was not repeated after that correction.
+- All 68 Chromium cases passed. The focused safety runner passed the 70 contract checks, runtime suites and process proof. Security redaction and contract parity gates passed. Local logs are under `.artifacts/13.6/`. No hosted CI result is claimed.
+- **Task 9 remains open.** The three commands under Outstanding verification each again exited 1 with `GATE-VACUOUS` for one missing retired selector. The separate optional Aspire startup remains blocked by FrontComposer qualification for EventStore 7.1.0.

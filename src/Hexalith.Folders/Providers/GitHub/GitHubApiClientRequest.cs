@@ -7,5 +7,6 @@ internal sealed record GitHubApiClientRequest(
     string ApiVersion,
     ProviderCredentialMode CredentialMode,
     string ProviderBindingRef,
-    string CorrelationId);
+    string CorrelationId,
+    string ManagedTenantId);
 

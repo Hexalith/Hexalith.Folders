@@ -11,6 +11,27 @@ namespace Hexalith.Folders.Tests.Providers.GitHub;
 public sealed partial class OctokitGitHubApiClientTests
 {
     [Fact]
+    public async Task QuotaDenialIsDistinctFromAnUnconfirmedWrite()
+    {
+        using var limiter = ProviderRateLimitChaosTests.CreateLimiter(new() { TenantLimit = 1 });
+        RecordingGitHubHttpMessageHandler handler = SuccessHandler(HttpStatusCode.TooManyRequests, "{}");
+        using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+        await using GitHubCredentialLease credential = GitHubCredentialLease.CreateForTesting("token-sentinel");
+        CancellationToken token = TestContext.Current.CancellationToken;
+        IGitHubApiClient client = await factory.CreateAsync(
+            new("Hexalith-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference,
+                "provider-binding-a", "correlation-a", "tenant-a"),
+            credential, token);
+
+        GitHubRepositoryCreationResult dispatched = await client.CreateRepositoryAsync(CreationRequest(), token);
+        dispatched.FailureCondition.ShouldBe(GitHubApiFailureCondition.UnexpectedTransportFailure);
+        GitHubRepositoryCreationResult rejected = await client.CreateRepositoryAsync(CreationRequest(), token);
+        rejected.FailureCondition.ShouldBe(GitHubApiFailureCondition.SecondaryRateLimit);
+        rejected.RetryAfter.ShouldBe(TimeSpan.FromMinutes(1));
+        handler.Requests.ShouldHaveSingleItem();
+    }
+
+    [Fact]
     public async Task CreateRepositorySendsPinnedHermeticRequestAndReturnsCanonicalIdentity()
     {
         RecordingGitHubHttpMessageHandler handler = SuccessHandler(HttpStatusCode.Created, RepositoryJson(101));
@@ -313,7 +334,9 @@ public sealed partial class OctokitGitHubApiClientTests
             CreationRequest(),
             TestContext.Current.CancellationToken);
 
-        result.FailureCondition.ShouldBe(GitHubApiFailureCondition.SecondaryRateLimit);
+        result.FailureCondition.ShouldBe(statusCode == HttpStatusCode.TooManyRequests
+            ? GitHubApiFailureCondition.UnexpectedTransportFailure
+            : GitHubApiFailureCondition.SecondaryRateLimit);
         handler.Requests.Count.ShouldBe(1);
         JsonSerializer.Serialize(result).ShouldNotContain("provider-body-sentinel", Case.Sensitive);
     }
@@ -668,7 +691,7 @@ public sealed partial class OctokitGitHubApiClientTests
                     "2022-11-28",
                     ProviderCredentialMode.AppInstallationReference,
                     "provider-binding-a",
-                    "correlation-a"),
+                    "correlation-a", "tenant-a"),
                 credential,
                 TestContext.Current.CancellationToken).ConfigureAwait(true);
         }

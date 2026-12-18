@@ -408,8 +408,8 @@ public static partial class AuditEndpoints
                 category: "validation_error",
                 code: "validation_error",
                 retryable: false,
-                correlationId: FolderProblemDetailsFactory.SafeSegmentId(correlationId, redactSensitive: false),
-                taskId: FolderProblemDetailsFactory.SafeSegmentId(taskId, redactSensitive: false),
+                correlationId: FolderProblemDetailsFactory.SafeSegmentId(correlationId, redactSensitive: true),
+                taskId: FolderProblemDetailsFactory.SafeSegmentId(taskId, redactSensitive: true),
                 evidenceSource: evidenceSource);
         }
 

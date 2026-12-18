@@ -28,6 +28,9 @@ internal sealed record McpFailure
     /// <summary>Gets a value indicating whether the operation is retryable as reported by the server (false for pre-SDK failures).</summary>
     public bool Retryable { get; init; }
 
+    /// <summary>Gets a validated Retry-After delay in seconds.</summary>
+    public int? RetryAfterSeconds { get; init; }
+
     /// <summary>Gets the recommended client action token.</summary>
     public string? ClientAction { get; init; }
 

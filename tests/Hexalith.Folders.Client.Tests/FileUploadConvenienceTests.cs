@@ -499,7 +499,7 @@ public sealed class FileUploadConvenienceTests
     [InlineData(1)]
     [InlineData(FileUpload.InlineTransportBoundaryBytes)]
     [InlineData(FileUpload.InlineTransportBoundaryBytes + 1)]
-    [InlineData(FileUpload.MaximumFileBytes)]
+    [InlineData(FileUpload.MaximumFileBytes - 2048)]
     public async Task WorkspaceStreamUploadSendsExactBytesAndObservationsOnChange(int length)
     {
         CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(false));

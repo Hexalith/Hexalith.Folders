@@ -87,7 +87,6 @@ public sealed class AuditTrailQueryHandler(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(
-                ex,
                 "{OperationId} read-model call failed; returning ReadModelUnavailable. Exception type: {ExceptionType}",
                 OperationId,
                 ex.GetType().FullName);

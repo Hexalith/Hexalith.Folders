@@ -204,7 +204,11 @@ internal sealed partial class GatewayQueryExecutionSupport(
 
         var payload = (JsonObject)JsonSerializer.SerializeToNode(value, _responseJson)!;
         payload["freshness"] = JsonSerializer.SerializeToNode(ProjectFreshness(freshness, consistency), _responseJson);
-        Redact(payload);
+        if (!TryRedact(payload, maximumPayloadBytes))
+        {
+            return InvalidEnvelope;
+        }
+
         // EventStore matches the native version against its source proof. Only the payload uses the public token.
         string? projectionVersion = payload["freshness"]?["projectionWatermark"] is not null
             ? freshness.ProjectionWatermark
@@ -341,19 +345,28 @@ internal sealed partial class GatewayQueryExecutionSupport(
             || value.ValueKind == JsonValueKind.Object && value.EnumerateObject().Any(property => ContainsNull(property.Value))
             || value.ValueKind == JsonValueKind.Array && value.EnumerateArray().Any(ContainsNull);
 
-    private static void Redact(JsonNode? value)
+    private static bool TryRedact(JsonNode? value, long? budget)
     {
         if (value is JsonObject obj)
         {
             foreach ((string key, JsonNode? member) in obj.ToArray())
             {
-                if (IsProtectedMember(key) || IsSecretValue(member))
+                if (IsProtectedMember(key) || SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(key))
                 {
                     _ = obj.Remove(key);
                 }
-                else
+                else if (IsOversized(member, budget))
                 {
-                    Redact(member);
+                    // Do not turn an over-budget result into a partial success by dropping a huge identifier.
+                    return false;
+                }
+                else if (IsSecretValue(member))
+                {
+                    _ = obj.Remove(key);
+                }
+                else if (!TryRedact(member, budget))
+                {
+                    return false;
                 }
             }
         }
@@ -362,28 +375,32 @@ internal sealed partial class GatewayQueryExecutionSupport(
             for (int index = array.Count - 1; index >= 0; index--)
             {
                 JsonNode? member = array[index];
+                if (IsOversized(member, budget)) return false;
                 if (IsSecretValue(member))
                 {
                     array.RemoveAt(index);
                 }
-                else
+                else if (!TryRedact(member, budget))
                 {
-                    Redact(member);
+                    return false;
                 }
             }
         }
+
+        return true;
     }
+
+    private static bool IsOversized(JsonNode? member, long? budget)
+        => budget.HasValue && member is JsonValue scalar && scalar.TryGetValue(out string? text) && text?.Length > budget;
 
     private static bool IsSecretValue(JsonNode? member)
         => member is JsonValue scalar && scalar.TryGetValue(out string? value)
-            && value is not null && FolderSensitiveDiagnosticDetector.ContainsSecret(value);
+            && value is not null && SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(value);
 
     private static bool IsProtectedMember(string key)
     {
         string name = key.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal).ToUpperInvariant();
-        return name.Contains("CREDENTIAL", StringComparison.Ordinal) || name.Contains("SECRET", StringComparison.Ordinal)
-            || name.Contains("PASSWORD", StringComparison.Ordinal) || name.Contains("TOKEN", StringComparison.Ordinal)
-            || name.Contains("PRIVATEKEY", StringComparison.Ordinal)
+        return SensitiveDiagnostics.ConvergedSensitiveValueFilter.IsSensitiveKey(key)
             || name is "CONTENTBYTES" or "INLINECONTENT" or "STREAMDESCRIPTOR" or "CONTENT" or "BODY" or "DIFF"
                 or "SNIPPET" or "SOURCEURI" or "PATH" or "PATHS" or "RAWPATH" or "RAWPATHS" or "FILEPATH"
                 or "FILEPATHS" or "RELATIVEPATH" or "ABSOLUTEPATH" or "REPOSITORYPATH" or "UNAUTHORIZEDPATH"

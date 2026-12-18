@@ -79,7 +79,7 @@ internal sealed class ToolPipeline
         }
 
         MutationSourcing sourcing = new(resolvedKey, correlation, resolvedTaskId);
-        return await InvokeAsync(correlation, () => invoke(_client, sourcing, cancellationToken)).ConfigureAwait(false);
+        return await InvokeAsync(correlation, () => invoke(_client, sourcing, cancellationToken), mutation: true, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Executes a query tool (never accepts an idempotency key).</summary>
@@ -113,7 +113,7 @@ internal sealed class ToolPipeline
         }
 
         QuerySourcing sourcing = new(correlation, resolvedTaskId);
-        return await InvokeAsync(correlation, () => invoke(_client, sourcing, cancellationToken)).ConfigureAwait(false);
+        return await InvokeAsync(correlation, () => invoke(_client, sourcing, cancellationToken), mutation: false, cancellationToken).ConfigureAwait(false);
     }
 
     private bool TryResolveCredential(string correlation, out string failure)
@@ -140,10 +140,12 @@ internal sealed class ToolPipeline
         return true;
     }
 
-    private static async Task<string> InvokeAsync(string correlation, Func<Task<object?>> invoke)
+    private static async Task<string> InvokeAsync(string correlation, Func<Task<object?>> invoke, bool mutation, CancellationToken cancellationToken)
     {
         try
         {
+            AdapterInvocation.Begin();
+            cancellationToken.ThrowIfCancellationRequested();
             object? result = await invoke().ConfigureAwait(false);
 
             // Success envelope: the correlation ID used is always echoed alongside the metadata-only result.
@@ -175,11 +177,24 @@ internal sealed class ToolPipeline
         {
             return Failure(McpFailure.UsageError(correlation, "The request body is not valid for this operation."));
         }
+        catch (Exception exception) when (TransportFailure.Project(exception, mutation, cancellationToken) is { } failure)
+        {
+            return Failure(new McpFailure
+            {
+                Kind = FailureKindProjection.Project(failure.Category),
+                Code = failure.Code,
+                Message = failure.Message,
+                CorrelationId = correlation,
+                Retryable = failure.Retryable,
+                ClientAction = failure.ClientAction,
+                RetryAfterSeconds = failure.RetryAfterSeconds,
+            });
+        }
         catch (HexalithFoldersApiException exception) when (exception.ProblemDetails is { } problem)
         {
             // Exact file-policy response DTOs arrive as non-generic generated exceptions. Preserve the
             // canonical category through the generated metadata-only Problem Details projection.
-            return Failure(McpFailure.FromProblem(problem, correlation));
+            return Failure(McpFailure.FromProblem(problem, correlation) with { RetryAfterSeconds = TransportFailure.RetryDelay(exception) });
         }
         catch (HexalithFoldersApiException)
         {

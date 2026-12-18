@@ -71,7 +71,7 @@ internal sealed class CommandPipeline
 
         if (string.IsNullOrWhiteSpace(idempotencyKeyOption) && allowAutoKey)
         {
-            _dependencies.Console.Error.WriteLine($"idempotency-key: {idempotencyKey}");
+            _dependencies.Console.Error.WriteLine($"idempotency-key: {MetadataOnlyJson.Redact(idempotencyKey)}");
         }
 
         if (!TryResolveBaseAddress(global, out Uri? baseAddress))
@@ -86,7 +86,7 @@ internal sealed class CommandPipeline
 
         IClient client = _dependencies.ClientFactory(baseAddress!, token!);
         MutationSourcing sourcing = new(idempotencyKey, correlationId, taskId);
-        return await InvokeAndRenderAsync(global, correlationId, () => invoke(client, sourcing, cancellationToken))
+        return await InvokeAndRenderAsync(global, correlationId, () => invoke(client, sourcing, cancellationToken), mutation: true, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -131,7 +131,7 @@ internal sealed class CommandPipeline
 
         IClient client = _dependencies.ClientFactory(baseAddress!, token!);
         QuerySourcing sourcing = new(correlationId, taskId);
-        return await InvokeAndRenderAsync(global, correlationId, () => invoke(client, sourcing, cancellationToken))
+        return await InvokeAndRenderAsync(global, correlationId, () => invoke(client, sourcing, cancellationToken), mutation: false, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -143,10 +143,12 @@ internal sealed class CommandPipeline
             && BearerTransportPolicy.IsAllowed(baseAddress);
     }
 
-    private async Task<int> InvokeAndRenderAsync(GlobalOptions global, string correlationId, Func<Task<object?>> invoke)
+    private async Task<int> InvokeAndRenderAsync(GlobalOptions global, string correlationId, Func<Task<object?>> invoke, bool mutation, CancellationToken cancellationToken)
     {
         try
         {
+            AdapterInvocation.Begin();
+            cancellationToken.ThrowIfCancellationRequested();
             object? result = await invoke().ConfigureAwait(false);
             ResultRenderer.RenderSuccess(_dependencies.Console, global.Output, result);
             return FoldersExitCodes.Success;
@@ -196,11 +198,18 @@ internal sealed class CommandPipeline
         {
             return UsageError(global, correlationId, "The request body is not valid for this operation.");
         }
+        catch (Exception exception) when (TransportFailure.Project(exception, mutation, cancellationToken) is { } failure)
+        {
+            ResultRenderer.RenderCanonicalClientError(
+                _dependencies.Console, global.Output, failure.Category.ToString().ToLowerInvariant(), failure.Code,
+                failure.Message, correlationId, failure.Retryable, failure.ClientAction, failure.RetryAfterSeconds);
+            return ErrorProjection.Project(failure.Category);
+        }
         catch (HexalithFoldersApiException exception) when (exception.ProblemDetails is { } problem)
         {
             // File-specific exact response DTOs produce a non-generic generated exception. The generated
             // client exposes their canonical Problem Details projection without collapsing the category.
-            ResultRenderer.RenderProblem(_dependencies.Console, global.Output, problem);
+            ResultRenderer.RenderProblem(_dependencies.Console, global.Output, problem, TransportFailure.RetryDelay(exception));
             return ErrorProjection.Project(problem.Category);
         }
         catch (HexalithFoldersApiException)
@@ -253,6 +262,6 @@ internal sealed class CommandPipeline
     }
 
     private void EmitCorrelation(string correlationId)
-        => _dependencies.Console.Error.WriteLine($"correlation-id: {correlationId}");
+        => _dependencies.Console.Error.WriteLine($"correlation-id: {MetadataOnlyJson.Redact(correlationId)}");
 
 }

@@ -1,3 +1,4 @@
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -259,24 +260,7 @@ public sealed partial class InMemoryProviderReadinessEvidenceStore : IProviderRe
     }
 
     private static bool IsUnsafeDiagnosticString(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        string canonical = value.Trim();
-        return canonical.Contains("://", StringComparison.Ordinal)
-            || canonical.Contains("@", StringComparison.Ordinal)
-            || canonical.Contains("diff --git", StringComparison.OrdinalIgnoreCase)
-            || canonical.Contains("providerpayload", StringComparison.OrdinalIgnoreCase)
-            || canonical.Contains("privatekey", StringComparison.OrdinalIgnoreCase)
-            || canonical.Contains("private key", StringComparison.OrdinalIgnoreCase)
-            || canonical.Contains("repository-secret", StringComparison.OrdinalIgnoreCase)
-            || ProviderTokenPattern().IsMatch(canonical)
-            || JwtPattern().IsMatch(canonical)
-            || PemPattern().IsMatch(canonical);
-    }
+        => ConvergedSensitiveValueFilter.ContainsUnsafeProviderMetadata(value);
 
     private static int CursorOffset(string? cursor)
     {
@@ -308,13 +292,4 @@ public sealed partial class InMemoryProviderReadinessEvidenceStore : IProviderRe
 
     [GeneratedRegex("\\A[A-Za-z0-9][A-Za-z0-9_-]{15,127}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex OpaqueIdentifierPattern();
-
-    [GeneratedRegex("gh[pousr]_[a-zA-Z0-9_]{20,}", RegexOptions.CultureInvariant)]
-    private static partial Regex ProviderTokenPattern();
-
-    [GeneratedRegex("eyJ[a-zA-Z0-9_-]{10,}\\.[a-zA-Z0-9_-]{5,}\\.[a-zA-Z0-9_-]{5,}", RegexOptions.CultureInvariant)]
-    private static partial Regex JwtPattern();
-
-    [GeneratedRegex("-----BEGIN [A-Z ]*PRIVATE KEY-----", RegexOptions.CultureInvariant)]
-    private static partial Regex PemPattern();
 }

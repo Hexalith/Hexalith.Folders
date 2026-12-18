@@ -1,3 +1,4 @@
+using Hexalith.Folders.EventStore.SensitiveDiagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -5,7 +6,6 @@ using System.Text.RegularExpressions;
 
 using Hexalith.Folders.Aggregates;
 using Hexalith.Folders.Contracts.Commands.Models;
-using Hexalith.Folders.Contracts.Projections.Audit;
 
 namespace Hexalith.Folders.EventStore;
 
@@ -23,27 +23,6 @@ internal static partial class DecoratedCommandContentEvidence
 
     private static readonly char[] IdentifierWordSeparators = ['-', '_', '.'];
 
-    private static readonly string[] ForbiddenMetadataSubstrings =
-    [
-        "credential",
-        "token",
-        "secret",
-        "repository",
-        "repo-",
-        "repo_",
-        "raw file",
-        "file content",
-        "diff --git",
-        "generated context",
-        "provider payload",
-        "synthetic",
-        "unauthorized",
-        "@",
-        "://",
-        "\\",
-        "/",
-        "|",
-    ];
 
     private static readonly string[] ForbiddenMetadataWordTerms =
     [
@@ -58,14 +37,13 @@ internal static partial class DecoratedCommandContentEvidence
     {
         if (value is null
             || value.Length > 128
-            || !StreamNameSegment.IsValid(value)
-            || ProviderCredentialShape.IsPresent(value))
+            || !StreamNameSegment.IsValid(value))
         {
             return false;
         }
 
         string canonical = value.ToLower(CultureInfo.InvariantCulture);
-        if (ForbiddenMetadataSubstrings.Any(term => canonical.Contains(term, StringComparison.Ordinal)))
+        if (ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(value))
         {
             return false;
         }

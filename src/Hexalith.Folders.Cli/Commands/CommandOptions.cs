@@ -1,8 +1,10 @@
 using System;
 using System.CommandLine;
 using System.IO;
+using System.Text;
 
 using Hexalith.Folders.AdapterCore;
+using Hexalith.Folders.Client;
 using Hexalith.Folders.Cli.Errors;
 using Hexalith.Folders.Client.Generated;
 using Hexalith.Folders.Client.Serialization;
@@ -123,30 +125,9 @@ internal static class CommandOptions
     public static T ReadBody<T>(string? requestValue)
         where T : new()
     {
-        if (string.IsNullOrWhiteSpace(requestValue))
-        {
-            return new T();
-        }
-
-        string trimmed = requestValue.Trim();
-        string json;
         try
         {
-            json = trimmed switch
-            {
-                "-" => Console.In.ReadToEnd(),
-                ['@', .. var path] => System.IO.File.ReadAllText(path),
-                _ => trimmed,
-            };
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            throw new CliUsageException("The --request file could not be read.");
-        }
-
-        try
-        {
-            return RequestBodyParser.Read<T>(json);
+            return RequestBodyParser.Read<T>(requestValue);
         }
         catch (JsonException)
         {
@@ -155,15 +136,57 @@ internal static class CommandOptions
     }
 
     /// <summary>Reads an operation body that is required by the Contract Spine.</summary>
-    public static T ReadRequiredBody<T>(string? requestValue)
+    public static async Task<T> ReadRequiredBodyAsync<T>(string? requestValue, CancellationToken cancellationToken)
         where T : new()
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        RequestBodyParser.ValidateSize(requestValue);
         if (string.IsNullOrWhiteSpace(requestValue))
         {
             throw new CliUsageException("The --request body is required for this operation.");
         }
 
-        return ReadBody<T>(requestValue);
+        string source = requestValue.Trim();
+        if (source != "-" && !source.StartsWith('@'))
+        {
+            return ReadBody<T>(source);
+        }
+
+        try
+        {
+            using Stream input = source == "-" ? Console.OpenStandardInput() : System.IO.File.OpenRead(source[1..]);
+            return await ReadStreamAsync<T>(input, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new CliUsageException("The --request file could not be read.");
+        }
+    }
+
+    /// <summary>Limits all sources, including non-seekable stdin, to one byte beyond the JSON budget.</summary>
+    internal static async Task<T> ReadStreamAsync<T>(Stream input, CancellationToken cancellationToken)
+        where T : new()
+    {
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        byte[] bytes = new byte[RequestBodyParser.MaximumBytes + 1];
+        int count;
+        try
+        {
+            count = await input.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, deadline.Token)
+                .AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            // No HTTP request has been sent yet.
+            throw new InputTimeoutException();
+        }
+        if (count > RequestBodyParser.MaximumBytes)
+        {
+            throw new FoldersTransportLimitException(isRequest: true);
+        }
+
+        return ReadBody<T>(new UTF8Encoding(false, true).GetString(bytes, 0, count).TrimStart('\uFEFF'));
     }
 
     /// <summary>Maps a <c>--freshness</c> value to the typed read-consistency class.</summary>

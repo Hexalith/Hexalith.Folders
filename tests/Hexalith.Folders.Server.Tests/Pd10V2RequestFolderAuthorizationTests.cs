@@ -4,6 +4,7 @@ using System.Text.Json;
 
 using Hexalith.Folders;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Ingress;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Server;
 using Hexalith.Folders.Server.Authorization;
@@ -30,6 +31,7 @@ public sealed class Pd10V2RequestFolderAuthorizationTests
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
+        builder.Services.AddFoldersIngress(builder.Configuration);
         builder.Services.AddFoldersLayeredAuthorization();
         builder.Services.AddSingleton<IPd10AuthorizationAuditSink, LoggingPd10AuthorizationAuditSink>();
         builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();
@@ -70,6 +72,7 @@ public sealed class Pd10V2RequestFolderAuthorizationTests
         tenantAuthorization.IsAllowed.ShouldBeTrue();
 
         int handlerCalls = 0;
+        app.UseFoldersIngress(deferLimit: Pd10V2CandidateCompatibilitySeam.DeferInputLimit);
         app.UsePd10V2CandidateCompatibilitySeam();
         app.MapPost("/api/v1/folders/repository-backed", () =>
         {
@@ -100,6 +103,18 @@ public sealed class Pd10V2RequestFolderAuthorizationTests
         using JsonDocument problem = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
         problem.RootElement.GetProperty("category").GetString().ShouldBe("tenant_access_denied");
+        using HttpRequestMessage oversized = new(HttpMethod.Post, "/api/v2/folders")
+        {
+            Content = unknownLength
+                ? new StreamContent(new Pd10NonSeekableReadStream(new byte[65_537]))
+                : new ByteArrayContent(new byte[65_537]),
+        };
+        oversized.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        oversized.Headers.Add("Idempotency-Key", "key_limit_0000000001");
+        oversized.Headers.Add("X-Correlation-Id", "corr_limit_000000001");
+        using var rejected = await app.GetTestClient().SendAsync(oversized, TestContext.Current.CancellationToken);
+        rejected.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
+        (await rejected.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("c4_input_limit_exceeded");
         handlerCalls.ShouldBe(0);
     }
 }

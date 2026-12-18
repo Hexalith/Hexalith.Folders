@@ -6,6 +6,9 @@ internal sealed record GitHubFileMutationResult(
     TimeSpan? RetryAfter,
     string? TreeSha)
 {
+    /// <summary>Local budget checks prevented the first object write.</summary>
+    internal bool AdmissionDenied { get; init; }
+
     /// <summary>For a local destination denial, whether an earlier object write already succeeded.</summary>
     internal bool PriorObjectWriteConfirmed { get; init; }
 
