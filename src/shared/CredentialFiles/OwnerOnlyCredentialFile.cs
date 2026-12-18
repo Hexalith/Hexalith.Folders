@@ -1,7 +1,9 @@
 using System;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Hexalith.Folders.CredentialFiles;
 
@@ -64,7 +66,7 @@ internal static class OwnerOnlyCredentialFile
             token => (platform ?? DefaultPlatform).ReadAllBytesOrNull(path, policy, maxBytes, token));
 
     /// <summary>
-    /// Verifies and reads UTF-8 text from an existing credential file, zeroizing intermediate byte buffers.
+    /// Verifies and reads BOM-aware text from an existing credential file, zeroizing intermediate byte buffers.
     /// </summary>
     /// <param name="path">The target credential-file path.</param>
     /// <param name="policy">The permission enforcement policy (defaults to <see cref="CredentialFilePermissionPolicy.FailClosed"/>).</param>
@@ -72,7 +74,7 @@ internal static class OwnerOnlyCredentialFile
     /// <param name="timeout">Optional operation timeout budget (defaults to 5 seconds).</param>
     /// <param name="cancellationToken">A caller cancellation token.</param>
     /// <param name="platform">Optional platform seam for hermetic tests.</param>
-    /// <returns>The decoded UTF-8 file text.</returns>
+    /// <returns>The decoded file text.</returns>
     public static string ReadText(
         string path,
         CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed,
@@ -84,7 +86,7 @@ internal static class OwnerOnlyCredentialFile
         byte[] bytes = ReadBytes(path, policy, maxBytes, timeout, cancellationToken, platform);
         try
         {
-            return DecodeUtf8StrippingBom(bytes);
+            return DecodeText(bytes);
         }
         finally
         {
@@ -93,7 +95,7 @@ internal static class OwnerOnlyCredentialFile
     }
 
     /// <summary>
-    /// Verifies and reads UTF-8 text from a credential file, or returns <see langword="null"/> when absent.
+    /// Verifies and reads BOM-aware text from a credential file, or returns <see langword="null"/> when absent.
     /// </summary>
     /// <param name="path">The target credential-file path.</param>
     /// <param name="policy">The permission enforcement policy (defaults to <see cref="CredentialFilePermissionPolicy.FailClosed"/>).</param>
@@ -101,7 +103,7 @@ internal static class OwnerOnlyCredentialFile
     /// <param name="timeout">Optional operation timeout budget (defaults to 5 seconds).</param>
     /// <param name="cancellationToken">A caller cancellation token.</param>
     /// <param name="platform">Optional platform seam for hermetic tests.</param>
-    /// <returns>The decoded UTF-8 file text, or <see langword="null"/> when absent.</returns>
+    /// <returns>The decoded file text, or <see langword="null"/> when absent.</returns>
     public static string? ReadTextOrNull(
         string path,
         CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed,
@@ -118,7 +120,7 @@ internal static class OwnerOnlyCredentialFile
 
         try
         {
-            return DecodeUtf8StrippingBom(bytes);
+            return DecodeText(bytes);
         }
         finally
         {
@@ -171,47 +173,18 @@ internal static class OwnerOnlyCredentialFile
         CancellationToken cancellationToken = default,
         ICredentialFilePlatform? platform = null)
     {
-        if (cancellationToken.IsCancellationRequested)
+        if (content.Length > maxBytes)
         {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.Canceled);
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
         }
 
-        TimeSpan effectiveTimeout = timeout ?? CredentialFileConstants.DefaultTimeout;
-        if (effectiveTimeout <= TimeSpan.Zero)
+        // A timed-out native write may still own its input after this call returns.
+        byte[] owned = content.ToArray();
+        ExecuteWithTimeout(timeout, cancellationToken, token =>
         {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.TimedOut);
-        }
-
-        using CancellationTokenSource timeoutSource = new(effectiveTimeout);
-        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            timeoutSource.Token);
-
-        try
-        {
-            (platform ?? DefaultPlatform).WriteAllBytesAtomic(path, content, maxBytes, linked.Token);
-        }
-        catch (UnsafeCredentialFileException ex) when (ex.Reason == CredentialFileFailureReason.Canceled
-            && timeoutSource.IsCancellationRequested
-            && !cancellationToken.IsCancellationRequested)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.TimedOut);
-        }
-        catch (UnsafeCredentialFileException)
-        {
-            throw;
-        }
-        catch (OperationCanceledException)
-        {
-            throw new UnsafeCredentialFileException(
-                cancellationToken.IsCancellationRequested
-                    ? CredentialFileFailureReason.Canceled
-                    : CredentialFileFailureReason.TimedOut);
-        }
-        catch (Exception)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
+            (platform ?? DefaultPlatform).WriteAllBytesAtomic(path, owned, maxBytes, token);
+            return true;
+        }, owned);
     }
 
     /// <summary>
@@ -248,62 +221,129 @@ internal static class OwnerOnlyCredentialFile
         }
     }
 
+    // Bound the number of outstanding native calls even if a mount stops responding.
+    private static readonly SemaphoreSlim IoSlots = new(16, 16);
+
+    /// <summary>Bounds provider metadata and notification setup just like credential reads.</summary>
+    internal static T WithIoDeadline<T>(Func<CancellationToken, T> operation)
+        => ExecuteWithTimeout(null, CancellationToken.None, operation);
+
     private static T ExecuteWithTimeout<T>(
         TimeSpan? timeout,
         CancellationToken cancellationToken,
-        Func<CancellationToken, T> action)
+        Func<CancellationToken, T> action,
+        byte[]? writeBuffer = null)
     {
-        if (cancellationToken.IsCancellationRequested)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.Canceled);
-        }
-
-        TimeSpan effectiveTimeout = timeout ?? CredentialFileConstants.DefaultTimeout;
-        if (effectiveTimeout <= TimeSpan.Zero)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.TimedOut);
-        }
-
-        using CancellationTokenSource timeoutSource = new(effectiveTimeout);
-        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            timeoutSource.Token);
-
+        TimeSpan budget = timeout ?? CredentialFileConstants.DefaultTimeout;
+        long started = Stopwatch.GetTimestamp();
+        CancellationTokenSource? deadline = null;
+        Task<T>? operation = null;
+        bool acquired = false;
+        bool accepted = false;
         try
         {
-            return action(linked.Token);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (budget <= TimeSpan.Zero || !IoSlots.Wait(budget, cancellationToken))
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.TimedOut);
+            }
+
+            acquired = true;
+            deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            TimeSpan remaining = budget - Stopwatch.GetElapsedTime(started);
+            if (remaining <= TimeSpan.Zero)
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.TimedOut);
+            }
+
+            deadline.CancelAfter(remaining);
+            operation = Task.Factory.StartNew(() =>
+            {
+                deadline.Token.ThrowIfCancellationRequested();
+                return action(deadline.Token);
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+            // Wait with a wall-clock bound independent of the worker or timer queue.
+            remaining = budget - Stopwatch.GetElapsedTime(started);
+            if (remaining <= TimeSpan.Zero || !operation.Wait(remaining, cancellationToken)
+                || Stopwatch.GetElapsedTime(started) >= budget || deadline.IsCancellationRequested)
+            {
+                throw new OperationCanceledException();
+            }
+
+            accepted = true;
+            return operation.Result;
         }
-        catch (UnsafeCredentialFileException ex) when (ex.Reason == CredentialFileFailureReason.Canceled
-            && timeoutSource.IsCancellationRequested
-            && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex)
         {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.TimedOut);
-        }
-        catch (UnsafeCredentialFileException)
-        {
-            throw;
-        }
-        catch (OperationCanceledException)
-        {
+            Exception cause = ex is AggregateException aggregate ? aggregate.GetBaseException() : ex;
             throw new UnsafeCredentialFileException(
-                cancellationToken.IsCancellationRequested
-                    ? CredentialFileFailureReason.Canceled
-                    : CredentialFileFailureReason.TimedOut);
+                cancellationToken.IsCancellationRequested ? CredentialFileFailureReason.Canceled
+                : Stopwatch.GetElapsedTime(started) >= budget || cause is OperationCanceledException
+                    || deadline?.IsCancellationRequested == true ? CredentialFileFailureReason.TimedOut
+                : cause is UnsafeCredentialFileException rejected ? rejected.Reason
+                : CredentialFileFailureReason.IoFailure);
         }
-        catch (Exception)
+        finally
         {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+            void Cleanup()
+            {
+                if (writeBuffer is not null)
+                {
+                    CryptographicOperations.ZeroMemory(writeBuffer);
+                }
+
+                if (!accepted && operation?.IsCompletedSuccessfully == true && operation.Result is byte[] late)
+                {
+                    CryptographicOperations.ZeroMemory(late);
+                }
+
+                if (!accepted && operation?.IsCompletedSuccessfully == true && operation.Result is IDisposable resource)
+                {
+                    resource.Dispose();
+                }
+
+                _ = operation?.Exception;
+                deadline?.Dispose();
+                if (acquired)
+                {
+                    IoSlots.Release();
+                }
+            }
+
+            if (operation is { IsCompleted: false })
+            {
+                Task cancel = deadline!.CancelAsync();
+                _ = Task.WhenAll(operation, cancel).ContinueWith(completed =>
+                {
+                    _ = completed.Exception;
+                    Cleanup();
+                }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
+            else
+            {
+                Cleanup();
+            }
         }
     }
 
-    private static string DecodeUtf8StrippingBom(byte[] bytes)
+    private static readonly Encoding[] BomEncodings =
+    [
+        Encoding.UTF32, new UTF32Encoding(bigEndian: true, byteOrderMark: true),
+        Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF8,
+    ];
+
+    private static string DecodeText(byte[] bytes)
     {
-        ReadOnlySpan<byte> span = bytes;
-        if (span.Length >= 3 && span[0] == 0xEF && span[1] == 0xBB && span[2] == 0xBF)
+        // Check UTF-32 LE before UTF-16 LE, which shares its first two bytes.
+        foreach (Encoding encoding in BomEncodings)
         {
-            span = span[3..];
+            if (bytes.AsSpan().StartsWith(encoding.Preamble))
+            {
+                return encoding.GetString(bytes.AsSpan(encoding.Preamble.Length));
+            }
         }
 
-        return Utf8NoBom.GetString(span);
+        return Utf8NoBom.GetString(bytes);
     }
 }

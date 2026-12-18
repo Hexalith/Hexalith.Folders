@@ -3,7 +3,7 @@ title: 'Credential file 0600 permissions'
 type: bugfix
 ticket: '3'
 created: '2026-12-16'
-status: built
+status: in-review
 baseline_revision: 'feaa929f4553401f8eb6d64b336ce17041400651'
 route: full
 route_source: auto
@@ -126,6 +126,20 @@ context:
 | 7 | `tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:526-546` | medium | patch | Verified in diff: oversize read test uses `File.WriteAllText` without Windows owner-only ACL, causing `UnsafeAcl` before `FileTooLarge` on Windows. |
 | 8 | `tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:370-430` | medium | patch | Verified in diff: I/O Matrix row 6 "swap race" coverage was dropped in Loop 1. |
 
+### Pass 3 (2026-12-18, Quick follow-up on the approved patches)
+
+| Location | Verdict | Route | Evidence |
+|---|---|---|---|
+| Key rotation validation | High | Patch F15 | A fresh ring alone accepted a second alias for the same material. Both hosts now simulate the transition from the previous settings and test that the previous alias survives rejection. |
+| Configuration comparison | High | Patch F15 | Case-insensitive lookup hid tenant spelling changes. The equality check now compares exact key/value pairs. Both suites rotate a tenant identifier’s case. |
+| Watcher setup | High | Patch F4/F14 | Relative path resolution and watch setup could block before the verified read. They use the bounded worker, and the recovery timer still reads if rearming fails. |
+| Subscriber diagnostics | Medium | Patch F3 | An observer could fail after publication. A separate bounded warning reports this and the test checks the published value before the next rotation. |
+| Host startup | High | Patch F11 | Unhandled startup exceptions could include stack paths. Both process entry points now print the fixed diagnostic and exit 1. |
+| Workload enrollment fixtures | Medium | Patch F5 | The staging restriction rejected a shared temporary root. Each fixture now owns its staging directory. |
+| Publication and cleanup | Medium | Patch F5/F7 | Directory sync and native deletion failures now propagate a bounded I/O failure. |
+| Builds gitlink | False for this patch | Excluded | The workspace submodule checkout moved independently. No gitlink was staged or changed by this patch. Verification used the original pinned checkout. |
+| Credential helper types | Low | Patch | The POSIX helpers, CLI platform doubles and credential test loggers now have individual source files. |
+
 ## Design Notes
 
 - **Zero-TOCTOU Unix open & UID-0 owner-denied check:** `openat` root-to-parent traversal (`O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC`, handling macOS `/var`/`/tmp`/`/etc` root aliases) → `openat(parentDirFd, fileName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)` → `SafeFileHandle` → `fstat(fd)` + `File.GetUnixFileMode(handle)` checking `S_ISREG`, `st_uid == geteuid()`, owner read/write bits present (`(permBits & 0x0180) == 0x0180` — specifically missing `UserRead` `0000`/`0200` ALWAYS fails closed with `OwnerAccessDenied` BEFORE any repair branch, even as UID 0), and exact `0600`. On Linux `< 2.33` `__fxstat`/`__fxstatat` fallback, use `_STAT_VER = 0` on `Architecture.Arm64` and `1` on `Architecture.X64`.
@@ -148,6 +162,39 @@ context:
 
 ## Code Review
 
+### 2026-12-18 implementation and evidence
+
+Status remains **in review**. Checkmarks on the 23 approved patches record implementation. Native qualification and the outstanding gates below remain open. The 2026-12-17 decisions, two deferrals, and two rejections still apply.
+
+| Approved findings | Implementation and regression evidence |
+|---|---|
+| F4, F21 | Reads, validation and writes share a monotonic caller deadline and bounded worker count. A non-cooperative read returns late and is zeroed. A stalled staged write times out, preserves the destination and cleans up after release. A timeout during native publication or sync has an unknown outcome. |
+| F5, F19, F20, F25 | Owner-controlled directory, descriptor and entry identity, empty pre-write mode under both umasks, swapped entry, and text and binary restore policy. Run `python3 tests/tools/verify_credential_principals.py tests/Hexalith.Folders.Cli.Tests/bin/Release/net11.0/Hexalith.Folders.Cli.Tests.dll` under `run-with-temp`. Two independent unprivileged container identities opened the same control file for read and write. The file group member and unrelated user were both denied both operations on the same credential inode. |
+| F6, F7, F8, F17, F22 | Windows traverses one component per verified parent handle, requests effective write access before DACL repair, classifies absence from native open status, and renames the open temporary file relative to the parent. Linux seam checks and both native Windows tests passed. |
+| F12 | Darwin rejects extended ACLs by descriptor, including on the staging directory. Native ACL evidence requires macOS. |
+| F1, F2, F3, F13, F14, F15, F16, F18 | Both hosts validate keys before publishing rotations. Tests cover provider-relative paths, startup races, polling, file deletion, directory replacement, subscriber failure, watched permission and JSON rejection, invalid key transitions and recovery. Server qualification now uses the production primitive and loader. |
+| F9, F11, F23 | CLI and MCP cover UTF-8/16/32 BOMs and precedence. Credential assertions use metadata and boolean results. MCP exercises late disappearance and non-regular file replacement through the SDK with zero transport calls. |
+
+#### Native Windows verification
+
+The Windows .NET 11.0.0 runtime ran the Release assembly on NTFS with `dotnet.exe Hexalith.Folders.Cli.Tests.dll -noLogo -noColor -method "Hexalith.Folders.Cli.Tests.CredentialFilePermissionsTests.NativeWindows*"`. The first run exposed a fixture that combined a sharing violation with an existing group denial. The test now checks the exclusive lock before installing the group denial. Both tests passed with no skips, including live junction and dangling junction rejection, protected DACL persistence after repair, replacement, denial preservation and sharing errors.
+
+#### Verification on Linux
+
+The test workspace used the dependencies pinned by `099195d4` when work resumed. A separate commit `65b7fcba` changed 13 submodule pins in the shared checkout during verification. Release restore and build also passed with zero warnings and errors in a separate copy at those pins. The new-pin build preceded the Windows test ordering fix. The final focused Release rerun used the original pins.
+
+- The Release package build of `Hexalith.Folders.CI.slnx` passed with zero warnings and errors. The CLI passed 852 tests and explicitly skipped two Windows and one macOS test. MCP passed 789. Workers passed 292 including 11 key-file tests. Server passed 14 key-file and 8 confidential safety tests. AppHost passed 8 enrollment configuration tests.
+- Both Release host processes rejected a synthetic malformed owner-only file with exit 1, empty stdout and only the fixed diagnostic on stderr.
+- Focused Debug project builds succeeded. The Debug tests listed under Verification passed with 852 CLI, 789 MCP, 14 Server, 11 Workers, 26 PD10 and 34 documentation cases. Linux skipped the three native cases. The Debug and Release independent principal probes passed.
+- `python3 tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.Contracts.Tests` passed 734 tests. The same hook for `Hexalith.Folders.Client.Tests` passed 467.
+- The `Hexalith.Folders.Server.Tests` hook passed. The first run reported 2,138 total with 11 explicitly reserved. All 11 ran successfully against the disposable Keycloak component. Its cleanup reported zero remaining containers and temporary paths.
+- `python3 tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.AppHost.Tests` initially exited 1 during component setup at `component_fixture.py:86` with protected command details withheld. One unchanged rerun exited 0. Both model runs reported 198 total with 18 explicit cases reserved. The hook ran its five live enrollment cases successfully on retry and reported zero remaining containers and temporary paths. The other 13 opt-in cases fall outside this hook.
+- PD10 regeneration matched byte for byte for 1,920 entries, candidate SHA-256 `6fff028ffca983e38a17c73c3211fee1bb0bf7c910bdd675aab74931fedbb0fa`. All 26 PD10 and 34 consumer documentation tests passed again after the Windows fixture change. Changed-file `dotnet format whitespace` and `dotnet format analyzers` checks passed with `--verify-no-changes` on the Release CI solution for 38 C# inputs. `git diff --check` passed.
+- `aspire start --non-interactive --apphost src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj` exited 2. `aspire describe` reported no running AppHost. The Debug solution restore under Verification and focused Debug AppHost build exited 1 at `Hexalith.FrontComposer/Directory.Build.targets(95,5)` because the catalog selects unqualified EventStore 7.1.0 despite the 5.8.0 override. Repeating the solution restore with the new pins stopped at the same target with EventStore 7.2.0. The dependent full Debug build remains unverified.
+- `python3 references/Hexalith.Builds/check.py` exited 1 at its clean committed input prerequisite. No staging, commit, push or dependency change is included.
+
+Remaining evidence includes native macOS extended ACL enforcement, the full Debug build, AppHost startup and the clean committed-tree check. Story 13.3 stays in review. Deployment producer and mount qualification remain with Story 13.7.
+
 ### 2026-12-17
 
 Full review of `6f369213` by Blind Hunter, Edge Case Hunter, Verification Gap Reviewer, and Intent Alignment Auditor. All four lenses completed. After the owner decision, 23 patches remain open, 2 findings are deferred, and 2 findings are rejected.
@@ -156,54 +203,54 @@ Full review of `6f369213` by Blind Hunter, Edge Case Hunter, Verification Gap Re
 
 Jerome approved the remediation scope in this review and directed that the fixes remain open as action items. Story 13.3 remains in review pending implementation and verification.
 
-- [ ] [Review][Patch] Credential I/O deadline is cooperative (F4, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/OwnerOnlyCredentialFile.cs:179]. CancelAfter does not interrupt synchronous open, stat, read or flush. The wrapper accepts a returned result without a post-call deadline check.
+- [x] [Review][Patch] Credential I/O deadline is cooperative (F4, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/OwnerOnlyCredentialFile.cs:179]. CancelAfter does not interrupt synchronous open, stat, read or flush. The wrapper accepts a returned result without a post-call deadline check.
   Guarantee bounded I/O on qualified storage and attach strict timeout evidence.
-- [ ] [Review][Patch] Unix publish can lose the verified temporary-file identity (F5, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/UnixCredentialFilePlatform.cs:119]. The verified descriptor is closed before renameat identifies the entry by name. Traversal checks symlinks, with no restriction on existing directory writers.
+- [x] [Review][Patch] Unix publish can lose the verified temporary-file identity (F5, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/UnixCredentialFilePlatform.cs:119]. The verified descriptor is closed before renameat identifies the entry by name. Traversal checks symlinks, with no restriction on existing directory writers.
   Require a trusted staging directory and preserve atomic owner-only publication.
-- [ ] [Review][Patch] Windows read does not bind ancestor identity to the verified handle (F6, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:435]. OpenReparsePoint affects the leaf. The native store uses name-based ancestor checks outside CreateFile.
+- [x] [Review][Patch] Windows read does not bind ancestor identity to the verified handle (F6, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:435]. OpenReparsePoint affects the leaf. The native store uses name-based ancestor checks outside CreateFile.
   Keep Windows support and qualify verified native directory traversal.
-- [ ] [Review][Patch] Windows publish is pathname-based after verification (F7, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs:128]. Windows WriteAllBytesAtomic calls the path-based ReplaceAtomically after verification and stream disposal.
+- [x] [Review][Patch] Windows publish is pathname-based after verification (F7, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs:128]. Windows WriteAllBytesAtomic calls the path-based ReplaceAtomically after verification and stream disposal.
   Bind Windows publication to verified handles and qualify live replacement.
-- [ ] [Review][Patch] macOS mode checks omit extended ACLs (F12, high, edge-case-hunter) [src/shared/CredentialFiles/UnixCredentialFilePlatform.cs:237]. The Unix checks use UID, file type and Unix mode. macOS evaluates independently inherited ACL entries before BSD permissions.
+- [x] [Review][Patch] macOS mode checks omit extended ACLs (F12, high, edge-case-hunter) [src/shared/CredentialFiles/UnixCredentialFilePlatform.cs:237]. The Unix checks use UID, file type and Unix mode. macOS evaluates independently inherited ACL entries before BSD permissions.
   Keep macOS support and qualify native effective permissions, including ACLs. [Apple file-system ACL evaluation](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemDetails/FileSystemDetails.html)
-- [ ] [Review][Patch] Semantically invalid key JSON replaces working settings (F15, medium, blind-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:248]. TryReloadLocked assigns the parsed dictionary before any confidential-key validation. Server writes can degrade until the config is corrected. Prior provider similarly parsed JSON.
+- [x] [Review][Patch] Semantically invalid key JSON replaces working settings (F15, medium, blind-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:248]. TryReloadLocked assigns the parsed dictionary before any confidential-key validation. Server writes can degrade until the config is corrected. Prior provider similarly parsed JSON.
   Validate key settings before publishing and retain the prior usable configuration on rejection.
-- [ ] [Review][Patch] Unsafe restore targets are untested (F20, medium, verification-gap+intent-alignment) [src/Hexalith.Folders.Cli/Credentials/CredentialStore.cs:153]. Both restore overloads call the writer without a policy. Unix destination validation checks type and owner only.
+- [x] [Review][Patch] Unsafe restore targets are untested (F20, medium, verification-gap+intent-alignment) [src/Hexalith.Folders.Cli/Credentials/CredentialStore.cs:153]. Both restore overloads call the writer without a policy. Unix destination validation checks type and owner only.
   Fail closed on an unsafe existing restore target unless explicit policy authorizes repair.
 
 #### Other patches
 
-- [ ] [Review][Patch] Relative key file can resolve against the wrong root (F1, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs:71]. Source Build ignores the file provider and the watcher uses Path.GetFullPath. A different host content root selects a different path.
+- [x] [Review][Patch] Relative key file can resolve against the wrong root (F1, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs:71]. Source Build ignores the file provider and the watcher uses Path.GetFullPath. A different host content root selects a different path.
   Resolve relative paths against the host file-provider root and use the resolved path for reads and watching. [.NET file-configuration source](https://source.dot.net/Microsoft.Extensions.Configuration.FileExtensions/FileConfigurationSource.cs.html)
-- [ ] [Review][Patch] Initial key rotation can be missed (F2, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:60]. Load reads and assigns Data ahead of StartWatcherLocked, so a change in between may leave stale keys indefinitely.
+- [x] [Review][Patch] Initial key rotation can be missed (F2, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:60]. Load reads and assigns Data ahead of StartWatcherLocked, so a change in between may leave stale keys indefinitely.
   Close the startup-to-watch gap and test rotation while starting.
-- [ ] [Review][Patch] A reload subscriber can crash the host (F3, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:238]. The background callback calls `OnReload` without an exception boundary. A subscriber exception can escape into runtime diagnostics.
+- [x] [Review][Patch] A reload subscriber can crash the host (F3, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:238]. The background callback calls `OnReload` without an exception boundary. A subscriber exception can escape into runtime diagnostics.
   Guard background notification and retain metadata-only diagnostics.
-- [ ] [Review][Patch] Windows repair may override an effective owner denial (F8, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs:226]. `EvaluateSnapshot` compares the ACE identity only to the owner SID. Repair can remove a group-based owner access denial.
+- [x] [Review][Patch] Windows repair may override an effective owner denial (F8, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs:226]. `EvaluateSnapshot` compares the ACE identity only to the owner SID. Repair can remove a group-based owner access denial.
   Check effective owner access before repair and verify on Windows with F22. [Microsoft Windows access checks](https://learn.microsoft.com/en-us/windows/win32/SecAuthZ/how-dacls-control-access-to-an-object)
-- [ ] [Review][Patch] BOM-marked credentials change interpretation (F9, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/OwnerOnlyCredentialFile.cs:299]. The previous CLI and MCP readers detected UTF-16 and UTF-32 byte-order marks. The current decoder recognizes UTF-8 only. Existing token resolution can silently select a different source.
+- [x] [Review][Patch] BOM-marked credentials change interpretation (F9, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/OwnerOnlyCredentialFile.cs:299]. The previous CLI and MCP readers detected UTF-16 and UTF-32 byte-order marks. The current decoder recognizes UTF-8 only. Existing token resolution can silently select a different source.
   Reinstate BOM-aware decoding for existing credential formats and test runtime readers.
-- [ ] [Review][Patch] Credential test failures can emit raw captured values (F11, high, blind-hunter+edge-case-hunter+intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:114] [tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs:255]. The child failure assertion interpolates captured streams and other assertions print entire compared inputs.
+- [x] [Review][Patch] Credential test failures can emit raw captured values (F11, high, blind-hunter+edge-case-hunter+intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:114] [tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs:255]. The child failure assertion interpolates captured streams and other assertions print entire compared inputs.
   Replace raw-value assertion diagnostics with fixed messages and metadata.
-- [ ] [Review][Patch] Mounted-file polling support was removed (F13, high, edge-case-hunter) [src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs:32]. Replacing `PhysicalFileProvider` removed support for `DOTNET_USE_POLLING_FILE_WATCHER`. A mounted key rotation can be missed.
+- [x] [Review][Patch] Mounted-file polling support was removed (F13, high, edge-case-hunter) [src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs:32]. Replacing `PhysicalFileProvider` removed support for `DOTNET_USE_POLLING_FILE_WATCHER`. A mounted key rotation can be missed.
   Restore provider change notifications and configured polling without replacing handle-verified content reads. [.NET PhysicalFileProvider polling](https://source.dot.net/Microsoft.Extensions.FileProviders.Physical/PhysicalFileProvider.cs.html)
-- [ ] [Review][Patch] File deletion and directory replacement can stop reload handling (F14, medium, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:138]. The event subscriptions omit Deleted and no code reestablishes a watcher after its directory disappears.
+- [x] [Review][Patch] File deletion and directory replacement can stop reload handling (F14, medium, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:138]. The event subscriptions omit Deleted and no code reestablishes a watcher after its directory disappears.
   Rearm notifications after deletion or watcher errors and prove rejection on invalid rotation.
-- [ ] [Review][Patch] Unsafe watched rotations lack live rejection verification (F16, medium, blind-hunter+verification-gap+intent-alignment) [tests/Hexalith.Folders.Server.Tests/ConfidentialKeyFilePermissionsTests.cs:219]. Both suites wait for a valid watcher rotation and explicitly trigger rejected changes.
+- [x] [Review][Patch] Unsafe watched rotations lack live rejection verification (F16, medium, blind-hunter+verification-gap+intent-alignment) [tests/Hexalith.Folders.Server.Tests/ConfidentialKeyFilePermissionsTests.cs:219]. Both suites wait for a valid watcher rotation and explicitly trigger rejected changes.
   Assert rejection and retention after watcher-triggered reloads.
-- [ ] [Review][Patch] Windows errors can be misclassified as absence (F17, medium, edge-case-hunter) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:218] [src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs:366]. Preflight returns optional absence before the native open when an existence probe suppresses an I/O failure.
+- [x] [Review][Patch] Windows errors can be misclassified as absence (F17, medium, edge-case-hunter) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:218] [src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs:366]. Preflight returns optional absence before the native open when an existence probe suppresses an I/O failure.
   Treat only a genuinely missing path as optional. Preserve bounded diagnostics for access or I/O errors.
-- [ ] [Review][Patch] Existing key qualification bypasses the secured loader (F18, medium, edge-case-hunter) [tests/Hexalith.Folders.Server.Tests/ConfidentialSafetyQualificationTests.cs:958]. ConfidentialSafetyQualificationTests retains direct JSON writing and manual AddJsonFile registration, outside production loader verification.
+- [x] [Review][Patch] Existing key qualification bypasses the secured loader (F18, medium, edge-case-hunter) [tests/Hexalith.Folders.Server.Tests/ConfidentialSafetyQualificationTests.cs:958]. ConfidentialSafetyQualificationTests retains direct JSON writing and manual AddJsonFile registration, outside production loader verification.
   Route qualification fixture credential writes and loading through the production primitive and loader.
-- [ ] [Review][Patch] There is no first-byte timing assertion (F19, medium, verification-gap+intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:126]. A mutation moving the write before the check would still clean up and satisfy the current assertions.
+- [x] [Review][Patch] There is no first-byte timing assertion (F19, medium, verification-gap+intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:126]. A mutation moving the write before the check would still clean up and satisfy the current assertions.
   Observe actual mode and an empty staging file immediately before the first write.
-- [ ] [Review][Patch] Timeout test uses cooperative substitution (F21, medium, verification-gap+intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:553]. The simulated I/O waits on the cancellation token. Native synchronous calls can keep blocking after cancellation.
+- [x] [Review][Patch] Timeout test uses cooperative substitution (F21, medium, verification-gap+intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:553]. The simulated I/O waits on the cancellation token. Native synchronous calls can keep blocking after cancellation.
   Add a controlled stall test for the approved deadline contract in F4.
-- [ ] [Review][Patch] Windows native repair lacks platform evidence (F22, medium, verification-gap+intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:449]. The seam cannot verify requested native rights or persistent handle ACLs.
+- [x] [Review][Patch] Windows native repair lacks platform evidence (F22, medium, verification-gap+intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:449]. The seam cannot verify requested native rights or persistent handle ACLs.
   Add live Windows repair/ACL persistence evidence with F6 through F8.
-- [ ] [Review][Patch] MCP late credential denial lacks pipeline evidence (F23, medium, verification-gap) [src/Hexalith.Folders.Mcp/Tooling/ToolPipeline.cs:143]. The credential can become unavailable between preflight and the SDK send. Existing tests omit denial at the second resolution.
+- [x] [Review][Patch] MCP late credential denial lacks pipeline evidence (F23, medium, verification-gap) [src/Hexalith.Folders.Mcp/Tooling/ToolPipeline.cs:143]. The credential can become unavailable between preflight and the SDK send. Existing tests omit denial at the second resolution.
   Prove late credential denial preserves usage_error and leaves transport untouched.
-- [ ] [Review][Patch] Unix group and world principal evidence is indirect (F25, medium, intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:126]. Tests do not attempt access as independent identities under the same runtime filesystem.
+- [x] [Review][Patch] Unix group and world principal evidence is indirect (F25, medium, intent-alignment) [tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs:126]. Tests do not attempt access as independent identities under the same runtime filesystem.
   Include independent Unix principal evidence for the owner-only guarantee.
 
 #### Deferred

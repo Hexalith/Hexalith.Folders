@@ -52,7 +52,8 @@ public sealed class WorkloadEnrollmentComponentTests
             foreach (string field in new[] { "authority", "issuer", "tokenEndpoint" })
                 manifest[field] = manifest[field]!.GetValue<string>().Replace("localhost", "127.0.0.1", StringComparison.Ordinal);
         }
-        string owned = Path.Combine(Path.GetTempPath(), "workload-consumer-component-" + Path.GetRandomFileName());
+        string directory = Path.Combine(Path.GetTempPath(), "workload-consumer-component-" + Path.GetRandomFileName());
+        string owned = Path.Combine(directory, "manifest.json");
         try
         {
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(manifest.ToJsonString());
@@ -92,7 +93,14 @@ public sealed class WorkloadEnrollmentComponentTests
                         .ShouldBe(before[resource.Name].Keys.Where(key => key.StartsWith("Authentication__WorkloadJwtBearer", StringComparison.Ordinal)));
             }
         }
-        finally { File.Delete(owned); }
+        finally
+        {
+            File.Delete(owned);
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory);
+            }
+        }
     }
 
     /// <summary>Real startup-imported enrollment verifies the final replicas and independent proof callers.</summary>

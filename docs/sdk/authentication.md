@@ -143,3 +143,20 @@ regular files (Unix mode `0600`, or a protected owner-only ACL on Windows):
   `Folders:Confidentiality:KeyConfigPermissionPolicy=RepairUnsafePermissions` to repair an owner-owned regular
   file that retains owner read/write access (symlinks, non-regular files, wrong owners, and owner-denied files
   always fail closed).
+
+Use a local filesystem with bounded native operations and atomic same-directory rename.
+On Unix the staging directory must belong to the effective user and exclude group and world
+writers. On macOS remove extended ACLs from credential files and staging directories before use.
+Windows uses drive-rooted paths and opens each component relative to a verified directory handle.
+A restore validates the existing target before replacing it. An explicit repair cannot override
+a denial of owner access.
+
+The default five-second deadline bounds the caller’s wait. A stalled kernel operation can finish
+later. The worker discards late reads, checks cancellation before publishing, and cleans up after
+the native call returns. If the deadline expires during rename or final sync, verify the resulting
+file before retrying.
+
+Relative key paths use the host file provider. Mounted volumes can use
+`DOTNET_USE_POLLING_FILE_WATCHER=1`. The loader subscribes before the first read and rechecks every
+four seconds to recover from lost notifications or a replaced directory. Each tenant in the mounted
+file must have a usable active key. Invalid rotations leave the prior settings in use.

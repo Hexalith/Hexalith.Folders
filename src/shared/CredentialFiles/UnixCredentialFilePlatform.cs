@@ -27,6 +27,7 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
     private readonly Func<SafeFileHandle, UnixStatInfo>? _fstatOverride;
     private readonly Func<SafeFileHandle, uint, int>? _fchmodOverride;
     private readonly Action? _beforeOpenTarget;
+    private readonly Action<SafeFileHandle>? _beforeFirstWrite;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UnixCredentialFilePlatform"/> class.
@@ -35,21 +36,24 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
     /// <param name="fstatOverride">Optional seam overriding handle <c>fstat</c> metadata for hermetic tests.</param>
     /// <param name="fchmodOverride">Optional seam overriding handle <c>fchmod</c> (returns 0 on success or errno on failure).</param>
     /// <param name="beforeOpenTarget">Optional hook invoked immediately before <c>openat(O_NOFOLLOW)</c> for swap-race tests.</param>
+    /// <param name="beforeFirstWrite">Optional observation of the empty verified staging descriptor.</param>
     public UnixCredentialFilePlatform(
         Func<uint>? getEffectiveUid = null,
         Func<SafeFileHandle, UnixStatInfo>? fstatOverride = null,
         Func<SafeFileHandle, uint, int>? fchmodOverride = null,
-        Action? beforeOpenTarget = null)
+        Action? beforeOpenTarget = null,
+        Action<SafeFileHandle>? beforeFirstWrite = null)
     {
-        _getEffectiveUid = getEffectiveUid ?? NativeMethods.GetEffectiveUid;
+        _getEffectiveUid = getEffectiveUid ?? UnixCredentialNativeMethods.GetEffectiveUid;
         _fstatOverride = fstatOverride;
         _fchmodOverride = fchmodOverride;
         _beforeOpenTarget = beforeOpenTarget;
+        _beforeFirstWrite = beforeFirstWrite;
     }
 
     /// <summary>Gets the current process effective Unix user identifier (<c>geteuid()</c>).</summary>
     /// <returns>The effective Unix user ID.</returns>
-    internal static uint GetCurrentEffectiveUid() => NativeMethods.GetEffectiveUid();
+    internal static uint GetCurrentEffectiveUid() => UnixCredentialNativeMethods.GetEffectiveUid();
 
     /// <inheritdoc />
     public byte[] ReadAllBytes(
@@ -123,10 +127,11 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         }
 
         uint effectiveUid = _getEffectiveUid();
-        ValidateTargetBeforeReplace(parentDir, fileName, effectiveUid);
+        VerifyStagingDirectory(parentDir, effectiveUid);
+        ValidateTargetBeforeReplace(parentDir, fileName, cancellationToken);
 
         string tempFileName = $".{fileName}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}.tmp";
-        int tempFd = NativeMethods.OpenAtCreate(
+        int tempFd = UnixCredentialNativeMethods.OpenAtCreate(
             GetDescriptor(parentDir),
             tempFileName,
             PosixConstants.OpenWriteOnly
@@ -145,46 +150,28 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         bool renamed = false;
         try
         {
-            using (SafeFileHandle tempHandle = new(new IntPtr(tempFd), ownsHandle: true))
+            using SafeFileHandle tempHandle = new(new IntPtr(tempFd), ownsHandle: true);
+            EnsureTempHandleIsOwnerOnlyBeforeWrite(tempHandle, effectiveUid, cancellationToken);
+            using FileStream stream = new(tempHandle, FileAccess.Write, bufferSize: 1, isAsync: false);
+            EnsureNotCanceled(cancellationToken);
+            _beforeFirstWrite?.Invoke(tempHandle);
+            EnsureNotCanceled(cancellationToken);
+            stream.Write(content);
+            EnsureNotCanceled(cancellationToken);
+            stream.Flush(flushToDisk: true);
+
+            // The directory excludes other writers. Keep both descriptors pinned to publication.
+            VerifyStagingDirectory(parentDir, effectiveUid);
+            ValidateTargetBeforeReplace(parentDir, fileName, cancellationToken);
+            UnixStatInfo staged = VerifyOpenHandle(tempHandle, CredentialFilePermissionPolicy.FailClosed, maxBytes, cancellationToken);
+            if (!TryFstatAtNoFollow(parentDir, tempFileName, out UnixStatInfo named, out _)
+                || named != staged || staged.Size != content.Length)
             {
-                EnsureTempHandleIsOwnerOnlyBeforeWrite(tempHandle, effectiveUid, cancellationToken);
-
-                using FileStream stream = new(tempHandle, FileAccess.Write, ReadChunkSize, isAsync: false);
-                byte[] chunkBuffer = new byte[Math.Min(ReadChunkSize, Math.Max(1, content.Length))];
-                try
-                {
-                    int offset = 0;
-                    while (offset < content.Length)
-                    {
-                        EnsureNotCanceled(cancellationToken);
-                        int count = Math.Min(chunkBuffer.Length, content.Length - offset);
-                        content.Slice(offset, count).CopyTo(chunkBuffer);
-                        stream.Write(chunkBuffer, 0, count);
-                        offset += count;
-                    }
-
-                    EnsureNotCanceled(cancellationToken);
-                    stream.Flush(flushToDisk: true);
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(chunkBuffer);
-                }
-
-                // Re-verify the handle still satisfies 0600 regular owner-only invariants before publishing.
-                UnixStatInfo postWriteStat = GetHandleStat(tempHandle);
-                if (!postWriteStat.IsRegularFile
-                    || postWriteStat.Uid != effectiveUid
-                    || postWriteStat.PermissionBits != OwnerReadWriteBits)
-                {
-                    throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafePermissions);
-                }
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafePermissions);
             }
 
             EnsureNotCanceled(cancellationToken);
-            ValidateTargetBeforeReplace(parentDir, fileName, effectiveUid);
-
-            if (NativeMethods.RenameAt(GetDescriptor(parentDir), tempFileName, GetDescriptor(parentDir), fileName) != 0)
+            if (UnixCredentialNativeMethods.RenameAt(GetDescriptor(parentDir), tempFileName, GetDescriptor(parentDir), fileName) != 0)
             {
                 int errno = Marshal.GetLastPInvokeError();
                 throw new UnsafeCredentialFileException(MapRenameErrno(errno));
@@ -192,8 +179,10 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
 
             renamed = true;
 
-            // Best-effort directory fsync so the atomic rename is durable.
-            _ = NativeMethods.Fsync(GetDescriptor(parentDir));
+            if (UnixCredentialNativeMethods.Fsync(GetDescriptor(parentDir)) != 0)
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+            }
         }
         catch (UnsafeCredentialFileException)
         {
@@ -209,9 +198,10 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         }
         finally
         {
-            if (!renamed)
+            if (!renamed && UnixCredentialNativeMethods.UnlinkAt(GetDescriptor(parentDir), tempFileName, 0) != 0
+                && Marshal.GetLastPInvokeError() != PosixConstants.ErrnoNoEntry)
             {
-                _ = NativeMethods.UnlinkAt(GetDescriptor(parentDir), tempFileName, 0);
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
             }
         }
     }
@@ -260,6 +250,7 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafePermissions);
             }
 
+            EnsureNotCanceled(cancellationToken);
             int chmodError = ApplyHandleChmod(handle, OwnerReadWriteBits);
             if (chmodError != 0)
             {
@@ -409,44 +400,23 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         }
     }
 
-    private static void ValidateTargetBeforeReplace(SafeFileHandle parentDir, string fileName, uint effectiveUid)
+    private static void VerifyStagingDirectory(SafeFileHandle directory, uint uid)
     {
-        if (TryFstatAtNoFollow(parentDir, fileName, out UnixStatInfo targetStat, out int errno))
+        UnixStatInfo stat = ReadNativeStat(directory);
+        const uint otherWriters = (uint)(UnixFileMode.GroupWrite | UnixFileMode.OtherWrite);
+        if (!stat.IsDirectory || stat.Uid != uid || (stat.Mode & otherWriters) != 0)
         {
-            if (targetStat.IsSymlink)
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-            }
-
-            if (!targetStat.IsRegularFile)
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.NonRegularFile);
-            }
-
-            if (targetStat.Uid != effectiveUid)
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.WrongOwner);
-            }
-
-            return;
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafePermissions);
         }
+    }
 
-        if (errno == PosixConstants.ErrnoNoEntry)
+    private void ValidateTargetBeforeReplace(SafeFileHandle parentDir, string fileName, CancellationToken cancellationToken)
+    {
+        using SafeFileHandle? target = OpenTargetForRead(parentDir, fileName, allowMissing: true, cancellationToken);
+        if (target is not null)
         {
-            return;
+            _ = VerifyOpenHandle(target, CredentialFilePermissionPolicy.FailClosed, int.MaxValue, cancellationToken);
         }
-
-        if (errno == PosixConstants.ErrnoLoop)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-        }
-
-        if (errno == PosixConstants.ErrnoAccess || errno == PosixConstants.ErrnoPerm)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied);
-        }
-
-        throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
     }
 
     private SafeFileHandle? OpenParentDirectory(
@@ -574,7 +544,7 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         CancellationToken cancellationToken)
     {
         EnsureNotCanceled(cancellationToken);
-        bool created = NativeMethods.MkdirAt(
+        bool created = UnixCredentialNativeMethods.MkdirAt(
             GetDescriptor(parentDir),
             segment,
             CredentialFileConstants.RequiredDirectoryModeBits) == 0;
@@ -707,9 +677,30 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
             return _fstatOverride(handle);
         }
 
+        return ReadNativeStat(handle);
+    }
+
+    private static UnixStatInfo ReadNativeStat(SafeFileHandle handle)
+    {
         byte[] buffer = new byte[StatBufferLength];
         int fd = GetDescriptor(handle);
-        if (!NativeMethods.TryFstat(fd, buffer, out _))
+        if (OperatingSystem.IsMacOS())
+        {
+            // Darwin extended ACLs are independent of mode. Never chmod through one.
+            IntPtr acl = UnixCredentialNativeMethods.GetAcl(fd);
+            if (acl != IntPtr.Zero)
+            {
+                _ = UnixCredentialNativeMethods.FreeAcl(acl);
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
+            }
+
+            if (Marshal.GetLastPInvokeError() != PosixConstants.ErrnoNoEntry)
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+            }
+        }
+
+        if (!UnixCredentialNativeMethods.TryFstat(fd, buffer, out _))
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
         }
@@ -740,7 +731,7 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
             return _fchmodOverride(handle, modeBits);
         }
 
-        return NativeMethods.Fchmod(GetDescriptor(handle), modeBits) == 0
+        return UnixCredentialNativeMethods.Fchmod(GetDescriptor(handle), modeBits) == 0
             ? 0
             : Math.Max(1, Marshal.GetLastPInvokeError());
     }
@@ -752,7 +743,7 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         out int errno)
     {
         byte[] buffer = new byte[StatBufferLength];
-        if (!NativeMethods.TryFstatAt(GetDescriptor(parentDir), name, buffer, PosixConstants.AtSymlinkNoFollow, out errno))
+        if (!UnixCredentialNativeMethods.TryFstatAt(GetDescriptor(parentDir), name, buffer, PosixConstants.AtSymlinkNoFollow, out errno))
         {
             stat = default;
             return false;
@@ -764,12 +755,14 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
 
     private static UnixStatInfo ParseStatBuffer(byte[] buffer)
     {
+        ulong inode = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(8, 8));
+        ulong device = BinaryPrimitives.ReadUInt64LittleEndian(buffer);
         if (OperatingSystem.IsMacOS())
         {
             uint mode = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(4, 2));
             uint uid = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(16, 4));
             long size = BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(96, 8));
-            return new UnixStatInfo(mode, uid, size);
+            return new UnixStatInfo(mode, uid, size, BinaryPrimitives.ReadUInt32LittleEndian(buffer), inode);
         }
 
         if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
@@ -777,14 +770,14 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
             uint mode = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(16, 4));
             uint uid = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(24, 4));
             long size = BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(48, 8));
-            return new UnixStatInfo(mode, uid, size);
+            return new UnixStatInfo(mode, uid, size, device, inode);
         }
 
         // Linux x86_64 struct stat layout: st_mode @ 24 (uint), st_uid @ 28 (uint), st_size @ 48 (long).
         uint x64Mode = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(24, 4));
         uint x64Uid = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(28, 4));
         long x64Size = BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(48, 8));
-        return new UnixStatInfo(x64Mode, x64Uid, x64Size);
+        return new UnixStatInfo(x64Mode, x64Uid, x64Size, device, inode);
     }
 
     private static (string[] ParentSegments, string FileName) ParseUnixPath(string path)
@@ -839,7 +832,7 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         while (true)
         {
             EnsureNotCanceled(cancellationToken);
-            int fd = NativeMethods.OpenAt(dirFd, name, flags);
+            int fd = UnixCredentialNativeMethods.OpenAt(dirFd, name, flags);
             if (fd >= 0)
             {
                 return fd;
@@ -899,219 +892,5 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         }
 
         return CredentialFileFailureReason.IoFailure;
-    }
-
-    private static class PosixConstants
-    {
-        public static readonly bool IsMac = OperatingSystem.IsMacOS();
-        public static readonly bool IsLinuxArm64 =
-            OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
-
-        public static readonly int AtFdCwd = IsMac ? -2 : -100;
-        public static readonly int AtSymlinkNoFollow = IsMac ? 0x0020 : 0x0100;
-
-        public const int OpenReadOnly = 0;
-        public const int OpenWriteOnly = 1;
-        public static readonly int OpenCreate = IsMac ? 0x0200 : 0x0040;
-        public static readonly int OpenExclusive = IsMac ? 0x0800 : 0x0080;
-        public static readonly int OpenNonBlock = IsMac ? 0x0004 : 0x0800;
-        public static readonly int OpenDirectory = IsMac ? 0x100000 : (IsLinuxArm64 ? 0x04000 : 0x10000);
-        public static readonly int OpenNoFollow = IsMac ? 0x0100 : (IsLinuxArm64 ? 0x08000 : 0x20000);
-        public static readonly int OpenCloseOnExec = IsMac ? 0x1000000 : 0x80000;
-
-        public const int ErrnoPerm = 1;
-        public const int ErrnoNoEntry = 2;
-        public const int ErrnoIntr = 4;
-        public const int ErrnoNxio = 6;
-        public const int ErrnoAccess = 13;
-        public const int ErrnoExist = 17;
-        public const int ErrnoNotDir = 20;
-        public const int ErrnoIsDir = 21;
-        public static readonly int ErrnoLoop = IsMac ? 62 : 40;
-    }
-
-    private static class NativeMethods
-    {
-        private const string LibC = "libc";
-
-        // Linux glibc < 2.33 legacy __fxstat/__fxstatat version tag: 0 on ARM64, 1 on x64.
-        private static readonly int LinuxLegacyStatVersion =
-            RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 0 : 1;
-
-        public static uint GetEffectiveUid() => GetEuidNative();
-
-        public static int OpenAt(int dirFd, string path, int flags)
-            => OpenAtNoModeNative(dirFd, path, flags);
-
-        public static int OpenAtCreate(int dirFd, string path, int flags, uint mode)
-        {
-            if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
-            {
-                return OpenAtCreateMacArm64Native(dirFd, path, flags, 0, 0, 0, 0, 0, mode);
-            }
-
-            return OpenAtCreateNative(dirFd, path, flags, mode);
-        }
-
-        public static int MkdirAt(int dirFd, string path, uint mode)
-            => MkdirAtNative(dirFd, path, mode);
-
-        public static int Fchmod(int fd, uint mode)
-            => FchmodNative(fd, mode);
-
-        public static int RenameAt(int oldDirFd, string oldPath, int newDirFd, string newPath)
-            => RenameAtNative(oldDirFd, oldPath, newDirFd, newPath);
-
-        public static int UnlinkAt(int dirFd, string path, int flags)
-            => UnlinkAtNative(dirFd, path, flags);
-
-        public static int Fsync(int fd)
-            => FsyncNative(fd);
-
-        public static bool TryFstat(int fd, byte[] buffer, out int errno)
-        {
-            int rc;
-            if (OperatingSystem.IsMacOS())
-            {
-                rc = RuntimeInformation.ProcessArchitecture == Architecture.X64
-                    ? FstatMacX64Native(fd, buffer)
-                    : FstatNative(fd, buffer);
-            }
-            else
-            {
-                try
-                {
-                    rc = FstatNative(fd, buffer);
-                }
-                catch (EntryPointNotFoundException)
-                {
-                    rc = FxstatLegacyNative(LinuxLegacyStatVersion, fd, buffer);
-                }
-            }
-
-            if (rc == 0)
-            {
-                errno = 0;
-                return true;
-            }
-
-            errno = Marshal.GetLastPInvokeError();
-            return false;
-        }
-
-        public static bool TryFstatAt(int dirFd, string path, byte[] buffer, int flags, out int errno)
-        {
-            int rc;
-            if (OperatingSystem.IsMacOS())
-            {
-                rc = RuntimeInformation.ProcessArchitecture == Architecture.X64
-                    ? FstatAtMacX64Native(dirFd, path, buffer, flags)
-                    : FstatAtNative(dirFd, path, buffer, flags);
-            }
-            else
-            {
-                try
-                {
-                    rc = FstatAtNative(dirFd, path, buffer, flags);
-                }
-                catch (EntryPointNotFoundException)
-                {
-                    rc = FxstatAtLegacyNative(LinuxLegacyStatVersion, dirFd, path, buffer, flags);
-                }
-            }
-
-            if (rc == 0)
-            {
-                errno = 0;
-                return true;
-            }
-
-            errno = Marshal.GetLastPInvokeError();
-            return false;
-        }
-
-        [DllImport(LibC, EntryPoint = "geteuid", ExactSpelling = true)]
-        private static extern uint GetEuidNative();
-
-        [DllImport(LibC, EntryPoint = "openat", ExactSpelling = true, SetLastError = true)]
-        private static extern int OpenAtNoModeNative(
-            int dirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            int flags);
-
-        [DllImport(LibC, EntryPoint = "openat", ExactSpelling = true, SetLastError = true)]
-        private static extern int OpenAtCreateNative(
-            int dirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            int flags,
-            uint mode);
-
-        [DllImport(LibC, EntryPoint = "openat", ExactSpelling = true, SetLastError = true)]
-        private static extern int OpenAtCreateMacArm64Native(
-            int dirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            int flags,
-            nint unused3,
-            nint unused4,
-            nint unused5,
-            nint unused6,
-            nint unused7,
-            uint mode);
-
-        [DllImport(LibC, EntryPoint = "mkdirat", ExactSpelling = true, SetLastError = true)]
-        private static extern int MkdirAtNative(
-            int dirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            uint mode);
-
-        [DllImport(LibC, EntryPoint = "fchmod", ExactSpelling = true, SetLastError = true)]
-        private static extern int FchmodNative(int fd, uint mode);
-
-        [DllImport(LibC, EntryPoint = "renameat", ExactSpelling = true, SetLastError = true)]
-        private static extern int RenameAtNative(
-            int oldDirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string oldPath,
-            int newDirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string newPath);
-
-        [DllImport(LibC, EntryPoint = "unlinkat", ExactSpelling = true, SetLastError = true)]
-        private static extern int UnlinkAtNative(
-            int dirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            int flags);
-
-        [DllImport(LibC, EntryPoint = "fsync", ExactSpelling = true, SetLastError = true)]
-        private static extern int FsyncNative(int fd);
-
-        [DllImport(LibC, EntryPoint = "fstat", ExactSpelling = true, SetLastError = true)]
-        private static extern int FstatNative(int fd, [Out] byte[] buffer);
-
-        [DllImport(LibC, EntryPoint = "fstat$INODE64", ExactSpelling = true, SetLastError = true)]
-        private static extern int FstatMacX64Native(int fd, [Out] byte[] buffer);
-
-        [DllImport(LibC, EntryPoint = "__fxstat", ExactSpelling = true, SetLastError = true)]
-        private static extern int FxstatLegacyNative(int version, int fd, [Out] byte[] buffer);
-
-        [DllImport(LibC, EntryPoint = "fstatat", ExactSpelling = true, SetLastError = true)]
-        private static extern int FstatAtNative(
-            int dirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            [Out] byte[] buffer,
-            int flags);
-
-        [DllImport(LibC, EntryPoint = "fstatat$INODE64", ExactSpelling = true, SetLastError = true)]
-        private static extern int FstatAtMacX64Native(
-            int dirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            [Out] byte[] buffer,
-            int flags);
-
-        [DllImport(LibC, EntryPoint = "__fxstatat", ExactSpelling = true, SetLastError = true)]
-        private static extern int FxstatAtLegacyNative(
-            int version,
-            int dirFd,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            [Out] byte[] buffer,
-            int flags);
     }
 }

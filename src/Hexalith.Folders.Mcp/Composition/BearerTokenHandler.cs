@@ -1,4 +1,5 @@
 using Hexalith.Folders.AdapterCore;
+using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.Mcp.Credentials;
 
 namespace Hexalith.Folders.Mcp.Composition;
@@ -8,7 +9,8 @@ internal sealed class BearerTokenHandler : SafeBearerTokenHandler
 {
     /// <summary>Initializes a handler with the configured MCP credential policy.</summary>
     public BearerTokenHandler(McpCredentialResolver credentials)
-        : base((credentials ?? throw new ArgumentNullException(nameof(credentials))).ResolveToken)
+        : base(() => credentials.ResolveToken()
+            ?? throw new UnsafeCredentialFileException(CredentialFileFailureReason.NotFound))
     {
         ArgumentNullException.ThrowIfNull(credentials);
     }

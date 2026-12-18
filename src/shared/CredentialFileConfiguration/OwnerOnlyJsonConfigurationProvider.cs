@@ -7,8 +7,10 @@ using System.Text.Json;
 using System.Threading;
 
 using Hexalith.Folders.CredentialFiles;
+using Hexalith.Folders.EventStoreExtensions.Confidentiality;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
 
 namespace Hexalith.Folders.CredentialFileConfiguration;
 
@@ -29,9 +31,12 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
 
     private readonly OwnerOnlyJsonConfigurationSource _source;
     private readonly Lock _syncLock = new();
-    private FileSystemWatcher? _watcher;
+    private readonly string _fullPath;
+    private readonly IFileProvider? _hostProvider;
+    private CredentialFileWatch? _watch;
+    private DateTimeOffset _publishedAt;
+    private Timer? _recoveryTimer;
     private Timer? _debounceTimer;
-    private string? _watchedFileName;
     private bool _hasLoadedOnce;
     private bool _disposed;
 
@@ -39,10 +44,14 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
     /// Initializes a new instance of the <see cref="OwnerOnlyJsonConfigurationProvider"/> class.
     /// </summary>
     /// <param name="source">The configuration source.</param>
-    public OwnerOnlyJsonConfigurationProvider(OwnerOnlyJsonConfigurationSource source)
+    /// <param name="fullPath">Resolved physical path for every verified read.</param>
+    /// <param name="hostProvider">Host notification provider for a relative path.</param>
+    public OwnerOnlyJsonConfigurationProvider(OwnerOnlyJsonConfigurationSource source, string fullPath, IFileProvider? hostProvider)
     {
         ArgumentNullException.ThrowIfNull(source);
         _source = source;
+        _fullPath = fullPath;
+        _hostProvider = hostProvider;
     }
 
     /// <inheritdoc />
@@ -59,13 +68,24 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
 
             if (!_hasLoadedOnce)
             {
-                Dictionary<string, string?> initialData = ReadAndParseVerifiedJson();
-                Data = initialData;
-                _hasLoadedOnce = true;
-
-                if (_source.ReloadOnChange)
+                try
                 {
-                    StartWatcherLocked();
+                    if (_source.ReloadOnChange)
+                    {
+                        _debounceTimer = new Timer(OnDebounceElapsed);
+                        ArmWatcherLocked();
+                        // Recover even when a mount silently loses its directory watch.
+                        _recoveryTimer = new Timer(OnDebounceElapsed, null, 4000, 4000);
+                    }
+
+                    Data = ReadAndParseVerifiedJson();
+                    _hasLoadedOnce = true;
+                }
+                catch (Exception error)
+                {
+                    Dispose();
+                    throw new UnsafeCredentialFileException(error is UnsafeCredentialFileException rejected
+                        ? rejected.Reason : CredentialFileFailureReason.IoFailure);
                 }
 
                 return;
@@ -93,155 +113,79 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
 
             _disposed = true;
             _debounceTimer?.Dispose();
-            _debounceTimer = null;
-
-            if (_watcher is not null)
-            {
-                _watcher.EnableRaisingEvents = false;
-                _watcher.Changed -= OnFileSystemChanged;
-                _watcher.Created -= OnFileSystemChanged;
-                _watcher.Renamed -= OnFileSystemRenamed;
-                _watcher.Error -= OnWatcherError;
-                _watcher.Dispose();
-                _watcher = null;
-            }
+            _recoveryTimer?.Dispose();
+            _watch?.Dispose();
         }
     }
 
-    private void StartWatcherLocked()
+    private void ArmWatcherLocked()
     {
-        Timer? timer = null;
-        FileSystemWatcher? watcher = null;
+        CredentialFileWatch? previous = _watch;
+        _watch = null;
+        _watch = OwnerOnlyCredentialFile.WithIoDeadline(token =>
+        {
+            previous?.Dispose();
+            token.ThrowIfCancellationRequested();
+            return new CredentialFileWatch(_hostProvider, _source.FilePath, _fullPath, ScheduleReload);
+        });
+    }
+
+    private void ScheduleReload(object? state)
+    {
         try
         {
-            string fullPath = Path.GetFullPath(_source.FilePath);
-            string? directory = Path.GetDirectoryName(fullPath);
-            string fileName = Path.GetFileName(fullPath);
-            if (string.IsNullOrEmpty(directory) || string.IsNullOrEmpty(fileName) || !Directory.Exists(directory))
-            {
-                return;
-            }
-
-            _watchedFileName = fileName;
-            timer = new Timer(OnDebounceElapsed, state: null, Timeout.Infinite, Timeout.Infinite);
-
-            watcher = new FileSystemWatcher(directory)
-            {
-                IncludeSubdirectories = false,
-                NotifyFilter = NotifyFilters.LastWrite
-                    | NotifyFilters.Size
-                    | NotifyFilters.FileName
-                    | NotifyFilters.Security
-                    | NotifyFilters.Attributes,
-            };
-
-            watcher.Changed += OnFileSystemChanged;
-            watcher.Created += OnFileSystemChanged;
-            watcher.Renamed += OnFileSystemRenamed;
-            watcher.Error += OnWatcherError;
-            watcher.EnableRaisingEvents = true;
-
-            _debounceTimer = timer;
-            _watcher = watcher;
+            _debounceTimer?.Change(_source.ReloadDelayMilliseconds, Timeout.Infinite);
         }
-        catch (Exception)
+        catch (ObjectDisposedException)
         {
-            if (watcher is not null)
-            {
-                try
-                {
-                    watcher.EnableRaisingEvents = false;
-                    watcher.Changed -= OnFileSystemChanged;
-                    watcher.Created -= OnFileSystemChanged;
-                    watcher.Renamed -= OnFileSystemRenamed;
-                    watcher.Error -= OnWatcherError;
-                    watcher.Dispose();
-                }
-                catch (Exception)
-                {
-                    // Best-effort cleanup of partially initialized watcher.
-                }
-            }
-
-            timer?.Dispose();
-            _watcher = null;
-            _debounceTimer = null;
-            _watchedFileName = null;
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
-    }
-
-    private void OnFileSystemChanged(object sender, FileSystemEventArgs e)
-    {
-        if (MatchesWatchedFile(e.Name))
-        {
-            ScheduleDebouncedReload();
-        }
-    }
-
-    private void OnFileSystemRenamed(object sender, RenamedEventArgs e)
-    {
-        if (MatchesWatchedFile(e.Name) || MatchesWatchedFile(e.OldName))
-        {
-            ScheduleDebouncedReload();
-        }
-    }
-
-    private void OnWatcherError(object sender, ErrorEventArgs e)
-    {
-        // Trigger a re-verification on watcher buffer overflow; unsafe state still fails closed.
-        ScheduleDebouncedReload();
-    }
-
-    private bool MatchesWatchedFile(string? candidateName)
-    {
-        string? target = _watchedFileName;
-        if (string.IsNullOrEmpty(target) || string.IsNullOrEmpty(candidateName))
-        {
-            return false;
-        }
-
-        StringComparison comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-        return string.Equals(candidateName, target, comparison);
-    }
-
-    private void ScheduleDebouncedReload()
-    {
-        lock (_syncLock)
-        {
-            if (_disposed || _debounceTimer is null)
-            {
-                return;
-            }
-
-            _ = _debounceTimer.Change(_source.ReloadDelayMilliseconds, Timeout.Infinite);
+            // A notification raced shutdown.
         }
     }
 
     private void OnDebounceElapsed(object? state)
     {
-        bool reloaded = false;
-        CredentialFileFailureReason? rejectedReason = null;
-
-        lock (_syncLock)
+        try
         {
-            if (_disposed)
+            bool reloaded;
+            CredentialFileFailureReason? rejectedReason;
+            lock (_syncLock)
             {
-                return;
+                if (_disposed)
+                {
+                    return;
+                }
+
+                try
+                {
+                    ArmWatcherLocked();
+                }
+                catch (UnsafeCredentialFileException)
+                {
+                    // A broken notification service must not prevent periodic verified reads.
+                }
+
+                (reloaded, rejectedReason) = TryReloadLocked();
             }
 
-            (reloaded, rejectedReason) = TryReloadLocked();
+            if (reloaded)
+            {
+                try
+                {
+                    OnReload();
+                }
+                catch (Exception)
+                {
+                    InvokeReloadRejectedSafely(CredentialFileFailureReason.NotificationFailed);
+                }
+            }
+            else if (rejectedReason.HasValue)
+            {
+                InvokeReloadRejectedSafely(rejectedReason.Value);
+            }
         }
-
-        if (reloaded)
+        catch (Exception)
         {
-            OnReload();
-        }
-        else if (rejectedReason.HasValue)
-        {
-            InvokeReloadRejectedSafely(rejectedReason.Value);
+            InvokeReloadRejectedSafely(CredentialFileFailureReason.IoFailure);
         }
     }
 
@@ -250,6 +194,11 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
         try
         {
             Dictionary<string, string?> nextData = ReadAndParseVerifiedJson();
+            if (nextData.Count == Data.Count && nextData.SequenceEqual(Data))
+            {
+                return (false, null);
+            }
+
             Data = nextData;
             return (true, null);
         }
@@ -279,7 +228,7 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
     private Dictionary<string, string?> ReadAndParseVerifiedJson()
     {
         byte[] bytes = OwnerOnlyCredentialFile.ReadBytes(
-            _source.FilePath,
+            _fullPath,
             _source.Policy,
             _source.MaxBytes,
             platform: _source.Platform);
@@ -295,6 +244,7 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
 
             Dictionary<string, string?> data = new(StringComparer.OrdinalIgnoreCase);
             VisitObject(document.RootElement, prefix: null, data);
+            ValidateKeys(data);
             return data;
         }
         catch (UnsafeCredentialFileException)
@@ -316,6 +266,44 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
         finally
         {
             CryptographicOperations.ZeroMemory(bytes);
+        }
+    }
+
+    private void ValidateKeys(Dictionary<string, string?> data)
+    {
+        try
+        {
+            using ConfigurationManager candidate = new();
+            candidate.AddInMemoryCollection(data);
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            using ConfidentialTenantKeyRing keys = ConfigurationConfidentialTenantKeyLoader.LoadKeyRing(candidate, now);
+            IConfigurationSection[] tenants = candidate.GetSection("Folders:Confidentiality:Tenants").GetChildren().ToArray();
+            if (tenants.Length == 0 || tenants.Any(tenant => keys.GetActiveKeyAliasId(tenant.Key, now) is null))
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+            }
+
+            if (_hasLoadedOnce)
+            {
+                // Simulate the real transition on a disposable ring. In particular a new alias
+                // cannot reuse the previous active material, even if it is valid in isolation.
+                using ConfigurationManager previous = new();
+                previous.AddInMemoryCollection(Data);
+                using ConfidentialTenantKeyRing preview = ConfigurationConfidentialTenantKeyLoader.LoadKeyRing(previous, _publishedAt);
+                foreach (IConfigurationSection tenant in tenants)
+                {
+                    if (!ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(candidate, preview, tenant.Key, now))
+                    {
+                        throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+                    }
+                }
+            }
+
+            _publishedAt = now;
+        }
+        catch (Exception)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
         }
     }
 

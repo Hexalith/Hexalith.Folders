@@ -3,6 +3,8 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
 
+using Microsoft.Win32.SafeHandles;
+
 namespace Hexalith.Folders.CredentialFiles;
 
 /// <summary>
@@ -90,102 +92,44 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             ?? throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
         string fileName = Path.GetFileName(fullPath);
 
-        if (_aclStore.HasReparsePointInPath(parentDirectory) || _aclStore.HasReparsePointInPath(fullPath))
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-        }
-
-        WindowsAclSnapshot existingSnapshot = SafeGetPathSnapshot(fullPath);
-        if (existingSnapshot.IsReparsePoint)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-        }
-
-        if (existingSnapshot.Exists)
-        {
-            if (!existingSnapshot.IsRegularFile)
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.NonRegularFile);
-            }
-
-            if (string.IsNullOrWhiteSpace(existingSnapshot.OwnerSid)
-                || !string.Equals(existingSnapshot.OwnerSid, existingSnapshot.CurrentUserSid, StringComparison.Ordinal))
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.WrongOwner);
-            }
-        }
-
-        _aclStore.EnsureOwnerOnlyDirectory(parentDirectory);
-
-        string tempPath = Path.Combine(
-            parentDirectory,
-            $".{fileName}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}.tmp");
-
-        bool tempCreated = false;
+        using SafeFileHandle parent = _aclStore.OpenParent(parentDirectory, createMissing: true);
+        VerifyDestination();
+        string tempName = $".{fileName}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}.tmp";
+        using FileStream temp = _aclStore.CreateOwnerOnlyTempFile(parent, tempName);
         bool replaced = false;
         try
         {
-            using (FileStream tempStream = _aclStore.CreateOwnerOnlyTempFile(tempPath))
-            {
-                tempCreated = true;
-
-                // Verify owner-only ACL on the open temp handle BEFORE writing any secret byte.
-                WindowsAclSnapshot tempSnapshot = _aclStore.GetSnapshot(tempStream, tempPath);
-                CredentialFileFailureReason? tempFailure = EvaluateSnapshot(tempSnapshot);
-                if (tempFailure is not null)
-                {
-                    throw new UnsafeCredentialFileException(tempFailure.Value);
-                }
-
-                byte[] chunkBuffer = new byte[Math.Min(ReadChunkSize, Math.Max(1, content.Length))];
-                try
-                {
-                    int offset = 0;
-                    while (offset < content.Length)
-                    {
-                        EnsureNotCanceled(cancellationToken);
-                        int count = Math.Min(chunkBuffer.Length, content.Length - offset);
-                        content.Slice(offset, count).CopyTo(chunkBuffer);
-                        tempStream.Write(chunkBuffer, 0, count);
-                        offset += count;
-                    }
-
-                    EnsureNotCanceled(cancellationToken);
-                    tempStream.Flush(flushToDisk: true);
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(chunkBuffer);
-                }
-            }
-
+            VerifyTemporary();
             EnsureNotCanceled(cancellationToken);
-            if (_aclStore.HasReparsePointInPath(fullPath))
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-            }
-
-            _aclStore.ReplaceAtomic(tempPath, fullPath);
+            temp.Write(content);
+            EnsureNotCanceled(cancellationToken);
+            temp.Flush(flushToDisk: true);
+            VerifyTemporary();
+            VerifyDestination();
+            EnsureNotCanceled(cancellationToken);
+            _aclStore.ReplaceAtomic(temp, parent, fileName);
             replaced = true;
-        }
-        catch (UnsafeCredentialFileException)
-        {
-            throw;
-        }
-        catch (OperationCanceledException)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.Canceled);
-        }
-        catch (Exception)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
         }
         finally
         {
-            if (tempCreated && !replaced)
+            if (!replaced)
             {
-                _aclStore.DeleteTempQuietly(tempPath);
+                _aclStore.DeleteTemporary(temp);
             }
+        }
+
+        void VerifyTemporary()
+        {
+            if (EvaluateSnapshot(_aclStore.GetSnapshot(temp)) is { } failure)
+            {
+                throw new UnsafeCredentialFileException(failure);
+            }
+        }
+
+        void VerifyDestination()
+        {
+            using FileStream? existing = OpenChild(parent, fileName, CredentialFilePermissionPolicy.FailClosed,
+                int.MaxValue, allowMissing: true, cancellationToken);
         }
     }
 
@@ -228,17 +172,13 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         bool ownerHasWrite = false;
         foreach (WindowsAclRule rule in snapshot.Rules)
         {
-            if (!string.Equals(rule.IdentitySid, snapshot.OwnerSid, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
+            // Never strip a possible group denial during DACL repair.
             if (rule.IsDeny && rule.DeniesReadOrWrite)
             {
                 return CredentialFileFailureReason.OwnerAccessDenied;
             }
 
-            if (!rule.IsDeny)
+            if (!rule.IsDeny && string.Equals(rule.IdentitySid, snapshot.OwnerSid, StringComparison.Ordinal))
             {
                 if (rule.AllowsRead)
                 {
@@ -357,49 +297,10 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
     {
         EnsureNotCanceled(cancellationToken);
 
-        // Inspect reparse-point attributes (including dangling file/dir symlinks) BEFORE calling GetAccessControl or opening.
-        if (_aclStore.HasReparsePointInPath(fullPath))
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-        }
-
-        WindowsAclSnapshot preSnapshot = SafeGetPathSnapshot(fullPath);
-        if (preSnapshot.IsReparsePoint)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-        }
-
-        if (!preSnapshot.Exists)
-        {
-            if (allowMissing)
-            {
-                return null;
-            }
-
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.NotFound);
-        }
-
-        if (!preSnapshot.IsRegularFile)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.NonRegularFile);
-        }
-
-        // Reject owner/access violations before opening if already observable on the pre-open snapshot.
-        CredentialFileFailureReason? preFailure = EvaluateSnapshot(preSnapshot);
-        if (preFailure is CredentialFileFailureReason.WrongOwner or CredentialFileFailureReason.OwnerAccessDenied)
-        {
-            throw new UnsafeCredentialFileException(preFailure.Value);
-        }
-
-        FileStream stream;
         try
         {
-            bool requestWriteDac = policy == CredentialFilePermissionPolicy.RepairUnsafePermissions;
-            stream = _aclStore.OpenReadNoFollow(fullPath, requestWriteDac);
-        }
-        catch (UnsafeCredentialFileException)
-        {
-            throw;
+            using SafeFileHandle parent = _aclStore.OpenParent(Path.GetDirectoryName(fullPath)!, createMissing: false);
+            return OpenChild(parent, Path.GetFileName(fullPath), policy, maxBytes, allowMissing, cancellationToken);
         }
         catch (FileNotFoundException)
         {
@@ -410,7 +311,22 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
 
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.NotFound);
         }
-        catch (DirectoryNotFoundException)
+    }
+
+    private FileStream? OpenChild(SafeFileHandle parent, string name, CredentialFilePermissionPolicy policy,
+        int maxBytes, bool allowMissing, CancellationToken cancellationToken)
+    {
+        FileStream stream;
+        try
+        {
+            bool requestWriteDac = policy == CredentialFilePermissionPolicy.RepairUnsafePermissions;
+            stream = _aclStore.OpenReadNoFollow(parent, name, requestWriteDac);
+        }
+        catch (UnsafeCredentialFileException)
+        {
+            throw;
+        }
+        catch (FileNotFoundException)
         {
             if (allowMissing)
             {
@@ -431,7 +347,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         try
         {
             EnsureNotCanceled(cancellationToken);
-            WindowsAclSnapshot handleSnapshot = _aclStore.GetSnapshot(stream, fullPath);
+            WindowsAclSnapshot handleSnapshot = _aclStore.GetSnapshot(stream);
             CredentialFileFailureReason? failure = EvaluateSnapshot(handleSnapshot);
 
             if (failure is not null)
@@ -439,7 +355,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
                 if (failure == CredentialFileFailureReason.UnsafeAcl
                     && policy == CredentialFilePermissionPolicy.RepairUnsafePermissions)
                 {
-                    RepairAndReverify(stream, fullPath, handleSnapshot.OwnerSid!, cancellationToken);
+                    RepairAndReverify(stream, handleSnapshot.OwnerSid!, cancellationToken);
                 }
                 else
                 {
@@ -463,7 +379,6 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
 
     private void RepairAndReverify(
         FileStream openStream,
-        string fullPath,
         string ownerSid,
         CancellationToken cancellationToken)
     {
@@ -472,7 +387,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             EnsureNotCanceled(cancellationToken);
             _aclStore.ApplyOwnerOnlyDacl(openStream, ownerSid);
             EnsureNotCanceled(cancellationToken);
-            WindowsAclSnapshot verified = _aclStore.GetSnapshot(openStream, fullPath);
+            WindowsAclSnapshot verified = _aclStore.GetSnapshot(openStream);
             if (EvaluateSnapshot(verified) is not null)
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.RepairFailed);
@@ -489,26 +404,6 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         catch (Exception)
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.RepairFailed);
-        }
-    }
-
-    private WindowsAclSnapshot SafeGetPathSnapshot(string fullPath)
-    {
-        try
-        {
-            return _aclStore.GetSnapshot(fullPath);
-        }
-        catch (UnsafeCredentialFileException)
-        {
-            throw;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied);
-        }
-        catch (Exception)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
         }
     }
 

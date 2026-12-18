@@ -47,7 +47,8 @@ public sealed class WorkloadEnrollmentConfigurationTests
             clients = Array.Empty<object>(),
         });
         if (fault == "duplicate") json = json.Replace("\"schema\":", "\"schema\":\"duplicate\",\"schema\":", StringComparison.Ordinal);
-        string owned = Path.Combine(Path.GetTempPath(), "workload-enrollment-test-" + Path.GetRandomFileName());
+        string directory = Path.Combine(Path.GetTempPath(), "workload-enrollment-test-" + Path.GetRandomFileName());
+        string owned = Path.Combine(directory, "manifest.json");
         try
         {
             byte[] bytes = Encoding.UTF8.GetBytes(json);
@@ -60,7 +61,14 @@ public sealed class WorkloadEnrollmentConfigurationTests
             (await Should.ThrowAsync<InvalidOperationException>(() => PlatformWorkloadEnrollment.ConfigureAsync(builder, TestContext.Current.CancellationToken)))
                 .Message.ShouldStartWith("Protected workload enrollment verification refused.");
         }
-        finally { File.Delete(owned); }
+        finally
+        {
+            File.Delete(owned);
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory);
+            }
+        }
     }
 
     /// <summary>The same final inventory rejects a foreign selected tenant and pre-normalization Tenants storage.</summary>

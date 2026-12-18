@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Net;
 using System.Threading.Tasks;
@@ -38,7 +39,7 @@ public sealed class CredentialSourcingE2ETests
 
         exit.ShouldBe(0);
         harness.ClientFactoryInvoked.ShouldBeTrue();
-        harness.CapturedToken.ShouldBe("env-token");
+        string.Equals(harness.CapturedToken, "env-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -58,11 +59,12 @@ public sealed class CredentialSourcingE2ETests
 
         exit.ShouldBe(0);
         harness.ClientFactoryInvoked.ShouldBeTrue();
-        harness.CapturedToken.ShouldBe("file-token");
+        string.Equals(harness.CapturedToken, "file-token", StringComparison.Ordinal).ShouldBeTrue();
 
         if (File.Exists(harness.CredentialsFilePath))
         {
             File.Delete(harness.CredentialsFilePath);
+            Directory.Delete(Path.GetDirectoryName(harness.CredentialsFilePath)!);
         }
     }
 
@@ -82,7 +84,7 @@ public sealed class CredentialSourcingE2ETests
 
         exit.ShouldBe(0);
         harness.ClientFactoryInvoked.ShouldBeTrue();
-        harness.CapturedToken.ShouldBe("flag-token");
+        string.Equals(harness.CapturedToken, "flag-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -101,6 +103,6 @@ public sealed class CredentialSourcingE2ETests
             "--request", "{}");
 
         exit.ShouldBe(0);
-        harness.CapturedToken.ShouldBe("env-token");
+        string.Equals(harness.CapturedToken, "env-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 }

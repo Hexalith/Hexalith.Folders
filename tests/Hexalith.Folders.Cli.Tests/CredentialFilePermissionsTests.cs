@@ -1,9 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,8 +13,6 @@ using Hexalith.Folders.Cli.Credentials;
 using Hexalith.Folders.Cli.Tests.TestSupport;
 using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
-
-using Microsoft.Win32.SafeHandles;
 
 using Shouldly;
 
@@ -57,7 +56,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             // Standalone run: still verify non-vacuous atomic 0600 creation in sandbox.
             string standalone = Path.Combine(_sandboxDir, "standalone-private", "credentials.json");
             OwnerOnlyCredentialFile.WriteTextAtomic(standalone, "{\"tenants\":{\"default\":{\"token\":\"standalone-tok\"}}}", cancellationToken: TestContext.Current.CancellationToken);
-            OwnerOnlyCredentialFile.ReadText(standalone, cancellationToken: TestContext.Current.CancellationToken).ShouldContain("standalone-tok");
+            OwnerOnlyCredentialFile.ReadText(standalone, cancellationToken: TestContext.Current.CancellationToken).Contains("standalone-tok", StringComparison.Ordinal).ShouldBeTrue();
             if (!OperatingSystem.IsWindows())
             {
                 AssertUnixMode(standalone, CredentialFileConstants.RequiredFileMode);
@@ -67,7 +66,20 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             return;
         }
 
-        OwnerOnlyCredentialFile.WriteTextAtomic(target, payload ?? string.Empty, cancellationToken: TestContext.Current.CancellationToken);
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        bool verifiedEmpty = false;
+        UnixCredentialFilePlatform platform = new(beforeFirstWrite: handle =>
+        {
+            verifiedEmpty = !OperatingSystem.IsWindows() && RandomAccess.GetLength(handle) == 0
+                && File.GetUnixFileMode(handle) == CredentialFileConstants.RequiredFileMode;
+        });
+        OwnerOnlyCredentialFile.WriteTextAtomic(target, payload ?? string.Empty,
+            platform: platform, cancellationToken: TestContext.Current.CancellationToken);
+        verifiedEmpty.ShouldBeTrue("Staging mode or length was invalid before writing.");
     }
 
     [Theory]
@@ -109,9 +121,9 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             Task<string> stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
             await process.WaitForExitAsync(timeout.Token).ConfigureAwait(true);
 
-            string stdout = await stdoutTask.ConfigureAwait(true);
-            string stderr = await stderrTask.ConfigureAwait(true);
-            process.ExitCode.ShouldBe(0, $"Child process failed: stdout={stdout} stderr={stderr}");
+            _ = await stdoutTask.ConfigureAwait(true);
+            _ = await stderrTask.ConfigureAwait(true);
+            process.ExitCode.ShouldBe(0, "Owner-only child probe failed.");
         }
         finally
         {
@@ -126,8 +138,8 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         File.Exists(targetPath).ShouldBeTrue();
         AssertUnixMode(privateParent, CredentialFileConstants.RequiredDirectoryMode);
         AssertUnixMode(targetPath, CredentialFileConstants.RequiredFileMode);
-        OwnerOnlyCredentialFile.ReadText(targetPath, cancellationToken: TestContext.Current.CancellationToken).ShouldBe(payload);
-        Directory.GetFiles(privateParent, "*.tmp").ShouldBeEmpty();
+        string.Equals(OwnerOnlyCredentialFile.ReadText(targetPath, cancellationToken: TestContext.Current.CancellationToken), payload, StringComparison.Ordinal).ShouldBeTrue();
+        Directory.GetFiles(privateParent, "*.tmp").Length.ShouldBe(0);
     }
 
     [Fact]
@@ -137,7 +149,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         CredentialStore store = new(path);
 
         store.WriteToken("default", "initial-token");
-        store.TryReadToken("default").ShouldBe("initial-token");
+        string.Equals(store.TryReadToken("default"), "initial-token", StringComparison.Ordinal).ShouldBeTrue();
         if (!OperatingSystem.IsWindows())
         {
             AssertUnixMode(Path.GetDirectoryName(path)!, CredentialFileConstants.RequiredDirectoryMode);
@@ -147,18 +159,194 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         string originalSnapshot = OwnerOnlyCredentialFile.ReadText(path, cancellationToken: TestContext.Current.CancellationToken);
 
         store.WriteToken("acme", "acme-token");
-        store.TryReadToken("default").ShouldBe("initial-token");
-        store.TryReadToken("acme").ShouldBe("acme-token");
+        string.Equals(store.TryReadToken("default"), "initial-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(store.TryReadToken("acme"), "acme-token", StringComparison.Ordinal).ShouldBeTrue();
 
         store.Restore(originalSnapshot);
-        store.TryReadToken("default").ShouldBe("initial-token");
-        store.TryReadToken("acme").ShouldBeNull();
+        string.Equals(store.TryReadToken("default"), "initial-token", StringComparison.Ordinal).ShouldBeTrue();
+        (store.TryReadToken("acme") is null).ShouldBeTrue();
         if (!OperatingSystem.IsWindows())
         {
             AssertUnixMode(path, CredentialFileConstants.RequiredFileMode);
         }
 
-        Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp").ShouldBeEmpty();
+        Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp").Length.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(65001)]
+    [InlineData(1200)]
+    [InlineData(1201)]
+    [InlineData(12000)]
+    [InlineData(12001)]
+    public void BomCredentialPreservesFilePrecedence(int codePage)
+    {
+        string path = Path.Combine(_sandboxDir, "bom.json");
+        Encoding encoding = Encoding.GetEncoding(codePage);
+        const string json = """{"tenants":{"default":{"token":"file-value"}}}""";
+        OwnerOnlyCredentialFile.WriteBytesAtomic(path, [.. encoding.GetPreamble(), .. encoding.GetBytes(json)],
+            cancellationToken: TestContext.Current.CancellationToken);
+        CredentialResolver resolver = new(_ => null, path);
+        string.Equals(resolver.ResolveToken("fallback"), "file-value", StringComparison.Ordinal).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnsafeRestoreNeedsExplicitRepair(bool binary)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string path = Path.Combine(_sandboxDir, "restore.json");
+        CredentialStore store = new(path);
+        store.Restore("prior");
+        SetUnixMode(path, CredentialFileConstants.RequiredFileMode | UnixFileMode.GroupRead);
+        void Restore(CredentialStore target)
+        {
+            if (binary)
+            {
+                target.Restore("next"u8);
+            }
+            else
+            {
+                target.Restore("next");
+            }
+        }
+
+        Should.Throw<UnsafeCredentialFileException>(() => Restore(store)).Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
+        string.Equals(File.ReadAllText(path), "prior", StringComparison.Ordinal).ShouldBeTrue();
+        Restore(new CredentialStore(path, CredentialFilePermissionPolicy.RepairUnsafePermissions));
+        AssertUnixMode(path, CredentialFileConstants.RequiredFileMode);
+        string.Equals(File.ReadAllText(path), "next", StringComparison.Ordinal).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void UntrustedDirectoryAndSwappedStagingEntryCannotPublish()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string directory = Path.Combine(_sandboxDir, "publish");
+        string path = Path.Combine(directory, "target");
+        CredentialStore store = new(path);
+        store.Restore("prior");
+        SetUnixMode(directory, CredentialFileConstants.RequiredDirectoryMode | UnixFileMode.GroupWrite);
+        Should.Throw<UnsafeCredentialFileException>(() => store.Restore("next")).Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
+        SetUnixMode(directory, CredentialFileConstants.RequiredDirectoryMode);
+        bool swapped = false;
+        UnixCredentialFilePlatform platform = new(beforeFirstWrite: _ =>
+        {
+            string temp = Directory.GetFiles(directory, "*.tmp").Single();
+            File.Move(temp, Path.Combine(directory, "moved"));
+            File.WriteAllText(temp, "swap");
+            if (!OperatingSystem.IsWindows())
+            {
+                SetUnixMode(temp, CredentialFileConstants.RequiredFileMode);
+            }
+            swapped = true;
+        });
+        Should.Throw<UnsafeCredentialFileException>(() => OwnerOnlyCredentialFile.WriteTextAtomic(
+            path, "next", platform: platform, cancellationToken: TestContext.Current.CancellationToken))
+            .Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
+        swapped.ShouldBeTrue();
+        string.Equals(File.ReadAllText(path), "prior", StringComparison.Ordinal).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NativeMacExtendedAccessIsRejectedEvenWithRepair()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            Assert.Skip("Requires macOS extended ACLs.");
+        }
+
+        string path = Path.Combine(_sandboxDir, "acl");
+        CredentialStore store = new(path, CredentialFilePermissionPolicy.RepairUnsafePermissions);
+        store.Restore("prior");
+        using Process chmod = Process.Start(new ProcessStartInfo("/bin/chmod")
+        {
+            ArgumentList = { "+a", "everyone allow read", path },
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        })!;
+        chmod.WaitForExit(5000).ShouldBeTrue();
+        chmod.ExitCode.ShouldBe(0);
+        Should.Throw<UnsafeCredentialFileException>(() => store.TryReadToken("default")).Reason.ShouldBe(CredentialFileFailureReason.UnsafeAcl);
+        Should.Throw<UnsafeCredentialFileException>(() => store.Restore("next")).Reason.ShouldBe(CredentialFileFailureReason.UnsafeAcl);
+    }
+
+    [Fact]
+    public void NativeWindowsRejectsJunctionAncestorsAndDanglingLinks()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Requires Windows NTFS.");
+            return;
+        }
+
+        string directory = Path.Combine(_sandboxDir, "directory");
+        string link = Path.Combine(_sandboxDir, "junction");
+        new CredentialStore(Path.Combine(directory, "credential")).Restore("initial");
+        using Process junction = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+        {
+            WorkingDirectory = _sandboxDir,
+            ArgumentList = { "/d", "/c", "mklink", "/J", "junction", "directory" },
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        })!;
+        junction.WaitForExit(5000).ShouldBeTrue();
+        junction.ExitCode.ShouldBe(0);
+        CredentialStore linked = new(Path.Combine(link, "credential"));
+        Should.Throw<UnsafeCredentialFileException>(() => linked.ValidateExisting()).Reason.ShouldBe(CredentialFileFailureReason.SymlinkOrReparsePoint);
+        Should.Throw<UnsafeCredentialFileException>(() => linked.Restore("next")).Reason.ShouldBe(CredentialFileFailureReason.SymlinkOrReparsePoint);
+        Directory.Move(directory, Path.Combine(_sandboxDir, "moved"));
+        Should.Throw<UnsafeCredentialFileException>(() => linked.ValidateExisting()).Reason.ShouldBe(CredentialFileFailureReason.SymlinkOrReparsePoint);
+        Directory.Delete(link);
+    }
+
+    [Fact]
+    public void NativeWindowsRepairPersistsAndGroupDenialSurvivesReplacementAttempts()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Requires Windows NTFS.");
+            return;
+        }
+
+        string path = Path.Combine(_sandboxDir, "private", "credential");
+        CredentialStore store = new(path);
+        store.Restore("prior");
+        FileInfo file = new(path);
+        SecurityIdentifier everyone = new(WellKnownSidType.WorldSid, null);
+        FileSecurity security = file.GetAccessControl();
+        security.AddAccessRule(new FileSystemAccessRule(everyone, FileSystemRights.ReadData, AccessControlType.Allow));
+        file.SetAccessControl(security);
+        Should.Throw<UnsafeCredentialFileException>(() => store.Restore("next")).Reason.ShouldBe(CredentialFileFailureReason.UnsafeAcl);
+        CredentialStore repair = new(path, CredentialFilePermissionPolicy.RepairUnsafePermissions);
+        repair.ValidateExisting();
+        file.GetAccessControl().AreAccessRulesProtected.ShouldBeTrue();
+        store.ValidateExisting();
+        store.Restore("next");
+        store.ValidateExisting();
+        string.Equals(File.ReadAllText(path), "next", StringComparison.Ordinal).ShouldBeTrue();
+        // Isolate sharing errors from access checks on the denial below.
+        using (FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Should.Throw<UnsafeCredentialFileException>(() => store.TryReadToken("default")).Reason.ShouldBe(CredentialFileFailureReason.IoFailure);
+        }
+
+        security = file.GetAccessControl();
+        security.AddAccessRule(new FileSystemAccessRule(everyone, FileSystemRights.WriteData, AccessControlType.Deny));
+        file.SetAccessControl(security);
+        Should.Throw<UnsafeCredentialFileException>(() => repair.Restore("denied")).Reason.ShouldBe(CredentialFileFailureReason.OwnerAccessDenied);
+        file.GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>().Any(rule => OperatingSystem.IsWindows() && rule.AccessControlType == AccessControlType.Deny).ShouldBeTrue();
     }
 
     [Fact]
@@ -180,9 +368,9 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             OwnerOnlyCredentialFile.WriteTextAtomic(path, "replacement-secret", platform: faultyPlatform, cancellationToken: TestContext.Current.CancellationToken));
 
         ex.Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
-        ex.Message.ShouldBe(CredentialFileConstants.RejectionMessage);
-        OwnerOnlyCredentialFile.ReadText(path, cancellationToken: TestContext.Current.CancellationToken).ShouldBe("original-safe-bytes");
-        Directory.GetFiles(_sandboxDir, "*.tmp").ShouldBeEmpty();
+        string.Equals(ex.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(OwnerOnlyCredentialFile.ReadText(path, cancellationToken: TestContext.Current.CancellationToken), "original-safe-bytes", StringComparison.Ordinal).ShouldBeTrue();
+        Directory.GetFiles(_sandboxDir, "*.tmp").Length.ShouldBe(0);
     }
 
     [Theory]
@@ -217,14 +405,14 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             UnsafeCredentialFileException seamEx = Should.Throw<UnsafeCredentialFileException>(() =>
                 OwnerOnlyCredentialFile.ReadText(path, platform: seamPlatform, cancellationToken: TestContext.Current.CancellationToken));
             seamEx.Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
-            seamEx.Message.ShouldBe(CredentialFileConstants.RejectionMessage);
+            string.Equals(seamEx.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
             return;
         }
 
         UnsafeCredentialFileException ex = Should.Throw<UnsafeCredentialFileException>(() =>
             OwnerOnlyCredentialFile.ReadText(path, cancellationToken: TestContext.Current.CancellationToken));
         ex.Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
-        ex.Message.ShouldBe(CredentialFileConstants.RejectionMessage);
+        string.Equals(ex.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
 
         CliTestHarness harness = new() { CredentialsFilePath = path };
         int exit = await harness.RunAsync(
@@ -238,10 +426,10 @@ public sealed class CredentialFilePermissionsTests : IDisposable
 
         exit.ShouldBe(64);
         harness.ClientFactoryInvoked.ShouldBeFalse();
-        harness.Console.StdErr.ShouldContain("client_configuration_error");
-        harness.Console.StdErr.ShouldContain(CredentialFileConstants.RejectionMessage);
-        harness.Console.StdErr.ShouldNotContain("secret-should-not-read");
-        harness.Console.StdErr.ShouldNotContain(UniquePathSentinel);
+        harness.Console.StdErr.Contains("client_configuration_error", StringComparison.Ordinal).ShouldBeTrue();
+        harness.Console.StdErr.Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
+        harness.Console.StdErr.Contains("secret-should-not-read", StringComparison.Ordinal).ShouldBeFalse();
+        harness.Console.StdErr.Contains(UniquePathSentinel, StringComparison.Ordinal).ShouldBeFalse();
     }
 
     [Theory]
@@ -346,7 +534,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             .Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
 
         string repaired = OwnerOnlyCredentialFile.ReadText(path, CredentialFilePermissionPolicy.RepairUnsafePermissions, cancellationToken: TestContext.Current.CancellationToken);
-        repaired.ShouldContain("repaired-token");
+        repaired.Contains("repaired-token", StringComparison.Ordinal).ShouldBeTrue();
         AssertUnixMode(path, CredentialFileConstants.RequiredFileMode);
 
         // Simulated fchmod failure -> RepairFailed.
@@ -386,7 +574,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         Should.Throw<UnsafeCredentialFileException>(() =>
             OwnerOnlyCredentialFile.WriteTextAtomic(fileLink, "overwrite-attempt", cancellationToken: TestContext.Current.CancellationToken))
             .Reason.ShouldBe(CredentialFileFailureReason.SymlinkOrReparsePoint);
-        OwnerOnlyCredentialFile.ReadText(realFile, cancellationToken: TestContext.Current.CancellationToken).ShouldBe("real-secret");
+        string.Equals(OwnerOnlyCredentialFile.ReadText(realFile, cancellationToken: TestContext.Current.CancellationToken), "real-secret", StringComparison.Ordinal).ShouldBeTrue();
 
         // 2. Dangling symlink
         string danglingLink = Path.Combine(_sandboxDir, "dangling-link.json");
@@ -435,7 +623,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         const string ownerSid = "S-1-5-21-1000-1000-1000-1001";
         const string otherSid = "S-1-5-21-1000-1000-1000-2002";
         string backingFile = Path.Combine(_sandboxDir, "windows-seam-creds.json");
-        File.WriteAllText(backingFile, "{\"tenants\":{\"default\":{\"token\":\"win-token\"}}}");
+        OwnerOnlyCredentialFile.WriteTextAtomic(backingFile, "{\"tenants\":{\"default\":{\"token\":\"win-token\"}}}", cancellationToken: TestContext.Current.CancellationToken);
 
         // 1. Protected owner-only ACL passes (and FailClosed does not request WRITE_DAC).
         FakeWindowsAclStore safeStore = new(
@@ -443,7 +631,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             CreateSnapshot(ownerSid, ownerSid, protectedDacl: true,
                 new WindowsAclRule(ownerSid, IsDeny: false, AllowsRead: true, AllowsWrite: true, DeniesReadOrWrite: false, IsInherited: false)));
         WindowsCredentialFilePlatform safePlatform = new(safeStore);
-        OwnerOnlyCredentialFile.ReadText(backingFile, platform: safePlatform, cancellationToken: TestContext.Current.CancellationToken).ShouldContain("win-token");
+        OwnerOnlyCredentialFile.ReadText(backingFile, platform: safePlatform, cancellationToken: TestContext.Current.CancellationToken).Contains("win-token", StringComparison.Ordinal).ShouldBeTrue();
         safeStore.LastRequestWriteDac.ShouldBeFalse();
 
         // 2. Inherited ACL fails closed under FailClosed, repairs under RepairUnsafePermissions (requesting WRITE_DAC, DACL-only, no SetOwner).
@@ -459,8 +647,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             .Reason.ShouldBe(CredentialFileFailureReason.UnsafeAcl);
         inheritedStore.LastRequestWriteDac.ShouldBeFalse();
 
-        OwnerOnlyCredentialFile.ReadText(backingFile, CredentialFilePermissionPolicy.RepairUnsafePermissions, platform: inheritedPlatform, cancellationToken: TestContext.Current.CancellationToken)
-            .ShouldContain("win-token");
+        OwnerOnlyCredentialFile.ReadText(backingFile, CredentialFilePermissionPolicy.RepairUnsafePermissions, platform: inheritedPlatform, cancellationToken: TestContext.Current.CancellationToken).Contains("win-token", StringComparison.Ordinal).ShouldBeTrue();
         inheritedStore.LastRequestWriteDac.ShouldBeTrue();
         inheritedStore.DaclRepairCalls.ShouldBe(1);
 
@@ -476,6 +663,14 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             OwnerOnlyCredentialFile.ReadText(backingFile, CredentialFilePermissionPolicy.RepairUnsafePermissions, platform: ownerDeniedPlatform, cancellationToken: TestContext.Current.CancellationToken))
             .Reason.ShouldBe(CredentialFileFailureReason.OwnerAccessDenied);
         ownerDeniedInheritedStore.DaclRepairCalls.ShouldBe(0);
+
+        FakeWindowsAclStore groupDenied = new(backingFile, CreateSnapshot(ownerSid, ownerSid, protectedDacl: true,
+            new WindowsAclRule(otherSid, true, false, false, true, false),
+            new WindowsAclRule(ownerSid, false, true, true, false, false)));
+        Should.Throw<UnsafeCredentialFileException>(() => OwnerOnlyCredentialFile.ReadTextOrNull(
+            backingFile, CredentialFilePermissionPolicy.RepairUnsafePermissions, platform: new WindowsCredentialFilePlatform(groupDenied),
+            cancellationToken: TestContext.Current.CancellationToken)).Reason.ShouldBe(CredentialFileFailureReason.OwnerAccessDenied);
+        groupDenied.DaclRepairCalls.ShouldBe(0);
 
         // 4. Wrong owner fails closed even under RepairUnsafePermissions.
         FakeWindowsAclStore wrongOwnerStore = new(
@@ -527,6 +722,41 @@ public sealed class CredentialFilePermissionsTests : IDisposable
     }
 
     [Fact]
+    public void WriteDeadlineDuringNativeStallPreservesPriorFileAndCleansUp()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string path = Path.Combine(_sandboxDir, "stalled");
+        new CredentialStore(path).Restore("prior");
+        using ManualResetEventSlim release = new();
+        using ManualResetEventSlim entered = new();
+        UnixCredentialFilePlatform platform = new(beforeFirstWrite: _ =>
+        {
+            entered.Set();
+            release.Wait(TimeSpan.FromSeconds(5), CancellationToken.None);
+        });
+        Stopwatch elapsed = Stopwatch.StartNew();
+        try
+        {
+            Should.Throw<UnsafeCredentialFileException>(() => OwnerOnlyCredentialFile.WriteTextAtomic(
+                path, "next", timeout: TimeSpan.FromMilliseconds(150), platform: platform,
+                cancellationToken: TestContext.Current.CancellationToken)).Reason.ShouldBe(CredentialFileFailureReason.TimedOut);
+            entered.IsSet.ShouldBeTrue();
+            elapsed.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        SpinWait.SpinUntil(() => Directory.GetFiles(_sandboxDir, "*.tmp").Length == 0, TimeSpan.FromSeconds(2)).ShouldBeTrue();
+        string.Equals(File.ReadAllText(path), "prior", StringComparison.Ordinal).ShouldBeTrue();
+    }
+
+    [Fact]
     public void TimeoutCancellationOversizeAndIoFaultsFailClosedPromptlyWithConstantDiagnostic()
     {
         string path = Path.Combine(_sandboxDir, "oversize.json");
@@ -551,22 +781,25 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             .Reason.ShouldBe(CredentialFileFailureReason.Canceled);
 
         // 3. Timeout fails closed promptly.
-        BlockingCredentialFilePlatform slowPlatform = new();
+        using BlockingCredentialFilePlatform slowPlatform = new();
         Stopwatch sw = Stopwatch.StartNew();
         Should.Throw<UnsafeCredentialFileException>(() =>
             OwnerOnlyCredentialFile.ReadBytes(path, timeout: TimeSpan.FromMilliseconds(40), platform: slowPlatform, cancellationToken: TestContext.Current.CancellationToken))
             .Reason.ShouldBe(CredentialFileFailureReason.TimedOut);
         sw.Stop();
-        sw.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(2));
+        slowPlatform.Started.IsSet.ShouldBeTrue();
+        slowPlatform.Release.Set();
+        SpinWait.SpinUntil(() => slowPlatform.LateBytes[0] == 0, TimeSpan.FromSeconds(2)).ShouldBeTrue();
+        sw.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
 
         // 4. Raw IOException with path/secret details is collapsed to constant UnsafeCredentialFileException.
         FaultingCredentialFilePlatform ioFaultPlatform = new(new IOException($"RAW_SECRET_LEAK at {UniquePathSentinel}"));
         UnsafeCredentialFileException ioEx = Should.Throw<UnsafeCredentialFileException>(() =>
             OwnerOnlyCredentialFile.ReadBytes(path, platform: ioFaultPlatform, cancellationToken: TestContext.Current.CancellationToken));
         ioEx.Reason.ShouldBe(CredentialFileFailureReason.IoFailure);
-        ioEx.Message.ShouldBe(CredentialFileConstants.RejectionMessage);
-        ioEx.ToString().ShouldNotContain("RAW_SECRET_LEAK");
-        ioEx.ToString().ShouldNotContain(UniquePathSentinel);
+        string.Equals(ioEx.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
+        ioEx.ToString().Contains("RAW_SECRET_LEAK", StringComparison.Ordinal).ShouldBeFalse();
+        ioEx.ToString().Contains(UniquePathSentinel, StringComparison.Ordinal).ShouldBeFalse();
     }
 
     [Fact]
@@ -669,7 +902,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
 
         exit.ShouldBe(64);
         harness.ClientFactoryInvoked.ShouldBeFalse();
-        harness.Console.StdErr.ShouldContain(CredentialFileConstants.RejectionMessage);
+        harness.Console.StdErr.Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
         AssertNoSentinelsOrPath(harness.Console.StdOut);
         AssertNoSentinelsOrPath(harness.Console.StdErr);
     }
@@ -707,7 +940,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
 
     private static void AssertNoSentinelsOrPath(string payload)
     {
-        payload.ShouldNotContain(UniquePathSentinel);
+        payload.Contains(UniquePathSentinel, StringComparison.Ordinal).ShouldBeFalse();
         foreach (AuditLeakageSample sample in AuditLeakageCorpus.Samples)
         {
             AuditLeakageMatcher.Contains(payload, sample.Value).ShouldBeFalse($"Leaked audit corpus sentinel '{sample.Id}'.");
@@ -737,127 +970,4 @@ public sealed class CredentialFilePermissionsTests : IDisposable
 
     [UnsupportedOSPlatform("windows")]
     private static void SetUnixMode(string path, UnixFileMode mode) => File.SetUnixFileMode(path, mode);
-
-    private sealed class FakeWindowsAclStore : IWindowsAclStore
-    {
-        private readonly string _backingFile;
-        private WindowsAclSnapshot _snapshot;
-
-        public FakeWindowsAclStore(string backingFile, WindowsAclSnapshot snapshot)
-        {
-            _backingFile = backingFile;
-            _snapshot = snapshot;
-        }
-
-        public bool HasReparsePoint { get; set; }
-
-        public bool ThrowOnPostRepairVerify { get; set; }
-
-        public bool ThrowOnReplace { get; set; }
-
-        public int DaclRepairCalls { get; private set; }
-
-        public int OpenCalls { get; private set; }
-
-        public bool LastRequestWriteDac { get; private set; }
-
-        public List<string> DeletedTempPaths { get; } = [];
-
-        public bool HasReparsePointInPath(string fullPath) => HasReparsePoint;
-
-        public WindowsAclSnapshot GetSnapshot(string fullPath) => _snapshot;
-
-        public WindowsAclSnapshot GetSnapshot(FileStream openStream, string fullPath)
-        {
-            if (DaclRepairCalls > 0 && ThrowOnPostRepairVerify)
-            {
-                throw new IOException("Simulated post-repair ACL read error");
-            }
-
-            return _snapshot;
-        }
-
-        public FileStream OpenReadNoFollow(string fullPath, bool requestWriteDac)
-        {
-            OpenCalls++;
-            LastRequestWriteDac = requestWriteDac;
-            return new FileStream(_backingFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        }
-
-        public void ApplyOwnerOnlyDacl(FileStream openStream, string ownerSid)
-        {
-            DaclRepairCalls++;
-            _snapshot = new WindowsAclSnapshot(
-                Exists: true,
-                IsRegularFile: true,
-                IsReparsePoint: false,
-                OwnerSid: ownerSid,
-                CurrentUserSid: _snapshot.CurrentUserSid,
-                AreAccessRulesProtected: true,
-                Rules:
-                [
-                    new WindowsAclRule(ownerSid, IsDeny: false, AllowsRead: true, AllowsWrite: true, DeniesReadOrWrite: false, IsInherited: false),
-                ]);
-        }
-
-        public void EnsureOwnerOnlyDirectory(string directoryPath)
-        {
-            if (!Directory.Exists(directoryPath))
-            {
-                Directory.CreateDirectory(directoryPath);
-            }
-        }
-
-        public FileStream CreateOwnerOnlyTempFile(string tempPath)
-            => new(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-
-        public void ReplaceAtomic(string tempPath, string targetPath)
-        {
-            if (ThrowOnReplace)
-            {
-                throw new IOException("Simulated atomic replace fault");
-            }
-
-            File.Move(tempPath, targetPath, overwrite: true);
-        }
-
-        public void DeleteTempQuietly(string tempPath)
-        {
-            DeletedTempPaths.Add(tempPath);
-            if (File.Exists(tempPath))
-            {
-                File.Delete(tempPath);
-            }
-        }
-    }
-
-    private sealed class BlockingCredentialFilePlatform : ICredentialFilePlatform
-    {
-        public byte[] ReadAllBytes(string path, CredentialFilePermissionPolicy policy, int maxBytes, CancellationToken cancellationToken)
-        {
-            cancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(5));
-            cancellationToken.ThrowIfCancellationRequested();
-            return [];
-        }
-
-        public byte[]? ReadAllBytesOrNull(string path, CredentialFilePermissionPolicy policy, int maxBytes, CancellationToken cancellationToken)
-            => ReadAllBytes(path, policy, maxBytes, cancellationToken);
-
-        public void ValidateExisting(string path, CredentialFilePermissionPolicy policy, int maxBytes, bool allowMissing, CancellationToken cancellationToken)
-            => _ = ReadAllBytes(path, policy, maxBytes, cancellationToken);
-
-        public void WriteAllBytesAtomic(string path, ReadOnlySpan<byte> content, int maxBytes, CancellationToken cancellationToken)
-            => _ = ReadAllBytes(path, CredentialFilePermissionPolicy.FailClosed, maxBytes, cancellationToken);
-    }
-
-    private sealed class FaultingCredentialFilePlatform(Exception fault) : ICredentialFilePlatform
-    {
-        public byte[] ReadAllBytes(string path, CredentialFilePermissionPolicy policy, int maxBytes, CancellationToken cancellationToken) => throw fault;
-
-        public byte[]? ReadAllBytesOrNull(string path, CredentialFilePermissionPolicy policy, int maxBytes, CancellationToken cancellationToken) => throw fault;
-
-        public void ValidateExisting(string path, CredentialFilePermissionPolicy policy, int maxBytes, bool allowMissing, CancellationToken cancellationToken) => throw fault;
-
-        public void WriteAllBytesAtomic(string path, ReadOnlySpan<byte> content, int maxBytes, CancellationToken cancellationToken) => throw fault;
-    }
 }

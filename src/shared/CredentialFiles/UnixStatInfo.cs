@@ -6,7 +6,9 @@ namespace Hexalith.Folders.CredentialFiles;
 /// <param name="Mode">The raw POSIX <c>st_mode</c> bitfield (file type plus permission and special bits).</param>
 /// <param name="Uid">The owner user identifier (<c>st_uid</c>).</param>
 /// <param name="Size">The file size in bytes (<c>st_size</c>).</param>
-internal readonly record struct UnixStatInfo(uint Mode, uint Uid, long Size)
+/// <param name="Device">Filesystem device identifier.</param>
+/// <param name="Inode">Inode on that device.</param>
+internal readonly record struct UnixStatInfo(uint Mode, uint Uid, long Size, ulong Device = 0, ulong Inode = 0)
 {
     /// <summary>File type bitmask (<c>S_IFMT</c>).</summary>
     public const uint FileTypeMask = 0xF000u;

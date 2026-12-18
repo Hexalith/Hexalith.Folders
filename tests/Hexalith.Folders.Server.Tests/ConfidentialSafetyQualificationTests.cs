@@ -21,6 +21,7 @@ using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts.Confidentiality;
+using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.EventStoreExtensions.Confidentiality;
 using Hexalith.Folders.Observability;
 using Hexalith.Folders.Projections.TenantAccess;
@@ -124,7 +125,7 @@ public sealed class ConfidentialSafetyQualificationTests
                 ConfidentialEventWriteBoundary boundary = scope.ServiceProvider.GetRequiredService<ConfidentialEventWriteBoundary>();
                 boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.FilePath, "docs/cafe\u0301.md", out string nfdToken, out _).ShouldBeTrue();
                 boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.FilePath, "docs/caf\u00e9.md", out string nfcToken, out _).ShouldBeTrue();
-                nfdToken.ShouldBe(nfcToken);
+                string.Equals(nfdToken, nfcToken, StringComparison.Ordinal).ShouldBeTrue();
                 ConfidentialCorrelationToken.TryParse(nfdToken, out _).ShouldBeTrue();
 
                 // Tokenize EVERY corpus sentinel through the boundary and verify zero cleartext in alias store or logs.
@@ -132,7 +133,7 @@ public sealed class ConfidentialSafetyQualificationTests
                 {
                     boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.CommitMessage, sentinel, out string sentinelToken, out _).ShouldBeTrue();
                     ConfidentialCorrelationToken.TryParse(sentinelToken, out _).ShouldBeTrue();
-                    sentinelToken.ShouldNotContain(sentinel);
+                    sentinelToken.Contains(sentinel, StringComparison.Ordinal).ShouldBeFalse();
                 }
             }
 
@@ -228,8 +229,8 @@ public sealed class ConfidentialSafetyQualificationTests
             foreach (string surface in new[] { eventsSurface, stateSurface, aliasSurface, telemetrySurface, logsSurface })
             {
                 AssertZeroLeakage(surface, corpusSentinels);
-                surface.ShouldNotContain("cafe\u0301");
-                surface.ShouldNotContain("caf\u00e9");
+                surface.Contains("cafe\u0301", StringComparison.Ordinal).ShouldBeFalse();
+                surface.Contains("caf\u00e9", StringComparison.Ordinal).ShouldBeFalse();
             }
         }
         finally
@@ -253,7 +254,7 @@ public sealed class ConfidentialSafetyQualificationTests
         bindings.Save(CreateProviderBinding(TenantA, "binding-github", ProviderConfidentialCapabilityCatalog.GitHubProviderFamily));
         InProcessProcessForwardingGatewayClient gateway = new();
 
-        string keyFilePath = Path.Combine(Path.GetTempPath(), $"folders-key-rot-{Guid.NewGuid():N}.json");
+        string keyFilePath = Path.Combine(Path.GetTempPath(), $"folders-key-rot-{Guid.NewGuid():N}", "keys.json");
         await WriteKeyConfigJsonAsync(
             keyFilePath,
             new
@@ -305,7 +306,7 @@ public sealed class ConfidentialSafetyQualificationTests
                     services.RemoveAll<TimeProvider>();
                     services.AddSingleton<TimeProvider>(clock);
                 },
-                configureBuilder: builder => builder.Configuration.AddJsonFile(keyFilePath, optional: false, reloadOnChange: false)).ConfigureAwait(true);
+                configureBuilder: builder => LoadVerifiedKeys(builder, keyFilePath)).ConfigureAwait(true);
 
             IConfigurationRoot configRoot = (IConfigurationRoot)app.Configuration;
             using HttpClient client = app.GetTestClient();
@@ -397,7 +398,7 @@ public sealed class ConfidentialSafetyQualificationTests
             {
                 ConfidentialEventWriteBoundary boundary = scope2.ServiceProvider.GetRequiredService<ConfidentialEventWriteBoundary>();
                 boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.BranchRef, BranchSentinel, out string correlatedAfterRotation, out ConfidentialEventWriteOutcome outcome).ShouldBeTrue();
-                correlatedAfterRotation.ShouldBe(canonicalUnderK1);
+                string.Equals(correlatedAfterRotation, canonicalUnderK1, StringComparison.Ordinal).ShouldBeTrue();
                 outcome.ActiveKeyAliasId.ShouldBe("k2");
             }
 
@@ -503,11 +504,11 @@ public sealed class ConfidentialSafetyQualificationTests
 
             // Verify alias store JSON contains zero raw sentinels and zero raw keys.
             string rawAliasJson = readModelStore.ReadRawJson("statestore", $"{TenantA}:folders:confidential:aliases");
-            rawAliasJson.ShouldContain(canonicalUnderK1);
-            rawAliasJson.ShouldNotContain(BranchSentinel);
-            rawAliasJson.ShouldNotContain(Key1Base64);
-            rawAliasJson.ShouldNotContain(Key2Base64);
-            rawAliasJson.ShouldNotContain(key3Base64);
+            rawAliasJson.Contains(canonicalUnderK1, StringComparison.Ordinal).ShouldBeTrue();
+            rawAliasJson.Contains(BranchSentinel, StringComparison.Ordinal).ShouldBeFalse();
+            rawAliasJson.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
+            rawAliasJson.Contains(Key2Base64, StringComparison.Ordinal).ShouldBeFalse();
+            rawAliasJson.Contains(key3Base64, StringComparison.Ordinal).ShouldBeFalse();
         }
         finally
         {
@@ -519,6 +520,7 @@ public sealed class ConfidentialSafetyQualificationTests
             if (File.Exists(keyFilePath))
             {
                 File.Delete(keyFilePath);
+                Directory.Delete(Path.GetDirectoryName(keyFilePath)!);
             }
         }
     }
@@ -593,16 +595,16 @@ public sealed class ConfidentialSafetyQualificationTests
         httpContext.Response.StatusCode.ShouldBe(StatusCodes.Status422UnprocessableEntity);
         bodyStream.Position = 0;
         string responseJson = await new StreamReader(bodyStream, Encoding.UTF8).ReadToEndAsync(token).ConfigureAwait(true);
-        responseJson.ShouldContain("\"visibility\":\"withheld\"");
-        responseJson.ShouldContain(expectedReasonCode);
-        responseJson.ShouldNotContain(RepoSentinel);
-        responseJson.ShouldNotContain(Key1Base64);
-        responseJson.ShouldNotContain(Key2Base64);
+        responseJson.Contains("\"visibility\":\"withheld\"", StringComparison.Ordinal).ShouldBeTrue();
+        responseJson.Contains(expectedReasonCode, StringComparison.Ordinal).ShouldBeTrue();
+        responseJson.Contains(RepoSentinel, StringComparison.Ordinal).ShouldBeFalse();
+        responseJson.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
+        responseJson.Contains(Key2Base64, StringComparison.Ordinal).ShouldBeFalse();
 
         string logs = string.Join('\n', logCapture.Messages);
-        logs.ShouldNotContain(RepoSentinel);
-        logs.ShouldNotContain(Key1Base64);
-        logs.ShouldNotContain(Key2Base64);
+        logs.Contains(RepoSentinel, StringComparison.Ordinal).ShouldBeFalse();
+        logs.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
+        logs.Contains(Key2Base64, StringComparison.Ordinal).ShouldBeFalse();
 
         // Verify non-disclosing ToString() across every confidentiality primitive.
         foreach (string diagnosticLabel in new[]
@@ -612,10 +614,10 @@ public sealed class ConfidentialSafetyQualificationTests
             new EventStoreConfidentialAliasStore(new InMemoryReadModelStoreDouble()).ToString(),
         })
         {
-            diagnosticLabel.ShouldNotContain(RepoSentinel);
-            diagnosticLabel.ShouldNotContain(TenantA);
-            diagnosticLabel.ShouldNotContain(Key1Base64);
-            diagnosticLabel.ShouldNotContain(Key1Hex);
+            diagnosticLabel.Contains(RepoSentinel, StringComparison.Ordinal).ShouldBeFalse();
+            diagnosticLabel.Contains(TenantA, StringComparison.Ordinal).ShouldBeFalse();
+            diagnosticLabel.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
+            diagnosticLabel.Contains(Key1Hex, StringComparison.Ordinal).ShouldBeFalse();
         }
     }
 
@@ -632,26 +634,26 @@ public sealed class ConfidentialSafetyQualificationTests
             PathSentinel,
             keyCopy);
         ConfidentialCorrelationToken.TryParse(valid.Value, out _).ShouldBeTrue();
-        valid.Value.ShouldNotContain(PathSentinel);
-        valid.ToString().ShouldBe(nameof(ConfidentialCorrelationToken));
+        valid.Value.Contains(PathSentinel, StringComparison.Ordinal).ShouldBeFalse();
+        string.Equals(valid.ToString(), nameof(ConfidentialCorrelationToken), StringComparison.Ordinal).ShouldBeTrue();
 
         // Error path: short key throws ArgumentException without echoing key bytes or sentinel cleartext.
         byte[] shortKey = [1, 2, 3, 4];
         ArgumentException shortKeyEx = Should.Throw<ArgumentException>(() =>
             ConfidentialValueTokenizer.Tokenize(TenantA, ConfidentialOperationalFieldCatalog.FilePath, PathSentinel, shortKey));
-        shortKeyEx.Message.ShouldNotContain(PathSentinel);
-        shortKeyEx.Message.ShouldNotContain(Convert.ToBase64String(shortKey));
+        shortKeyEx.Message.Contains(PathSentinel, StringComparison.Ordinal).ShouldBeFalse();
+        shortKeyEx.Message.Contains(Convert.ToBase64String(shortKey), StringComparison.Ordinal).ShouldBeFalse();
 
         // Error path: empty field or invalid Unicode surrogate throws ArgumentException without echoing sentinel cleartext.
         ArgumentException fieldEx = Should.Throw<ArgumentException>(() =>
             ConfidentialValueTokenizer.Tokenize(TenantA, " ", PathSentinel, keyCopy));
-        fieldEx.Message.ShouldNotContain(PathSentinel);
-        fieldEx.Message.ShouldNotContain(Key1Base64);
+        fieldEx.Message.Contains(PathSentinel, StringComparison.Ordinal).ShouldBeFalse();
+        fieldEx.Message.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
 
         ArgumentException surrogateEx = Should.Throw<ArgumentException>(() =>
             ConfidentialValueTokenizer.Tokenize(TenantA, ConfidentialOperationalFieldCatalog.FilePath, PathSentinel + "\uD800", keyCopy));
-        surrogateEx.Message.ShouldNotContain(PathSentinel);
-        surrogateEx.Message.ShouldNotContain(Key1Base64);
+        surrogateEx.Message.Contains(PathSentinel, StringComparison.Ordinal).ShouldBeFalse();
+        surrogateEx.Message.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
 
         // Key ring zeroization on expire, remove, and dispose.
         using ConfidentialTenantKeyRing ring = new();
@@ -939,7 +941,7 @@ public sealed class ConfidentialSafetyQualificationTests
     }
 
     /// <summary>
-    /// Verifies live <c>AddJsonFile(..., optional: false, reloadOnChange: true)</c> reload enables
+    /// Verifies live owner-only key configuration reload enables
     /// <c>branch_ref</c> confidentiality without restarting the host so cleartext C9 branch sentinels
     /// are accepted and tokenized on <c>PUT /api/v1/folders/{folderId}/branch-ref-policy</c>.
     /// </summary>
@@ -955,7 +957,7 @@ public sealed class ConfidentialSafetyQualificationTests
 
         try
         {
-            await File.WriteAllTextAsync(
+            OwnerOnlyCredentialFile.WriteTextAtomic(
                 keyFilePath,
                 JsonSerializer.Serialize(new
                 {
@@ -974,8 +976,7 @@ public sealed class ConfidentialSafetyQualificationTests
                         },
                     },
                 }),
-                Encoding.UTF8,
-                token).ConfigureAwait(true);
+                cancellationToken: token);
 
             InProcessProcessForwardingGatewayClient gateway = new();
             InMemoryReadModelStoreDouble readModelStore = new();
@@ -991,7 +992,7 @@ public sealed class ConfidentialSafetyQualificationTests
                 CreateOpaqueGitHubCatalog(),
                 _ => { },
                 token,
-                configureBuilder: builder => builder.Configuration.AddJsonFile(keyFilePath, optional: false, reloadOnChange: true)).ConfigureAwait(true);
+                configureBuilder: builder => LoadVerifiedKeys(builder, keyFilePath)).ConfigureAwait(true);
 
             using HttpClient client = app.GetTestClient();
             gateway.Attach(client);
@@ -1002,9 +1003,8 @@ public sealed class ConfidentialSafetyQualificationTests
             string bindingId = folderRepository.Load(folderRepository.CreateStreamName(TenantA, folderId)).RepositoryBindingId.ShouldNotBeNull();
 
             // Atomically update key config file to add branch_ref without restarting the host.
-            string tmpPath = keyFilePath + ".tmp";
-            await File.WriteAllTextAsync(
-                tmpPath,
+            OwnerOnlyCredentialFile.WriteTextAtomic(
+                keyFilePath,
                 JsonSerializer.Serialize(new
                 {
                     Folders = new
@@ -1027,12 +1027,15 @@ public sealed class ConfidentialSafetyQualificationTests
                         },
                     },
                 }),
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                token).ConfigureAwait(true);
-            File.Move(tmpPath, keyFilePath, overwrite: true);
-            File.SetLastWriteTimeUtc(keyFilePath, DateTime.UtcNow);
+                cancellationToken: token);
 
-            await Task.Delay(TimeSpan.FromSeconds(1), token).ConfigureAwait(true);
+            using CancellationTokenSource rotation = CancellationTokenSource.CreateLinkedTokenSource(token);
+            rotation.CancelAfter(TimeSpan.FromSeconds(12));
+            while (!string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:ConfidentialFields:0"],
+                ConfidentialOperationalFieldCatalog.BranchRef, StringComparison.Ordinal))
+            {
+                await Task.Delay(50, rotation.Token).ConfigureAwait(true);
+            }
 
             using (IServiceScope checkScope = app.Services.CreateScope())
             {
@@ -1100,19 +1103,26 @@ public sealed class ConfidentialSafetyQualificationTests
     {
         foreach (string sentinel in sentinels)
         {
-            surface.ShouldNotContain(sentinel, Case.Sensitive);
+            surface.Contains(sentinel, StringComparison.Ordinal).ShouldBeFalse();
         }
 
-        surface.ShouldNotContain(Key1Base64, Case.Sensitive);
-        surface.ShouldNotContain(Key2Base64, Case.Sensitive);
-        surface.ShouldNotContain(Key1Hex, Case.Insensitive);
-        surface.ShouldNotContain(Key2Hex, Case.Insensitive);
+        surface.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
+        surface.Contains(Key2Base64, StringComparison.Ordinal).ShouldBeFalse();
+        surface.Contains(Key1Hex, StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
+        surface.Contains(Key2Hex, StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
     }
 
-    private static async Task WriteKeyConfigJsonAsync(string path, object payload, CancellationToken token)
+    private static void LoadVerifiedKeys(WebApplicationBuilder builder, string path)
+    {
+        builder.Configuration["Folders:Confidentiality:KeyConfigFilePath"] = path;
+        FoldersServerHostComposition.LoadConfidentialKeyConfigFile(builder.Configuration, builder.Configuration);
+    }
+
+    private static Task WriteKeyConfigJsonAsync(string path, object payload, CancellationToken token)
     {
         string json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
-        await File.WriteAllTextAsync(path, json, Encoding.UTF8, token).ConfigureAwait(false);
+        OwnerOnlyCredentialFile.WriteTextAtomic(path, json, cancellationToken: token);
+        return Task.CompletedTask;
     }
 
     private static ProviderConfidentialCapabilityCatalog CreateOpaqueGitHubCatalog()

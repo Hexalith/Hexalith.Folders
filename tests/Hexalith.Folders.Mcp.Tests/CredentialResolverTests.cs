@@ -1,3 +1,5 @@
+using System;
+
 using Hexalith.Folders.Mcp.Configuration;
 using Hexalith.Folders.Mcp.Credentials;
 
@@ -22,7 +24,7 @@ public sealed class CredentialResolverTests
             environment: name => name == "HEXALITH_TOKEN" ? "from-env" : null,
             fileReader: _ => "from-file");
 
-        resolver.ResolveToken().ShouldBe("from-env");
+        string.Equals(resolver.ResolveToken(), "from-env", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -33,7 +35,7 @@ public sealed class CredentialResolverTests
             environment: _ => null,
             fileReader: _ => null);
 
-        resolver.ResolveToken().ShouldBe("inline-token");
+        string.Equals(resolver.ResolveToken(), "inline-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -44,7 +46,7 @@ public sealed class CredentialResolverTests
             environment: _ => null,
             fileReader: path => path == "/secrets/token" ? "file-token\n" : null);
 
-        resolver.ResolveToken().ShouldBe("file-token");
+        string.Equals(resolver.ResolveToken(), "file-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -55,7 +57,7 @@ public sealed class CredentialResolverTests
             environment: name => name == "HEXALITH_FOLDERS_AUTH_TOKENFILE" ? "/env-path" : null,
             fileReader: path => path == "/env-path" ? "env-path-token" : null);
 
-        resolver.ResolveToken().ShouldBe("env-path-token");
+        string.Equals(resolver.ResolveToken(), "env-path-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -66,7 +68,7 @@ public sealed class CredentialResolverTests
             environment: _ => null,
             fileReader: _ => null);
 
-        resolver.ResolveToken().ShouldBeNull();
+        (resolver.ResolveToken() is null).ShouldBeTrue();
     }
 
     [Fact]
@@ -77,6 +79,6 @@ public sealed class CredentialResolverTests
             environment: _ => null,
             fileReader: _ => null);
 
-        resolver.ResolveToken().ShouldBeNull();
+        (resolver.ResolveToken() is null).ShouldBeTrue();
     }
 }

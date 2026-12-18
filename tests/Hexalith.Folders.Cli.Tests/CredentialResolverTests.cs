@@ -18,7 +18,7 @@ namespace Hexalith.Folders.Cli.Tests;
 /// </summary>
 public sealed class CredentialResolverTests : IDisposable
 {
-    private readonly string _credentialsPath = Path.Combine(Path.GetTempPath(), $"hexalith-creds-{Guid.NewGuid():N}.json");
+    private readonly string _credentialsPath = Path.Combine(Path.GetTempPath(), $"hexalith-creds-{Guid.NewGuid():N}", "credentials.json");
 
     private static Func<string, string?> Env(params (string Name, string Value)[] entries)
     {
@@ -37,7 +37,7 @@ public sealed class CredentialResolverTests : IDisposable
         WriteCredentials("default", "file-token");
         CredentialResolver resolver = new(Env(("HEXALITH_TOKEN", "env-token")), _credentialsPath);
 
-        resolver.ResolveToken("flag-token").ShouldBe("env-token");
+        string.Equals(resolver.ResolveToken("flag-token"), "env-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class CredentialResolverTests : IDisposable
         WriteCredentials("default", "file-token");
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
-        resolver.ResolveToken("flag-token").ShouldBe("file-token");
+        string.Equals(resolver.ResolveToken("flag-token"), "file-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class CredentialResolverTests : IDisposable
     {
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
-        resolver.ResolveToken("flag-token").ShouldBe("flag-token");
+        string.Equals(resolver.ResolveToken("flag-token"), "flag-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class CredentialResolverTests : IDisposable
     {
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
-        resolver.ResolveToken(tokenOption: null).ShouldBeNull();
+        (resolver.ResolveToken(tokenOption: null) is null).ShouldBeTrue();
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class CredentialResolverTests : IDisposable
         WriteCredentials("acme", "acme-token");
         CredentialResolver resolver = new(Env(("HEXALITH_TENANT", "acme")), _credentialsPath);
 
-        resolver.ResolveToken(tokenOption: null).ShouldBe("acme-token");
+        string.Equals(resolver.ResolveToken(tokenOption: null), "acme-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class CredentialResolverTests : IDisposable
         OwnerOnlyCredentialFile.WriteTextAtomic(_credentialsPath, "{ not json", cancellationToken: TestContext.Current.CancellationToken);
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
-        resolver.ResolveToken("flag-token").ShouldBe("flag-token");
+        string.Equals(resolver.ResolveToken("flag-token"), "flag-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     private void WriteCredentials(string section, string token)
@@ -91,6 +91,7 @@ public sealed class CredentialResolverTests : IDisposable
         if (System.IO.File.Exists(_credentialsPath))
         {
             System.IO.File.Delete(_credentialsPath);
+            Directory.Delete(Path.GetDirectoryName(_credentialsPath)!);
         }
     }
 }

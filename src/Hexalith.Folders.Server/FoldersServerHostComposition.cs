@@ -59,7 +59,7 @@ public static partial class FoldersServerHostComposition
             {
                 if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
                 {
-                    LogConfidentialKeyReloadRejected(activeLogger, CredentialFileConstants.RejectionMessage, reason);
+                    ReportKeyReloadFailure(activeLogger, CredentialFileConstants.RejectionMessage, reason);
                 }
             });
 
@@ -339,7 +339,7 @@ public static partial class FoldersServerHostComposition
             ? onReloadRejected
             : reason =>
             {
-                LogConfidentialKeyReloadRejected(logger, CredentialFileConstants.RejectionMessage, reason);
+                ReportKeyReloadFailure(logger, CredentialFileConstants.RejectionMessage, reason);
                 onReloadRejected?.Invoke(reason);
             };
 
@@ -397,6 +397,21 @@ public static partial class FoldersServerHostComposition
         ILogger logger,
         string rejectionMessage,
         CredentialFileFailureReason failureReason);
+
+    private static void ReportKeyReloadFailure(ILogger logger, string message, CredentialFileFailureReason reason)
+    {
+        if (reason == CredentialFileFailureReason.NotificationFailed)
+        {
+            LogKeyNotificationFailed(logger);
+            return;
+        }
+
+        LogConfidentialKeyReloadRejected(logger, message, reason);
+    }
+
+    [LoggerMessage(EventId = 13305, Level = LogLevel.Warning,
+        Message = "Confidential key configuration updated. A reload subscriber failed.")]
+    private static partial void LogKeyNotificationFailed(ILogger logger);
 
     [LoggerMessage(
         EventId = 13302,

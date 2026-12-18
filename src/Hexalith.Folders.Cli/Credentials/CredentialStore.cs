@@ -157,6 +157,7 @@ internal sealed class CredentialStore
     public void Restore(string rawJson)
     {
         ArgumentNullException.ThrowIfNull(rawJson);
+        VerifyRestoreTarget();
         OwnerOnlyCredentialFile.WriteTextAtomic(_filePath, rawJson, platform: _platform);
     }
 
@@ -165,7 +166,13 @@ internal sealed class CredentialStore
     /// </summary>
     /// <param name="rawBytes">The raw bytes to restore.</param>
     public void Restore(ReadOnlySpan<byte> rawBytes)
-        => OwnerOnlyCredentialFile.WriteBytesAtomic(_filePath, rawBytes, platform: _platform);
+    {
+        VerifyRestoreTarget();
+        OwnerOnlyCredentialFile.WriteBytesAtomic(_filePath, rawBytes, platform: _platform);
+    }
+
+    private void VerifyRestoreTarget()
+        => OwnerOnlyCredentialFile.ValidateExisting(_filePath, _permissionPolicy, allowMissing: true, platform: _platform);
 
     private sealed class CredentialFile
     {

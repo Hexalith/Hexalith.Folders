@@ -1,8 +1,10 @@
 using System;
+using System.IO;
 
 using Hexalith.Folders.CredentialFiles;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
 
 namespace Hexalith.Folders.CredentialFileConfiguration;
 
@@ -71,6 +73,29 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
     public IConfigurationProvider Build(IConfigurationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        return new OwnerOnlyJsonConfigurationProvider(this);
+        try
+        {
+            if (Path.IsPathFullyQualified(FilePath))
+            {
+                return new OwnerOnlyJsonConfigurationProvider(this, Path.GetFullPath(FilePath), null);
+            }
+
+            IFileProvider provider = builder.GetFileProvider();
+            string? path = OwnerOnlyCredentialFile.WithIoDeadline(_ => provider.GetFileInfo(FilePath).PhysicalPath);
+            if (path is null || !Path.IsPathFullyQualified(path))
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
+            }
+
+            return new OwnerOnlyJsonConfigurationProvider(this, path, provider);
+        }
+        catch (UnsafeCredentialFileException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
+        }
     }
 }

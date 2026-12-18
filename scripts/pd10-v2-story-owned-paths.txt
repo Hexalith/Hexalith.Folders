@@ -497,7 +497,9 @@ src/Hexalith.Folders.UI/Services/TenantScopeStateMapper.cs
 src/Hexalith.Folders.UI/Services/TrustDimensionDeriver.cs
 src/Hexalith.Folders.UI/Services/TrustDimensionState.cs
 src/Hexalith.Folders.UI/Services/TrustDimensionStateMapper.cs
+src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs
 src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj
+src/Hexalith.Folders.Workers/Program.cs
 src/Hexalith.Folders.Workers/SemanticIndexing/FoldersSemanticIndexingDefaults.cs
 src/Hexalith.Folders.Workers/SemanticIndexing/ISemanticIndexingPort.cs
 src/Hexalith.Folders.Workers/SemanticIndexing/MemoriesSemanticIndexingPort.cs
@@ -1281,6 +1283,7 @@ src/shared/AdapterCore/RequestBodyParser.cs
 src/shared/AdapterCore/SafeBearerTokenHandler.cs
 src/shared/AdapterCore/TransportFailure.cs
 src/shared/AdapterCore/UnsafeBearerTransportException.cs
+src/shared/CredentialFileConfiguration/CredentialFileWatch.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs
 src/shared/CredentialFiles/CredentialFileConstants.cs
@@ -1290,12 +1293,17 @@ src/shared/CredentialFiles/ICredentialFilePlatform.cs
 src/shared/CredentialFiles/IWindowsAclStore.cs
 src/shared/CredentialFiles/NativeWindowsAclStore.cs
 src/shared/CredentialFiles/OwnerOnlyCredentialFile.cs
+src/shared/CredentialFiles/PosixConstants.cs
 src/shared/CredentialFiles/UnixCredentialFilePlatform.cs
+src/shared/CredentialFiles/UnixCredentialNativeMethods.cs
 src/shared/CredentialFiles/UnixStatInfo.cs
 src/shared/CredentialFiles/UnsafeCredentialFileException.cs
 src/shared/CredentialFiles/WindowsAclRule.cs
 src/shared/CredentialFiles/WindowsAclSnapshot.cs
 src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs
+src/shared/CredentialFiles/WindowsIoStatus.cs
+src/shared/CredentialFiles/WindowsObjectAttributes.cs
+src/shared/CredentialFiles/WindowsUnicodeString.cs
 src/shared/HostSecurity/BearerTransportGuardExtensions.cs
 src/shared/HostSecurity/DaprAppChannelBindingSettings.cs
 src/shared/HostSecurity/DaprAppChannelConnectionFeature.cs
@@ -1318,12 +1326,20 @@ tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceTimer.cs
 tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj
 tests/Hexalith.Folders.AppHost.Tests/OperationalProviderFixture.cs
 tests/Hexalith.Folders.AppHost.Tests/WorkloadEnrollmentComponentTests.cs
+tests/Hexalith.Folders.AppHost.Tests/WorkloadEnrollmentConfigurationTests.cs
+tests/Hexalith.Folders.Cli.Tests/BlockingCredentialFilePlatform.cs
 tests/Hexalith.Folders.Cli.Tests/CommandOptionsFreshnessTests.cs
 tests/Hexalith.Folders.Cli.Tests/CommandSurfaceE2ETests.cs
+tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs
+tests/Hexalith.Folders.Cli.Tests/CredentialResolverTests.cs
+tests/Hexalith.Folders.Cli.Tests/CredentialSourcingE2ETests.cs
 tests/Hexalith.Folders.Cli.Tests/ErrorProjectionTests.cs
 tests/Hexalith.Folders.Cli.Tests/ExitCodeWiringTests.cs
+tests/Hexalith.Folders.Cli.Tests/FakeWindowsAclStore.cs
+tests/Hexalith.Folders.Cli.Tests/FaultingCredentialFilePlatform.cs
 tests/Hexalith.Folders.Cli.Tests/MetadataOnlyOutputTests.cs
 tests/Hexalith.Folders.Cli.Tests/ParityOracleConformanceTests.cs
+tests/Hexalith.Folders.Cli.Tests/TestSupport/CliTestHarness.cs
 tests/Hexalith.Folders.Cli.Tests/TestSupport/TestData.cs
 tests/Hexalith.Folders.Client.Tests/ArchiveFolderClientConformanceTests.cs
 tests/Hexalith.Folders.Client.Tests/ClientGenerationTests.InputValidation.cs
@@ -1409,6 +1425,8 @@ tests/Hexalith.Folders.IntegrationTests/Routing/RecordingRoutingAuditSink.cs
 tests/Hexalith.Folders.IntegrationTests/Routing/RoutingModeTestHost.cs
 tests/Hexalith.Folders.IntegrationTests/V2CandidateTestClient.cs
 tests/Hexalith.Folders.IntegrationTests/WorkspaceContentProcessWiringTests.cs
+tests/Hexalith.Folders.Mcp.Tests/CredentialFilePermissionsTests.cs
+tests/Hexalith.Folders.Mcp.Tests/CredentialResolverTests.cs
 tests/Hexalith.Folders.Mcp.Tests/MetadataOnlyOutputTests.cs
 tests/Hexalith.Folders.Mcp.Tests/ParityOracleConformanceTests.cs
 tests/Hexalith.Folders.Mcp.Tests/PostSdkMappingTests.cs
@@ -1435,6 +1453,7 @@ tests/Hexalith.Folders.Server.Tests/ConfidentialOperationPreAdmissionTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialSafetyQualificationTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfigureProviderBindingEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CreateFolderEndpointTests.cs
+tests/Hexalith.Folders.Server.Tests/CredentialTestLogger.cs
 tests/Hexalith.Folders.Server.Tests/CurrentSdkSourceHeadBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/DeniedTenantAccessProjectionStore.cs
 tests/Hexalith.Folders.Server.Tests/DiagnosticBoundaryAuthStub.cs
@@ -1569,6 +1588,7 @@ tests/Hexalith.Folders.Server.Tests/PublicV2CallbackBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/RecordingDiagnosticSeamSpy.cs
 tests/Hexalith.Folders.Server.Tests/RecordingServerOrganizationAclRepository.cs
 tests/Hexalith.Folders.Server.Tests/RepositoryBackedFolderEndpointTests.cs
+tests/Hexalith.Folders.Server.Tests/RotatingCredentialFilePlatform.cs
 tests/Hexalith.Folders.Server.Tests/SafeAuthorizationDenialMappingTests.cs
 tests/Hexalith.Folders.Server.Tests/ScopeCheckingFolderPermissionEvidenceProvider.cs
 tests/Hexalith.Folders.Server.Tests/Security/ContentNeutralizationTests.cs
@@ -1839,7 +1859,9 @@ tests/Hexalith.Folders.UI.Tests/ProviderSupportPageTests.cs
 tests/Hexalith.Folders.UI.Tests/UiOperationFreshnessConformanceTests.cs
 tests/Hexalith.Folders.UI.Tests/WithheldDisclosureTests.cs
 tests/Hexalith.Folders.UI.Tests/WorkspacePageTests.cs
+tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs
 tests/Hexalith.Folders.Workers.Tests/ConfidentialSemanticIndexingEgressTests.cs
+tests/Hexalith.Folders.Workers.Tests/CredentialTestLogger.cs
 tests/Hexalith.Folders.Workers.Tests/SemanticIndexingWorkerRegistrationTests.cs
 tests/fixtures/operational-status-checkpoint-v2-20261022.json
 tests/fixtures/parity-contract.schema.json
@@ -1895,3 +1917,4 @@ tests/tools/run-governance-completeness-gates.ps1
 tests/tools/run-operations-audit-docs-gates.ps1
 tests/tools/run-production-observability-gates.ps1
 tests/tools/run-provider-error-docs-gates.ps1
+tests/tools/verify_credential_principals.py

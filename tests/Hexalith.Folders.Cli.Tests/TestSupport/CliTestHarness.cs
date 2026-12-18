@@ -41,7 +41,7 @@ internal sealed class CliTestHarness
     public string? CapturedToken { get; private set; }
 
     /// <summary>Gets or sets the credentials-file path (defaults to a guaranteed-nonexistent temp file).</summary>
-    public string CredentialsFilePath { get; set; } = Path.Combine(Path.GetTempPath(), $"hexalith-creds-{Guid.NewGuid():N}.json");
+    public string CredentialsFilePath { get; set; } = Path.Combine(Path.GetTempPath(), $"hexalith-creds-{Guid.NewGuid():N}", "credentials.json");
 
     /// <summary>Gets or sets the deterministic auto-key generator used for <c>--allow-auto-key</c>.</summary>
     public Func<string> IdempotencyKeyGenerator { get; set; } = () => "01TESTAUTOKEY00000000000000";

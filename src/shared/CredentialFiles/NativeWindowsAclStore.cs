@@ -10,268 +10,195 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Hexalith.Folders.CredentialFiles;
 
-/// <summary>
-/// Live Windows implementation of <see cref="IWindowsAclStore"/> using handle-verified
-/// <see cref="FileSystemAclExtensions"/> APIs and pre-open reparse-point inspection.
-/// </summary>
+/// <summary>Windows credential I/O relative to verified directory handles.</summary>
+[SupportedOSPlatform("windows")]
 internal sealed class NativeWindowsAclStore : IWindowsAclStore
 {
+    private const uint ReadAttributes = 0x80;
+    private const uint ReadControl = 0x20000;
+    private const uint WriteDac = 0x40000;
+    private const uint Delete = 0x10000;
+    private const uint ReadData = 1;
+    private const uint WriteData = 2;
+    private const uint OpenExisting = 1;
+    private const uint CreateNew = 2;
+    private const uint OpenIf = 3;
+
     /// <inheritdoc />
-    public bool HasReparsePointInPath(string fullPath)
+    public SafeFileHandle OpenParent(string directory, bool createMissing)
     {
-        if (string.IsNullOrWhiteSpace(fullPath))
+        string root = Path.GetPathRoot(directory)!;
+        if (root.Length != 3 || !char.IsAsciiLetter(root[0]) || root[1] != ':')
         {
-            return false;
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
         }
 
-        string? current = fullPath;
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (IsPathReparsePoint(current))
-            {
-                return true;
-            }
-
-            string? parent = Path.GetDirectoryName(current);
-            if (string.Equals(parent, current, StringComparison.Ordinal))
-            {
-                break;
-            }
-
-            current = parent;
-        }
-
-        return false;
-    }
-
-    /// <inheritdoc />
-    public WindowsAclSnapshot GetSnapshot(string fullPath)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
-
-        return GetSnapshotWindows(fullPath);
-    }
-
-    /// <inheritdoc />
-    public WindowsAclSnapshot GetSnapshot(FileStream openStream, string fullPath)
-    {
-        ArgumentNullException.ThrowIfNull(openStream);
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
-
-        return GetHandleSnapshotWindows(openStream, fullPath);
-    }
-
-    /// <inheritdoc />
-    public FileStream OpenReadNoFollow(string fullPath, bool requestWriteDac)
-    {
-        if (HasReparsePointInPath(fullPath))
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-        }
-
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
-
-        return OpenReadNoFollowWindows(fullPath, requestWriteDac);
-    }
-
-    /// <inheritdoc />
-    public void ApplyOwnerOnlyDacl(FileStream openStream, string ownerSid)
-    {
-        ArgumentNullException.ThrowIfNull(openStream);
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.RepairFailed);
-        }
-
-        ApplyOwnerOnlyDaclWindows(openStream, ownerSid);
-    }
-
-    /// <inheritdoc />
-    public void EnsureOwnerOnlyDirectory(string directoryPath)
-    {
-        if (string.IsNullOrWhiteSpace(directoryPath))
-        {
-            return;
-        }
-
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
-
-        EnsureOwnerOnlyDirectoryWindows(directoryPath);
-    }
-
-    /// <inheritdoc />
-    public FileStream CreateOwnerOnlyTempFile(string tempPath)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
-
-        return CreateOwnerOnlyTempFileWindows(tempPath);
-    }
-
-    /// <inheritdoc />
-    public void ReplaceAtomic(string tempPath, string targetPath)
-        => File.Move(tempPath, targetPath, overwrite: true);
-
-    /// <inheritdoc />
-    public void DeleteTempQuietly(string tempPath)
-    {
+        // Bootstrap at a local drive root. Every subsequent open names exactly one child.
+        SafeFileHandle current = CreateFileW(root, ReadAttributes | 0x20, 7, 0, 3, 0x02200000, 0);
         try
         {
-            if (File.Exists(tempPath))
+            if (current.IsInvalid || (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
             {
-                File.Delete(tempPath);
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
             }
+
+            foreach (string segment in directory[root.Length..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
+            {
+                SafeFileHandle next = OpenRelative(current, segment, ReadAttributes | 0x20,
+                    createMissing ? OpenIf : OpenExisting, directory: true);
+                current.Dispose();
+                current = next;
+            }
+
+            return current;
         }
-        catch (Exception)
+        catch
         {
-            // Best-effort cleanup of temp file on error.
+            current.Dispose();
+            throw;
         }
     }
 
-    private static bool IsPathReparsePoint(string path)
+    /// <inheritdoc />
+    public FileStream OpenReadNoFollow(SafeFileHandle parent, string name, bool requestWriteDac)
     {
-        try
-        {
-            FileAttributes attributes = File.GetAttributes(path);
-            if ((attributes & FileAttributes.ReparsePoint) != 0)
-            {
-                return true;
-            }
-        }
-        catch (FileNotFoundException)
-        {
-            // Also check LinkTarget for dangling symlinks whose target does not exist.
-        }
-        catch (DirectoryNotFoundException)
-        {
-            // Ancestor does not exist yet.
-        }
-        catch (IOException)
-        {
-            // Fall through to LinkTarget inspection for dangling/unresolvable reparse points.
-        }
-
-        try
-        {
-            FileInfo fileInfo = new(path);
-            if (fileInfo.LinkTarget is not null)
-            {
-                return true;
-            }
-
-            DirectoryInfo dirInfo = new(path);
-            if (dirInfo.LinkTarget is not null)
-            {
-                return true;
-            }
-        }
-        catch (Exception)
-        {
-            // Ignore inspection errors on nonexistent paths.
-        }
-
-        return false;
+        // Have the kernel evaluate the effective token, including group denies, before repair.
+        uint access = ReadData | ReadAttributes | ReadControl | (requestWriteDac ? WriteData | WriteDac : 0);
+        return OpenStream(parent, name, access, OpenExisting, FileAccess.Read);
     }
 
-    [SupportedOSPlatform("windows")]
-    private WindowsAclSnapshot GetSnapshotWindows(string fullPath)
+    /// <inheritdoc />
+    public FileStream CreateOwnerOnlyTempFile(SafeFileHandle parent, string name)
+        => OpenStream(parent, name, WriteData | ReadAttributes | ReadControl | Delete, CreateNew, FileAccess.Write);
+
+    /// <inheritdoc />
+    public void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name)
+    {
+        ValidateComponent(name);
+        // FILE_RENAME_INFORMATION has a pointer-aligned RootDirectory and a counted UTF-16 name.
+        byte[] fileName = System.Text.Encoding.Unicode.GetBytes(name);
+        int lengthOffset = 2 * IntPtr.Size;
+        byte[] info = new byte[Math.Max(3 * IntPtr.Size, lengthOffset + sizeof(int) + fileName.Length)];
+        info[0] = 1; // ReplaceIfExists
+        BitConverter.TryWriteBytes(info.AsSpan(IntPtr.Size), parent.DangerousGetHandle().ToInt64());
+        BitConverter.TryWriteBytes(info.AsSpan(lengthOffset), fileName.Length);
+        fileName.CopyTo(info, lengthOffset + sizeof(int));
+        int status = NtSetInformationFile(temp.SafeFileHandle, out _, info, info.Length, 10);
+        GC.KeepAlive(parent);
+        if (status != 0)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+        }
+    }
+
+    /// <inheritdoc />
+    public void DeleteTemporary(FileStream temp)
+    {
+        if (NtSetInformationFile(temp.SafeFileHandle, out _, [1], 1, 13) != 0) // FileDispositionInformation
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+        }
+    }
+
+    private static FileStream OpenStream(SafeFileHandle parent, string name, uint access, uint disposition, FileAccess mode)
+    {
+        SafeFileHandle handle = OpenRelative(parent, name, access, disposition, directory: false);
+        try
+        {
+            return new FileStream(handle, mode, bufferSize: 1, isAsync: false);
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private static void ValidateComponent(string name)
+    {
+        if (name is "" or "." or ".." || name.Length > 255 || name.AsSpan().ContainsAny(':', '/', '\\'))
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
+        }
+    }
+
+    private static SafeFileHandle OpenRelative(SafeFileHandle parent, string name, uint access, uint disposition, bool directory)
+    {
+        ValidateComponent(name);
+        const uint synchronous = 0x20;
+        const uint openReparsePoint = 0x200000;
+        const uint synchronize = 0x100000;
+        uint options = synchronous | openReparsePoint | (directory ? 1u : 0x40u);
+        uint sharing = directory ? 7u : disposition == CreateNew ? 0u : 5u;
+        byte[]? security = disposition == OpenExisting ? null : OwnerOnlySecurity(directory);
+        GCHandle text = GCHandle.Alloc(name, GCHandleType.Pinned);
+        GCHandle descriptor = default;
+        GCHandle unicode = default;
+        try
+        {
+            unicode = GCHandle.Alloc(new WindowsUnicodeString(name.Length, text.AddrOfPinnedObject()), GCHandleType.Pinned);
+            descriptor = GCHandle.Alloc(security, GCHandleType.Pinned);
+            WindowsObjectAttributes attributes = new(parent.DangerousGetHandle(), unicode.AddrOfPinnedObject(),
+                descriptor.AddrOfPinnedObject());
+            int status = NtCreateFile(out SafeFileHandle handle, access | synchronize, ref attributes, out _,
+                0, 0, sharing, disposition, options, 0, 0);
+            if (status != 0)
+            {
+                handle.Dispose();
+                throw unchecked((uint)status) switch
+                {
+                    0xC0000034 or 0xC000003A => new FileNotFoundException(),
+                    0xC0000022 => new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied),
+                    0xC00000BA or 0xC0000103 => new UnsafeCredentialFileException(CredentialFileFailureReason.NonRegularFile),
+                    _ => new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure),
+                };
+            }
+
+            try
+            {
+                if ((File.GetAttributes(handle) & FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
+                }
+
+                return handle;
+            }
+            catch
+            {
+                handle.Dispose();
+                throw;
+            }
+        }
+        finally
+        {
+            GC.KeepAlive(parent);
+            if (descriptor.IsAllocated)
+            {
+                descriptor.Free();
+            }
+
+            if (unicode.IsAllocated)
+            {
+                unicode.Free();
+            }
+
+            text.Free();
+        }
+    }
+
+    private static byte[] OwnerOnlySecurity(bool directory)
+    {
+        SecurityIdentifier owner = GetCurrentUserSecurityIdentifierWindows();
+        FileSystemSecurity security = directory ? new DirectorySecurity() : new FileSecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.SetAccessRule(new FileSystemAccessRule(owner, FileSystemRights.FullControl, AccessControlType.Allow));
+        return security.GetSecurityDescriptorBinaryForm();
+    }
+
+    /// <inheritdoc />
+    public WindowsAclSnapshot GetSnapshot(FileStream openStream)
     {
         string currentUserSid = GetCurrentUserSidWindows();
-        if (HasReparsePointInPath(fullPath))
-        {
-            return new WindowsAclSnapshot(
-                Exists: false,
-                IsRegularFile: false,
-                IsReparsePoint: true,
-                OwnerSid: null,
-                CurrentUserSid: currentUserSid,
-                AreAccessRulesProtected: false,
-                Rules: []);
-        }
-
-        if (Directory.Exists(fullPath))
-        {
-            return new WindowsAclSnapshot(
-                Exists: true,
-                IsRegularFile: false,
-                IsReparsePoint: false,
-                OwnerSid: null,
-                CurrentUserSid: currentUserSid,
-                AreAccessRulesProtected: false,
-                Rules: []);
-        }
-
-        if (!File.Exists(fullPath))
-        {
-            return new WindowsAclSnapshot(
-                Exists: false,
-                IsRegularFile: false,
-                IsReparsePoint: false,
-                OwnerSid: null,
-                CurrentUserSid: currentUserSid,
-                AreAccessRulesProtected: false,
-                Rules: []);
-        }
-
-        FileAttributes attributes = File.GetAttributes(fullPath);
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
-        {
-            return new WindowsAclSnapshot(
-                Exists: true,
-                IsRegularFile: false,
-                IsReparsePoint: true,
-                OwnerSid: null,
-                CurrentUserSid: currentUserSid,
-                AreAccessRulesProtected: false,
-                Rules: []);
-        }
-
-        if ((attributes & (FileAttributes.Directory | FileAttributes.Device)) != 0)
-        {
-            return new WindowsAclSnapshot(
-                Exists: true,
-                IsRegularFile: false,
-                IsReparsePoint: false,
-                OwnerSid: null,
-                CurrentUserSid: currentUserSid,
-                AreAccessRulesProtected: false,
-                Rules: []);
-        }
-
-        FileSecurity security = new FileInfo(fullPath).GetAccessControl(AccessControlSections.Owner | AccessControlSections.Access);
-        return BuildSnapshotFromSecurity(security, currentUserSid);
-    }
-
-    [SupportedOSPlatform("windows")]
-    private WindowsAclSnapshot GetHandleSnapshotWindows(FileStream openStream, string fullPath)
-    {
-        string currentUserSid = GetCurrentUserSidWindows();
-        if (HasReparsePointInPath(fullPath))
-        {
-            return new WindowsAclSnapshot(
-                Exists: true,
-                IsRegularFile: false,
-                IsReparsePoint: true,
-                OwnerSid: null,
-                CurrentUserSid: currentUserSid,
-                AreAccessRulesProtected: false,
-                Rules: []);
-        }
-
         FileAttributes attributes = File.GetAttributes(openStream.SafeFileHandle);
         if ((attributes & FileAttributes.ReparsePoint) != 0)
         {
@@ -348,8 +275,8 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
             Rules: normalized);
     }
 
-    [SupportedOSPlatform("windows")]
-    private static void ApplyOwnerOnlyDaclWindows(FileStream openStream, string ownerSid)
+    /// <inheritdoc />
+    public void ApplyOwnerOnlyDacl(FileStream openStream, string ownerSid)
     {
         // DACL-only repair: NEVER call SetOwner.
         FileSecurity security = new();
@@ -362,129 +289,6 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
         FileSystemAclExtensions.SetAccessControl(openStream, security);
     }
 
-    [SupportedOSPlatform("windows")]
-    private static void EnsureOwnerOnlyDirectoryWindows(string directoryPath)
-    {
-        Stack<string> missing = new();
-        string? current = directoryPath;
-        while (!string.IsNullOrEmpty(current) && !Directory.Exists(current))
-        {
-            if (IsPathReparsePoint(current))
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
-            }
-
-            missing.Push(current);
-            string? parent = Path.GetDirectoryName(current);
-            if (string.Equals(parent, current, StringComparison.Ordinal))
-            {
-                break;
-            }
-
-            current = parent;
-        }
-
-        if (missing.Count == 0)
-        {
-            return;
-        }
-
-        SecurityIdentifier currentUser = GetCurrentUserSecurityIdentifierWindows();
-        DirectorySecurity dirSecurity = new();
-        dirSecurity.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        dirSecurity.SetAccessRule(new FileSystemAccessRule(
-            currentUser,
-            FileSystemRights.FullControl,
-            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-            PropagationFlags.None,
-            AccessControlType.Allow));
-
-        while (missing.Count > 0)
-        {
-            string dir = missing.Pop();
-            _ = FileSystemAclExtensions.CreateDirectory(dirSecurity, dir);
-        }
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static FileStream CreateOwnerOnlyTempFileWindows(string tempPath)
-    {
-        SecurityIdentifier currentUser = GetCurrentUserSecurityIdentifierWindows();
-        FileSecurity fileSecurity = new();
-        fileSecurity.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        fileSecurity.SetAccessRule(new FileSystemAccessRule(
-            currentUser,
-            FileSystemRights.FullControl,
-            AccessControlType.Allow));
-
-        return FileSystemAclExtensions.Create(
-            new FileInfo(tempPath),
-            FileMode.CreateNew,
-            FileSystemRights.ReadData
-                | FileSystemRights.WriteData
-                | FileSystemRights.ReadAttributes
-                | FileSystemRights.ReadPermissions
-                | FileSystemRights.ChangePermissions,
-            FileShare.None,
-            bufferSize: 4096,
-            FileOptions.None,
-            fileSecurity);
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static FileStream OpenReadNoFollowWindows(string fullPath, bool requestWriteDac)
-    {
-        const uint fileReadData = 0x00000001u;
-        const uint fileReadAttributes = 0x00000080u;
-        const uint readControl = 0x00020000u;
-        const uint writeDac = 0x00040000u;
-        const uint fileShareRead = 0x00000001u;
-        const uint fileShareDelete = 0x00000004u;
-        const uint openExisting = 3u;
-        const uint fileFlagOpenReparsePoint = 0x00200000u;
-        const int errorFileNotFound = 2;
-        const int errorPathNotFound = 3;
-        const int errorAccessDenied = 5;
-
-        uint desiredAccess = fileReadData | fileReadAttributes | readControl | (requestWriteDac ? writeDac : 0u);
-        SafeFileHandle handle = NativeMethods.CreateFileW(
-            fullPath,
-            desiredAccess,
-            fileShareRead | fileShareDelete,
-            IntPtr.Zero,
-            openExisting,
-            fileFlagOpenReparsePoint,
-            IntPtr.Zero);
-
-        if (handle.IsInvalid)
-        {
-            int error = Marshal.GetLastPInvokeError();
-            handle.Dispose();
-            if (error == errorFileNotFound || error == errorPathNotFound)
-            {
-                throw new FileNotFoundException();
-            }
-
-            if (error == errorAccessDenied)
-            {
-                throw new UnauthorizedAccessException();
-            }
-
-            throw new IOException();
-        }
-
-        try
-        {
-            return new FileStream(handle, FileAccess.Read, bufferSize: 4096, isAsync: false);
-        }
-        catch
-        {
-            handle.Dispose();
-            throw;
-        }
-    }
-
-    [SupportedOSPlatform("windows")]
     private static string GetCurrentUserSidWindows()
         => GetCurrentUserSecurityIdentifierWindows().Value;
 
@@ -496,17 +300,18 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
             ?? throw new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied);
     }
 
-    private static class NativeMethods
-    {
-        [DllImport("kernel32.dll", EntryPoint = "CreateFileW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
-        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        public static extern SafeFileHandle CreateFileW(
-            string lpFileName,
-            uint dwDesiredAccess,
-            uint dwShareMode,
-            IntPtr lpSecurityAttributes,
-            uint dwCreationDisposition,
-            uint dwFlagsAndAttributes,
-            IntPtr hTemplateFile);
-    }
+    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, uint share, nint security,
+        uint disposition, uint flags, nint template);
+
+    [DllImport("ntdll.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int NtCreateFile(out SafeFileHandle file, uint access, ref WindowsObjectAttributes attributes,
+        out WindowsIoStatus status, nint size, uint flags, uint share, uint disposition, uint options, nint ea, uint eaLength);
+
+    [DllImport("ntdll.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int NtSetInformationFile(SafeFileHandle file, out WindowsIoStatus status,
+        byte[] information, int length, int informationClass);
 }

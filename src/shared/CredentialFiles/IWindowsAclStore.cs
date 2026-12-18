@@ -1,75 +1,30 @@
 using System.IO;
 
+using Microsoft.Win32.SafeHandles;
+
 namespace Hexalith.Folders.CredentialFiles;
 
-/// <summary>
-/// Injectable seam for handle-verified Windows ACL inspection, DACL-only repair, and owner-only atomic writes.
-/// </summary>
+/// <summary>Windows operations relative to a verified directory handle.</summary>
 internal interface IWindowsAclStore
 {
-    /// <summary>
-    /// Checks whether the target path or any ancestor directory is a reparse point (including dangling symlinks)
-    /// without calling <c>GetAccessControl</c>.
-    /// </summary>
-    /// <param name="fullPath">The full target path.</param>
-    /// <returns><see langword="true"/> if any path component is a reparse point; otherwise <see langword="false"/>.</returns>
-    bool HasReparsePointInPath(string fullPath);
+    /// <summary>Traverses directory components without following reparse points.</summary>
+    SafeFileHandle OpenParent(string directory, bool createMissing);
 
-    /// <summary>
-    /// Inspects file existence, regular-file status, reparse-point status, and ACL metadata for a path.
-    /// </summary>
-    /// <param name="fullPath">The full target path.</param>
-    /// <returns>The security snapshot.</returns>
-    WindowsAclSnapshot GetSnapshot(string fullPath);
+    /// <summary>Reads security information from the open file only.</summary>
+    WindowsAclSnapshot GetSnapshot(FileStream openStream);
 
-    /// <summary>
-    /// Inspects handle-verified ACL metadata directly from an open <see cref="FileStream"/>.
-    /// </summary>
-    /// <param name="openStream">The open credential-file stream.</param>
-    /// <param name="fullPath">The full target path.</param>
-    /// <returns>The handle-verified security snapshot.</returns>
-    WindowsAclSnapshot GetSnapshot(FileStream openStream, string fullPath);
+    /// <summary>Opens a single child, requesting effective write and DACL rights for repair.</summary>
+    FileStream OpenReadNoFollow(SafeFileHandle parent, string name, bool requestWriteDac);
 
-    /// <summary>
-    /// Opens an existing credential file for reading without following reparse points.
-    /// </summary>
-    /// <param name="fullPath">The full target path.</param>
-    /// <param name="requestWriteDac">
-    /// Whether to request <c>WRITE_DAC</c> access on the handle so explicit DACL-only repair can update permissions.
-    /// </param>
-    /// <returns>An open read-only <see cref="FileStream"/>.</returns>
-    FileStream OpenReadNoFollow(string fullPath, bool requestWriteDac);
-
-    /// <summary>
-    /// Applies a protected owner-only DACL directly to an open handle without modifying file ownership (<c>SetOwner</c>).
-    /// </summary>
-    /// <param name="openStream">The open credential-file stream.</param>
-    /// <param name="ownerSid">The already-verified owner SID.</param>
+    /// <summary>Protects the DACL without changing the owner.</summary>
     void ApplyOwnerOnlyDacl(FileStream openStream, string ownerSid);
 
-    /// <summary>
-    /// Ensures any missing private parent directories are created with a protected owner-only ACL.
-    /// </summary>
-    /// <param name="directoryPath">The parent directory path.</param>
-    void EnsureOwnerOnlyDirectory(string directoryPath);
+    /// <summary>Creates a protected sibling with exclusive access.</summary>
+    FileStream CreateOwnerOnlyTempFile(SafeFileHandle parent, string name);
 
-    /// <summary>
-    /// Creates a new temporary sibling file with a protected owner-only ACL before any secret byte is written.
-    /// </summary>
-    /// <param name="tempPath">The sibling temporary file path.</param>
-    /// <returns>An open write-only <see cref="FileStream"/>.</returns>
-    FileStream CreateOwnerOnlyTempFile(string tempPath);
+    /// <summary>Renames the open temporary file relative to the same parent.</summary>
+    void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name);
 
-    /// <summary>
-    /// Atomically replaces the target file with the verified temporary file.
-    /// </summary>
-    /// <param name="tempPath">The verified temporary file path.</param>
-    /// <param name="targetPath">The destination credential-file path.</param>
-    void ReplaceAtomic(string tempPath, string targetPath);
-
-    /// <summary>
-    /// Deletes a temporary sibling file on error without throwing.
-    /// </summary>
-    /// <param name="tempPath">The temporary file path.</param>
-    void DeleteTempQuietly(string tempPath);
+    /// <summary>Marks an unpublished file for deletion by handle.</summary>
+    void DeleteTemporary(FileStream temp);
 }

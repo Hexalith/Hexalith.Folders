@@ -2,7 +2,10 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Runtime.Versioning;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -41,6 +44,55 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         Directory.CreateDirectory(_sandboxDir);
     }
 
+    [Theory]
+    [InlineData(65001)]
+    [InlineData(1200)]
+    [InlineData(1201)]
+    [InlineData(12000)]
+    [InlineData(12001)]
+    public void BomTokenIsDecodedBeforeTrimming(int codePage)
+    {
+        string path = Path.Combine(_sandboxDir, "bom");
+        Encoding encoding = Encoding.GetEncoding(codePage);
+        OwnerOnlyCredentialFile.WriteBytesAtomic(path, [.. encoding.GetPreamble(), .. encoding.GetBytes("  value  ")],
+            cancellationToken: TestContext.Current.CancellationToken);
+        McpCredentialResolver resolver = new(new FoldersMcpAuthOptions { TokenFile = path }, _ => null);
+        string.Equals(resolver.ResolveToken(), "value", StringComparison.Ordinal).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LateCredentialDenialStopsSdkBeforeTransport(bool deleted)
+    {
+        string path = Path.Combine(_sandboxDir, "late");
+        OwnerOnlyCredentialFile.WriteTextAtomic(path, "value", cancellationToken: TestContext.Current.CancellationToken);
+        McpCredentialResolver resolver = new(new FoldersMcpAuthOptions { TokenFile = path }, _ => null);
+        TestSupport.CapturingHandler inner = new(HttpStatusCode.OK, "{}");
+        using HttpClient http = new(new BearerTokenHandler(resolver) { InnerHandler = inner })
+        {
+            BaseAddress = new Uri("https://safe.invalid/"),
+        };
+        ToolPipeline pipeline = new(new Client.Generated.Client(http), resolver);
+        bool invoked = false;
+        string result = await pipeline.ExecuteQueryAsync(null, false, "late-denial", async (sdk, _, token) =>
+        {
+            invoked = true;
+            File.Delete(path);
+            if (!deleted)
+            {
+                Directory.CreateDirectory(path);
+            }
+
+            return await sdk.GetFolderLifecycleStatusAsync("folder", "late-denial", null, token).ConfigureAwait(false);
+        }, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        invoked.ShouldBeTrue();
+        inner.Requests.Count.ShouldBe(0);
+        string.Equals(TestSupport.Kind(result), "usage_error", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(TestSupport.CorrelationId(result), "late-denial", StringComparison.Ordinal).ShouldBeTrue();
+        AssertNoSentinelsOrPath(result);
+    }
+
     [Fact]
     public void Safe0600TokenFilePassesStartupValidationAndResolvesTrimmedToken()
     {
@@ -50,7 +102,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         McpCredentialResolver resolver = new(new FoldersMcpAuthOptions { TokenFile = tokenPath }, environment: _ => null);
 
         Should.NotThrow(() => resolver.ValidateConfiguredTokenFileAtStartup());
-        resolver.ResolveToken().ShouldBe("mcp-safe-token");
+        string.Equals(resolver.ResolveToken(), "mcp-safe-token", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -70,8 +122,8 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             (_, _, _) => throw new InvalidOperationException("SDK must not be invoked."),
             TestContext.Current.CancellationToken).ConfigureAwait(true);
 
-        TestSupport.Kind(result).ShouldBe("credential_missing");
-        TestSupport.CorrelationId(result).ShouldBe("corr-absent-token-file");
+        string.Equals(TestSupport.Kind(result), "credential_missing", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(TestSupport.CorrelationId(result), "corr-absent-token-file", StringComparison.Ordinal).ShouldBeTrue();
 
         // Real child process with absent token file must NOT exit 1 on startup validation.
         ProcessStartInfo start = CreateMcpStartInfo();
@@ -88,8 +140,8 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             await process.WaitForExitAsync(timeout.Token).ConfigureAwait(true);
 
             process.ExitCode.ShouldBe(0);
-            (await stdoutTask.ConfigureAwait(true)).ShouldBeEmpty();
-            (await stderrTask.ConfigureAwait(true)).ShouldNotContain(CredentialFileConstants.RejectionMessage);
+            (await stdoutTask.ConfigureAwait(true)).Length.ShouldBe(0);
+            (await stderrTask.ConfigureAwait(true)).Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeFalse();
         }
         finally
         {
@@ -131,9 +183,9 @@ public sealed class CredentialFilePermissionsTests : IDisposable
                 (_, _, _) => throw new InvalidOperationException("SDK must not be invoked."),
                 TestContext.Current.CancellationToken).ConfigureAwait(true);
 
-            TestSupport.Kind(result).ShouldBe("usage_error");
-            TestSupport.CorrelationId(result).ShouldBe("corr-mcp-unsafe");
-            result.ShouldContain(CredentialFileConstants.RejectionMessage);
+            string.Equals(TestSupport.Kind(result), "usage_error", StringComparison.Ordinal).ShouldBeTrue();
+            string.Equals(TestSupport.CorrelationId(result), "corr-mcp-unsafe", StringComparison.Ordinal).ShouldBeTrue();
+            result.Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
             AssertNoSentinelsOrPath(result);
         }
         finally
@@ -182,12 +234,12 @@ public sealed class CredentialFilePermissionsTests : IDisposable
                 (_, _, _) => throw new InvalidOperationException("SDK must not be invoked."),
                 TestContext.Current.CancellationToken).ConfigureAwait(true);
 
-            TestSupport.Kind(result).ShouldBe("usage_error");
-            TestSupport.CorrelationId(result).ShouldBe("corr-mcp-special");
-            result.ShouldContain(CredentialFileConstants.RejectionMessage);
-            result.ShouldNotContain("mcp-real-secret");
-            result.ShouldNotContain("nested-secret");
-            result.ShouldNotContain(UniquePathSentinel);
+            string.Equals(TestSupport.Kind(result), "usage_error", StringComparison.Ordinal).ShouldBeTrue();
+            string.Equals(TestSupport.CorrelationId(result), "corr-mcp-special", StringComparison.Ordinal).ShouldBeTrue();
+            result.Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
+            result.Contains("mcp-real-secret", StringComparison.Ordinal).ShouldBeFalse();
+            result.Contains("nested-secret", StringComparison.Ordinal).ShouldBeFalse();
+            result.Contains(UniquePathSentinel, StringComparison.Ordinal).ShouldBeFalse();
         }
     }
 
@@ -222,8 +274,8 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             string stderr = await stderrTask.ConfigureAwait(true);
 
             process.ExitCode.ShouldBe(1);
-            stdout.ShouldBeEmpty();
-            stderr.Trim().ShouldBe(CredentialFileConstants.RejectionMessage);
+            stdout.Length.ShouldBe(0);
+            string.Equals(stderr.Trim(), CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
             AssertNoSentinelsOrPath(stdout);
             AssertNoSentinelsOrPath(stderr);
         }
@@ -293,7 +345,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
 
     private static void AssertNoSentinelsOrPath(string payload)
     {
-        payload.ShouldNotContain(UniquePathSentinel);
+        payload.Contains(UniquePathSentinel, StringComparison.Ordinal).ShouldBeFalse();
         foreach (AuditLeakageSample sample in AuditLeakageCorpus.Samples)
         {
             AuditLeakageMatcher.Contains(payload, sample.Value).ShouldBeFalse($"Leaked audit corpus sentinel '{sample.Id}'.");
