@@ -36,11 +36,8 @@ Do not initialize nested submodules.
 
 ## Health intent
 
-- Server probes use `/alive` for process liveness and `/ready` for readiness through the actual server
-  pipeline. Server `/health/live` and `/health/ready` are protected compatibility routes and must not be
-  configured as anonymous infrastructure probes.
-- Workers also expose `/alive` and `/ready` through `MapDefaultEndpoints`; their compatibility routes
-  require the sidecar channel policy.
+- Server probes use `/alive` (anonymous liveness) and `/ready` (protected by the named human authentication policy) through the actual server pipeline. Server `/health/live` and `/health/ready` are protected compatibility routes and must not be configured as anonymous infrastructure probes.
+- Workers expose `/alive` (anonymous liveness) and `/ready` through `MapDefaultEndpoints`; `/ready`, `/health/live`, and `/health/ready` require the sidecar channel policy.
 - Both readiness paths aggregate the I-7 monitored snapshots — Dapr sidecar health, the Tenants-availability
   degraded-mode active flag, and projection lag versus the pinned C2 target. Projection lag above the
   500 millisecond C2 ceiling reports `degraded-but-serving` (HTTP 200); unavailable Dapr reports HTTP 503.
@@ -91,4 +88,4 @@ Use these rerun rules to decide when to rerun the gate:
 
 ## Authenticated health aliases
 
-Only exact `/health`, `/alive` and `/ready` probes allow anonymous access. Server `/health/live` and `/health/ready` aliases and `/` require the named human authentication policy. Workers aliases and `/` require validation by the receiver application channel. Probe suffixes and unclassified endpoints stay denied. The readiness check selection and degraded-but-serving behavior are unchanged.
+Only exact `/health` and `/alive` probes allow anonymous access. Server `/ready`, `/health/live`, `/health/ready`, and `/` require the named human authentication policy. Workers `/ready`, compatibility aliases, and `/` require validation by the receiver application channel. Probe suffixes and unclassified endpoints stay denied. The readiness check selection and degraded-but-serving behavior are unchanged.

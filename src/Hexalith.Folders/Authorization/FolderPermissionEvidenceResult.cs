@@ -43,9 +43,9 @@ public sealed record FolderPermissionEvidenceResult(
             FolderPermissionEvidenceStatus.Allowed => Allowed(freshnessWatermark),
             FolderPermissionEvidenceStatus.Denied => new(status, LayeredAuthorizationOutcomeCodes.FolderAclDenied, freshnessWatermark, "fresh", Retryable: false),
             FolderPermissionEvidenceStatus.NotFoundSafe => new(status, LayeredAuthorizationOutcomeCodes.SafeNotFound, null, "fresh", Retryable: false),
-            FolderPermissionEvidenceStatus.Stale => new(status, LayeredAuthorizationOutcomeCodes.FolderAclStale, freshnessWatermark, "stale", Retryable: false),
+            FolderPermissionEvidenceStatus.Stale => new(status, LayeredAuthorizationOutcomeCodes.FolderAclStale, freshnessWatermark, "stale", Retryable: true),
             FolderPermissionEvidenceStatus.Unavailable => new(status, LayeredAuthorizationOutcomeCodes.FolderAclUnavailable, null, "unavailable", Retryable: true),
-            FolderPermissionEvidenceStatus.Malformed => new(status, LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed, null, "malformed", Retryable: false),
-            _ => new(FolderPermissionEvidenceStatus.Malformed, LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed, null, "malformed", Retryable: false),
+            FolderPermissionEvidenceStatus.Malformed => new(status, LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed, null, "malformed", Retryable: true),
+            _ => new(FolderPermissionEvidenceStatus.Malformed, LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed, null, "malformed", Retryable: true),
         };
 }

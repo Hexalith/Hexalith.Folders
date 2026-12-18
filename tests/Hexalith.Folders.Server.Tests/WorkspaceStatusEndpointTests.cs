@@ -463,7 +463,7 @@ public sealed class WorkspaceStatusEndpointTests
     [Theory]
     [InlineData("unauthenticated", 401, "authentication_failure", false)]
     [InlineData("denied", 404, "not_found", false)]
-    [InlineData("stale", 503, "read_model_unavailable", false)]
+    [InlineData("stale", 503, "read_model_unavailable", true)]
     [InlineData("unavailable", 503, "read_model_unavailable", true)]
     [InlineData("validator", 403, "tenant_access_denied", false)]
     public async Task TaskFolderDenialsUseOnlyActiveV1CanonicalErrorCategories(string scenario, int status, string category, bool retryable)

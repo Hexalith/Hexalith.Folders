@@ -264,7 +264,7 @@ public static partial class FoldersAspireModule
             .WithEnvironment("EventStore__Gateway__BaseAddress", gatewayHttp)
             .WithEnvironment("Authentication__HumanAuthorityReceipt__SigningKey", options.HumanAuthorityReceiptSigningKey)
             .WithEnvironment("Authentication__QueryAuthority__GatewayWorkloadId", EventStoreAppId)
-            .WithHttpHealthCheck("/ready", statusCode: 200, endpointName: "http");
+            .WithHttpHealthCheck("/alive", statusCode: 200, endpointName: "http");
         IResourceBuilder<ContainerResource> workers = AddPinnedContainer(builder, FoldersWorkersAppId, options.WorkersImage)
             .WithEnvironment("EventStore__Gateway__BaseAddress", gatewayHttp);
         IResourceBuilder<ContainerResource> ui = AddPinnedContainer(builder, FoldersUiAppId, options.UiImage);

@@ -2,6 +2,8 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 
 using Hexalith.Folders.Client;
+using Hexalith.Folders.HostSecurity;
+using Hexalith.Folders.UI.Components;
 using Hexalith.Folders.UI.Configuration;
 using Hexalith.Folders.UI.Infrastructure;
 using Hexalith.Folders.UI.Services;
@@ -11,10 +13,14 @@ using Hexalith.FrontComposer.Shell.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -80,7 +86,16 @@ internal static class CompositionRoot
 
         ConfigureAuthentication(services, environment, authenticationOptions);
 
-        services.AddAuthorization();
+        AuthorizationPolicy authenticatedPolicy = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .Build();
+        services.AddAuthorization(authOptions =>
+        {
+            authOptions.DefaultPolicy = authenticatedPolicy;
+            authOptions.FallbackPolicy = authenticatedPolicy;
+        });
+        services.AddHealthChecks()
+            .AddCheck("live", static () => HealthCheckResult.Healthy(), tags: ["live"]);
 
         services.AddHttpContextAccessor();
         services.AddTransient<BearerTokenDelegatingHandler>();
@@ -130,6 +145,22 @@ internal static class CompositionRoot
                 $"{FoldersAuthenticationOptions.SectionName}:Authority is required outside Development; refusing to start with no auth in a non-dev environment.");
         }
 
+        if (!environment.IsDevelopment() && !environment.IsEnvironment(TestEnvironmentName))
+        {
+            if (!Uri.TryCreate(options.Authority, UriKind.Absolute, out Uri? authorityUri)
+                || !string.Equals(authorityUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"{FoldersAuthenticationOptions.SectionName}:Authority must use https:// outside Development and Test; refusing to start with insecure OIDC authority.");
+            }
+
+            if (!options.RequireHttpsMetadata)
+            {
+                throw new InvalidOperationException(
+                    $"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata must be true outside Development and Test; refusing to start with insecure OIDC metadata transport.");
+            }
+        }
+
         services
             .AddAuthentication(authOptions =>
             {
@@ -151,6 +182,31 @@ internal static class CompositionRoot
                 oidc.Scope.Add("openid");
                 oidc.Scope.Add("profile");
             });
+    }
+
+    /// <summary>Configures the security guards, endpoints, static assets, and Razor components pipeline.</summary>
+    /// <param name="app">The built web application.</param>
+    /// <returns>The configured web application.</returns>
+    public static WebApplication UseUiPipeline(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        app.UseBearerTransportGuard();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapStaticAssets().RequireAuthorization();
+        app.UseStaticFiles();
+        app.UseRequestLocalization();
+        app.UseAntiforgery();
+        app.MapHealthChecks("/alive", new HealthCheckOptions
+        {
+            Predicate = static registration => registration.Tags.Contains("live"),
+        }).AllowAnonymous();
+        app.MapRazorComponents<App>()
+            .AddInteractiveServerRenderMode()
+            .RequireAuthorization();
+
+        return app;
     }
 
     private static void ConfigureFoldersClient(IServiceCollection services, IConfiguration configuration)

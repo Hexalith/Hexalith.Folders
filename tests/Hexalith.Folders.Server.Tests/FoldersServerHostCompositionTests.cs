@@ -416,7 +416,9 @@ public sealed class FoldersServerHostCompositionTests
     public async Task ProductionReadinessReportsHealthyDegradedAndUnavailableDapr(bool daprHealthy, bool tenantsDegraded,
         long lag, HttpStatusCode status, string body)
     {
+        using RSA rsa = RSA.Create(2048); RsaSecurityKey key = new(rsa) { KeyId = "readiness-caller" };
         WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder();
+        ConfigureSigning(builder, key, JwtBearerDefaults.AuthenticationScheme);
         builder.Services.RemoveAll<Hexalith.Folders.ServiceDefaults.IReadinessSnapshotSource>();
         builder.Services.AddSingleton<Hexalith.Folders.ServiceDefaults.IReadinessSnapshotSource>(new HostReadinessSnapshotSource(new()
         {
@@ -429,7 +431,20 @@ public sealed class FoldersServerHostCompositionTests
         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         try
         {
-            using HttpResponseMessage response = await app.GetTestClient().GetAsync("/ready", TestContext.Current.CancellationToken).ConfigureAwait(true);
+            using HttpClient client = app.GetTestClient();
+            using HttpResponseMessage anonymous = await client.GetAsync("/ready", TestContext.Current.CancellationToken).ConfigureAwait(true);
+            anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+            using HttpRequestMessage authenticated = new(HttpMethod.Get, "/ready");
+            authenticated.Headers.Authorization = new("Bearer", new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+            {
+                Issuer = "https://identity.example.test/realms/folders",
+                Audience = "folders",
+                Expires = DateTime.UtcNow.AddMinutes(2),
+                Claims = new Dictionary<string, object> { ["sub"] = "readiness-user" },
+                SigningCredentials = new(key, SecurityAlgorithms.RsaSha256),
+            }));
+            using HttpResponseMessage response = await client.SendAsync(authenticated, TestContext.Current.CancellationToken).ConfigureAwait(true);
             response.StatusCode.ShouldBe(status);
             (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldBe(body);
         }
@@ -456,17 +471,31 @@ public sealed class FoldersServerHostCompositionTests
         paths.ShouldBe(["/alive", "/ready"], ignoreOrder: true);
         probes.Where(node => Field(node, "owningComponent") == "folders-workers").Select(node => Field(node, "path"))
             .ShouldBe(["/alive", "/ready"], ignoreOrder: true);
+        using RSA rsa = RSA.Create(2048); RsaSecurityKey key = new(rsa) { KeyId = "probe-caller" };
         WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder();
+        ConfigureSigning(builder, key, JwtBearerDefaults.AuthenticationScheme);
         await using WebApplication app = builder.Build(); app.UseFoldersServerPipeline();
         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
-            foreach (string path in paths)
+            using HttpResponseMessage alive = await client.GetAsync("/alive", TestContext.Current.CancellationToken).ConfigureAwait(true);
+            alive.StatusCode.ShouldBe(HttpStatusCode.OK, "/alive");
+
+            using HttpResponseMessage unauthenticatedReady = await client.GetAsync("/ready", TestContext.Current.CancellationToken).ConfigureAwait(true);
+            unauthenticatedReady.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, "/ready");
+
+            using HttpRequestMessage readyRequest = new(HttpMethod.Get, "/ready");
+            readyRequest.Headers.Authorization = new("Bearer", new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
             {
-                using HttpResponseMessage response = await client.GetAsync(path, TestContext.Current.CancellationToken).ConfigureAwait(true);
-                response.StatusCode.ShouldBe(HttpStatusCode.OK, path);
-            }
+                Issuer = "https://identity.example.test/realms/folders",
+                Audience = "folders",
+                Expires = DateTime.UtcNow.AddMinutes(2),
+                Claims = new Dictionary<string, object> { ["sub"] = "probe-user" },
+                SigningCredentials = new(key, SecurityAlgorithms.RsaSha256),
+            }));
+            using HttpResponseMessage ready = await client.SendAsync(readyRequest, TestContext.Current.CancellationToken).ConfigureAwait(true);
+            ready.StatusCode.ShouldBe(HttpStatusCode.OK, "/ready");
         }
         finally { await app.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true); }
     }

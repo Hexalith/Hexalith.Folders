@@ -20,4 +20,10 @@
     <ProjectReference Include="$(HexalithFrontComposerRoot)\src\Hexalith.FrontComposer.Shell\Hexalith.FrontComposer.Shell.csproj" Condition="'$(HexalithFrontComposerFromSource)' == 'true'" />
     <PackageReference Include="Hexalith.FrontComposer.Shell" Condition="'$(HexalithFrontComposerFromSource)' != 'true'" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../shared/AdapterCore/BearerTransportPolicy.cs" Link="AdapterCore/BearerTransportPolicy.cs" />
+    <Compile Include="../shared/AdapterCore/LoopbackBypassProxy.cs" Link="AdapterCore/LoopbackBypassProxy.cs" />
+    <Compile Include="../shared/AdapterCore/UnsafeBearerTransportException.cs" Link="AdapterCore/UnsafeBearerTransportException.cs" />
+    <Compile Include="../shared/HostSecurity/BearerTransportGuardExtensions.cs" Link="HostSecurity/BearerTransportGuardExtensions.cs" />
+  </ItemGroup>
 </Project>

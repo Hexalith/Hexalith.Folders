@@ -6,6 +6,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Net.Http.Headers;
 
+using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Hashing;
 using Hexalith.Folders.Projections.TenantAccess;
@@ -125,6 +126,40 @@ public static partial class Pd10V2CandidateCompatibilitySeam
     internal static bool IsGeneratedReadOperation(string? operationId)
         => operationId is not null && OperationFreshness.ContainsKey(operationId);
 
+    /// <summary>Emits the canonical metadata-only PD10 401 audit and problem envelope for rejected insecure bearer transport on v2 paths.</summary>
+    /// <param name="context">The current HTTP context.</param>
+    /// <returns><see langword="true"/> when the request targets a candidate v2 path and the response was written; otherwise <see langword="false"/>.</returns>
+    internal static async Task<bool> RejectInsecureBearerTransportAsync(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        string path = context.Request.Path.Value ?? string.Empty;
+        if (!IsCandidatePath(path))
+        {
+            return false;
+        }
+
+        (string operation, string operationFamily) = Pd10ProtectedOperationCatalog.TryResolve(
+                context.Request.Method,
+                path,
+                out Pd10ProtectedOperationDescriptor? descriptor,
+                out _)
+            && descriptor is not null
+            ? (descriptor.OperationId, ToKebabCase(descriptor.OperationFamily.ToString()))
+            : ("unknown", "unknown");
+
+        await AuditAsync(context, operation, operationFamily, "deny").ConfigureAwait(false);
+        await WriteProblemAsync(
+            context,
+            Pd10AuthorizationOutcome.AuthenticationRequired,
+            null,
+            static headers =>
+            {
+                headers["Cache-Control"] = "no-store";
+                headers["WWW-Authenticate"] = "Bearer";
+            }).ConfigureAwait(false);
+        return true;
+    }
+
     /// <summary>Adds the candidate-only authorization and historical transport seam.</summary>
     public static IApplicationBuilder UsePd10V2CandidateCompatibilitySeam(this IApplicationBuilder app)
     {
@@ -171,7 +206,21 @@ public static partial class Pd10V2CandidateCompatibilitySeam
             try
             {
                 ITenantContextAccessor tenant = context.RequestServices.GetRequiredService<ITenantContextAccessor>();
-                hasAuthenticatedIdentity = !string.IsNullOrWhiteSpace(tenant.AuthoritativeTenantId)
+                bool isTestTenantAccessor = tenant is not HttpContextTenantContextAccessor;
+                bool hasWorkloadClaims = context.User.HasClaim(static claim =>
+                    claim.Type is EventStoreWorkloadAuthenticationDefaults.WorkloadClaimType
+                        or EventStoreWorkloadAuthenticationDefaults.ChannelClaimType
+                        or EventStoreWorkloadAuthenticationDefaults.OperationClaimType);
+                bool hasConflictingCredentials =
+                    context.Request.Headers.ContainsKey(EventStoreWorkloadAuthenticationDefaults.AssertionHeaderName)
+                    || context.Request.Headers.ContainsKey(DaprAppChannelToken.HeaderName)
+                    || context.Request.Headers.Authorization.Count > 1;
+                bool isHumanPrincipal = !hasWorkloadClaims
+                    && !hasConflictingCredentials
+                    && (EventStoreHttpHostSecurityExtensions.IsHuman(context.User)
+                        || (isTestTenantAccessor && context.User.Identity?.IsAuthenticated != true));
+                hasAuthenticatedIdentity = isHumanPrincipal
+                    && !string.IsNullOrWhiteSpace(tenant.AuthoritativeTenantId)
                     && !string.IsNullOrWhiteSpace(tenant.PrincipalId);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -448,8 +497,12 @@ public static partial class Pd10V2CandidateCompatibilitySeam
         }
 
         if (!string.Equals(claim.TenantId, tenantId, StringComparison.Ordinal)
-            || !string.Equals(claim.PrincipalId, principalId, StringComparison.Ordinal)
-            || !claim.HasPermissionFor(descriptor.ActionToken))
+            || !string.Equals(claim.PrincipalId, principalId, StringComparison.Ordinal))
+        {
+            return Unusable(descriptor, Pd10AuthorityEvidenceState.Conflicting, accessState);
+        }
+
+        if (!claim.HasPermissionFor(descriptor.ActionToken))
         {
             return Denied(descriptor, accessState);
         }
@@ -1188,7 +1241,11 @@ public static partial class Pd10V2CandidateCompatibilitySeam
         }
     }
 
-    private static async Task WriteProblemAsync(HttpContext context, Pd10AuthorizationOutcome outcome, string? correlationId)
+    private static async Task WriteProblemAsync(
+        HttpContext context,
+        Pd10AuthorizationOutcome outcome,
+        string? correlationId,
+        Action<IHeaderDictionary>? configureHeaders = null)
     {
         (string title, string message) = outcome.StatusCode switch
         {
@@ -1197,6 +1254,7 @@ public static partial class Pd10V2CandidateCompatibilitySeam
             _ => ("Authorization evidence unavailable", "Authorization evidence is temporarily unavailable."),
         };
         context.Response.Headers.Clear();
+        configureHeaders?.Invoke(context.Response.Headers);
         context.Response.StatusCode = outcome.StatusCode;
         context.Response.ContentType = "application/problem+json";
         await JsonSerializer.SerializeAsync(context.Response.Body, new

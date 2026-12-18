@@ -154,9 +154,9 @@ public sealed class LayeredFolderAuthorizationServiceTests
     [Theory]
     [InlineData(FolderPermissionEvidenceStatus.Denied, "folder_acl_denied", false)]
     [InlineData(FolderPermissionEvidenceStatus.NotFoundSafe, "safe_not_found", false)]
-    [InlineData(FolderPermissionEvidenceStatus.Stale, "folder_acl_stale", false)]
+    [InlineData(FolderPermissionEvidenceStatus.Stale, "folder_acl_stale", true)]
     [InlineData(FolderPermissionEvidenceStatus.Unavailable, "folder_acl_unavailable", true)]
-    [InlineData(FolderPermissionEvidenceStatus.Malformed, "authorization_evidence_malformed", false)]
+    [InlineData(FolderPermissionEvidenceStatus.Malformed, "authorization_evidence_malformed", true)]
     public async Task FolderPermissionFailureShouldShortCircuitBeforeValidatorAndDapr(
         FolderPermissionEvidenceStatus status,
         string expectedOutcomeCode,
@@ -175,6 +175,88 @@ public sealed class LayeredFolderAuthorizationServiceTests
         result.Decision.Retryable.ShouldBe(expectedRetryable);
         validator.Requests.Count.ShouldBe(0);
         dapr.Requests.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task MalformedAndConflictingAuthorityEvidenceRemainsRetryableWithoutStrictFreshness()
+    {
+        FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Stale, "acl:1").Retryable.ShouldBeTrue();
+        FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Malformed, "acl:1").Retryable.ShouldBeTrue();
+
+        LayeredFolderAuthorizationService malformedClaimService = CreateService(
+            TenantStore("tenant-a", "user-a"),
+            new RecordingFolderPermissionEvidenceProvider(FolderPermissionEvidenceResult.Allowed("folder_watermark_v1")),
+            new RecordingEventStoreAuthorizationValidator(EventStoreAuthorizationValidationResult.Allowed("validator_watermark_v1")),
+            new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1")));
+        LayeredFolderAuthorizationResult malformedClaim = await malformedClaimService.AuthorizeAsync(
+            Context(claimTransformEvidence: EventStoreClaimTransformEvidence.MalformedEvidence()),
+            TestContext.Current.CancellationToken);
+        malformedClaim.IsAllowed.ShouldBeFalse();
+        malformedClaim.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.EventStoreClaimTransform);
+        malformedClaim.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        malformedClaim.Decision.Retryable.ShouldBeTrue();
+
+        foreach (TenantAccessOutcome tenantOutcome in new[] { TenantAccessOutcome.MalformedEvidence, TenantAccessOutcome.ReplayConflict })
+        {
+            LayeredFolderAuthorizationService tenantMalformedService = CreateService(
+                TenantStoreForOutcome(tenantOutcome),
+                new RecordingFolderPermissionEvidenceProvider(FolderPermissionEvidenceResult.Allowed("folder_watermark_v1")),
+                new RecordingEventStoreAuthorizationValidator(EventStoreAuthorizationValidationResult.Allowed("validator_watermark_v1")),
+                new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1")));
+            LayeredFolderAuthorizationResult tenantResult = await tenantMalformedService.AuthorizeAsync(Context(), TestContext.Current.CancellationToken);
+            tenantResult.IsAllowed.ShouldBeFalse();
+            tenantResult.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.TenantAccessFreshness);
+            tenantResult.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+            tenantResult.Decision.Retryable.ShouldBeTrue();
+        }
+
+        LayeredFolderAuthorizationService malformedFolderService = CreateService(
+            TenantStore("tenant-a", "user-a"),
+            new RecordingFolderPermissionEvidenceProvider(FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Malformed, "acl:1")),
+            new RecordingEventStoreAuthorizationValidator(EventStoreAuthorizationValidationResult.Allowed("validator_watermark_v1")),
+            new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1")));
+        LayeredFolderAuthorizationResult malformedFolder = await malformedFolderService.AuthorizeAsync(Context(), TestContext.Current.CancellationToken);
+        malformedFolder.IsAllowed.ShouldBeFalse();
+        malformedFolder.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.FolderAcl);
+        malformedFolder.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        malformedFolder.Decision.Retryable.ShouldBeTrue();
+
+        LayeredFolderAuthorizationService unsupportedActionService = CreateService(
+            TenantStore("tenant-a", "user-a"),
+            new RecordingFolderPermissionEvidenceProvider(FolderPermissionEvidenceResult.Allowed("folder_watermark_v1")),
+            new RecordingEventStoreAuthorizationValidator(EventStoreAuthorizationValidationResult.Allowed("validator_watermark_v1")),
+            new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1")));
+        LayeredFolderAuthorizationResult unsupportedAction = await unsupportedActionService.AuthorizeAsync(
+            Context(actionToken: "unsupported_action"),
+            TestContext.Current.CancellationToken);
+        unsupportedAction.IsAllowed.ShouldBeFalse();
+        unsupportedAction.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.FolderAcl);
+        unsupportedAction.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        unsupportedAction.Decision.Retryable.ShouldBeTrue();
+
+        LayeredFolderAuthorizationService malformedValidatorService = CreateService(
+            TenantStore("tenant-a", "user-a"),
+            new RecordingFolderPermissionEvidenceProvider(FolderPermissionEvidenceResult.Allowed("folder_watermark_v1")),
+            new RecordingEventStoreAuthorizationValidator(EventStoreAuthorizationValidationResult.Malformed()),
+            new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1")));
+        LayeredFolderAuthorizationResult malformedValidator = await malformedValidatorService.AuthorizeAsync(Context(), TestContext.Current.CancellationToken);
+        malformedValidator.IsAllowed.ShouldBeFalse();
+        malformedValidator.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.EventStoreValidator);
+        malformedValidator.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        malformedValidator.Decision.Retryable.ShouldBeTrue();
+
+        LayeredFolderAuthorizationService malformedDaprService = CreateService(
+            TenantStore("tenant-a", "user-a"),
+            new RecordingFolderPermissionEvidenceProvider(FolderPermissionEvidenceResult.Allowed("folder_watermark_v1")),
+            new RecordingEventStoreAuthorizationValidator(EventStoreAuthorizationValidationResult.Allowed("validator_watermark_v1")),
+            new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Malformed()));
+        LayeredFolderAuthorizationResult malformedDapr = await malformedDaprService.AuthorizeAsync(
+            Context(operationPolicy: LayeredFolderOperationPolicy.Mutation(requiresDaprPolicyEvidence: true)),
+            TestContext.Current.CancellationToken);
+        malformedDapr.IsAllowed.ShouldBeFalse();
+        malformedDapr.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.DaprDenyByDefaultPolicy);
+        malformedDapr.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        malformedDapr.Decision.Retryable.ShouldBeTrue();
     }
 
     [Fact]

@@ -83,13 +83,7 @@ public abstract class PopulatedConsoleHostFixture : IAsyncLifetime
         builder.Services.Replace(ServiceDescriptor.Scoped<IClient>(_ => stub));
 
         WebApplication app = builder.Build();
-        app.UseAuthentication();
-        app.UseAuthorization();
-        app.MapStaticAssets();
-        app.UseStaticFiles();
-        app.UseRequestLocalization();
-        app.UseAntiforgery();
-        app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+        app.UseUiPipeline();
 
         await app.StartAsync().ConfigureAwait(false);
         _app = app;
@@ -114,9 +108,9 @@ public abstract class PopulatedConsoleHostFixture : IAsyncLifetime
             try
             {
                 using HttpResponseMessage response = await probe
-                    .GetAsync(new Uri(_baseAddress, "/"))
+                    .GetAsync(new Uri(_baseAddress, "/alive"))
                     .ConfigureAwait(false);
-                if ((int)response.StatusCode < 500)
+                if (response.IsSuccessStatusCode)
                 {
                     return;
                 }

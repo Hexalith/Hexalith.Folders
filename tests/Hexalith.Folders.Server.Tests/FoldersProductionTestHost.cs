@@ -37,6 +37,7 @@ internal static class FoldersProductionTestHost
             ["Authentication:JwtBearer:Audience"] = "folders",
             ["Authentication:JwtBearer:AllowedAlgorithms:0"] = "RS256",
             [DaprAppChannelToken.ConfigurationKey] = "test-sidecar-token",
+            ["Folders:Dapr:AppChannelPort"] = "8081",
         });
         if (settings is not null) builder.Configuration.AddInMemoryCollection(settings);
         builder.WebHost.UseTestServer();

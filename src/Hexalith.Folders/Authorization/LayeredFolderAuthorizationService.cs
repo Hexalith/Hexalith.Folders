@@ -157,7 +157,9 @@ public sealed class LayeredFolderAuthorizationService(
                     : LayeredAuthorizationOutcomeCodes.ClaimTransformDenied,
                 context,
                 actorSafeIdentifier,
-                evaluatedLayers);
+                evaluatedLayers,
+                freshnessClass: context.ClaimTransformEvidence.Malformed ? "malformed" : UnknownFreshness,
+                retryable: context.ClaimTransformEvidence.Malformed);
         }
 
         if (includeFolderAcl
@@ -189,17 +191,19 @@ public sealed class LayeredFolderAuthorizationService(
 
         if (!tenantAccess.IsAllowed)
         {
+            bool isMalformedTenantOutcome = tenantAccess.Outcome is TenantAccessOutcome.MalformedEvidence or TenantAccessOutcome.ReplayConflict;
             return Deny(
                 AuthorizationLayer.TenantAccessFreshness,
                 MapTenantAccessOutcome(tenantAccess.Outcome),
                 context,
                 actorSafeIdentifier,
                 evaluatedLayers,
-                freshnessClass: MapFreshness(tenantAccess.FreshnessStatus),
+                freshnessClass: isMalformedTenantOutcome ? "malformed" : MapFreshness(tenantAccess.FreshnessStatus),
                 freshnessWatermark: tenantAccess.ProjectionWatermark,
                 retryable: tenantAccess.Outcome is TenantAccessOutcome.StaleProjection
                     or TenantAccessOutcome.UnavailableProjection
-                    || requireCompleteFreshness && tenantAccess.Outcome is TenantAccessOutcome.MalformedEvidence or TenantAccessOutcome.ReplayConflict);
+                    or TenantAccessOutcome.MalformedEvidence
+                    or TenantAccessOutcome.ReplayConflict);
         }
 
         if (tenantAccess.TenantId is not null
@@ -212,7 +216,7 @@ public sealed class LayeredFolderAuthorizationService(
                 actorSafeIdentifier,
                 evaluatedLayers,
                 freshnessClass: "malformed",
-                retryable: requireCompleteFreshness);
+                retryable: true);
         }
 
         string managedTenantId = authoritativeTenantId;
@@ -239,7 +243,8 @@ public sealed class LayeredFolderAuthorizationService(
                     context,
                     actorSafeIdentifier,
                     evaluatedLayers,
-                    freshnessClass: "malformed");
+                    freshnessClass: "malformed",
+                    retryable: true);
             }
 
             FolderPermissionEvidenceResult folderEvidence;
@@ -284,7 +289,7 @@ public sealed class LayeredFolderAuthorizationService(
                     evaluatedLayers,
                     folderEvidence.FreshnessClass,
                     folderEvidence.FreshnessWatermark,
-                    folderEvidence.Retryable);
+                    folderEvidence.Retryable || folderEvidence.Status == FolderPermissionEvidenceStatus.Malformed);
             }
 
             nativeFolderEvidence = folderEvidence;
@@ -336,8 +341,7 @@ public sealed class LayeredFolderAuthorizationService(
                 evaluatedLayers,
                 validatorResult.FreshnessClass,
                 validatorResult.FreshnessWatermark,
-                validatorResult.Retryable || requireCompleteFreshness
-                    && validatorResult.Status == EventStoreAuthorizationValidationStatus.Malformed);
+                validatorResult.Retryable || validatorResult.Status == EventStoreAuthorizationValidationStatus.Malformed);
         }
 
         string? watermarkAfterValidator = folderWatermark ?? validatorResult.FreshnessWatermark;
@@ -380,7 +384,7 @@ public sealed class LayeredFolderAuthorizationService(
                 evaluatedLayers,
                 daprEvidence.FreshnessClass,
                 daprEvidence.FreshnessWatermark,
-                daprEvidence.Retryable || requireCompleteFreshness && daprEvidence.Status == DaprPolicyEvidenceStatus.Malformed);
+                daprEvidence.Retryable || daprEvidence.Status == DaprPolicyEvidenceStatus.Malformed);
         }
 
         string? finalWatermark = watermarkAfterValidator ?? daprEvidence.FreshnessWatermark;

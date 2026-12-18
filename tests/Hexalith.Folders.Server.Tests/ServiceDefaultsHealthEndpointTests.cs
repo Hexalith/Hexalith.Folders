@@ -1,13 +1,18 @@
-using Hexalith.EventStore.ServiceDefaults.Authentication;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
 
+using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.ServiceDefaults;
 
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 
 using Shouldly;
 using Xunit;
@@ -83,7 +88,8 @@ public sealed class ServiceDefaultsHealthEndpointTests
     [Fact]
     public async Task DefaultHealthEndpointsShouldExposeLivenessReadinessAndCompatibilityAlias()
     {
-        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(new ReadinessSnapshotState()))
+        using RSA rsa = RSA.Create(2048);
+        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(new ReadinessSnapshotState()), rsa)
             .ConfigureAwait(true);
         HttpClient client = app.GetTestClient();
 
@@ -93,25 +99,41 @@ public sealed class ServiceDefaultsHealthEndpointTests
         HttpResponseMessage alias = await client
             .GetAsync("/health", TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
-        HttpResponseMessage ready = await client
+        HttpResponseMessage anonymousReady = await client
             .GetAsync("/ready", TestContext.Current.CancellationToken)
+            .ConfigureAwait(true);
+
+        using HttpRequestMessage authenticatedReadyRequest = new(HttpMethod.Get, "/ready");
+        authenticatedReadyRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", CreateHumanToken(rsa));
+        HttpResponseMessage ready = await client
+            .SendAsync(authenticatedReadyRequest, TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
 
         live.StatusCode.ShouldBe(HttpStatusCode.OK);
         alias.StatusCode.ShouldBe(HttpStatusCode.OK);
+        anonymousReady.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         ready.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
     public async Task ReadinessEndpointShouldReturnOkForDegradedButServingSnapshots()
     {
+        using RSA rsa = RSA.Create(2048);
         using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(new ReadinessSnapshotState
         {
             ProjectionLagMilliseconds = MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds + 1,
-        })).ConfigureAwait(true);
+        }), rsa).ConfigureAwait(true);
 
-        HttpResponseMessage response = await app.GetTestClient()
+        HttpClient client = app.GetTestClient();
+        using HttpResponseMessage anonymous = await client
             .GetAsync("/ready", TestContext.Current.CancellationToken)
+            .ConfigureAwait(true);
+        anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        using HttpRequestMessage authenticated = new(HttpMethod.Get, "/ready");
+        authenticated.Headers.Authorization = new AuthenticationHeaderValue("Bearer", CreateHumanToken(rsa));
+        HttpResponseMessage response = await client
+            .SendAsync(authenticated, TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -120,13 +142,22 @@ public sealed class ServiceDefaultsHealthEndpointTests
     [Fact]
     public async Task ReadinessEndpointShouldReturnUnavailableWhenDaprSidecarIsUnavailable()
     {
+        using RSA rsa = RSA.Create(2048);
         using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(new ReadinessSnapshotState
         {
             DaprSidecarHealthy = false,
-        })).ConfigureAwait(true);
+        }), rsa).ConfigureAwait(true);
 
-        HttpResponseMessage response = await app.GetTestClient()
+        HttpClient client = app.GetTestClient();
+        using HttpResponseMessage anonymous = await client
             .GetAsync("/ready", TestContext.Current.CancellationToken)
+            .ConfigureAwait(true);
+        anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        using HttpRequestMessage authenticated = new(HttpMethod.Get, "/ready");
+        authenticated.Headers.Authorization = new AuthenticationHeaderValue("Bearer", CreateHumanToken(rsa));
+        HttpResponseMessage response = await client
+            .SendAsync(authenticated, TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
@@ -140,8 +171,9 @@ public sealed class ServiceDefaultsHealthEndpointTests
             .ConfigureAwait(true);
     }
 
-    private static async Task<WebApplication> StartAppAsync(IReadinessSnapshotSource source)
+    private static async Task<WebApplication> StartAppAsync(IReadinessSnapshotSource source, RSA rsa)
     {
+        RsaSecurityKey key = new(rsa) { KeyId = "health-test-key" };
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             EnvironmentName = "Development",
@@ -149,7 +181,16 @@ public sealed class ServiceDefaultsHealthEndpointTests
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(source);
         builder.AddDefaultHealthChecks();
-        builder.Services.AddAuthentication("Bearer").AddJwtBearer();
+        builder.Services.AddAuthentication("Bearer").AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = false,
+                ValidateAudience = false,
+                ValidateLifetime = true,
+                IssuerSigningKey = key,
+            };
+        });
         builder.Services.AddEventStoreHttpHostSecurity();
 
         WebApplication app = builder.Build();
@@ -159,6 +200,19 @@ public sealed class ServiceDefaultsHealthEndpointTests
         app.MapDefaultEndpoints();
         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         return app;
+    }
+
+    private static string CreateHumanToken(RSA rsa)
+    {
+        RsaSecurityKey key = new(rsa) { KeyId = "health-test-key" };
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = "https://identity.example.test",
+            Audience = "folders",
+            Expires = DateTime.UtcNow.AddMinutes(5),
+            Claims = new Dictionary<string, object> { ["sub"] = "user-a" },
+            SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256),
+        });
     }
 
     private sealed class FixedReadinessSnapshotSource(ReadinessSnapshotState snapshot) : IReadinessSnapshotSource

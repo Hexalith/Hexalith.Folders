@@ -174,6 +174,39 @@ public sealed partial class ContainerImageConformanceTests
     }
 
     [Fact]
+    public void ProductionCallbackHostsShouldBindLoopbackAppChannelPortWithoutExposingAdditionalContainerPorts()
+    {
+        XDocument targets = XDocument.Load(RepositoryPath(DirectoryBuildTargetsPath));
+        targets.Descendants("ContainerPort").Select(static element => element.Attribute("Include")?.Value)
+            .ShouldBe(["8080"]);
+
+        YamlMappingNode[] documents = LoadYamlDocuments(SidecarBindingsPath);
+        foreach ((string deployment, string container) in new[]
+        {
+            ("hexalith-folders-server", "folders"),
+            ("hexalith-folders-workers", "workers"),
+        })
+        {
+            YamlMappingNode document = documents.Single(item =>
+                item.GetMapping("metadata").GetScalar("name") == deployment);
+            YamlMappingNode template = document.GetMapping("spec").GetMapping("template");
+            template.GetMapping("metadata").GetMapping("annotations")
+                .GetScalar("dapr.io/app-port").ShouldBe("8081");
+            YamlMappingNode application = template.GetMapping("spec").GetSequence("containers")
+                .Children.Cast<YamlMappingNode>().Single(item => item.GetScalar("name") == container);
+            YamlMappingNode appChannelPort = application.GetSequence("env").Children.Cast<YamlMappingNode>()
+                .Single(item => item.GetScalar("name") == "Folders__Dapr__AppChannelPort");
+            appChannelPort.GetScalar("value").ShouldBe("8081");
+        }
+
+        YamlMappingNode ui = documents.Single(item =>
+            item.GetMapping("metadata").GetScalar("name") == "hexalith-folders-ui");
+        YamlMappingNode uiAnnotations = ui.GetMapping("spec").GetMapping("template").GetMapping("metadata").GetMapping("annotations");
+        uiAnnotations.Children.ContainsKey(new YamlScalarNode("dapr.io/app-port")).ShouldBeFalse();
+        uiAnnotations.Children.ContainsKey(new YamlScalarNode("dapr.io/app-token-secret")).ShouldBeFalse();
+    }
+
+    [Fact]
     public void ProductionEventStoreAndFoldersShouldShareOneHumanReceiptSigningKeyReference()
     {
         YamlMappingNode[] documents = LoadYamlDocuments(SidecarBindingsPath);

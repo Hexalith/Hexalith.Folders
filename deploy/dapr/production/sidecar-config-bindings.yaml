@@ -93,10 +93,13 @@ spec:
         dapr.io/app-id: folders
         dapr.io/config: hexalith-folders-production-accesscontrol-folders
         dapr.io/app-token-secret: hexalith-folders-server-app-token
+        dapr.io/app-port: "8081"
     spec:
       containers:
         - name: folders
           env:
+            - name: Folders__Dapr__AppChannelPort
+              value: "8081"
             - name: APP_API_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -121,12 +124,15 @@ spec:
         dapr.io/app-id: folders-workers
         dapr.io/config: hexalith-folders-production-accesscontrol-folders-workers
         dapr.io/app-token-secret: hexalith-folders-workers-app-token
+        dapr.io/app-port: "8081"
     spec:
       containers:
         - name: workers
           env:
             - name: Folders__Workers__PubSubName
               value: folders-workers-pubsub
+            - name: Folders__Dapr__AppChannelPort
+              value: "8081"
             - name: APP_API_TOKEN
               valueFrom:
                 secretKeyRef:

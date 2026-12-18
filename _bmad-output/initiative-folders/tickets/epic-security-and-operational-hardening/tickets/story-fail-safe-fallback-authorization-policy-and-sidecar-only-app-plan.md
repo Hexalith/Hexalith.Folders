@@ -3,14 +3,14 @@ title: 'Fail-safe fallback authorization policy and sidecar-only app port'
 type: bugfix
 ticket: '2'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '75342a54011f8f8ba99233d3da3db410c17a18c5'
 route: full
 route_source: pinned
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/epic-security-and-operational-hardening.md
@@ -80,11 +80,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Harden host authorization & startup checks across `src/Hexalith.Folders.ServiceDefaults/Extensions.cs`, `src/Hexalith.Folders.Server/FoldersServerHostComposition.cs`, `src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs`, and `src/Hexalith.Folders.UI/{Program.cs,CompositionRoot.cs,Configuration/FoldersAuthenticationOptions.cs,Components/Routes.razor}` -- enforce fallback policy, readiness exposure per Approved Decision Q1 (Option A), UI OIDC HTTPS/auth parity per Approved Decision Q3 (Option A), and non-Dev Workers `APP_API_TOKEN` startup validation -- closes host policy and startup misconfiguration gaps.
-- [ ] Add loopback-isolated Dapr app-channel listener & `dapr.io/app-port` boundary across `src/shared/` (or host extensions), `Server`, `Workers`, `deploy/dapr/production/sidecar-config-bindings.yaml`, and `FoldersAspireModule.cs` per Approved Decision Q2 (Option A) -- bind Dapr callbacks exclusively to loopback `AppChannelPort` omitted from `<ContainerPort>`, reject callback routes on the public listener and human routes on the app-channel listener -- prevents direct public/pod-network callback bypass.
-- [ ] Add inbound non-HTTPS/non-loopback Bearer transport guard (and UI `BearerTokenDelegatingHandler` check per Approved Decision Q4, Option A) in `Server`/`UI` before authentication/application handling -- rejects plaintext non-loopback bearer credentials with metadata-only `401`.
-- [ ] Fix `Pd10V2CandidateCompatibilitySeam.cs`, `FolderPermissionEvidenceResult.cs`, and `LayeredFolderAuthorizationService.cs` per Approved Decision Q4 (Option A) -- enforce `IsHuman` on v2, set `FolderAclStale` `Retryable: true`, and map stale/malformed/conflicting/unavailable authority evidence to v2 `503` vs fresh negative `404` with one safe-denial audit and zero hidden-resource leaks.
-- [ ] Add/update unit, host-Kestrel port-boundary, and conformance tests in `Tests` (`Server.Tests`, `Workers.Tests`, `UI.Tests`, `UI.E2E.Tests`, `Contracts.Tests`, `IntegrationTests`) covering all I/O Matrix rows (absent/wrong/missing/correct secret, constant-time compare, real Kestrel public vs loopback port denial, fallback/metadata enumeration, mTLS/app-ID/topic controls, bearer HTTPS/loopback, v2 `503` vs `404`, metadata-only audit/logs) and refresh `scripts/pd10-v2-story-owned-paths.txt`, PD10 conformance YAML, and docs.
+- [x] Harden host authorization & startup checks across `src/Hexalith.Folders.ServiceDefaults/Extensions.cs`, `src/Hexalith.Folders.Server/FoldersServerHostComposition.cs`, `src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs`, and `src/Hexalith.Folders.UI/{Program.cs,CompositionRoot.cs,Configuration/FoldersAuthenticationOptions.cs,Components/Routes.razor}` -- enforce fallback policy, readiness exposure per Approved Decision Q1 (Option A), UI OIDC HTTPS/auth parity per Approved Decision Q3 (Option A), and non-Dev Workers `APP_API_TOKEN` startup validation -- closes host policy and startup misconfiguration gaps.
+- [x] Add loopback-isolated Dapr app-channel listener & `dapr.io/app-port` boundary across `src/shared/` (or host extensions), `Server`, `Workers`, `deploy/dapr/production/sidecar-config-bindings.yaml`, and `FoldersAspireModule.cs` per Approved Decision Q2 (Option A) -- bind Dapr callbacks exclusively to loopback `AppChannelPort` omitted from `<ContainerPort>`, reject callback routes on the public listener and human routes on the app-channel listener -- prevents direct public/pod-network callback bypass.
+- [x] Add inbound non-HTTPS/non-loopback Bearer transport guard (and UI `BearerTokenDelegatingHandler` check per Approved Decision Q4, Option A) in `Server`/`UI` before authentication/application handling -- rejects plaintext non-loopback bearer credentials with metadata-only `401`.
+- [x] Fix `Pd10V2CandidateCompatibilitySeam.cs`, `FolderPermissionEvidenceResult.cs`, and `LayeredFolderAuthorizationService.cs` per Approved Decision Q4 (Option A) -- enforce `IsHuman` on v2, set `FolderAclStale` `Retryable: true`, and map stale/malformed/conflicting/unavailable authority evidence to v2 `503` vs fresh negative `404` with one safe-denial audit and zero hidden-resource leaks.
+- [x] Add/update unit, host-Kestrel port-boundary, and conformance tests in `Tests` (`Server.Tests`, `Workers.Tests`, `UI.Tests`, `UI.E2E.Tests`, `Contracts.Tests`, `IntegrationTests`) covering all I/O Matrix rows (absent/wrong/missing/correct secret, constant-time compare, real Kestrel public vs loopback port denial, fallback/metadata enumeration, mTLS/app-ID/topic controls, bearer HTTPS/loopback, v2 `503` vs `404`, metadata-only audit/logs) and refresh `scripts/pd10-v2-story-owned-paths.txt`, PD10 conformance YAML, and docs.
 
 **Acceptance Criteria:**
 - R12 (`NFR76`, `NFR84`, `S-10`): WHEN route authorization metadata is absent, malformed, or replaced after startup, the system shall deny requests via fallback policy or fail startup before listening with zero handler execution.
@@ -93,11 +93,28 @@ context:
 
 ## Implementation Notes
 
+- Protected `/ready` in `src/Hexalith.Folders.ServiceDefaults/Extensions.cs` via `.RequireAuthorization(authenticatedPolicy)` (`HumanPolicy` on Server, `SidecarChannelPolicy` on Workers), keeping only `/alive` and `/health` anonymous; updated `FoldersAspireModule.cs` `.WithHttpHealthCheck("/alive", ...)` and `docs/operations/production-observability.md`.
+- Added shared `src/shared/HostSecurity/` (`DaprAppChannelOptions`, `IDaprAppChannelConnectionFeature`, `DaprAppChannelConnectionFeature`, `DaprAppChannelRoutePolicy`, `DaprAppChannelBindingSettings`, `DaprAppChannelStartupValidator`, `DaprAppChannelHostBuilderExtensions`, `BearerTransportGuardExtensions`) linked into Server/Workers/UI without new project references.
+- Configured `dapr.io/app-port: "8081"` + `Folders__Dapr__AppChannelPort: "8081"` in `deploy/dapr/production/sidecar-config-bindings.yaml` for `hexalith-folders-server` and `hexalith-folders-workers` while keeping `<ContainerPort Include="8080" Type="tcp" />` only, plus loopback Kestrel listener isolation and startup validation (missing/colliding/non-loopback bindings using shared `ResolveDefaultHttpPort`, and missing Workers `APP_API_TOKEN` outside Development).
+- Hardened `Hexalith.Folders.UI` (`FallbackPolicy`, `DefaultPolicy`, `RequireHttpsMetadata = true`, non-Development/non-Test HTTPS `Authority` & metadata enforcement, `<AuthorizeRouteView>`, protected Razor/static routes, anonymous `/alive`, `UseBearerTransportGuard()`, and `BearerTransportPolicy.Validate` in `BearerTokenDelegatingHandler`).
+- Updated `Pd10V2CandidateCompatibilitySeam.cs` (`IsHuman` + workload/mixed credential rejection, conflicting claim vs accessor identity `503`, canonical `/api/v2/*` insecure bearer rejection + single audit), `FolderPermissionEvidenceResult.cs` (`FolderAclStale` and `Malformed`/`_` `Retryable: true`), and `LayeredFolderAuthorizationService.cs` (retryable malformed/conflicting authority evidence across all layers), plus tests and PD10 conformance artifacts (`scripts/pd10-v2-story-owned-paths.txt`, `_bmad-output/implementation-artifacts/evidence/story-12-2-v2-source-requalification-pending-2026-11-12.yaml`).
+- Verified post-patch Release solution restore & build (`-p:UseNuGetDeps=true -warnaserror`, 0 warnings/0 errors), `dotnet format whitespace` & `dotnet format analyzers` (clean), `git diff --check` (clean), and Release tests: `Contracts.Tests` 734/734, `Workers.Tests` 288/288, `UI.Tests` 583/583, `Client.Tests` 461/461, `UI.E2E.Tests` 68/68, `Tests` 3,374 passed (2 pre-existing skipped), `Server.Tests` 2,111 passed (11 pre-existing skipped), `IntegrationTests` 904/904. Note: `tests/tools/run-dapr-policy-conformance-gates.ps1` exits 1 due to pre-existing drift at line 37 (`WorkflowAndScriptShouldWireOfflineDaprPolicyConformanceGate`, deleted in `b2a4ce7e7` prior to baseline); all 13 `DaprPolicyConformanceTests` methods in `Contracts.Tests` pass.
+
 ## Plan Change Log
 
 - 2026-12-18: Jerome approved all recommended Open Question options (Q1A, Q2A, Q3A, Q4A) and froze the plan (`status: ready-for-dev`, `baseline_revision: 75342a54011f8f8ba99233d3da3db410c17a18c5`).
 
 ## Review Triage Log
+
+| # | Lens | Finding Summary | Verdict | Route | Evidence |
+|---|------|----------------|---------|-------|----------|
+| 1 | quick | `IsServerCallbackPath` omits `/internal/folders/v1/provisioning/lookup` and `/internal/routing/catalog*` | high | patch | Verified in `FoldersServerHostComposition.cs:207-224`, `FolderProvisioningEndpoints.cs:31-35`, and `RouteCatalogEndpointExtensions.cs:27-51`: those 7 workload-authenticated endpoints are not in `EventStoreDomainServiceRoutes.Operational`, so dual-listener mode rejects them (`404`) on `8081` while leaving them reachable on `8080`. |
+| 2 | quick | `UseBearerTransportGuard()` before v2 seam returns non-canonical 401 and skips `IPd10AuthorizationAuditSink` on `/api/v2/*` | high | patch | Verified in `BearerTransportGuardExtensions.cs:17-39` and `FoldersServerHostComposition.cs:182-195`: emits `code: "authentication_denied"`, `clientAction: "no_action"`, `details.visibility: "metadata_only"`, no `correlationId`, and zero audit records instead of canonical PD10 `AuthenticationRequired` + audit. |
+| 3 | quick | Layer 4 (`FolderAcl`) `Malformed` and unsupported action token still return `Retryable: false` | high | patch | Verified in `FolderPermissionEvidenceResult.cs:48-49` (`Malformed`/`_` = `Retryable: false`) and `LayeredFolderAuthorizationService.cs:238-292`: `FolderAuthorizationDenialMapper.cs:76-78` turns `Retryable: false` `AuthorizationEvidenceMalformed` into `403` instead of `503`. |
+| 4 | quick | `AuthorizeTenantFolderCreationAsync` omits `AuthenticationDenied` handling (`404` vs `401`) | medium | defer | Verified in `Pd10V2CandidateCompatibilitySeam.cs:1390-1401` vs `570-582`: omits `AuthenticationDenied` for reserved `"system"` tenant; pre-existing on `main` and untouched by this change (`deferred-work.md`). |
+| 5 | quick | `DaprAppChannelBindingSettings` fails `AddHexalithFoldersContainers` (`ContainerSidecar`) when `AppChannelPort` is unset in Production | false | reject | Disproved by `FoldersAuthSchemeValidator.cs:40-62` (already requires HTTPS OIDC outside Development), `docs/evidence/mcpcli-folders-handoff/container-smoke/Program.cs:133-135` (explicitly sets `ASPNETCORE_ENVIRONMENT=Development`), and Approved Decision Q2 requiring non-Dev startup failure when `AppChannelPort` is unset. |
+| 6 | quick | `DaprAppChannelBindingSettings` hardcodes `8080` default port collision check instead of `inContainer ? 8080 : 5000` | medium | patch | Verified in `DaprAppChannelBindingSettings.cs:20,91-98` vs `DaprAppChannelHostBuilderExtensions.cs:64-68`: outside containers with no explicit URLs, `AppChannelPort=5000` passes validation and collides at bind time while `8080` is falsely rejected. |
+| 7 | quick | Missing XML docs on `UseUiPipeline`, `NormalizePath`, and `DaprAppChannelBindingSettings` `<param>` tags | low | patch | Verified in `CompositionRoot.cs:187`, `DaprAppChannelHostBuilderExtensions.cs:158`, and `DaprAppChannelBindingSettings.cs:13-18` against Story 13.2 `Always` and `hexalith-llm-instructions.md:177-178`. |
 
 ## Design Notes
 

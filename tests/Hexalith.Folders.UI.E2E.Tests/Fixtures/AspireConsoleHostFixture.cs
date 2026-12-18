@@ -73,13 +73,7 @@ public class AspireConsoleHostFixture : IAsyncLifetime
         CompositionRoot.ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
 
         WebApplication app = builder.Build();
-        app.UseAuthentication();
-        app.UseAuthorization();
-        app.MapStaticAssets();
-        app.UseStaticFiles();
-        app.UseRequestLocalization();
-        app.UseAntiforgery();
-        app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+        app.UseUiPipeline();
 
         await app.StartAsync().ConfigureAwait(false);
         _app = app;
@@ -104,9 +98,9 @@ public class AspireConsoleHostFixture : IAsyncLifetime
             try
             {
                 using HttpResponseMessage response = await probe
-                    .GetAsync(new Uri(_baseAddress, "/"))
+                    .GetAsync(new Uri(_baseAddress, "/alive"))
                     .ConfigureAwait(false);
-                if ((int)response.StatusCode < 500)
+                if (response.IsSuccessStatusCode)
                 {
                     return;
                 }

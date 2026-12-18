@@ -51,5 +51,6 @@
     <Compile Include="../Hexalith.Folders.Contracts/Routing/Payloads/FoldersCommandPayloads.cs" Link="Routing/FoldersCommandPayloads.cs" />
     <Compile Include="../shared/CredentialFiles/*.cs" Link="CredentialFiles/%(Filename)%(Extension)" />
     <Compile Include="../shared/CredentialFileConfiguration/*.cs" Link="CredentialFileConfiguration/%(Filename)%(Extension)" />
+    <Compile Include="../shared/HostSecurity/*.cs" Link="HostSecurity/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

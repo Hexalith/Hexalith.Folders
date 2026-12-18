@@ -139,7 +139,7 @@ public static class Extensions
         endpoints.MapHealthChecks("/ready", new HealthCheckOptions
         {
             Predicate = static registration => registration.Tags.Contains(ReadinessTag),
-        }).AllowAnonymous();
+        }).RequireAuthorization(authenticatedPolicy);
         endpoints.MapHealthChecks("/health/live", new HealthCheckOptions
         {
             Predicate = static registration => registration.Tags.Contains(LivenessTag),

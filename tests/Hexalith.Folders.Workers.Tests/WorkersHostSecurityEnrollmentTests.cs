@@ -49,12 +49,12 @@ public sealed class WorkersHostSecurityEnrollmentTests
         (await EventStoreHttpEndpointInventory.ValidateAsync(endpoints, app.Services)).ShouldBeEmpty();
         EventStoreDomainServiceEndpointInventory.Validate(endpoints, null).ShouldBeEmpty();
         using HttpClient client = new() { BaseAddress = new Uri(app.Urls.Single()) };
-        foreach (string probe in new[] { "/health", "/alive", readyPath })
+        foreach (string probe in new[] { "/health", "/alive" })
         {
             using HttpResponseMessage response = await client.GetAsync(probe, TestContext.Current.CancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
-        foreach (string route in new[] { "/", "/health/live", "/health/ready", "/dapr/subscribe" })
+        foreach (string route in new[] { "/", readyPath, "/health/live", "/health/ready", "/dapr/subscribe" })
         {
             using HttpResponseMessage denied = await client.GetAsync(route, TestContext.Current.CancellationToken);
             denied.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, route);

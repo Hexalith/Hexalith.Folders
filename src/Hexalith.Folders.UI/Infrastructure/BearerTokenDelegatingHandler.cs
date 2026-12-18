@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 
+using Hexalith.Folders.AdapterCore;
+
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 
@@ -27,6 +29,7 @@ internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        BearerTransportPolicy.Validate(request.RequestUri);
 
         HttpContext? httpContext = _httpContextAccessor.HttpContext;
         if (httpContext is not null)

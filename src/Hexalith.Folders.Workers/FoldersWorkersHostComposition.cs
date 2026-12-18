@@ -3,8 +3,10 @@ using System.Runtime.CompilerServices;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.CredentialFileConfiguration;
 using Hexalith.Folders.CredentialFiles;
+using Hexalith.Folders.HostSecurity;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.ServiceDefaults;
+using Hexalith.Folders.Workers.SemanticIndexing;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
@@ -64,6 +66,7 @@ public static partial class FoldersWorkersHostComposition
             });
         builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
         builder.Services.AddSingleton<IFolderTenantAccessProjectionStore, EventStoreFolderTenantAccessProjectionStore>();
+        builder.ConfigureFoldersDaprAppChannel(requireAppApiToken: true, IsWorkersCallbackPath, IsWorkersSharedOperatorPath);
     }
 
     /// <summary>Composes the Workers HTTP boundary, channel callbacks and exact probes.</summary>
@@ -79,6 +82,7 @@ public static partial class FoldersWorkersHostComposition
             Volatile.Write(ref reloadLoggerBox.Value, loggerFactory.CreateLogger(typeof(FoldersWorkersHostComposition)));
         }
 
+        app.UseFoldersDaprAppChannelBoundary();
         app.UseCloudEvents();
         app.UseAuthentication();
         app.UseEventStoreHttpHostSecurity();
@@ -91,6 +95,17 @@ public static partial class FoldersWorkersHostComposition
         app.MapDefaultEndpoints(EventStoreWorkloadAuthenticationDefaults.SidecarChannelPolicy);
         return app;
     }
+
+    private static bool IsWorkersCallbackPath(string normalizedPath)
+        => string.Equals(normalizedPath, FoldersWorkersModule.TenantEventsRoute, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, FoldersSemanticIndexingDefaults.DomainEventsRoute, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/dapr", StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.StartsWith("/dapr/", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/actors", StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.StartsWith("/actors/", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsWorkersSharedOperatorPath(string normalizedPath)
+        => string.Equals(normalizedPath, "/maintenance/folder-permissions/reset", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Loads the optional mounted confidential key configuration file (<c>Folders:Confidentiality:KeyConfigFilePath</c>)

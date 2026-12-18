@@ -3824,3 +3824,7 @@ archived: 2026-12-01
 
 - Concurrent credential updates can drop a tenant entry (`src/Hexalith.Folders.Cli/Credentials/CredentialStore.cs:119`). Pre-existing read-merge-replace race. Track the race separately. Current callers are test fixtures.
 - Evidence for production credential-file producers and mounted permissions remains with Story 13.7 release qualification. Jerome approved keeping this work in the existing release scope.
+
+- source_plan: `_bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/story-fail-safe-fallback-authorization-policy-and-sidecar-only-app-plan.md`
+  summary: Handle `LayeredAuthorizationOutcomeCodes.AuthenticationDenied` in `Pd10V2CandidateCompatibilitySeam.AuthorizeTenantFolderCreationAsync` so reserved `"system"` tenant requests return `401` (`AuthenticationRequired`) instead of `404` (`SafeDenial`).
+  evidence: Verified in `src/Hexalith.Folders.Server/Pd10V2CandidateCompatibilitySeam.cs:1390-1401` (unlike `AuthorizeAsync` at lines `570-582`, `AuthorizeTenantFolderCreationAsync` omits `AuthenticationDenied` and falls through to `Denied(...)`); pre-existing on `main`, outside Story 13.2's diff.

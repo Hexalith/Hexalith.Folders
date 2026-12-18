@@ -12,7 +12,7 @@ public sealed class FoldersAuthenticationOptions
 
     public string ClientId { get; set; } = "hexalith-folders";
 
-    public bool RequireHttpsMetadata { get; set; }
+    public bool RequireHttpsMetadata { get; set; } = true;
 
     public string Mode { get; set; } = OidcMode;
 }

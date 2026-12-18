@@ -51,7 +51,7 @@ public sealed class FoldersContainerCompositionTests
         CheckWaits(resources.FoldersWorkers.Resource, gateway.Resource, tenants.Resource);
         CheckWaits(resources.FoldersUi.Resource, resources.Folders.Resource);
         resources.Folders.Resource.Annotations.OfType<HealthCheckAnnotation>()
-            .ShouldHaveSingleItem().Key.ShouldBe("folders_http_/ready_200_check");
+            .ShouldHaveSingleItem().Key.ShouldBe("folders_http_/alive_200_check");
 
         Dictionary<string, object> uiEnvironment = await GetEnvironmentAsync(builder, resources.FoldersUi.Resource);
         ReferenceExpression uiBaseAddress = uiEnvironment["Folders__Client__BaseAddress"].ShouldBeOfType<ReferenceExpression>();

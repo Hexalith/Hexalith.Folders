@@ -16,6 +16,7 @@ using Hexalith.Folders.ServiceDefaults;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.EventStore.Client.Registration;
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.HostSecurity;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Observability;
 using Microsoft.Extensions.Configuration;
@@ -135,6 +136,7 @@ public static partial class FoldersServerHostComposition
             typeof(FoldersRuntimeCatalogDeclarations).Assembly);
         builder.AddFoldersDevelopmentOwnerMetadata();
         builder.Services.AddHostedService<FolderRepositoryStartupAssertion>();
+        builder.ConfigureFoldersDaprAppChannel(requireAppApiToken: false, IsServerCallbackPath);
 
         // Validate scoped service lifetimes at build time so a missing or misconfigured DI
         // registration (e.g., a forgotten ILayeredFolderAuthorizationResultAccessor or a captive
@@ -167,6 +169,8 @@ public static partial class FoldersServerHostComposition
 
         FoldersApiRoutingMode mode = FoldersApiRouting.ResolveMode(app.Configuration);
 
+        app.UseFoldersDaprAppChannelBoundary();
+
         // Dapr's CloudEvents middleware never forwards pubsubname as a header, so forward it
         // from the structured CloudEvent JSON body first for MapEventStoreDomainEvents() checks.
         app.Use(ForwardCloudEventPubSubNameAsync);
@@ -175,6 +179,9 @@ public static partial class FoldersServerHostComposition
             ForwardCloudEventPropertiesAsHeaders = true,
             IncludedCloudEventPropertiesAsHeaders = ["id", "source", "topic", "pubsubname", "type", "specversion"],
         });
+        app.UseBearerTransportGuard(mode == FoldersApiRoutingMode.V1Only
+            ? null
+            : Pd10V2CandidateCompatibilitySeam.RejectInsecureBearerTransportAsync);
         app.UseAuthentication();
         app.UseFoldersApiRouteTelemetry();
         if (mode != FoldersApiRoutingMode.V1Only)
@@ -208,6 +215,22 @@ public static partial class FoldersServerHostComposition
 
         return app;
     }
+
+    private static bool IsServerCallbackPath(string normalizedPath)
+        => EventStoreDomainServiceRoutes.TryGet(normalizedPath, out _)
+            || string.Equals(normalizedPath, FoldersServerModule.TenantEventsRoute, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/folders/events", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, FolderProvisioningContract.LookupPath, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/" + RouteCatalogEndpointExtensions.ReadbackMethod, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/internal/routing/catalog/prepare", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/internal/routing/catalog/ready", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/internal/routing/catalog/commit", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/internal/routing/catalog/rollback", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/internal/routing/catalog/reconcile", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/dapr", StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.StartsWith("/dapr/", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizedPath, "/actors", StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.StartsWith("/actors/", StringComparison.OrdinalIgnoreCase);
 
     private static async Task ForwardCloudEventPubSubNameAsync(HttpContext context, RequestDelegate next)
     {

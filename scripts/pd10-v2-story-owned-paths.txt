@@ -1283,6 +1283,14 @@ src/shared/CredentialFiles/UnsafeCredentialFileException.cs
 src/shared/CredentialFiles/WindowsAclRule.cs
 src/shared/CredentialFiles/WindowsAclSnapshot.cs
 src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs
+src/shared/HostSecurity/BearerTransportGuardExtensions.cs
+src/shared/HostSecurity/DaprAppChannelBindingSettings.cs
+src/shared/HostSecurity/DaprAppChannelConnectionFeature.cs
+src/shared/HostSecurity/DaprAppChannelHostBuilderExtensions.cs
+src/shared/HostSecurity/DaprAppChannelOptions.cs
+src/shared/HostSecurity/DaprAppChannelRoutePolicy.cs
+src/shared/HostSecurity/DaprAppChannelStartupValidator.cs
+src/shared/HostSecurity/IDaprAppChannelConnectionFeature.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilitySourceReadConfiguration.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilitySourceReadConfigurationTests.cs
@@ -1546,6 +1554,7 @@ tests/Hexalith.Folders.Server.Tests/RecordingServerOrganizationAclRepository.cs
 tests/Hexalith.Folders.Server.Tests/RepositoryBackedFolderEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/SafeAuthorizationDenialMappingTests.cs
 tests/Hexalith.Folders.Server.Tests/ScopeCheckingFolderPermissionEvidenceProvider.cs
+tests/Hexalith.Folders.Server.Tests/Security/DaprAppChannelAndBearerBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/ServerEndpointRegistrationTests.cs
 tests/Hexalith.Folders.Server.Tests/ServerSmokeTests.cs
 tests/Hexalith.Folders.Server.Tests/ServiceDefaultsHealthEndpointTests.cs

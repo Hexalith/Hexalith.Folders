@@ -1,8 +1,12 @@
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Server;
 using Hexalith.Folders.Server.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shouldly;
 using Xunit;
 
@@ -18,6 +22,7 @@ public sealed class SafeAuthorizationDenialMappingTests
     [InlineData("tenant_access_denied", 403, "tenant_access_denied", "no_action", false)]
     [InlineData("eventstore_validator_denied", 403, "authorization_denied", "no_action", false)]
     [InlineData("authorization_evidence_malformed", 403, "authorization_denied", "no_action", false)]
+    [InlineData("authorization_evidence_malformed", 503, "read_model_unavailable", "retry", true)]
     [InlineData("safe_not_found", 404, "not_found_to_caller", "no_action", false)]
     [InlineData("folder_acl_denied", 404, "not_found_to_caller", "no_action", false)]
     [InlineData("folder_acl_unavailable", 503, "read_model_unavailable", "retry", true)]
@@ -82,5 +87,74 @@ public sealed class SafeAuthorizationDenialMappingTests
         body.ShouldNotContain("folder-secret-watermark", Case.Sensitive);
         body.ShouldNotContain("tenant-secret", Case.Sensitive);
         body.ShouldNotContain("folder-secret", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task Layer4MalformedFolderEvidenceMapsToRetryable503Problem()
+    {
+        ServiceCollection services = [];
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddFoldersLayeredAuthorization();
+        services.RemoveAll<IUtcClock>();
+        services.AddSingleton<IUtcClock>(new FixedClock(Now));
+        services.RemoveAll<IFolderPermissionEvidenceProvider>();
+        services.AddSingleton<IFolderPermissionEvidenceProvider>(new MalformedFolderEvidenceProvider());
+        await using ServiceProvider provider = services.BuildServiceProvider();
+
+        IFolderTenantAccessProjectionStore tenants = provider.GetRequiredService<IFolderTenantAccessProjectionStore>();
+        await tenants.SaveAsync(new FolderTenantAccessProjection
+        {
+            TenantId = "tenant-a",
+            Enabled = true,
+            Watermark = 1,
+            ProjectionWatermark = "tenant:1",
+            LastEventTimestamp = Now.AddSeconds(-10),
+            Principals = new Dictionary<string, FolderTenantPrincipalEvidence>(StringComparer.Ordinal)
+            {
+                ["user-a"] = new("user-a", "Member"),
+            },
+        }, TestContext.Current.CancellationToken);
+
+        LayeredFolderAuthorizationService service = provider.GetRequiredService<LayeredFolderAuthorizationService>();
+        LayeredFolderAuthorizationResult decision = await service.AuthorizeAsync(
+            new LayeredFolderAuthorizationContext(
+                "tenant-a",
+                "user-a",
+                "actor-user-a",
+                "read_metadata",
+                LayeredFolderOperationPolicy.Mutation(),
+                EventStoreClaimTransformEvidence.Allowed("tenant-a", "user-a", ["read_metadata"]),
+                "folder-a",
+                "corr-safe",
+                "task-safe",
+                new Dictionary<string, string?>(),
+                new Dictionary<string, string?>()),
+            TestContext.Current.CancellationToken);
+
+        decision.IsAllowed.ShouldBeFalse();
+        decision.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.FolderAcl);
+        decision.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        decision.Decision.Retryable.ShouldBeTrue();
+
+        ProblemHttpResult problem = FolderAuthorizationDenialMapper.ToHttpResult(decision)
+            .ShouldBeOfType<ProblemHttpResult>();
+        problem.StatusCode.ShouldBe(StatusCodes.Status503ServiceUnavailable);
+        problem.ProblemDetails.Extensions["category"].ShouldBe("read_model_unavailable");
+        problem.ProblemDetails.Extensions["code"].ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        problem.ProblemDetails.Extensions["retryable"].ShouldBe(true);
+        problem.ProblemDetails.Extensions["clientAction"].ShouldBe("retry");
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : IUtcClock
+    {
+        public DateTimeOffset UtcNow => now;
+    }
+
+    private sealed class MalformedFolderEvidenceProvider : IFolderPermissionEvidenceProvider
+    {
+        public Task<FolderPermissionEvidenceResult> GetEvidenceAsync(
+            FolderPermissionEvidenceRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Malformed, "acl:1"));
     }
 }

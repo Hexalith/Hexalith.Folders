@@ -106,12 +106,16 @@ public sealed class FoldersHostSecurityEnrollmentTests
             using HttpResponseMessage response = await client.GetAsync(probe, TestContext.Current.CancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
-        using (HttpResponseMessage ready = await client.GetAsync("/ready", TestContext.Current.CancellationToken))
-            ready.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable); // No activated catalog is fabricated.
-        foreach (string route in new[] { "/", "/health/live", "/health/ready", "/dapr/subscribe" })
+        foreach (string route in new[] { "/", "/ready", "/health/live", "/health/ready", "/dapr/subscribe" })
         {
             using HttpResponseMessage denied = await client.GetAsync(route, TestContext.Current.CancellationToken);
             denied.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, route);
+        }
+        using (var humanReady = new HttpRequestMessage(HttpMethod.Get, "/ready"))
+        {
+            humanReady.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(rsa, false));
+            using HttpResponseMessage ready = await client.SendAsync(humanReady, TestContext.Current.CancellationToken);
+            ready.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable); // No activated catalog is fabricated.
         }
         using (var human = new HttpRequestMessage(HttpMethod.Get, "/"))
         {
