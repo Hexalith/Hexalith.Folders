@@ -1,12 +1,14 @@
 ---
 ticket: 14
-status: "built"
+status: built
 type: "bugfix"
 baseline_revision: "65a0291b25fb3697fef2f5f949f82486036ae833"
 review: "quick"
 review_source: "pinned"
 lenses_ran:
   - quick
+blocked_at: "2026-12-19"
+blocked_reason: "11 include/replace queries deferred in deferred-work.md (5 live file-context and 6 residual InMemory queries), Q13/Q35 reserved-actor McpCli routing gap, pending Platform/EventStore Gateway query-authority enrollment and query-ingress fixes, plus open prerequisites 5.13, 12.2, 12.3, and DEC-A8-HOLD."
 ---
 
 # Story 5.14 · Serve Folders reads through Gateway query handlers

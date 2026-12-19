@@ -49,3 +49,4 @@ API, SDK, CLI, and MCP users can run the same canonical lifecycle with equivalen
 ## Notes
 
 - Retrospective: `_bmad-output/initiative-folders/tickets/epic-cross-surface-workflow-parity/epic-cross-surface-workflow-parity-retrospective.md` (historical source, tracker status done).
+- Decision: On 2026-12-19, Jerome kept Stories 5.13 and 5.14 in `review`, refreshed Story 5.13's blocked note with the 2026-12-18 `#455` hosted preflight blockers on published Gateway `7.1.0` / Folders `2.7.0`, and marked Story 5.14 blocked in its plan pending its 11 deferred queries, `Q13`/`Q35` McpCli reserved-actor routing, Platform/EventStore query-authority enrollment, and open `5.13`/`12.2`/`12.3` holds.
