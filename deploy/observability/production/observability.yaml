@@ -37,7 +37,13 @@ spec:
     - path: /ready
       kind: readiness
       owningComponent: folders-server
+      authorization: human
       monitoredSnapshots:
+        - state_store
+        - eventstore
+        - provider
+        - catalog
+        - memories
         - dapr_sidecar_health
         - tenants_availability_degraded_mode
         - projection_lag
@@ -48,11 +54,24 @@ spec:
     - path: /ready
       kind: readiness
       owningComponent: folders-workers
+      authorization: sidecar
       monitoredSnapshots:
+        - state_store
+        - eventstore
+        - provider
         - dapr_sidecar_health
         - tenants_availability_degraded_mode
         - projection_lag
       degradedButServing: projection lag above C2 reports degraded-but-serving without failing readiness
+    - path: /alive
+      kind: liveness
+      owningComponent: folders-ui
+    - path: /ready
+      kind: readiness
+      owningComponent: folders-ui
+      authorization: operator-session
+      monitoredSnapshots:
+        - server
   # Per-signal monitored-snapshot intent: signal name, severity (log-level convention), threshold source,
   # owning component, and bounded metric instrument. Thresholds trace to exit-criteria/architecture, never guesses.
   signals:

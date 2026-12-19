@@ -47,7 +47,23 @@ spec:
   accessControl:
     defaultAction: deny
     trustDomain: "hexalith-production"
-    policies: []
+    policies:
+      - appId: folders
+        defaultAction: deny
+        trustDomain: "hexalith-production"
+        namespace: "hexalith-production"
+        operations:
+          - name: /ready
+            httpVerb: ["GET"]
+            action: allow
+      - appId: folders-workers
+        defaultAction: deny
+        trustDomain: "hexalith-production"
+        namespace: "hexalith-production"
+        operations:
+          - name: /ready
+            httpVerb: ["GET"]
+            action: allow
   secrets:
     scopes:
       - storeName: kubernetes
@@ -67,7 +83,23 @@ spec:
   accessControl:
     defaultAction: deny
     trustDomain: "hexalith-production"
-    policies: []
+    policies:
+      - appId: folders
+        defaultAction: deny
+        trustDomain: "hexalith-production"
+        namespace: "hexalith-production"
+        operations:
+          - name: /ready
+            httpVerb: ["GET"]
+            action: allow
+      - appId: folders-workers
+        defaultAction: deny
+        trustDomain: "hexalith-production"
+        namespace: "hexalith-production"
+        operations:
+          - name: /ready
+            httpVerb: ["GET"]
+            action: allow
   secrets:
     scopes:
       - storeName: kubernetes
@@ -137,6 +169,9 @@ spec:
         trustDomain: "hexalith-production"
         namespace: "hexalith-production"
         operations:
+          - name: /api/v1/health
+            httpVerb: ["GET"]
+            action: allow
           - name: /api/search
             httpVerb: ["GET"]
             action: allow

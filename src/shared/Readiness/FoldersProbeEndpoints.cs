@@ -2,6 +2,7 @@ using Hexalith.Commons.ServiceDefaults;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -52,8 +53,103 @@ internal static class FoldersProbeEndpoints
         {
             Predicate = registration => registration.Tags.Contains(options.ReadinessTag),
             ResultStatusCodes = statusCodes,
-        }).RequireAuthorization(readinessPolicy);
+            ResponseWriter = WriteReadinessAsync,
+        }).RequireAuthorization(readinessPolicy).Add(endpoint =>
+        {
+            // Limit the whole request, including the independent SDK store and catalog checks.
+            RequestDelegate run = endpoint.RequestDelegate!;
+            int active = 0;
+            endpoint.RequestDelegate = async context =>
+            {
+                try
+                {
+                    if (Interlocked.Increment(ref active) > 8)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                        context.Response.Headers.CacheControl = "no-store";
+                        await RespondAsync(context, HealthStatus.Unhealthy, ["probe_busy"], new()).ConfigureAwait(false);
+                        return;
+                    }
+
+                    await run(context).ConfigureAwait(false);
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref active);
+                }
+            };
+        });
 
         return endpoints;
+    }
+
+    private static Task WriteReadinessAsync(HttpContext context, HealthReport report)
+    {
+        List<string> reasons = [];
+        Dictionary<string, string> freshness = new(StringComparer.Ordinal);
+        void Add(string name, ObservationState observation)
+        {
+            string value = observation.ToString().ToLowerInvariant();
+            freshness[name] = value;
+            if (observation != ObservationState.Current)
+            {
+                reasons.Add($"{name}_{value}");
+            }
+        }
+
+        HealthStatus status = report.Status;
+        if (report.Entries.TryGetValue("monitored-snapshots", out HealthReportEntry monitored)
+            && monitored.Data.TryGetValue(nameof(ReadinessSnapshotState), out object? state)
+            && state is ReadinessSnapshotState snapshot)
+        {
+            Add("dapr_sidecar", snapshot.Dapr);
+            Add("eventstore", snapshot.EventStore);
+            Add("tenants", snapshot.Tenants);
+            if (snapshot.Memories is { } memories)
+            {
+                Add("memories", memories);
+            }
+
+            Add("projection", snapshot.Projection);
+            Add("provider", snapshot.Provider);
+            if (snapshot.ExcessLag)
+            {
+                reasons.Add("projection_lag");
+            }
+        }
+        else
+        {
+            status = HealthStatus.Unhealthy;
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            reasons.Add("snapshot_missing");
+        }
+
+        foreach ((string check, HealthReportEntry result) in report.Entries)
+        {
+            if (check is "route-catalog" or "dapr-statestore-folders")
+            {
+                Add(check == "route-catalog" ? "catalog" : "state_store", result.Status == HealthStatus.Healthy
+                    ? ObservationState.Current
+                    : result.Description == DependencyReadinessCheck.TimedOut ? ObservationState.Timeout : ObservationState.Unavailable);
+            }
+            else if (check != "monitored-snapshots" && result.Status != HealthStatus.Healthy)
+            {
+                reasons.Add("dependency_unavailable");
+            }
+        }
+
+        return RespondAsync(context, status, reasons, freshness);
+    }
+
+    private static Task RespondAsync(HttpContext context, HealthStatus status, List<string> reasons, Dictionary<string, string> freshness)
+    {
+        if (context.Request.GetTypedHeaders().Accept?.Any(static type =>
+            type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) && type.Quality != 0) == true)
+        {
+            return context.Response.WriteAsJsonAsync(new { status = status.ToString(), reasons, freshness }, context.RequestAborted);
+        }
+
+        context.Response.ContentType = "text/plain; charset=utf-8";
+        return context.Response.WriteAsync(status.ToString(), context.RequestAborted);
     }
 }

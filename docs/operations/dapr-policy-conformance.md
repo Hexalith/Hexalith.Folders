@@ -7,7 +7,11 @@ Hexalith.Folders keeps two Dapr policy tracks:
 
 ## Production Artifacts
 
-- `deploy/dapr/production/accesscontrol.yaml` contains per-target Dapr `Configuration` documents for the stable app IDs `eventstore`, `tenants`, `folders`, `folders-workers`, `folders-ui`, and `memories`. Every target defaults to deny. The only current service-invocation allow rules are `eventstore` calling the `folders` sidecar on `POST /process` and `POST /project`. The `memories` search-index app ID (added in Epic 9, Story 9.2) is registered deny-by-default with no caller allow-rules and no pub/sub topic scopes; the `folders`/`folders-workers` → `memories` invoke authorization arrives with the Epic 10 worker-side producer.
+- `deploy/dapr/production/accesscontrol.yaml` contains per-target Dapr `Configuration` documents for the stable app IDs `eventstore`, `tenants`, `folders`, `folders-workers`, `folders-ui`, and `memories`. Every target defaults to deny. Callers must match the configured namespace and trust domain. The complete invocation list follows.
+  - `eventstore` may call `POST /process` and `POST /project` on `folders`.
+  - `folders` and `folders-workers` may call `GET /ready` on `tenants` and `eventstore`.
+  - Only `folders` may call `GET /api/search` and `GET /api/v1/health` on `memories`. Workers publish indexing events through pub/sub.
+  - `folders-ui` has no invocation grant. Its authenticated operator session uses the protected Server endpoint over approved bearer transport.
 - `deploy/dapr/production/sidecar-config-bindings.yaml` contains sanitized Kustomize-style patch fragments proving that each stable Dapr app ID is bound to its matching production access-control `Configuration` through the `dapr.io/config` annotation.
 - `deploy/dapr/production/daprsystem.yaml` captures the control-plane mTLS requirement with `metadata.name: daprsystem`, `metadata.namespace: dapr-system`, `spec.mtls.enabled: true`, and bounded certificate timing settings. It intentionally contains no certificates, tokens, or secret material.
 - On the shared `pubsub` component defined in `deploy/dapr/production/pubsub.yaml`, `eventstore` publishes `tenants.events`, `folders.events`, `deadletter.tenants.events`, and `deadletter.folders.events`. Both dead-letter topics are protected and have no shared-component subscribers. `folders` subscribes to tenant events. `folders-workers` subscribes through `pubsub.workers.yaml`, which sets `concurrency: 1`, permits worker dead-letter publication, and uses the inbound retry policy in `resiliency.yaml`.

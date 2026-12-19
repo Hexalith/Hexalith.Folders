@@ -87,11 +87,20 @@ public sealed partial class ProductionObservabilityConformanceTests
             .ShouldBe([
                 ("folders-server", "liveness", "/alive"), ("folders-server", "readiness", "/ready"),
                 ("folders-workers", "liveness", "/alive"), ("folders-workers", "readiness", "/ready"),
+                ("folders-ui", "liveness", "/alive"), ("folders-ui", "readiness", "/ready"),
             ], ignoreOrder: true);
         foreach (YamlMappingNode readiness in probes.Where(probe => Scalar(probe, "kind") == "readiness"))
         {
-            SequenceText(readiness, "monitoredSnapshots").Order(StringComparer.Ordinal)
-                .ShouldBe(ExpectedMonitoredSnapshots.Order(StringComparer.Ordinal), "Readiness must aggregate the three I-7 monitored snapshots.");
+            string[] backend = [.. ExpectedMonitoredSnapshots, "state_store", "eventstore", "provider"];
+            (string policy, string[] snapshots) = Scalar(readiness, "owningComponent") switch
+            {
+                "folders-server" => ("human", [.. backend, "catalog", "memories"]),
+                "folders-workers" => ("sidecar", backend),
+                "folders-ui" => ("operator-session", ["server"]),
+                _ => throw new InvalidOperationException("Unexpected health probe owner."),
+            };
+            Scalar(readiness, "authorization").ShouldBe(policy);
+            SequenceText(readiness, "monitoredSnapshots").ShouldBe(snapshots, ignoreOrder: true);
         }
 
         SignalIntent[] signals = ParseSignals(spec);
@@ -154,6 +163,14 @@ public sealed partial class ProductionObservabilityConformanceTests
         uiComposition.ShouldContain("ConfigureHexalithOpenTelemetry", Case.Sensitive);
         uiComposition.ShouldContain("AddHexalithDefaultHealthChecks", Case.Sensitive);
         uiComposition.ShouldContain("HexalithServiceDefaults.CreateHealthStatusCodes()", Case.Sensitive);
+
+        uiComposition.ShouldContain("ServerReadinessCheck", Case.Sensitive);
+        uiComposition.ShouldContain("probeOptions.ReadinessEndpointPath", Case.Sensitive);
+        string registration = ReadText("src/shared/Readiness/ReadinessRegistration.cs");
+        registration.ShouldContain("AddEventStoreDomainStateStoreHealthCheck", Case.Sensitive);
+        registration.ShouldContain("LiveReadinessSnapshotSource", Case.Sensitive);
+        serverComposition.ShouldContain("AddFoldersReadiness(includeSearch: true)", Case.Sensitive);
+        workersComposition.ShouldContain("AddFoldersReadiness(includeSearch: false)", Case.Sensitive);
 
         // I-7: liveness/readiness split mapped via Commons options/status codes with explicit auth policies
         // and without legacy /health/live or /health/ready compatibility routes.
@@ -270,6 +287,7 @@ public sealed partial class ProductionObservabilityConformanceTests
         script.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
         script.ShouldContain("owning_component = 'folders-server'; liveness = '/alive'; readiness = '/ready'", Case.Sensitive);
         script.ShouldContain("owning_component = 'folders-workers'; liveness = '/alive'; readiness = '/ready'", Case.Sensitive);
+        script.ShouldContain("owning_component = 'folders-ui'; liveness = '/alive'; readiness = '/ready'", Case.Sensitive);
     }
 
     [Fact]

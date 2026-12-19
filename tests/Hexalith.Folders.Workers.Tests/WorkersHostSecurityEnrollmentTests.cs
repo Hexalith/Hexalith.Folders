@@ -62,7 +62,7 @@ public sealed class WorkersHostSecurityEnrollmentTests
             using var valid = new HttpRequestMessage(HttpMethod.Get, route);
             valid.Headers.Add(DaprAppChannelToken.HeaderName, "workers-enrollment-channel");
             using HttpResponseMessage admitted = await client.SendAsync(valid, TestContext.Current.CancellationToken);
-            admitted.StatusCode.ShouldBe(HttpStatusCode.OK, route);
+            admitted.StatusCode.ShouldBe(route == readyPath ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK, route);
         }
         foreach (string retiredRoute in new[] { "/health/live", "/health/ready" })
         {
@@ -161,13 +161,13 @@ public sealed class WorkersHostSecurityEnrollmentTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration[DaprAppChannelToken.ConfigurationKey] = "workers-readiness-channel";
         builder.AddFoldersWorkersHost();
+        builder.Services.AddSingleton<Dapr.Client.DaprClient>(NSubstitute.Substitute.For<Dapr.Client.DaprClient>());
         builder.Services.RemoveAll<IReadinessSnapshotSource>();
-        builder.Services.AddSingleton<IReadinessSnapshotSource>(new FixedWorkersReadinessSnapshotSource(new ReadinessSnapshotState
-        {
-            DaprSidecarHealthy = daprHealthy,
-            TenantsAvailabilityDegradedModeActive = tenantsDegraded,
-            ProjectionLagMilliseconds = lag,
-        }));
+        builder.Services.AddSingleton<IReadinessSnapshotSource>(new FixedWorkersReadinessSnapshotSource(new ReadinessSnapshotState(
+            daprHealthy ? ObservationState.Current : ObservationState.Unavailable, ObservationState.Current,
+            tenantsDegraded ? ObservationState.Degraded : ObservationState.Current,
+            null, ObservationState.Current,
+            lag > MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds, ObservationState.Current)));
 
         await using WebApplication app = builder.Build();
         app.UseFoldersWorkersPipeline();
@@ -192,6 +192,6 @@ public sealed class WorkersHostSecurityEnrollmentTests
 
     private sealed class FixedWorkersReadinessSnapshotSource(ReadinessSnapshotState snapshot) : IReadinessSnapshotSource
     {
-        public ReadinessSnapshotState Capture() => snapshot;
+        public Task<ReadinessSnapshotState> CaptureAsync(CancellationToken cancellationToken) => Task.FromResult(snapshot);
     }
 }

@@ -34,7 +34,8 @@ $runnerMethods = @(
     'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.ProductionSidecarBindingsShouldAttachEveryAppToItsAccessControlConfiguration',
     'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.ProductionPubSubComponentShouldConstrainTenantEventTopicScopes',
     'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.ProductionSecretStoreArtifactsShouldBeReferenceOnlyAndDenyByDefault',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.WorkflowAndScriptShouldWireOfflineDaprPolicyConformanceGate'
+    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.OnlyServerAndWorkersMayInvokeTenantsAndEventStoreReadiness',
+    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.MemoriesAllowsOnlyServerSearchAndHealthReadsAndWorkersPublishViaPubSub'
 )
 
 function Write-DaprPolicyConformanceReport {

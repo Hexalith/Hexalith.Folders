@@ -38,11 +38,43 @@ Do not initialize nested submodules.
 
 - Server probes use `/alive` (anonymous liveness), `/health` (anonymous liveness compatibility alias), and `/ready` (protected by the named human authentication policy) through the actual server pipeline via `FoldersProbeEndpoints`. Legacy `/health/live` and `/health/ready` compatibility routes are retired (HTTP 404).
 - Workers consume `Hexalith.Commons.ServiceDefaults` and expose `/alive` (anonymous liveness), `/health` (anonymous liveness compatibility alias), and `/ready` (protected by the sidecar channel policy) through `FoldersProbeEndpoints`; legacy `/health/live` and `/health/ready` routes are retired (HTTP 404).
-- UI consumes `Hexalith.Commons.ServiceDefaults` for OpenTelemetry and anonymous `/alive` liveness while keeping its fail-closed fallback authorization policy on all other routes.
-- Both readiness paths aggregate the I-7 monitored snapshots — Dapr sidecar health, the Tenants-availability
-  degraded-mode active flag, and projection lag versus the pinned C2 target. Projection lag above the
-  500 millisecond C2 ceiling reports `degraded-but-serving` (HTTP 200); unavailable Dapr reports HTTP 503.
-  Server readiness also requires the SDK's current committed route-catalog authority.
+- UI exposes anonymous `/alive` for Aspire and protected `/ready` for a signed-in operator. It uses the saved session and approved authenticated transport to read Server readiness. Never configure unattended UI readiness or follow redirects. An absent or denied session returns 401 without dependency details.
+
+By default, readiness returns `Healthy`, `Degraded` or `Unhealthy` as plain text. Request
+`application/json` for `status`, an array of bounded `reasons` and per-dependency `freshness` categories.
+The UI exposes only the Server outcome. Host probes never query tenant resources. Use authorized
+console diagnostics separately for tenant-specific investigation.
+
+Server and Workers check the Dapr sidecar, SDK state store and EventStore on every request.
+Unavailability returns 503, as does inactive Server catalog authority. Tenants unavailability,
+Server Memories degradation, missing or stale authorized provider evidence and excessive
+projection lag return degraded-but-serving (200) unless a critical dependency also fails.
+Reasons accumulate, so `tenants_unavailable` and `projection_lag` can occur together. Each
+host observes only its own authorized provider activity. A current observation supplies
+evidence of recent activity and cannot certify other bindings. No probe contacts a provider.
+
+Server accepts Memories health only as a version 1 JSON report with nonempty `entries`
+whose statuses agree with the overall result. Plain text, empty checks and conflicting
+success reports produce `memories_invalid`. No entry names or descriptions are forwarded.
+
+C2 lag starts at retained persistence time and ends when the delivery's durable checkpoint is
+visible. Lag above 500 ms degrades readiness, including outstanding writes. Idle periods expire
+the observation independently of measured lag. Duplicate delivery cannot extend freshness.
+A late completion on an older stream still counts toward the lag limit even if a newer
+stream finished first. A newer durable commit can clear the lag. Future timestamps are
+reported separately from outstanding lag. Projection and provider observations start missing after restart. Configure
+`Folders:Readiness:ObservationLifetimeSeconds` from 1 through 3600 seconds (default 30).
+Probe calls have a two-second dependency budget and SDK checks have a three-second ceiling.
+Expired SDK checks report `state_store_timeout` or `catalog_timeout`. Failures before the deadline
+report `state_store_unavailable` or `catalog_unavailable`.
+Use `/alive` independently while investigating failures. Release qualification requires
+separate preproduction evidence.
+
+A fresh EventStore without the [projection delivery v2 cutover](../../references/Hexalith.EventStore/docs/operations/projection-delivery-v2-cutover.md)
+is unready. Folders propagates that failure. Readiness never activates the writer protocol.
+The SDK's development catalog admits exact GET `/ready` calls to EventStore and Tenants.
+It cannot currently qualify Memories' `/api/v1/health`. Under that catalog Server reports
+`memories_unavailable` until the owner supports the declared route.
 
 ## Alert intent
 
@@ -89,4 +121,4 @@ Use these rerun rules to decide when to rerun the gate:
 
 ## Authenticated health aliases
 
-Only exact `/health` and `/alive` probes allow anonymous access. Server `/ready` and `/` require the named human authentication policy. Workers `/ready` and `/` require validation by the receiver application channel. Legacy `/health/live` and `/health/ready` routes are retired and return HTTP 404; probe suffixes and unclassified endpoints stay denied. The readiness check selection and degraded-but-serving behavior are unchanged.
+Only exact `/health` and `/alive` probes allow anonymous access. Server `/ready` and `/` require the named human authentication policy. Workers `/ready` and `/` require validation by the receiver application channel. Legacy `/health/live` and `/health/ready` routes are retired and return HTTP 404; probe suffixes and unclassified endpoints stay denied. On UI only `/alive` is anonymous.

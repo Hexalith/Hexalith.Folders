@@ -130,6 +130,7 @@ public static partial class FoldersWorkersModule
             sp.GetService<IConfidentialOperationCapabilityClassifier>())
         {
             RateLimiter = sp.GetRequiredService<IProviderRateLimiter>(),
+            Observations = sp.GetService<Observability.ReadinessObservations>(),
         });
 
         return services;

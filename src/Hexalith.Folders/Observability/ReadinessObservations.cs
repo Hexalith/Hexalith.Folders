@@ -1,0 +1,89 @@
+namespace Hexalith.Folders.Observability;
+
+/// <summary>Process-local observation of authorized work. Never queried by tenant or persisted in a fold.</summary>
+internal sealed class ReadinessObservations
+{
+    private const int Capacity = 4096;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<(string Tenant, string Folder, long Sequence), DateTimeOffset> _pending = [];
+    private DateTimeOffset? _committed;
+    private DateTimeOffset? _visible;
+    private TimeSpan _completionLag;
+    private DateTimeOffset? _provider;
+    private DateTimeOffset? _providerFailure;
+    private DateTimeOffset? _overflow;
+
+    /// <summary>Starts tracking before any store I/O, retaining failures until a durable retry.</summary>
+    internal void Deliver(string tenant, string folder, long sequence, DateTimeOffset committed)
+    {
+        lock (_gate)
+        {
+            if (_pending.Count >= Capacity)
+            {
+                _overflow = committed;
+                return;
+            }
+
+            _pending.TryAdd((tenant, folder, sequence), committed);
+        }
+    }
+
+    /// <summary>Confirms checkpoint visibility. The original persistence time fences replay and expiry.</summary>
+    internal void Confirm(string tenant, string folder, long sequence, DateTimeOffset now, bool alreadyVisible = false)
+    {
+        lock (_gate)
+        {
+            if (!_pending.Remove((tenant, folder, sequence), out DateTimeOffset committed))
+            {
+                return;
+            }
+
+            if (_committed is null || committed > _committed || _committed > now)
+            {
+                _committed = committed;
+                _visible = now;
+                _completionLag = now - committed;
+            }
+            else if (!alreadyVisible && now - committed > _completionLag)
+            {
+                // A slower, older stream can finish after a newer stream. Keep its lag
+                // until a newer commit is visible, without advancing the freshness clock.
+                _completionLag = now - committed;
+            }
+        }
+    }
+
+    /// <summary>Records only the existence and disposition of actual authorized observations.</summary>
+    internal void ObserveProvider(DateTimeOffset observed, bool success)
+    {
+        lock (_gate)
+        {
+            _provider = observed;
+            if (!success)
+            {
+                _providerFailure = observed;
+            }
+        }
+    }
+
+    /// <summary>Returns only aggregate evidence. An unrelated success cannot hide another pending stream or recent failure.</summary>
+    internal (DateTimeOffset? Commit, DateTimeOffset? Visible, DateTimeOffset? Pending,
+        bool FuturePending, TimeSpan CompletionLag, DateTimeOffset? Provider, bool ProviderFailure, bool Overflow) Read(DateTimeOffset now, TimeSpan lifetime)
+    {
+        lock (_gate)
+        {
+            DateTimeOffset? oldest = null;
+            bool future = false;
+            foreach (DateTimeOffset pending in _pending.Values)
+            {
+                future |= pending > now;
+                if (oldest is null || pending < oldest)
+                {
+                    oldest = pending;
+                }
+            }
+
+            return (_committed, _visible, oldest, future, _completionLag, _provider, now - _providerFailure <= lifetime, now - _overflow <= lifetime);
+        }
+    }
+}

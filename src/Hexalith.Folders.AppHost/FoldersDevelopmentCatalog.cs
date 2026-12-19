@@ -46,10 +46,20 @@ public static class FoldersDevelopmentCatalog
             new DevelopmentRouteCatalogInvocation(caller, "api/v1/**", ["GET", "POST"]),
             new DevelopmentRouteCatalogInvocation(caller, "internal/**", ["GET", "POST"]),
         }).ToArray();
+        // The SDK compiles a separate deny-by-default ACL for each development receiver.
+        // Replicas share an identity. Distinct proof callers do not inherit health grants.
+        DevelopmentRouteCatalogInvocation[] readiness =
+        [
+            new(folders, "ready", ["GET"]),
+            new(Project("folders-workers"), "ready", ["GET"]),
+        ];
         DevelopmentRouteCatalogReceiver[] receivers =
         [
-            new(gateway, incomingGateway) { TechnicalHttp = true },
-            new(tenants, DomainGrants()), new(memories, []),
+            new(gateway, [.. incomingGateway, .. readiness]) { TechnicalHttp = true },
+            new(tenants, [.. DomainGrants(), .. readiness]),
+            // The pinned Development catalog cannot qualify Memories' /api/v1/health.
+            // Keep it denied and report unavailable until its owner enrolls that route.
+            new(memories, []),
             .. folderHosts.Select(project => new DevelopmentRouteCatalogReceiver(project, DomainGrants())),
             .. workers.Select(project => new DevelopmentRouteCatalogReceiver(project, [])),
         ];

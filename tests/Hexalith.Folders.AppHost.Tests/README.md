@@ -214,6 +214,59 @@ cohort. They still need a successful live run of their own reviewed assertions t
 In particular, no seeded diagnostic can stand in for FR58, and a local durability pass does not qualify
 a supported production deployment or close another story's acceptance.
 
+## Story 13.4 readiness acceptance
+
+Complete the [durability prerequisites](#durability-acceptance-prerequisites), including the
+Memories build and workload provider. Run each class under its own disposable enrollment.
+
+```bash
+run-with-temp pwsh tests/install-playwright.ps1 -Browser chromium
+for scenario in ColdReadinessAcceptanceTests ReadinessAcceptanceTests; do
+  HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true \
+    run-with-temp python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py \
+    --owner disposable-folders-acceptance --lifetime-seconds 3600 -- \
+    dotnet tests/Hexalith.Folders.AppHost.Tests/bin/Debug/net11.0/Hexalith.Folders.AppHost.Tests.dll \
+    -class "Hexalith.Folders.AppHost.Tests.$scenario" -explicit on -noLogo -noColor || exit 1
+done
+```
+
+Require one passing test per class with no skips. The cold-start case uses the human and
+app-channel policies to observe a Tenants outage and recovery before a managed tenant exists.
+A fresh store lacks the EventStore projection delivery v2 marker. Both backend probes must
+keep returning 503 for EventStore throughout the outage and recovery. The UI must reject
+anonymous readiness and serve liveness. After sign-in through Keycloak, Chromium must
+receive 503 with a current Server observation from UI readiness. The cold case also verifies
+that a foreign bearer cannot select the fixture tenant via a request header. It pauses only
+the fixture's state store, checks that both backends report the store fault while liveness
+responds, resumes storage and requires current store observations. It then replaces the hosts,
+checks that their process identities changed, and repeats the protected probes through
+the same operator session. While Server is stopped, UI readiness must distinguish loss
+of contact from a current Server report of an unhealthy dependency. UI liveness must
+remain available. Only Server may report a Memories observation. Managed-tenant denial
+still requires the full case.
+
+The full case requires a qualified EventStore and Memories deployment in addition to tenant
+bootstrap. The current disposable profile creates an empty store and its development catalog
+cannot enroll the Memories health route. These conditions block a healthy baseline. Never
+seed a marker, change the route or waive the healthy assertions to qualify this profile.
+See the [EventStore cutover procedure](../../references/Hexalith.EventStore/docs/operations/projection-delivery-v2-cutover.md).
+
+If bootstrap fails with HTTP 500 after a missing workload assertion on Tenants `/process`,
+verify the callback contract with the Platform and EventStore owners. Platform's
+[enrollment inventory](../../references/Hexalith.Platform/src/Hexalith.Platform.Composition/PlatformWorkloadEnrollmentInventory.cs)
+requires unbound process grants. EventStore's
+[domain invoker](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/DomainServices/DaprDomainServiceInvoker.cs)
+can bind administrator commands to actor authority. Keep the issuer's refusal intact and
+record the failed bootstrap separately from readiness observations.
+
+The second case requires an operator session in Chromium, real Keycloak and
+Forgejo, and separate disposable Redis instances for pub/sub and state. It interrupts delivery,
+stops and starts Tenants, pauses storage and replaces the backend processes. The original
+checkpoint sequence, event time and integrity digest must survive duplicate dispatch and
+process replacement, even as the replacement processes report missing evidence. Only Server receives
+the operator's provider validation. Workers must retain `provider_missing` after recovering the
+other dependencies. Local results do not qualify the preproduction profile.
+
 ## Story 12.1 durable repository acceptance
 
 `FolderDurabilityAcceptanceTests` creates a fresh `FolderDurabilityAcceptanceFixture` for each phase.

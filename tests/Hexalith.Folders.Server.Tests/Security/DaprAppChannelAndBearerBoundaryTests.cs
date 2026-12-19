@@ -99,7 +99,7 @@ public sealed class DaprAppChannelAndBearerBoundaryTests
             {
                 authReady.Headers.Authorization = new AuthenticationHeaderValue("Bearer", humanToken);
                 using HttpResponseMessage readyOk = await publicClient.SendAsync(authReady, TestContext.Current.CancellationToken);
-                readyOk.StatusCode.ShouldBe(HttpStatusCode.OK);
+                readyOk.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
             }
 
             // Insecure non-HTTPS non-loopback Bearer request is rejected at the guard before authentication.

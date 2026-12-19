@@ -72,7 +72,8 @@ public static class FoldersServerServiceCollectionExtensions
         services.AddEventStoreGatewayClient();
         services.TryAddSingleton<FolderEventReplay>();
         services.TryAddSingleton(static sp => new OperationalStatusProjectionWriter(
-            sp.GetRequiredService<SharedProjectionEpochCoordinator>(), sp.GetService<IUtcClock>(), sp.GetRequiredService<Hexalith.EventStore.Client.Streams.INativeSourceScanner>()));
+            sp.GetRequiredService<SharedProjectionEpochCoordinator>(), sp.GetService<IUtcClock>(), sp.GetRequiredService<Hexalith.EventStore.Client.Streams.INativeSourceScanner>(),
+            sp.GetService<Hexalith.Folders.Observability.ReadinessObservations>()));
         services.AddEventStoreGatewayNativeSourceMetadataReader("folders");
         services.AddEventStoreGatewayNativeSourceScanner("folders");
         services.TryAddSingleton<IOrganizationStreamSequenceReader, DaprOrganizationStreamSequenceReader>();

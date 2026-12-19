@@ -15,6 +15,7 @@ public sealed class OperationalStatusProjectionWriter
     private static readonly JsonSerializerOptions WireJson = new(JsonSerializerDefaults.Web);
     private readonly SharedProjectionEpochCoordinator _coordinator;
     private readonly IUtcClock _clock;
+    private readonly Observability.ReadinessObservations? _observations;
     private readonly INativeSourceScanner? _scanner;
 
     /// <summary>Creates a writer using the platform's recoverable batch and generation services.</summary>
@@ -34,8 +35,10 @@ public sealed class OperationalStatusProjectionWriter
     }
 
     /// <summary>Uses the actual registered SDK coordinator and independently enrolled native scanner.</summary>
-    internal OperationalStatusProjectionWriter(SharedProjectionEpochCoordinator coordinator, IUtcClock? clock, INativeSourceScanner scanner)
+    internal OperationalStatusProjectionWriter(SharedProjectionEpochCoordinator coordinator, IUtcClock? clock, INativeSourceScanner scanner,
+        Observability.ReadinessObservations? observations = null)
     {
+        _observations = observations;
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
         _clock = clock ?? new SystemUtcClock();
         _scanner = scanner ?? throw new ArgumentNullException(nameof(scanner));
@@ -74,6 +77,7 @@ public sealed class OperationalStatusProjectionWriter
             if (verified.Digest != item.Digest || verified.MessageId != item.MessageId || verified.Sequence != item.Sequence)
                 throw new InvalidOperationException("Operational source identity conflict.");
             if (source.GlobalPosition <= 0) throw new InvalidOperationException("Original operational source position is missing.");
+            _observations?.Deliver(tenantId, folderId, source.SequenceNumber, source.Timestamp);
             if (Expired(SourceTime(item, item.Timestamp)))
             {
                 try
@@ -86,6 +90,7 @@ public sealed class OperationalStatusProjectionWriter
                     {
                         RequireTailIdentity(anchor, item);
                         await RequireNativeIdentityAsync(tenantId, folderId, item, anchor, cancellationToken).ConfigureAwait(false);
+                        _observations?.Confirm(tenantId, folderId, source.SequenceNumber, _clock.UtcNow, alreadyVisible: true);
                         continue; // C3-expired replay must not refresh rows, receipts, or SDK writer metadata.
                     }
                 }
@@ -109,6 +114,7 @@ public sealed class OperationalStatusProjectionWriter
                     && validatedDigest is not null
                     && string.Equals(validatedDigest, existing.IntegrityDigest, StringComparison.Ordinal))
                 {
+                    _observations?.Confirm(tenantId, folderId, source.SequenceNumber, _clock.UtcNow, alreadyVisible: true);
                     continue;
                 }
                 (IReadOnlyList<ReadModelBatchOperation> rechecked, string? recheckedDigest) = await PrepareDeliveryCoreAsync(
@@ -123,6 +129,7 @@ public sealed class OperationalStatusProjectionWriter
                     && string.Equals(recheckedDigest, confirmedCheckpoint.IntegrityDigest, StringComparison.Ordinal)
                     && string.Equals(confirmedCheckpoint.IntegrityDigest, existing.IntegrityDigest, StringComparison.Ordinal))
                 {
+                    _observations?.Confirm(tenantId, folderId, source.SequenceNumber, _clock.UtcNow, alreadyVisible: true);
                     continue;
                 }
                 return ReadModelBatchResult.Indeterminate(string.Empty, "operational_delivery_retry");
@@ -144,6 +151,10 @@ public sealed class OperationalStatusProjectionWriter
                 scope, OperationalStatusKeys.Checkpoint(tenantId, folderId), cancellationToken).ConfigureAwait(false);
             if (!selected.IsAvailable || selected.IsStale || selected.Value is not { } checkpoint || checkpoint.Sequence < item.Sequence)
                 return ReadModelBatchResult.Indeterminate(string.Empty, "operational_delivery_incomplete");
+            if (_observations is not null && !selected.IsDegraded && OperationalStatusFold.Valid(checkpoint, tenantId, folderId))
+            {
+                _observations.Confirm(tenantId, folderId, source.SequenceNumber, _clock.UtcNow);
+            }
         }
         return changed ? ReadModelBatchResult.Completed(dispatchId) : ReadModelBatchResult.AlreadyCompleted(dispatchId);
     }

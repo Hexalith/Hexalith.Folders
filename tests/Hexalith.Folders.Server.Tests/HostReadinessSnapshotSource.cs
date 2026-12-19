@@ -7,5 +7,5 @@ namespace Hexalith.Folders.Server.Tests;
 internal sealed class HostReadinessSnapshotSource(ReadinessSnapshotState snapshot) : IReadinessSnapshotSource
 {
     /// <inheritdoc/>
-    public ReadinessSnapshotState Capture() => snapshot;
+    public Task<ReadinessSnapshotState> CaptureAsync(CancellationToken cancellationToken) => Task.FromResult(snapshot);
 }

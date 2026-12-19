@@ -1,12 +1,8 @@
 namespace Hexalith.Folders.Readiness;
 
-/// <summary>
-/// Supplies the current I-7 monitored-snapshot readiness inputs to <see cref="MonitoredSnapshotReadinessCheck"/>.
-/// Hosts can register a richer source; the default reports a healthy, serving baseline.
-/// </summary>
+/// <summary>Collects bounded readiness evidence on demand.</summary>
 internal interface IReadinessSnapshotSource
 {
-    /// <summary>Captures the current bounded readiness snapshot.</summary>
-    /// <returns>The current bounded readiness snapshot.</returns>
-    ReadinessSnapshotState Capture();
+    /// <summary>Observes the dependencies for this request.</summary>
+    Task<ReadinessSnapshotState> CaptureAsync(CancellationToken cancellationToken);
 }

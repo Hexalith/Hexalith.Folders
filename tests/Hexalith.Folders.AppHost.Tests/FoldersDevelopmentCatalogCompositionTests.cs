@@ -71,6 +71,30 @@ public sealed class FoldersDevelopmentCatalogCompositionTests
             folderOperations.ShouldAllBe(operation => operation.ContractVersion == "v1");
             using JsonDocument acl = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(catalog.Directory, "folders.configuration.json"), TestContext.Current.CancellationToken).ConfigureAwait(true));
             acl.RootElement.GetProperty("spec").GetProperty("accessControl").GetProperty("defaultAction").GetString().ShouldBe("deny");
+
+            foreach (string receiver in new[] { "eventstore", "tenants", "memories" })
+            {
+                using JsonDocument configuration = JsonDocument.Parse(await File.ReadAllBytesAsync(
+                    Path.Combine(catalog.Directory, receiver + ".configuration.json"), TestContext.Current.CancellationToken).ConfigureAwait(true));
+                JsonElement access = configuration.RootElement.GetProperty("spec").GetProperty("accessControl");
+                access.GetProperty("defaultAction").GetString().ShouldBe("deny");
+                const string method = "ready";
+                string[] expected = receiver == "memories" ? [] : ["folders-selected", "folders-workers-selected"];
+                List<string> observed = [];
+                foreach (JsonElement policy in access.GetProperty("policies").EnumerateArray())
+                {
+                    policy.GetProperty("defaultAction").GetString().ShouldBe("deny");
+                    foreach (JsonElement grant in policy.GetProperty("operations").EnumerateArray()
+                        .Where(grant => grant.GetProperty("name").GetString() is "ready" or "api/v1/health"))
+                    {
+                        grant.GetProperty("name").GetString().ShouldBe(method);
+                        grant.GetProperty("action").GetString().ShouldBe("allow");
+                        grant.GetProperty("httpVerb").EnumerateArray().Single().GetString().ShouldBe("GET");
+                        observed.Add(policy.GetProperty("appId").GetString()!);
+                    }
+                }
+                observed.Order(StringComparer.Ordinal).ShouldBe(expected);
+            }
         }
         finally
         {

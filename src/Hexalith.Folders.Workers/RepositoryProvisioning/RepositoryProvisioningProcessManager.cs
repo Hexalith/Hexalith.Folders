@@ -17,6 +17,9 @@ public sealed class RepositoryProvisioningProcessManager
     /// <summary>Checks host capacity after admission, before resolving a provider or its credentials.</summary>
     internal IProviderRateLimiter? RateLimiter { get; init; }
 
+    /// <summary>Observes the admitted provider call, with no extra dispatch on the probe path.</summary>
+    internal Observability.ReadinessObservations? Observations { get; init; }
+
     private readonly IFolderRepository _repository;
     private readonly IProviderCapabilityResolver _providerResolver;
     private readonly TimeProvider _timeProvider;
@@ -181,6 +184,12 @@ public sealed class RepositoryProvisioningProcessManager
                 providerRequest,
                 ProviderFailureCategory.UnknownProviderOutcome,
                 ProviderFailureCategory.UnknownProviderOutcome.ToCategoryCode());
+        }
+
+        if (!providerResult.EquivalentExisting && providerResult.ReasonCode != "operation_cancelled_before_dispatch")
+        {
+            Queries.ProviderReadiness.ProviderReadinessValidationService.ObserveAuthorizedOutcome(Observations,
+                context.AuthorizationEvidence, providerResult.FailureCategory, providerResult.IsSuccess, _timeProvider.GetUtcNow());
         }
 
         (IFolderEvent Outcome, RepositoryProvisioningResultCode Code) mapped = MapProviderResult(requested, providerResult);

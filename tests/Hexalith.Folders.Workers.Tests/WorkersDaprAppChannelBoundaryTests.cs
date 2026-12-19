@@ -76,7 +76,7 @@ public sealed class WorkersDaprAppChannelBoundaryTests
                 anonPublic.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, hostRoute);
 
                 using HttpResponseMessage validPublic = await SendWithTokenAsync(publicClient, HttpMethod.Get, hostRoute, ChannelTokenSentinel);
-                validPublic.StatusCode.ShouldBe(HttpStatusCode.OK, hostRoute);
+                validPublic.StatusCode.ShouldBe(hostRoute == "/ready" ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK, hostRoute);
 
                 using HttpResponseMessage deniedChannel = await SendWithTokenAsync(appChannelClient, HttpMethod.Get, hostRoute, ChannelTokenSentinel);
                 deniedChannel.StatusCode.ShouldBe(HttpStatusCode.NotFound, hostRoute);

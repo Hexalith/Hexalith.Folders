@@ -125,7 +125,8 @@ public static class FoldersServiceCollectionExtensions
         services.AddFoldersTenantAccess();
         services.AddEventStoreReadModelStore();
         services.TryAddSingleton(static sp => new OperationalStatusProjectionWriter(
-            sp.GetRequiredService<SharedProjectionEpochCoordinator>(), sp.GetService<IUtcClock>(), sp.GetRequiredService<INativeSourceScanner>()));
+            sp.GetRequiredService<SharedProjectionEpochCoordinator>(), sp.GetService<IUtcClock>(), sp.GetRequiredService<INativeSourceScanner>(),
+            sp.GetService<Hexalith.Folders.Observability.ReadinessObservations>()));
         services.TryAddSingleton<EventStoreOperationalStatusReadModel>();
         services.RemoveAll<IFolderLifecycleStatusReadModel>();
         services.AddSingleton<IFolderLifecycleStatusReadModel>(static sp => sp.GetRequiredService<EventStoreOperationalStatusReadModel>());
@@ -294,7 +295,8 @@ public static class FoldersServiceCollectionExtensions
             sp.GetRequiredService<IProviderReadinessEvidenceStore>(),
             sp.GetRequiredService<IUtcClock>(),
             sp.GetService<ILogger<ProviderReadinessValidationService>>(),
-            sp.GetRequiredService<ProviderDestinationPolicy>()));
+            sp.GetRequiredService<ProviderDestinationPolicy>(),
+            sp.GetService<Observability.ReadinessObservations>()));
         services.TryAddSingleton<ProviderSupportEvidenceQueryHandler>();
         services.TryAddSingleton<GetProviderBindingQueryHandler>();
 

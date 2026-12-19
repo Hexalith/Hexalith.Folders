@@ -37,9 +37,11 @@ internal static class FolderDurabilityRuntimeBinding
         {
             "folders" or "folders-replica" => "Hexalith.Folders.Server",
             "eventstore" => "Hexalith.Folders.EventStore",
+            "tenants" => "Hexalith.Tenants",
             _ => "Hexalith.Folders.Workers",
         };
-        string expected = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src", project,
+        string root = resource == "tenants" ? "../../../../../references/Hexalith.Tenants/src" : "../../../../../src";
+        string expected = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, root, project,
             "bin/Debug/net11.0", project + ".dll"));
         bool observedHost = false;
         foreach (int managedProcessId in DescendantsAndSelf(processId))

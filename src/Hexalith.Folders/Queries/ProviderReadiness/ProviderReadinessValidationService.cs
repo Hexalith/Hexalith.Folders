@@ -47,6 +47,7 @@ public sealed partial class ProviderReadinessValidationService(
     private readonly IProviderReadinessEvidenceStore _evidenceStore = evidenceStore ?? throw new ArgumentNullException(nameof(evidenceStore));
     private readonly IUtcClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
+    private readonly Observability.ReadinessObservations? _observations;
     private readonly ProviderDestinationPolicy _destinationPolicy = ProviderDestinationPolicy.Default;
 
     /// <summary>Uses the shared destination policy registered for the provider transports.</summary>
@@ -57,11 +58,13 @@ public sealed partial class ProviderReadinessValidationService(
         IProviderReadinessEvidenceStore evidenceStore,
         IUtcClock clock,
         ILogger<ProviderReadinessValidationService>? logger,
-        ProviderDestinationPolicy destinationPolicy)
+        ProviderDestinationPolicy destinationPolicy,
+        Observability.ReadinessObservations? observations = null)
         : this(tenantAccessAuthorizer, bindingReader, discoveryService, evidenceStore, clock, logger)
     {
         ArgumentNullException.ThrowIfNull(destinationPolicy);
         _destinationPolicy = destinationPolicy;
+        _observations = observations;
     }
 
     [LoggerMessage(EventId = 1204, Level = LogLevel.Warning,
@@ -304,6 +307,10 @@ public sealed partial class ProviderReadinessValidationService(
                 .WithResolvedBinding(binding, _bindingReader)
             : MapFailure(discovery, providerBindingRef, tenantAccess.ProjectionWatermark);
 
+        // TargetEvidence.ObservedAt may be the binding date. Only the completed, authorized
+        // provider call is new evidence, and no preflight denial may supply it.
+        ObserveAuthorizedOutcome(_observations, discoveryRequest.AuthorizationEvidence,
+            discovery.FailureCategory, result.Status == Ready && discovery.Profile?.TargetEvidence.IsStale == false, _clock.UtcNow);
         await StoreAsync(
             result,
             managedTenantId,
@@ -313,6 +320,24 @@ public sealed partial class ProviderReadinessValidationService(
             cancellationToken).ConfigureAwait(false);
 
         return result;
+    }
+
+    /// <summary>Aggregates actual authorized outcomes without retaining the binding or the caller.</summary>
+    internal static void ObserveAuthorizedOutcome(Observability.ReadinessObservations? observations,
+        ProviderAuthorizationEvidenceSnapshot authorization, ProviderFailureCategory category, bool success, DateTimeOffset observed)
+    {
+        if (observations is null || authorization is not { FreshnessClass: "fresh" }
+            || string.IsNullOrWhiteSpace(authorization.Fingerprint))
+        {
+            return;
+        }
+
+        if (category is ProviderFailureCategory.None or ProviderFailureCategory.ProviderUnavailable
+            or ProviderFailureCategory.ProviderTransientFailure or ProviderFailureCategory.UnknownProviderOutcome
+            or ProviderFailureCategory.ProviderFailureKnown or ProviderFailureCategory.ProviderRateLimited)
+        {
+            observations.ObserveProvider(observed, success && category == ProviderFailureCategory.None);
+        }
     }
 
     private ProviderReadinessValidationResult TenantDeniedResult(TenantAccessAuthorizationResult tenantAccess, string correlationId)

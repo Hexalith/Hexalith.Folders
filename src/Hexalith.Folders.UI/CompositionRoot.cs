@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 
 using Hexalith.Commons.ServiceDefaults;
+using Hexalith.Folders.AdapterCore;
 using Hexalith.Folders.Client;
 using Hexalith.Folders.HostSecurity;
 using Hexalith.Folders.UI.Components;
@@ -104,7 +105,7 @@ internal static class CompositionRoot
         FoldersAuthenticationOptions authenticationOptions = new();
         configuration.GetSection(FoldersAuthenticationOptions.SectionName).Bind(authenticationOptions);
 
-        ConfigureAuthentication(services, environment, authenticationOptions);
+        string sessionScheme = ConfigureAuthentication(services, environment, authenticationOptions);
 
         AuthorizationPolicy authenticatedPolicy = new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser()
@@ -113,6 +114,9 @@ internal static class CompositionRoot
         {
             authOptions.DefaultPolicy = authenticatedPolicy;
             authOptions.FallbackPolicy = authenticatedPolicy;
+            authOptions.AddPolicy(nameof(ServerReadinessCheck), policy => policy
+                .AddAuthenticationSchemes(sessionScheme)
+                .RequireAuthenticatedUser());
         });
 
         services.AddHttpContextAccessor();
@@ -120,6 +124,22 @@ internal static class CompositionRoot
         services.AddTransient<BearerTokenDelegatingHandler>();
 
         ConfigureFoldersClient(services, configuration);
+        services.AddHttpClient(nameof(ServerReadinessCheck), client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 32;
+        })
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(static () =>
+            {
+                SocketsHttpHandler handler = BearerTransportPolicy.CreatePrimaryHandler();
+                handler.UseCookies = false;
+                handler.MaxConnectionsPerServer = 8;
+                return handler;
+            })
+            .AddHttpMessageHandler<BearerTokenDelegatingHandler>();
+        services.AddHealthChecks().AddCheck<ServerReadinessCheck>(
+            nameof(ServerReadinessCheck), tags: [new HexalithServiceDefaultsOptions().ReadinessTag]);
 
         // services.Replace (rather than TryAddScoped or AddScoped) atomically swaps out
         // FrontComposer's NullUserContextAccessor (registered via TryAddScoped in AddHexalithFrontComposer
@@ -133,7 +153,7 @@ internal static class CompositionRoot
         return services;
     }
 
-    private static void ConfigureAuthentication(
+    private static string ConfigureAuthentication(
         IServiceCollection services,
         IHostEnvironment environment,
         FoldersAuthenticationOptions options)
@@ -153,7 +173,7 @@ internal static class CompositionRoot
             services
                 .AddAuthentication(HermeticTestSchemeName)
                 .AddScheme<AuthenticationSchemeOptions, HermeticTestAuthenticationHandler>(HermeticTestSchemeName, _ => { });
-            return;
+            return HermeticTestSchemeName;
         }
 
         // Production path: real OIDC. Authority MUST be present outside Development so a missing
@@ -186,7 +206,16 @@ internal static class CompositionRoot
                 authOptions.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                 authOptions.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
             })
-            .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, cookie =>
+            {
+                // Only the readiness policy challenges the cookie scheme directly.
+                // Page challenges still use the interactive OIDC flow.
+                cookie.Events.OnRedirectToLogin = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                };
+            })
             .AddOpenIdConnect(OpenIdConnectDefaults.AuthenticationScheme, oidc =>
             {
                 oidc.Authority = options.Authority;
@@ -201,6 +230,7 @@ internal static class CompositionRoot
                 oidc.Scope.Add("openid");
                 oidc.Scope.Add("profile");
             });
+        return CookieAuthenticationDefaults.AuthenticationScheme;
     }
 
     /// <summary>Configures the security guards, endpoints, static assets, and Razor components pipeline.</summary>
@@ -224,6 +254,13 @@ internal static class CompositionRoot
             Predicate = registration => registration.Tags.Contains(probeOptions.LivenessTag),
             ResultStatusCodes = HexalithServiceDefaults.CreateHealthStatusCodes(),
         }).AllowAnonymous();
+        app.MapHealthChecks(probeOptions.ReadinessEndpointPath, new HealthCheckOptions
+        {
+            Predicate = registration => registration.Tags.Contains(probeOptions.ReadinessTag),
+            ResultStatusCodes = HexalithServiceDefaults.CreateHealthStatusCodes(),
+            ResponseWriter = ServerReadinessCheck.WriteResponseAsync,
+        }).WithMetadata(new HttpMethodMetadata([HttpMethods.Get]))
+            .RequireAuthorization(nameof(ServerReadinessCheck));
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode()
             .RequireAuthorization();
@@ -288,7 +325,13 @@ internal static class CompositionRoot
             ];
             ClaimsIdentity identity = new(claims, Scheme.Name);
             ClaimsPrincipal principal = new(identity);
-            AuthenticationTicket ticket = new(principal, Scheme.Name);
+            AuthenticationProperties properties = new();
+            if (Request.Path == new HexalithServiceDefaultsOptions().ReadinessEndpointPath)
+            {
+                properties.StoreTokens([new AuthenticationToken { Name = "access_token", Value = token }]);
+            }
+
+            AuthenticationTicket ticket = new(principal, properties, Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
     }

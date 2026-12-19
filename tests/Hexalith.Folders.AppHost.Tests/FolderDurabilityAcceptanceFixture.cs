@@ -42,6 +42,12 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
     /// <summary>Enables a distinct mutation-serving process only for content qualification.</summary>
     protected virtual bool QualifyContentReplica => false;
 
+    /// <summary>Gets whether the scenario needs a provisioned tenant and its workload grants.</summary>
+    protected virtual bool RequiresManagedTenant => true;
+
+    /// <summary>Separates the event broker for delivery fault tests that must keep the store available.</summary>
+    protected virtual bool UseSeparateBroker => false;
+
     /// <summary>Gets the workspace file policy protection mode injected on the Folders host.</summary>
     protected virtual string WorkspaceFilePolicyProtectionMode => "non_confidential";
 
@@ -77,6 +83,8 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
         => (_provider ?? throw new InvalidOperationException("The disposable provider is unavailable."))
             .ObserveRepositoryAccessAsync(cancellationToken);
     private string? _redisName;
+    private string? _brokerName;
+    private string? _brokerAddress;
     private string _redisAddress = string.Empty;
     private string _humanToken = string.Empty;
     private string _foreignToken = string.Empty;
@@ -108,7 +116,8 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
     private IEnumerable<string> OwningHosts => new[] { "folders", "folders-workers", "folders-workers-replica", "eventstore" }
         .Concat(QualifyContentReplica ? ["folders-replica"] : Array.Empty<string>());
 
-    private string AppId(string name) => (name switch { "folders-workers-replica" => "folders-workers", "folders-replica" => "folders", _ => name }) + "-" + _runId;
+    /// <summary>Gets the isolated app ID used by this fixture's sidecars.</summary>
+    protected string AppId(string name) => (name switch { "folders-workers-replica" => "folders-workers", "folders-replica" => "folders", _ => name }) + "-" + _runId;
 
     /// <summary>Gets the SDK store used only to inspect persisted derived rows.</summary>
     public IReadModelStore Store { get; private set; } = null!;
@@ -144,9 +153,12 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
         try
         {
             _redisName = "folders-durability-" + _runId;
-            _ = await FolderDurabilityProcess.RunAsync("docker", "run", "--detach", "--rm", "--name", _redisName,
-                "--publish", "127.0.0.1::6379", "redis:7-alpine", "redis-server", "--appendonly", "yes").ConfigureAwait(false);
-            _redisAddress = await FolderDurabilityProcess.RunAsync("docker", "port", _redisName, "6379/tcp").ConfigureAwait(false);
+            _redisAddress = await StartRedisAsync(_redisName).ConfigureAwait(false);
+            if (UseSeparateBroker)
+            {
+                _brokerName = "folders-broker-" + _runId;
+                _brokerAddress = await StartRedisAsync(_brokerName).ConfigureAwait(false);
+            }
             _provider = new OperationalProviderFixture(_temporaryDirectory, _runId);
             await _provider.StartAsync().ConfigureAwait(false);
             await StartAsync().ConfigureAwait(false);
@@ -157,6 +169,27 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
             await DisposeAsync().ConfigureAwait(false);
             throw;
         }
+    }
+
+    private static async Task<string> StartRedisAsync(string name)
+    {
+        _ = await FolderDurabilityProcess.RunAsync("docker", "run", "--detach", "--rm", "--name", name,
+            "--publish", "127.0.0.1::6379", "redis:7-alpine", "redis-server", "--appendonly", "yes").ConfigureAwait(false);
+        return await FolderDurabilityProcess.RunAsync("docker", "port", name, "6379/tcp").ConfigureAwait(false);
+    }
+
+    /// <summary>Pauses or resumes only the disposable broker, never the state store.</summary>
+    internal async Task SetBrokerPausedAsync(bool paused)
+        => _ = await FolderDurabilityProcess.RunAsync("docker", paused ? "pause" : "unpause",
+            _brokerName ?? throw new InvalidOperationException("Delivery faults require an isolated broker.")).ConfigureAwait(false);
+
+    /// <summary>Creates a discovered Workers client for the authenticated app channel in the Development topology.</summary>
+    internal async Task<HttpClient> CreateWorkersClientAsync()
+    {
+        string token = await ParameterAsync("folders-workers-app-api-token").ConfigureAwait(false);
+        HttpClient client = App.CreateHttpClient("folders-workers", "http");
+        client.DefaultRequestHeaders.Add("dapr-api-token", token);
+        return client;
     }
 
     /// <summary>Creates a discovered public Folders client with the real human bearer.</summary>
@@ -599,7 +632,6 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
         using HttpResponseMessage response = await FolderDurabilityHttp.SendAsync(client, request, true,
             TestContext.Current.CancellationToken).ConfigureAwait(false);
         await RequireStatusAsync(response, HttpStatusCode.OK, "SDK named capacity delivery").ConfigureAwait(false);
-        Console.WriteLine("TASK36 named-response " + await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(false));
         return (await response.Content.ReadFromJsonAsync<ProjectionDispatchResponse>(TestContext.Current.CancellationToken)
             .ConfigureAwait(false))!.Outcomes.Single();
     }
@@ -638,16 +670,30 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
     }
 
     /// <summary>Restarts the domain hosts while retaining the same identity provider, broker and state store.</summary>
-    public async Task<IReadOnlyDictionary<string, (int Before, int After)>> RestartHostsAsync()
+    /// <param name="whileServerStopped">Optional UI observation before the replacement Server starts.</param>
+    public async Task<IReadOnlyDictionary<string, (int Before, int After)>> RestartHostsAsync(Func<Task>? whileServerStopped = null)
     {
-        await MaintainTenantAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+        if (RequiresManagedTenant)
+        {
+            await MaintainTenantAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+        }
         Dictionary<string, (int Before, int After)> identities = [];
         foreach (string resource in OwningHosts)
         {
             int before = ResourceProcessId(resource);
             FolderDurabilityRuntimeBinding.Record(resource, before);
             await ResourceCommandAsync(resource, KnownResourceCommands.StopCommand).ConfigureAwait(false);
-            await ResourceCommandAsync(resource, KnownResourceCommands.StartCommand).ConfigureAwait(false);
+            try
+            {
+                if (resource == "folders" && whileServerStopped is not null)
+                {
+                    await whileServerStopped().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                await ResourceCommandAsync(resource, KnownResourceCommands.StartCommand).ConfigureAwait(false);
+            }
             int after = ResourceProcessId(resource);
             if (before == after)
             {
@@ -658,7 +704,10 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
             FolderDurabilityRuntimeBinding.Record(resource, after);
         }
 
-        await MaintainTenantAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+        if (RequiresManagedTenant)
+        {
+            await MaintainTenantAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+        }
         return identities;
     }
 
@@ -855,22 +904,20 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
             _localDapr = null;
         }
 
-        if (_redisName is not null)
+        foreach (string? instance in new[] { _brokerName, _redisName })
         {
+            if (instance is null) continue;
             try
             {
                 // rm --force also handles a dependency left paused by a failed assertion.
-                _ = await FolderDurabilityProcess.RunAsync("docker", "rm", "--force", "--volumes", _redisName).ConfigureAwait(false);
+                _ = await FolderDurabilityProcess.RunAsync("docker", "rm", "--force", "--volumes", instance).ConfigureAwait(false);
             }
             catch (Exception exception)
             {
                 Record(exception);
             }
-            finally
-            {
-                _redisName = null;
-            }
         }
+        _brokerName = _redisName = null;
 
         if (_provider is not null)
         {
@@ -1383,8 +1430,13 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
 
     private async Task BootstrapAsync()
     {
-        _adminToken = await TokenAsync("hexalith-eventstore", "admin-user", "admin-pass").ConfigureAwait(false);
         _foreignToken = await TokenAsync("hexalith-eventstore", "tenant-a-user", "tenant-a-pass").ConfigureAwait(false);
+        if (!RequiresManagedTenant)
+        {
+            return;
+        }
+
+        _adminToken = await TokenAsync("hexalith-eventstore", "admin-user", "admin-pass").ConfigureAwait(false);
         await ConfigureIdentityAsync().ConfigureAwait(false);
         await ObserveOwnerBootstrapAsync().ConfigureAwait(false);
         await SubmitAsync(TenantPlatformScopes.Tenants, "tenants", TenantId, "CreateTenant", new { tenantId = TenantId, name = "Durability acceptance", description = "Disposable local acceptance tenant" }, _adminToken).ConfigureAwait(false);
@@ -1762,7 +1814,8 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
 
     private string IsolateDaprYaml(string content)
     {
-        string isolated = content.Replace("localhost:6379", _redisAddress, StringComparison.Ordinal);
+        string address = content.Contains("type: pubsub.redis", StringComparison.Ordinal) ? _brokerAddress ?? _redisAddress : _redisAddress;
+        string isolated = content.Replace("localhost:6379", address, StringComparison.Ordinal);
         isolated = Regex.Replace(isolated,
             @"(?m)(?<prefix>^\s*-\s+(?:appId:\s*)?|^\s*appId:\s*)(?<id>eventstore|tenants|folders-workers|folders-ui|folders|memories)(?<suffix>\s*$)",
             match => match.Groups["prefix"].Value + AppId(match.Groups["id"].Value) + match.Groups["suffix"].Value);

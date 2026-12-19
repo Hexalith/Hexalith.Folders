@@ -411,13 +411,27 @@ public sealed class DaprPolicyConformanceTests
     }
 
     [Fact]
-    public void MemoriesShouldStayDenyByDefaultAndAllowOnlyTheFoldersSearchInvokeAndMemoriesEventsSubscribe()
+    public void OnlyServerAndWorkersMayInvokeTenantsAndEventStoreReadiness()
     {
-        // Story 10.3 (AC9): the worker-side producer publishes SearchIndexEntryChanged to memories-events via the
-        // pubsub COMPONENT (no invoke). Story 10.5 adds the ONLY memories invoke allow-rule: the Folders Server query
-        // facade reads the search index via folders -> memories GET /api/search. memories stays deny-by-default; the
-        // only caller policy is folders for exactly that one read operation (folders-workers gets no invoke rule —
-        // its egress is pub/sub only). This guard fails closed if any other memories invoke or publish scope appears.
+        ProductionPolicy policy = LoadProductionPolicy();
+        foreach (string targetId in new[] { FoldersAspireModule.TenantsAppId, FoldersAspireModule.EventStoreAppId })
+        {
+            TargetPolicy target = policy.Targets.Single(t => string.Equals(t.TargetAppId, targetId, StringComparison.Ordinal));
+            target.CallerPolicies.Select(static caller => caller.SourceAppId)
+                .ShouldBe([FoldersAspireModule.FoldersAppId, FoldersAspireModule.FoldersWorkersAppId], ignoreOrder: true);
+            foreach (CallerPolicy caller in target.CallerPolicies)
+            {
+                Operation probe = caller.Operations.ShouldHaveSingleItem();
+                probe.Name.ShouldBe("/ready");
+                probe.HttpVerbs.ShouldBe(["GET"]);
+                probe.Action.ShouldBe("allow");
+            }
+        }
+    }
+
+    [Fact]
+    public void MemoriesAllowsOnlyServerSearchAndHealthReadsAndWorkersPublishViaPubSub()
+    {
         ProductionPolicy policy = LoadProductionPolicy();
 
         TargetPolicy memories = policy.Targets.Single(t =>
@@ -426,10 +440,13 @@ public sealed class DaprPolicyConformanceTests
 
         CallerPolicy foldersCaller = memories.CallerPolicies.ShouldHaveSingleItem();
         foldersCaller.SourceAppId.ShouldBe(FoldersAspireModule.FoldersAppId);
-        Operation searchOperation = foldersCaller.Operations.ShouldHaveSingleItem();
-        searchOperation.Name.ShouldBe("/api/search");
-        searchOperation.HttpVerbs.ShouldBe(["GET"]);
-        searchOperation.Action.ShouldBe("allow");
+        foldersCaller.Operations.Select(static operation => operation.Name)
+            .ShouldBe(["/api/search", "/api/v1/health"], ignoreOrder: true);
+        foreach (Operation operation in foldersCaller.Operations)
+        {
+            operation.HttpVerbs.ShouldBe(["GET"]);
+            operation.Action.ShouldBe("allow");
+        }
 
         YamlMappingNode component = LoadSingleYamlDocument(PubSubPath);
         IReadOnlyDictionary<string, string> componentMetadata = ParseComponentMetadata(component.GetMapping("spec").GetSequence("metadata"));

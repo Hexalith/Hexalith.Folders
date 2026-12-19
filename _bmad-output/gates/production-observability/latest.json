@@ -10,6 +10,11 @@
     "deploy/dapr/production/pubsub.yaml",
     "src/Hexalith.Folders.Server/FoldersServerHostComposition.cs",
     "src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs",
+    "src/Hexalith.Folders.UI/CompositionRoot.cs",
+    "src/Hexalith.Folders.UI/Infrastructure/ServerReadinessCheck.cs",
+    "src/Hexalith.Folders/Observability/ReadinessObservations.cs",
+    "src/shared/Readiness/ReadinessRegistration.cs",
+    "src/shared/Readiness/LiveReadinessSnapshotSource.cs",
     "src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs",
     "src/shared/Readiness/FoldersProbeEndpoints.cs",
     "src/Hexalith.Folders/Observability/FolderTelemetryNames.cs",
@@ -63,6 +68,11 @@
     },
     {
       "owning_component": "folders-workers",
+      "liveness": "/alive",
+      "readiness": "/ready"
+    },
+    {
+      "owning_component": "folders-ui",
       "liveness": "/alive",
       "readiness": "/ready"
     }

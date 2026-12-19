@@ -1,0 +1,117 @@
+using System.Net;
+
+using Hexalith.Folders.AdapterCore;
+using Hexalith.Folders.Client;
+
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+
+namespace Hexalith.Folders.UI.Infrastructure;
+
+/// <summary>Observes the Server's protected readiness through the current operator's session.</summary>
+/// <param name="clients">Factory for the bounded, non-redirecting bearer transport.</param>
+/// <param name="options">The same trusted Server destination as the console's SDK client.</param>
+/// <param name="accessor">The authenticated request supplying the operator session.</param>
+internal sealed class ServerReadinessCheck(
+    IHttpClientFactory clients,
+    IOptions<FoldersClientOptions> options,
+    IHttpContextAccessor accessor) : IHealthCheck
+{
+    /// <inheritdoc />
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            Uri? address = options.Value.BaseAddress;
+            if (address is null || !BearerTransportPolicy.IsAllowed(address) || address.UserInfo.Length != 0)
+            {
+                return HealthCheckResult.Unhealthy("server_unavailable");
+            }
+
+            if (accessor.HttpContext is not { } session
+                || string.IsNullOrWhiteSpace(await session.GetTokenAsync("access_token").ConfigureAwait(false)))
+            {
+                return HealthCheckResult.Unhealthy("session_denied");
+            }
+
+            using HttpClient client = clients.CreateClient(nameof(ServerReadinessCheck));
+            using HttpRequestMessage request = new(HttpMethod.Get, new Uri(address, "/ready"));
+            request.Headers.CacheControl = new() { NoCache = true, NoStore = true };
+            using HttpResponseMessage response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                return HealthCheckResult.Unhealthy("session_denied");
+            }
+
+            if (response.Headers.Age > TimeSpan.Zero
+                || !string.Equals(response.Content.Headers.ContentType?.MediaType, "text/plain", StringComparison.OrdinalIgnoreCase))
+            {
+                return HealthCheckResult.Unhealthy("server_invalid");
+            }
+
+            byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            return response.StatusCode switch
+            {
+                HttpStatusCode.OK when body.AsSpan().SequenceEqual("Healthy"u8) => HealthCheckResult.Healthy(),
+                HttpStatusCode.OK when body.AsSpan().SequenceEqual("Degraded"u8) => HealthCheckResult.Degraded("server_degraded"),
+                HttpStatusCode.ServiceUnavailable when body.AsSpan().SequenceEqual("Unhealthy"u8) => HealthCheckResult.Unhealthy("server_unhealthy"),
+                _ => HealthCheckResult.Unhealthy("server_invalid"),
+            };
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return HealthCheckResult.Unhealthy("server_timeout");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OptionsValidationException or IOException)
+        {
+            return HealthCheckResult.Unhealthy("server_unavailable");
+        }
+    }
+
+    /// <summary>Returns status text or bounded JSON without forwarding upstream response fields.</summary>
+    /// <param name="context">The authorized readiness request.</param>
+    /// <param name="report">The current checks selected by the Commons readiness tag.</param>
+    /// <returns>The response write operation.</returns>
+    internal static Task WriteResponseAsync(HttpContext context, HealthReport report)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(report);
+        HealthStatus status = report.Status;
+        if (!report.Entries.TryGetValue(nameof(ServerReadinessCheck), out HealthReportEntry server))
+        {
+            status = HealthStatus.Unhealthy;
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        }
+        else if (server.Description == "session_denied")
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+
+        if (context.Request.GetTypedHeaders().Accept?.Any(static type =>
+            type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) && type.Quality != 0) != true)
+        {
+            context.Response.ContentType = "text/plain; charset=utf-8";
+            return context.Response.WriteAsync(status.ToString(), context.RequestAborted);
+        }
+
+        (string? reason, string freshness) = server.Description switch
+        {
+            "server_degraded" => ("server_degraded", "current"),
+            "server_unhealthy" => ("server_unhealthy", "current"),
+            "server_timeout" => ("server_timeout", "timeout"),
+            "server_invalid" => ("server_invalid", "invalid"),
+            _ when server.Status == HealthStatus.Healthy => (null, "current"),
+            _ => ("server_unavailable", "unavailable"),
+        };
+        string[] reasons = reason is null ? [] : [reason];
+        return context.Response.WriteAsJsonAsync(new
+        {
+            status = status.ToString(),
+            reasons,
+            freshness = new { server = freshness },
+        }, context.RequestAborted);
+    }
+}

@@ -32,31 +32,32 @@ internal sealed class MonitoredSnapshotReadinessCheck(IReadinessSnapshotSource s
     private readonly IReadinessSnapshotSource _source = source ?? throw new ArgumentNullException(nameof(source));
 
     /// <inheritdoc />
-    public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        ReadinessSnapshotState snapshot = _source.Capture();
-
-        // Bounded, metadata-only booleans only — never the raw clock-derived lag value.
-        IReadOnlyDictionary<string, object> data = new Dictionary<string, object>(StringComparer.Ordinal)
+        ReadinessSnapshotState snapshot = await _source.CaptureAsync(cancellationToken).ConfigureAwait(false);
+        bool sidecarHealthy = snapshot.Dapr == ObservationState.Current;
+        bool tenantsDegraded = snapshot.Tenants != ObservationState.Current;
+        var data = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            [DaprSidecarSnapshot] = snapshot.DaprSidecarHealthy,
-            [TenantsAvailabilitySnapshot] = snapshot.TenantsAvailabilityDegradedModeActive,
-            [ProjectionLagSnapshot] = snapshot.ProjectionLagMilliseconds <= C2ProjectionLagBudgetMilliseconds,
+            [DaprSidecarSnapshot] = sidecarHealthy,
+            [TenantsAvailabilitySnapshot] = tenantsDegraded,
+            [ProjectionLagSnapshot] = !snapshot.ExcessLag,
+            [nameof(ReadinessSnapshotState)] = snapshot,
         };
 
-        if (!snapshot.DaprSidecarHealthy)
+        if (!sidecarHealthy || snapshot.EventStore != ObservationState.Current)
         {
-            return Task.FromResult(HealthCheckResult.Unhealthy("dapr_sidecar_unavailable", data: data));
+            return HealthCheckResult.Unhealthy(!sidecarHealthy ? "dapr_sidecar_unavailable" : "eventstore_unavailable", data: data);
         }
 
-        if (snapshot.ProjectionLagMilliseconds > C2ProjectionLagBudgetMilliseconds
-            || snapshot.TenantsAvailabilityDegradedModeActive)
+        if (tenantsDegraded || snapshot.ExcessLag || snapshot.Projection != ObservationState.Current
+            || snapshot.Provider != ObservationState.Current || snapshot.Memories is not (null or ObservationState.Current))
         {
-            return Task.FromResult(new HealthCheckResult(HealthStatus.Degraded, DegradedButServingDescription, data: data));
+            return new HealthCheckResult(HealthStatus.Degraded, DegradedButServingDescription, data: data);
         }
 
-        return Task.FromResult(HealthCheckResult.Healthy("ready", data));
+        return HealthCheckResult.Healthy("ready", data);
     }
 }

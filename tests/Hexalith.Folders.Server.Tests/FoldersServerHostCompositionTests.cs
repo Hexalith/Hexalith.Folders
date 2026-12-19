@@ -1,3 +1,4 @@
+using Hexalith.Folders.Readiness;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
@@ -402,30 +403,36 @@ public sealed class FoldersServerHostCompositionTests
         calls["target-b"].ShouldBe(1);
     }
 
-    /// <summary>Evaluates monitored dependency states through the actual anonymous readiness route.</summary>
+    /// <summary>Evaluates monitored dependencies and catalog authority through the protected readiness route.</summary>
     /// <param name="daprHealthy">Whether the monitored sidecar is available.</param>
     /// <param name="tenantsDegraded">Whether the monitored tenant service is degraded.</param>
     /// <param name="lag">The monitored projection lag.</param>
     /// <param name="status">The required HTTP status.</param>
     /// <param name="body">The aggregate readiness classification.</param>
+    /// <param name="catalogActive">Whether the host has a committed route catalog.</param>
     [Theory]
     [InlineData(true, false, 500L, HttpStatusCode.OK, "Healthy")]
     [InlineData(true, false, 501L, HttpStatusCode.OK, "Degraded")]
     [InlineData(true, true, 0L, HttpStatusCode.OK, "Degraded")]
     [InlineData(false, false, 0L, HttpStatusCode.ServiceUnavailable, "Unhealthy")]
+    [InlineData(true, false, 0L, HttpStatusCode.ServiceUnavailable, "Unhealthy", false)]
     public async Task ProductionReadinessReportsHealthyDegradedAndUnavailableDapr(bool daprHealthy, bool tenantsDegraded,
-        long lag, HttpStatusCode status, string body)
+        long lag, HttpStatusCode status, string body, bool catalogActive = true)
     {
         using RSA rsa = RSA.Create(2048); RsaSecurityKey key = new(rsa) { KeyId = "readiness-caller" };
-        WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder();
-        ConfigureSigning(builder, key, JwtBearerDefaults.AuthenticationScheme);
-        builder.Services.RemoveAll<Hexalith.Folders.Readiness.IReadinessSnapshotSource>();
-        builder.Services.AddSingleton<Hexalith.Folders.Readiness.IReadinessSnapshotSource>(new HostReadinessSnapshotSource(new()
+        WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder(useCallbackCatalog: catalogActive);
+        if (!catalogActive)
         {
-            DaprSidecarHealthy = daprHealthy,
-            TenantsAvailabilityDegradedModeActive = tenantsDegraded,
-            ProjectionLagMilliseconds = lag,
-        }));
+            builder.Services.AddSingleton<IRouteCatalogStateStore>(new FoldersCatalogStateStore());
+        }
+        ConfigureSigning(builder, key, JwtBearerDefaults.AuthenticationScheme);
+        builder.Services.AddSingleton<Dapr.Client.DaprClient>(new Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient { PersistTypedState = true });
+        builder.Services.RemoveAll<IReadinessSnapshotSource>();
+        builder.Services.AddSingleton<Hexalith.Folders.Readiness.IReadinessSnapshotSource>(new HostReadinessSnapshotSource(new ReadinessSnapshotState(
+            daprHealthy ? ObservationState.Current : ObservationState.Unavailable, ObservationState.Current,
+            tenantsDegraded ? ObservationState.Degraded : ObservationState.Current,
+            ObservationState.Current, ObservationState.Current,
+            lag > MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds, ObservationState.Current)));
         await using WebApplication app = builder.Build();
         app.UseFoldersServerPipeline();
         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -436,6 +443,10 @@ public sealed class FoldersServerHostCompositionTests
             anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
             using HttpRequestMessage authenticated = new(HttpMethod.Get, "/ready");
+            if (!catalogActive)
+            {
+                authenticated.Headers.Accept.ParseAdd("application/json");
+            }
             authenticated.Headers.Authorization = new("Bearer", new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
             {
                 Issuer = "https://identity.example.test/realms/folders",
@@ -446,7 +457,18 @@ public sealed class FoldersServerHostCompositionTests
             }));
             using HttpResponseMessage response = await client.SendAsync(authenticated, TestContext.Current.CancellationToken).ConfigureAwait(true);
             response.StatusCode.ShouldBe(status);
-            (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldBe(body);
+            if (catalogActive)
+            {
+                (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldBe(body);
+            }
+            else
+            {
+                JsonElement report = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(true);
+                report.GetProperty("status").GetString().ShouldBe(body);
+                report.GetProperty("reasons").EnumerateArray().Single().GetString().ShouldBe("catalog_unavailable");
+                report.GetProperty("freshness").GetProperty("catalog").GetString().ShouldBe("unavailable");
+                report.GetProperty("freshness").GetProperty("state_store").GetString().ShouldBe("current");
+            }
         }
         finally
         {
@@ -495,7 +517,7 @@ public sealed class FoldersServerHostCompositionTests
                 SigningCredentials = new(key, SecurityAlgorithms.RsaSha256),
             }));
             using HttpResponseMessage ready = await client.SendAsync(readyRequest, TestContext.Current.CancellationToken).ConfigureAwait(true);
-            ready.StatusCode.ShouldBe(HttpStatusCode.OK, "/ready");
+            ready.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable, "/ready requires a real sidecar");
         }
         finally { await app.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true); }
     }

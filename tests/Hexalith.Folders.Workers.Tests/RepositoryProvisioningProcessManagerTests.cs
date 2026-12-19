@@ -17,7 +17,12 @@ public sealed class RepositoryProvisioningProcessManagerTests
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
         RecordingGitProvider provider = RecordingGitProvider.Success();
-        RepositoryProvisioningProcessManager manager = CreateManager(repository, provider);
+        var observations = new Observability.ReadinessObservations();
+        RepositoryProvisioningProcessManager manager = new(repository, new RecordingProviderResolver(provider), new FixedTimeProvider(Now))
+        {
+            Observations = observations,
+        };
+        observations.Read(Now, TimeSpan.FromSeconds(30)).Provider.ShouldBeNull();
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
             Requested(),
@@ -25,6 +30,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
+        observations.Read(Now, TimeSpan.FromSeconds(30)).Provider.ShouldBe(Now);
         provider.CreateRepositoryCalls.ShouldBe(1);
         ProviderRepositoryCreationRequest sent = provider.LastRequest.ShouldNotBeNull();
         sent.ManagedTenantId.ShouldBe("tenant-a");

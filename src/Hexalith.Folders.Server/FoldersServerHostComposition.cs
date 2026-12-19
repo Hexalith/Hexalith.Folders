@@ -80,7 +80,7 @@ public static partial class FoldersServerHostComposition
             .ConfigureResource(resource => resource.AddService(FolderTelemetryNames.ServiceName))
             .WithMetrics(metrics => metrics.AddMeter(FolderTelemetryNames.MeterName))
             .WithTracing(tracing => tracing.AddSource(FolderTelemetryNames.ActivitySourceName));
-        builder.Services.TryAddSingleton<IReadinessSnapshotSource, HealthyReadinessSnapshotSource>();
+        builder.AddFoldersReadiness(includeSearch: true);
         builder.AddHexalithDefaultHealthChecks(static options =>
         {
             options.RegisterDefaultSelfCheck = false;

@@ -43,7 +43,7 @@ public static partial class FoldersWorkersHostComposition
         // Preserve live ConfigurationManager reload watchers if downstream registration helpers inspect IConfiguration.
         builder.Services.AddSingleton<IConfiguration>(builder.Configuration);
 
-        builder.Services.TryAddSingleton<IReadinessSnapshotSource, HealthyReadinessSnapshotSource>();
+        builder.AddFoldersReadiness(includeSearch: false);
         builder.AddHexalithServiceDefaults(static options =>
         {
             options.ServiceName = FolderTelemetryNames.ServiceName;

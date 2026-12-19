@@ -28,12 +28,15 @@ namespace Hexalith.Folders.Server.Tests;
 
 public sealed class ServiceDefaultsHealthEndpointTests
 {
+    private static readonly ReadinessSnapshotState Current = new(ObservationState.Current, ObservationState.Current,
+        ObservationState.Current, ObservationState.Current, ObservationState.Current, false, ObservationState.Current);
+
     [Fact]
     public async Task ReadinessCheckShouldReportHealthyWhenSnapshotsStayInsideC2Budget()
     {
-        HealthCheckResult result = await CheckAsync(new ReadinessSnapshotState
+        HealthCheckResult result = await CheckAsync(Current with
         {
-            ProjectionLagMilliseconds = MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds,
+            ExcessLag = false,
         }).ConfigureAwait(true);
 
         result.Status.ShouldBe(HealthStatus.Healthy);
@@ -48,9 +51,9 @@ public sealed class ServiceDefaultsHealthEndpointTests
     [InlineData(MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds * 2)]
     public async Task ReadinessCheckShouldReportDegradedButServingWhenProjectionLagExceedsC2Budget(long lagMilliseconds)
     {
-        HealthCheckResult result = await CheckAsync(new ReadinessSnapshotState
+        HealthCheckResult result = await CheckAsync(Current with
         {
-            ProjectionLagMilliseconds = lagMilliseconds,
+            ExcessLag = lagMilliseconds > MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds,
         }).ConfigureAwait(true);
 
         result.Status.ShouldBe(HealthStatus.Degraded);
@@ -63,10 +66,9 @@ public sealed class ServiceDefaultsHealthEndpointTests
     [Fact]
     public async Task ReadinessCheckShouldReportDegradedButServingWhenTenantsAvailabilityIsDegraded()
     {
-        HealthCheckResult result = await CheckAsync(new ReadinessSnapshotState
+        HealthCheckResult result = await CheckAsync(Current with
         {
-            TenantsAvailabilityDegradedModeActive = true,
-            ProjectionLagMilliseconds = 1,
+            Tenants = ObservationState.Degraded,
         }).ConfigureAwait(true);
 
         result.Status.ShouldBe(HealthStatus.Degraded);
@@ -79,10 +81,9 @@ public sealed class ServiceDefaultsHealthEndpointTests
     [Fact]
     public async Task ReadinessCheckShouldReportUnhealthyWhenDaprSidecarIsUnavailable()
     {
-        HealthCheckResult result = await CheckAsync(new ReadinessSnapshotState
+        HealthCheckResult result = await CheckAsync(Current with
         {
-            DaprSidecarHealthy = false,
-            ProjectionLagMilliseconds = 1,
+            Dapr = ObservationState.Unavailable,
         }).ConfigureAwait(true);
 
         result.Status.ShouldBe(HealthStatus.Unhealthy);
@@ -123,7 +124,7 @@ public sealed class ServiceDefaultsHealthEndpointTests
     public async Task DefaultHealthEndpointsShouldExposeLivenessReadinessAndCompatibilityAlias()
     {
         using RSA rsa = RSA.Create(2048);
-        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(new ReadinessSnapshotState()), rsa)
+        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(Current), rsa)
             .ConfigureAwait(true);
         HttpClient client = app.GetTestClient();
 
@@ -169,9 +170,9 @@ public sealed class ServiceDefaultsHealthEndpointTests
     public async Task ReadinessEndpointShouldReturnOkForDegradedButServingSnapshots()
     {
         using RSA rsa = RSA.Create(2048);
-        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(new ReadinessSnapshotState
+        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(Current with
         {
-            ProjectionLagMilliseconds = MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds + 1,
+            ExcessLag = true,
         }), rsa).ConfigureAwait(true);
 
         HttpClient client = app.GetTestClient();
@@ -193,9 +194,9 @@ public sealed class ServiceDefaultsHealthEndpointTests
     public async Task ReadinessEndpointShouldReturnUnavailableWhenDaprSidecarIsUnavailable()
     {
         using RSA rsa = RSA.Create(2048);
-        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(new ReadinessSnapshotState
+        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(Current with
         {
-            DaprSidecarHealthy = false,
+            Dapr = ObservationState.Unavailable,
         }), rsa).ConfigureAwait(true);
 
         HttpClient client = app.GetTestClient();
@@ -211,6 +212,89 @@ public sealed class ServiceDefaultsHealthEndpointTests
             .ConfigureAwait(true);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Fact]
+    public async Task AuthenticatedProbeConcurrencyIsBoundedAndCancellationReleasesCapacity()
+    {
+        using RSA rsa = RSA.Create(2048);
+        var source = new BlockingReadinessSnapshotSource(Current);
+        using WebApplication app = await StartAppAsync(source, rsa).ConfigureAwait(true);
+        using HttpClient client = app.GetTestClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateHumanToken(rsa));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        using var first = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+        Task<HttpResponseMessage> cancelled = client.GetAsync("/ready", first.Token);
+        Task<HttpResponseMessage>[] other = [.. Enumerable.Range(0, 7).Select(_ => client.GetAsync("/ready", deadline.Token))];
+        try
+        {
+            await source.Full.WaitAsync(deadline.Token).ConfigureAwait(true);
+            using var busy = await client.GetAsync("/ready", deadline.Token).ConfigureAwait(true);
+            busy.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            (await busy.Content.ReadAsStringAsync(deadline.Token).ConfigureAwait(true)).ShouldContain("probe_busy");
+            using var alive = await client.GetAsync("/alive", deadline.Token).ConfigureAwait(true);
+            alive.StatusCode.ShouldBe(HttpStatusCode.OK);
+            source.Calls.ShouldBe(8);
+            await first.CancelAsync().ConfigureAwait(true);
+            await Should.ThrowAsync<OperationCanceledException>(cancelled).ConfigureAwait(true);
+
+            // The other seven probes are still blocked. Only cancellation can free a slot.
+            Task<HttpResponseMessage> replacement = client.GetAsync("/ready", deadline.Token);
+            try
+            {
+                await source.Replacement.WaitAsync(deadline.Token).ConfigureAwait(true);
+            }
+            finally
+            {
+                source.Release();
+                using var resumed = await replacement.ConfigureAwait(true);
+                resumed.StatusCode.ShouldBe(HttpStatusCode.OK);
+            }
+        }
+        finally
+        {
+            source.Release();
+            foreach (HttpResponseMessage response in await Task.WhenAll(other).ConfigureAwait(true))
+            {
+                response.Dispose();
+            }
+        }
+
+        source.Calls.ShouldBe(9);
+    }
+
+    [Fact]
+    public async Task ProtectedJsonShouldCombineFaultsWithoutUpstreamDetails()
+    {
+        using RSA rsa = RSA.Create(2048);
+        using WebApplication app = await StartAppAsync(new FixedReadinessSnapshotSource(Current with
+        {
+            EventStore = ObservationState.Unavailable,
+            Tenants = ObservationState.Timeout,
+            Memories = ObservationState.Invalid,
+            Provider = ObservationState.Stale,
+            Projection = ObservationState.Pending,
+            ExcessLag = true,
+        }), rsa).ConfigureAwait(true);
+        using HttpClient client = app.GetTestClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        using var denied = await client.GetAsync("/ready", TestContext.Current.CancellationToken).ConfigureAwait(true);
+        denied.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await denied.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldNotContain("projection");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateHumanToken(rsa));
+        using var response = await client.GetAsync("/ready", TestContext.Current.CancellationToken).ConfigureAwait(true);
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        using var document = System.Text.Json.JsonDocument.Parse(
+            await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+        var body = document.RootElement;
+        body.EnumerateObject().Select(field => field.Name).ShouldBe(["status", "reasons", "freshness"]);
+        body.GetProperty("status").GetString().ShouldBe("Unhealthy");
+        body.GetProperty("reasons").EnumerateArray().Select(value => value.GetString()).ShouldBe(
+            ["eventstore_unavailable", "tenants_timeout", "memories_invalid", "projection_pending", "provider_stale", "projection_lag"]);
+        body.GetProperty("freshness").EnumerateObject().Select(field => field.Value.GetString()).ShouldBe(
+            ["current", "unavailable", "timeout", "invalid", "pending", "stale"]);
     }
 
     private static async Task<HealthCheckResult> CheckAsync(ReadinessSnapshotState snapshot)
@@ -273,6 +357,6 @@ public sealed class ServiceDefaultsHealthEndpointTests
 
     private sealed class FixedReadinessSnapshotSource(ReadinessSnapshotState snapshot) : IReadinessSnapshotSource
     {
-        public ReadinessSnapshotState Capture() => snapshot;
+        public Task<ReadinessSnapshotState> CaptureAsync(CancellationToken cancellationToken) => Task.FromResult(snapshot);
     }
 }

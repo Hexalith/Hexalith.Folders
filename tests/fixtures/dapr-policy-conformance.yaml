@@ -2,7 +2,7 @@ version: 1
 policyProvenance:
   path: deploy/dapr/production/accesscontrol.yaml
   hashAlgorithm: sha256-normalized-policy-v1
-  semanticSha256: "a3f2e9fe6bfe848f8c280e7d886e651ea2e9080604de1cd8057afe54be76607e"
+  semanticSha256: "6c2f9b2ed0981c54a7bf599b5530d9c638f22aff7b388b09baf97483adcecc90"
   normalization: "Parsed Dapr Configuration accessControl semantics; comments and YAML line endings are ignored."
 mtlsEvidence:
   path: deploy/dapr/production/daprsystem.yaml
@@ -23,26 +23,51 @@ targetPolicies:
         namespace: hexalith-production
         trustDomain: hexalith-production
   - targetAppId: eventstore
-    allowRules: []
+    allowRules:
+      - id: eventstore.folders.ready.get
+        sourceAppId: folders
+        operation: /ready
+        httpVerb: GET
+        namespace: hexalith-production
+        trustDomain: hexalith-production
+      - id: eventstore.folders-workers.ready.get
+        sourceAppId: folders-workers
+        operation: /ready
+        httpVerb: GET
+        namespace: hexalith-production
+        trustDomain: hexalith-production
   - targetAppId: tenants
-    allowRules: []
+    allowRules:
+      - id: tenants.folders.ready.get
+        sourceAppId: folders
+        operation: /ready
+        httpVerb: GET
+        namespace: hexalith-production
+        trustDomain: hexalith-production
+      - id: tenants.folders-workers.ready.get
+        sourceAppId: folders-workers
+        operation: /ready
+        httpVerb: GET
+        namespace: hexalith-production
+        trustDomain: hexalith-production
   - targetAppId: folders-workers
     allowRules: []
   - targetAppId: folders-ui
     allowRules: []
   - targetAppId: memories
     allowRules:
+      - id: memories.folders.api-v1-health.get
+        sourceAppId: folders
+        operation: /api/v1/health
+        httpVerb: GET
+        namespace: hexalith-production
+        trustDomain: hexalith-production
       - id: memories.folders.api-search.get
         sourceAppId: folders
         operation: /api/search
         httpVerb: GET
         namespace: hexalith-production
         trustDomain: hexalith-production
-# Negative-control note: with the current minimal allow-list (only eventstore -> folders), both
-# "unknown-source-app" (e.g. external-worker) and "known-unauthorized-source-app" (e.g. folders-ui)
-# are denied via the global deny-by-default path because no scoped caller policy exists for them yet.
-# When a known app gains a scoped caller policy with a denied operation, its negative control should be
-# repointed at that policy so it exercises the per-policy operation-deny path distinctly.
 cases:
   - id: allow-folders-eventstore-process-post
     ruleId: folders.eventstore.process.post
@@ -276,6 +301,401 @@ cases:
     targetAppId: memories
     sourceAppId: folders
     operation: /api/search
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: public
+    negativeCategory: wrong-trust-domain
+    expectedOutcome: "403"
+  - id: allow-eventstore-folders-ready-get
+    ruleId: eventstore.folders.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    expectedOutcome: allow
+  - id: deny-eventstore-folders-health-unknown-source
+    ruleId: eventstore.folders.ready.get
+    targetAppId: eventstore
+    sourceAppId: external-worker
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: unknown-source-app
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-health-known-unauthorized-source
+    ruleId: eventstore.folders.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders-ui
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: known-unauthorized-source-app
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-health-wrong-target
+    ruleId: eventstore.folders.ready.get
+    targetAppId: folders
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-target-app
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-health-wrong-operation
+    ruleId: eventstore.folders.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders
+    operation: /ready/detail
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-operation
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-health-wrong-http-verb
+    ruleId: eventstore.folders.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: POST
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-http-verb
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-health-wrong-namespace
+    ruleId: eventstore.folders.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: GET
+    namespace: default
+    trustDomain: hexalith-production
+    negativeCategory: wrong-namespace
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-health-wrong-trust-domain
+    ruleId: eventstore.folders.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: public
+    negativeCategory: wrong-trust-domain
+    expectedOutcome: "403"
+  - id: allow-eventstore-folders-workers-ready-get
+    ruleId: eventstore.folders-workers.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    expectedOutcome: allow
+  - id: deny-eventstore-folders-workers-health-unknown-source
+    ruleId: eventstore.folders-workers.ready.get
+    targetAppId: eventstore
+    sourceAppId: external-worker
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: unknown-source-app
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-workers-health-known-unauthorized-source
+    ruleId: eventstore.folders-workers.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders-ui
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: known-unauthorized-source-app
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-workers-health-wrong-target
+    ruleId: eventstore.folders-workers.ready.get
+    targetAppId: folders
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-target-app
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-workers-health-wrong-operation
+    ruleId: eventstore.folders-workers.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders-workers
+    operation: /ready/detail
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-operation
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-workers-health-wrong-http-verb
+    ruleId: eventstore.folders-workers.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: POST
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-http-verb
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-workers-health-wrong-namespace
+    ruleId: eventstore.folders-workers.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: GET
+    namespace: default
+    trustDomain: hexalith-production
+    negativeCategory: wrong-namespace
+    expectedOutcome: "403"
+  - id: deny-eventstore-folders-workers-health-wrong-trust-domain
+    ruleId: eventstore.folders-workers.ready.get
+    targetAppId: eventstore
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: public
+    negativeCategory: wrong-trust-domain
+    expectedOutcome: "403"
+  - id: allow-tenants-folders-ready-get
+    ruleId: tenants.folders.ready.get
+    targetAppId: tenants
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    expectedOutcome: allow
+  - id: deny-tenants-folders-health-unknown-source
+    ruleId: tenants.folders.ready.get
+    targetAppId: tenants
+    sourceAppId: external-worker
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: unknown-source-app
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-health-known-unauthorized-source
+    ruleId: tenants.folders.ready.get
+    targetAppId: tenants
+    sourceAppId: folders-ui
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: known-unauthorized-source-app
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-health-wrong-target
+    ruleId: tenants.folders.ready.get
+    targetAppId: folders
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-target-app
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-health-wrong-operation
+    ruleId: tenants.folders.ready.get
+    targetAppId: tenants
+    sourceAppId: folders
+    operation: /ready/detail
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-operation
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-health-wrong-http-verb
+    ruleId: tenants.folders.ready.get
+    targetAppId: tenants
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: POST
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-http-verb
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-health-wrong-namespace
+    ruleId: tenants.folders.ready.get
+    targetAppId: tenants
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: GET
+    namespace: default
+    trustDomain: hexalith-production
+    negativeCategory: wrong-namespace
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-health-wrong-trust-domain
+    ruleId: tenants.folders.ready.get
+    targetAppId: tenants
+    sourceAppId: folders
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: public
+    negativeCategory: wrong-trust-domain
+    expectedOutcome: "403"
+  - id: allow-tenants-folders-workers-ready-get
+    ruleId: tenants.folders-workers.ready.get
+    targetAppId: tenants
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    expectedOutcome: allow
+  - id: deny-tenants-folders-workers-health-unknown-source
+    ruleId: tenants.folders-workers.ready.get
+    targetAppId: tenants
+    sourceAppId: external-worker
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: unknown-source-app
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-workers-health-known-unauthorized-source
+    ruleId: tenants.folders-workers.ready.get
+    targetAppId: tenants
+    sourceAppId: folders-ui
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: known-unauthorized-source-app
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-workers-health-wrong-target
+    ruleId: tenants.folders-workers.ready.get
+    targetAppId: folders
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-target-app
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-workers-health-wrong-operation
+    ruleId: tenants.folders-workers.ready.get
+    targetAppId: tenants
+    sourceAppId: folders-workers
+    operation: /ready/detail
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-operation
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-workers-health-wrong-http-verb
+    ruleId: tenants.folders-workers.ready.get
+    targetAppId: tenants
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: POST
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-http-verb
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-workers-health-wrong-namespace
+    ruleId: tenants.folders-workers.ready.get
+    targetAppId: tenants
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: GET
+    namespace: default
+    trustDomain: hexalith-production
+    negativeCategory: wrong-namespace
+    expectedOutcome: "403"
+  - id: deny-tenants-folders-workers-health-wrong-trust-domain
+    ruleId: tenants.folders-workers.ready.get
+    targetAppId: tenants
+    sourceAppId: folders-workers
+    operation: /ready
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: public
+    negativeCategory: wrong-trust-domain
+    expectedOutcome: "403"
+  - id: allow-memories-folders-api-v1-health-get
+    ruleId: memories.folders.api-v1-health.get
+    targetAppId: memories
+    sourceAppId: folders
+    operation: /api/v1/health
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    expectedOutcome: allow
+  - id: deny-memories-folders-health-unknown-source
+    ruleId: memories.folders.api-v1-health.get
+    targetAppId: memories
+    sourceAppId: external-worker
+    operation: /api/v1/health
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: unknown-source-app
+    expectedOutcome: "403"
+  - id: deny-memories-folders-health-known-unauthorized-source
+    ruleId: memories.folders.api-v1-health.get
+    targetAppId: memories
+    sourceAppId: folders-workers
+    operation: /api/v1/health
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: known-unauthorized-source-app
+    expectedOutcome: "403"
+  - id: deny-memories-folders-health-wrong-target
+    ruleId: memories.folders.api-v1-health.get
+    targetAppId: folders
+    sourceAppId: folders
+    operation: /api/v1/health
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-target-app
+    expectedOutcome: "403"
+  - id: deny-memories-folders-health-wrong-operation
+    ruleId: memories.folders.api-v1-health.get
+    targetAppId: memories
+    sourceAppId: folders
+    operation: /api/v1/health/detail
+    httpVerb: GET
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-operation
+    expectedOutcome: "403"
+  - id: deny-memories-folders-health-wrong-http-verb
+    ruleId: memories.folders.api-v1-health.get
+    targetAppId: memories
+    sourceAppId: folders
+    operation: /api/v1/health
+    httpVerb: POST
+    namespace: hexalith-production
+    trustDomain: hexalith-production
+    negativeCategory: wrong-http-verb
+    expectedOutcome: "403"
+  - id: deny-memories-folders-health-wrong-namespace
+    ruleId: memories.folders.api-v1-health.get
+    targetAppId: memories
+    sourceAppId: folders
+    operation: /api/v1/health
+    httpVerb: GET
+    namespace: default
+    trustDomain: hexalith-production
+    negativeCategory: wrong-namespace
+    expectedOutcome: "403"
+  - id: deny-memories-folders-health-wrong-trust-domain
+    ruleId: memories.folders.api-v1-health.get
+    targetAppId: memories
+    sourceAppId: folders
+    operation: /api/v1/health
     httpVerb: GET
     namespace: hexalith-production
     trustDomain: public

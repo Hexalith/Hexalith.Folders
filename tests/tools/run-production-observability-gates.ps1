@@ -56,6 +56,11 @@ function Write-ProductionObservabilityReport {
             'deploy/dapr/production/pubsub.yaml',
             'src/Hexalith.Folders.Server/FoldersServerHostComposition.cs',
             'src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs',
+            'src/Hexalith.Folders.UI/CompositionRoot.cs',
+            'src/Hexalith.Folders.UI/Infrastructure/ServerReadinessCheck.cs',
+            'src/Hexalith.Folders/Observability/ReadinessObservations.cs',
+            'src/shared/Readiness/ReadinessRegistration.cs',
+            'src/shared/Readiness/LiveReadinessSnapshotSource.cs',
             'src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs',
             'src/shared/Readiness/FoldersProbeEndpoints.cs',
             'src/Hexalith.Folders/Observability/FolderTelemetryNames.cs',
@@ -74,7 +79,8 @@ function Write-ProductionObservabilityReport {
         exporter_signals = @('traces', 'metrics', 'logs')
         health_probes = @(
             [ordered]@{ owning_component = 'folders-server'; liveness = '/alive'; readiness = '/ready' },
-            [ordered]@{ owning_component = 'folders-workers'; liveness = '/alive'; readiness = '/ready' }
+            [ordered]@{ owning_component = 'folders-workers'; liveness = '/alive'; readiness = '/ready' },
+            [ordered]@{ owning_component = 'folders-ui'; liveness = '/alive'; readiness = '/ready' }
         )
         # Live exporter/alert firing against a real backend lives outside this repo per the ops runbook.
         live_exporter_alert_smoke = [ordered]@{

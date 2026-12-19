@@ -266,11 +266,10 @@ def main(argv: list[str] | None = None) -> int:
             text=True,
             check=False,
         )
-        # 18 explicit tests: 6 Keycloak workload-enrollment cases (5 run immediately below via verify_component.py),
+        # 20 explicit tests: 6 Keycloak workload-enrollment cases (5 run immediately below via verify_component.py),
         # 1 FR58 live round-trip gate, 6 Aspire durability acceptance tests, 4 cross-process topology tests,
-        # and the opt-in deployed confidential safety qualification.
-        # Durability now exercises restart/replay and denied/unavailable authority as separate tests.
-        handle_process_result(model_result, "Hexalith.Folders.AppHost.Tests", expected_not_run=18)
+        # the deployed confidential safety qualification and two independent readiness scenarios.
+        handle_process_result(model_result, "Hexalith.Folders.AppHost.Tests", expected_not_run=20)
         ensure_keycloak_provider_jar(repository_root)
         cohort_result = subprocess.run(
             [
