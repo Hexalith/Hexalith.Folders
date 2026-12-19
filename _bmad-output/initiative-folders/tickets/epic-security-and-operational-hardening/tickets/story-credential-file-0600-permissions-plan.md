@@ -12,7 +12,7 @@ review: quick
 review_source: pinned
 lenses_ran:
   - quick
-review_loop_iteration: 3
+review_loop_iteration: 4
 review_follow_up:
   - CredentialFileWatch.cs
   - PosixConstants.cs
@@ -120,6 +120,12 @@ KEEP the Loop 1 guarantees, native handle traversal, bounded work, atomic public
 
 The Quick review verified the outstanding December 19 items in the committed implementation. The execution tasks now include the 40 approved items in the Chunk 1 patch list and their regression checks. Keep the four recorded decisions, prior approval boundaries, per-handle checks, bounded calls, private rotation history, consumer behavior and all earlier KEEP instructions. Separate publication from observer delivery, hold the destination until legacy fallback is required, and retain only fingerprints in validation history. No uncommitted implementation was present to revert. Regenerate PD10 after all edits. Leave native qualification and the queued reviews open until verified.
 
+### Loop 4 (2026-12-19) — Credential reload and descriptor validation
+
+Use the Loop 3 patch list F1–F14 and F16–F23 below as execution tasks. Also reject mixed ordinal tenant spellings before configuration binding and repeated aliases before live registration. Test initial and subsequent loads. Preserve the previous configuration on rejection. No uncommitted implementation was present to revert.
+
+KEEP the earlier constraints, private history, caller ownership of host file providers, sticky rejection suppression after successful delivery, one-shot catch-up, cancellation, per-handle checks and F15 native qualification. Avoid losing a watch after directory recreation, letting an earlier callback acknowledge a later one, or accepting incomplete tenant configurations through case folding. Refresh PD10 after all edits.
+
 ## Review Triage Log
 
 ### Pass 1 (2026-12-16, lens: `quick`) — Counts: high=3, medium=3, low=1, false=0, maybe-false=0
@@ -226,6 +232,30 @@ The Quick review verified the outstanding December 19 items in the committed imp
 | Windows fallback | High | Patch | The second rename attempt lacks a cancellation check after the first native call returns unsupported. |
 | Watch cleanup | Medium | Patch | A saturated admission semaphore can time out before the disposal callback starts. Discarding that failure drops the cleanup request. |
 
+### Pass 8 (2026-12-19, Quick resume after Loop 3)
+
+| Location | Verdict | Route | Evidence |
+|---|---|---|---|
+| Tenant identity | High | bad_plan | Flattening preserves distinct leaf paths but configuration binding groups tenant sections without regard to case. A split alias and value can bind together before ordinal lookup. |
+| Server validation F7 | High | bad_plan | Startup returns before the expired check, unknown expired entries skip decoding and a second live entry can reuse the first entry’s state. |
+| Watch rearm F1 | High | bad_plan | Registration can return disarmed after directory loss. On a malformed replacement the rejection path checks only the consumed signal. |
+| Watch cleanup F6 | Medium | bad_plan | The wait inside the lock ignores shutdown and can delay disposal for the full I/O budget. |
+| Rejection delivery F5 | Medium | bad_plan | Equal reason and digest do not identify a particular callback after an intervening valid publication. |
+| Buffered logging F8/F10 | Medium | patch | Both pending values are cleared before the first logger call, which can throw during pipeline setup. |
+| Native descriptor F2/F3/F16 | Medium | patch | ACL parsing precedes ownership checks and handles generic allow and inherit-only deny bits inconsistently. |
+| Staging F4 | Medium | patch | Unsupported qualifiers reach the staging helper as denials and pass. |
+| Fake publication F23 | Medium | patch | The fake rejects a null destination during creation. PublishedContentMatches already inspects the staging bytes after close. |
+| Native evidence F14/F15 | Medium | F14 patch, F15 existing deferral | Raw descriptor tests are missing. Linux cannot establish the native guarantees required by the recorded owner decision. |
+
+### Pass 9 (2026-12-19, Quick verification of Loop 4)
+
+| Location | Verdict | Route | Evidence |
+|---|---|---|---|
+| Server configuration sources | High | defer | The existing host merges all providers. A valid file and a lower source can supply conflicting encodings or tenant spellings. The baseline already used the merged configuration at the write boundary. The new validation covers one file. |
+| Server overlap validation | High | patch | The preview skips registration for an existing closed alias. An unchanged fingerprint alone cannot make that entry a usable live overlap. Reject the candidate and retain the prior publication. |
+| Runtime tenant key reads | High | defer | The baseline loader reads individual fields from live configuration while the file provider can publish a replacement. Its gate serializes readers but does not bind multiple lookups to one generation. |
+| Native evidence F15 | Medium | existing deferral | Carried from Pass 8. The new raw descriptor test compiled. Linux skipped six Windows and one macOS case. |
+
 ## Design Notes
 
 - **Zero-TOCTOU Unix open & UID-0 owner-denied check:** `openat` root-to-parent traversal (`O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC`, handling macOS `/var`/`/tmp`/`/etc` root aliases) → `openat(parentDirFd, fileName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)` → `SafeFileHandle` → `fstat(fd)` + `File.GetUnixFileMode(handle)` checking `S_ISREG`, `st_uid == geteuid()`, owner read/write bits present (`(permBits & 0x0180) == 0x0180` — specifically missing `UserRead` `0000`/`0200` ALWAYS fails closed with `OwnerAccessDenied` BEFORE any repair branch, even as UID 0), and exact `0600`. On Linux `< 2.33` `__fxstat`/`__fxstatat` fallback, use `_STAT_VER = 0` on `Architecture.Arm64` and `1` on `Architecture.X64`.
@@ -247,6 +277,18 @@ The Quick review verified the outstanding December 19 items in the committed imp
 - `git diff --check` -- expected: clean whitespace / no conflict markers.
 
 ## Code Review
+
+### 2026-12-19 implementation of Loop 4
+
+The 22 Loop 3 patch checkboxes record implementation. F15 remains open. Story 13.3 stays in review until native Windows descriptor, traversal and publication checks and native macOS extended ACL and directory sync checks pass. No Story 13.7 release closure is claimed.
+
+- Server checks tenant spelling before binding and rejects repeated trimmed aliases before registration. It verifies expired overlaps against each proposed tenant and its private history at startup and on rotation. Workers continues to verify file safety and JSON. Regression cases cover incomplete mixed-case tenants, repeated aliases, malformed and reused expired keys, retention and recovery.
+- Reload tests exercise rearming after directory loss, callback identity across intervening publications, live delivery outside the lock, shutdown during cleanup, active polling and startup diagnostic delivery in both hosts. Windows tests cover generic rights and first publication on Linux. A new Windows-only test exercises creation ownership, null DACLs, unsupported ACEs and inheritance.
+- The Release package build of `Hexalith.Folders.CI.slnx` passed with zero warnings and errors. CLI passed 884 tests with six Windows and one macOS skip, MCP passed 793 and Workers passed 322. The independent Docker probe confirmed read and write access to the control and denial of both operations on the credential for group and unrelated identities.
+- Before the Pass 9 alias guard, the complete Release hooks passed 734 Contracts tests, 2,179 regular Server tests and all 11 live Keycloak checks. Focused Debug source builds passed. Debug CLI and MCP matched Release, and all 68 Server credential, 41 Workers credential, 26 PD10 and 34 consumer documentation tests passed.
+- Changed-file `dotnet format whitespace` and `dotnet format analyzers` checks passed with `--verify-no-changes` on all 19 C# files. PD10 regeneration matched all 1,928 inputs byte for byte with candidate digest `c6c925956d35897a430af42bf06f51662e71b4b5766817debf240862468f0d57`.
+- Both Pass 9 regression cases failed before the fix. The private validation transaction now rejects reopening expired and removed aliases as live overlaps and retains the prior file. The final Release build and all 68 Release Server credential tests passed. The two changed files passed both formatting checks in Release mode. The full hooks were not repeated after this guard.
+- The Debug solution restore listed above exited 1 and `aspire run --non-interactive` exited 6 at `references/Hexalith.FrontComposer/Directory.Build.targets(95,5)`. FrontComposer has no qualification for catalog EventStore 7.2.0. The dependent Debug solution build could not run. `aspire start --isolated --non-interactive --apphost src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj` exited 2 at the same target. `aspire describe` found no running AppHost.
 
 ### 2026-12-19 implementation of the approved Chunk 1 changes
 
@@ -800,28 +842,28 @@ Decision maker: Jerome (per `docs/governance/approval-policy.md`). Proposal: 202
 
 #### Patches
 
-- [ ] [Review][Patch] `OwnerOnlyJsonConfigurationProvider.TryReloadLocked` leaves `_watch` disarmed and `_watchingForCreation` stale after missing-directory rearm (F1, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:150-169,230-247]
-- [ ] [Review][Patch] `NativeWindowsAclStore.BuildSnapshotFromSecurity` throws `UnsafeAcl` before verifying file owner (F2, medium, blind-hunter+edge-case-hunter+verification-gap) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:319-331]
-- [ ] [Review][Patch] `NativeWindowsAclStore.BuildSnapshotFromSecurity` ignores unmapped generic allow bits (`GENERIC_ALL`/`GENERIC_READ`/`GENERIC_WRITE`) (F3, medium, blind-hunter+edge-case-hunter+verification-gap) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:332-340]
-- [ ] [Review][Patch] `NativeWindowsAclStore.VerifyStagingDirectory` accepts non-`AccessAllowed`/`AccessDenied` `QualifiedAce` entries (F4, medium, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:114-119]
-- [ ] [Review][Patch] `OwnerOnlyJsonConfigurationProvider.ReportRejection` value-tuple pending tracking races concurrent/re-entrant reloads (F5, medium, blind-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:249-298]
-- [ ] [Review][Patch] `OwnerOnlyJsonConfigurationProvider` calls `DisposeBounded` inside `_syncLock` without observing `_shutdown.Token` (F6, medium, blind-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:140-148,168,232]
-- [ ] [Review][Patch] `ValidateExpiredOverlaps` and `ValidateKeyRotation` skip malformed or duplicate-key expired overlaps at startup and under new aliases (F7, medium, blind-hunter) [src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfigurationConfidentialTenantKeyLoader.cs:61-88; src/Hexalith.Folders.Server/FoldersServerHostComposition.cs:424-440]
-- [ ] [Review][Patch] `CredentialReloadLogger.Attach` lacks a null guard and can drop a buffered `NotificationFailed` diagnostic or abort pipeline startup if logging throws (F8, medium, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/CredentialReloadLogger.cs:50-72]
-- [ ] [Review][Patch] `ReloadPublishesOnlyDistinctConfigurations` races `OnDebounceElapsed` delivery outside `_syncLock` (F9, medium, blind-hunter) [tests/shared/CredentialFiles/CredentialReloadTests.cs:368-378]
-- [ ] [Review][Patch] Pre-pipeline reload rejection and notification buffering is untested at Server and Workers host boundaries (F10, medium, blind-hunter+verification-gap+intent-alignment) [src/Hexalith.Folders.Server/FoldersServerHostComposition.cs:51-58,157-160; src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs:32-39,75-78; src/shared/CredentialFileConfiguration/CredentialReloadLogger.cs:16-72]
-- [ ] [Review][Patch] Live-reload delivery outside `_syncLock` in `OwnerOnlyJsonConfigurationProvider.OnDebounceElapsed` is untested (F11, medium, blind-hunter+verification-gap) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:203-214,265,301-328; tests/shared/CredentialFiles/CredentialReloadTests.cs:467-504]
-- [ ] [Review][Patch] `CredentialFileWatch` missing-directory `ArgumentException`/`FileNotFoundException` disarming and existing-directory rethrow are unverified (F12, medium, blind-hunter+verification-gap) [src/shared/CredentialFileConfiguration/CredentialFileWatch.cs:51-55]
-- [ ] [Review][Patch] `RelativeHiddenFileRecoversWithoutRecoveryTimer` does not observe `usePolling` forwarding from `PhysicalFileProvider` (F13, medium, verification-gap) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs:131; src/shared/CredentialFileConfiguration/CredentialFileWatch.cs:13,22; tests/shared/CredentialFiles/CredentialReloadTests.cs:565-587]
-- [ ] [Review][Patch] `NativeWindowsAclStore` explicit creation owner and raw security-descriptor ACE/null-DACL guards have no test coverage even on Windows (F14, medium, verification-gap) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:114,273-286,319-351]
-- [ ] [Review][Patch] `NativeWindowsAclStore.BuildSnapshotFromSecurity` skips `AceFlags.InheritOnly` on allow ACEs but not deny ACEs (F16, low, blind-hunter+verification-gap) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:332-338]
-- [ ] [Review][Patch] `CredentialFileWatch` missing-directory catch filter gates `DirectoryNotFoundException` on `!Directory.Exists(...)` and does not exclude `ArgumentNullException` (F17, low, blind-hunter) [src/shared/CredentialFileConfiguration/CredentialFileWatch.cs:51-55]
-- [ ] [Review][Patch] `OwnerOnlyJsonConfigurationProvider.Dispose` reads `_watch` outside `_syncLock` without clearing `_watch = null` (F18, low, blind-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:117-125]
-- [ ] [Review][Patch] `ConfidentialTenantKeyRing.FindValidationAlias` omits `_disposed` guard (F19, low, blind-hunter) [src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyRing.cs:18-19]
-- [ ] [Review][Patch] `OwnerOnlyCredentialFile.WriteTextAtomic` does not catch `ArgumentOutOfRangeException` on UTF-8 byte-count overflow (F20, low, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/OwnerOnlyCredentialFile.cs:228-238]
-- [ ] [Review][Patch] `UnixCredentialFilePlatform.WriteAllBytesAtomic` leaves directory `_fsync` `EINTR` retry loop unbounded (F21, low, blind-hunter) [src/shared/CredentialFiles/UnixCredentialFilePlatform.cs:200-212]
-- [ ] [Review][Patch] `OwnerOnlyJsonConfigurationProvider` retains unused `ownsProvider`/`_ownedProvider` production plumbing (F22, low, blind-hunter+verification-gap) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs:117-141; src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:36,52,59,125]
-- [ ] [Review][Patch] `FakeWindowsAclStore.ReplaceAtomic` fails whenever `destination` is `null` (F23, low, blind-hunter) [tests/Hexalith.Folders.Cli.Tests/FakeWindowsAclStore.cs:167-174]
+- [x] [Review][Patch] `OwnerOnlyJsonConfigurationProvider.TryReloadLocked` leaves `_watch` disarmed and `_watchingForCreation` stale after missing-directory rearm (F1, high, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:150-169,230-247]
+- [x] [Review][Patch] `NativeWindowsAclStore.BuildSnapshotFromSecurity` throws `UnsafeAcl` before verifying file owner (F2, medium, blind-hunter+edge-case-hunter+verification-gap) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:319-331]
+- [x] [Review][Patch] `NativeWindowsAclStore.BuildSnapshotFromSecurity` ignores unmapped generic allow bits (`GENERIC_ALL`/`GENERIC_READ`/`GENERIC_WRITE`) (F3, medium, blind-hunter+edge-case-hunter+verification-gap) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:332-340]
+- [x] [Review][Patch] `NativeWindowsAclStore.VerifyStagingDirectory` accepts non-`AccessAllowed`/`AccessDenied` `QualifiedAce` entries (F4, medium, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:114-119]
+- [x] [Review][Patch] `OwnerOnlyJsonConfigurationProvider.ReportRejection` value-tuple pending tracking races concurrent/re-entrant reloads (F5, medium, blind-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:249-298]
+- [x] [Review][Patch] `OwnerOnlyJsonConfigurationProvider` calls `DisposeBounded` inside `_syncLock` without observing `_shutdown.Token` (F6, medium, blind-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:140-148,168,232]
+- [x] [Review][Patch] `ValidateExpiredOverlaps` and `ValidateKeyRotation` skip malformed or duplicate-key expired overlaps at startup and under new aliases (F7, medium, blind-hunter) [src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfigurationConfidentialTenantKeyLoader.cs:61-88; src/Hexalith.Folders.Server/FoldersServerHostComposition.cs:424-440]
+- [x] [Review][Patch] `CredentialReloadLogger.Attach` lacks a null guard and can drop a buffered `NotificationFailed` diagnostic or abort pipeline startup if logging throws (F8, medium, blind-hunter+edge-case-hunter) [src/shared/CredentialFileConfiguration/CredentialReloadLogger.cs:50-72]
+- [x] [Review][Patch] `ReloadPublishesOnlyDistinctConfigurations` races `OnDebounceElapsed` delivery outside `_syncLock` (F9, medium, blind-hunter) [tests/shared/CredentialFiles/CredentialReloadTests.cs:368-378]
+- [x] [Review][Patch] Pre-pipeline reload rejection and notification buffering is untested at Server and Workers host boundaries (F10, medium, blind-hunter+verification-gap+intent-alignment) [src/Hexalith.Folders.Server/FoldersServerHostComposition.cs:51-58,157-160; src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs:32-39,75-78; src/shared/CredentialFileConfiguration/CredentialReloadLogger.cs:16-72]
+- [x] [Review][Patch] Live-reload delivery outside `_syncLock` in `OwnerOnlyJsonConfigurationProvider.OnDebounceElapsed` is untested (F11, medium, blind-hunter+verification-gap) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:203-214,265,301-328; tests/shared/CredentialFiles/CredentialReloadTests.cs:467-504]
+- [x] [Review][Patch] `CredentialFileWatch` missing-directory `ArgumentException`/`FileNotFoundException` disarming and existing-directory rethrow are unverified (F12, medium, blind-hunter+verification-gap) [src/shared/CredentialFileConfiguration/CredentialFileWatch.cs:51-55]
+- [x] [Review][Patch] `RelativeHiddenFileRecoversWithoutRecoveryTimer` does not observe `usePolling` forwarding from `PhysicalFileProvider` (F13, medium, verification-gap) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs:131; src/shared/CredentialFileConfiguration/CredentialFileWatch.cs:13,22; tests/shared/CredentialFiles/CredentialReloadTests.cs:565-587]
+- [x] [Review][Patch] `NativeWindowsAclStore` explicit creation owner and raw security-descriptor ACE/null-DACL guards have no test coverage even on Windows (F14, medium, verification-gap) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:114,273-286,319-351]
+- [x] [Review][Patch] `NativeWindowsAclStore.BuildSnapshotFromSecurity` skips `AceFlags.InheritOnly` on allow ACEs but not deny ACEs (F16, low, blind-hunter+verification-gap) [src/shared/CredentialFiles/NativeWindowsAclStore.cs:332-338]
+- [x] [Review][Patch] `CredentialFileWatch` missing-directory catch filter gates `DirectoryNotFoundException` on `!Directory.Exists(...)` and does not exclude `ArgumentNullException` (F17, low, blind-hunter) [src/shared/CredentialFileConfiguration/CredentialFileWatch.cs:51-55]
+- [x] [Review][Patch] `OwnerOnlyJsonConfigurationProvider.Dispose` reads `_watch` outside `_syncLock` without clearing `_watch = null` (F18, low, blind-hunter) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:117-125]
+- [x] [Review][Patch] `ConfidentialTenantKeyRing.FindValidationAlias` omits `_disposed` guard (F19, low, blind-hunter) [src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyRing.cs:18-19]
+- [x] [Review][Patch] `OwnerOnlyCredentialFile.WriteTextAtomic` does not catch `ArgumentOutOfRangeException` on UTF-8 byte-count overflow (F20, low, blind-hunter+edge-case-hunter) [src/shared/CredentialFiles/OwnerOnlyCredentialFile.cs:228-238]
+- [x] [Review][Patch] `UnixCredentialFilePlatform.WriteAllBytesAtomic` leaves directory `_fsync` `EINTR` retry loop unbounded (F21, low, blind-hunter) [src/shared/CredentialFiles/UnixCredentialFilePlatform.cs:200-212]
+- [x] [Review][Patch] `OwnerOnlyJsonConfigurationProvider` retains unused `ownsProvider`/`_ownedProvider` production plumbing (F22, low, blind-hunter+verification-gap) [src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs:117-141; src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs:36,52,59,125]
+- [x] [Review][Patch] `FakeWindowsAclStore.ReplaceAtomic` fails whenever `destination` is `null` (F23, low, blind-hunter) [tests/Hexalith.Folders.Cli.Tests/FakeWindowsAclStore.cs:167-174]
 
 #### Rejected
 

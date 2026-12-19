@@ -95,10 +95,24 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
 
     /// <inheritdoc />
     public void VerifyStagingDirectory(SafeFileHandle parent)
+        => VerifyStagingSecurity(ReadSecurity(parent), GetCurrentUserSidWindows());
+
+    /// <summary>Rejects unsafe effective staging permissions on a verified parent descriptor.</summary>
+    internal static void VerifyStagingSecurity(RawSecurityDescriptor security, string currentUserSid)
     {
-        RawSecurityDescriptor security = ReadSecurity(parent);
-        SecurityIdentifier owner = GetCurrentUserSecurityIdentifierWindows();
-        if (security.Owner is null || !owner.Equals(security.Owner))
+        foreach (QualifiedAce rule in EffectiveRules(security, currentUserSid))
+        {
+            if (!WindowsCredentialFilePlatform.IsSafeStagingRule(currentUserSid, rule.SecurityIdentifier.Value,
+                rule.AceQualifier == AceQualifier.AccessAllowed, rule.AccessMask))
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
+            }
+        }
+    }
+
+    private static IEnumerable<QualifiedAce> EffectiveRules(RawSecurityDescriptor security, string currentUserSid)
+    {
+        if (security.Owner is null || !string.Equals(security.Owner.Value, currentUserSid, StringComparison.Ordinal))
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.WrongOwner);
         }
@@ -106,16 +120,15 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
         RawAcl acl = security.DiscretionaryAcl ?? throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
         foreach (GenericAce ace in acl)
         {
-            if ((ace.AceFlags & AceFlags.InheritOnly) != 0)
-            {
-                continue;
-            }
-
-            if (ace is not QualifiedAce entry || entry.IsCallback
-                || !WindowsCredentialFilePlatform.IsSafeStagingRule(owner.Value, entry.SecurityIdentifier.Value,
-                    entry.AceQualifier == AceQualifier.AccessAllowed, entry.AccessMask))
+            if (ace is not QualifiedAce rule || rule.IsCallback
+                || rule.AceQualifier is not (AceQualifier.AccessAllowed or AceQualifier.AccessDenied))
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
+            }
+
+            if ((rule.AceFlags & AceFlags.InheritOnly) == 0)
+            {
+                yield return rule;
             }
         }
     }
@@ -270,7 +283,8 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
         }
     }
 
-    private static byte[] OwnerOnlySecurity(bool directory)
+    /// <summary>Builds the protected descriptor supplied at file or directory creation.</summary>
+    internal static byte[] OwnerOnlySecurity(bool directory)
     {
         SecurityIdentifier owner = GetCurrentUserSecurityIdentifierWindows();
         FileSystemSecurity security = directory ? new DirectorySecurity() : new FileSecurity();
@@ -316,35 +330,21 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
         return BuildSnapshotFromSecurity(ReadSecurity(openStream.SafeFileHandle), currentUserSid);
     }
 
-    private static WindowsAclSnapshot BuildSnapshotFromSecurity(RawSecurityDescriptor security, string currentUserSid)
+    /// <summary>Normalizes an open file descriptor after verifying its owner and effective ACEs.</summary>
+    internal static WindowsAclSnapshot BuildSnapshotFromSecurity(RawSecurityDescriptor security, string currentUserSid)
     {
-        string? ownerSid = security.Owner?.Value;
-        RawAcl acl = security.DiscretionaryAcl ?? throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
-        List<WindowsAclRule> normalized = new(acl.Count);
-        foreach (GenericAce ace in acl)
+        List<WindowsAclRule> normalized = [];
+        foreach (QualifiedAce rule in EffectiveRules(security, currentUserSid))
         {
-            if (ace is not QualifiedAce rule || rule.IsCallback
-                || rule.AceQualifier is not (AceQualifier.AccessAllowed or AceQualifier.AccessDenied))
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
-            }
-
-            bool deny = rule.AceQualifier == AceQualifier.AccessDenied;
-            bool allow = !deny && (rule.AceFlags & AceFlags.InheritOnly) == 0;
-            normalized.Add(new WindowsAclRule(
-                rule.SecurityIdentifier.Value,
-                deny,
-                allow && (rule.AccessMask & (int)FileSystemRights.ReadData) != 0,
-                allow && (rule.AccessMask & (int)FileSystemRights.WriteData) != 0,
-                deny && WindowsCredentialFilePlatform.DeniesFileAccess(rule.AccessMask),
-                rule.IsInherited));
+            normalized.Add(WindowsCredentialFilePlatform.NormalizeRule(rule.SecurityIdentifier.Value,
+                rule.AceQualifier == AceQualifier.AccessDenied, rule.AccessMask, rule.IsInherited));
         }
 
         return new WindowsAclSnapshot(
             Exists: true,
             IsRegularFile: true,
             IsReparsePoint: false,
-            OwnerSid: ownerSid,
+            OwnerSid: currentUserSid,
             CurrentUserSid: currentUserSid,
             AreAccessRulesProtected: (security.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0,
             Rules: normalized);

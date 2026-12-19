@@ -407,8 +407,30 @@ public static partial class FoldersServerHostComposition
         string rejectionMessage,
         CredentialFileFailureReason failureReason);
 
-    private static IDisposable ValidateKeyRotation(IDisposable? previous, IConfiguration candidate, DateTimeOffset now)
+    private static IDisposable ValidateKeyRotation(
+        IDisposable? previous, IReadOnlyDictionary<string, string?> data, DateTimeOffset now)
     {
+        // Configuration binding merges sections case-insensitively. Check the original flattened
+        // paths first so one spelling cannot supply another tenant's missing key fields.
+        const string prefix = "Folders:Confidentiality:Tenants:";
+        HashSet<string> spellings = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string key in data.Keys)
+        {
+            if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                int end = key.IndexOf(':', prefix.Length);
+                string tenant = key[prefix.Length..(end < 0 ? key.Length : end)];
+                if (spellings.TryGetValue(tenant, out string? known) && !string.Equals(known, tenant, StringComparison.Ordinal))
+                {
+                    throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+                }
+
+                spellings.Add(tenant);
+            }
+        }
+
+        using ConfigurationManager candidate = new();
+        candidate.AddInMemoryCollection(data);
         using ConfidentialTenantKeyRing fresh = ConfigurationConfidentialTenantKeyLoader.LoadKeyRing(candidate, now);
         IConfigurationSection[] tenants = candidate.GetSection("Folders:Confidentiality:Tenants").GetChildren().ToArray();
         if (tenants.Length == 0 || tenants.Any(tenant =>
@@ -421,22 +443,19 @@ public static partial class FoldersServerHostComposition
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
         }
 
-        if (previous is not ConfidentialTenantKeyRing history)
-        {
-            return fresh.CopyForValidation();
-        }
-
-        using ConfidentialTenantKeyRing preview = history.PreviewTransition(fresh);
+        using ConfidentialTenantKeyRing? preview = (previous as ConfidentialTenantKeyRing)?.PreviewTransition(fresh);
+        ConfidentialTenantKeyRing transaction = preview ?? fresh;
         foreach (IConfigurationSection tenant in tenants)
         {
-            ConfigurationConfidentialTenantKeyLoader.ValidateExpiredOverlaps(tenant, history, now);
-            if (!ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(candidate, preview, tenant.Key, now))
+            if (preview is not null && !ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(candidate, preview, tenant.Key, now))
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
             }
+
+            ConfigurationConfidentialTenantKeyLoader.ValidateExpiredOverlaps(tenant, transaction, now);
         }
 
-        // New aliases in the preview may contain live key bytes. Dispose those before retaining history.
-        return preview.CopyForValidation();
+        // Retain only fingerprints after every tenant has passed validation.
+        return transaction.CopyForValidation();
     }
 }

@@ -198,12 +198,13 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
 
             renamed = true;
 
+            int attempts = 0;
             int syncError;
             do
             {
                 syncError = _fsync(GetDescriptor(parentDir));
             }
-            while (syncError == PosixConstants.ErrnoIntr && !cancellationToken.IsCancellationRequested);
+            while (syncError == PosixConstants.ErrnoIntr && ++attempts < 64 && !cancellationToken.IsCancellationRequested);
 
             if (syncError == PosixConstants.ErrnoIntr)
             {

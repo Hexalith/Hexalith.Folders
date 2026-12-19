@@ -9,6 +9,9 @@ internal sealed class CredentialTestLogger : ILoggerProvider, ILogger
 {
     private readonly ConcurrentQueue<string> _entries = new();
 
+    /// <summary>Gets the event identifier for which logging should fail.</summary>
+    internal int? ThrowOnEvent { get; init; }
+
     /// <inheritdoc />
     public ILogger CreateLogger(string categoryName) => this;
 
@@ -38,6 +41,11 @@ internal sealed class CredentialTestLogger : ILoggerProvider, ILogger
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
         Exception? exception, Func<TState, Exception?, string> formatter)
     {
+        if (ThrowOnEvent == eventId.Id)
+        {
+            throw new InvalidOperationException("Logging failed.");
+        }
+
         string formatted = $"{logLevel} {eventId.Id} {formatter(state, exception)}";
         _entries.Enqueue(exception is null ? formatted : $"{formatted} {exception}");
     }

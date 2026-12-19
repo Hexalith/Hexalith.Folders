@@ -38,7 +38,7 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
         ICredentialFilePlatform? platform = null,
         Action<CredentialFileFailureReason>? onReloadRejected = null,
         Action<string>? onNotificationFailed = null,
-        Func<IDisposable?, IConfiguration, DateTimeOffset, IDisposable>? validate = null,
+        Func<IDisposable?, IReadOnlyDictionary<string, string?>, DateTimeOffset, IDisposable>? validate = null,
         TimeProvider? timeProvider = null,
         TimeSpan? recoveryInterval = null)
     {
@@ -90,7 +90,7 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
     internal Action<string>? OnNotificationFailed { get; }
 
     /// <summary>Gets the optional host-specific validator for changed candidates.</summary>
-    internal Func<IDisposable?, IConfiguration, DateTimeOffset, IDisposable>? Validate { get; }
+    internal Func<IDisposable?, IReadOnlyDictionary<string, string?>, DateTimeOffset, IDisposable>? Validate { get; }
 
     /// <summary>Gets the validation clock.</summary>
     internal TimeProvider Clock { get; }

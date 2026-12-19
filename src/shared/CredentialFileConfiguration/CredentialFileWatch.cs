@@ -48,8 +48,9 @@ internal sealed class CredentialFileWatch : IDisposable
             _registration = host.Watch(sourcePath).RegisterChangeCallback(_ => changed(true), null);
             IsArmed = true;
         }
-        catch (Exception error) when (error is DirectoryNotFoundException or FileNotFoundException or ArgumentException
-            && !Directory.Exists(Path.GetDirectoryName(fullPath)))
+        catch (Exception error) when (error is DirectoryNotFoundException
+            || (error is FileNotFoundException or (ArgumentException and not ArgumentNullException)
+                && !Directory.Exists(Path.GetDirectoryName(fullPath))))
         {
             Dispose();
         }
@@ -62,6 +63,9 @@ internal sealed class CredentialFileWatch : IDisposable
 
     /// <summary>Gets whether the directory was available at registration.</summary>
     internal bool IsArmed { get; }
+
+    /// <summary>Gets whether the registered watch uses active polling instead of native notifications.</summary>
+    internal bool UsesPolling => IsArmed && _owned is PhysicalFileProvider { UseActivePolling: true };
 
     /// <inheritdoc />
     public void Dispose()

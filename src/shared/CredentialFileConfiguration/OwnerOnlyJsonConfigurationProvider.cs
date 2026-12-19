@@ -33,15 +33,14 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
     private readonly string _fullPath;
     private readonly IFileProvider? _hostProvider;
     private readonly CancellationTokenSource _shutdown = new();
-    private readonly IDisposable? _ownedProvider;
     private CredentialFileWatch? _watch;
     private IDisposable? _validationState;
     private byte[]? _acceptedDigest;
     private Timer? _recoveryTimer;
     private Timer? _debounceTimer;
     private readonly bool _usePolling;
-    private (CredentialFileFailureReason Reason, string? Digest)? _lastRejection;
-    private (CredentialFileFailureReason Reason, string? Digest)? _pendingRejection;
+    private CredentialRejection? _lastRejection;
+    private CredentialRejection? _pendingRejection;
     private bool _hasLoadedOnce;
     private bool _watchingForCreation;
     private int _stopped;
@@ -49,14 +48,25 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
 
     /// <summary>Creates a provider bound to a single resolved path and optional host notification service.</summary>
     internal OwnerOnlyJsonConfigurationProvider(OwnerOnlyJsonConfigurationSource source, string fullPath,
-        IFileProvider? hostProvider, bool ownsProvider = false, bool usePolling = false)
+        IFileProvider? hostProvider, bool usePolling = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         _source = source;
         _fullPath = fullPath;
         _hostProvider = hostProvider;
         _usePolling = usePolling;
-        _ownedProvider = ownsProvider ? hostProvider as IDisposable : null;
+    }
+
+    /// <summary>Gets whether the current watch uses active physical file polling.</summary>
+    internal bool UsesPolling
+    {
+        get
+        {
+            lock (_syncLock)
+            {
+                return _watch?.UsesPolling == true;
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -113,8 +123,11 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
             // Cancellation callbacks cannot replace the original diagnostic.
         }
 
+        CredentialFileWatch? watch;
         lock (_syncLock)
         {
+            watch = _watch;
+            _watch = null;
             _debounceTimer?.Dispose();
             _recoveryTimer?.Dispose();
             _shutdown.Dispose();
@@ -122,7 +135,7 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
             _validationState = null;
         }
 
-        DisposeBounded(_watch, _ownedProvider);
+        DisposeBounded(watch);
     }
 
     private static void DisposeQuietly(IDisposable? resource)
@@ -137,14 +150,23 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
         }
     }
 
-    private static void DisposeBounded(IDisposable? watch, IDisposable? provider = null)
+    private static void DisposeBounded(CredentialFileWatch? watch, CancellationToken cancellationToken = default)
     {
-        // Queue both releases even when stalled native operations hold every I/O slot.
-        // Only the wait is bounded. A late release still runs after the caller returns.
-        static Task QueueCleanup(IDisposable? resource) => resource is null
-            ? Task.CompletedTask : Task.Run(() => DisposeQuietly(resource));
+        if (watch is null)
+        {
+            return;
+        }
 
-        _ = Task.WhenAll(QueueCleanup(watch), QueueCleanup(provider)).Wait(CredentialFileConstants.DefaultTimeout);
+        // Cancellation ends only the wait. Cleanup still runs, even with no free I/O slots.
+        Task cleanup = Task.Run(() => DisposeQuietly(watch));
+        try
+        {
+            _ = cleanup.Wait(CredentialFileConstants.DefaultTimeout, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Shutdown must not wait for a stalled registration under the reload lock.
+        }
     }
 
     private bool TryArmWatcherLocked()
@@ -167,7 +189,7 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
             return false;
         }
 
-        DisposeBounded(previous);
+        DisposeBounded(previous, _shutdown.Token);
         return _watch.IsArmed;
     }
 
@@ -230,23 +252,21 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
             bool missing = reason == CredentialFileFailureReason.NotFound;
             if (_source.ReloadOnChange && missing && !_watchingForCreation)
             {
-                DisposeBounded(_watch);
+                DisposeBounded(_watch, _shutdown.Token);
                 _watch = null;
                 Interlocked.Exchange(ref _rearm, 1);
             }
 
-            // A catch-up that still observes absence must not replace an already armed watch.
-            _watchingForCreation = missing && _watch?.IsArmed == true;
-
-            // Host and polling tokens are single-use even when their candidate was rejected.
-            if (_stopped == 0 && Volatile.Read(ref _rearm) != 0
+            // A directory can disappear during registration and return with a malformed file.
+            // Renew disarmed watches as well as consumed tokens, then catch up exactly once.
+            if (_source.ReloadOnChange && _stopped == 0 && (_watch?.IsArmed != true || Volatile.Read(ref _rearm) != 0)
                 && reason != CredentialFileFailureReason.SymlinkOrReparsePoint && TryArmWatcherLocked())
             {
-                _watchingForCreation = missing;
                 ScheduleReload(false);
             }
 
-            var failure = (reason, digest is null ? null : Convert.ToHexString(digest));
+            _watchingForCreation = missing && _watch?.IsArmed == true;
+            CredentialRejection failure = new(reason, digest is null ? null : Convert.ToHexString(digest));
             if (_stopped != 0 || _source.OnReloadRejected is null || _lastRejection == failure || _pendingRejection == failure)
             {
                 return null;
@@ -266,7 +286,7 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
         return notify && changed ? NotifySubscribers : null;
     }
 
-    private void ReportRejection((CredentialFileFailureReason Reason, string? Digest) failure)
+    private void ReportRejection(CredentialRejection failure)
     {
         bool delivered = false;
         try
@@ -285,7 +305,8 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
         {
             lock (_syncLock)
             {
-                if (_pendingRejection == failure)
+                // A valid rotation can separate two equal failures while the first observer is still running.
+                if (ReferenceEquals(_pendingRejection, failure))
                 {
                     _pendingRejection = null;
                     if (delivered)
@@ -361,9 +382,7 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
             IDisposable? next = old;
             if (_source.Validate is { } validate)
             {
-                using ConfigurationManager candidate = new();
-                candidate.AddInMemoryCollection(data);
-                next = validate(_validationState, candidate, _source.Clock.GetUtcNow());
+                next = validate(_validationState, data, _source.Clock.GetUtcNow());
             }
 
             _validationState = next;

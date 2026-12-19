@@ -66,6 +66,16 @@ public sealed class ConfidentialKeyFilePermissionsTests : CredentialReloadTests,
         => FoldersWorkersHostComposition.LoadConfidentialKeyConfigFile(config, config, platform: platform,
             onReloadRejected: rejected, onNotificationFailed: failed);
 
+    /// <summary>Both production callbacks retain diagnostics between host registration and pipeline attachment.</summary>
+    [Fact]
+    public async Task PipelineDrainsPreStartupCredentialDiagnostics()
+    {
+        string logs = await VerifyPrePipelineDiagnosticsAsync(
+            path => CreateWorkersBuilder(path), builder => builder.AddFoldersWorkersHost(), app => app.UseFoldersWorkersPipeline())
+            .ConfigureAwait(true);
+        AssertNoSentinelsOrPath(logs);
+    }
+
     [Fact]
     public async Task Safe0600ConfidentialKeyFileLoadsIntoWorkersHostConfiguration()
     {

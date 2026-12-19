@@ -49,6 +49,7 @@ internal sealed class CredentialReloadLogger
     /// <summary>Connects the host logger and drains pending startup diagnostics once.</summary>
     internal void Attach(ILogger logger)
     {
+        ArgumentNullException.ThrowIfNull(logger);
         CredentialFileFailureReason? rejection;
         string? failure;
         lock (_gate)
@@ -62,12 +63,33 @@ internal sealed class CredentialReloadLogger
 
         if (rejection is { } reason)
         {
-            Rejected(reason);
+            try
+            {
+                CredentialReloadDiagnostics.Rejected(logger, CredentialFileConstants.RejectionMessage, reason);
+            }
+            catch (Exception)
+            {
+                // A failed logger must not prevent pipeline startup or suppress the other diagnostic.
+                lock (_gate)
+                {
+                    _rejection ??= reason;
+                }
+            }
         }
 
         if (failure is not null)
         {
-            NotificationFailed(failure);
+            try
+            {
+                CredentialReloadDiagnostics.NotificationFailed(logger, failure);
+            }
+            catch (Exception)
+            {
+                lock (_gate)
+                {
+                    _notificationFailure ??= failure;
+                }
+            }
         }
     }
 }

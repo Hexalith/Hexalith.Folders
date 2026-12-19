@@ -167,7 +167,7 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
     public void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name, FileStream? destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (ThrowOnReplace || destination != _lastOpen || destination?.CanRead != true || temp != _temporary || !temp.CanWrite || parent != _parent || parent.IsClosed
+        if (ThrowOnReplace || destination != _lastOpen || destination is { CanRead: false } || temp != _temporary || !temp.CanWrite || parent != _parent || parent.IsClosed
             || !string.Equals(name, Path.GetFileName(_backingFile), StringComparison.Ordinal))
         {
             throw new IOException("Simulated atomic replace fault");

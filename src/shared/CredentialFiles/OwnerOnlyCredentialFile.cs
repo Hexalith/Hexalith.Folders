@@ -232,6 +232,10 @@ internal static class OwnerOnlyCredentialFile
 
             encoded = Utf8NoBom.GetBytes(content);
         }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
+        }
         catch (EncoderFallbackException)
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);

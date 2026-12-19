@@ -1284,6 +1284,7 @@ src/shared/AdapterCore/SafeBearerTokenHandler.cs
 src/shared/AdapterCore/TransportFailure.cs
 src/shared/AdapterCore/UnsafeBearerTransportException.cs
 src/shared/CredentialFileConfiguration/CredentialFileWatch.cs
+src/shared/CredentialFileConfiguration/CredentialRejection.cs
 src/shared/CredentialFileConfiguration/CredentialReloadDiagnostics.cs
 src/shared/CredentialFileConfiguration/CredentialReloadLogger.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs

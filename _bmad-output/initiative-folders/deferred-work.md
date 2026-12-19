@@ -3866,3 +3866,12 @@ keeping command details and credential material out of diagnostics.
 ## Deferred from: code review of story-credential-file-0600-permissions-plan (2026-12-19, Loop 3)
 
 - (F15, medium) Modified native Windows P/Invoke and Darwin `ENOTSUP` paths are unexecuted on Linux (`src/shared/CredentialFiles/NativeWindowsAclStore.cs`; `src/shared/CredentialFiles/PosixConstants.cs`) — Requires native Windows and macOS runners; per Jerome's 2026-12-19 decision, Story 13.3 stays in `review` until native Windows re-verification of all modified `NativeWindowsAclStore` paths (including new `F14` tests) and macOS extended-ACL/`ENOTSUP` qualification pass on native runners.
+
+## Story 13.3 Quick review follow-up (2026-12-19)
+
+- source_plan: `_bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/story-credential-file-0600-permissions-plan.md`
+  summary: Define and enforce tenant key precedence across the Server host's configuration providers.
+  evidence: The baseline ConfidentialEventWriteBoundary consumes merged configuration. A valid mounted file can combine with another provider's conflicting encoding or tenant spelling and fail at first use. Check merged-source startup and rotation with each supported provider.
+- source_plan: `_bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/story-credential-file-0600-permissions-plan.md`
+  summary: Make runtime tenant key loading observe one configuration generation per read.
+  evidence: ConfigurationConfidentialTenantKeyLoader reads individual fields under TenantLoadGate. The existing provider publication path does not share this gate. A concurrent reload can mix an alias and material from different generations. Cover a rotation between field reads and subsequent alias reuse.

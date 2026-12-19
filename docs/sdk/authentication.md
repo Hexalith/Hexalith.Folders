@@ -182,6 +182,8 @@ for mounted volumes. A four-second recovery check handles missed notifications a
 replaced directories. A rejected change retains the last valid configuration.
 
 Server requires at least one tenant under `Folders:Confidentiality:Tenants` and a usable
-active key for each. It rejects missing or empty tenant settings, expired active keys,
-changed key material under an existing alias and reuse of previously accepted material
-under a different alias. Workers verifies file safety and JSON structure only.
+active key for each. Use one exact spelling per tenant throughout the file and a
+distinct alias for every key in that tenant. Server checks expired overlaps too.
+It rejects missing or malformed key material, expired active keys, changes to a
+previously accepted alias's material and reuse of that material under another alias.
+Workers verifies file safety and JSON structure only.

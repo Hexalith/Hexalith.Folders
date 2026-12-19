@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 19814a38e6d2bf1d8816893b93654fcf8b266dcb87f3a70a4e9691e7f8003c1f
-artifact_count: 1927
+candidate_set_sha256: c6c925956d35897a430af42bf06f51662e71b4b5766817debf240862468f0d57
+artifact_count: 1928
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 1425783b30fd0d5db6e52e1109a5102b89d350790b0a6e301be65a34111299c7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 138858
-    sha256: 50e8c0fb193d08853e4218792a332fe60492cbfe933965e107fa75d3a097fee2
+    bytes: 138920
+    sha256: f40e5c8257672e76d1524d773a5caef5ae93581032368210e3ad634ab5edffb5
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -1022,8 +1022,8 @@ artifacts:
     sha256: cf8a038690542b83791043fa03a2d318769de48173885642a9838dd8c192a54b
   - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyRing.cs"
     kind: file
-    bytes: 34869
-    sha256: a3b455fb4b443dca4dfd368fb914602fdfa276464a08f6d14464c05ddda81f14
+    bytes: 34962
+    sha256: 85ba2afa51d4cf88d9300ecb9e0a7406a272187217895abce692b37dd533b59d
   - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfidentialTenantKeyRingOptions.cs"
     kind: file
     bytes: 2135
@@ -1034,8 +1034,8 @@ artifacts:
     sha256: 1b9beffce871eb9c699289ebd51973b6bd287ca3470bb1040cf15890e5f4aeea
   - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/ConfigurationConfidentialTenantKeyLoader.cs"
     kind: file
-    bytes: 21431
-    sha256: 623c877344d6a45f896ed60f52b794210aa39f1f6d81cdd40082d8a44e466df0
+    bytes: 22745
+    sha256: dbfb6fe7906ad6992e743b5f988df79792939982724436926b0be8d6c8f419b2
   - path: "src/Hexalith.Folders.EventStoreExtensions/Confidentiality/EventStoreConfidentialAliasStore.cs"
     kind: file
     bytes: 36922
@@ -1606,8 +1606,8 @@ artifacts:
     sha256: d9aea2b77cbb1f885b54d05aac6f3e783c06ed2e818488c5ee054e633de47774
   - path: "src/Hexalith.Folders.Server/FoldersServerHostComposition.cs"
     kind: file
-    bytes: 23386
-    sha256: 3d1a67f459caee3efcdc5d65767b24be8ac7e7987cf3efdaf6e162b6f178b805
+    bytes: 24433
+    sha256: 467f48d76e070fd441d82dc34fa4da2de165010a70c518d8c4b3d066ab246037
   - path: "src/Hexalith.Folders.Server/FoldersServerJsonOptions.cs"
     kind: file
     bytes: 1181
@@ -5162,24 +5162,28 @@ artifacts:
     sha256: 7e9486ef74f99ab9e555ef1e4bc7cb987453ccc06da9997d56228244ca515b5e
   - path: "src/shared/CredentialFileConfiguration/CredentialFileWatch.cs"
     kind: file
-    bytes: 2974
-    sha256: f25a497ed267730caa6efe63b7e56f46d73d19213ebc237d1ed4ba9c18e95f7a
+    bytes: 3251
+    sha256: 07d670cc7b1e8689fe765a5fd7570b2024596c4b93580cc9afe4f2d9d5ac5c44
+  - path: "src/shared/CredentialFileConfiguration/CredentialRejection.cs"
+    kind: file
+    bytes: 571
+    sha256: a5489d7d7e8488848f430039c0aba7ec8fff079eb4a5d2826367f5783e8b17f6
   - path: "src/shared/CredentialFileConfiguration/CredentialReloadDiagnostics.cs"
     kind: file
     bytes: 1055
     sha256: c119af119fddc193736b9844fc4772b63263bbd57352d83b132d5d4887ae01a3
   - path: "src/shared/CredentialFileConfiguration/CredentialReloadLogger.cs"
     kind: file
-    bytes: 2068
-    sha256: c53403b5b418854c35ecccee170bf5df49c9966f57468d78b9a9d3e3fe3877a2
+    bytes: 2775
+    sha256: f073d431c410bd9e2ea379924ffc5539f3ffc1735ece9b5c5826c652c367fcd9
   - path: "src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs"
     kind: file
-    bytes: 15463
-    sha256: e2cb1c68b0159e6276442ae2ff4528069900354f6474a34ca95da58b180af8ad
+    bytes: 15747
+    sha256: 4eb7ed1d59259317029c6bd5292ed92a73c1891d25d420812c4b74fc664023fe
   - path: "src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs"
     kind: file
-    bytes: 7435
-    sha256: 6ef59f14237e6cedd41ef724c09925217f43615d517c2a0644f53a236c305a45
+    bytes: 7479
+    sha256: 0600420a6c3bcdc68f8adfb37906d8f5c018a844c3ef43f17d7af9be5ece2189
   - path: "src/shared/CredentialFiles/CredentialFileConstants.cs"
     kind: file
     bytes: 1684
@@ -5202,20 +5206,20 @@ artifacts:
     sha256: cd464acd013cf8ab7a36b2043917e1b60065ce9ea511ba14068489b4374b3d4f
   - path: "src/shared/CredentialFiles/NativeWindowsAclStore.cs"
     kind: file
-    bytes: 16878
-    sha256: 5464db89f8d57b6ab88d6ce1211035518d4ddc495b3bd3f4656f5eaa253ba518
+    bytes: 16951
+    sha256: a366f94b1600054b14a5590ee7cb46637371adaf5c6bed0b42b54fbba807f732
   - path: "src/shared/CredentialFiles/OwnerOnlyCredentialFile.cs"
     kind: file
-    bytes: 18880
-    sha256: f41c86607aeb180cac1039d23594e2cddfca83b0e17eb1954b912165fa9c801e
+    bytes: 19039
+    sha256: c23790fcf6c07a1710543762241a19990474fefbf58ead7ee8e9be8f6edba4ad
   - path: "src/shared/CredentialFiles/PosixConstants.cs"
     kind: file
     bytes: 3062
     sha256: 55a7d42f6190e3e388b49c71f6c21d6166cebdb0c330081027e357e09f5860cc
   - path: "src/shared/CredentialFiles/UnixCredentialFilePlatform.cs"
     kind: file
-    bytes: 36511
-    sha256: ea3161d6984fc55dc5b7be03a93ebd26ec7d7c22e321f302f770425f41499d71
+    bytes: 36560
+    sha256: a4816b3c2da85eb06a348e73b80bbd660382cacc9f6ec238b9e178cbe690c746
   - path: "src/shared/CredentialFiles/UnixCredentialNativeMethods.cs"
     kind: file
     bytes: 7635
@@ -5238,8 +5242,8 @@ artifacts:
     sha256: 6a61cecb003a259cec179da3839a75d7fe31be90df8656f106d244bb37f097ea
   - path: "src/shared/CredentialFiles/WindowsCredentialFilePlatform.cs"
     kind: file
-    bytes: 19150
-    sha256: 668fe081b9adbd96dbe61cb326ecaf77b3cdff3623b864c1fc374c7053c23750
+    bytes: 19755
+    sha256: 21932ca7ec5812a513eaf2c1a18cbe71500bddb54a7d3a88121610383d601188
   - path: "src/shared/CredentialFiles/WindowsIoStatus.cs"
     kind: file
     bytes: 335
@@ -5358,8 +5362,8 @@ artifacts:
     sha256: ba673ec8bc36bb6f0caddd232f980299ab2e7486bd6056a03524e79080435157
   - path: "tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs"
     kind: file
-    bytes: 103310
-    sha256: 7baad42a7c9eda5a51a32dd3754f7ef5402c034a6106b8a82f89e90bdf42b1aa
+    bytes: 108828
+    sha256: 731e4ab0d2b7a4a68f0622268c5955e60b2616070d74c9c688ac45ba4bc45f37
   - path: "tests/Hexalith.Folders.Cli.Tests/CredentialIoCollection.cs"
     kind: file
     bytes: 241
@@ -5382,8 +5386,8 @@ artifacts:
     sha256: 2627b6c1a7d0fda2f7a731b7ef27bd54626b7e860b58bbc9db609b7a3a3a6ba3
   - path: "tests/Hexalith.Folders.Cli.Tests/FakeWindowsAclStore.cs"
     kind: file
-    bytes: 7065
-    sha256: 0670a6c2f20643b584aa49b2441cc78e837c4bc7ec2ec69e6432d3d2a2098775
+    bytes: 7070
+    sha256: cbafe09a30790d41b7cbccd3f3b43a37eb9426d050e1081bbfda28dc5c5ab052
   - path: "tests/Hexalith.Folders.Cli.Tests/FaultingCredentialFilePlatform.cs"
     kind: file
     bytes: 1052
@@ -5834,8 +5838,8 @@ artifacts:
     sha256: 56d01fb7534c826090c251991c54faf301934a14e389ba9e6ac67f67bc96cc7a
   - path: "tests/Hexalith.Folders.Server.Tests/ConfidentialKeyFilePermissionsTests.cs"
     kind: file
-    bytes: 32789
-    sha256: c6f3ef9e330090151cc878b3e4b060477b0a14e93ff281ce1ca5c8c0ce076b79
+    bytes: 40622
+    sha256: aef269cd7100e233fd0b0e030e055cc5d897f14ec147f17e2dd7999af941f1da
   - path: "tests/Hexalith.Folders.Server.Tests/ConfidentialOperationPreAdmissionTests.cs"
     kind: file
     bytes: 78517
@@ -7470,8 +7474,8 @@ artifacts:
     sha256: 4cb473f4a12dcb981285855addfb069b9c989f597ae56ce8ae18544b5f62de03
   - path: "tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs"
     kind: file
-    bytes: 22304
-    sha256: 79df54c111927782605a8dcd61cb9d6219c5bc2f89c5bf10f4c22e6c761e8867
+    bytes: 22790
+    sha256: aa0e1106aaafbba095146635b56b2bca7346e78de785811a596a2c9cb4bdad28
   - path: "tests/Hexalith.Folders.Workers.Tests/ConfidentialSemanticIndexingEgressTests.cs"
     kind: file
     bytes: 12575
@@ -7526,12 +7530,12 @@ artifacts:
     sha256: a7e2d72594923e9497bd235329950d18c5f8c28e2e76144645b45d8d23f3a00b
   - path: "tests/shared/CredentialFiles/CredentialReloadTests.cs"
     kind: file
-    bytes: 31488
-    sha256: c5715a9e4de335c6c8d4f36ecf8c6f256c44975667d22347f811df8f9d9b311f
+    bytes: 43353
+    sha256: 76cd67ce291f8164d4a98ef9805377f167609eb380cddafb3ccf0038b5c73733
   - path: "tests/shared/CredentialFiles/CredentialTestLogger.cs"
     kind: file
-    bytes: 1503
-    sha256: dae8d321319594c395f7f46fa9d093612cce020048d6e1533a2b0c7ef1c1fbdd
+    bytes: 1763
+    sha256: fcbfaed078ab5cd89bba8519cb353f27a6af8b92f64f9e139fe9ac57c9a3c203
   - path: "tests/shared/CredentialFiles/CredentialWatchCollection.cs"
     kind: file
     bytes: 233
@@ -7546,8 +7550,8 @@ artifacts:
     sha256: a35632d28761211df6c5176b0494fda296c865e7672e0ab8e5cac3c286ada3f8
   - path: "tests/shared/CredentialFiles/ThrowingCredentialRegistration.cs"
     kind: file
-    bytes: 793
-    sha256: 90a5f8d23800a6c24c4d07994669e81990e45a3b04e60976673e9fd1b357850b
+    bytes: 968
+    sha256: 53aeecd85b00a669dfd808df4317ac6e09f0fc3bf7c1d7206deef398562a4ffb
   - path: "tests/shared/EventStore/RecordingDaprClient.cs"
     kind: file
     bytes: 23058

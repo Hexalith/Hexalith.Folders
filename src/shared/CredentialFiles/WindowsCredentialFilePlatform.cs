@@ -428,6 +428,18 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             || identity is "S-1-5-18" or "S-1-5-32-544"; // LocalSystem or built-in administrators
     }
 
+    /// <summary>Maps raw generic and file-specific access masks to the required owner data rights.</summary>
+    internal static WindowsAclRule NormalizeRule(string sid, bool deny, int mask, bool inherited)
+    {
+        const int genericAll = 0x10000000;
+        const int genericRead = unchecked((int)0x80000000);
+        const int genericWrite = 0x40000000;
+        return new WindowsAclRule(sid, deny,
+            !deny && (mask & (genericRead | genericAll | 1)) != 0,
+            !deny && (mask & (genericWrite | genericAll | 2)) != 0,
+            deny && DeniesFileAccess(mask), inherited);
+    }
+
     /// <summary>Includes generic read, write and all rights before Windows maps them to file rights.</summary>
     internal static bool DeniesFileAccess(int mask)
         => (mask & (unchecked((int)0xD0000000) | 0x20089 | 0x116)) != 0;

@@ -57,22 +57,46 @@ internal static class ConfigurationConfidentialTenantKeyLoader
         }
     }
 
-    /// <summary>Checks known expired overlaps skipped by live key registration against private validation history.</summary>
+    /// <summary>Rejects reopened overlaps and records expired fingerprints in the private file validation transaction.</summary>
     internal static void ValidateExpiredOverlaps(
         IConfigurationSection tenant, ConfidentialTenantKeyRing history, DateTimeOffset now)
     {
         Span<byte> fingerprint = stackalloc byte[SHA256.HashSizeInBytes];
         foreach (ConfidentialTenantKeyEntryOptions entry in ReadTenantEntries(tenant))
         {
-            if (entry.IsActive || !(entry.ExpiresAt <= now)
-                || history.FindValidationAlias(tenant.Key, entry.KeyAliasId!.Trim()) is not { } prior)
+            if (entry.IsActive)
             {
+                continue;
+            }
+
+            string alias = entry.KeyAliasId!.Trim();
+            if (entry.ExpiresAt is not { } expiry || expiry > now)
+            {
+                // A sole implicit key may be active. A closed alias cannot become live again.
+                if (history.GetKeyState(tenant.Key, alias, now) is not (ConfidentialKeyAliasState.Active or ConfidentialKeyAliasState.Overlap))
+                {
+                    throw new InvalidOperationException("A closed key alias cannot be reopened.");
+                }
+
                 continue;
             }
 
             byte[] decoded = Decode256BitKey(entry);
             try
             {
+                if (entry.ActivatedAt >= expiry)
+                {
+                    throw new InvalidOperationException("Key expiration must be later than activation time.");
+                }
+
+                if (history.FindValidationAlias(tenant.Key, alias) is not { } prior)
+                {
+                    // Reuse the ring's duplicate-material checks without adding an expired key to the live ring.
+                    history.RegisterOverlapKey(tenant.Key, alias, decoded, entry.ActivatedAt ?? DateTimeOffset.MinValue);
+                    _ = history.ExpireKeyAlias(tenant.Key, alias, expiry);
+                    continue;
+                }
+
                 ConfidentialTenantKeyMaterial.ComputeKeyFingerprint(tenant.Key, decoded, fingerprint);
                 if (!prior.MatchesKeyFingerprint(fingerprint))
                 {
@@ -223,6 +247,7 @@ internal static class ConfigurationConfidentialTenantKeyLoader
             IReadOnlyList<ConfidentialTenantKeyEntryOptions> entries,
             DateTimeOffset loadedAt)
     {
+        HashSet<string> aliases = new(StringComparer.Ordinal);
         List<ConfidentialTenantKeyEntryOptions> overlapEntries = [];
         ConfidentialTenantKeyEntryOptions? activeEntry = null;
 
@@ -231,6 +256,11 @@ internal static class ConfigurationConfidentialTenantKeyLoader
             if (entry is null || string.IsNullOrWhiteSpace(entry.KeyAliasId))
             {
                 throw new InvalidOperationException("Confidential tenant key entry requires a non-empty key alias identifier.");
+            }
+
+            if (!aliases.Add(entry.KeyAliasId.Trim()))
+            {
+                throw new InvalidOperationException("Duplicate tenant key alias.");
             }
 
             if (entry.IsActive)

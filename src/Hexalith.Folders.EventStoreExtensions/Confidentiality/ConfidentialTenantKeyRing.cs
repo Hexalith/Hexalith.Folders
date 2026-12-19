@@ -16,7 +16,10 @@ internal sealed class ConfidentialTenantKeyRing : IDisposable
 
     /// <summary>Looks up a fingerprint in the private, serialized validation history, including closed aliases.</summary>
     internal ConfidentialTenantKeyMaterial? FindValidationAlias(string tenant, string alias)
-        => _keysByTenant.GetValueOrDefault(tenant)?.GetValueOrDefault(alias);
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+        return _keysByTenant.GetValueOrDefault(tenant)?.GetValueOrDefault(alias);
+    }
 
     /// <summary>Copies only lifecycle metadata and fingerprints for the next validation.</summary>
     internal ConfidentialTenantKeyRing CopyForValidation() => PreviewTransition(this);

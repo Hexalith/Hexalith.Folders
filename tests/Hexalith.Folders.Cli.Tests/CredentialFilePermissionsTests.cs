@@ -669,6 +669,81 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         }
     }
 
+    /// <summary>Generic grants must provide the same data rights as their mapped Windows access masks.</summary>
+    [Theory]
+    [InlineData(0x10000000, true, true)]
+    [InlineData(unchecked((int)0x80000000), true, false)]
+    [InlineData(0x40000000, false, true)]
+    [InlineData(0x20000000, false, false)]
+    [InlineData(3, true, true)]
+    public void WindowsGenericGrantsMapToOwnerDataRights(int mask, bool read, bool write)
+    {
+        WindowsAclRule rule = WindowsCredentialFilePlatform.NormalizeRule("owner", false, mask, false);
+        rule.AllowsRead.ShouldBe(read);
+        rule.AllowsWrite.ShouldBe(write);
+        rule.DeniesReadOrWrite.ShouldBeFalse("Allow entries cannot deny access.");
+    }
+
+    /// <summary>Exercises the actual creation descriptors and raw ACE checks on Windows.</summary>
+    [Fact]
+    public void NativeWindowsVerifiesOwnerBeforeRawDescriptorRules()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Requires Windows security descriptors.");
+            return;
+        }
+
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        SecurityIdentifier owner = identity.User!;
+        SecurityIdentifier other = new(WellKnownSidType.WorldSid, null);
+        const ControlFlags flags = ControlFlags.DiscretionaryAclPresent | ControlFlags.DiscretionaryAclProtected;
+        foreach (bool directory in new[] { false, true })
+        {
+            RawSecurityDescriptor created = new(NativeWindowsAclStore.OwnerOnlySecurity(directory), 0);
+            (created.Owner is not null && owner.Equals(created.Owner)).ShouldBeTrue("Creation must set the effective user as owner.");
+            (created.ControlFlags & flags).ShouldBe(flags);
+            created.DiscretionaryAcl!.Count.ShouldBe(1);
+            NativeWindowsAclStore.VerifyStagingSecurity(created, owner.Value);
+            WindowsCredentialFilePlatform.EvaluateSnapshot(NativeWindowsAclStore.BuildSnapshotFromSecurity(created, owner.Value))
+                .ShouldBeNull();
+        }
+
+        AssertDescriptorRejected(owner, new(flags, other, null, null, null), CredentialFileFailureReason.WrongOwner);
+        AssertDescriptorRejected(owner, new(flags, owner, null, null, null), CredentialFileFailureReason.UnsafeAcl);
+        RawAcl acl = new(GenericAcl.AclRevision, 4);
+        RawSecurityDescriptor security = new(flags, owner, null, null, acl);
+        acl.InsertAce(0, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, unchecked((int)0x80000000), owner, false, null));
+        acl.InsertAce(1, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0x40000000, owner, false, null));
+        acl.InsertAce(2, new CommonAce(AceFlags.InheritOnly, AceQualifier.AccessDenied, 0x10000000, other, false, null));
+        acl.InsertAce(3, new CommonAce(AceFlags.InheritOnly, AceQualifier.AccessAllowed, 0x10000000, other, false, null));
+        WindowsAclSnapshot snapshot = NativeWindowsAclStore.BuildSnapshotFromSecurity(security, owner.Value);
+        snapshot.Rules.Count.ShouldBe(2);
+        WindowsCredentialFilePlatform.EvaluateSnapshot(snapshot).ShouldBeNull();
+        NativeWindowsAclStore.VerifyStagingSecurity(security, owner.Value);
+        foreach (GenericAce unsupported in new GenericAce[]
+        {
+            new CommonAce(AceFlags.None, AceQualifier.SystemAudit, 3, owner, false, null),
+            new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 3, owner, true, null),
+            new CustomAce((AceType)0x40, AceFlags.None, null),
+        })
+        {
+            acl.InsertAce(0, unsupported);
+            AssertDescriptorRejected(owner, security, CredentialFileFailureReason.UnsafeAcl);
+            AssertDescriptorRejected(owner, new(flags, other, null, null, acl), CredentialFileFailureReason.WrongOwner);
+            acl.RemoveAce(0);
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void AssertDescriptorRejected(SecurityIdentifier owner, RawSecurityDescriptor descriptor, CredentialFileFailureReason reason)
+    {
+        Should.Throw<UnsafeCredentialFileException>(() => NativeWindowsAclStore.BuildSnapshotFromSecurity(descriptor, owner.Value))
+            .Reason.ShouldBe(reason);
+        Should.Throw<UnsafeCredentialFileException>(() => NativeWindowsAclStore.VerifyStagingSecurity(descriptor, owner.Value))
+            .Reason.ShouldBe(reason);
+    }
+
     /// <summary>Verifies native drive restrictions, staging permissions, sharing and failed publication cleanup.</summary>
     [Fact]
     public void NativeWindowsRequiresLocalPathsAndTrustedStagingAndCleansUpFailedRename()
@@ -1058,6 +1133,10 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         }
 
         attempts.ShouldBe(8);
+        attempts = 0;
+        error = PosixConstants.ErrnoIntr;
+        Should.Throw<UnsafeCredentialFileException>(() => store.Restore("next")).Reason.ShouldBe(CredentialFileFailureReason.IoFailure);
+        attempts.ShouldBe(64);
         using CancellationTokenSource canceled = new();
         UnixCredentialFilePlatform interrupted = new(fsyncOverride: _ =>
         {
@@ -1489,6 +1568,21 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             Verify(() => platform.ValidateExisting(path, CredentialFilePermissionPolicy.FailClosed, 64, true, token), reason);
             Verify(() => platform.ReadAllBytesOrNull(path, CredentialFilePermissionPolicy.FailClosed, 64, token), reason);
         }
+    }
+
+    /// <summary>A new destination has no previous handle to hold during atomic publication.</summary>
+    [Fact]
+    public void WindowsAclSeamPublishesFirstCredential()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        WindowsAclSnapshot safe = CreateSnapshot("owner", "owner", protectedDacl: true,
+            new WindowsAclRule("owner", false, true, true, false, false));
+        string absent = Path.Combine(_sandboxDir, "new-destination");
+        FakeWindowsAclStore creation = new(absent, safe);
+        OwnerOnlyCredentialFile.WriteTextAtomic(absent, "new", platform: new WindowsCredentialFilePlatform(creation), cancellationToken: token);
+        creation.PublishedContentMatches("new").ShouldBeTrue("First publication must allow a missing destination.");
+        creation.DirectoryChecks.ShouldBe(2);
+        creation.DeletedTempPaths.Count.ShouldBe(0);
     }
 
     /// <summary>Exercises the parent handle, both directory checks, ACL validation and failed cleanup.</summary>
