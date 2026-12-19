@@ -3,7 +3,7 @@ title: 'Delete Hexalith.Folders.ServiceDefaults and consume Commons.ServiceDefau
 type: refactor
 ticket: '9'
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: '6d17974f56fd345a72c9b4994db7e0a5f0b3fff1'
 route: full
 route_source: auto
