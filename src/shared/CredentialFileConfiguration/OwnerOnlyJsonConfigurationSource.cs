@@ -25,6 +25,10 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
     /// <param name="maxBytes">The maximum permitted JSON file size in bytes.</param>
     /// <param name="platform">Optional credential-file platform seam for hermetic tests.</param>
     /// <param name="onReloadRejected">Optional metadata-only callback invoked when a live reload is rejected.</param>
+    /// <param name="onNotificationFailed">Observer for subscriber failures after publication.</param>
+    /// <param name="validate">Validates a changed candidate against the previous state and returns a new owned state.</param>
+    /// <param name="timeProvider">Clock for candidate validation.</param>
+    /// <param name="recoveryInterval">Recovery polling interval, independently adjustable in watcher tests.</param>
     public OwnerOnlyJsonConfigurationSource(
         string filePath,
         CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed,
@@ -32,7 +36,11 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
         int reloadDelayMilliseconds = 100,
         int maxBytes = CredentialFileConstants.DefaultMaxFileSizeBytes,
         ICredentialFilePlatform? platform = null,
-        Action<CredentialFileFailureReason>? onReloadRejected = null)
+        Action<CredentialFileFailureReason>? onReloadRejected = null,
+        Action<string>? onNotificationFailed = null,
+        Func<IDisposable?, IConfiguration, DateTimeOffset, IDisposable>? validate = null,
+        TimeProvider? timeProvider = null,
+        TimeSpan? recoveryInterval = null)
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -46,6 +54,10 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
         MaxBytes = maxBytes;
         Platform = platform;
         OnReloadRejected = onReloadRejected;
+        OnNotificationFailed = onNotificationFailed;
+        Validate = validate;
+        Clock = timeProvider ?? TimeProvider.System;
+        RecoveryInterval = recoveryInterval ?? TimeSpan.FromSeconds(4);
     }
 
     /// <summary>Gets the target JSON configuration file path.</summary>
@@ -69,6 +81,18 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
     /// <summary>Gets the optional metadata-only callback invoked when a live reload is rejected.</summary>
     public Action<CredentialFileFailureReason>? OnReloadRejected { get; }
 
+    /// <summary>Gets the subscriber failure observer, receiving only the exception type.</summary>
+    internal Action<string>? OnNotificationFailed { get; }
+
+    /// <summary>Gets the optional host-specific validator for changed candidates.</summary>
+    internal Func<IDisposable?, IConfiguration, DateTimeOffset, IDisposable>? Validate { get; }
+
+    /// <summary>Gets the validation clock.</summary>
+    internal TimeProvider Clock { get; }
+
+    /// <summary>Gets the fallback interval for missed changes.</summary>
+    internal TimeSpan RecoveryInterval { get; }
+
     /// <inheritdoc />
     public IConfigurationProvider Build(IConfigurationBuilder builder)
     {
@@ -80,16 +104,51 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
                 return new OwnerOnlyJsonConfigurationProvider(this, Path.GetFullPath(FilePath), null);
             }
 
-            IFileProvider provider = builder.GetFileProvider();
-            string? path = OwnerOnlyCredentialFile.WithIoDeadline(_ => provider.GetFileInfo(FilePath).PhysicalPath);
-            if (path is null || !Path.IsPathFullyQualified(path))
+            if (Path.IsPathRooted(FilePath))
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
             }
 
-            return new OwnerOnlyJsonConfigurationProvider(this, path, provider);
+            return OwnerOnlyCredentialFile.WithIoDeadline(_ =>
+            {
+                bool ownsProvider = !builder.Properties.ContainsKey("FileProvider");
+                IFileProvider provider = builder.GetFileProvider();
+                try
+                {
+                    string? path;
+                    if (provider is PhysicalFileProvider physical)
+                    {
+                        path = Path.GetFullPath(FilePath, physical.Root);
+                        if (!path.StartsWith(physical.Root, OperatingSystem.IsWindows()
+                            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                        {
+                            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
+                        }
+                    }
+                    else
+                    {
+                        path = provider.GetFileInfo(FilePath).PhysicalPath;
+                    }
+
+                    if (path is null || !Path.IsPathFullyQualified(path))
+                    {
+                        throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
+                    }
+
+                    return new OwnerOnlyJsonConfigurationProvider(this, path, provider, ownsProvider);
+                }
+                catch
+                {
+                    if (ownsProvider)
+                    {
+                        (provider as IDisposable)?.Dispose();
+                    }
+
+                    throw;
+                }
+            });
         }
-        catch (UnsafeCredentialFileException)
+        catch (UnsafeCredentialFileException ex) when (ex.Reason != CredentialFileFailureReason.IoFailure)
         {
             throw;
         }

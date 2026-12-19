@@ -59,7 +59,14 @@ public static partial class FoldersServerHostComposition
             {
                 if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
                 {
-                    ReportKeyReloadFailure(activeLogger, CredentialFileConstants.RejectionMessage, reason);
+                    CredentialReloadDiagnostics.Rejected(activeLogger, CredentialFileConstants.RejectionMessage, reason);
+                }
+            },
+            onNotificationFailed: type =>
+            {
+                if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
+                {
+                    CredentialReloadDiagnostics.NotificationFailed(activeLogger, type);
                 }
             });
 
@@ -310,6 +317,8 @@ public static partial class FoldersServerHostComposition
     /// <param name="currentConfiguration">The current configuration used to read the file path and permission policy.</param>
     /// <param name="logger">Optional metadata-only logger notified if initial load or reload is rejected.</param>
     /// <param name="onReloadRejected">Optional metadata-only callback invoked when a live reload is rejected.</param>
+    /// <param name="onNotificationFailed">Observer for post-publication subscriber failures.</param>
+    /// <param name="timeProvider">Optional clock for validation.</param>
     /// <param name="platform">Optional credential-file platform seam for hermetic tests.</param>
     /// <exception cref="UnsafeCredentialFileException">
     /// Thrown with the constant metadata-only diagnostic when the permission policy is invalid or the initial
@@ -320,7 +329,9 @@ public static partial class FoldersServerHostComposition
         IConfiguration currentConfiguration,
         ILogger? logger = null,
         Action<CredentialFileFailureReason>? onReloadRejected = null,
-        ICredentialFilePlatform? platform = null)
+        ICredentialFilePlatform? platform = null,
+        Action<string>? onNotificationFailed = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         ArgumentNullException.ThrowIfNull(currentConfiguration);
@@ -339,7 +350,7 @@ public static partial class FoldersServerHostComposition
             ? onReloadRejected
             : reason =>
             {
-                ReportKeyReloadFailure(logger, CredentialFileConstants.RejectionMessage, reason);
+                CredentialReloadDiagnostics.Rejected(logger, CredentialFileConstants.RejectionMessage, reason);
                 onReloadRejected?.Invoke(reason);
             };
 
@@ -350,7 +361,18 @@ public static partial class FoldersServerHostComposition
                 policy,
                 reloadOnChange: true,
                 platform: platform,
-                onReloadRejected: combinedReloadCallback));
+                onReloadRejected: combinedReloadCallback,
+                onNotificationFailed: type =>
+                {
+                    if (logger is not null)
+                    {
+                        CredentialReloadDiagnostics.NotificationFailed(logger, type);
+                    }
+
+                    onNotificationFailed?.Invoke(type);
+                },
+                validate: ValidateKeyRotation,
+                timeProvider: timeProvider));
         }
         catch (UnsafeCredentialFileException ex)
         {
@@ -398,27 +420,38 @@ public static partial class FoldersServerHostComposition
         string rejectionMessage,
         CredentialFileFailureReason failureReason);
 
-    private static void ReportKeyReloadFailure(ILogger logger, string message, CredentialFileFailureReason reason)
+    private static IDisposable ValidateKeyRotation(IDisposable? previous, IConfiguration candidate, DateTimeOffset now)
     {
-        if (reason == CredentialFileFailureReason.NotificationFailed)
+        using ConfidentialTenantKeyRing fresh = ConfigurationConfidentialTenantKeyLoader.LoadKeyRing(candidate, now);
+        IConfigurationSection[] tenants = candidate.GetSection("Folders:Confidentiality:Tenants").GetChildren().ToArray();
+        if (tenants.Length == 0 || tenants.Any(tenant =>
+            fresh.GetActiveKeyAliasId(tenant.Key, now) is null ||
+            string.IsNullOrWhiteSpace(tenant[ConfidentialTenantKeyRingOptions.ActiveKeyBase64Key])
+                && string.IsNullOrWhiteSpace(tenant[ConfidentialTenantKeyRingOptions.ActiveKeyHexKey])
+                && tenant.GetSection("Keys").GetChildren().ToArray() is [var only]
+                && bool.TryParse(only["IsActive"], out bool active) && !active))
         {
-            LogKeyNotificationFailed(logger);
-            return;
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
         }
 
-        LogConfidentialKeyReloadRejected(logger, message, reason);
+        ConfidentialTenantKeyRing preview = previous is ConfidentialTenantKeyRing history
+            ? history.PreviewTransition(fresh) : new();
+        try
+        {
+            foreach (IConfigurationSection tenant in tenants)
+            {
+                if (!ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(candidate, preview, tenant.Key, now))
+                {
+                    throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+                }
+            }
+
+            return preview;
+        }
+        catch
+        {
+            preview.Dispose();
+            throw;
+        }
     }
-
-    [LoggerMessage(EventId = 13305, Level = LogLevel.Warning,
-        Message = "Confidential key configuration updated. A reload subscriber failed.")]
-    private static partial void LogKeyNotificationFailed(ILogger logger);
-
-    [LoggerMessage(
-        EventId = 13302,
-        Level = LogLevel.Warning,
-        Message = "Confidential key configuration reload rejected; retaining prior valid configuration: {RejectionMessage} (reason: {FailureReason}).")]
-    private static partial void LogConfidentialKeyReloadRejected(
-        ILogger logger,
-        string rejectionMessage,
-        CredentialFileFailureReason failureReason);
 }

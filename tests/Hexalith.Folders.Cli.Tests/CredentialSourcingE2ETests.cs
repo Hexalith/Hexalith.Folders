@@ -38,33 +38,38 @@ public sealed class CredentialSourcingE2ETests
             "--request", "{}");
 
         exit.ShouldBe(0);
-        harness.ClientFactoryInvoked.ShouldBeTrue();
-        string.Equals(harness.CapturedToken, "env-token", StringComparison.Ordinal).ShouldBeTrue();
+        harness.ClientFactoryInvoked.ShouldBeTrue("Expected credential invariant was not satisfied.");
+        string.Equals(harness.CapturedToken, "env-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Fact]
     public async Task CredentialsFileTokenResolvesThroughTheCliWhenNoEnvironmentToken()
     {
         CliTestHarness harness = new();
-        harness.WriteCredentialsFile("default", "file-token");
-        _ = harness.UseRealClient(HttpStatusCode.Accepted, TestData.AcceptedJson());
-
-        // No env token and no --token flag: the credentials-file layer must win.
-        int exit = await harness.RunAsync(
-            "folder", "create-repo-backed",
-            "--base-address", BaseAddress,
-            "--task-id", "task_1",
-            "--idempotency-key", "key_1",
-            "--request", "{}");
-
-        exit.ShouldBe(0);
-        harness.ClientFactoryInvoked.ShouldBeTrue();
-        string.Equals(harness.CapturedToken, "file-token", StringComparison.Ordinal).ShouldBeTrue();
-
-        if (File.Exists(harness.CredentialsFilePath))
+        try
         {
-            File.Delete(harness.CredentialsFilePath);
-            Directory.Delete(Path.GetDirectoryName(harness.CredentialsFilePath)!);
+            harness.WriteCredentialsFile("default", "file-token");
+            _ = harness.UseRealClient(HttpStatusCode.Accepted, TestData.AcceptedJson());
+
+            // No env token and no --token flag: the credentials-file layer must win.
+            int exit = await harness.RunAsync(
+                "folder", "create-repo-backed",
+                "--base-address", BaseAddress,
+                "--task-id", "task_1",
+                "--idempotency-key", "key_1",
+                "--request", "{}");
+
+            exit.ShouldBe(0);
+            harness.ClientFactoryInvoked.ShouldBeTrue("Expected credential invariant was not satisfied.");
+            string.Equals(harness.CapturedToken, "file-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        }
+        finally
+        {
+            string directory = Path.GetDirectoryName(harness.CredentialsFilePath)!;
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
         }
     }
 
@@ -83,8 +88,8 @@ public sealed class CredentialSourcingE2ETests
             "--request", "{}");
 
         exit.ShouldBe(0);
-        harness.ClientFactoryInvoked.ShouldBeTrue();
-        string.Equals(harness.CapturedToken, "flag-token", StringComparison.Ordinal).ShouldBeTrue();
+        harness.ClientFactoryInvoked.ShouldBeTrue("Expected credential invariant was not satisfied.");
+        string.Equals(harness.CapturedToken, "flag-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Fact]
@@ -103,6 +108,6 @@ public sealed class CredentialSourcingE2ETests
             "--request", "{}");
 
         exit.ShouldBe(0);
-        string.Equals(harness.CapturedToken, "env-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(harness.CapturedToken, "env-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 }

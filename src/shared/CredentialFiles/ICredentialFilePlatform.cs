@@ -59,9 +59,11 @@ internal interface ICredentialFilePlatform
     /// <param name="content">The raw bytes to persist.</param>
     /// <param name="maxBytes">The maximum permitted byte length.</param>
     /// <param name="cancellationToken">A cancellation token enforcing caller cancellation or timeout.</param>
+    /// <param name="policy">Permission policy for an existing destination.</param>
     void WriteAllBytesAtomic(
         string path,
         ReadOnlySpan<byte> content,
         int maxBytes,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed);
 }

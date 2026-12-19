@@ -49,13 +49,13 @@ internal static class UnixCredentialNativeMethods
     public static int RenameAt(int oldDirFd, string oldPath, int newDirFd, string newPath)
         => RenameAtNative(oldDirFd, oldPath, newDirFd, newPath);
 
-    /// <summary>POSIX UnlinkAt operation.</summary>
-    public static int UnlinkAt(int dirFd, string path, int flags)
-        => UnlinkAtNative(dirFd, path, flags);
+    /// <summary>Unlinks a sibling entry, returning zero or the native error number.</summary>
+    public static int UnlinkAt(int dirFd, string path)
+        => UnlinkAtNative(dirFd, path, 0) == 0 ? 0 : Marshal.GetLastPInvokeError();
 
-    /// <summary>POSIX Fsync operation.</summary>
+    /// <summary>Syncs a descriptor, returning zero or the native error number.</summary>
     public static int Fsync(int fd)
-        => FsyncNative(fd);
+        => FsyncNative(fd) == 0 ? 0 : Marshal.GetLastPInvokeError();
 
     /// <summary>POSIX TryFstat operation.</summary>
     public static bool TryFstat(int fd, byte[] buffer, out int errno)

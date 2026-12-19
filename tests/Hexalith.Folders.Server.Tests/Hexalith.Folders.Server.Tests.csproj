@@ -8,6 +8,7 @@
     <Compile Remove="Provisioning/ProvisioningQualification*.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../shared/CredentialFiles/*.cs" Link="CredentialFiles/%(Filename)%(Extension)" />
     <Compile Include="../shared/AuditLeakage/*.cs" Link="AuditLeakage/%(Filename)%(Extension)" />
   </ItemGroup>
 

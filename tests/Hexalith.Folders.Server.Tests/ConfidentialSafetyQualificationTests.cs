@@ -123,17 +123,17 @@ public sealed class ConfidentialSafetyQualificationTests
             using (IServiceScope scope = app.Services.CreateScope())
             {
                 ConfidentialEventWriteBoundary boundary = scope.ServiceProvider.GetRequiredService<ConfidentialEventWriteBoundary>();
-                boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.FilePath, "docs/cafe\u0301.md", out string nfdToken, out _).ShouldBeTrue();
-                boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.FilePath, "docs/caf\u00e9.md", out string nfcToken, out _).ShouldBeTrue();
-                string.Equals(nfdToken, nfcToken, StringComparison.Ordinal).ShouldBeTrue();
-                ConfidentialCorrelationToken.TryParse(nfdToken, out _).ShouldBeTrue();
+                boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.FilePath, "docs/cafe\u0301.md", out string nfdToken, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
+                boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.FilePath, "docs/caf\u00e9.md", out string nfcToken, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
+                string.Equals(nfdToken, nfcToken, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+                ConfidentialCorrelationToken.TryParse(nfdToken, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
                 // Tokenize EVERY corpus sentinel through the boundary and verify zero cleartext in alias store or logs.
                 foreach (string sentinel in corpusSentinels)
                 {
-                    boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.CommitMessage, sentinel, out string sentinelToken, out _).ShouldBeTrue();
-                    ConfidentialCorrelationToken.TryParse(sentinelToken, out _).ShouldBeTrue();
-                    sentinelToken.Contains(sentinel, StringComparison.Ordinal).ShouldBeFalse();
+                    boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.CommitMessage, sentinel, out string sentinelToken, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
+                    ConfidentialCorrelationToken.TryParse(sentinelToken, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
+                    sentinelToken.Contains(sentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
                 }
             }
 
@@ -229,8 +229,8 @@ public sealed class ConfidentialSafetyQualificationTests
             foreach (string surface in new[] { eventsSurface, stateSurface, aliasSurface, telemetrySurface, logsSurface })
             {
                 AssertZeroLeakage(surface, corpusSentinels);
-                surface.Contains("cafe\u0301", StringComparison.Ordinal).ShouldBeFalse();
-                surface.Contains("caf\u00e9", StringComparison.Ordinal).ShouldBeFalse();
+                surface.Contains("cafe\u0301", StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+                surface.Contains("caf\u00e9", StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
             }
         }
         finally
@@ -255,44 +255,44 @@ public sealed class ConfidentialSafetyQualificationTests
         InProcessProcessForwardingGatewayClient gateway = new();
 
         string keyFilePath = Path.Combine(Path.GetTempPath(), $"folders-key-rot-{Guid.NewGuid():N}", "keys.json");
-        await WriteKeyConfigJsonAsync(
-            keyFilePath,
-            new
-            {
-                Folders = new
+        WebApplication? app = null;
+        try
+        {
+            await WriteKeyConfigJsonAsync(
+                keyFilePath,
+                new
                 {
-                    Confidentiality = new
+                    Folders = new
                     {
-                        Tenants = new Dictionary<string, object>
+                        Confidentiality = new
                         {
-                            [TenantA] = new
+                            Tenants = new Dictionary<string, object>
                             {
-                                ConfidentialFields = new[]
+                                [TenantA] = new
                                 {
-                                    ConfidentialOperationalFieldCatalog.RepositoryName,
-                                    ConfidentialOperationalFieldCatalog.BranchRef,
-                                    ConfidentialOperationalFieldCatalog.FilePath,
-                                    ConfidentialOperationalFieldCatalog.CommitMessage,
-                                },
-                                Keys = new object[]
-                                {
-                                    new
+                                    ConfidentialFields = new[]
                                     {
-                                        KeyAliasId = "k1",
-                                        KeyBase64 = Key1Base64,
-                                        IsActive = true,
+                                        ConfidentialOperationalFieldCatalog.RepositoryName,
+                                        ConfidentialOperationalFieldCatalog.BranchRef,
+                                        ConfidentialOperationalFieldCatalog.FilePath,
+                                        ConfidentialOperationalFieldCatalog.CommitMessage,
+                                    },
+                                    Keys = new object[]
+                                    {
+                                        new
+                                        {
+                                            KeyAliasId = "k1",
+                                            KeyBase64 = Key1Base64,
+                                            IsActive = true,
+                                        },
                                     },
                                 },
                             },
                         },
                     },
                 },
-            },
-            token).ConfigureAwait(true);
+                token).ConfigureAwait(true);
 
-        WebApplication? app = null;
-        try
-        {
             app = await BuildTestAppAsync(
                 gateway,
                 readModelStore,
@@ -306,7 +306,7 @@ public sealed class ConfidentialSafetyQualificationTests
                     services.RemoveAll<TimeProvider>();
                     services.AddSingleton<TimeProvider>(clock);
                 },
-                configureBuilder: builder => LoadVerifiedKeys(builder, keyFilePath)).ConfigureAwait(true);
+                configureBuilder: builder => LoadVerifiedKeys(builder, keyFilePath, clock)).ConfigureAwait(true);
 
             IConfigurationRoot configRoot = (IConfigurationRoot)app.Configuration;
             using HttpClient client = app.GetTestClient();
@@ -322,7 +322,7 @@ public sealed class ConfidentialSafetyQualificationTests
             using (IServiceScope scope1 = app.Services.CreateScope())
             {
                 ConfidentialEventWriteBoundary boundary = scope1.ServiceProvider.GetRequiredService<ConfidentialEventWriteBoundary>();
-                boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.BranchRef, BranchSentinel, out canonicalUnderK1, out ConfidentialEventWriteOutcome outcome).ShouldBeTrue();
+                boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.BranchRef, BranchSentinel, out canonicalUnderK1, out ConfidentialEventWriteOutcome outcome).ShouldBeTrue("Expected credential invariant was not satisfied.");
                 outcome.ActiveKeyAliasId.ShouldBe("k1");
             }
 
@@ -397,15 +397,15 @@ public sealed class ConfidentialSafetyQualificationTests
             using (IServiceScope scope2 = app.Services.CreateScope())
             {
                 ConfidentialEventWriteBoundary boundary = scope2.ServiceProvider.GetRequiredService<ConfidentialEventWriteBoundary>();
-                boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.BranchRef, BranchSentinel, out string correlatedAfterRotation, out ConfidentialEventWriteOutcome outcome).ShouldBeTrue();
-                string.Equals(correlatedAfterRotation, canonicalUnderK1, StringComparison.Ordinal).ShouldBeTrue();
+                boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.BranchRef, BranchSentinel, out string correlatedAfterRotation, out ConfidentialEventWriteOutcome outcome).ShouldBeTrue("Expected credential invariant was not satisfied.");
+                string.Equals(correlatedAfterRotation, canonicalUnderK1, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
                 outcome.ActiveKeyAliasId.ShouldBe("k2");
             }
 
             // 5. TryRetireKeyAlias("k1") MUST block with OpenLeasesOrRetries while the workspace lock is held!
             ConfidentialAliasCorrelationService correlationService = app.Services.GetRequiredService<ConfidentialAliasCorrelationService>();
             ConfidentialKeyRetirementResult blockedRetirement = correlationService.TryRetireKeyAlias(TenantA, "k1", clock.GetUtcNow());
-            blockedRetirement.IsRetired.ShouldBeFalse();
+            blockedRetirement.IsRetired.ShouldBeFalse("Unexpected credential or diagnostic state.");
             blockedRetirement.Status.ShouldBe(ConfidentialKeyRetirementStatus.OpenLeasesOrRetries);
             blockedRetirement.OpenLeaseCount.ShouldBe(1);
 
@@ -438,10 +438,10 @@ public sealed class ConfidentialSafetyQualificationTests
             postRelease.UncoveredLiveBindingCount.ShouldBe(0);
 
             ConfidentialKeyRetirementResult retiredK1 = correlationService.TryRetireKeyAlias(TenantA, "k1", clock.GetUtcNow());
-            retiredK1.IsRetired.ShouldBeTrue();
+            retiredK1.IsRetired.ShouldBeTrue("Expected credential invariant was not satisfied.");
             retiredK1.Status.ShouldBe(ConfidentialKeyRetirementStatus.Retired);
             retiredK1.OpenLeaseCount.ShouldBe(0);
-            keyRing.IsKeyMaterialZeroed(TenantA, "k1").ShouldBeTrue();
+            keyRing.IsKeyMaterialZeroed(TenantA, "k1").ShouldBeTrue("Expected credential invariant was not satisfied.");
 
             // 7. Acquire a second lock under k2, rotate k2 -> k3, explicitly expire k2 BEFORE releasing the second lock,
             //    and verify release STILL closes k2's tracked lease window cleanly via CloseWindowAcrossTrackedAliases!
@@ -477,8 +477,8 @@ public sealed class ConfidentialSafetyQualificationTests
             string key3Base64 = Convert.ToBase64String(key3Bytes);
             clock.Advance(TimeSpan.FromMinutes(1));
             keyRing.RotateActiveKey(TenantA, "k3", key3Bytes, clock.GetUtcNow());
-            keyRing.ExpireKeyAlias(TenantA, "k2", clock.GetUtcNow()).ShouldBeTrue();
-            keyRing.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeTrue();
+            keyRing.ExpireKeyAlias(TenantA, "k2", clock.GetUtcNow()).ShouldBeTrue("Expected credential invariant was not satisfied.");
+            keyRing.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeTrue("Expected credential invariant was not satisfied.");
 
             using (HttpRequestMessage release2Req = CreateRequest(
                 HttpMethod.Post,
@@ -504,11 +504,11 @@ public sealed class ConfidentialSafetyQualificationTests
 
             // Verify alias store JSON contains zero raw sentinels and zero raw keys.
             string rawAliasJson = readModelStore.ReadRawJson("statestore", $"{TenantA}:folders:confidential:aliases");
-            rawAliasJson.Contains(canonicalUnderK1, StringComparison.Ordinal).ShouldBeTrue();
-            rawAliasJson.Contains(BranchSentinel, StringComparison.Ordinal).ShouldBeFalse();
-            rawAliasJson.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
-            rawAliasJson.Contains(Key2Base64, StringComparison.Ordinal).ShouldBeFalse();
-            rawAliasJson.Contains(key3Base64, StringComparison.Ordinal).ShouldBeFalse();
+            rawAliasJson.Contains(canonicalUnderK1, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+            rawAliasJson.Contains(BranchSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+            rawAliasJson.Contains(Key1Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+            rawAliasJson.Contains(Key2Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+            rawAliasJson.Contains(key3Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
         }
         finally
         {
@@ -517,10 +517,10 @@ public sealed class ConfidentialSafetyQualificationTests
                 await app.DisposeAsync().ConfigureAwait(true);
             }
 
-            if (File.Exists(keyFilePath))
+            string directory = Path.GetDirectoryName(keyFilePath)!;
+            if (Directory.Exists(directory))
             {
-                File.Delete(keyFilePath);
-                Directory.Delete(Path.GetDirectoryName(keyFilePath)!);
+                Directory.Delete(directory, recursive: true);
             }
         }
     }
@@ -555,7 +555,7 @@ public sealed class ConfidentialSafetyQualificationTests
             .Build();
 
         using ConfidentialTenantKeyRing keyRing = new();
-        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(config, keyRing, TenantA, BaseTime).ShouldBeTrue();
+        ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(config, keyRing, TenantA, BaseTime).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
         ConflictInjectingAliasStore conflictStore = new(conflictMode);
         ConfidentialAliasCorrelationService correlationService = new(keyRing, conflictStore);
@@ -578,9 +578,9 @@ public sealed class ConfidentialSafetyQualificationTests
             out string canonical,
             out ConfidentialEventWriteOutcome outcome);
 
-        ok.ShouldBeFalse();
-        canonical.ShouldBeEmpty();
-        outcome.IsAllowed.ShouldBeFalse();
+        ok.ShouldBeFalse("Unexpected credential or diagnostic state.");
+        canonical.Length.ShouldBe(0, "Failed tokenization must return an empty canonical token.");
+        outcome.IsAllowed.ShouldBeFalse("Unexpected credential or diagnostic state.");
         outcome.DisclosureState.ShouldBe(ConfidentialDisclosureState.Withheld);
         outcome.ReasonCode.ShouldBe(expectedReasonCode);
 
@@ -595,16 +595,16 @@ public sealed class ConfidentialSafetyQualificationTests
         httpContext.Response.StatusCode.ShouldBe(StatusCodes.Status422UnprocessableEntity);
         bodyStream.Position = 0;
         string responseJson = await new StreamReader(bodyStream, Encoding.UTF8).ReadToEndAsync(token).ConfigureAwait(true);
-        responseJson.Contains("\"visibility\":\"withheld\"", StringComparison.Ordinal).ShouldBeTrue();
-        responseJson.Contains(expectedReasonCode, StringComparison.Ordinal).ShouldBeTrue();
-        responseJson.Contains(RepoSentinel, StringComparison.Ordinal).ShouldBeFalse();
-        responseJson.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
-        responseJson.Contains(Key2Base64, StringComparison.Ordinal).ShouldBeFalse();
+        responseJson.Contains("\"visibility\":\"withheld\"", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        responseJson.Contains(expectedReasonCode, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        responseJson.Contains(RepoSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        responseJson.Contains(Key1Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        responseJson.Contains(Key2Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
 
         string logs = string.Join('\n', logCapture.Messages);
-        logs.Contains(RepoSentinel, StringComparison.Ordinal).ShouldBeFalse();
-        logs.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
-        logs.Contains(Key2Base64, StringComparison.Ordinal).ShouldBeFalse();
+        logs.Contains(RepoSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        logs.Contains(Key1Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        logs.Contains(Key2Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
 
         // Verify non-disclosing ToString() across every confidentiality primitive.
         foreach (string diagnosticLabel in new[]
@@ -614,10 +614,10 @@ public sealed class ConfidentialSafetyQualificationTests
             new EventStoreConfidentialAliasStore(new InMemoryReadModelStoreDouble()).ToString(),
         })
         {
-            diagnosticLabel.Contains(RepoSentinel, StringComparison.Ordinal).ShouldBeFalse();
-            diagnosticLabel.Contains(TenantA, StringComparison.Ordinal).ShouldBeFalse();
-            diagnosticLabel.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
-            diagnosticLabel.Contains(Key1Hex, StringComparison.Ordinal).ShouldBeFalse();
+            diagnosticLabel.Contains(RepoSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+            diagnosticLabel.Contains(TenantA, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+            diagnosticLabel.Contains(Key1Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+            diagnosticLabel.Contains(Key1Hex, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
         }
     }
 
@@ -633,41 +633,41 @@ public sealed class ConfidentialSafetyQualificationTests
             ConfidentialOperationalFieldCatalog.FilePath,
             PathSentinel,
             keyCopy);
-        ConfidentialCorrelationToken.TryParse(valid.Value, out _).ShouldBeTrue();
-        valid.Value.Contains(PathSentinel, StringComparison.Ordinal).ShouldBeFalse();
-        string.Equals(valid.ToString(), nameof(ConfidentialCorrelationToken), StringComparison.Ordinal).ShouldBeTrue();
+        ConfidentialCorrelationToken.TryParse(valid.Value, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        valid.Value.Contains(PathSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        string.Equals(valid.ToString(), nameof(ConfidentialCorrelationToken), StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
         // Error path: short key throws ArgumentException without echoing key bytes or sentinel cleartext.
         byte[] shortKey = [1, 2, 3, 4];
         ArgumentException shortKeyEx = Should.Throw<ArgumentException>(() =>
             ConfidentialValueTokenizer.Tokenize(TenantA, ConfidentialOperationalFieldCatalog.FilePath, PathSentinel, shortKey));
-        shortKeyEx.Message.Contains(PathSentinel, StringComparison.Ordinal).ShouldBeFalse();
-        shortKeyEx.Message.Contains(Convert.ToBase64String(shortKey), StringComparison.Ordinal).ShouldBeFalse();
+        shortKeyEx.Message.Contains(PathSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        shortKeyEx.Message.Contains(Convert.ToBase64String(shortKey), StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
 
         // Error path: empty field or invalid Unicode surrogate throws ArgumentException without echoing sentinel cleartext.
         ArgumentException fieldEx = Should.Throw<ArgumentException>(() =>
             ConfidentialValueTokenizer.Tokenize(TenantA, " ", PathSentinel, keyCopy));
-        fieldEx.Message.Contains(PathSentinel, StringComparison.Ordinal).ShouldBeFalse();
-        fieldEx.Message.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
+        fieldEx.Message.Contains(PathSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        fieldEx.Message.Contains(Key1Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
 
         ArgumentException surrogateEx = Should.Throw<ArgumentException>(() =>
             ConfidentialValueTokenizer.Tokenize(TenantA, ConfidentialOperationalFieldCatalog.FilePath, PathSentinel + "\uD800", keyCopy));
-        surrogateEx.Message.Contains(PathSentinel, StringComparison.Ordinal).ShouldBeFalse();
-        surrogateEx.Message.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
+        surrogateEx.Message.Contains(PathSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        surrogateEx.Message.Contains(Key1Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
 
         // Key ring zeroization on expire, remove, and dispose.
         using ConfidentialTenantKeyRing ring = new();
         ring.RegisterInitialActiveKey(TenantA, "k1", keyCopy, BaseTime);
         ring.RotateActiveKey(TenantA, "k2", Key2, BaseTime.AddMinutes(1));
-        ring.IsKeyMaterialZeroed(TenantA, "k1").ShouldBeFalse();
-        ring.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeFalse();
+        ring.IsKeyMaterialZeroed(TenantA, "k1").ShouldBeFalse("Unexpected credential or diagnostic state.");
+        ring.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeFalse("Unexpected credential or diagnostic state.");
 
-        ring.ExpireKeyAlias(TenantA, "k1", BaseTime.AddMinutes(2)).ShouldBeTrue();
-        ring.IsKeyMaterialZeroed(TenantA, "k1").ShouldBeTrue();
-        ring.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeFalse();
+        ring.ExpireKeyAlias(TenantA, "k1", BaseTime.AddMinutes(2)).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        ring.IsKeyMaterialZeroed(TenantA, "k1").ShouldBeTrue("Expected credential invariant was not satisfied.");
+        ring.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeFalse("Unexpected credential or diagnostic state.");
 
         ring.Dispose();
-        ring.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeTrue();
+        ring.IsKeyMaterialZeroed(TenantA, "k2").ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     /// <summary>
@@ -721,9 +721,9 @@ public sealed class ConfidentialSafetyQualificationTests
 
             using IServiceScope scope = app.Services.CreateScope();
             ConfidentialEventWriteBoundary boundary = scope.ServiceProvider.GetRequiredService<ConfidentialEventWriteBoundary>();
-            boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.BranchRef, BranchSentinel, out string validBranchToken, out _).ShouldBeTrue();
-            boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.FilePath, PathSentinel, out string validPathToken, out _).ShouldBeTrue();
-            boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.CommitMessage, CommitTitleSentinel, out string validCommitToken, out _).ShouldBeTrue();
+            boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.BranchRef, BranchSentinel, out string validBranchToken, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
+            boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.FilePath, PathSentinel, out string validPathToken, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
+            boundary.TryTokenizeOrVerifyField(TenantA, ConfidentialOperationalFieldCatalog.CommitMessage, CommitTitleSentinel, out string validCommitToken, out _).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
             SeedBoundFolderForCommit(folderRepository, TenantA, folderId, "repo_binding_fin_1", validBranchToken);
             SeedPreparedLockedWorkspace(folderRepository, TenantA, folderId, workspaceId, "repo_binding_fin_1", "task_fin_001");
@@ -806,9 +806,9 @@ public sealed class ConfidentialSafetyQualificationTests
                 .ConfigureAwait(true);
 
             // Both the returned DomainResult AND FoldersDomainAdmissionScope.FinalizedDomainResult MUST be rejected (not the pre-guard accepted commit!).
-            processed.IsRejection.ShouldBeTrue();
+            processed.IsRejection.ShouldBeTrue("Expected credential invariant was not satisfied.");
             admissionScope.FinalizedDomainResult.ShouldNotBeNull();
-            admissionScope.FinalizedDomainResult.IsRejection.ShouldBeTrue();
+            admissionScope.FinalizedDomainResult.IsRejection.ShouldBeTrue("Expected credential invariant was not satisfied.");
             admissionScope.FinalizedDomainResult.ShouldBeSameAs(processed);
 
             // Telemetry observation MUST record Withheld when confidentiality came solely from WorkspaceFilePolicy:ProtectionMode!
@@ -891,7 +891,7 @@ public sealed class ConfidentialSafetyQualificationTests
         defaultCatalog.EvaluateCommand(
             "Hexalith.Folders.Commands.ConfigureBranchRefPolicy",
             ConfidentialOperationPolicySnapshot.WithConfidentialFields(TenantA, [ConfidentialOperationalFieldCatalog.BranchRef]),
-            ProviderConfidentialCapabilityCatalog.ForgejoProviderFamily).IsAdmitted.ShouldBeFalse();
+            ProviderConfidentialCapabilityCatalog.ForgejoProviderFamily).IsAdmitted.ShouldBeFalse("Unexpected credential or diagnostic state.");
 
         // 3. Invalid override (missing HasProvenOpaqueProviderHandle=true) fails closed.
         IConfiguration missingProofConfig = new ConfigurationBuilder()
@@ -933,11 +933,11 @@ public sealed class ConfidentialSafetyQualificationTests
         overrideCatalog.EvaluateCommand(
             "Hexalith.Folders.Commands.ConfigureBranchRefPolicy",
             ConfidentialOperationPolicySnapshot.WithConfidentialFields(TenantA, [ConfidentialOperationalFieldCatalog.BranchRef]),
-            ProviderConfidentialCapabilityCatalog.ForgejoProviderFamily).IsAdmitted.ShouldBeTrue();
+            ProviderConfidentialCapabilityCatalog.ForgejoProviderFamily).IsAdmitted.ShouldBeTrue("Expected credential invariant was not satisfied.");
         overrideCatalog.EvaluateCommand(
             "Hexalith.Folders.Commands.CommitWorkspace",
             ConfidentialOperationPolicySnapshot.WithConfidentialFields(TenantA, [ConfidentialOperationalFieldCatalog.BranchRef]),
-            ProviderConfidentialCapabilityCatalog.ForgejoProviderFamily).IsAdmitted.ShouldBeFalse();
+            ProviderConfidentialCapabilityCatalog.ForgejoProviderFamily).IsAdmitted.ShouldBeFalse("Unexpected credential or diagnostic state.");
     }
 
     /// <summary>
@@ -950,7 +950,15 @@ public sealed class ConfidentialSafetyQualificationTests
     {
         CancellationToken token = TestContext.Current.CancellationToken;
         string tempDir = Path.Combine(Path.GetTempPath(), "folders-live-reload-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDir);
+        if (OperatingSystem.IsWindows())
+        {
+            using var parent = new NativeWindowsAclStore().OpenParent(tempDir, createMissing: true);
+        }
+        else
+        {
+            Directory.CreateDirectory(tempDir, CredentialFileConstants.RequiredDirectoryMode);
+            File.SetUnixFileMode(tempDir, CredentialFileConstants.RequiredDirectoryMode);
+        }
         string keyFilePath = Path.Combine(tempDir, "confidential-keys.json");
         string key1Base64 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(SHA256.HashSizeInBytes));
         WebApplication? app = null;
@@ -1042,8 +1050,8 @@ public sealed class ConfidentialSafetyQualificationTests
                 ConfidentialOperationPolicySnapshot reloadedPolicy = checkScope.ServiceProvider
                     .GetRequiredService<IConfidentialOperationPolicySource>()
                     .ResolveForTenant(TenantA);
-                reloadedPolicy.IsPolicyValid.ShouldBeTrue();
-                reloadedPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.BranchRef).ShouldBeTrue();
+                reloadedPolicy.IsPolicyValid.ShouldBeTrue("Expected credential invariant was not satisfied.");
+                reloadedPolicy.IsFieldConfidential(ConfidentialOperationalFieldCatalog.BranchRef).ShouldBeTrue("Expected credential invariant was not satisfied.");
             }
 
             using HttpRequestMessage branchReq = CreateRequest(
@@ -1103,19 +1111,19 @@ public sealed class ConfidentialSafetyQualificationTests
     {
         foreach (string sentinel in sentinels)
         {
-            surface.Contains(sentinel, StringComparison.Ordinal).ShouldBeFalse();
+            surface.Contains(sentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
         }
 
-        surface.Contains(Key1Base64, StringComparison.Ordinal).ShouldBeFalse();
-        surface.Contains(Key2Base64, StringComparison.Ordinal).ShouldBeFalse();
-        surface.Contains(Key1Hex, StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
-        surface.Contains(Key2Hex, StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
+        surface.Contains(Key1Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        surface.Contains(Key2Base64, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        surface.Contains(Key1Hex, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        surface.Contains(Key2Hex, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
     }
 
-    private static void LoadVerifiedKeys(WebApplicationBuilder builder, string path)
+    private static void LoadVerifiedKeys(WebApplicationBuilder builder, string path, TimeProvider? clock = null)
     {
         builder.Configuration["Folders:Confidentiality:KeyConfigFilePath"] = path;
-        FoldersServerHostComposition.LoadConfidentialKeyConfigFile(builder.Configuration, builder.Configuration);
+        FoldersServerHostComposition.LoadConfidentialKeyConfigFile(builder.Configuration, builder.Configuration, timeProvider: clock);
     }
 
     private static Task WriteKeyConfigJsonAsync(string path, object payload, CancellationToken token)

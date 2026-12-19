@@ -8,12 +8,19 @@ namespace Hexalith.Folders.CredentialFiles;
 internal interface IWindowsAclStore
 {
     /// <summary>Traverses directory components without following reparse points.</summary>
+    /// <exception cref="FileNotFoundException">A required directory is absent.</exception>
+    /// <exception cref="DirectoryNotFoundException">A required ancestor is absent.</exception>
     SafeFileHandle OpenParent(string directory, bool createMissing);
+
+    /// <summary>Verifies ownership and effective directory write grants on the pinned staging handle.</summary>
+    void VerifyStagingDirectory(SafeFileHandle parent);
 
     /// <summary>Reads security information from the open file only.</summary>
     WindowsAclSnapshot GetSnapshot(FileStream openStream);
 
-    /// <summary>Opens a single child, requesting effective write and DACL rights for repair.</summary>
+    /// <summary>Opens a single child, requesting DACL modification rights only for repair.</summary>
+    /// <exception cref="FileNotFoundException">The named child is absent.</exception>
+    /// <exception cref="DirectoryNotFoundException">A required ancestor is absent.</exception>
     FileStream OpenReadNoFollow(SafeFileHandle parent, string name, bool requestWriteDac);
 
     /// <summary>Protects the DACL without changing the owner.</summary>

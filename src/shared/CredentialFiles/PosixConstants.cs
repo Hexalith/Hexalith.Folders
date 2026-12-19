@@ -49,6 +49,12 @@ internal static class PosixConstants
     public const int ErrnoNotDir = 20;
     /// <summary>POSIX ErrnoIsDir value.</summary>
     public const int ErrnoIsDir = 21;
+    /// <summary>Invalid argument, including a directory that cannot be synced.</summary>
+    public const int ErrnoInvalid = 22;
+    /// <summary>Read-only filesystem.</summary>
+    public const int ErrnoReadOnly = 30;
+    /// <summary>Unsupported operation (EOPNOTSUPP).</summary>
+    public static readonly int ErrnoOperationNotSupported = IsMac ? 102 : 95;
     /// <summary>POSIX ErrnoLoop value.</summary>
     public static readonly int ErrnoLoop = IsMac ? 62 : 40;
 }

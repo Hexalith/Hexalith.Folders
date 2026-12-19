@@ -15,5 +15,5 @@ internal sealed class FaultingCredentialFilePlatform(Exception fault) : ICredent
     public void ValidateExisting(string path, CredentialFilePermissionPolicy policy, int maxBytes, bool allowMissing, CancellationToken cancellationToken) => throw fault;
 
     /// <inheritdoc />
-    public void WriteAllBytesAtomic(string path, ReadOnlySpan<byte> content, int maxBytes, CancellationToken cancellationToken) => throw fault;
+    public void WriteAllBytesAtomic(string path, ReadOnlySpan<byte> content, int maxBytes, CancellationToken cancellationToken, CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed) => throw fault;
 }

@@ -28,6 +28,9 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
     private readonly Func<SafeFileHandle, uint, int>? _fchmodOverride;
     private readonly Action? _beforeOpenTarget;
     private readonly Action<SafeFileHandle>? _beforeFirstWrite;
+    private readonly Func<int, int> _fsync;
+    private readonly Func<int, string, int> _unlinkAt;
+    private readonly Func<int, (IntPtr Handle, int Error, Action<IntPtr> Free)>? _aclProbe;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UnixCredentialFilePlatform"/> class.
@@ -37,18 +40,27 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
     /// <param name="fchmodOverride">Optional seam overriding handle <c>fchmod</c> (returns 0 on success or errno on failure).</param>
     /// <param name="beforeOpenTarget">Optional hook invoked immediately before <c>openat(O_NOFOLLOW)</c> for swap-race tests.</param>
     /// <param name="beforeFirstWrite">Optional observation of the empty verified staging descriptor.</param>
+    /// <param name="fsyncOverride">Optional directory sync returning zero or errno.</param>
+    /// <param name="unlinkAtOverride">Optional sibling cleanup returning zero or errno.</param>
+    /// <param name="aclProbe">Optional Darwin ACL lookup and matching release operation for descriptor tests.</param>
     public UnixCredentialFilePlatform(
         Func<uint>? getEffectiveUid = null,
         Func<SafeFileHandle, UnixStatInfo>? fstatOverride = null,
         Func<SafeFileHandle, uint, int>? fchmodOverride = null,
         Action? beforeOpenTarget = null,
-        Action<SafeFileHandle>? beforeFirstWrite = null)
+        Action<SafeFileHandle>? beforeFirstWrite = null,
+        Func<int, int>? fsyncOverride = null,
+        Func<int, string, int>? unlinkAtOverride = null,
+        Func<int, (IntPtr Handle, int Error, Action<IntPtr> Free)>? aclProbe = null)
     {
         _getEffectiveUid = getEffectiveUid ?? UnixCredentialNativeMethods.GetEffectiveUid;
         _fstatOverride = fstatOverride;
         _fchmodOverride = fchmodOverride;
         _beforeOpenTarget = beforeOpenTarget;
         _beforeFirstWrite = beforeFirstWrite;
+        _fsync = fsyncOverride ?? UnixCredentialNativeMethods.Fsync;
+        _unlinkAt = unlinkAtOverride ?? UnixCredentialNativeMethods.UnlinkAt;
+        _aclProbe = aclProbe ?? (OperatingSystem.IsMacOS() ? ProbeDarwinAcl : null);
     }
 
     /// <summary>Gets the current process effective Unix user identifier (<c>geteuid()</c>).</summary>
@@ -105,7 +117,8 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         string path,
         ReadOnlySpan<byte> content,
         int maxBytes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed)
     {
         EnsureNotCanceled(cancellationToken);
         if (maxBytes <= 0)
@@ -128,7 +141,7 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
 
         uint effectiveUid = _getEffectiveUid();
         VerifyStagingDirectory(parentDir, effectiveUid);
-        ValidateTargetBeforeReplace(parentDir, fileName, cancellationToken);
+        ValidateTargetBeforeReplace(parentDir, fileName, policy, cancellationToken);
 
         string tempFileName = $".{fileName}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}.tmp";
         int tempFd = UnixCredentialNativeMethods.OpenAtCreate(
@@ -162,8 +175,14 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
 
             // The directory excludes other writers. Keep both descriptors pinned to publication.
             VerifyStagingDirectory(parentDir, effectiveUid);
-            ValidateTargetBeforeReplace(parentDir, fileName, cancellationToken);
+            ValidateTargetBeforeReplace(parentDir, fileName, CredentialFilePermissionPolicy.FailClosed, cancellationToken);
             UnixStatInfo staged = VerifyOpenHandle(tempHandle, CredentialFilePermissionPolicy.FailClosed, maxBytes, cancellationToken);
+            // Metadata doubles can omit device/inode. Always compare identities using native data.
+            if (_fstatOverride is not null)
+            {
+                staged = ReadNativeStat(tempHandle);
+            }
+
             if (!TryFstatAtNoFollow(parentDir, tempFileName, out UnixStatInfo named, out _)
                 || named != staged || staged.Size != content.Length)
             {
@@ -179,7 +198,16 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
 
             renamed = true;
 
-            if (UnixCredentialNativeMethods.Fsync(GetDescriptor(parentDir)) != 0)
+            int syncError;
+            do
+            {
+                syncError = _fsync(GetDescriptor(parentDir));
+            }
+            while (syncError == PosixConstants.ErrnoIntr && !cancellationToken.IsCancellationRequested);
+
+            // Some filesystems cannot sync directories. Other failures leave durability unknown.
+            if (syncError is not (0 or PosixConstants.ErrnoInvalid or PosixConstants.ErrnoReadOnly)
+                && syncError != PosixConstants.ErrnoOperationNotSupported)
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
             }
@@ -198,10 +226,21 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         }
         finally
         {
-            if (!renamed && UnixCredentialNativeMethods.UnlinkAt(GetDescriptor(parentDir), tempFileName, 0) != 0
-                && Marshal.GetLastPInvokeError() != PosixConstants.ErrnoNoEntry)
+            if (!renamed)
             {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+                try
+                {
+                    int unlinkError;
+                    do
+                    {
+                        unlinkError = _unlinkAt(GetDescriptor(parentDir), tempFileName);
+                    }
+                    while (unlinkError == PosixConstants.ErrnoIntr);
+                }
+                catch (Exception)
+                {
+                    // Best effort while unwinding. Preserve the originating write failure.
+                }
             }
         }
     }
@@ -219,7 +258,7 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
     internal UnixStatInfo VerifyOpenHandle(
         SafeFileHandle handle,
         CredentialFilePermissionPolicy policy,
-        int maxBytes,
+        long maxBytes,
         CancellationToken cancellationToken)
     {
         EnsureNotCanceled(cancellationToken);
@@ -248,6 +287,11 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
             if (policy != CredentialFilePermissionPolicy.RepairUnsafePermissions)
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafePermissions);
+            }
+
+            if (stat.Size < 0 || stat.Size > maxBytes)
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
             }
 
             EnsureNotCanceled(cancellationToken);
@@ -400,22 +444,32 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         }
     }
 
-    private static void VerifyStagingDirectory(SafeFileHandle directory, uint uid)
+    private void VerifyStagingDirectory(SafeFileHandle directory, uint uid)
     {
         UnixStatInfo stat = ReadNativeStat(directory);
         const uint otherWriters = (uint)(UnixFileMode.GroupWrite | UnixFileMode.OtherWrite);
-        if (!stat.IsDirectory || stat.Uid != uid || (stat.Mode & otherWriters) != 0)
+        if (stat.Uid != uid)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.WrongOwner);
+        }
+
+        if (!stat.IsDirectory || (stat.Mode & otherWriters) != 0)
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafePermissions);
         }
     }
 
-    private void ValidateTargetBeforeReplace(SafeFileHandle parentDir, string fileName, CancellationToken cancellationToken)
+    private void ValidateTargetBeforeReplace(
+        SafeFileHandle parentDir,
+        string fileName,
+        CredentialFilePermissionPolicy policy,
+        CancellationToken cancellationToken)
     {
         using SafeFileHandle? target = OpenTargetForRead(parentDir, fileName, allowMissing: true, cancellationToken);
         if (target is not null)
         {
-            _ = VerifyOpenHandle(target, CredentialFilePermissionPolicy.FailClosed, int.MaxValue, cancellationToken);
+            // No content is read from the destination. Only the replacement has a size limit.
+            _ = VerifyOpenHandle(target, policy, long.MaxValue, cancellationToken);
         }
     }
 
@@ -680,21 +734,27 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
         return ReadNativeStat(handle);
     }
 
-    private static UnixStatInfo ReadNativeStat(SafeFileHandle handle)
+    private static (IntPtr Handle, int Error, Action<IntPtr> Free) ProbeDarwinAcl(int fd)
+    {
+        IntPtr acl = UnixCredentialNativeMethods.GetAcl(fd);
+        return (acl, Marshal.GetLastPInvokeError(), static handle => UnixCredentialNativeMethods.FreeAcl(handle));
+    }
+
+    private UnixStatInfo ReadNativeStat(SafeFileHandle handle)
     {
         byte[] buffer = new byte[StatBufferLength];
         int fd = GetDescriptor(handle);
-        if (OperatingSystem.IsMacOS())
+        if (_aclProbe is not null)
         {
             // Darwin extended ACLs are independent of mode. Never chmod through one.
-            IntPtr acl = UnixCredentialNativeMethods.GetAcl(fd);
+            (IntPtr acl, int errno, Action<IntPtr> free) = _aclProbe(fd);
             if (acl != IntPtr.Zero)
             {
-                _ = UnixCredentialNativeMethods.FreeAcl(acl);
+                free(acl);
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
             }
 
-            if (Marshal.GetLastPInvokeError() != PosixConstants.ErrnoNoEntry)
+            if (errno != PosixConstants.ErrnoNoEntry)
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
             }

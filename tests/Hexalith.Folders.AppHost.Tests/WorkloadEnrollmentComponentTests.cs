@@ -95,10 +95,9 @@ public sealed class WorkloadEnrollmentComponentTests
         }
         finally
         {
-            File.Delete(owned);
             if (Directory.Exists(directory))
             {
-                Directory.Delete(directory);
+                Directory.Delete(directory, recursive: true);
             }
         }
     }

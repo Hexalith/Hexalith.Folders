@@ -24,7 +24,7 @@ public sealed class CredentialResolverTests
             environment: name => name == "HEXALITH_TOKEN" ? "from-env" : null,
             fileReader: _ => "from-file");
 
-        string.Equals(resolver.ResolveToken(), "from-env", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken(), "from-env", StringComparison.Ordinal).ShouldBeTrue("Credential resolution did not honor the configured precedence.");
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class CredentialResolverTests
             environment: _ => null,
             fileReader: _ => null);
 
-        string.Equals(resolver.ResolveToken(), "inline-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken(), "inline-token", StringComparison.Ordinal).ShouldBeTrue("Credential resolution did not honor the configured precedence.");
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class CredentialResolverTests
             environment: _ => null,
             fileReader: path => path == "/secrets/token" ? "file-token\n" : null);
 
-        string.Equals(resolver.ResolveToken(), "file-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken(), "file-token", StringComparison.Ordinal).ShouldBeTrue("Credential resolution did not honor the configured precedence.");
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class CredentialResolverTests
             environment: name => name == "HEXALITH_FOLDERS_AUTH_TOKENFILE" ? "/env-path" : null,
             fileReader: path => path == "/env-path" ? "env-path-token" : null);
 
-        string.Equals(resolver.ResolveToken(), "env-path-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken(), "env-path-token", StringComparison.Ordinal).ShouldBeTrue("Credential resolution did not honor the configured precedence.");
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class CredentialResolverTests
             environment: _ => null,
             fileReader: _ => null);
 
-        (resolver.ResolveToken() is null).ShouldBeTrue();
+        (resolver.ResolveToken() is null).ShouldBeTrue("Credential resolution did not honor the configured precedence.");
     }
 
     [Fact]
@@ -79,6 +79,6 @@ public sealed class CredentialResolverTests
             environment: _ => null,
             fileReader: _ => null);
 
-        (resolver.ResolveToken() is null).ShouldBeTrue();
+        (resolver.ResolveToken() is null).ShouldBeTrue("Credential resolution did not honor the configured precedence.");
     }
 }

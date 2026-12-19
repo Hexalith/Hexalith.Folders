@@ -1284,6 +1284,7 @@ src/shared/AdapterCore/SafeBearerTokenHandler.cs
 src/shared/AdapterCore/TransportFailure.cs
 src/shared/AdapterCore/UnsafeBearerTransportException.cs
 src/shared/CredentialFileConfiguration/CredentialFileWatch.cs
+src/shared/CredentialFileConfiguration/CredentialReloadDiagnostics.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs
 src/shared/CredentialFiles/CredentialFileConstants.cs
@@ -1331,6 +1332,7 @@ tests/Hexalith.Folders.Cli.Tests/BlockingCredentialFilePlatform.cs
 tests/Hexalith.Folders.Cli.Tests/CommandOptionsFreshnessTests.cs
 tests/Hexalith.Folders.Cli.Tests/CommandSurfaceE2ETests.cs
 tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs
+tests/Hexalith.Folders.Cli.Tests/CredentialIoCollection.cs
 tests/Hexalith.Folders.Cli.Tests/CredentialResolverTests.cs
 tests/Hexalith.Folders.Cli.Tests/CredentialSourcingE2ETests.cs
 tests/Hexalith.Folders.Cli.Tests/ErrorProjectionTests.cs
@@ -1453,7 +1455,6 @@ tests/Hexalith.Folders.Server.Tests/ConfidentialOperationPreAdmissionTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialSafetyQualificationTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfigureProviderBindingEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CreateFolderEndpointTests.cs
-tests/Hexalith.Folders.Server.Tests/CredentialTestLogger.cs
 tests/Hexalith.Folders.Server.Tests/CurrentSdkSourceHeadBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/DeniedTenantAccessProjectionStore.cs
 tests/Hexalith.Folders.Server.Tests/DiagnosticBoundaryAuthStub.cs
@@ -1588,7 +1589,6 @@ tests/Hexalith.Folders.Server.Tests/PublicV2CallbackBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/RecordingDiagnosticSeamSpy.cs
 tests/Hexalith.Folders.Server.Tests/RecordingServerOrganizationAclRepository.cs
 tests/Hexalith.Folders.Server.Tests/RepositoryBackedFolderEndpointTests.cs
-tests/Hexalith.Folders.Server.Tests/RotatingCredentialFilePlatform.cs
 tests/Hexalith.Folders.Server.Tests/SafeAuthorizationDenialMappingTests.cs
 tests/Hexalith.Folders.Server.Tests/ScopeCheckingFolderPermissionEvidenceProvider.cs
 tests/Hexalith.Folders.Server.Tests/Security/ContentNeutralizationTests.cs
@@ -1861,7 +1861,7 @@ tests/Hexalith.Folders.UI.Tests/WithheldDisclosureTests.cs
 tests/Hexalith.Folders.UI.Tests/WorkspacePageTests.cs
 tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs
 tests/Hexalith.Folders.Workers.Tests/ConfidentialSemanticIndexingEgressTests.cs
-tests/Hexalith.Folders.Workers.Tests/CredentialTestLogger.cs
+tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj
 tests/Hexalith.Folders.Workers.Tests/SemanticIndexingWorkerRegistrationTests.cs
 tests/fixtures/operational-status-checkpoint-v2-20261022.json
 tests/fixtures/parity-contract.schema.json
@@ -1873,6 +1873,11 @@ tests/shared/AuditLeakage/AuditLeakageCorpus.cs
 tests/shared/AuditLeakage/AuditLeakageMatcher.cs
 tests/shared/AuditLeakage/AuditLeakageSample.cs
 tests/shared/AuditLeakage/UntrustedContentSamples.cs
+tests/shared/CredentialFiles/CredentialReloadTests.cs
+tests/shared/CredentialFiles/CredentialTestLogger.cs
+tests/shared/CredentialFiles/CredentialWatchCollection.cs
+tests/shared/CredentialFiles/RecordingCredentialProvider.cs
+tests/shared/CredentialFiles/RotatingCredentialFilePlatform.cs
 tests/shared/EventStore/RecordingDaprClient.cs
 tests/shared/NativeContent/NativeContentAuthority.cs
 tests/shared/NativeContent/NativeContentClock.cs

@@ -37,7 +37,7 @@ public sealed class CredentialResolverTests : IDisposable
         WriteCredentials("default", "file-token");
         CredentialResolver resolver = new(Env(("HEXALITH_TOKEN", "env-token")), _credentialsPath);
 
-        string.Equals(resolver.ResolveToken("flag-token"), "env-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken("flag-token"), "env-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class CredentialResolverTests : IDisposable
         WriteCredentials("default", "file-token");
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
-        string.Equals(resolver.ResolveToken("flag-token"), "file-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken("flag-token"), "file-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class CredentialResolverTests : IDisposable
     {
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
-        string.Equals(resolver.ResolveToken("flag-token"), "flag-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken("flag-token"), "flag-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class CredentialResolverTests : IDisposable
     {
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
-        (resolver.ResolveToken(tokenOption: null) is null).ShouldBeTrue();
+        (resolver.ResolveToken(tokenOption: null) is null).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class CredentialResolverTests : IDisposable
         WriteCredentials("acme", "acme-token");
         CredentialResolver resolver = new(Env(("HEXALITH_TENANT", "acme")), _credentialsPath);
 
-        string.Equals(resolver.ResolveToken(tokenOption: null), "acme-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken(tokenOption: null), "acme-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class CredentialResolverTests : IDisposable
         OwnerOnlyCredentialFile.WriteTextAtomic(_credentialsPath, "{ not json", cancellationToken: TestContext.Current.CancellationToken);
         CredentialResolver resolver = new(Env(), _credentialsPath);
 
-        string.Equals(resolver.ResolveToken("flag-token"), "flag-token", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(resolver.ResolveToken("flag-token"), "flag-token", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     private void WriteCredentials(string section, string token)
@@ -88,10 +88,10 @@ public sealed class CredentialResolverTests : IDisposable
 
     public void Dispose()
     {
-        if (System.IO.File.Exists(_credentialsPath))
+        string directory = Path.GetDirectoryName(_credentialsPath)!;
+        if (Directory.Exists(directory))
         {
-            System.IO.File.Delete(_credentialsPath);
-            Directory.Delete(Path.GetDirectoryName(_credentialsPath)!);
+            Directory.Delete(directory, recursive: true);
         }
     }
 }

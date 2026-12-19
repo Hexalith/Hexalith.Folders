@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
+using Hexalith.Folders.Tests.Shared.Credentials;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -30,7 +31,8 @@ namespace Hexalith.Folders.Workers.Tests;
 /// live key-rotation reload, unsafe/malformed reload fail-closed retention, and non-vacuous metadata-only
 /// <see cref="ILogger"/> redaction for Workers' <c>Folders:Confidentiality:KeyConfigFilePath</c>.
 /// </summary>
-public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
+[Collection<CredentialWatchCollection>]
+public sealed class ConfidentialKeyFilePermissionsTests : CredentialReloadTests, IDisposable
 {
     private const string UniquePathSentinel = "UNIQUE_PATH_SENTINEL_13_3_WORKERS";
 
@@ -41,8 +43,28 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
     /// <summary>Initializes a new instance of the <see cref="ConfidentialKeyFilePermissionsTests"/> class.</summary>
     public ConfidentialKeyFilePermissionsTests()
     {
-        Directory.CreateDirectory(_sandboxDir);
+        if (OperatingSystem.IsWindows())
+        {
+            using var parent = new NativeWindowsAclStore().OpenParent(_sandboxDir, createMissing: true);
+        }
+        else
+        {
+            Directory.CreateDirectory(_sandboxDir, CredentialFileConstants.RequiredDirectoryMode);
+            File.SetUnixFileMode(_sandboxDir, CredentialFileConstants.RequiredDirectoryMode);
+        }
     }
+
+    /// <inheritdoc />
+    protected override string Sandbox => _sandboxDir;
+
+    /// <inheritdoc />
+    protected override string HostAssembly => typeof(FoldersWorkersHostComposition).Assembly.Location;
+
+    /// <inheritdoc />
+    private protected override void Load(ConfigurationManager config, ICredentialFilePlatform? platform = null,
+        Action<CredentialFileFailureReason>? rejected = null, Action<string>? failed = null)
+        => FoldersWorkersHostComposition.LoadConfidentialKeyConfigFile(config, config, platform: platform,
+            onReloadRejected: rejected, onNotificationFailed: failed);
 
     [Fact]
     public async Task Safe0600ConfidentialKeyFileLoadsIntoWorkersHostConfiguration()
@@ -55,8 +77,8 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
         builder.AddFoldersWorkersHost();
         await using WebApplication app = builder.Build();
 
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k1", StringComparison.Ordinal).ShouldBeTrue();
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"], key1, StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k1", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"], key1, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Theory]
@@ -83,7 +105,7 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
             UnsafeCredentialFileException ex = Should.Throw<UnsafeCredentialFileException>(() =>
                 builder.AddFoldersWorkersHost());
 
-            string.Equals(ex.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
+            string.Equals(ex.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
             AssertNoSentinelsOrPath(ex.ToString());
         }
         finally
@@ -113,7 +135,7 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
         UnsafeCredentialFileException malformedEx = Should.Throw<UnsafeCredentialFileException>(() =>
             CreateWorkersBuilder(malformedFile).AddFoldersWorkersHost());
         malformedEx.Reason.ShouldBe(CredentialFileFailureReason.InvalidFormat);
-        string.Equals(malformedEx.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(malformedEx.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
         AssertNoSentinelsOrPath(malformedEx.ToString());
 
         // 3. Oversize (> 64 KiB)
@@ -136,7 +158,7 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
         // 5. FIFO
         string fifoFile = Path.Combine(_sandboxDir, "keys.fifo");
         using Process mkfifo = Process.Start(new ProcessStartInfo("mkfifo", fifoFile) { UseShellExecute = false })!;
-        mkfifo.WaitForExit(5000).ShouldBeTrue();
+        mkfifo.WaitForExit(5000).ShouldBeTrue("Expected credential invariant was not satisfied.");
         mkfifo.ExitCode.ShouldBe(0);
         Should.Throw<UnsafeCredentialFileException>(() =>
             CreateWorkersBuilder(fifoFile).AddFoldersWorkersHost())
@@ -169,7 +191,7 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
         await using WebApplication app = builder.Build();
 
         GetUnixMode(keyFile).ShouldBe(CredentialFileConstants.RequiredFileMode);
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k1", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k1", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
         // Symlink must still fail closed even under RepairUnsafePermissions.
         string linkFile = Path.Combine(_sandboxDir, "repair-symlink-keys.json");
@@ -192,40 +214,19 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
         }
     }
 
+    /// <summary>Workers consumes file safety and JSON only.</summary>
     [Fact]
-    public async Task WellFormedInvalidKeyIsRejectedBeforePublication()
+    public void KeySemanticsBelongToServer()
     {
-        string path = Path.Combine(_sandboxDir, "semantic.json");
-        string key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        string invalid = BuildKeyConfigJson("tenant-a", "invalid", "AA==");
-        OwnerOnlyCredentialFile.WriteTextAtomic(path, invalid, cancellationToken: TestContext.Current.CancellationToken);
+        string path = Path.Combine(_sandboxDir, "generic.json");
+        OwnerOnlyCredentialFile.WriteTextAtomic(path, "{}", cancellationToken: TestContext.Current.CancellationToken);
         using ConfigurationManager config = new();
         config["Folders:Confidentiality:KeyConfigFilePath"] = path;
-        Should.Throw<UnsafeCredentialFileException>(() =>
-            FoldersWorkersHostComposition.LoadConfidentialKeyConfigFile(config, config))
-            .Reason.ShouldBe(CredentialFileFailureReason.InvalidFormat);
-        OwnerOnlyCredentialFile.WriteTextAtomic(path, BuildKeyConfigJson("tenant-a", "valid", key),
+        Load(config);
+        OwnerOnlyCredentialFile.WriteTextAtomic(path, BuildKeyConfigJson("tenant-a", "generic", "AA=="),
             cancellationToken: TestContext.Current.CancellationToken);
-        using ConfigurationManager active = new();
-        active["Folders:Confidentiality:KeyConfigFilePath"] = path;
-        ConcurrentQueue<CredentialFileFailureReason> failures = new();
-        FoldersWorkersHostComposition.LoadConfidentialKeyConfigFile(active, active, onReloadRejected: failures.Enqueue);
-        OwnerOnlyCredentialFile.WriteTextAtomic(path, invalid, cancellationToken: TestContext.Current.CancellationToken);
-        await WaitForConditionAsync(() => failures.Contains(CredentialFileFailureReason.InvalidFormat),
-            TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        string.Equals(active["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"], key,
-            StringComparison.Ordinal).ShouldBeTrue();
-        failures.Clear();
-        OwnerOnlyCredentialFile.WriteTextAtomic(path, BuildKeyConfigJson("tenant-a", "reused", key),
-            cancellationToken: TestContext.Current.CancellationToken);
-        await WaitForConditionAsync(() => failures.Contains(CredentialFileFailureReason.InvalidFormat),
-            TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        string.Equals(active["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "valid",
-            StringComparison.Ordinal).ShouldBeTrue();
-        OwnerOnlyCredentialFile.WriteTextAtomic(path, BuildKeyConfigJson("Tenant-A", "valid", key),
-            cancellationToken: TestContext.Current.CancellationToken);
-        await WaitForConditionAsync(() => active.GetSection("Folders:Confidentiality:Tenants").GetChildren()
-            .Any(tenant => string.Equals(tenant.Key, "Tenant-A", StringComparison.Ordinal)), TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        ((IConfigurationRoot)config).Reload();
+        string.Equals(config[Alias], "generic", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
     }
 
     [Fact]
@@ -251,16 +252,16 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
         await using WebApplication app = builder.Build();
         _ = app.UseFoldersWorkersPipeline();
 
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k1", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k1", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
         // 1. Valid atomic 0600 rotation -> live reload picks up k2!
         OwnerOnlyCredentialFile.WriteTextAtomic(keyFile, BuildKeyConfigJson("tenant-a", "k2", key2), cancellationToken: TestContext.Current.CancellationToken);
         await WaitForConditionAsync(
             () => string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k2", StringComparison.Ordinal),
-            TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            TimeSpan.FromSeconds(3)).ConfigureAwait(true);
 
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k2", StringComparison.Ordinal).ShouldBeTrue();
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"], key2, StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k2", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"], key2, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
         // 2. Unsafe 0644 reload containing all AuditLeakageCorpus sentinels -> publish pre-chmodded 0644 file
         //    so k3-unsafe is never observable as 0600; fails closed, retains k2, and real ILogger spy captures
@@ -272,22 +273,23 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
         File.Move(unsafeTemp, keyFile, overwrite: true);
         await WaitForConditionAsync(
             () => loggerSpy.FormatAllEntries().Contains(nameof(CredentialFileFailureReason.UnsafePermissions), StringComparison.Ordinal),
-            TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            TimeSpan.FromSeconds(3)).ConfigureAwait(true);
 
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k2", StringComparison.Ordinal).ShouldBeTrue();
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"], key2, StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k2", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"], key2, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
-        SetUnixMode(keyFile, CredentialFileConstants.RequiredFileMode);
+        string malformedTemp = Path.Combine(_sandboxDir, "malformed.tmp");
         // 3. Malformed JSON reload on valid 0600 file containing sentinels -> fails closed, retains k2, logs metadata-only!
-        OwnerOnlyCredentialFile.WriteTextAtomic(keyFile, "{ \"malformed\": \"" + joinedSentinels, cancellationToken: TestContext.Current.CancellationToken);
+        OwnerOnlyCredentialFile.WriteTextAtomic(malformedTemp, "{ \"malformed\": \"" + joinedSentinels, cancellationToken: TestContext.Current.CancellationToken);
+        File.Move(malformedTemp, keyFile, overwrite: true);
         await WaitForConditionAsync(
             () => loggerSpy.FormatAllEntries().Contains(nameof(CredentialFileFailureReason.InvalidFormat), StringComparison.Ordinal),
-            TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            TimeSpan.FromSeconds(3)).ConfigureAwait(true);
 
-        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k2", StringComparison.Ordinal).ShouldBeTrue();
+        string.Equals(app.Configuration["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyAliasId"], "k2", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
 
         // 4. Direct startup rejection via LoadConfidentialKeyConfigFile with real ILogger also logs metadata-only marker.
-        ConfigurationManager directConfig = new();
+        using ConfigurationManager directConfig = new();
         directConfig["Folders:Confidentiality:KeyConfigFilePath"] = keyFile;
         Should.Throw<UnsafeCredentialFileException>(() =>
             FoldersWorkersHostComposition.LoadConfidentialKeyConfigFile(
@@ -295,13 +297,23 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
                 directConfig,
                 loggerSpy.CreateLogger("startup-probe")));
 
+        int warnings = loggerSpy.WarningCount(13302);
+        warnings.ShouldBe(2);
+        using IDisposable registration = app.Configuration.GetReloadToken().RegisterChangeCallback(
+            _ => throw new InvalidOperationException(UniquePathSentinel + joinedSentinels), null);
+        OwnerOnlyCredentialFile.WriteTextAtomic(keyFile, Rotation("k4"), cancellationToken: TestContext.Current.CancellationToken);
+        await WaitForConditionAsync(() => loggerSpy.WarningCount(13305) == 1, TimeSpan.FromSeconds(3)).ConfigureAwait(true);
+        string.Equals(app.Configuration[Alias], "k4", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        loggerSpy.WarningCount(13302).ShouldBe(warnings);
+
         string recordedLogs = loggerSpy.FormatAllEntries();
-        recordedLogs.Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue();
-        recordedLogs.Contains(nameof(CredentialFileFailureReason.UnsafePermissions), StringComparison.Ordinal).ShouldBeTrue();
-        recordedLogs.Contains(nameof(CredentialFileFailureReason.InvalidFormat), StringComparison.Ordinal).ShouldBeTrue();
-        recordedLogs.Contains("k3-unsafe", StringComparison.Ordinal).ShouldBeFalse();
-        recordedLogs.Contains(key1, StringComparison.Ordinal).ShouldBeFalse();
-        recordedLogs.Contains(key2, StringComparison.Ordinal).ShouldBeFalse();
+        recordedLogs.Contains("configuration updated", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        recordedLogs.Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        recordedLogs.Contains(nameof(CredentialFileFailureReason.UnsafePermissions), StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        recordedLogs.Contains(nameof(CredentialFileFailureReason.InvalidFormat), StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
+        recordedLogs.Contains("k3-unsafe", StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        recordedLogs.Contains(key1, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
+        recordedLogs.Contains(key2, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
         AssertNoSentinelsOrPath(recordedLogs);
     }
 
@@ -397,7 +409,7 @@ public sealed class ConfidentialKeyFilePermissionsTests : IDisposable
 
     private static void AssertNoSentinelsOrPath(string payload)
     {
-        payload.Contains(UniquePathSentinel, StringComparison.Ordinal).ShouldBeFalse();
+        payload.Contains(UniquePathSentinel, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Unexpected credential or diagnostic state.");
         foreach (AuditLeakageSample sample in AuditLeakageCorpus.Samples)
         {
             AuditLeakageMatcher.Contains(payload, sample.Value).ShouldBeFalse($"Leaked audit corpus sentinel '{sample.Id}'.");

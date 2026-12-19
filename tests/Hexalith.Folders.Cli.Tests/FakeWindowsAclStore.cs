@@ -9,6 +9,8 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
 {
     private readonly string _backingFile;
     private WindowsAclSnapshot _snapshot;
+    private SafeFileHandle? _parent;
+    private FileStream? _temporary;
 
     /// <summary>Creates a simulated ACL view of a backing file.</summary>
     public FakeWindowsAclStore(string backingFile, WindowsAclSnapshot snapshot)
@@ -26,6 +28,36 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
     /// <summary>Gets or sets whether publication fails.</summary>
     public bool ThrowOnReplace { get; set; }
 
+    /// <summary>Gets or sets the exception raised by directory traversal.</summary>
+    public Exception? ParentError { get; set; }
+
+    /// <summary>Gets or sets the exception raised by a child open.</summary>
+    public Exception? ChildError { get; set; }
+
+    /// <summary>Gets or sets the staging file's alternate ACL.</summary>
+    public WindowsAclSnapshot? TemporarySnapshot { get; set; }
+
+    /// <summary>Gets or sets the directory inspection to reject.</summary>
+    public int RejectDirectoryAt { get; set; }
+
+    /// <summary>Gets or sets whether to signal a cleanup failure after deletion.</summary>
+    public bool ThrowOnDelete { get; set; }
+
+    /// <summary>Gets the staging directory check count.</summary>
+    public int DirectoryChecks { get; private set; }
+
+    /// <summary>Gets whether directory creation was allowed.</summary>
+    public bool? CreateMissing { get; private set; }
+
+    /// <summary>Gets whether the open temporary file was successfully published.</summary>
+    public bool Replaced { get; private set; }
+
+    /// <summary>Checks the bytes selected for publication once the platform closes the staging handle.</summary>
+    public bool PublishedContentMatches(string expected)
+        => Replaced && _temporary is { CanWrite: false }
+            && File.Exists(_temporary.Name)
+            && string.Equals(File.ReadAllText(_temporary.Name), expected, StringComparison.Ordinal);
+
     /// <summary>Gets the number of attempted repairs.</summary>
     public int DaclRepairCalls { get; private set; }
 
@@ -40,9 +72,29 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
 
     /// <inheritdoc />
     public SafeFileHandle OpenParent(string directory, bool createMissing)
-        => HasReparsePoint
-            ? throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint)
-            : new SafeFileHandle();
+    {
+        CreateMissing = createMissing;
+        if (ParentError is not null)
+        {
+            throw ParentError;
+        }
+
+        if (HasReparsePoint)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.SymlinkOrReparsePoint);
+        }
+
+        return _parent = new SafeFileHandle();
+    }
+
+    /// <inheritdoc />
+    public void VerifyStagingDirectory(SafeFileHandle parent)
+    {
+        if (parent != _parent || parent.IsClosed || ++DirectoryChecks == RejectDirectoryAt)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
+        }
+    }
 
     /// <inheritdoc />
     public WindowsAclSnapshot GetSnapshot(FileStream openStream)
@@ -52,7 +104,7 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
             throw new IOException("Simulated post-repair ACL read error");
         }
 
-        return _snapshot;
+        return openStream == _temporary && TemporarySnapshot is not null ? TemporarySnapshot : _snapshot;
     }
 
     /// <inheritdoc />
@@ -60,7 +112,12 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
     {
         OpenCalls++;
         LastRequestWriteDac = requestWriteDac;
-        return new FileStream(_backingFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (ChildError is not null)
+        {
+            throw ChildError;
+        }
+
+        return new FileStream(_backingFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
     }
 
     /// <inheritdoc />
@@ -82,20 +139,38 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
 
     /// <inheritdoc />
     public FileStream CreateOwnerOnlyTempFile(SafeFileHandle parent, string name)
-        => new(Path.Combine(Path.GetDirectoryName(_backingFile)!, name), FileMode.CreateNew,
-            FileAccess.Write, FileShare.None, 4096, FileOptions.DeleteOnClose);
+    {
+        FileStreamOptions options = new() { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.Delete };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = CredentialFileConstants.RequiredFileMode;
+        }
+
+        return _temporary = new FileStream(Path.Combine(Path.GetDirectoryName(_backingFile)!, name), options);
+    }
 
     /// <inheritdoc />
     public void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name)
     {
-        if (ThrowOnReplace)
+        if (ThrowOnReplace || temp != _temporary || !temp.CanWrite || parent != _parent || parent.IsClosed
+            || !string.Equals(name, Path.GetFileName(_backingFile), StringComparison.Ordinal))
         {
             throw new IOException("Simulated atomic replace fault");
         }
 
-        throw new NotSupportedException();
+        // Model the handle-based rename without invoking a pathname-based replacement
+        // that cannot replace an open destination on Windows. The sandbox owns the entry.
+        Replaced = true;
     }
 
     /// <inheritdoc />
-    public void DeleteTemporary(FileStream temp) => DeletedTempPaths.Add(temp.Name);
+    public void DeleteTemporary(FileStream temp)
+    {
+        DeletedTempPaths.Add(temp.Name);
+        File.Delete(temp.Name);
+        if (ThrowOnDelete)
+        {
+            throw new IOException("Simulated cleanup fault");
+        }
+    }
 }

@@ -155,6 +155,10 @@ internal sealed class ToolPipeline
         {
             return Failure(McpFailure.UsageError(correlation, BearerTransportPolicy.RejectionMessage));
         }
+        catch (UnsafeCredentialFileException ex) when (ex.Reason == CredentialFileFailureReason.NotFound)
+        {
+            return Failure(McpFailure.Credentials(correlation));
+        }
         catch (UnsafeCredentialFileException)
         {
             return Failure(McpFailure.UsageError(correlation, CredentialFileConstants.RejectionMessage));

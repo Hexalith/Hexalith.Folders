@@ -74,7 +74,37 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         string path,
         ReadOnlySpan<byte> content,
         int maxBytes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed)
+    {
+        try
+        {
+            WriteVerified(path, content, maxBytes, cancellationToken, policy);
+        }
+        catch (UnsafeCredentialFileException)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.Canceled);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied);
+        }
+        catch (Exception)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+        }
+    }
+
+    private void WriteVerified(
+        string path,
+        ReadOnlySpan<byte> content,
+        int maxBytes,
+        CancellationToken cancellationToken,
+        CredentialFilePermissionPolicy policy)
     {
         EnsureNotCanceled(cancellationToken);
         if (maxBytes <= 0)
@@ -93,10 +123,10 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         string fileName = Path.GetFileName(fullPath);
 
         using SafeFileHandle parent = _aclStore.OpenParent(parentDirectory, createMissing: true);
-        VerifyDestination();
+        _aclStore.VerifyStagingDirectory(parent);
+        using FileStream? existing = OpenChild(parent, fileName, policy, long.MaxValue, allowMissing: true, cancellationToken);
         string tempName = $".{fileName}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}.tmp";
         using FileStream temp = _aclStore.CreateOwnerOnlyTempFile(parent, tempName);
-        bool replaced = false;
         try
         {
             VerifyTemporary();
@@ -105,17 +135,24 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             EnsureNotCanceled(cancellationToken);
             temp.Flush(flushToDisk: true);
             VerifyTemporary();
-            VerifyDestination();
+            using FileStream? destination = OpenChild(parent, fileName, CredentialFilePermissionPolicy.FailClosed,
+                long.MaxValue, allowMissing: true, cancellationToken);
+            _aclStore.VerifyStagingDirectory(parent);
             EnsureNotCanceled(cancellationToken);
             _aclStore.ReplaceAtomic(temp, parent, fileName);
-            replaced = true;
         }
-        finally
+        catch
         {
-            if (!replaced)
+            try
             {
                 _aclStore.DeleteTemporary(temp);
             }
+            catch (Exception)
+            {
+                // Preserve the original rejection even if native cleanup also fails.
+            }
+
+            throw;
         }
 
         void VerifyTemporary()
@@ -124,12 +161,6 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             {
                 throw new UnsafeCredentialFileException(failure);
             }
-        }
-
-        void VerifyDestination()
-        {
-            using FileStream? existing = OpenChild(parent, fileName, CredentialFilePermissionPolicy.FailClosed,
-                int.MaxValue, allowMissing: true, cancellationToken);
         }
     }
 
@@ -302,7 +333,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             using SafeFileHandle parent = _aclStore.OpenParent(Path.GetDirectoryName(fullPath)!, createMissing: false);
             return OpenChild(parent, Path.GetFileName(fullPath), policy, maxBytes, allowMissing, cancellationToken);
         }
-        catch (FileNotFoundException)
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
             if (allowMissing)
             {
@@ -311,10 +342,14 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
 
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.NotFound);
         }
+        catch (UnauthorizedAccessException)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied);
+        }
     }
 
     private FileStream? OpenChild(SafeFileHandle parent, string name, CredentialFilePermissionPolicy policy,
-        int maxBytes, bool allowMissing, CancellationToken cancellationToken)
+        long maxBytes, bool allowMissing, CancellationToken cancellationToken)
     {
         FileStream stream;
         try
@@ -326,7 +361,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         {
             throw;
         }
-        catch (FileNotFoundException)
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
             if (allowMissing)
             {
@@ -350,22 +385,21 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             WindowsAclSnapshot handleSnapshot = _aclStore.GetSnapshot(stream);
             CredentialFileFailureReason? failure = EvaluateSnapshot(handleSnapshot);
 
-            if (failure is not null)
+            bool repair = failure == CredentialFileFailureReason.UnsafeAcl
+                && policy == CredentialFilePermissionPolicy.RepairUnsafePermissions;
+            if (failure is not null && !repair)
             {
-                if (failure == CredentialFileFailureReason.UnsafeAcl
-                    && policy == CredentialFilePermissionPolicy.RepairUnsafePermissions)
-                {
-                    RepairAndReverify(stream, handleSnapshot.OwnerSid!, cancellationToken);
-                }
-                else
-                {
-                    throw new UnsafeCredentialFileException(failure.Value);
-                }
+                throw new UnsafeCredentialFileException(failure.Value);
             }
 
             if (stream.Length > maxBytes)
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
+            }
+
+            if (repair)
+            {
+                RepairAndReverify(stream, handleSnapshot.OwnerSid!, cancellationToken);
             }
 
             return stream;
@@ -407,6 +441,10 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         }
     }
 
+    /// <summary>Accepts only local removable, fixed or RAM drives without a substituted path.</summary>
+    internal static bool IsLocalDrive(uint driveType, ReadOnlySpan<char> device)
+        => driveType is 2 or 3 or 6 && !device.StartsWith(@"\??\", StringComparison.Ordinal);
+
     private static string NormalizePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || path.Contains('\0', StringComparison.Ordinal))
@@ -414,7 +452,8 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
         }
 
-        if (path.EndsWith(Path.DirectorySeparatorChar) || path.EndsWith(Path.AltDirectorySeparatorChar))
+        if (path.EndsWith(Path.DirectorySeparatorChar) || path.EndsWith(Path.AltDirectorySeparatorChar)
+            || (Path.IsPathRooted(path) && !Path.IsPathFullyQualified(path)))
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
         }

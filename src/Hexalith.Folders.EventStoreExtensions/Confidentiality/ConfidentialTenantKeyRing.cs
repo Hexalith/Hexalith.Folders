@@ -15,6 +15,46 @@ internal sealed class ConfidentialTenantKeyRing : IDisposable
     private bool _disposed;
 
     /// <summary>
+    /// Creates an isolated transition preview preserving every prior alias and fingerprint.
+    /// Both rings are privately owned by the serialized configuration loader.
+    /// </summary>
+    internal ConfidentialTenantKeyRing PreviewTransition(ConfidentialTenantKeyRing candidate)
+    {
+        ConfidentialTenantKeyRing preview = new();
+        try
+        {
+            foreach ((string tenant, Dictionary<string, ConfidentialTenantKeyMaterial> existing) in _keysByTenant)
+            {
+                candidate._keysByTenant.TryGetValue(tenant, out Dictionary<string, ConfidentialTenantKeyMaterial>? next);
+                Dictionary<string, ConfidentialTenantKeyMaterial> copies = new(StringComparer.Ordinal);
+                preview._keysByTenant.Add(tenant, copies);
+                foreach ((string alias, ConfidentialTenantKeyMaterial previous) in existing)
+                {
+                    if (next is not null && next.TryGetValue(alias, out ConfidentialTenantKeyMaterial? proposed)
+                        && !proposed.MatchesMaterial(previous))
+                    {
+                        throw new InvalidOperationException("Key material changed under an existing alias.");
+                    }
+
+                    copies.Add(alias, previous.CopyForValidation());
+                }
+            }
+
+            foreach ((string tenant, string? alias) in _activeKeyAliasByTenant)
+            {
+                preview._activeKeyAliasByTenant.Add(tenant, alias);
+            }
+
+            return preview;
+        }
+        catch
+        {
+            preview.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Executes an operation while holding the key ring's shared read lock so key-ring snapshots and alias-store
     /// lookups/writes remain serialized against key rotations, expirations, removals, and retirements.
     /// </summary>

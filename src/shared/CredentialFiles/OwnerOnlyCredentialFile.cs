@@ -15,7 +15,7 @@ namespace Hexalith.Folders.CredentialFiles;
 /// </summary>
 internal static class OwnerOnlyCredentialFile
 {
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private static readonly ICredentialFilePlatform DefaultPlatform = OperatingSystem.IsWindows()
         ? new WindowsCredentialFilePlatform(new NativeWindowsAclStore())
@@ -164,6 +164,7 @@ internal static class OwnerOnlyCredentialFile
     /// <param name="maxBytes">The maximum permitted file size in bytes (defaults to 64 KiB).</param>
     /// <param name="timeout">Optional operation timeout budget (defaults to 5 seconds).</param>
     /// <param name="cancellationToken">A caller cancellation token.</param>
+    /// <param name="policy">Permission policy for an existing destination.</param>
     /// <param name="platform">Optional platform seam for hermetic tests.</param>
     public static void WriteBytesAtomic(
         string path,
@@ -171,18 +172,26 @@ internal static class OwnerOnlyCredentialFile
         int maxBytes = CredentialFileConstants.DefaultMaxFileSizeBytes,
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default,
-        ICredentialFilePlatform? platform = null)
+        ICredentialFilePlatform? platform = null,
+        CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed)
     {
+        ValidateWrite(maxBytes, timeout, cancellationToken);
         if (content.Length > maxBytes)
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
         }
 
         // A timed-out native write may still own its input after this call returns.
-        byte[] owned = content.ToArray();
+        WriteOwnedBuffer(path, content.ToArray(), maxBytes, timeout, cancellationToken, platform ?? DefaultPlatform, policy);
+    }
+
+    /// <summary>Takes ownership of a validated write buffer until its native write finishes, including late completion.</summary>
+    internal static void WriteOwnedBuffer(string path, byte[] owned, int maxBytes, TimeSpan? timeout,
+        CancellationToken cancellationToken, ICredentialFilePlatform platform, CredentialFilePermissionPolicy policy)
+    {
         ExecuteWithTimeout(timeout, cancellationToken, token =>
         {
-            (platform ?? DefaultPlatform).WriteAllBytesAtomic(path, owned, maxBytes, token);
+            platform.WriteAllBytesAtomic(path, owned, maxBytes, token, policy);
             return true;
         }, owned);
     }
@@ -196,6 +205,7 @@ internal static class OwnerOnlyCredentialFile
     /// <param name="maxBytes">The maximum permitted file size in bytes (defaults to 64 KiB).</param>
     /// <param name="timeout">Optional operation timeout budget (defaults to 5 seconds).</param>
     /// <param name="cancellationToken">A caller cancellation token.</param>
+    /// <param name="policy">Permission policy for an existing destination.</param>
     /// <param name="platform">Optional platform seam for hermetic tests.</param>
     public static void WriteTextAtomic(
         string path,
@@ -203,17 +213,33 @@ internal static class OwnerOnlyCredentialFile
         int maxBytes = CredentialFileConstants.DefaultMaxFileSizeBytes,
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default,
-        ICredentialFilePlatform? platform = null)
+        ICredentialFilePlatform? platform = null,
+        CredentialFilePermissionPolicy policy = CredentialFilePermissionPolicy.FailClosed)
     {
         if (content is null)
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
         }
 
-        byte[] encoded = Utf8NoBom.GetBytes(content);
+        ValidateWrite(maxBytes, timeout, cancellationToken);
+        byte[] encoded;
         try
         {
-            WriteBytesAtomic(path, encoded, maxBytes, timeout, cancellationToken, platform);
+            if (Utf8NoBom.GetByteCount(content) > maxBytes)
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
+            }
+
+            encoded = Utf8NoBom.GetBytes(content);
+        }
+        catch (EncoderFallbackException)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+        }
+
+        try
+        {
+            WriteBytesAtomic(path, encoded, maxBytes, timeout, cancellationToken, platform, policy);
         }
         finally
         {
@@ -221,12 +247,33 @@ internal static class OwnerOnlyCredentialFile
         }
     }
 
+    private static void ValidateWrite(int maxBytes, TimeSpan? timeout, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.Canceled);
+        }
+
+        if (timeout <= TimeSpan.Zero)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.TimedOut);
+        }
+
+        if (maxBytes <= 0)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+        }
+    }
+
     // Bound the number of outstanding native calls even if a mount stops responding.
     private static readonly SemaphoreSlim IoSlots = new(16, 16);
 
     /// <summary>Bounds provider metadata and notification setup just like credential reads.</summary>
-    internal static T WithIoDeadline<T>(Func<CancellationToken, T> operation)
-        => ExecuteWithTimeout(null, CancellationToken.None, operation);
+    internal static T WithIoDeadline<T>(
+        Func<CancellationToken, T> operation,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+        => ExecuteWithTimeout(timeout, cancellationToken, operation);
 
     private static T ExecuteWithTimeout<T>(
         TimeSpan? timeout,
@@ -276,7 +323,17 @@ internal static class OwnerOnlyCredentialFile
         }
         catch (Exception ex)
         {
-            Exception cause = ex is AggregateException aggregate ? aggregate.GetBaseException() : ex;
+            Exception cause = ex;
+            while (cause is AggregateException { InnerExceptions: [var single] })
+            {
+                cause = single;
+            }
+
+            if (cause is UnsafeCredentialFileException { Reason: not CredentialFileFailureReason.Canceled } rejection)
+            {
+                throw new UnsafeCredentialFileException(rejection.Reason);
+            }
+
             throw new UnsafeCredentialFileException(
                 cancellationToken.IsCancellationRequested ? CredentialFileFailureReason.Canceled
                 : Stopwatch.GetElapsedTime(started) >= budget || cause is OperationCanceledException
@@ -300,14 +357,27 @@ internal static class OwnerOnlyCredentialFile
 
                 if (!accepted && operation?.IsCompletedSuccessfully == true && operation.Result is IDisposable resource)
                 {
-                    resource.Dispose();
+                    try
+                    {
+                        resource.Dispose();
+                    }
+                    catch (Exception)
+                    {
+                        // A late cleanup failure must not mask cancellation or exhaust the worker pool.
+                    }
                 }
 
                 _ = operation?.Exception;
-                deadline?.Dispose();
-                if (acquired)
+                try
                 {
-                    IoSlots.Release();
+                    deadline?.Dispose();
+                }
+                finally
+                {
+                    if (acquired)
+                    {
+                        IoSlots.Release();
+                    }
                 }
             }
 
@@ -329,21 +399,31 @@ internal static class OwnerOnlyCredentialFile
 
     private static readonly Encoding[] BomEncodings =
     [
-        Encoding.UTF32, new UTF32Encoding(bigEndian: true, byteOrderMark: true),
-        Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF8,
+        new UTF32Encoding(false, true, true),
+        new UTF32Encoding(true, true, true),
+        new UnicodeEncoding(false, true, true),
+        new UnicodeEncoding(true, true, true),
+        new UTF8Encoding(true, true),
     ];
 
     private static string DecodeText(byte[] bytes)
     {
-        // Check UTF-32 LE before UTF-16 LE, which shares its first two bytes.
-        foreach (Encoding encoding in BomEncodings)
+        try
         {
-            if (bytes.AsSpan().StartsWith(encoding.Preamble))
+            // UTF-32 LE must precede UTF-16 LE, which shares its first two bytes.
+            foreach (Encoding encoding in BomEncodings)
             {
-                return encoding.GetString(bytes.AsSpan(encoding.Preamble.Length));
+                if (bytes.AsSpan().StartsWith(encoding.Preamble))
+                {
+                    return encoding.GetString(bytes.AsSpan(encoding.Preamble.Length));
+                }
             }
-        }
 
-        return Utf8NoBom.GetString(bytes);
+            return Utf8NoBom.GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+        }
     }
 }

@@ -3850,3 +3850,15 @@ archived: 2026-12-01
 
 - (F93, low) Server.Tests and Workers.Tests still write oversizeFile with File.WriteAllText + SetUnixMode (tests/Hexalith.Folders.Server.Tests/ConfidentialKeyFilePermissionsTests.cs:178-179; tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs:121-122) — Pre-existing in `bad9a6ea^` (unchanged lines `Server.Tests:178-179` and `Workers.Tests:121-122`, both inside Unix-only methods). Switch `oversizeFile` creation from `File.WriteAllText` + `SetUnixMode` to `OwnerOnlyCredentialFile.WriteTextAtomic(..., maxBytes: ...)` in a cleanup pass.
 - (F106, low) CLI tests omit HEXALITH_TOKEN precedence when the credentials file is unsafe (0644/symlink) (tests/Hexalith.Folders.Cli.Tests/CredentialFilePermissionsTests.cs; tests/Hexalith.Folders.Cli.Tests/CredentialResolverTests.cs) — Pre-existing in `bad9a6ea^` (`CredentialResolver.cs` is unchanged and uses lazy `CredentialSources.FirstNonBlank`). Add a unit test verifying `HEXALITH_TOKEN` short-circuits without reading an unsafe `0644`/symlink credentials file in a follow-up cleanup.
+
+## Flaky AppHost component setup on 2026-12-18
+
+Story 13.3 F87 tracks an intermittent exit 1 during setup in `component_fixture.py:86` when running
+`python3 tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.AppHost.Tests`.
+The original unchanged retry passed all five live enrollment cases and cleaned up its resources.
+The cause remains unknown. Investigate setup timing and dependency readiness on recurrence,
+keeping command details and credential material out of diagnostics.
+
+## Deferred from: code review of story-credential-file-0600-permissions-plan (2026-12-19, Chunk 1)
+
+- (F41, low) Unix tests in Mcp.Tests, Server.Tests, and Workers.Tests return early on Windows instead of Assert.Skip (tests/Hexalith.Folders.Mcp.Tests/CredentialFilePermissionsTests.cs:223,259,309; tests/Hexalith.Folders.Server.Tests/ConfidentialKeyFilePermissionsTests.cs:94,121,180,312; tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs:93,120,179,235) — Pre-existing from commit `6f369213` (not caused by this Chunk 1 `src/` change) and located in `tests/` outside Chunk 1 (`Mcp.Tests:223,259,309`, `Server.Tests:94,121,180,312`, `Workers.Tests:93,120,179,235`). Replace `return;` with `Assert.Skip("Requires Unix.");` in Chunks 2/3 or a follow-up test cleanup.

@@ -61,6 +61,32 @@ internal sealed class ConfidentialTenantKeyMaterial : IDisposable
         keyBytes.CopyTo(_keyBytes);
     }
 
+    private ConfidentialTenantKeyMaterial(ConfidentialTenantKeyMaterial existing)
+    {
+        TenantId = existing.TenantId;
+        KeyAliasId = existing.KeyAliasId;
+        ActivatedAt = existing.ActivatedAt;
+        _expiresAt = existing._expiresAt;
+        _closedAt = existing._closedAt;
+        _state = existing._state;
+        _isZeroized = existing._isZeroized;
+        existing._keyFingerprint.CopyTo(_keyFingerprint, 0);
+        existing._keyBytes.CopyTo(_keyBytes, 0);
+    }
+
+    /// <summary>Copies an accepted alias into an independently disposable validation transaction.</summary>
+    internal ConfidentialTenantKeyMaterial CopyForValidation()
+    {
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return new ConfidentialTenantKeyMaterial(this);
+        }
+    }
+
+    /// <summary>Compares a candidate's decoded material to a previously accepted tenant fingerprint.</summary>
+    internal bool MatchesMaterial(ConfidentialTenantKeyMaterial previous) => previous.MatchesKeyFingerprint(_keyFingerprint);
+
     /// <summary>
     /// Gets the authoritative canonical tenant identifier owning this key.
     /// </summary>

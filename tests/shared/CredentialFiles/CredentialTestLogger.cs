@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 using Microsoft.Extensions.Logging;
 
-namespace Hexalith.Folders.Workers.Tests;
+namespace Hexalith.Folders.Tests.Shared.Credentials;
 
 /// <summary>Collects credential diagnostics for metadata-only assertions.</summary>
 internal sealed class CredentialTestLogger : ILoggerProvider, ILogger
@@ -22,7 +22,14 @@ internal sealed class CredentialTestLogger : ILoggerProvider, ILogger
 
     /// <inheritdoc />
     public IDisposable? BeginScope<TState>(TState state)
-        where TState : notnull => null;
+        where TState : notnull
+    {
+        _entries.Enqueue($"Scope {state}");
+        return null;
+    }
+
+    /// <summary>Counts warnings of one specific category.</summary>
+    internal int WarningCount(int id) => _entries.Count(entry => entry.StartsWith($"Warning {id} ", StringComparison.Ordinal));
 
     /// <inheritdoc />
     public bool IsEnabled(LogLevel logLevel) => true;
@@ -31,7 +38,7 @@ internal sealed class CredentialTestLogger : ILoggerProvider, ILogger
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
         Exception? exception, Func<TState, Exception?, string> formatter)
     {
-        string formatted = formatter(state, exception);
+        string formatted = $"{logLevel} {eventId.Id} {formatter(state, exception)}";
         _entries.Enqueue(exception is null ? formatted : $"{formatted} {exception}");
     }
 }

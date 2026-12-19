@@ -144,19 +144,44 @@ regular files (Unix mode `0600`, or a protected owner-only ACL on Windows):
   file that retains owner read/write access (symlinks, non-regular files, wrong owners, and owner-denied files
   always fail closed).
 
-Use a local filesystem with bounded native operations and atomic same-directory rename.
-On Unix the staging directory must belong to the effective user and exclude group and world
-writers. On macOS remove extended ACLs from credential files and staging directories before use.
-Windows uses drive-rooted paths and opens each component relative to a verified directory handle.
-A restore validates the existing target before replacing it. An explicit repair cannot override
-a denial of owner access.
+Use local storage with bounded native operations and atomic same-directory rename.
+On Unix, the staging directory (the immediate parent) must belong to the effective user
+and exclude group and world writers. A user-owned `0755` directory is acceptable.
+A shared writable directory such as `/tmp` is refused even with the sticky bit.
+On macOS, remove extended ACLs from both credentials and their staging directory before
+use. `RepairUnsafePermissions` cannot remove these ACLs.
 
-The default five-second deadline bounds the caller’s wait. A stalled kernel operation can finish
-later. The worker discards late reads, checks cancellation before publishing, and cleans up after
-the native call returns. If the deadline expires during rename or final sync, verify the resulting
-file before retrying.
+Windows accepts only local fixed, removable and RAM drives. UNC, extended-length,
+drive-relative, mapped network and `subst` paths fail closed. Each component opens
+relative to a verified directory handle. An existing staging parent must belong to
+the current user. Only that user, SYSTEM and built-in Administrators may hold effective
+write, delete, change-permissions or ownership grants there. New directories are private.
+The read-only attribute alone does not deny reads or ACL repair. Any read/write deny ACE
+blocks repair, even for an unrelated identity. Publication respects read-only attributes.
 
-Relative key paths use the host file provider. Mounted volumes can use
-`DOTNET_USE_POLLING_FILE_WATCHER=1`. The loader subscribes before the first read and rechecks every
-four seconds to recover from lost notifications or a replaced directory. Each tenant in the mounted
-file must have a usable active key. Invalid rotations leave the prior settings in use.
+`WriteToken`, atomic writes and restores verify existing targets. Restore checks the
+replacement size before any repair and can replace a safe oversized file in one operation.
+CLI and MCP read strict UTF-8 by default and accept UTF-8, UTF-16 and UTF-32 byte-order
+marks. Invalid encoding is a configuration error. Missing or blank MCP tokens produce
+`credential_missing` even if they disappear after preflight. Unsafe files produce
+`usage_error` and block transport.
+
+Each native credential operation bounds the caller's wait to five seconds by default,
+including admission to a global pool of 16 concurrent operations. Stalled requests can
+exhaust that pool. Sequential operations such as reading and writing a token or resolving
+a relative path, loading and subscribing can together take ten to fifteen seconds or more.
+A stalled kernel call can finish later. The worker discards late reads, checks cancellation
+before publication and cleans up when the call returns. If a timeout occurs during rename
+or final sync, verify the resulting file before retrying.
+
+Server and Workers require UTF-8 JSON for `KeyConfigFilePath`. Relative names resolve
+under the host file provider root. Non-physical entries and escapes from that root
+fail closed. Both hosts exit 1 on startup rejection. The loader verifies the file,
+subscribes, then immediately verifies it again. Set `DOTNET_USE_POLLING_FILE_WATCHER=1`
+for mounted volumes. A four-second recovery check handles missed notifications and
+replaced directories. A rejected change retains the last valid configuration.
+
+Server requires at least one tenant under `Folders:Confidentiality:Tenants` and a usable
+active key for each. It rejects missing or empty tenant settings, expired active keys,
+changed key material under an existing alias and reuse of previously accepted material
+under a different alias. Workers verifies file safety and JSON structure only.

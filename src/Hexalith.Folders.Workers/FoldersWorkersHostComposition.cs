@@ -40,7 +40,14 @@ public static partial class FoldersWorkersHostComposition
             {
                 if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
                 {
-                    ReportKeyReloadFailure(activeLogger, CredentialFileConstants.RejectionMessage, reason);
+                    CredentialReloadDiagnostics.Rejected(activeLogger, CredentialFileConstants.RejectionMessage, reason);
+                }
+            },
+            onNotificationFailed: type =>
+            {
+                if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
+                {
+                    CredentialReloadDiagnostics.NotificationFailed(activeLogger, type);
                 }
             });
 
@@ -119,6 +126,8 @@ public static partial class FoldersWorkersHostComposition
     /// <param name="currentConfiguration">The current configuration used to read the file path and permission policy.</param>
     /// <param name="logger">Optional metadata-only logger notified if initial load or reload is rejected.</param>
     /// <param name="onReloadRejected">Optional metadata-only callback invoked when a live reload is rejected.</param>
+    /// <param name="onNotificationFailed">Observer for post-publication subscriber failures.</param>
+    /// <param name="timeProvider">Optional clock for validation.</param>
     /// <param name="platform">Optional credential-file platform seam for hermetic tests.</param>
     /// <exception cref="UnsafeCredentialFileException">
     /// Thrown with the constant metadata-only diagnostic when the permission policy is invalid or the initial
@@ -129,7 +138,9 @@ public static partial class FoldersWorkersHostComposition
         IConfiguration currentConfiguration,
         ILogger? logger = null,
         Action<CredentialFileFailureReason>? onReloadRejected = null,
-        ICredentialFilePlatform? platform = null)
+        ICredentialFilePlatform? platform = null,
+        Action<string>? onNotificationFailed = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         ArgumentNullException.ThrowIfNull(currentConfiguration);
@@ -148,7 +159,7 @@ public static partial class FoldersWorkersHostComposition
             ? onReloadRejected
             : reason =>
             {
-                ReportKeyReloadFailure(logger, CredentialFileConstants.RejectionMessage, reason);
+                CredentialReloadDiagnostics.Rejected(logger, CredentialFileConstants.RejectionMessage, reason);
                 onReloadRejected?.Invoke(reason);
             };
 
@@ -159,7 +170,17 @@ public static partial class FoldersWorkersHostComposition
                 policy,
                 reloadOnChange: true,
                 platform: platform,
-                onReloadRejected: combinedReloadCallback));
+                onReloadRejected: combinedReloadCallback,
+                onNotificationFailed: type =>
+                {
+                    if (logger is not null)
+                    {
+                        CredentialReloadDiagnostics.NotificationFailed(logger, type);
+                    }
+
+                    onNotificationFailed?.Invoke(type);
+                },
+                timeProvider: timeProvider));
         }
         catch (UnsafeCredentialFileException ex)
         {
@@ -203,30 +224,6 @@ public static partial class FoldersWorkersHostComposition
         Level = LogLevel.Error,
         Message = "Confidential key configuration load rejected: {RejectionMessage} (reason: {FailureReason}).")]
     private static partial void LogConfidentialKeyLoadRejected(
-        ILogger logger,
-        string rejectionMessage,
-        CredentialFileFailureReason failureReason);
-
-    private static void ReportKeyReloadFailure(ILogger logger, string message, CredentialFileFailureReason reason)
-    {
-        if (reason == CredentialFileFailureReason.NotificationFailed)
-        {
-            LogKeyNotificationFailed(logger);
-            return;
-        }
-
-        LogConfidentialKeyReloadRejected(logger, message, reason);
-    }
-
-    [LoggerMessage(EventId = 13305, Level = LogLevel.Warning,
-        Message = "Confidential key configuration updated. A reload subscriber failed.")]
-    private static partial void LogKeyNotificationFailed(ILogger logger);
-
-    [LoggerMessage(
-        EventId = 13302,
-        Level = LogLevel.Warning,
-        Message = "Confidential key configuration reload rejected; retaining prior valid configuration: {RejectionMessage} (reason: {FailureReason}).")]
-    private static partial void LogConfidentialKeyReloadRejected(
         ILogger logger,
         string rejectionMessage,
         CredentialFileFailureReason failureReason);

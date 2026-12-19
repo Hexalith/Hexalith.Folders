@@ -1,40 +1,66 @@
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.FileProviders.Physical;
 
 namespace Hexalith.Folders.CredentialFileConfiguration;
 
-/// <summary>Owns one change subscription and only the physical provider created for an absolute file.</summary>
+/// <summary>Owns one change subscription. Host providers remain owned by the caller.</summary>
 internal sealed class CredentialFileWatch : IDisposable
 {
-    private readonly PhysicalFileProvider? _owned;
+    private readonly IDisposable? _owned;
     private readonly IDisposable? _registration;
 
-    /// <summary>Subscribes before the corresponding verified read.</summary>
-    internal CredentialFileWatch(IFileProvider? host, string sourcePath, string fullPath, Action<object?> callback)
+    /// <summary>Subscribes after the first verified read. A second read closes the startup race.</summary>
+    internal CredentialFileWatch(IFileProvider? host, string sourcePath, string fullPath, Action<bool> changed)
     {
-        string directory = Path.GetDirectoryName(fullPath)!;
-        if (host is null)
-        {
-            if (!Directory.Exists(directory))
-            {
-                // The verified read distinguishes absence from permission and I/O errors.
-                return;
-            }
-
-            _owned = new PhysicalFileProvider(directory);
-        }
-
         try
         {
-            IFileProvider provider = host ?? _owned!;
-            string filter = host is null ? Path.GetFileName(fullPath) : sourcePath;
-            _registration = provider.Watch(filter).RegisterChangeCallback(callback, null);
+            if (host is null)
+            {
+                string directory = Path.GetDirectoryName(fullPath)!;
+                sourcePath = Path.GetFileName(fullPath);
+                string? polling = Environment.GetEnvironmentVariable("DOTNET_USE_POLLING_FILE_WATCHER");
+                if (polling != "1" && !string.Equals(polling, "true", StringComparison.OrdinalIgnoreCase))
+                {
+                    FileSystemWatcher watcher = new(directory, sourcePath);
+                    _owned = watcher;
+                    watcher.IncludeSubdirectories = false;
+                    watcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName
+                        | NotifyFilters.Security | NotifyFilters.Attributes;
+                    watcher.Changed += (_, _) => changed(false);
+                    watcher.Created += (_, _) => changed(false);
+                    watcher.Deleted += (_, _) => changed(true);
+                    watcher.Renamed += (_, _) => changed(false);
+                    watcher.Error += (_, _) => changed(true);
+                    watcher.EnableRaisingEvents = true;
+                    IsArmed = true;
+                    return;
+                }
+
+                PhysicalFileProvider physical = new(directory, ExclusionFilters.None)
+                {
+                    UsePollingFileWatcher = true,
+                    UseActivePolling = true,
+                };
+                _owned = physical;
+                host = physical;
+            }
+
+            _registration = host.Watch(sourcePath).RegisterChangeCallback(_ => changed(true), null);
+            IsArmed = true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Dispose();
         }
         catch
         {
-            _owned?.Dispose();
+            Dispose();
             throw;
         }
     }
+
+    /// <summary>Gets whether the directory was available at registration.</summary>
+    internal bool IsArmed { get; }
 
     /// <inheritdoc />
     public void Dispose()
