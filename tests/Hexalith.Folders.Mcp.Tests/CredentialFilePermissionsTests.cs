@@ -72,8 +72,12 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             (resolver.ResolveToken() is null).ShouldBeTrue("Expected credential invariant was not satisfied.");
         }
 
-        OwnerOnlyCredentialFile.WriteBytesAtomic(path, [.. encoding.GetPreamble(), 0x80], cancellationToken: TestContext.Current.CancellationToken);
-        Should.Throw<UnsafeCredentialFileException>(() => resolver.ResolveToken()).Reason.ShouldBe(CredentialFileFailureReason.InvalidFormat);
+        foreach (byte[] malformed in new byte[][] { [.. encoding.GetPreamble(), 0x80], [0x80] })
+        {
+            OwnerOnlyCredentialFile.WriteBytesAtomic(path, malformed, cancellationToken: TestContext.Current.CancellationToken);
+            Should.Throw<UnsafeCredentialFileException>(() => resolver.ResolveToken()).Reason.ShouldBe(CredentialFileFailureReason.InvalidFormat);
+        }
+
         FoldersMcpAuthOptions options = new() { Token = "inline", TokenFile = path };
         string.Equals(new McpCredentialResolver(options, _ => null).ResolveToken(), "inline", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
         string.Equals(new McpCredentialResolver(options, _ => "environment").ResolveToken(), "environment", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");

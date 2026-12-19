@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 
 using Hexalith.Folders.CredentialFileConfiguration;
 using Hexalith.Folders.CredentialFiles;
+using Hexalith.Folders.EventStoreExtensions.Confidentiality;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
 using Hexalith.Folders.Tests.Shared.Credentials;
 
@@ -240,6 +241,114 @@ public sealed class ConfidentialKeyFilePermissionsTests : CredentialReloadTests,
         string.Equals(config[Alias], "overlap", StringComparison.Ordinal).ShouldBeTrue("Expected inactive overlap.");
     }
 
+    /// <summary>Proves an invalid second tenant cannot advance the first tenant's accepted history.</summary>
+    [Fact]
+    public void FailedMultiTenantRotationRollsBackEveryTenant()
+    {
+        const string tenantB = "Folders:Confidentiality:Tenants:tenant-b:Keys:0:KeyAliasId";
+        static string Material() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        string first = Material();
+        string second = Material();
+        string b1 = Material();
+        string b3 = Material();
+        string path = Path.Combine(_sandboxDir, "multi.json");
+        using ConfigurationManager config = new();
+        config["Folders:Confidentiality:KeyConfigFilePath"] = path;
+        ConcurrentQueue<CredentialFileFailureReason> failures = new();
+
+        void WritePair(string a, string keyA, string b, string keyB)
+        {
+            string json = JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                [Alias] = a,
+                ["Folders:Confidentiality:Tenants:tenant-a:Keys:0:KeyBase64"] = keyA,
+                [tenantB] = b,
+                ["Folders:Confidentiality:Tenants:tenant-b:Keys:0:KeyBase64"] = keyB,
+            });
+            OwnerOnlyCredentialFile.WriteTextAtomic(path, json, cancellationToken: TestContext.Current.CancellationToken);
+        }
+
+        void AssertPair(string a, string b) =>
+            (string.Equals(config[Alias], a, StringComparison.Ordinal) && string.Equals(config[tenantB], b, StringComparison.Ordinal))
+                .ShouldBeTrue("Expected both tenant aliases from the last accepted configuration.");
+
+        WritePair("k1", first, "b1", b1);
+        Load(config, rejected: failures.Enqueue);
+        AssertPair("k1", "b1");
+        WritePair("k2", second, "b2", b1);
+        ((IConfigurationRoot)config).Reload();
+        failures.Single().ShouldBe(CredentialFileFailureReason.InvalidFormat);
+        AssertPair("k1", "b1");
+        WritePair("k1", first, "b3", b3);
+        ((IConfigurationRoot)config).Reload();
+        AssertPair("k1", "b3");
+        WritePair("k2", Material(), "b3", b3);
+        ((IConfigurationRoot)config).Reload();
+        AssertPair("k2", "b3");
+        failures.Count.ShouldBe(1);
+    }
+
+    /// <summary>Expired overlaps must match the accepted fingerprint, including under shorthand active keys.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExpiredOverlapMustMatchKnownAlias(bool malformed)
+    {
+        const string tenant = "Folders:Confidentiality:Tenants:tenant-a:";
+        string initial = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        string active = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        string path = Path.Combine(_sandboxDir, "expired-overlap.json");
+        void Publish(string material)
+        {
+            string payload = JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                [tenant + "ActiveKeyAliasId"] = "next",
+                [tenant + "ActiveKeyBase64"] = active,
+                [Alias] = "prior",
+                [tenant + "Keys:0:KeyBase64"] = material,
+                [tenant + "Keys:0:IsActive"] = false,
+                [tenant + "Keys:0:ExpiresAt"] = "2000-01-01T00:00:00Z",
+            });
+            OwnerOnlyCredentialFile.WriteTextAtomic(path, payload, cancellationToken: TestContext.Current.CancellationToken);
+        }
+
+        OwnerOnlyCredentialFile.WriteTextAtomic(path, BuildKeyConfigJson("tenant-a", "prior", initial),
+            cancellationToken: TestContext.Current.CancellationToken);
+        using ConfigurationManager config = new();
+        config["Folders:Confidentiality:KeyConfigFilePath"] = path;
+        ConcurrentQueue<CredentialFileFailureReason> failures = new();
+        Load(config, rejected: failures.Enqueue);
+        Publish(malformed ? "!" : Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        ((IConfigurationRoot)config).Reload();
+        failures.Single().ShouldBe(CredentialFileFailureReason.InvalidFormat);
+        (config[tenant + "ActiveKeyAliasId"] is null).ShouldBeTrue("Rejected overlap must preserve prior configuration.");
+        Publish(initial);
+        ((IConfigurationRoot)config).Reload();
+        string.Equals(config[tenant + "ActiveKeyAliasId"], "next", StringComparison.Ordinal)
+            .ShouldBeTrue("Unchanged expired alias should permit rotation.");
+        failures.Count.ShouldBe(1);
+    }
+
+    /// <summary>Inspects both initial and subsequent validation snapshots for retained key bytes.</summary>
+    [Fact]
+    public void ValidationHistoryStoresFingerprintsOnly()
+    {
+        string path = Path.Combine(_sandboxDir, "history.json");
+        OwnerOnlyCredentialFile.WriteTextAtomic(path, Rotation("first"), cancellationToken: TestContext.Current.CancellationToken);
+        using ConfigurationManager config = new();
+        config["Folders:Confidentiality:KeyConfigFilePath"] = path;
+        Load(config);
+        var validate = ((IConfigurationBuilder)config).Sources.OfType<OwnerOnlyJsonConfigurationSource>().Single().Validate!;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        using ConfidentialTenantKeyRing first = (ConfidentialTenantKeyRing)validate(null, config, now);
+        first.IsKeyMaterialZeroed("tenant-a", "first").ShouldBeTrue("Initial history retained live material.");
+        OwnerOnlyCredentialFile.WriteTextAtomic(path, Rotation("next"), cancellationToken: TestContext.Current.CancellationToken);
+        ((IConfigurationRoot)config).Reload();
+        using ConfidentialTenantKeyRing next = (ConfidentialTenantKeyRing)validate(first, config, now);
+        next.IsKeyMaterialZeroed("tenant-a", "first").ShouldBeTrue("Historical alias retained live material.");
+        next.IsKeyMaterialZeroed("tenant-a", "next").ShouldBeTrue("New alias retained live material.");
+    }
+
     /// <summary>Each case has independent initial and watched candidates and a separate rejection queue.</summary>
     [Theory]
     [InlineData("missing")]
@@ -384,6 +493,7 @@ public sealed class ConfidentialKeyFilePermissionsTests : CredentialReloadTests,
         loggerSpy.WarningCount(13302).ShouldBe(warnings);
 
         string recordedLogs = loggerSpy.FormatAllEntries();
+        recordedLogs.Contains("(InvalidOperationException)", StringComparison.Ordinal).ShouldBeTrue("Expected subscriber exception type.");
         recordedLogs.Contains("configuration updated", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
         recordedLogs.Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
         recordedLogs.Contains(nameof(CredentialFileFailureReason.UnsafePermissions), StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");

@@ -69,9 +69,8 @@ internal sealed class ConfidentialTenantKeyMaterial : IDisposable
         _expiresAt = existing._expiresAt;
         _closedAt = existing._closedAt;
         _state = existing._state;
-        _isZeroized = existing._isZeroized;
+        _isZeroized = true;
         existing._keyFingerprint.CopyTo(_keyFingerprint, 0);
-        existing._keyBytes.CopyTo(_keyBytes, 0);
     }
 
     /// <summary>Copies an accepted alias into an independently disposable validation transaction.</summary>

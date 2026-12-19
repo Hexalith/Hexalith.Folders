@@ -206,8 +206,12 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             string.Equals(resolver.ResolveToken("fallback"), "fallback", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
         }
 
-        OwnerOnlyCredentialFile.WriteBytesAtomic(path, [.. encoding.GetPreamble(), 0x80], cancellationToken: TestContext.Current.CancellationToken);
-        Should.Throw<UnsafeCredentialFileException>(() => resolver.ResolveToken("fallback")).Reason.ShouldBe(CredentialFileFailureReason.InvalidFormat);
+        foreach (byte[] malformed in new byte[][] { [.. encoding.GetPreamble(), 0x80], [0x80] })
+        {
+            OwnerOnlyCredentialFile.WriteBytesAtomic(path, malformed, cancellationToken: TestContext.Current.CancellationToken);
+            Should.Throw<UnsafeCredentialFileException>(() => resolver.ResolveToken("fallback")).Reason.ShouldBe(CredentialFileFailureReason.InvalidFormat);
+        }
+
         string.Equals(new CredentialResolver(_ => "environment", path).ResolveToken("fallback"), "environment", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
         CliTestHarness harness = new() { CredentialsFilePath = path };
         int exit = await harness.RunAsync("folder", "create-repo-backed", "--base-address", "https://folders.invalid/",
@@ -291,6 +295,11 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         repair.Restore("prior");
         UnixFileMode unsafeMode = CredentialFileConstants.RequiredFileMode | UnixFileMode.GroupRead;
         SetUnixMode(path, unsafeMode);
+        UnsafeCredentialFileException invalid = Should.Throw<UnsafeCredentialFileException>(() => repair.Restore("\uD800"));
+        invalid.Reason.ShouldBe(CredentialFileFailureReason.InvalidFormat);
+        string.Equals(invalid.Message, CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue("Expected fixed diagnostic.");
+        AssertUnixMode(path, unsafeMode);
+        string.Equals(File.ReadAllText(path), "prior", StringComparison.Ordinal).ShouldBeTrue("Invalid encoding must preserve prior content.");
         Should.Throw<UnsafeCredentialFileException>(() => repair.Restore(new string('\u00e9', (limit / 2) + 1)))
             .Reason.ShouldBe(CredentialFileFailureReason.FileTooLarge);
         AssertUnixMode(path, unsafeMode);
@@ -308,6 +317,35 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         new CredentialStore(path).Restore("replacement"u8);
         AssertUnixMode(path, CredentialFileConstants.RequiredFileMode);
         string.Equals(File.ReadAllText(path), "replacement", StringComparison.Ordinal).ShouldBeTrue("A safe oversized target must be replaceable.");
+    }
+
+    /// <summary>The second target check must never repair a concurrent permission change.</summary>
+    [Fact]
+    public void RestoreRejectsConcurrentWideningAfterInitialRepair()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Requires Unix permissions.");
+            return;
+        }
+
+        string path = Path.Combine(_sandboxDir, "changed");
+        new CredentialStore(path).Restore("prior");
+        UnixFileMode wide = CredentialFileConstants.RequiredFileMode | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+        SetUnixMode(path, wide);
+        UnixCredentialFilePlatform platform = new(beforeFirstWrite: _ =>
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                AssertUnixMode(path, CredentialFileConstants.RequiredFileMode);
+                SetUnixMode(path, wide);
+            }
+        });
+        CredentialStore repair = new(path, CredentialFilePermissionPolicy.RepairUnsafePermissions, platform);
+        Should.Throw<UnsafeCredentialFileException>(() => repair.Restore("next")).Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
+        AssertUnixMode(path, wide);
+        string.Equals(File.ReadAllText(path), "prior", StringComparison.Ordinal).ShouldBeTrue("Concurrent changes must abort replacement.");
+        Directory.GetFiles(_sandboxDir, "*.tmp").Length.ShouldBe(0);
     }
 
     /// <summary>Direct write APIs reject an existing group/world-readable destination.</summary>
@@ -564,14 +602,24 @@ public sealed class CredentialFilePermissionsTests : IDisposable
 
     private async Task<int> CreateWindowsLinkAsync(string kind, string link)
     {
-        using Process child = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+        return await RunWindowsCommandAsync("cmd.exe", "/d", "/c", "mklink", kind, link, "directory").ConfigureAwait(true);
+    }
+
+    private async Task<int> RunWindowsCommandAsync(string executable, params string[] arguments)
+    {
+        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, executable))
         {
             WorkingDirectory = _sandboxDir,
-            ArgumentList = { "/d", "/c", "mklink", kind, link, "directory" },
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
-        })!;
+        };
+        foreach (string argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using Process child = Process.Start(start)!;
         Task stdout = child.StandardOutput.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
         Task stderr = child.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
         bool finished = child.WaitForExit(5000);
@@ -582,8 +630,43 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         }
 
         await Task.WhenAll(stdout, stderr).ConfigureAwait(true);
-        finished.ShouldBeTrue("Link creation timed out.");
+        finished.ShouldBeTrue("Windows filesystem operation timed out.");
         return child.ExitCode;
+    }
+
+    /// <summary>Distinguishes an absent drive from the same drive mapped by subst.</summary>
+    [Fact]
+    public async Task NativeWindowsRejectsSubstitutedDrive()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Requires Windows drive mappings.");
+            return;
+        }
+
+        string[] drives = Environment.GetLogicalDrives();
+        string? drive = "ZYXWVUTSRQPONMLKJIHGFED".Select(letter => $"{letter}:")
+            .FirstOrDefault(candidate => !drives.Contains(candidate + "\\", StringComparer.OrdinalIgnoreCase));
+        if (drive is null)
+        {
+            Assert.Skip("No unused drive letter.");
+            return;
+        }
+
+        CredentialStore store = new(drive + @"\absent.json");
+        store.ValidateExisting(allowMissing: true);
+        Should.Throw<UnsafeCredentialFileException>(() => store.ValidateExisting(allowMissing: false))
+            .Reason.ShouldBe(CredentialFileFailureReason.NotFound);
+        (await RunWindowsCommandAsync("subst.exe", drive, _sandboxDir).ConfigureAwait(true)).ShouldBe(0);
+        try
+        {
+            Should.Throw<UnsafeCredentialFileException>(() => store.ValidateExisting())
+                .Reason.ShouldBe(CredentialFileFailureReason.InvalidPath);
+        }
+        finally
+        {
+            (await RunWindowsCommandAsync("subst.exe", drive, "/D").ConfigureAwait(true)).ShouldBe(0);
+        }
     }
 
     /// <summary>Verifies native drive restrictions, staging permissions, sharing and failed publication cleanup.</summary>
@@ -782,6 +865,108 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         WindowsCredentialFilePlatform.IsLocalDrive(type, @"\??\Substituted").ShouldBeFalse("Substituted drives must be rejected.");
     }
 
+    /// <summary>Exercises DOS aliases, staging grants and generic deny masks independently of NTFS.</summary>
+    [Fact]
+    public void WindowsPathAndAccessMasksFailClosed()
+    {
+        foreach (string alias in new[] { "", "\0device", @"\gLoBal??\X:", @"\dOsDevices\X:", @"\??\X:" })
+        {
+            WindowsCredentialFilePlatform.IsLocalDrive(3, alias).ShouldBeFalse("Untrusted device alias was accepted.");
+        }
+
+        foreach (string path in new[] { "C:", "C:keys.json", @"\keys.json", "/keys.json" })
+        {
+            WindowsCredentialFilePlatform.IsRootedRelative(path).ShouldBeTrue("Ambiguous drive root was accepted.");
+        }
+
+        foreach (string path in new[] { "keys.json", @"C:\keys.json", @"\\host\share" })
+        {
+            WindowsCredentialFilePlatform.IsRootedRelative(path).ShouldBeFalse("Unexpected rooted-relative classification.");
+        }
+
+        foreach (int right in new[] { 2, 4, 16, 64, 256, 0x10000, 0x40000, 0x80000, 0x10000000, 0x40000000 })
+        {
+            WindowsCredentialFilePlatform.IsSafeStagingRule("owner", "other", true, right).ShouldBeFalse("Unsafe directory grant.");
+            WindowsCredentialFilePlatform.IsSafeStagingRule("owner", "other", false, right).ShouldBeTrue("Denial is not a grant.");
+            foreach (string trusted in new[] { "owner", "S-1-5-18", "S-1-5-32-544" })
+            {
+                WindowsCredentialFilePlatform.IsSafeStagingRule("owner", trusted, true, right).ShouldBeTrue("Trusted grant rejected.");
+            }
+        }
+
+        WindowsCredentialFilePlatform.IsSafeStagingRule("owner", "other", true, 1).ShouldBeTrue("Read-only grant rejected.");
+        foreach (int mask in new[] { 1, 2, int.MinValue, 0x40000000, 0x10000000 })
+        {
+            WindowsCredentialFilePlatform.DeniesFileAccess(mask).ShouldBeTrue("Denied access was overlooked.");
+        }
+    }
+
+    /// <summary>Validates both native rename layouts and the exact boundary for releasing the destination.</summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(8)]
+    public void WindowsRenamePinsUntilLegacyFallback(int width)
+    {
+        long handle = width == 4 ? 0x11223344 : 0x1122334455667788;
+        foreach (uint status in new[] { 0u, 0xC0000003u, 0xC000000Du, 0xC00000BBu, 0xC0000022u })
+        {
+            using MemoryStream target = new();
+            int calls = 0;
+            int Rename(byte[] buffer, int kind)
+            {
+                calls++;
+                kind.ShouldBe(calls == 1 ? 65 : 10);
+                target.CanRead.ShouldBe(calls == 1);
+                buffer[0].ShouldBe((byte)(calls == 1 ? 3 : 1));
+                buffer.Length.ShouldBe(width == 8 ? 24 : 16);
+                (width == 8 ? BitConverter.ToInt64(buffer, width) : BitConverter.ToInt32(buffer, width)).ShouldBe(handle);
+                BitConverter.ToInt32(buffer, 2 * width).ShouldBe(2);
+                BitConverter.ToUInt16(buffer, (2 * width) + 4).ShouldBe((ushort)'x');
+                return calls == 1 ? unchecked((int)status) : 0;
+            }
+
+            void Publish() => WindowsCredentialFilePlatform.RenameRelative("x", handle, width, target, Rename, TestContext.Current.CancellationToken);
+            if (status == 0xC0000022)
+            {
+                Should.Throw<UnsafeCredentialFileException>(Publish).Reason.ShouldBe(CredentialFileFailureReason.IoFailure);
+            }
+            else
+            {
+                Publish();
+            }
+
+            calls.ShouldBe(status is 0 or 0xC0000022 ? 1 : 2);
+            target.CanRead.ShouldBe(calls == 1);
+        }
+    }
+
+    /// <summary>Cancellation before either native rename must prevent that publication attempt.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WindowsRenameChecksCancellationAfterDestinationDisposal(bool cancelBeforeFirst)
+    {
+        using CancellationTokenSource cancellation = new();
+        IDisposable destination = NSubstitute.Substitute.For<IDisposable>();
+        NSubstitute.SubstituteExtensions.When(destination, item => item.Dispose()).Do(_ => cancellation.Cancel());
+        if (cancelBeforeFirst)
+        {
+            cancellation.Cancel();
+        }
+
+        int calls = 0;
+        int Rename(byte[] buffer, int kind)
+        {
+            calls++;
+            return unchecked((int)0xC00000BB);
+        }
+
+        Should.Throw<UnsafeCredentialFileException>(() =>
+            WindowsCredentialFilePlatform.RenameRelative("x", 1, IntPtr.Size, destination, Rename, cancellation.Token))
+            .Reason.ShouldBe(CredentialFileFailureReason.Canceled);
+        calls.ShouldBe(cancelBeforeFirst ? 0 : 1);
+    }
+
     /// <summary>Cancellation cannot abandon an interrupted temporary-file unlink.</summary>
     [Fact]
     public void CanceledWriteRetriesInterruptedCleanup()
@@ -802,6 +987,15 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             .Reason.ShouldBe(CredentialFileFailureReason.Canceled);
         attempts.ShouldBe(2);
         Directory.GetFiles(_sandboxDir).Length.ShouldBe(0);
+
+        attempts = 0;
+        UnixCredentialFilePlatform interrupted = new(
+            beforeFirstWrite: _ => throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafePermissions),
+            unlinkAtOverride: (_, _) => ++attempts > 64 ? PosixConstants.ErrnoAccess : PosixConstants.ErrnoIntr);
+        Should.Throw<UnsafeCredentialFileException>(() => new CredentialStore(path, platform: interrupted).Restore("next"))
+            .Reason.ShouldBe(CredentialFileFailureReason.UnsafePermissions);
+        attempts.ShouldBe(64);
+        File.Delete(Directory.GetFiles(_sandboxDir, "*.tmp").Single());
     }
 
     /// <summary>A missing staging entry and subsequent cleanup failures preserve the publication error.</summary>
@@ -851,7 +1045,7 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         CredentialStore store = new(path, platform: platform);
         store.Restore("prior");
         attempts.ShouldBe(2);
-        foreach (int unsupported in new[] { PosixConstants.ErrnoInvalid, PosixConstants.ErrnoReadOnly, PosixConstants.ErrnoOperationNotSupported })
+        foreach (int unsupported in new[] { PosixConstants.ErrnoInvalid, PosixConstants.ErrnoReadOnly, PosixConstants.ErrnoOperationNotSupported, PosixConstants.ErrnoNotSupported })
         {
             error = unsupported;
             store.Restore("prior");
@@ -863,7 +1057,15 @@ public sealed class CredentialFilePermissionsTests : IDisposable
             Should.Throw<UnsafeCredentialFileException>(() => store.Restore("next")).Reason.ShouldBe(CredentialFileFailureReason.IoFailure);
         }
 
-        attempts.ShouldBe(7);
+        attempts.ShouldBe(8);
+        using CancellationTokenSource canceled = new();
+        UnixCredentialFilePlatform interrupted = new(fsyncOverride: _ =>
+        {
+            canceled.Cancel();
+            return PosixConstants.ErrnoIntr;
+        });
+        Should.Throw<UnsafeCredentialFileException>(() => interrupted.WriteAllBytesAtomic(path, "next"u8, 64, canceled.Token))
+            .Reason.ShouldBe(CredentialFileFailureReason.Canceled);
         string.Equals(File.ReadAllText(path), "next", StringComparison.Ordinal).ShouldBeTrue("Directory sync runs after publication.");
         Directory.GetFiles(_sandboxDir, "*.tmp").Length.ShouldBe(0);
     }
@@ -1252,6 +1454,43 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         AssertNoSentinelsOrPath(rejected.ToString());
     }
 
+    /// <summary>Checks normalized access, cancellation and I/O diagnostics for parent failures.</summary>
+    [Fact]
+    public void WindowsParentFailuresAreMetadataOnly()
+    {
+        string path = Path.Combine(_sandboxDir, "parent-error");
+        FakeWindowsAclStore acl = new(path, CreateSnapshot("owner", "owner", protectedDacl: true))
+        {
+            ParentError = new UnauthorizedAccessException(UniquePathSentinel),
+        };
+        WindowsCredentialFilePlatform platform = new(acl);
+        CredentialStore store = new(path, platform: platform);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        void Verify(Action action, CredentialFileFailureReason expected)
+        {
+            UnsafeCredentialFileException error = Should.Throw<UnsafeCredentialFileException>(action);
+            error.Reason.ShouldBe(expected);
+            AssertNoSentinelsOrPath(error.ToString());
+        }
+
+        Verify(() => store.ValidateExisting(), CredentialFileFailureReason.OwnerAccessDenied);
+        Verify(() => store.Restore("next"), CredentialFileFailureReason.OwnerAccessDenied);
+        Verify(() => platform.ValidateExisting(path, CredentialFilePermissionPolicy.FailClosed, 0, true, token),
+            CredentialFileFailureReason.InvalidFormat);
+        foreach ((Exception error, CredentialFileFailureReason reason) in new (Exception, CredentialFileFailureReason)[]
+        {
+            (new UnauthorizedAccessException(UniquePathSentinel), CredentialFileFailureReason.OwnerAccessDenied),
+            (new OperationCanceledException(UniquePathSentinel), CredentialFileFailureReason.Canceled),
+            (new IOException(UniquePathSentinel), CredentialFileFailureReason.IoFailure),
+        })
+        {
+            acl.ParentError = error;
+            Verify(() => platform.WriteAllBytesAtomic(path, "next"u8, 64, token), reason);
+            Verify(() => platform.ValidateExisting(path, CredentialFilePermissionPolicy.FailClosed, 64, true, token), reason);
+            Verify(() => platform.ReadAllBytesOrNull(path, CredentialFilePermissionPolicy.FailClosed, 64, token), reason);
+        }
+    }
+
     /// <summary>Exercises the parent handle, both directory checks, ACL validation and failed cleanup.</summary>
     [Fact]
     public void WindowsAclSeamVerifiesStagingAndDestinationBeforeAtomicPublication()
@@ -1290,6 +1529,15 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         unsafeTemporary.DeletedTempPaths.Count.ShouldBe(1);
         Directory.EnumerateFiles(_sandboxDir, "*.tmp").Any().ShouldBeFalse("Rejected staging entries must be removed.");
         string.Equals(File.ReadAllText(path), "prior", StringComparison.Ordinal).ShouldBeTrue("Rejected writes must preserve prior content.");
+
+        FakeWindowsAclStore widened = new(path, inherited) { ReplacementSnapshot = inherited };
+        CredentialStore race = new(path, CredentialFilePermissionPolicy.RepairUnsafePermissions, new WindowsCredentialFilePlatform(widened));
+        Should.Throw<UnsafeCredentialFileException>(() => race.Restore("next")).Reason.ShouldBe(CredentialFileFailureReason.UnsafeAcl);
+        widened.DaclRepairCalls.ShouldBe(1);
+        widened.OpenCalls.ShouldBe(2);
+        widened.DeletedTempPaths.Count.ShouldBe(1);
+        Directory.GetFiles(_sandboxDir, "*.tmp").Length.ShouldBe(0);
+        string.Equals(File.ReadAllText(path), "prior", StringComparison.Ordinal).ShouldBeTrue("Widening must abort replacement.");
 
         FakeWindowsAclStore successful = new(path, inherited);
         CredentialStore repair = new(path, CredentialFilePermissionPolicy.RepairUnsafePermissions, new WindowsCredentialFilePlatform(successful));
@@ -1360,10 +1608,14 @@ public sealed class CredentialFilePermissionsTests : IDisposable
     {
         using BlockingCredentialFilePlatform late = new();
         using ManualResetEventSlim disposed = new();
+        using ManualResetEventSlim finishDisposal = new();
+        TaskCompletionSource cleanupExited = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IDisposable resource = NSubstitute.Substitute.For<IDisposable>();
         NSubstitute.SubstituteExtensions.When(resource, r => r.Dispose()).Do(_ =>
         {
             disposed.Set();
+            finishDisposal.Wait(TimeSpan.FromSeconds(15), CancellationToken.None);
+            cleanupExited.TrySetResult();
             throw new IOException(UniquePathSentinel);
         });
         Should.Throw<UnsafeCredentialFileException>(() => OwnerOnlyCredentialFile.WithIoDeadline(_ =>
@@ -1393,6 +1645,9 @@ public sealed class CredentialFilePermissionsTests : IDisposable
         }
         finally
         {
+            // All 16 slots must be available even while late resource disposal is still blocked.
+            finishDisposal.Set();
+            await cleanupExited.Task.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken).ConfigureAwait(true);
             foreach (BlockingCredentialFilePlatform platform in blocked)
             {
                 platform.Release.Set();

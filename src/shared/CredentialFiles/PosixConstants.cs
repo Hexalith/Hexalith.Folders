@@ -55,6 +55,8 @@ internal static class PosixConstants
     public const int ErrnoReadOnly = 30;
     /// <summary>Unsupported operation (EOPNOTSUPP).</summary>
     public static readonly int ErrnoOperationNotSupported = IsMac ? 102 : 95;
+    /// <summary>ENOTSUP is distinct from EOPNOTSUPP on Darwin.</summary>
+    public static readonly int ErrnoNotSupported = IsMac ? 45 : 95;
     /// <summary>POSIX ErrnoLoop value.</summary>
     public static readonly int ErrnoLoop = IsMac ? 62 : 40;
 }

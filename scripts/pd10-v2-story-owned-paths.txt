@@ -1285,6 +1285,7 @@ src/shared/AdapterCore/TransportFailure.cs
 src/shared/AdapterCore/UnsafeBearerTransportException.cs
 src/shared/CredentialFileConfiguration/CredentialFileWatch.cs
 src/shared/CredentialFileConfiguration/CredentialReloadDiagnostics.cs
+src/shared/CredentialFileConfiguration/CredentialReloadLogger.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationProvider.cs
 src/shared/CredentialFileConfiguration/OwnerOnlyJsonConfigurationSource.cs
 src/shared/CredentialFiles/CredentialFileConstants.cs
@@ -1878,6 +1879,7 @@ tests/shared/CredentialFiles/CredentialTestLogger.cs
 tests/shared/CredentialFiles/CredentialWatchCollection.cs
 tests/shared/CredentialFiles/RecordingCredentialProvider.cs
 tests/shared/CredentialFiles/RotatingCredentialFilePlatform.cs
+tests/shared/CredentialFiles/ThrowingCredentialRegistration.cs
 tests/shared/EventStore/RecordingDaprClient.cs
 tests/shared/NativeContent/NativeContentAuthority.cs
 tests/shared/NativeContent/NativeContentClock.cs

@@ -5,9 +5,21 @@ namespace Hexalith.Folders.Tests.Shared.Credentials;
 
 /// <summary>Exposes a controlled physical path and controlled one-shot change registrations.</summary>
 internal sealed class RecordingCredentialProvider(string expected, string path, params CancellationToken[] changes)
-    : IFileProvider, IFileInfo
+    : IFileProvider, IFileInfo, IDisposable
 {
     private int _calls;
+
+    /// <summary>Gets or sets the action run before returning a one-shot token.</summary>
+    internal Action<int>? BeforeRegistration { get; init; }
+
+    /// <summary>Gets or sets the change token used for disposal tests.</summary>
+    internal IChangeToken? Registration { get; init; }
+
+    /// <summary>Gets whether this provider was disposed by its owner.</summary>
+    internal bool Disposed { get; private set; }
+
+    /// <inheritdoc />
+    public void Dispose() => Disposed = true;
 
     /// <summary>Gets the number of attempted subscriptions.</summary>
     internal int Calls => Volatile.Read(ref _calls);
@@ -16,6 +28,12 @@ internal sealed class RecordingCredentialProvider(string expected, string path, 
     public IChangeToken Watch(string filter)
     {
         int index = Interlocked.Increment(ref _calls) - 1;
+        BeforeRegistration?.Invoke(index + 1);
+        if (Registration is not null)
+        {
+            return Registration;
+        }
+
         if (index >= changes.Length || !string.Equals(expected, filter, StringComparison.Ordinal))
         {
             throw new IOException(path);

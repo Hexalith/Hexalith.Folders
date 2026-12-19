@@ -225,7 +225,7 @@ internal static class OwnerOnlyCredentialFile
         byte[] encoded;
         try
         {
-            if (Utf8NoBom.GetByteCount(content) > maxBytes)
+            if (content.Length > maxBytes || Utf8NoBom.GetByteCount(content) > maxBytes)
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
             }
@@ -237,14 +237,7 @@ internal static class OwnerOnlyCredentialFile
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
         }
 
-        try
-        {
-            WriteBytesAtomic(path, encoded, maxBytes, timeout, cancellationToken, platform, policy);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(encoded);
-        }
+        WriteOwnedBuffer(path, encoded, maxBytes, timeout, cancellationToken, platform ?? DefaultPlatform, policy);
     }
 
     private static void ValidateWrite(int maxBytes, TimeSpan? timeout, CancellationToken cancellationToken)
@@ -355,18 +348,6 @@ internal static class OwnerOnlyCredentialFile
                     CryptographicOperations.ZeroMemory(late);
                 }
 
-                if (!accepted && operation?.IsCompletedSuccessfully == true && operation.Result is IDisposable resource)
-                {
-                    try
-                    {
-                        resource.Dispose();
-                    }
-                    catch (Exception)
-                    {
-                        // A late cleanup failure must not mask cancellation or exhaust the worker pool.
-                    }
-                }
-
                 _ = operation?.Exception;
                 try
                 {
@@ -377,6 +358,18 @@ internal static class OwnerOnlyCredentialFile
                     if (acquired)
                     {
                         IoSlots.Release();
+                    }
+                }
+
+                if (!accepted && operation?.IsCompletedSuccessfully == true && operation.Result is IDisposable resource)
+                {
+                    try
+                    {
+                        resource.Dispose();
+                    }
+                    catch (Exception)
+                    {
+                        // A late cleanup failure must not mask cancellation or exhaust the worker pool.
                     }
                 }
             }

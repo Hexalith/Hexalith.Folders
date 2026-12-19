@@ -39,55 +39,61 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
     private byte[]? _acceptedDigest;
     private Timer? _recoveryTimer;
     private Timer? _debounceTimer;
-    private CredentialFileFailureReason? _lastRejection;
+    private readonly bool _usePolling;
+    private (CredentialFileFailureReason Reason, string? Digest)? _lastRejection;
+    private (CredentialFileFailureReason Reason, string? Digest)? _pendingRejection;
     private bool _hasLoadedOnce;
+    private bool _watchingForCreation;
     private int _stopped;
     private int _rearm;
 
     /// <summary>Creates a provider bound to a single resolved path and optional host notification service.</summary>
     internal OwnerOnlyJsonConfigurationProvider(OwnerOnlyJsonConfigurationSource source, string fullPath,
-        IFileProvider? hostProvider, bool ownsProvider = false)
+        IFileProvider? hostProvider, bool ownsProvider = false, bool usePolling = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         _source = source;
         _fullPath = fullPath;
         _hostProvider = hostProvider;
+        _usePolling = usePolling;
         _ownedProvider = ownsProvider ? hostProvider as IDisposable : null;
     }
 
     /// <inheritdoc />
     public override void Load()
     {
+        Action? deliver;
         lock (_syncLock)
         {
             ObjectDisposedException.ThrowIf(_stopped != 0, this);
-            if (_hasLoadedOnce)
+            if (!_hasLoadedOnce)
             {
-                TryReloadLocked(notify: false);
-                return;
-            }
-
-            try
-            {
-                ReadAndPublishLocked();
-                if (_source.ReloadOnChange)
+                try
                 {
+                    ReadAndPublishLocked(out _);
+                    _hasLoadedOnce = true;
+                    if (!_source.ReloadOnChange)
+                    {
+                        return;
+                    }
+
                     _debounceTimer = new Timer(OnDebounceElapsed);
                     TryArmWatcherLocked();
-
                     _recoveryTimer = new Timer(OnDebounceElapsed, true, _source.RecoveryInterval, _source.RecoveryInterval);
-                    TryReloadLocked(notify: false);
                 }
+                catch (Exception error)
+                {
+                    Dispose();
+                    throw new UnsafeCredentialFileException(error is UnsafeCredentialFileException rejected
+                        ? rejected.Reason : CredentialFileFailureReason.IoFailure);
+                }
+            }
 
-                _hasLoadedOnce = true;
-            }
-            catch (Exception error)
-            {
-                Dispose();
-                throw new UnsafeCredentialFileException(error is UnsafeCredentialFileException rejected
-                    ? rejected.Reason : CredentialFileFailureReason.IoFailure);
-            }
+            // Close the registration race on startup. Explicit Load also leaves notification to the caller.
+            deliver = TryReloadLocked(notify: false);
         }
+
+        deliver?.Invoke();
     }
 
     /// <inheritdoc />
@@ -109,41 +115,36 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
 
         lock (_syncLock)
         {
-            try
-            {
-                _debounceTimer?.Dispose();
-                _recoveryTimer?.Dispose();
-                _shutdown.Dispose();
-                _validationState?.Dispose();
-            }
-            finally
-            {
-                _validationState = null;
-                DisposeBounded(_watch);
-                DisposeBounded(_ownedProvider);
-            }
+            _debounceTimer?.Dispose();
+            _recoveryTimer?.Dispose();
+            _shutdown.Dispose();
+            DisposeQuietly(_validationState);
+            _validationState = null;
+        }
+
+        DisposeBounded(_watch, _ownedProvider);
+    }
+
+    private static void DisposeQuietly(IDisposable? resource)
+    {
+        try
+        {
+            resource?.Dispose();
+        }
+        catch (Exception)
+        {
+            // Cleanup cannot undo publication or replace a startup rejection.
         }
     }
 
-    private static void DisposeBounded(IDisposable? resource)
+    private static void DisposeBounded(IDisposable? watch, IDisposable? provider = null)
     {
-        if (resource is null)
-        {
-            return;
-        }
+        // Queue both releases even when stalled native operations hold every I/O slot.
+        // Only the wait is bounded. A late release still runs after the caller returns.
+        static Task QueueCleanup(IDisposable? resource) => resource is null
+            ? Task.CompletedTask : Task.Run(() => DisposeQuietly(resource));
 
-        try
-        {
-            OwnerOnlyCredentialFile.WithIoDeadline(_ =>
-            {
-                resource.Dispose();
-                return true;
-            });
-        }
-        catch (UnsafeCredentialFileException)
-        {
-            // Shutdown must not mask a load failure or expose provider diagnostics.
-        }
+        _ = Task.WhenAll(QueueCleanup(watch), QueueCleanup(provider)).Wait(CredentialFileConstants.DefaultTimeout);
     }
 
     private bool TryArmWatcherLocked()
@@ -156,7 +157,7 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
             _watch = OwnerOnlyCredentialFile.WithIoDeadline(token =>
             {
                 token.ThrowIfCancellationRequested();
-                return new CredentialFileWatch(_hostProvider, _source.FilePath, _fullPath, ScheduleReload);
+                return new CredentialFileWatch(_hostProvider, _source.FilePath, _fullPath, ScheduleReload, _usePolling);
             }, cancellationToken: _shutdown.Token);
         }
         catch (UnsafeCredentialFileException)
@@ -199,58 +200,60 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
             return;
         }
 
+        Action? deliver;
         try
         {
-            if (_stopped == 0)
-            {
-                TryReloadLocked(notify: true, recovery: state is true);
-            }
+            deliver = _stopped == 0 ? TryReloadLocked(notify: true, recovery: state is true) : null;
         }
         finally
         {
             _syncLock.Exit();
         }
+
+        deliver?.Invoke();
     }
 
-    private void TryReloadLocked(bool notify, bool recovery = false)
+    private Action? TryReloadLocked(bool notify, bool recovery = false)
     {
         bool changed;
+        byte[]? digest = null;
         try
         {
-            changed = ReadAndPublishLocked();
-            _lastRejection = null;
+            changed = ReadAndPublishLocked(out digest);
+            _watchingForCreation = false;
+            _lastRejection = _pendingRejection = null;
         }
         catch (Exception error)
         {
             CredentialFileFailureReason reason = error is UnsafeCredentialFileException rejection
                 ? rejection.Reason : CredentialFileFailureReason.IoFailure;
-            if (_watch is not null && reason == CredentialFileFailureReason.NotFound)
+            bool missing = reason == CredentialFileFailureReason.NotFound;
+            if (_source.ReloadOnChange && missing && !_watchingForCreation)
             {
                 DisposeBounded(_watch);
                 _watch = null;
+                Interlocked.Exchange(ref _rearm, 1);
             }
+
+            // A catch-up that still observes absence must not replace an already armed watch.
+            _watchingForCreation = missing && _watch?.IsArmed == true;
 
             // Host and polling tokens are single-use even when their candidate was rejected.
             if (_stopped == 0 && Volatile.Read(ref _rearm) != 0
-                && reason != CredentialFileFailureReason.SymlinkOrReparsePoint)
+                && reason != CredentialFileFailureReason.SymlinkOrReparsePoint && TryArmWatcherLocked())
             {
-                TryArmWatcherLocked();
+                _watchingForCreation = missing;
+                ScheduleReload(false);
             }
 
-            if (_lastRejection != reason && _stopped == 0)
+            var failure = (reason, digest is null ? null : Convert.ToHexString(digest));
+            if (_stopped != 0 || _source.OnReloadRejected is null || _lastRejection == failure || _pendingRejection == failure)
             {
-                _lastRejection = reason;
-                try
-                {
-                    _source.OnReloadRejected?.Invoke(reason);
-                }
-                catch (Exception)
-                {
-                    // Observer failures cannot terminate the host.
-                }
+                return null;
             }
 
-            return;
+            _pendingRejection = failure;
+            return () => ReportRejection(failure);
         }
 
         if (_source.ReloadOnChange && (_watch?.IsArmed != true || Volatile.Read(ref _rearm) != 0 || (recovery && changed))
@@ -260,39 +263,80 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
             ScheduleReload(false);
         }
 
-        if (notify && changed && _stopped == 0)
-        {
-            try
-            {
-                OnReload();
-            }
-            catch (Exception error)
-            {
-                if (_stopped != 0)
-                {
-                    return;
-                }
+        return notify && changed ? NotifySubscribers : null;
+    }
 
-                try
+    private void ReportRejection((CredentialFileFailureReason Reason, string? Digest) failure)
+    {
+        bool delivered = false;
+        try
+        {
+            if (Volatile.Read(ref _stopped) == 0)
+            {
+                _source.OnReloadRejected!(failure.Reason);
+                delivered = true;
+            }
+        }
+        catch (Exception)
+        {
+            // Retry on a subsequent observation if delivery failed.
+        }
+        finally
+        {
+            lock (_syncLock)
+            {
+                if (_pendingRejection == failure)
                 {
-                    _source.OnNotificationFailed?.Invoke(error.GetType().Name);
-                }
-                catch (Exception)
-                {
-                    // The configuration is already published.
+                    _pendingRejection = null;
+                    if (delivered)
+                    {
+                        _lastRejection = failure;
+                    }
                 }
             }
         }
     }
 
-    private bool ReadAndPublishLocked()
+    private void NotifySubscribers()
     {
+        if (Volatile.Read(ref _stopped) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            OnReload();
+        }
+        catch (Exception error)
+        {
+            if (Volatile.Read(ref _stopped) != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                Exception cause = error is AggregateException aggregate
+                    ? aggregate.Flatten().InnerExceptions.FirstOrDefault() ?? error : error;
+                _source.OnNotificationFailed?.Invoke(cause.GetType().Name);
+            }
+            catch (Exception)
+            {
+                // The configuration is already published.
+            }
+        }
+    }
+
+    private bool ReadAndPublishLocked(out byte[]? digest)
+    {
+        digest = null;
         byte[] bytes = OwnerOnlyCredentialFile.ReadBytes(
             _fullPath, _source.Policy, _source.MaxBytes, cancellationToken: _shutdown.Token, platform: _source.Platform);
 
         try
         {
-            byte[] digest = SHA256.HashData(bytes);
+            digest = SHA256.HashData(bytes);
             if (_acceptedDigest is not null && CryptographicOperations.FixedTimeEquals(_acceptedDigest, digest))
             {
                 return false;
@@ -313,17 +357,23 @@ internal sealed class OwnerOnlyJsonConfigurationProvider : ConfigurationProvider
                 return false;
             }
 
+            IDisposable? old = _validationState;
+            IDisposable? next = old;
             if (_source.Validate is { } validate)
             {
                 using ConfigurationManager candidate = new();
                 candidate.AddInMemoryCollection(data);
-                IDisposable next = validate(_validationState, candidate, _source.Clock.GetUtcNow());
-                _validationState?.Dispose();
-                _validationState = next;
+                next = validate(_validationState, candidate, _source.Clock.GetUtcNow());
             }
 
+            _validationState = next;
             Data = data;
             _acceptedDigest = digest;
+            if (!ReferenceEquals(old, next))
+            {
+                DisposeQuietly(old);
+            }
+
             return true;
         }
         catch (UnsafeCredentialFileException)

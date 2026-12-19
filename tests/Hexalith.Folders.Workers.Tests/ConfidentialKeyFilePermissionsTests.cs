@@ -307,6 +307,7 @@ public sealed class ConfidentialKeyFilePermissionsTests : CredentialReloadTests,
         loggerSpy.WarningCount(13302).ShouldBe(warnings);
 
         string recordedLogs = loggerSpy.FormatAllEntries();
+        recordedLogs.Contains("(InvalidOperationException)", StringComparison.Ordinal).ShouldBeTrue("Expected subscriber exception type.");
         recordedLogs.Contains("configuration updated", StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
         recordedLogs.Contains(CredentialFileConstants.RejectionMessage, StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");
         recordedLogs.Contains(nameof(CredentialFileFailureReason.UnsafePermissions), StringComparison.Ordinal).ShouldBeTrue("Expected credential invariant was not satisfied.");

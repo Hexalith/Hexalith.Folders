@@ -58,6 +58,11 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
         Validate = validate;
         Clock = timeProvider ?? TimeProvider.System;
         RecoveryInterval = recoveryInterval ?? TimeSpan.FromSeconds(4);
+        if (RecoveryInterval != Timeout.InfiniteTimeSpan
+            && (RecoveryInterval < TimeSpan.FromMilliseconds(10) || RecoveryInterval > TimeSpan.FromMilliseconds(uint.MaxValue - 1)))
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+        }
     }
 
     /// <summary>Gets the target JSON configuration file path.</summary>
@@ -104,48 +109,35 @@ internal sealed class OwnerOnlyJsonConfigurationSource : IConfigurationSource
                 return new OwnerOnlyJsonConfigurationProvider(this, Path.GetFullPath(FilePath), null);
             }
 
-            if (Path.IsPathRooted(FilePath))
+            if (Path.IsPathRooted(FilePath) || (OperatingSystem.IsWindows() && WindowsCredentialFilePlatform.IsRootedRelative(FilePath)))
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
             }
 
+            builder.Properties.TryGetValue("FileProvider", out object? existing);
             return OwnerOnlyCredentialFile.WithIoDeadline(_ =>
             {
-                bool ownsProvider = !builder.Properties.ContainsKey("FileProvider");
-                IFileProvider provider = builder.GetFileProvider();
-                try
+                using PhysicalFileProvider? owned = existing is IFileProvider ? null : new PhysicalFileProvider(AppContext.BaseDirectory);
+                IFileProvider provider = existing as IFileProvider ?? owned!;
+                if (provider is PhysicalFileProvider physical)
                 {
-                    string? path;
-                    if (provider is PhysicalFileProvider physical)
-                    {
-                        path = Path.GetFullPath(FilePath, physical.Root);
-                        if (!path.StartsWith(physical.Root, OperatingSystem.IsWindows()
-                            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                        {
-                            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
-                        }
-                    }
-                    else
-                    {
-                        path = provider.GetFileInfo(FilePath).PhysicalPath;
-                    }
-
-                    if (path is null || !Path.IsPathFullyQualified(path))
+                    string fullPath = Path.GetFullPath(FilePath, physical.Root);
+                    if (!fullPath.StartsWith(physical.Root, OperatingSystem.IsWindows()
+                        ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                     {
                         throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
                     }
 
-                    return new OwnerOnlyJsonConfigurationProvider(this, path, provider, ownsProvider);
+                    return new OwnerOnlyJsonConfigurationProvider(this, fullPath, null, usePolling: physical.UsePollingFileWatcher);
                 }
-                catch
-                {
-                    if (ownsProvider)
-                    {
-                        (provider as IDisposable)?.Dispose();
-                    }
 
-                    throw;
+                string? path = provider.GetFileInfo(FilePath).PhysicalPath;
+                if (path is null || !Path.IsPathFullyQualified(path))
+                {
+                    throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
                 }
+
+                return new OwnerOnlyJsonConfigurationProvider(this, path, provider);
             });
         }
         catch (UnsafeCredentialFileException ex) when (ex.Reason != CredentialFileFailureReason.IoFailure)

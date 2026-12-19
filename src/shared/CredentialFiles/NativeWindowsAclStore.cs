@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -33,12 +34,24 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
         }
 
-        char[] device = new char[32768];
         uint driveType = GetDriveTypeW(root);
-        if (QueryDosDeviceW(root[..2], device, device.Length) == 0
-            || !WindowsCredentialFilePlatform.IsLocalDrive(driveType, device))
+        if (driveType == 1) // DRIVE_NO_ROOT_DIR
         {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
+            throw new FileNotFoundException();
+        }
+
+        char[] device = ArrayPool<char>.Shared.Rent(32768);
+        try
+        {
+            int length = checked((int)QueryDosDeviceW(root[..2], device, device.Length));
+            if (!WindowsCredentialFilePlatform.IsLocalDrive(driveType, device.AsSpan(0, length)))
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
+            }
+        }
+        finally
+        {
+            ArrayPool<char>.Shared.Return(device, clearArray: true);
         }
 
         // Bootstrap at a local drive root. Every subsequent open names exactly one child.
@@ -83,6 +96,32 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
     /// <inheritdoc />
     public void VerifyStagingDirectory(SafeFileHandle parent)
     {
+        RawSecurityDescriptor security = ReadSecurity(parent);
+        SecurityIdentifier owner = GetCurrentUserSecurityIdentifierWindows();
+        if (security.Owner is null || !owner.Equals(security.Owner))
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.WrongOwner);
+        }
+
+        RawAcl acl = security.DiscretionaryAcl ?? throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
+        foreach (GenericAce ace in acl)
+        {
+            if ((ace.AceFlags & AceFlags.InheritOnly) != 0)
+            {
+                continue;
+            }
+
+            if (ace is not QualifiedAce entry || entry.IsCallback
+                || !WindowsCredentialFilePlatform.IsSafeStagingRule(owner.Value, entry.SecurityIdentifier.Value,
+                    entry.AceQualifier == AceQualifier.AccessAllowed, entry.AccessMask))
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
+            }
+        }
+    }
+
+    private static RawSecurityDescriptor ReadSecurity(SafeFileHandle parent)
+    {
         const uint ownerAndDacl = 0x5;
         _ = GetKernelObjectSecurity(parent, ownerAndDacl, null, 0, out int size);
         if (size <= 0)
@@ -96,33 +135,7 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
         }
 
-        RawSecurityDescriptor security = new(buffer, 0);
-        SecurityIdentifier owner = GetCurrentUserSecurityIdentifierWindows();
-        if (security.Owner is null || !owner.Equals(security.Owner))
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.WrongOwner);
-        }
-
-        // A null DACL gives everyone full access. Include generic write/all as well as mapped rights.
-        RawAcl acl = security.DiscretionaryAcl ?? throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
-        const int mutationRights = 0x50000000 | (int)(FileSystemRights.Write | FileSystemRights.Delete
-            | FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership);
-        foreach (GenericAce ace in acl)
-        {
-            if ((ace.AceFlags & AceFlags.InheritOnly) != 0)
-            {
-                continue;
-            }
-
-            if (ace is not QualifiedAce entry || (entry.AceQualifier == AceQualifier.AccessAllowed
-                && (entry.AccessMask & mutationRights) != 0
-                && !owner.Equals(entry.SecurityIdentifier)
-                && !entry.SecurityIdentifier.IsWellKnown(WellKnownSidType.LocalSystemSid)
-                && !entry.SecurityIdentifier.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid)))
-            {
-                throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
-            }
-        }
+        return new RawSecurityDescriptor(buffer, 0);
     }
 
     /// <inheritdoc />
@@ -138,37 +151,12 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
         => OpenStream(parent, name, WriteData | ReadAttributes | ReadControl | Delete, CreateNew, FileAccess.Write);
 
     /// <inheritdoc />
-    public void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name)
+    public void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name, FileStream? destination, CancellationToken cancellationToken)
     {
         ValidateComponent(name);
-        // FILE_RENAME_INFORMATION has a pointer-aligned RootDirectory and a counted UTF-16 name.
-        byte[] fileName = System.Text.Encoding.Unicode.GetBytes(name);
-        int lengthOffset = 2 * IntPtr.Size;
-        byte[] info = new byte[Math.Max(IntPtr.Size == 8 ? 24 : 16, lengthOffset + sizeof(int) + fileName.Length)];
-        info[0] = 3; // FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS
-        if (IntPtr.Size == 8)
-        {
-            BitConverter.TryWriteBytes(info.AsSpan(IntPtr.Size), parent.DangerousGetHandle().ToInt64());
-        }
-        else
-        {
-            BitConverter.TryWriteBytes(info.AsSpan(IntPtr.Size), parent.DangerousGetHandle().ToInt32());
-        }
-
-        BitConverter.TryWriteBytes(info.AsSpan(lengthOffset), fileName.Length);
-        fileName.CopyTo(info, lengthOffset + sizeof(int));
-        int status = NtSetInformationFile(temp.SafeFileHandle, out _, info, info.Length, 65); // FileRenameInformationEx
-        if (unchecked((uint)status) is 0xC0000003 or 0xC000000D or 0xC00000BB) // Invalid class/parameter or unsupported
-        {
-            info[0] = 1; // ReplaceIfExists
-            status = NtSetInformationFile(temp.SafeFileHandle, out _, info, info.Length, 10);
-        }
-
+        WindowsCredentialFilePlatform.RenameRelative(name, parent.DangerousGetHandle().ToInt64(), IntPtr.Size, destination,
+            (buffer, informationClass) => NtSetInformationFile(temp.SafeFileHandle, out _, buffer, buffer.Length, informationClass), cancellationToken);
         GC.KeepAlive(parent);
-        if (status != 0)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
     }
 
     /// <inheritdoc />
@@ -286,6 +274,7 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
     {
         SecurityIdentifier owner = GetCurrentUserSecurityIdentifierWindows();
         FileSystemSecurity security = directory ? new DirectorySecurity() : new FileSecurity();
+        security.SetOwner(owner);
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         InheritanceFlags inheritance = directory
             ? InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit
@@ -324,44 +313,30 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
                 Rules: []);
         }
 
-        FileSecurity security = FileSystemAclExtensions.GetAccessControl(openStream);
-        return BuildSnapshotFromSecurity(security, currentUserSid);
+        return BuildSnapshotFromSecurity(ReadSecurity(openStream.SafeFileHandle), currentUserSid);
     }
 
-    [SupportedOSPlatform("windows")]
-    private static WindowsAclSnapshot BuildSnapshotFromSecurity(FileSecurity security, string currentUserSid)
+    private static WindowsAclSnapshot BuildSnapshotFromSecurity(RawSecurityDescriptor security, string currentUserSid)
     {
-        string? ownerSid = security.GetOwner(typeof(SecurityIdentifier))?.Value;
-        AuthorizationRuleCollection accessRules = security.GetAccessRules(
-            includeExplicit: true,
-            includeInherited: true,
-            targetType: typeof(SecurityIdentifier));
-
-        List<WindowsAclRule> normalized = new(accessRules.Count);
-        foreach (AuthorizationRule rawRule in accessRules)
+        string? ownerSid = security.Owner?.Value;
+        RawAcl acl = security.DiscretionaryAcl ?? throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
+        List<WindowsAclRule> normalized = new(acl.Count);
+        foreach (GenericAce ace in acl)
         {
-            if (rawRule is not FileSystemAccessRule rule)
+            if (ace is not QualifiedAce rule || rule.IsCallback
+                || rule.AceQualifier is not (AceQualifier.AccessAllowed or AceQualifier.AccessDenied))
             {
-                continue;
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.UnsafeAcl);
             }
 
-            string sid = rule.IdentityReference.Value;
-            FileSystemRights rights = rule.FileSystemRights;
-            bool isDeny = rule.AccessControlType == AccessControlType.Deny;
-            bool allowsRead = !isDeny && (rights & FileSystemRights.ReadData) == FileSystemRights.ReadData;
-            bool allowsWrite = !isDeny && (rights & FileSystemRights.WriteData) == FileSystemRights.WriteData;
-            bool deniesReadOrWrite = isDeny
-                && ((rights & FileSystemRights.ReadData) != 0
-                    || (rights & FileSystemRights.WriteData) != 0
-                    || (rights & FileSystemRights.Read) != 0
-                    || (rights & FileSystemRights.Write) != 0);
-
+            bool deny = rule.AceQualifier == AceQualifier.AccessDenied;
+            bool allow = !deny && (rule.AceFlags & AceFlags.InheritOnly) == 0;
             normalized.Add(new WindowsAclRule(
-                sid,
-                isDeny,
-                allowsRead,
-                allowsWrite,
-                deniesReadOrWrite,
+                rule.SecurityIdentifier.Value,
+                deny,
+                allow && (rule.AccessMask & (int)FileSystemRights.ReadData) != 0,
+                allow && (rule.AccessMask & (int)FileSystemRights.WriteData) != 0,
+                deny && WindowsCredentialFilePlatform.DeniesFileAccess(rule.AccessMask),
                 rule.IsInherited));
         }
 
@@ -371,7 +346,7 @@ internal sealed class NativeWindowsAclStore : IWindowsAclStore
             IsReparsePoint: false,
             OwnerSid: ownerSid,
             CurrentUserSid: currentUserSid,
-            AreAccessRulesProtected: security.AreAccessRulesProtected,
+            AreAccessRulesProtected: (security.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0,
             Rules: normalized);
     }
 

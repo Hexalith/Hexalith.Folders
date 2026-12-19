@@ -46,7 +46,4 @@ internal enum CredentialFileFailureReason
 
     /// <summary>The file contents or policy configuration failed format validation.</summary>
     InvalidFormat = 13,
-
-    /// <summary>A subscriber failed after a verified rotation was published.</summary>
-    NotificationFailed = 14,
 }

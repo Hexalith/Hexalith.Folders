@@ -11,6 +11,10 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
     private WindowsAclSnapshot _snapshot;
     private SafeFileHandle? _parent;
     private FileStream? _temporary;
+    private FileStream? _lastOpen;
+
+    /// <summary>Gets or sets the target ACL observed on the pre-publication check.</summary>
+    internal WindowsAclSnapshot? ReplacementSnapshot { get; init; }
 
     /// <summary>Creates a simulated ACL view of a backing file.</summary>
     public FakeWindowsAclStore(string backingFile, WindowsAclSnapshot snapshot)
@@ -117,7 +121,12 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
             throw ChildError;
         }
 
-        return new FileStream(_backingFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        if (OpenCalls == 2 && ReplacementSnapshot is not null)
+        {
+            _snapshot = ReplacementSnapshot;
+        }
+
+        return _lastOpen = new FileStream(_backingFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
     }
 
     /// <inheritdoc />
@@ -140,6 +149,11 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
     /// <inheritdoc />
     public FileStream CreateOwnerOnlyTempFile(SafeFileHandle parent, string name)
     {
+        if (_lastOpen?.CanRead == true)
+        {
+            throw new IOException("Previous destination still held.");
+        }
+
         FileStreamOptions options = new() { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.Delete };
         if (!OperatingSystem.IsWindows())
         {
@@ -150,9 +164,10 @@ internal sealed class FakeWindowsAclStore : IWindowsAclStore
     }
 
     /// <inheritdoc />
-    public void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name)
+    public void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name, FileStream? destination, CancellationToken cancellationToken)
     {
-        if (ThrowOnReplace || temp != _temporary || !temp.CanWrite || parent != _parent || parent.IsClosed
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ThrowOnReplace || destination != _lastOpen || destination?.CanRead != true || temp != _temporary || !temp.CanWrite || parent != _parent || parent.IsClosed
             || !string.Equals(name, Path.GetFileName(_backingFile), StringComparison.Ordinal))
         {
             throw new IOException("Simulated atomic replace fault");

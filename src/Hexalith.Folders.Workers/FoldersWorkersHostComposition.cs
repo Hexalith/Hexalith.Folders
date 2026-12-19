@@ -1,5 +1,4 @@
 using Hexalith.Folders.Ingress;
-using System.Runtime.CompilerServices;
 
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.CredentialFileConfiguration;
@@ -30,26 +29,14 @@ public static partial class FoldersWorkersHostComposition
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        StrongBox<ILogger?> reloadLoggerBox = new();
+        CredentialReloadLogger reloadLoggerBox = new();
         builder.Services.AddKeyedSingleton(ConfidentialKeyReloadLoggerServiceKey, reloadLoggerBox);
         LoadConfidentialKeyConfigFile(
             builder.Configuration,
             builder.Configuration,
             logger: null,
-            onReloadRejected: reason =>
-            {
-                if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
-                {
-                    CredentialReloadDiagnostics.Rejected(activeLogger, CredentialFileConstants.RejectionMessage, reason);
-                }
-            },
-            onNotificationFailed: type =>
-            {
-                if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
-                {
-                    CredentialReloadDiagnostics.NotificationFailed(activeLogger, type);
-                }
-            });
+            onReloadRejected: reloadLoggerBox.Rejected,
+            onNotificationFailed: reloadLoggerBox.NotificationFailed);
 
         // Preserve live ConfigurationManager reload watchers if downstream registration helpers inspect IConfiguration.
         builder.Services.AddSingleton<IConfiguration>(builder.Configuration);
@@ -85,10 +72,10 @@ public static partial class FoldersWorkersHostComposition
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        if (app.Services.GetKeyedService<StrongBox<ILogger?>>(ConfidentialKeyReloadLoggerServiceKey) is { } reloadLoggerBox
+        if (app.Services.GetKeyedService<CredentialReloadLogger>(ConfidentialKeyReloadLoggerServiceKey) is { } reloadLoggerBox
             && app.Services.GetService<ILoggerFactory>() is { } loggerFactory)
         {
-            Volatile.Write(ref reloadLoggerBox.Value, loggerFactory.CreateLogger(typeof(FoldersWorkersHostComposition)));
+            reloadLoggerBox.Attach(loggerFactory.CreateLogger(typeof(FoldersWorkersHostComposition)));
         }
 
         app.UseFoldersDaprAppChannelBoundary();
@@ -127,7 +114,6 @@ public static partial class FoldersWorkersHostComposition
     /// <param name="logger">Optional metadata-only logger notified if initial load or reload is rejected.</param>
     /// <param name="onReloadRejected">Optional metadata-only callback invoked when a live reload is rejected.</param>
     /// <param name="onNotificationFailed">Observer for post-publication subscriber failures.</param>
-    /// <param name="timeProvider">Optional clock for validation.</param>
     /// <param name="platform">Optional credential-file platform seam for hermetic tests.</param>
     /// <exception cref="UnsafeCredentialFileException">
     /// Thrown with the constant metadata-only diagnostic when the permission policy is invalid or the initial
@@ -139,8 +125,7 @@ public static partial class FoldersWorkersHostComposition
         ILogger? logger = null,
         Action<CredentialFileFailureReason>? onReloadRejected = null,
         ICredentialFilePlatform? platform = null,
-        Action<string>? onNotificationFailed = null,
-        TimeProvider? timeProvider = null)
+        Action<string>? onNotificationFailed = null)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         ArgumentNullException.ThrowIfNull(currentConfiguration);
@@ -179,8 +164,7 @@ public static partial class FoldersWorkersHostComposition
                     }
 
                     onNotificationFailed?.Invoke(type);
-                },
-                timeProvider: timeProvider));
+                }));
         }
         catch (UnsafeCredentialFileException ex)
         {

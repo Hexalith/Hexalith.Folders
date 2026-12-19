@@ -143,6 +143,111 @@ public abstract class CredentialReloadTests
         failures.Count.ShouldBe(1);
     }
 
+    /// <summary>Recovers a rotation made after rejection but before registration, with no second signal.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RejectionCatchesRotationDuringRearm(bool missing)
+    {
+        const string relative = "register.json";
+        string path = Path.Combine(Sandbox, relative);
+        Write(path, Rotation("first"));
+        using CancellationTokenSource rejected = new();
+        RecordingCredentialProvider files = new(relative, path, rejected.Token, CancellationToken.None)
+        {
+            BeforeRegistration = call =>
+            {
+                if (call == 2)
+                {
+                    Write(path, Rotation("second"));
+                }
+            },
+        };
+        ConcurrentQueue<CredentialFileFailureReason> failures = new();
+        using OwnerOnlyJsonConfigurationProvider provider = new(
+            new OwnerOnlyJsonConfigurationSource(relative, onReloadRejected: failures.Enqueue,
+                recoveryInterval: Timeout.InfiniteTimeSpan), path, files);
+        provider.Load();
+        IChangeToken token = provider.GetReloadToken();
+        if (missing)
+        {
+            File.Delete(path);
+        }
+        else
+        {
+            Write(path, "{");
+        }
+
+        await rejected.CancelAsync().ConfigureAwait(true);
+        await WaitAsync(() => token.HasChanged, 3).ConfigureAwait(true);
+        failures.Single().ShouldBe(missing ? CredentialFileFailureReason.NotFound : CredentialFileFailureReason.InvalidFormat);
+        (provider.TryGet(Alias, out string? id) && string.Equals(id, "second", StringComparison.Ordinal))
+            .ShouldBeTrue("Missed rotation during watch registration.");
+        files.Calls.ShouldBe(2);
+    }
+
+    /// <summary>A missing-file catch-up leaves the rearmed watch intact.</summary>
+    [Fact]
+    public async Task PersistentAbsenceDoesNotLoopAfterRearm()
+    {
+        const string relative = "missing.json";
+        string path = Path.Combine(Sandbox, relative);
+        Write(path, Rotation("first"));
+        int reads = 0;
+        RecordingCredentialProvider files = new(relative, path, CancellationToken.None, CancellationToken.None);
+        using OwnerOnlyJsonConfigurationProvider provider = new(
+            new OwnerOnlyJsonConfigurationSource(relative, recoveryInterval: Timeout.InfiniteTimeSpan,
+                platform: new RotatingCredentialFilePlatform(null, read => Volatile.Write(ref reads, read))), path, files);
+        provider.Load();
+        File.Delete(path);
+        provider.Load();
+        await WaitAsync(() => Volatile.Read(ref reads) >= 4, 3).ConfigureAwait(true);
+        provider.Load(); // Serialize behind the catch-up read before inspecting registrations.
+        files.Calls.ShouldBe(2);
+        reads.ShouldBe(5);
+    }
+
+    /// <summary>A symlink consumes a signal but cannot redirect a watch to an unverified target.</summary>
+    [Fact]
+    public async Task SymlinkSuppressesWatchUntilVerifiedRecovery()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Requires Unix symlinks.");
+            return;
+        }
+
+        const string relative = "link.json";
+        string path = Path.Combine(Sandbox, relative);
+        string other = Path.Combine(Sandbox, "other.json");
+        Write(path, Rotation("first"));
+        Write(other, Rotation("other"));
+        using CancellationTokenSource rejected = new();
+        using CancellationTokenSource accepted = new();
+        RecordingCredentialProvider files = new(relative, path, rejected.Token, accepted.Token, CancellationToken.None);
+        ConcurrentQueue<CredentialFileFailureReason> failures = new();
+        using OwnerOnlyJsonConfigurationProvider provider = (OwnerOnlyJsonConfigurationProvider)new OwnerOnlyJsonConfigurationSource(
+            relative, onReloadRejected: failures.Enqueue, recoveryInterval: Timeout.InfiniteTimeSpan)
+            .Build(new ConfigurationBuilder().SetFileProvider(files));
+        provider.Load();
+        IChangeToken token = provider.GetReloadToken();
+        File.Delete(path);
+        File.CreateSymbolicLink(path, other);
+        await rejected.CancelAsync().ConfigureAwait(true);
+        await WaitAsync(() => failures.Contains(CredentialFileFailureReason.SymlinkOrReparsePoint), 3).ConfigureAwait(true);
+        token.HasChanged.ShouldBeFalse("Link content must never publish.");
+        files.Calls.ShouldBe(1);
+        File.Delete(path);
+        Write(path, Rotation("second"));
+        provider.Load();
+        files.Calls.ShouldBe(2);
+        (provider.TryGet(Alias, out string? id) && string.Equals(id, "second", StringComparison.Ordinal))
+            .ShouldBeTrue("Explicit recovery did not publish the restored file.");
+        Write(path, Rotation("third"));
+        await accepted.CancelAsync().ConfigureAwait(true);
+        await WaitAsync(() => token.HasChanged && files.Calls == 3, 3).ConfigureAwait(true);
+    }
+
     /// <summary>Proves recovery after deletion, callback failure and a directory rename.</summary>
     [Fact]
     public async Task DeletedDirectoryAndThrowingSubscriberDoNotStopSubsequentRotations()
@@ -154,13 +259,20 @@ public abstract class CredentialReloadTests
         ConcurrentQueue<string> notifications = new();
         using ConfigurationManager config = new();
         config["Folders:Confidentiality:KeyConfigFilePath"] = path;
-        Load(config, rejected: failures.Enqueue, failed: notifications.Enqueue);
+        Load(config, rejected: failures.Enqueue, failed: type =>
+        {
+            notifications.Enqueue(type);
+            throw new InvalidOperationException(Sandbox);
+        });
         using IDisposable registration = ((IConfiguration)config).GetReloadToken().RegisterChangeCallback(_ => throw new InvalidOperationException(Sandbox), null);
         Directory.Delete(directory, recursive: true);
         await WaitAsync(() => failures.Contains(CredentialFileFailureReason.NotFound), 10).ConfigureAwait(true);
         IsAlias(config, "first").ShouldBeTrue("Missing key directory must preserve prior configuration.");
         Write(path, Rotation("second"));
         await WaitAsync(() => !notifications.IsEmpty, 10).ConfigureAwait(true);
+        (notifications.TryDequeue(out string? type) && string.Equals(type, nameof(InvalidOperationException), StringComparison.Ordinal)
+            && !type.Contains(Sandbox, StringComparison.OrdinalIgnoreCase)).ShouldBeTrue("Expected only the subscriber exception type.");
+        notifications.IsEmpty.ShouldBeTrue("Expected a single delivery failure.");
         IsAlias(config, "second").ShouldBeTrue("Subscriber failure must preserve published configuration.");
         failures.Count.ShouldBe(1);
         string replacement = Path.Combine(Sandbox, "replacement");
@@ -192,6 +304,20 @@ public abstract class CredentialReloadTests
             error.ToString().Contains(Sandbox, StringComparison.OrdinalIgnoreCase).ShouldBeFalse("Path leaked in resolution diagnostics.");
         }
 
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (string ambiguous in new[] { "C:keys.json", @"\keys.json" })
+            {
+                Should.Throw<UnsafeCredentialFileException>(() =>
+                    new OwnerOnlyJsonConfigurationSource(ambiguous).Build(new ConfigurationBuilder().SetFileProvider(physical)))
+                    .Reason.ShouldBe(CredentialFileFailureReason.InvalidPath);
+            }
+        }
+
+        Should.Throw<UnsafeCredentialFileException>(() =>
+            new OwnerOnlyJsonConfigurationSource("../outside.json").Build(new ConfigurationBuilder()))
+            .Reason.ShouldBe(CredentialFileFailureReason.InvalidPath);
+        _ = physical.Watch("ownership-after-failure");
         string hidden = Path.Combine(Sandbox, ".hidden");
         files = new("relative", hidden);
         using OwnerOnlyJsonConfigurationProvider source = (OwnerOnlyJsonConfigurationProvider)new OwnerOnlyJsonConfigurationSource("relative")
@@ -205,33 +331,259 @@ public abstract class CredentialReloadTests
         config["Folders:Confidentiality:KeyConfigFilePath"] = ".hidden";
         Load(config);
         IsAlias(config, "hidden").ShouldBeTrue("Hidden physical paths must use the verified reader.");
+        ((IDisposable)config).Dispose();
+        _ = physical.Watch("ownership-after-disposal");
+        files.Disposed.ShouldBeFalse("Host provider belongs to caller.");
+        using (OwnerOnlyJsonConfigurationProvider owned = new(new OwnerOnlyJsonConfigurationSource("relative"), hidden, files, ownsProvider: true))
+        {
+            files.Disposed.ShouldBeFalse("Provider disposed before ownership ended.");
+        }
+
+        files.Disposed.ShouldBeTrue("Owned provider must be released.");
     }
 
     /// <summary>Checks unchanged and reordered data and rejection deduplication.</summary>
     [Fact]
     public async Task ReloadPublishesOnlyDistinctConfigurations()
     {
-        string path = Path.Combine(Sandbox, "compare.json");
+        const string relative = "compare.json";
+        string path = Path.Combine(Sandbox, relative);
         Write(path, """{"a":"1","b":"2"}""");
+        using CancellationTokenSource identical = new();
+        using CancellationTokenSource reordered = new();
+        using CancellationTokenSource changed = new();
+        RecordingCredentialProvider files = new(relative, path, identical.Token, reordered.Token, changed.Token, CancellationToken.None);
         ConcurrentQueue<CredentialFileFailureReason> failures = new();
+        int validateCalls = 0;
         using OwnerOnlyJsonConfigurationProvider provider = (OwnerOnlyJsonConfigurationProvider)new OwnerOnlyJsonConfigurationSource(
-            path, onReloadRejected: failures.Enqueue).Build(new ConfigurationBuilder());
+            relative, onReloadRejected: failures.Enqueue, recoveryInterval: Timeout.InfiniteTimeSpan,
+            validate: (_, _, _) =>
+            {
+                Interlocked.Increment(ref validateCalls);
+                return new MemoryStream();
+            }).Build(new ConfigurationBuilder().SetFileProvider(files));
         provider.Load();
         int calls = 0;
         using IDisposable subscription = ChangeToken.OnChange(provider.GetReloadToken, () => Interlocked.Increment(ref calls));
+        await identical.CancelAsync().ConfigureAwait(true);
+        await WaitAsync(() => files.Calls >= 2, 3).ConfigureAwait(true);
         Write(path, """{"b":"2","a":"1"}""");
-        provider.Load();
+        await reordered.CancelAsync().ConfigureAwait(true);
+        await WaitAsync(() => files.Calls >= 3, 3).ConfigureAwait(true);
+        calls.ShouldBe(0);
+        validateCalls.ShouldBe(1);
+        Write(path, """{"A":"1","b":"2"}""");
+        await changed.CancelAsync().ConfigureAwait(true);
+        await WaitAsync(() => Volatile.Read(ref calls) == 1, 3).ConfigureAwait(true);
+        validateCalls.ShouldBe(2);
         Write(path, "{");
         provider.Load();
         provider.Load();
         failures.Count.ShouldBe(1);
-        calls.ShouldBe(0);
-        Write(path, """{"A":"1","b":"2"}""");
-        await WaitAsync(() => Volatile.Read(ref calls) == 1, 3).ConfigureAwait(true);
-        Write(path, "{");
+        Write(path, "[");
         provider.Load();
         failures.Count.ShouldBe(2);
         calls.ShouldBe(1);
+    }
+
+    /// <summary>Confirms shutdown interrupts startup catch-up without delivering a spurious rejection.</summary>
+    [Fact]
+    public async Task DisposalCancelsBlockedReadAndSuppressesShutdownDiagnostics()
+    {
+        const string relative = "shutdown.json";
+        string path = Path.Combine(Sandbox, relative);
+        Write(path, Rotation("first"));
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        using ManualResetEventSlim exited = new();
+        RotatingCredentialFilePlatform platform = new(null, read =>
+        {
+            if (read == 2)
+            {
+                entered.Set();
+                release.Wait(TestContext.Current.CancellationToken);
+                exited.Set();
+            }
+        });
+        ThrowingCredentialRegistration registration = new();
+        RecordingCredentialProvider files = new(relative, path) { Registration = registration };
+        ConcurrentQueue<CredentialFileFailureReason> failures = new();
+        using OwnerOnlyJsonConfigurationProvider provider = new(
+            new OwnerOnlyJsonConfigurationSource(relative, platform: platform, onReloadRejected: failures.Enqueue),
+            path, files, ownsProvider: true);
+        Task loading = Task.Run(provider.Load, TestContext.Current.CancellationToken);
+        try
+        {
+            await WaitAsync(() => entered.IsSet, 3).ConfigureAwait(true);
+            Stopwatch elapsed = Stopwatch.StartNew();
+            provider.Dispose();
+            elapsed.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(2));
+            failures.IsEmpty.ShouldBeTrue("Cancellation must not report rejection.");
+            registration.Disposals.ShouldBe(1);
+            files.Disposed.ShouldBeTrue("Failed registration cleanup must not prevent provider disposal.");
+        }
+        finally
+        {
+            release.Set();
+            await loading.ConfigureAwait(true);
+            await WaitAsync(() => exited.IsSet, 3).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Registration and provider cleanup must run while every credential I/O permit is held.</summary>
+    [Fact]
+    public async Task DisposalRunsWhileNativeIoSlotsAreSaturated()
+    {
+        const string relative = "saturated.json";
+        string path = Path.Combine(Sandbox, relative);
+        Write(path, Rotation("first"));
+        ThrowingCredentialRegistration registration = new();
+        RecordingCredentialProvider files = new(relative, path) { Registration = registration };
+        using OwnerOnlyJsonConfigurationProvider provider = new(
+            new OwnerOnlyJsonConfigurationSource(relative, recoveryInterval: Timeout.InfiniteTimeSpan),
+            path, files, ownsProvider: true);
+        provider.Load();
+        using CountdownEvent started = new(16);
+        using ManualResetEventSlim release = new();
+        Task[] workers = Enumerable.Range(0, started.InitialCount).Select(_ => Task.Factory.StartNew(() =>
+            OwnerOnlyCredentialFile.WithIoDeadline(token =>
+            {
+                started.Signal();
+                release.Wait(token);
+                return true;
+            }, TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken),
+            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
+        try
+        {
+            await WaitAsync(() => started.IsSet, 8).ConfigureAwait(true);
+            provider.Dispose();
+            registration.Disposals.ShouldBe(1);
+            files.Disposed.ShouldBeTrue("An exhausted credential pool prevented provider cleanup.");
+        }
+        finally
+        {
+            release.Set();
+            await Task.WhenAll(workers).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Start-up rejection observers may re-enter from another thread and retry a failed delivery.</summary>
+    [Fact]
+    public async Task StartupRejectionAllowsReentryAndRetriesFailedDelivery()
+    {
+        string path = Path.Combine(Sandbox, "startup-catchup.json");
+        Write(path, Rotation("first"));
+        using CancellationTokenSource signal = new();
+        RecordingCredentialProvider files = new("key", path, signal.Token);
+        Task? reentry = null;
+        int attempts = 0;
+        bool reentered = false;
+        OwnerOnlyJsonConfigurationProvider? provider = null;
+        void Observe(CredentialFileFailureReason reason)
+        {
+            if (reason == CredentialFileFailureReason.InvalidFormat && ++attempts == 1)
+            {
+                reentry = Task.Run(provider!.Load, TestContext.Current.CancellationToken);
+                reentered = SpinWait.SpinUntil(() => reentry.IsCompletedSuccessfully, TimeSpan.FromSeconds(2));
+                throw new IOException(Sandbox);
+            }
+        }
+
+        using (provider = new OwnerOnlyJsonConfigurationProvider(new OwnerOnlyJsonConfigurationSource("key",
+            platform: new RotatingCredentialFilePlatform("{"), onReloadRejected: Observe, recoveryInterval: Timeout.InfiniteTimeSpan),
+            path, files))
+        {
+            provider.Load();
+            await (reentry ?? Task.CompletedTask).ConfigureAwait(true);
+            reentered.ShouldBeTrue("Rejection delivery must not hold the reload lock.");
+            provider.Load();
+            provider.Load();
+            attempts.ShouldBe(2);
+            files.Calls.ShouldBe(1);
+        }
+    }
+
+    /// <summary>Reused validation state stays alive and cleanup failures cannot undo publication.</summary>
+    [Fact]
+    public void ValidationStateChangesOnlyAfterSuccessfulPublication()
+    {
+        string path = Path.Combine(Sandbox, "state.json");
+        Write(path, Rotation("first"));
+        ThrowingCredentialRegistration first = new();
+        ThrowingCredentialRegistration next = new();
+        int calls = 0;
+        using (OwnerOnlyJsonConfigurationProvider provider = new(new OwnerOnlyJsonConfigurationSource(
+            path, reloadOnChange: false, validate: (_, _, _) => ++calls < 3 ? first : next), path, null))
+        {
+            provider.Load();
+            Write(path, Rotation("second"));
+            provider.Load();
+            first.Disposals.ShouldBe(0);
+            Write(path, Rotation("third"));
+            provider.Load();
+            first.Disposals.ShouldBe(1);
+            (provider.TryGet(Alias, out string? alias) && string.Equals(alias, "third", StringComparison.Ordinal))
+                .ShouldBeTrue("Previous state cleanup prevented publication.");
+        }
+
+        next.Disposals.ShouldBe(1);
+    }
+
+    /// <summary>Verifies startup delivery, including distinct rejection and notification categories.</summary>
+    [Fact]
+    public void StartupLoggerFlushesLatestDiagnosticsOnce()
+    {
+        CredentialReloadLogger pending = new();
+        using CredentialTestLogger logger = new();
+        pending.Rejected(CredentialFileFailureReason.NotFound);
+        pending.Rejected(CredentialFileFailureReason.InvalidFormat);
+        pending.NotificationFailed(nameof(InvalidOperationException));
+        pending.Attach(logger);
+        pending.Attach(logger);
+        logger.WarningCount(13302).ShouldBe(1);
+        logger.WarningCount(13305).ShouldBe(1);
+        logger.FormatAllEntries().Contains("(InvalidFormat)", StringComparison.Ordinal).ShouldBeTrue("Expected latest reason.");
+        logger.FormatAllEntries().Contains("(InvalidOperationException)", StringComparison.Ordinal).ShouldBeTrue("Expected subscriber type.");
+    }
+
+    /// <summary>Checks the full recovery interval range, including the disabled timer sentinel.</summary>
+    [Fact]
+    public void RecoveryIntervalsAreBounded()
+    {
+        foreach (TimeSpan interval in new[] { TimeSpan.Zero, TimeSpan.FromMilliseconds(9), TimeSpan.FromMilliseconds(-2),
+            TimeSpan.FromMilliseconds(uint.MaxValue) })
+        {
+            Should.Throw<UnsafeCredentialFileException>(() => new OwnerOnlyJsonConfigurationSource("file", recoveryInterval: interval))
+                .Reason.ShouldBe(CredentialFileFailureReason.InvalidFormat);
+        }
+
+        foreach (TimeSpan interval in new[] { Timeout.InfiniteTimeSpan, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(uint.MaxValue - 1) })
+        {
+            new OwnerOnlyJsonConfigurationSource("file", recoveryInterval: interval).RecoveryInterval.ShouldBe(interval);
+        }
+    }
+
+    /// <summary>Checks hidden relative paths and recovery after an explicit missing-file load without polling recovery.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RelativeHiddenFileRecoversWithoutRecoveryTimer(bool polling)
+    {
+        const string relative = ".hidden-watch";
+        string path = Path.Combine(Sandbox, relative);
+        Write(path, Rotation("first"));
+        using PhysicalFileProvider physical = new(Sandbox) { UsePollingFileWatcher = polling };
+        ConcurrentQueue<CredentialFileFailureReason> failures = new();
+        using OwnerOnlyJsonConfigurationProvider provider = (OwnerOnlyJsonConfigurationProvider)new OwnerOnlyJsonConfigurationSource(
+            relative, onReloadRejected: failures.Enqueue, recoveryInterval: Timeout.InfiniteTimeSpan)
+            .Build(new ConfigurationBuilder().SetFileProvider(physical));
+        provider.Load();
+        File.Move(path, Path.Combine(Sandbox, "moved"));
+        provider.Load();
+        failures.Contains(CredentialFileFailureReason.NotFound).ShouldBeTrue("Expected absence when the file moved.");
+        IChangeToken token = provider.GetReloadToken();
+        Write(path, Rotation("second"));
+        await WaitAsync(() => token.HasChanged, 12).ConfigureAwait(true);
     }
 
     /// <summary>Observes the physical provider's polling notification with recovery polling disabled.</summary>

@@ -1,5 +1,4 @@
 using Hexalith.Folders.Ingress;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using Dapr;
@@ -49,26 +48,14 @@ public static partial class FoldersServerHostComposition
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        StrongBox<ILogger?> reloadLoggerBox = new();
+        CredentialReloadLogger reloadLoggerBox = new();
         builder.Services.AddKeyedSingleton(ConfidentialKeyReloadLoggerServiceKey, reloadLoggerBox);
         LoadConfidentialKeyConfigFile(
             builder.Configuration,
             builder.Configuration,
             logger: null,
-            onReloadRejected: reason =>
-            {
-                if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
-                {
-                    CredentialReloadDiagnostics.Rejected(activeLogger, CredentialFileConstants.RejectionMessage, reason);
-                }
-            },
-            onNotificationFailed: type =>
-            {
-                if (Volatile.Read(ref reloadLoggerBox.Value) is { } activeLogger)
-                {
-                    CredentialReloadDiagnostics.NotificationFailed(activeLogger, type);
-                }
-            });
+            onReloadRejected: reloadLoggerBox.Rejected,
+            onNotificationFailed: reloadLoggerBox.NotificationFailed);
 
         // Preserve live ConfigurationManager reload watchers if downstream registration helpers inspect IConfiguration.
         builder.Services.AddSingleton<IConfiguration>(builder.Configuration);
@@ -167,10 +154,10 @@ public static partial class FoldersServerHostComposition
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        if (app.Services.GetKeyedService<StrongBox<ILogger?>>(ConfidentialKeyReloadLoggerServiceKey) is { } reloadLoggerBox
+        if (app.Services.GetKeyedService<CredentialReloadLogger>(ConfidentialKeyReloadLoggerServiceKey) is { } reloadLoggerBox
             && app.Services.GetService<ILoggerFactory>() is { } loggerFactory)
         {
-            Volatile.Write(ref reloadLoggerBox.Value, loggerFactory.CreateLogger(typeof(FoldersServerHostComposition)));
+            reloadLoggerBox.Attach(loggerFactory.CreateLogger(typeof(FoldersServerHostComposition)));
         }
 
         // Production must never map callbacks using the receipt-optional test composition.
@@ -434,24 +421,22 @@ public static partial class FoldersServerHostComposition
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
         }
 
-        ConfidentialTenantKeyRing preview = previous is ConfidentialTenantKeyRing history
-            ? history.PreviewTransition(fresh) : new();
-        try
+        if (previous is not ConfidentialTenantKeyRing history)
         {
-            foreach (IConfigurationSection tenant in tenants)
-            {
-                if (!ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(candidate, preview, tenant.Key, now))
-                {
-                    throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
-                }
-            }
+            return fresh.CopyForValidation();
+        }
 
-            return preview;
-        }
-        catch
+        using ConfidentialTenantKeyRing preview = history.PreviewTransition(fresh);
+        foreach (IConfigurationSection tenant in tenants)
         {
-            preview.Dispose();
-            throw;
+            ConfigurationConfidentialTenantKeyLoader.ValidateExpiredOverlaps(tenant, history, now);
+            if (!ConfigurationConfidentialTenantKeyLoader.TryEnsureTenantLoaded(candidate, preview, tenant.Key, now))
+            {
+                throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+            }
         }
+
+        // New aliases in the preview may contain live key bytes. Dispose those before retaining history.
+        return preview.CopyForValidation();
     }
 }

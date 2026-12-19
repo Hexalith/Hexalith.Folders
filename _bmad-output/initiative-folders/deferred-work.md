@@ -3862,3 +3862,7 @@ keeping command details and credential material out of diagnostics.
 ## Deferred from: code review of story-credential-file-0600-permissions-plan (2026-12-19, Chunk 1)
 
 - (F41, low) Unix tests in Mcp.Tests, Server.Tests, and Workers.Tests return early on Windows instead of Assert.Skip (tests/Hexalith.Folders.Mcp.Tests/CredentialFilePermissionsTests.cs:223,259,309; tests/Hexalith.Folders.Server.Tests/ConfidentialKeyFilePermissionsTests.cs:94,121,180,312; tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs:93,120,179,235) — Pre-existing from commit `6f369213` (not caused by this Chunk 1 `src/` change) and located in `tests/` outside Chunk 1 (`Mcp.Tests:223,259,309`, `Server.Tests:94,121,180,312`, `Workers.Tests:93,120,179,235`). Replace `return;` with `Assert.Skip("Requires Unix.");` in Chunks 2/3 or a follow-up test cleanup.
+
+## Deferred from: code review of story-credential-file-0600-permissions-plan (2026-12-19, Loop 3)
+
+- (F15, medium) Modified native Windows P/Invoke and Darwin `ENOTSUP` paths are unexecuted on Linux (`src/shared/CredentialFiles/NativeWindowsAclStore.cs`; `src/shared/CredentialFiles/PosixConstants.cs`) — Requires native Windows and macOS runners; per Jerome's 2026-12-19 decision, Story 13.3 stays in `review` until native Windows re-verification of all modified `NativeWindowsAclStore` paths (including new `F14` tests) and macOS extended-ACL/`ENOTSUP` qualification pass on native runners.

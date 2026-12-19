@@ -205,9 +205,14 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
             }
             while (syncError == PosixConstants.ErrnoIntr && !cancellationToken.IsCancellationRequested);
 
+            if (syncError == PosixConstants.ErrnoIntr)
+            {
+                EnsureNotCanceled(cancellationToken);
+            }
+
             // Some filesystems cannot sync directories. Other failures leave durability unknown.
             if (syncError is not (0 or PosixConstants.ErrnoInvalid or PosixConstants.ErrnoReadOnly)
-                && syncError != PosixConstants.ErrnoOperationNotSupported)
+                && syncError != PosixConstants.ErrnoOperationNotSupported && syncError != PosixConstants.ErrnoNotSupported)
             {
                 throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
             }
@@ -230,12 +235,13 @@ internal sealed class UnixCredentialFilePlatform : ICredentialFilePlatform
             {
                 try
                 {
-                    int unlinkError;
-                    do
+                    for (int attempt = 0; attempt < 64; attempt++)
                     {
-                        unlinkError = _unlinkAt(GetDescriptor(parentDir), tempFileName);
+                        if (_unlinkAt(GetDescriptor(parentDir), tempFileName) != PosixConstants.ErrnoIntr)
+                        {
+                            break;
+                        }
                     }
-                    while (unlinkError == PosixConstants.ErrnoIntr);
                 }
                 catch (Exception)
                 {

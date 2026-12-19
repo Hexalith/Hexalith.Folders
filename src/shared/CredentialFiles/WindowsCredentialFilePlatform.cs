@@ -54,18 +54,32 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         bool allowMissing,
         CancellationToken cancellationToken)
     {
-        EnsureNotCanceled(cancellationToken);
-        string fullPath = NormalizePath(path);
-
-        using FileStream? stream = OpenAndVerifyHandle(fullPath, policy, maxBytes, allowMissing, cancellationToken);
-        if (stream is null)
+        try
         {
-            return;
+            ValidateRequest(maxBytes, cancellationToken);
+            using FileStream? stream = OpenAndVerifyHandle(NormalizePath(path), policy, maxBytes, allowMissing, cancellationToken);
         }
-
-        if (stream.Length > maxBytes)
+        catch (Exception error)
         {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
+            throw NormalizeFailure(error);
+        }
+    }
+
+    private static UnsafeCredentialFileException NormalizeFailure(Exception error) => new(error switch
+    {
+        UnsafeCredentialFileException failure => failure.Reason,
+        UnauthorizedAccessException => CredentialFileFailureReason.OwnerAccessDenied,
+        OperationCanceledException => CredentialFileFailureReason.Canceled,
+        FileNotFoundException or DirectoryNotFoundException => CredentialFileFailureReason.NotFound,
+        _ => CredentialFileFailureReason.IoFailure,
+    });
+
+    private static void ValidateRequest(int maxBytes, CancellationToken cancellationToken)
+    {
+        EnsureNotCanceled(cancellationToken);
+        if (maxBytes <= 0)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
         }
     }
 
@@ -81,21 +95,9 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         {
             WriteVerified(path, content, maxBytes, cancellationToken, policy);
         }
-        catch (UnsafeCredentialFileException)
+        catch (Exception error)
         {
-            throw;
-        }
-        catch (OperationCanceledException)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.Canceled);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied);
-        }
-        catch (Exception)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+            throw NormalizeFailure(error);
         }
     }
 
@@ -106,12 +108,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         CancellationToken cancellationToken,
         CredentialFilePermissionPolicy policy)
     {
-        EnsureNotCanceled(cancellationToken);
-        if (maxBytes <= 0)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
-        }
-
+        ValidateRequest(maxBytes, cancellationToken);
         if (content.Length > maxBytes)
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.FileTooLarge);
@@ -124,7 +121,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
 
         using SafeFileHandle parent = _aclStore.OpenParent(parentDirectory, createMissing: true);
         _aclStore.VerifyStagingDirectory(parent);
-        using FileStream? existing = OpenChild(parent, fileName, policy, long.MaxValue, allowMissing: true, cancellationToken);
+        OpenChild(parent, fileName, policy, long.MaxValue, allowMissing: true, cancellationToken)?.Dispose();
         string tempName = $".{fileName}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}.tmp";
         using FileStream temp = _aclStore.CreateOwnerOnlyTempFile(parent, tempName);
         try
@@ -139,7 +136,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
                 long.MaxValue, allowMissing: true, cancellationToken);
             _aclStore.VerifyStagingDirectory(parent);
             EnsureNotCanceled(cancellationToken);
-            _aclStore.ReplaceAtomic(temp, parent, fileName);
+            _aclStore.ReplaceAtomic(temp, parent, fileName, destination, cancellationToken);
         }
         catch
         {
@@ -251,19 +248,20 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         bool allowMissing,
         CancellationToken cancellationToken)
     {
-        EnsureNotCanceled(cancellationToken);
-        if (maxBytes <= 0)
+        try
         {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidFormat);
+            ValidateRequest(maxBytes, cancellationToken);
+            using FileStream? stream = OpenAndVerifyHandle(NormalizePath(path), policy, maxBytes, allowMissing, cancellationToken);
+            return stream is null ? null : ReadVerified(stream, maxBytes, cancellationToken);
         }
-
-        string fullPath = NormalizePath(path);
-        using FileStream? stream = OpenAndVerifyHandle(fullPath, policy, maxBytes, allowMissing, cancellationToken);
-        if (stream is null)
+        catch (Exception error)
         {
-            return null;
+            throw NormalizeFailure(error);
         }
+    }
 
+    private static byte[] ReadVerified(FileStream stream, int maxBytes, CancellationToken cancellationToken)
+    {
         byte[] buffer = new byte[Math.Min(maxBytes + 1, Math.Max(ReadChunkSize, (int)Math.Min(stream.Length, maxBytes) + 1))];
         byte[] chunk = new byte[ReadChunkSize];
         int totalRead = 0;
@@ -300,18 +298,6 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             Buffer.BlockCopy(buffer, 0, result, 0, totalRead);
             return result;
         }
-        catch (UnsafeCredentialFileException)
-        {
-            throw;
-        }
-        catch (OperationCanceledException)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.Canceled);
-        }
-        catch (Exception)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
-        }
         finally
         {
             CryptographicOperations.ZeroMemory(chunk);
@@ -342,10 +328,6 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
 
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.NotFound);
         }
-        catch (UnauthorizedAccessException)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied);
-        }
     }
 
     private FileStream? OpenChild(SafeFileHandle parent, string name, CredentialFilePermissionPolicy policy,
@@ -357,26 +339,9 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
             bool requestWriteDac = policy == CredentialFilePermissionPolicy.RepairUnsafePermissions;
             stream = _aclStore.OpenReadNoFollow(parent, name, requestWriteDac);
         }
-        catch (UnsafeCredentialFileException)
+        catch (IOException error) when (allowMissing && error is FileNotFoundException or DirectoryNotFoundException)
         {
-            throw;
-        }
-        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
-        {
-            if (allowMissing)
-            {
-                return null;
-            }
-
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.NotFound);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.OwnerAccessDenied);
-        }
-        catch (Exception)
-        {
-            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+            return null;
         }
 
         try
@@ -443,7 +408,65 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
 
     /// <summary>Accepts only local removable, fixed or RAM drives without a substituted path.</summary>
     internal static bool IsLocalDrive(uint driveType, ReadOnlySpan<char> device)
-        => driveType is 2 or 3 or 6 && !device.StartsWith(@"\??\", StringComparison.Ordinal);
+        => driveType is 2 or 3 or 6 && !device.IsEmpty && device[0] != '\0'
+            && !device.StartsWith(@"\??\", StringComparison.OrdinalIgnoreCase)
+            && !device.StartsWith(@"\GLOBAL??\", StringComparison.OrdinalIgnoreCase)
+            && !device.StartsWith(@"\DosDevices\", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Detects drive-relative and current-drive rooted Windows paths on any host.</summary>
+    internal static bool IsRootedRelative(string path)
+        => path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':'
+            ? path.Length == 2 || path[2] is not ('/' or '\\')
+            : path.Length > 0 && path[0] is '/' or '\\' && (path.Length == 1 || path[1] is not ('/' or '\\'));
+
+    /// <summary>Rejects staging directory grants that allow untrusted users to modify entries.</summary>
+    internal static bool IsSafeStagingRule(string owner, string identity, bool allow, int mask)
+    {
+        // Generic write/all, file write, delete, delete child, write DACL and write owner.
+        const int mutationRights = 0x50000000 | 0x116 | 0x10000 | 0x40 | 0x40000 | 0x80000;
+        return !allow || (mask & mutationRights) == 0 || string.Equals(owner, identity, StringComparison.Ordinal)
+            || identity is "S-1-5-18" or "S-1-5-32-544"; // LocalSystem or built-in administrators
+    }
+
+    /// <summary>Includes generic read, write and all rights before Windows maps them to file rights.</summary>
+    internal static bool DeniesFileAccess(int mask)
+        => (mask & (unchecked((int)0xD0000000) | 0x20089 | 0x116)) != 0;
+
+    /// <summary>Publishes relative to a pinned directory, releasing the target only for legacy rename.</summary>
+    internal static void RenameRelative(string name, long parent, int pointerSize, IDisposable? destination,
+        Func<byte[], int, int> rename, CancellationToken cancellationToken)
+    {
+        // FILE_RENAME_INFORMATION has a pointer-aligned RootDirectory and a counted UTF-16 name.
+        byte[] fileName = System.Text.Encoding.Unicode.GetBytes(name);
+        int lengthOffset = 2 * pointerSize;
+        byte[] info = new byte[Math.Max(pointerSize == 8 ? 24 : 16, lengthOffset + sizeof(int) + fileName.Length)];
+        info[0] = 3; // FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS
+        if (pointerSize == 8)
+        {
+            BitConverter.TryWriteBytes(info.AsSpan(pointerSize), parent);
+        }
+        else
+        {
+            BitConverter.TryWriteBytes(info.AsSpan(pointerSize), unchecked((int)parent));
+        }
+
+        BitConverter.TryWriteBytes(info.AsSpan(lengthOffset), fileName.Length);
+        fileName.CopyTo(info, lengthOffset + sizeof(int));
+        EnsureNotCanceled(cancellationToken);
+        int status = rename(info, 65);
+        if (unchecked((uint)status) is 0xC0000003 or 0xC000000D or 0xC00000BB)
+        {
+            destination?.Dispose();
+            info[0] = 1; // ReplaceIfExists
+            EnsureNotCanceled(cancellationToken);
+            status = rename(info, 10);
+        }
+
+        if (status != 0)
+        {
+            throw new UnsafeCredentialFileException(CredentialFileFailureReason.IoFailure);
+        }
+    }
 
     private static string NormalizePath(string path)
     {
@@ -453,7 +476,7 @@ internal sealed class WindowsCredentialFilePlatform : ICredentialFilePlatform
         }
 
         if (path.EndsWith(Path.DirectorySeparatorChar) || path.EndsWith(Path.AltDirectorySeparatorChar)
-            || (Path.IsPathRooted(path) && !Path.IsPathFullyQualified(path)))
+            || (OperatingSystem.IsWindows() && IsRootedRelative(path)))
         {
             throw new UnsafeCredentialFileException(CredentialFileFailureReason.InvalidPath);
         }

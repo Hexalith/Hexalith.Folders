@@ -10,7 +10,7 @@ internal sealed class CredentialFileWatch : IDisposable
     private readonly IDisposable? _registration;
 
     /// <summary>Subscribes after the first verified read. A second read closes the startup race.</summary>
-    internal CredentialFileWatch(IFileProvider? host, string sourcePath, string fullPath, Action<bool> changed)
+    internal CredentialFileWatch(IFileProvider? host, string sourcePath, string fullPath, Action<bool> changed, bool usePolling)
     {
         try
         {
@@ -19,7 +19,7 @@ internal sealed class CredentialFileWatch : IDisposable
                 string directory = Path.GetDirectoryName(fullPath)!;
                 sourcePath = Path.GetFileName(fullPath);
                 string? polling = Environment.GetEnvironmentVariable("DOTNET_USE_POLLING_FILE_WATCHER");
-                if (polling != "1" && !string.Equals(polling, "true", StringComparison.OrdinalIgnoreCase))
+                if (!usePolling && polling != "1" && !string.Equals(polling, "true", StringComparison.OrdinalIgnoreCase))
                 {
                     FileSystemWatcher watcher = new(directory, sourcePath);
                     _owned = watcher;
@@ -48,7 +48,8 @@ internal sealed class CredentialFileWatch : IDisposable
             _registration = host.Watch(sourcePath).RegisterChangeCallback(_ => changed(true), null);
             IsArmed = true;
         }
-        catch (DirectoryNotFoundException)
+        catch (Exception error) when (error is DirectoryNotFoundException or FileNotFoundException or ArgumentException
+            && !Directory.Exists(Path.GetDirectoryName(fullPath)))
         {
             Dispose();
         }

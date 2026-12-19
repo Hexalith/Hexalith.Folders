@@ -57,6 +57,36 @@ internal static class ConfigurationConfidentialTenantKeyLoader
         }
     }
 
+    /// <summary>Checks known expired overlaps skipped by live key registration against private validation history.</summary>
+    internal static void ValidateExpiredOverlaps(
+        IConfigurationSection tenant, ConfidentialTenantKeyRing history, DateTimeOffset now)
+    {
+        Span<byte> fingerprint = stackalloc byte[SHA256.HashSizeInBytes];
+        foreach (ConfidentialTenantKeyEntryOptions entry in ReadTenantEntries(tenant))
+        {
+            if (entry.IsActive || !(entry.ExpiresAt <= now)
+                || history.FindValidationAlias(tenant.Key, entry.KeyAliasId!.Trim()) is not { } prior)
+            {
+                continue;
+            }
+
+            byte[] decoded = Decode256BitKey(entry);
+            try
+            {
+                ConfidentialTenantKeyMaterial.ComputeKeyFingerprint(tenant.Key, decoded, fingerprint);
+                if (!prior.MatchesKeyFingerprint(fingerprint))
+                {
+                    throw new InvalidOperationException("Key material changed under an existing alias.");
+                }
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(decoded);
+                CryptographicOperations.ZeroMemory(fingerprint);
+            }
+        }
+    }
+
     /// <summary>
     /// Attempts to load configured keys for a single <paramref name="tenantId"/> into <paramref name="keyRing"/>.
     /// Returns <see langword="false"/> without mutating the ring if the tenant has invalid key configuration.

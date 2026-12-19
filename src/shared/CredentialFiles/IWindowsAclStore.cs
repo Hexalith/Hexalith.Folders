@@ -30,7 +30,7 @@ internal interface IWindowsAclStore
     FileStream CreateOwnerOnlyTempFile(SafeFileHandle parent, string name);
 
     /// <summary>Renames the open temporary file relative to the same parent.</summary>
-    void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name);
+    void ReplaceAtomic(FileStream temp, SafeFileHandle parent, string name, FileStream? destination, CancellationToken cancellationToken);
 
     /// <summary>Marks an unpublished file for deletion by handle.</summary>
     void DeleteTemporary(FileStream temp);

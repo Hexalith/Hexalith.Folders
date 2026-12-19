@@ -3,7 +3,7 @@ using Hexalith.Folders.CredentialFiles;
 namespace Hexalith.Folders.Tests.Shared.Credentials;
 
 /// <summary>Rotates a real credential after its initial read and before the provider receives the bytes.</summary>
-internal sealed class RotatingCredentialFilePlatform(string replacement) : ICredentialFilePlatform
+internal sealed class RotatingCredentialFilePlatform(string? replacement, Action<int>? beforeRead = null) : ICredentialFilePlatform
 {
     private readonly ICredentialFilePlatform _inner = OperatingSystem.IsWindows()
         ? new WindowsCredentialFilePlatform(new NativeWindowsAclStore()) : new UnixCredentialFilePlatform();
@@ -12,8 +12,10 @@ internal sealed class RotatingCredentialFilePlatform(string replacement) : ICred
     /// <inheritdoc />
     public byte[] ReadAllBytes(string path, CredentialFilePermissionPolicy policy, int maxBytes, CancellationToken cancellationToken)
     {
+        int read = Interlocked.Increment(ref _reads);
+        beforeRead?.Invoke(read);
         byte[] current = _inner.ReadAllBytes(path, policy, maxBytes, cancellationToken);
-        if (Interlocked.Increment(ref _reads) == 1)
+        if (read == 1 && replacement is not null)
         {
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(replacement);
             try
