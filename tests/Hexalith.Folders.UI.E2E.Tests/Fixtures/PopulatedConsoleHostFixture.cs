@@ -74,7 +74,7 @@ public abstract class PopulatedConsoleHostFixture : IAsyncLifetime
         // the host answers stylesheets and _framework/blazor.web.js with an empty 200 and no circuit starts.
         builder.WebHost.UseStaticWebAssets();
 
-        CompositionRoot.ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
+        builder.AddFoldersUiHost();
 
         // AD1: replace the typed-HttpClient IClient with a populated synthetic stub so journey pages render
         // fully populated. Replace (not TryAdd) swaps the single descriptor; Scoped matches Blazor Server's

@@ -74,7 +74,7 @@ Hexalith.Folders is the multi-tenant folder management domain module built on .N
 
 ## Policy
 
-- Keep existing host/composition projects (`src/Hexalith.Folders.AppHost`, `src/Hexalith.Folders.Aspire`, `src/Hexalith.Folders.ServiceDefaults`, `src/Hexalith.Folders.EventStore`) thin; delegate sidecar, store, UI, and search plumbing to upstream platform helpers (`AddHexalithEventStore`, `AddHexalithTenantsServer`, `AddHexalithMemoriesSearchIndexServer`, `FrontComposer.Shell`).
+- Keep existing host/composition projects (`src/Hexalith.Folders.AppHost`, `src/Hexalith.Folders.Aspire`, `src/Hexalith.Folders.EventStore`) thin; delegate sidecar, store, UI, and search plumbing to upstream platform helpers (`AddHexalithEventStore`, `AddHexalithTenantsServer`, `AddHexalithMemoriesSearchIndexServer`, `FrontComposer.Shell`).
 - Treat `src/Hexalith.Folders.Cli` and `src/Hexalith.Folders.Mcp` as frozen legacy compatibility binaries (safety and continuity fixes only); declare new agent-callable operations in `src/Hexalith.Folders.Contracts` for `Hexalith.McpCli` instead.
 - Never hand-edit `src/Hexalith.Folders.Client/Generated/*.g.cs` or generated parity/PD10 artifacts; edit the OpenAPI spine or generator inputs and regenerate.
 - Never leak file contents, diffs, secrets, tokens, raw provider payloads, local paths, or unauthorized resource existence in events, logs, traces, metrics, Problem Details, docs examples, or test failures; keep all diagnostics metadata-only and render redacted values visibly distinct from unknown or missing values.

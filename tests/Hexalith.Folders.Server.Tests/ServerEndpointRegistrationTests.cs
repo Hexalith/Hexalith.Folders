@@ -143,8 +143,12 @@ public sealed class ServerEndpointRegistrationTests
             app.Services.GetRequiredService<IOptions<AuthorizationOptions>>().Value.FallbackPolicy).ShouldBeEmpty();
         endpoints.OfType<RouteEndpoint>().Single(endpoint => endpoint.RoutePattern.RawText == "/alive")
             .Metadata.GetMetadata<IAllowAnonymous>().ShouldNotBeNull();
-        endpoints.OfType<RouteEndpoint>().Single(endpoint => endpoint.RoutePattern.RawText == "/health/live")
+        endpoints.OfType<RouteEndpoint>().Single(endpoint => endpoint.RoutePattern.RawText == "/health")
+            .Metadata.GetMetadata<IAllowAnonymous>().ShouldNotBeNull();
+        endpoints.OfType<RouteEndpoint>().Single(endpoint => endpoint.RoutePattern.RawText == "/ready")
             .Metadata.GetOrderedMetadata<IAuthorizeData>().ShouldContain(data => data.Policy == EventStoreHttpHostSecurityExtensions.HumanPolicy);
+        endpoints.OfType<RouteEndpoint>().ShouldNotContain(endpoint => endpoint.RoutePattern.RawText == "/health/live");
+        endpoints.OfType<RouteEndpoint>().ShouldNotContain(endpoint => endpoint.RoutePattern.RawText == "/health/ready");
     }
 
     [Fact]

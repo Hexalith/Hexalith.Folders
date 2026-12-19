@@ -8,8 +8,10 @@
   "canonical_inputs": [
     "deploy/observability/production/observability.yaml",
     "deploy/dapr/production/pubsub.yaml",
-    "src/Hexalith.Folders.ServiceDefaults/Extensions.cs",
-    "src/Hexalith.Folders.ServiceDefaults/MonitoredSnapshotReadinessCheck.cs",
+    "src/Hexalith.Folders.Server/FoldersServerHostComposition.cs",
+    "src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs",
+    "src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs",
+    "src/shared/Readiness/FoldersProbeEndpoints.cs",
     "src/Hexalith.Folders/Observability/FolderTelemetryNames.cs",
     "src/Hexalith.Folders/Observability/FolderTelemetryEmitter.cs",
     "docs/exit-criteria/c2-freshness.md",

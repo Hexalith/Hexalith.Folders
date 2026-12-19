@@ -3875,3 +3875,7 @@ keeping command details and credential material out of diagnostics.
 - source_plan: `_bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/story-credential-file-0600-permissions-plan.md`
   summary: Make runtime tenant key loading observe one configuration generation per read.
   evidence: ConfigurationConfidentialTenantKeyLoader reads individual fields under TenantLoadGate. The existing provider publication path does not share this gate. A concurrent reload can mix an alias and material from different generations. Cover a rotation between field reads and subsequent alias reuse.
+
+- source_plan: `_bmad-output/initiative-folders/tickets/epic-domain-focus-platform-alignment/tickets/story-delete-hexalith-folders-servicedefaults-and-consume-commons-plan.md`
+  summary: Align `references/Hexalith.FrontComposer` EventStore version qualification (`7.1.0`) with `references/Hexalith.Builds` catalog (`7.2.0`) so full-solution Debug source restore of `Hexalith.Folders.slnx` succeeds without bypassing `FrontComposer`.
+  evidence: Pre-existing upstream submodule cohort mismatch observed during Story 11.9 (`references/Hexalith.FrontComposer/Directory.Build.targets:79-96` reads `HexalithEventStoreVersion=7.2.0` via `XmlPeek` from `references/Hexalith.Builds/Props/Directory.Packages.props` and fails `ValidateFrontComposerEventStoreVersion`).

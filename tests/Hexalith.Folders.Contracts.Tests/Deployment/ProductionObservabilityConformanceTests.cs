@@ -15,8 +15,15 @@ public sealed partial class ProductionObservabilityConformanceTests
 {
     private const string ManifestPath = "deploy/observability/production/observability.yaml";
     private const string PubSubPath = "deploy/dapr/production/pubsub.yaml";
-    private const string ServiceDefaultsPath = "src/Hexalith.Folders.ServiceDefaults/Extensions.cs";
-    private const string ReadinessCheckPath = "src/Hexalith.Folders.ServiceDefaults/MonitoredSnapshotReadinessCheck.cs";
+    private const string ServerHostCompositionPath = "src/Hexalith.Folders.Server/FoldersServerHostComposition.cs";
+    private const string ServerProjectPath = "src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj";
+    private const string WorkersHostCompositionPath = "src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs";
+    private const string WorkersProjectPath = "src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj";
+    private const string UiCompositionPath = "src/Hexalith.Folders.UI/CompositionRoot.cs";
+    private const string UiProjectPath = "src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj";
+    private const string ProbeEndpointsPath = "src/shared/Readiness/FoldersProbeEndpoints.cs";
+    private const string ReadinessCheckPath = "src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs";
+    private const string BuildsPackagesPropsPath = "references/Hexalith.Builds/Props/Directory.Packages.props";
     private const string TelemetryNamesPath = "src/Hexalith.Folders/Observability/FolderTelemetryNames.cs";
     private const string TelemetryEmitterPath = "src/Hexalith.Folders/Observability/FolderTelemetryEmitter.cs";
     private const string GateScriptPath = "tests/tools/run-production-observability-gates.ps1";
@@ -111,19 +118,55 @@ public sealed partial class ProductionObservabilityConformanceTests
     [Fact]
     public void ServiceDefaultsShouldExportThreeSignalFamiliesAndSplitLivenessReadiness()
     {
-        string extensions = ReadText(ServiceDefaultsPath);
+        // I-6: Server, Workers, and UI consume the centralized Hexalith.Commons.ServiceDefaults
+        // package (pinned in Hexalith.Builds), which wires traces, metrics, and logs behind the
+        // standard OTEL_EXPORTER_OTLP_ENDPOINT seam. Local Hexalith.Folders.ServiceDefaults is retired.
+        string buildsPackages = ReadBuildsPackagesProps();
+        buildsPackages.ShouldContain("Include=\"Hexalith.Commons.ServiceDefaults\"", Case.Sensitive);
 
-        // I-6: all three signal families exported through the same OTLP env seam.
-        extensions.ShouldContain("builder.Logging.AddOpenTelemetry", Case.Sensitive);
-        Regex.Matches(extensions, @"\.AddOtlpExporter\(\)").Count
-            .ShouldBe(3, "Traces, metrics, and logs must each add the OTLP exporter behind the OTEL endpoint seam.");
-        extensions.ShouldContain(EndpointTemplate, Case.Sensitive);
+        foreach (string hostProjectPath in new[] { ServerProjectPath, WorkersProjectPath, UiProjectPath })
+        {
+            string projectXml = ReadText(hostProjectPath);
+            projectXml.ShouldContain("Hexalith.Commons.ServiceDefaults", Case.Sensitive);
+            projectXml.ShouldNotContain("Hexalith.Folders.ServiceDefaults", Case.Sensitive);
+        }
 
-        // I-7: liveness/readiness split.
-        extensions.ShouldContain("AddHealthChecks", Case.Sensitive);
-        extensions.ShouldContain("\"/alive\"", Case.Sensitive);
-        extensions.ShouldContain("\"/ready\"", Case.Sensitive);
-        extensions.ShouldContain("MonitoredSnapshotReadinessCheck", Case.Sensitive);
+        // Workers consume full Commons ServiceDefaults with Folders telemetry and monitored readiness.
+        string workersComposition = ReadText(WorkersHostCompositionPath);
+        workersComposition.ShouldContain("AddHexalithServiceDefaults", Case.Sensitive);
+        workersComposition.ShouldContain("FolderTelemetryNames.ServiceName", Case.Sensitive);
+        workersComposition.ShouldContain("FolderTelemetryNames.ActivitySourceName", Case.Sensitive);
+        workersComposition.ShouldContain("FolderTelemetryNames.MeterName", Case.Sensitive);
+        workersComposition.ShouldContain("MonitoredSnapshotReadinessCheck", Case.Sensitive);
+        workersComposition.ShouldContain("MapFoldersProbeEndpoints", Case.Sensitive);
+
+        // Server preserves EventStore DomainService defaults while enrolling Folders signals and Commons health checks.
+        string serverComposition = ReadText(ServerHostCompositionPath);
+        serverComposition.ShouldContain("AddEventStoreDomainService", Case.Sensitive);
+        serverComposition.ShouldContain("FolderTelemetryNames.ServiceName", Case.Sensitive);
+        serverComposition.ShouldContain("FolderTelemetryNames.MeterName", Case.Sensitive);
+        serverComposition.ShouldContain("FolderTelemetryNames.ActivitySourceName", Case.Sensitive);
+        serverComposition.ShouldContain("AddHexalithDefaultHealthChecks", Case.Sensitive);
+        serverComposition.ShouldContain("MonitoredSnapshotReadinessCheck", Case.Sensitive);
+
+        // UI consumes Commons OpenTelemetry and default liveness health checks.
+        string uiComposition = ReadText(UiCompositionPath);
+        uiComposition.ShouldContain("ConfigureHexalithOpenTelemetry", Case.Sensitive);
+        uiComposition.ShouldContain("AddHexalithDefaultHealthChecks", Case.Sensitive);
+        uiComposition.ShouldContain("HexalithServiceDefaults.CreateHealthStatusCodes()", Case.Sensitive);
+
+        // I-7: liveness/readiness split mapped via Commons options/status codes with explicit auth policies
+        // and without legacy /health/live or /health/ready compatibility routes.
+        string probeEndpoints = ReadText(ProbeEndpointsPath);
+        probeEndpoints.ShouldContain("HexalithServiceDefaultsOptions", Case.Sensitive);
+        probeEndpoints.ShouldContain("HexalithServiceDefaults.CreateHealthStatusCodes()", Case.Sensitive);
+        probeEndpoints.ShouldContain("options.LivenessEndpointPath", Case.Sensitive);
+        probeEndpoints.ShouldContain("options.HealthEndpointPath", Case.Sensitive);
+        probeEndpoints.ShouldContain("options.ReadinessEndpointPath", Case.Sensitive);
+        probeEndpoints.ShouldContain("AllowAnonymous()", Case.Sensitive);
+        probeEndpoints.ShouldContain("RequireAuthorization(readinessPolicy)", Case.Sensitive);
+        probeEndpoints.ShouldNotContain("\"/health/live\"", Case.Sensitive);
+        probeEndpoints.ShouldNotContain("\"/health/ready\"", Case.Sensitive);
 
         string readiness = ReadText(ReadinessCheckPath);
         readiness.ShouldContain("C2ProjectionLagBudgetMilliseconds = 500", Case.Sensitive);
@@ -387,6 +430,17 @@ public sealed partial class ProductionObservabilityConformanceTests
 
     private static string ReadText(string relativePath)
         => File.ReadAllText(RepositoryPath(relativePath), Encoding.UTF8);
+
+    private static string ReadBuildsPackagesProps()
+    {
+        string path = RepositoryPath(BuildsPackagesPropsPath);
+        if (!File.Exists(path))
+        {
+            path = RepositoryPath("../Hexalith.Builds/Props/Directory.Packages.props");
+        }
+
+        return File.ReadAllText(path, Encoding.UTF8);
+    }
 
     private static string RepositoryPath(string relativePath)
         => Path.Combine(

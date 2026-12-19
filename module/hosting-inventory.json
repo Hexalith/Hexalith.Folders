@@ -35,23 +35,6 @@
         "ownerReviewedSourcePackageDeployedParity": "pending",
         "eventStoreAd22ExactSubjectRemovalAuthority": "pending: confirm whether packaged Hexalith.Folders.Aspire consumers require AD-22 exact-subject removal authority"
       }
-    },
-    {
-      "path": "src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj",
-      "kind": "ServiceDefaults",
-      "owner": "@jpiquot",
-      "consumers": [
-        "src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj",
-        "src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj"
-      ],
-      "state": "frozen",
-      "replacementPlan": "Retire in favor of shared EventStore/Commons ServiceDefaults under Story 11.9 once Server and Workers migrate their monitored readiness and probe helpers.",
-      "retirementPlan": "Retain frozen until Story 11.9 migrates Server and Workers and owner-reviewed parity passes; inventory grants no retirement authority.",
-      "gates": {
-        "producerAdoption": "pending",
-        "ownerReviewedSourcePackageDeployedParity": "pending",
-        "eventStoreAd22ExactSubjectRemovalAuthority": "not-applicable: internal non-packable project consumed only by Hexalith.Folders.Server and Hexalith.Folders.Workers (owner review pending)"
-      }
     }
   ]
 }

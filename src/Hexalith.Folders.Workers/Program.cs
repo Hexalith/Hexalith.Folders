@@ -1,5 +1,4 @@
 using Hexalith.Folders.CredentialFiles;
-using Hexalith.Folders.ServiceDefaults;
 using Hexalith.Folders.Workers;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);

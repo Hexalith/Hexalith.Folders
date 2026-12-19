@@ -54,7 +54,6 @@ public sealed partial class ReleasePackageConformanceTests
         policy.GetReleaseSequence("excludedPackableProjects").Children.Select(static value => value.ToString())
             .ShouldBe([
                 "src/Hexalith.Folders.Cli/Hexalith.Folders.Cli.csproj",
-                "src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj",
             ]);
     }
 

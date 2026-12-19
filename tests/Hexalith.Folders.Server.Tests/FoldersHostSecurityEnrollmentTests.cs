@@ -106,10 +106,20 @@ public sealed class FoldersHostSecurityEnrollmentTests
             using HttpResponseMessage response = await client.GetAsync(probe, TestContext.Current.CancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
-        foreach (string route in new[] { "/", "/ready", "/health/live", "/health/ready", "/dapr/subscribe" })
+        foreach (string route in new[] { "/", "/ready", "/dapr/subscribe" })
         {
             using HttpResponseMessage denied = await client.GetAsync(route, TestContext.Current.CancellationToken);
             denied.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, route);
+        }
+        foreach (string retiredRoute in new[] { "/health/live", "/health/ready" })
+        {
+            using HttpResponseMessage anonRetired = await client.GetAsync(retiredRoute, TestContext.Current.CancellationToken);
+            anonRetired.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
+
+            using var authRetired = new HttpRequestMessage(HttpMethod.Get, retiredRoute);
+            authRetired.Headers.Authorization = new("Bearer", Token(rsa, false));
+            using HttpResponseMessage retiredResponse = await client.SendAsync(authRetired, TestContext.Current.CancellationToken);
+            retiredResponse.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
         }
         using (var humanReady = new HttpRequestMessage(HttpMethod.Get, "/ready"))
         {
@@ -120,12 +130,6 @@ public sealed class FoldersHostSecurityEnrollmentTests
         using (var human = new HttpRequestMessage(HttpMethod.Get, "/"))
         {
             human.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(rsa, false));
-            using HttpResponseMessage response = await client.SendAsync(human, TestContext.Current.CancellationToken);
-            response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }
-        using (var human = new HttpRequestMessage(HttpMethod.Get, "/health/live"))
-        {
-            human.Headers.Authorization = new("Bearer", Token(rsa, false));
             using HttpResponseMessage response = await client.SendAsync(human, TestContext.Current.CancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
         }

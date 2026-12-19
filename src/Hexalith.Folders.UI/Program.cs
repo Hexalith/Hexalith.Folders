@@ -6,7 +6,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 // to be Scoped (the storage / lifecycle services in the shell) at boot instead of leaking circuits.
 builder.Host.UseDefaultServiceProvider(o => o.ValidateScopes = true);
 
-CompositionRoot.ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
+builder.AddFoldersUiHost();
 
 WebApplication app = builder.Build();
 app.UseUiPipeline();

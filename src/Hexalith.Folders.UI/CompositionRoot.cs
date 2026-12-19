@@ -2,6 +2,7 @@ using Hexalith.Folders.Ingress;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 
+using Hexalith.Commons.ServiceDefaults;
 using Hexalith.Folders.Client;
 using Hexalith.Folders.HostSecurity;
 using Hexalith.Folders.UI.Components;
@@ -22,7 +23,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -55,6 +55,23 @@ internal static class CompositionRoot
     public const string HermeticTestUserId = "user-a";
 
     public const string HermeticTestSchemeName = "HermeticTest";
+
+    /// <summary>
+    /// Composes the Folders UI web host with shared OpenTelemetry and default liveness health checks
+    /// from <c>Hexalith.Commons.ServiceDefaults</c> without attaching standard HTTP resilience retries.
+    /// </summary>
+    /// <param name="builder">The web application builder.</param>
+    /// <returns>The same builder for chaining.</returns>
+    public static WebApplicationBuilder AddFoldersUiHost(this WebApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ConfigureHexalithOpenTelemetry();
+        builder.AddHexalithDefaultHealthChecks();
+        ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
+
+        return builder;
+    }
 
     public static IServiceCollection ConfigureServices(
         IServiceCollection services,
@@ -97,8 +114,6 @@ internal static class CompositionRoot
             authOptions.DefaultPolicy = authenticatedPolicy;
             authOptions.FallbackPolicy = authenticatedPolicy;
         });
-        services.AddHealthChecks()
-            .AddCheck("live", static () => HealthCheckResult.Healthy(), tags: ["live"]);
 
         services.AddHttpContextAccessor();
         services.AddScoped<CircuitHandler, BackendCircuitIdentity>();
@@ -203,9 +218,11 @@ internal static class CompositionRoot
         app.UseStaticFiles();
         app.UseRequestLocalization();
         app.UseAntiforgery();
-        app.MapHealthChecks("/alive", new HealthCheckOptions
+        HexalithServiceDefaultsOptions probeOptions = new();
+        app.MapHealthChecks(probeOptions.LivenessEndpointPath, new HealthCheckOptions
         {
-            Predicate = static registration => registration.Tags.Contains("live"),
+            Predicate = registration => registration.Tags.Contains(probeOptions.LivenessTag),
+            ResultStatusCodes = HexalithServiceDefaults.CreateHealthStatusCodes(),
         }).AllowAnonymous();
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode()

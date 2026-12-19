@@ -444,12 +444,6 @@ src/Hexalith.Folders.Server/Queries/SearchFolderIndexedFilesGatewayQueryHandler.
 src/Hexalith.Folders.Server/Queries/ValidateProviderReadinessGatewayQueryHandler.cs
 src/Hexalith.Folders.Server/TranslatedFileMutationItem.cs
 src/Hexalith.Folders.Server/WorkspaceTransitionInvalidRejected.cs
-src/Hexalith.Folders.ServiceDefaults/Extensions.cs
-src/Hexalith.Folders.ServiceDefaults/HealthyReadinessSnapshotSource.cs
-src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj
-src/Hexalith.Folders.ServiceDefaults/IReadinessSnapshotSource.cs
-src/Hexalith.Folders.ServiceDefaults/MonitoredSnapshotReadinessCheck.cs
-src/Hexalith.Folders.ServiceDefaults/ReadinessSnapshotState.cs
 src/Hexalith.Folders.Testing/Authentication/TestClaimTransformEvidenceAccessor.cs
 src/Hexalith.Folders.Testing/Authentication/TestTenantContextAccessor.cs
 src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj
@@ -1318,6 +1312,11 @@ src/shared/HostSecurity/IDaprAppChannelConnectionFeature.cs
 src/shared/Ingress/FoldersIngress.cs
 src/shared/Ingress/FoldersServerIngressOptions.cs
 src/shared/Ingress/FoldersSubscription.cs
+src/shared/Readiness/FoldersProbeEndpoints.cs
+src/shared/Readiness/HealthyReadinessSnapshotSource.cs
+src/shared/Readiness/IReadinessSnapshotSource.cs
+src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs
+src/shared/Readiness/ReadinessSnapshotState.cs
 src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilitySourceReadConfiguration.cs

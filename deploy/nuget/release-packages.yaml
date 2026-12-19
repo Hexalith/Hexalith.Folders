@@ -7,7 +7,6 @@ symbolsRequired: true
 duplicatePolicy: fail
 excludedPackableProjects:
   - src/Hexalith.Folders.Cli/Hexalith.Folders.Cli.csproj
-  - src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj
 nonPackageableProjects:
   - src/Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj
   - src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj

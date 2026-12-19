@@ -10,7 +10,7 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders'">
     <DefineConstants>$(DefineConstants);FOLDERS_DOMAIN_FILTER</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^Hexalith[.]Folders([.](Contracts|Server|Workers|EventStore|EventStoreExtensions|Client|Cli|Mcp|UI|ServiceDefaults))?$'))">
+  <ItemGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^Hexalith[.]Folders([.](Contracts|Server|Workers|EventStore|EventStoreExtensions|Client|Cli|Mcp|UI))?$'))">
     <Compile Include="$(MSBuildThisFileDirectory)src/shared/SensitiveDiagnostics/*.cs" Link="SensitiveDiagnostics/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^Hexalith[.]Folders[.](Server|Workers|UI|EventStore)$'))">

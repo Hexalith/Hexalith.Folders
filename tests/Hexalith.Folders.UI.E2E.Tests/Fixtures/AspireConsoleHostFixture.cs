@@ -70,7 +70,7 @@ public class AspireConsoleHostFixture : IAsyncLifetime
         // the host answers stylesheets and _framework/blazor.web.js with an empty 200 and no circuit starts.
         builder.WebHost.UseStaticWebAssets();
 
-        CompositionRoot.ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
+        builder.AddFoldersUiHost();
 
         WebApplication app = builder.Build();
         app.UseUiPipeline();

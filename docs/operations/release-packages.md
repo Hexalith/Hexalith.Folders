@@ -15,7 +15,7 @@ Folders uses the shared Hexalith manual semantic-release path with NuGet trusted
 | `Hexalith.Folders.Aspire` | `src/Hexalith.Folders.Aspire/Hexalith.Folders.Aspire.csproj` |
 | `Hexalith.Folders.Testing` | `src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj` |
 
-`deploy/nuget/release-packages.yaml` is the deployment policy and points to that JSON inventory; it does not repeat the package list. `Hexalith.Folders.Cli` and `Hexalith.Folders.ServiceDefaults` remain outside the public inventory. Adding either requires a separate product decision.
+`deploy/nuget/release-packages.yaml` is the deployment policy and points to that JSON inventory; it does not repeat the package list. `Hexalith.Folders.Cli` remains outside the public inventory. Adding it requires a separate product decision.
 
 `Hexalith.Folders.EventStoreExtensions` carries the module manifest at `build/hexalith.module-manifest.v2.json` inside the NuGet archive. The gateway supplies the EventStore extension SDK at runtime.
 

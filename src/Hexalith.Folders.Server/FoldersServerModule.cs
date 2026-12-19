@@ -2,7 +2,7 @@ using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Contracts;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Projections.TenantAccess;
-using Hexalith.Folders.ServiceDefaults;
+using Hexalith.Folders.Readiness;
 using Hexalith.Folders.Server.Provisioning;
 using Hexalith.EventStore.Client.Subscriptions;
 using Hexalith.EventStore.DomainService;
@@ -159,7 +159,7 @@ public static class FoldersServerModule
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapDefaultEndpoints();
+        endpoints.MapFoldersProbeEndpoints(EventStoreHttpHostSecurityExtensions.HumanPolicy);
         endpoints.MapGet("/", () => Description).RequireAuthorization(EventStoreHttpHostSecurityExtensions.HumanPolicy);
         endpoints.MapFoldersDomainServiceEndpoints();
         endpoints.MapProviderReadinessEndpoints();

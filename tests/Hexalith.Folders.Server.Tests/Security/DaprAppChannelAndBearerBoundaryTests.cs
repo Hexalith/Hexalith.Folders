@@ -113,7 +113,19 @@ public sealed class DaprAppChannelAndBearerBoundaryTests
                 body.ShouldNotContain(BearerTokenSentinel, Case.Sensitive);
             }
 
-            // Human routes and readiness aliases reject on the loopback app-channel port even with valid credentials.
+            // Retired legacy probe aliases return 404 on the public listener (anonymous and authenticated).
+            foreach (string retiredRoute in new[] { "/health/live", "/health/ready" })
+            {
+                using HttpResponseMessage anonRetired = await publicClient.GetAsync(retiredRoute, TestContext.Current.CancellationToken);
+                anonRetired.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
+
+                using HttpRequestMessage authRetired = new(HttpMethod.Get, retiredRoute);
+                authRetired.Headers.Authorization = new AuthenticationHeaderValue("Bearer", humanToken);
+                using HttpResponseMessage authRetiredResponse = await publicClient.SendAsync(authRetired, TestContext.Current.CancellationToken);
+                authRetiredResponse.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
+            }
+
+            // Human routes and retired probe aliases reject on the loopback app-channel port even with valid credentials.
             foreach (string humanRoute in new[] { "/", "/ready", "/health/live", "/health/ready", $"/api/v1/folders/{FolderId}/acl" })
             {
                 using HttpRequestMessage onChannelWithBearer = new(HttpMethod.Get, humanRoute);

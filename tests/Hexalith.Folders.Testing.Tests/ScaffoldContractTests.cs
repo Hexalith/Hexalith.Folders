@@ -34,7 +34,6 @@ public sealed class ScaffoldContractTests
         "src/Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj",
         "src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj",
         "src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj",
-        "src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj",
         "src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj",
         "src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj",
         "src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj",
@@ -90,7 +89,6 @@ public sealed class ScaffoldContractTests
         "src/Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj",
         "src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj",
         "src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj",
-        "src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj",
         "src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj",
         "src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj",
         "src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj",
@@ -348,7 +346,6 @@ public sealed class ScaffoldContractTests
             "Hexalith.Folders.Workers",
             "Hexalith.Folders.Aspire",
             "Hexalith.Folders.AppHost",
-            "Hexalith.Folders.ServiceDefaults",
             "Hexalith.Folders.Testing",
         ];
         HashSet<string> contractsRefs = RequireReferences(references, "Hexalith.Folders.Contracts");

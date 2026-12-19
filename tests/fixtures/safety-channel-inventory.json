@@ -21,7 +21,10 @@
     "src/Hexalith.Folders.Server/AuditEndpoints.cs",
     "src/Hexalith.Folders.Contracts/Projections/Audit",
     "src/Hexalith.Folders/Queries/Audit",
-    "src/Hexalith.Folders.ServiceDefaults/Extensions.cs",
+    "src/Hexalith.Folders.Server/FoldersServerHostComposition.cs",
+    "src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs",
+    "src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs",
+    "src/shared/Readiness/FoldersProbeEndpoints.cs",
     "tests/Hexalith.Folders.Tests/Observability",
     "tests/Hexalith.Folders.Server.Tests/FolderAuditEndpointFilterTests.cs",
     "src/Hexalith.Folders/Providers/Abstractions"
@@ -168,7 +171,10 @@
       "owning_story": "4-14-emit-metadata-only-audit-and-observability",
       "artifact_sources": [
         "src/Hexalith.Folders/Observability/FolderTelemetryEmitter.cs",
-        "src/Hexalith.Folders.ServiceDefaults/Extensions.cs",
+        "src/Hexalith.Folders.Server/FoldersServerHostComposition.cs",
+        "src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs",
+        "src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs",
+        "src/shared/Readiness/FoldersProbeEndpoints.cs",
         "tests/Hexalith.Folders.Server.Tests/FolderAuditEndpointFilterTests.cs"
       ],
       "prerequisite_status": "covered",
@@ -184,7 +190,8 @@
       "artifact_sources": [
         "src/Hexalith.Folders/Observability/FolderTelemetryEmitter.cs",
         "src/Hexalith.Folders/Observability/FolderTelemetryNames.cs",
-        "src/Hexalith.Folders.ServiceDefaults/Extensions.cs"
+        "src/Hexalith.Folders.Server/FoldersServerHostComposition.cs",
+        "src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs"
       ],
       "prerequisite_status": "covered",
       "diagnostic": "covered",

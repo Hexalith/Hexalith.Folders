@@ -69,8 +69,8 @@ public sealed class WorkersDaprAppChannelBoundaryTests
                 channelDenied.StatusCode.ShouldBe(HttpStatusCode.NotFound, probe);
             }
 
-            // /ready, /, and health compatibility routes require dapr-api-token on the public listener and are rejected on the app-channel port.
-            foreach (string hostRoute in new[] { "/", "/ready", "/health/live", "/health/ready" })
+            // /ready and / require dapr-api-token on the public listener and are rejected on the app-channel port.
+            foreach (string hostRoute in new[] { "/", "/ready" })
             {
                 using HttpResponseMessage anonPublic = await publicClient.GetAsync(hostRoute, TestContext.Current.CancellationToken);
                 anonPublic.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, hostRoute);
@@ -80,6 +80,19 @@ public sealed class WorkersDaprAppChannelBoundaryTests
 
                 using HttpResponseMessage deniedChannel = await SendWithTokenAsync(appChannelClient, HttpMethod.Get, hostRoute, ChannelTokenSentinel);
                 deniedChannel.StatusCode.ShouldBe(HttpStatusCode.NotFound, hostRoute);
+            }
+
+            // Retired legacy probe aliases return 404 on both listeners regardless of channel token.
+            foreach (string retiredRoute in new[] { "/health/live", "/health/ready" })
+            {
+                using HttpResponseMessage anonPublic = await publicClient.GetAsync(retiredRoute, TestContext.Current.CancellationToken);
+                anonPublic.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
+
+                using HttpResponseMessage validPublic = await SendWithTokenAsync(publicClient, HttpMethod.Get, retiredRoute, ChannelTokenSentinel);
+                validPublic.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
+
+                using HttpResponseMessage deniedChannel = await SendWithTokenAsync(appChannelClient, HttpMethod.Get, retiredRoute, ChannelTokenSentinel);
+                deniedChannel.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
             }
 
             // Callbacks are rejected on the public listener even when carrying the valid channel token.
