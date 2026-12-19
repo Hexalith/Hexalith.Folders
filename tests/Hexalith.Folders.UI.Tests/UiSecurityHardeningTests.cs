@@ -13,8 +13,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 
 using NSubstitute;
 
@@ -87,7 +93,7 @@ public sealed class UiSecurityHardeningTests
         builder.Configuration[FoldersAuthenticationOptions.SectionName + ":Mode"] = FoldersAuthenticationOptions.HermeticTestMode;
         builder.Configuration["Folders:Client:BaseAddress"] = "http://127.0.0.1:1/";
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        CompositionRoot.ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
+        builder.AddFoldersUiHost();
 
         await using WebApplication app = builder.Build();
         app.UseUiPipeline();
@@ -103,6 +109,32 @@ public sealed class UiSecurityHardeningTests
 
             using HttpResponseMessage alive = await client.GetAsync("/alive", TestContext.Current.CancellationToken);
             alive.StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await alive.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("Healthy");
+
+            app.Services.GetServices<TracerProvider>().ShouldHaveSingleItem();
+            app.Services.GetServices<MeterProvider>().ShouldHaveSingleItem();
+            app.Services.GetServices<ILoggerProvider>().OfType<OpenTelemetryLoggerProvider>().ShouldHaveSingleItem();
+
+            HealthCheckServiceOptions healthOptions = app.Services.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value;
+            HealthCheckRegistration selfCheck = healthOptions.Registrations.Single(static registration =>
+                string.Equals(registration.Name, "self", StringComparison.Ordinal));
+            selfCheck.Tags.ShouldContain("live");
+            healthOptions.Registrations.ShouldNotContain(static registration =>
+                string.Equals(registration.Name, "live", StringComparison.Ordinal));
+
+            HttpMessageHandler typedClientHandler = app.Services
+                .GetRequiredService<IHttpMessageHandlerFactory>()
+                .CreateHandler(nameof(Hexalith.Folders.Client.Generated.IClient));
+            List<Type> handlerTypes = [];
+            while (typedClientHandler is DelegatingHandler delegating)
+            {
+                handlerTypes.Add(delegating.GetType());
+                typedClientHandler = delegating.InnerHandler!;
+            }
+
+            handlerTypes.ShouldContain(typeof(BearerTokenDelegatingHandler));
+            handlerTypes.ShouldAllBe(static type =>
+                !(type.FullName ?? string.Empty).Contains("ResilienceHandler", StringComparison.Ordinal));
 
             foreach (string protectedRoute in new[] { "/", "/folders", "/_framework/blazor.web.js", "/unclassified-static.txt" })
             {

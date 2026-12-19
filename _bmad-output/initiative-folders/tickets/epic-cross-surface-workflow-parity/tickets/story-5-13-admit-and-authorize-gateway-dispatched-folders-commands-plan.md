@@ -7,8 +7,8 @@ review: quick
 review_source: pinned
 lenses_ran:
   - quick
-blocked_at: "2026-12-16"
-blocked_reason: "Upstream Hexalith.EventStore Gateway handoff required before closure: pre-admission Folders authorization before replay/conflict/expiry, C10 receipt-first archive carrier, intake idempotencyKey equality, and deployed Gateway-to-actor persisted-state proof (https://github.com/Hexalith/Hexalith.EventStore/issues/441), plus operational C04 live-claim cutover and deferred C05 McpCli routing/provider-family alignment."
+blocked_at: "2026-12-19"
+blocked_reason: "Upstream Hexalith.EventStore Gateway handoff required before closure: pre-admission Folders authorization before replay/conflict/expiry, C10 receipt-first archive carrier, intake idempotencyKey equality, and deployed Gateway-to-actor persisted-state proof (https://github.com/Hexalith/Hexalith.EventStore/issues/441), plus 2026-12-18 hosted preflight blockers on published Gateway 7.1.0 / Folders 2.7.0 (registry auth and 4 missing hosted inputs on https://github.com/Hexalith/Hexalith.EventStore/issues/455, docs/operations/mcpcli-folders-upstream-handoff.md), operational C04 live-claim cutover, and deferred C05 McpCli routing/provider-family alignment."
 ---
 
 # Story 5.13 · Admit and authorize Gateway-dispatched Folders commands

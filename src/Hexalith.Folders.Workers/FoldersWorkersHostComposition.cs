@@ -5,7 +5,9 @@ using Hexalith.Folders.CredentialFileConfiguration;
 using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.HostSecurity;
 using Hexalith.Folders.Projections.TenantAccess;
-using Hexalith.Folders.ServiceDefaults;
+using Hexalith.Commons.ServiceDefaults;
+using Hexalith.Folders.Observability;
+using Hexalith.Folders.Readiness;
 using Hexalith.Folders.Workers.SemanticIndexing;
 
 using Microsoft.AspNetCore.Builder;
@@ -41,7 +43,17 @@ public static partial class FoldersWorkersHostComposition
         // Preserve live ConfigurationManager reload watchers if downstream registration helpers inspect IConfiguration.
         builder.Services.AddSingleton<IConfiguration>(builder.Configuration);
 
-        builder.AddServiceDefaults();
+        builder.Services.TryAddSingleton<IReadinessSnapshotSource, HealthyReadinessSnapshotSource>();
+        builder.AddHexalithServiceDefaults(static options =>
+        {
+            options.ServiceName = FolderTelemetryNames.ServiceName;
+            options.ActivitySourceNames.Add(FolderTelemetryNames.ActivitySourceName);
+            options.MeterNames.Add(FolderTelemetryNames.MeterName);
+            options.ConfigureHealthChecks.Add(healthChecks =>
+                healthChecks.AddCheck<MonitoredSnapshotReadinessCheck>(
+                    "monitored-snapshots",
+                    tags: [options.ReadinessTag]));
+        });
         builder.Services.AddFoldersIngress(builder.Configuration, permits: 200, windowSeconds: 10, concurrency: 32, bodyLimit: 1_048_576);
         builder.Services.AddFoldersTenantEventWorkers();
         builder.Services.AddEventStoreHttpHostSecurity();
@@ -89,7 +101,7 @@ public static partial class FoldersWorkersHostComposition
             app.MapSubscribeHandler().RequireEventStoreChannel();
         }
         app.MapFoldersTenantEventWorkerEndpoints();
-        app.MapDefaultEndpoints(EventStoreWorkloadAuthenticationDefaults.SidecarChannelPolicy);
+        app.MapFoldersProbeEndpoints(EventStoreWorkloadAuthenticationDefaults.SidecarChannelPolicy);
         return app;
     }
 

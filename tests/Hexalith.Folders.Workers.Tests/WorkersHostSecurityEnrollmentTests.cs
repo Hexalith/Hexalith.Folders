@@ -5,6 +5,7 @@ using Hexalith.EventStore.Client.Subscriptions;
 using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Projections.TenantAccess;
+using Hexalith.Folders.Readiness;
 using Hexalith.Tenants.Contracts.Events;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -54,7 +55,7 @@ public sealed class WorkersHostSecurityEnrollmentTests
             using HttpResponseMessage response = await client.GetAsync(probe, TestContext.Current.CancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
-        foreach (string route in new[] { "/", readyPath, "/health/live", "/health/ready", "/dapr/subscribe" })
+        foreach (string route in new[] { "/", readyPath, "/dapr/subscribe" })
         {
             using HttpResponseMessage denied = await client.GetAsync(route, TestContext.Current.CancellationToken);
             denied.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, route);
@@ -62,6 +63,15 @@ public sealed class WorkersHostSecurityEnrollmentTests
             valid.Headers.Add(DaprAppChannelToken.HeaderName, "workers-enrollment-channel");
             using HttpResponseMessage admitted = await client.SendAsync(valid, TestContext.Current.CancellationToken);
             admitted.StatusCode.ShouldBe(HttpStatusCode.OK, route);
+        }
+        foreach (string retiredRoute in new[] { "/health/live", "/health/ready" })
+        {
+            using HttpResponseMessage anonRetired = await client.GetAsync(retiredRoute, TestContext.Current.CancellationToken);
+            anonRetired.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
+            using var validRetired = new HttpRequestMessage(HttpMethod.Get, retiredRoute);
+            validRetired.Headers.Add(DaprAppChannelToken.HeaderName, "workers-enrollment-channel");
+            using HttpResponseMessage admittedRetired = await client.SendAsync(validRetired, TestContext.Current.CancellationToken);
+            admittedRetired.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
         }
         var created = new TenantCreated("enrollment-tenant", "Enrollment", null, DateTimeOffset.UtcNow);
         var envelope = new EventStoreDomainEventEnvelope("01J00000000000000000000001", "enrollment-tenant", "system",
@@ -124,5 +134,64 @@ public sealed class WorkersHostSecurityEnrollmentTests
         subscribeResponse.StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         await app.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Evaluates monitored dependency states through the actual Workers readiness route.</summary>
+    /// <param name="daprHealthy">Whether the monitored sidecar is available.</param>
+    /// <param name="tenantsDegraded">Whether the monitored tenant service is degraded.</param>
+    /// <param name="lag">The monitored projection lag.</param>
+    /// <param name="status">The required HTTP status.</param>
+    /// <param name="body">The aggregate readiness classification.</param>
+    [Theory]
+    [InlineData(true, false, 500L, HttpStatusCode.OK, "Healthy")]
+    [InlineData(true, false, 501L, HttpStatusCode.OK, "Degraded")]
+    [InlineData(true, true, 0L, HttpStatusCode.OK, "Degraded")]
+    [InlineData(false, false, 0L, HttpStatusCode.ServiceUnavailable, "Unhealthy")]
+    public async Task WorkersReadinessReportsHealthyDegradedAndUnavailableDapr(
+        bool daprHealthy,
+        bool tenantsDegraded,
+        long lag,
+        HttpStatusCode status,
+        string body)
+    {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Development,
+        });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Configuration[DaprAppChannelToken.ConfigurationKey] = "workers-readiness-channel";
+        builder.AddFoldersWorkersHost();
+        builder.Services.RemoveAll<IReadinessSnapshotSource>();
+        builder.Services.AddSingleton<IReadinessSnapshotSource>(new FixedWorkersReadinessSnapshotSource(new ReadinessSnapshotState
+        {
+            DaprSidecarHealthy = daprHealthy,
+            TenantsAvailabilityDegradedModeActive = tenantsDegraded,
+            ProjectionLagMilliseconds = lag,
+        }));
+
+        await using WebApplication app = builder.Build();
+        app.UseFoldersWorkersPipeline();
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.Single()) };
+            using HttpResponseMessage anonymous = await client.GetAsync("/ready", TestContext.Current.CancellationToken);
+            anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+            using HttpRequestMessage authenticated = new(HttpMethod.Get, "/ready");
+            authenticated.Headers.Add(DaprAppChannelToken.HeaderName, "workers-readiness-channel");
+            using HttpResponseMessage response = await client.SendAsync(authenticated, TestContext.Current.CancellationToken);
+            response.StatusCode.ShouldBe(status);
+            (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(body);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    private sealed class FixedWorkersReadinessSnapshotSource(ReadinessSnapshotState snapshot) : IReadinessSnapshotSource
+    {
+        public ReadinessSnapshotState Capture() => snapshot;
     }
 }

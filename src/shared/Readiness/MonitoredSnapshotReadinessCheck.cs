@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace Hexalith.Folders.ServiceDefaults;
+namespace Hexalith.Folders.Readiness;
 
 /// <summary>
 /// I-7 readiness health check aggregating the monitored snapshots: Dapr sidecar health, the
@@ -8,7 +8,8 @@ namespace Hexalith.Folders.ServiceDefaults;
 /// Reports <see cref="HealthStatus.Degraded"/> ("degraded-but-serving", HTTP 200) when projection
 /// lag exceeds C2 rather than failing readiness outright. Observe-only: it never mutates state.
 /// </summary>
-public sealed class MonitoredSnapshotReadinessCheck(IReadinessSnapshotSource source) : IHealthCheck
+/// <param name="source">The monitored readiness snapshot source.</param>
+internal sealed class MonitoredSnapshotReadinessCheck(IReadinessSnapshotSource source) : IHealthCheck
 {
     /// <summary>
     /// C2 status-freshness ceiling in milliseconds, pinned in <c>docs/exit-criteria/c2-freshness.md</c>.

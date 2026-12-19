@@ -15,7 +15,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Hexalith.Folders\Hexalith.Folders.csproj" />
     <ProjectReference Include="..\Hexalith.Folders.Contracts\Hexalith.Folders.Contracts.csproj" />
-    <ProjectReference Include="..\Hexalith.Folders.ServiceDefaults\Hexalith.Folders.ServiceDefaults.csproj" />
+    <ProjectReference Include="$(HexalithCommonsRoot)\src\libraries\Hexalith.Commons.ServiceDefaults\Hexalith.Commons.ServiceDefaults.csproj" Condition="'$(HexalithCommonsFromSource)' == 'true'" />
+    <PackageReference Include="Hexalith.Commons.ServiceDefaults" Condition="'$(HexalithCommonsFromSource)' != 'true'" />
     <ProjectReference Include="$(HexalithEventStoreRoot)\src\Hexalith.EventStore.DomainService\Hexalith.EventStore.DomainService.csproj" Condition="'$(HexalithEventStoreFromSource)' == 'true'" />
     <PackageReference Include="Hexalith.EventStore.DomainService" Condition="'$(HexalithEventStoreFromSource)' != 'true'" />
     <ProjectReference Include="$(HexalithMemoriesRoot)\src\Hexalith.Memories.Contracts\Hexalith.Memories.Contracts.csproj" Condition="'$(HexalithMemoriesFromSource)' == 'true'" />
@@ -33,5 +34,6 @@
     <Compile Include="../shared/CredentialFileConfiguration/*.cs" Link="CredentialFileConfiguration/%(Filename)%(Extension)" />
     <Compile Include="../shared/HostSecurity/DaprAppChannel*.cs" Link="HostSecurity/%(Filename)%(Extension)" />
     <Compile Include="../shared/HostSecurity/IDaprAppChannelConnectionFeature.cs" Link="HostSecurity/%(Filename)%(Extension)" />
+    <Compile Include="../shared/Readiness/*.cs" Link="Readiness/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

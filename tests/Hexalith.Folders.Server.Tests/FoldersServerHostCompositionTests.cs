@@ -419,8 +419,8 @@ public sealed class FoldersServerHostCompositionTests
         using RSA rsa = RSA.Create(2048); RsaSecurityKey key = new(rsa) { KeyId = "readiness-caller" };
         WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder();
         ConfigureSigning(builder, key, JwtBearerDefaults.AuthenticationScheme);
-        builder.Services.RemoveAll<Hexalith.Folders.ServiceDefaults.IReadinessSnapshotSource>();
-        builder.Services.AddSingleton<Hexalith.Folders.ServiceDefaults.IReadinessSnapshotSource>(new HostReadinessSnapshotSource(new()
+        builder.Services.RemoveAll<Hexalith.Folders.Readiness.IReadinessSnapshotSource>();
+        builder.Services.AddSingleton<Hexalith.Folders.Readiness.IReadinessSnapshotSource>(new HostReadinessSnapshotSource(new()
         {
             DaprSidecarHealthy = daprHealthy,
             TenantsAvailabilityDegradedModeActive = tenantsDegraded,

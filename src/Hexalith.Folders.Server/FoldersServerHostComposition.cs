@@ -12,7 +12,8 @@ using Hexalith.Folders.CredentialFiles;
 using Hexalith.Folders.EventStoreExtensions.Confidentiality;
 using Hexalith.Folders.Server.Authentication;
 using Hexalith.Folders.Server.Provisioning;
-using Hexalith.Folders.ServiceDefaults;
+using Hexalith.Commons.ServiceDefaults;
+using Hexalith.Folders.Readiness;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.EventStore.Client.Registration;
 using Hexalith.Folders.Authorization;
@@ -80,8 +81,14 @@ public static partial class FoldersServerHostComposition
             .WithMetrics(metrics => metrics.AddMeter(FolderTelemetryNames.MeterName))
             .WithTracing(tracing => tracing.AddSource(FolderTelemetryNames.ActivitySourceName));
         builder.Services.TryAddSingleton<IReadinessSnapshotSource, HealthyReadinessSnapshotSource>();
-        builder.Services.AddHealthChecks()
-            .AddCheck<MonitoredSnapshotReadinessCheck>("monitored-snapshots", tags: [Hexalith.Folders.ServiceDefaults.Extensions.ReadinessTag]);
+        builder.AddHexalithDefaultHealthChecks(static options =>
+        {
+            options.RegisterDefaultSelfCheck = false;
+            options.ConfigureHealthChecks.Add(healthChecks =>
+                healthChecks.AddCheck<MonitoredSnapshotReadinessCheck>(
+                    "monitored-snapshots",
+                    tags: [options.ReadinessTag]));
+        });
         builder.Services.AddFoldersOperationalStatusPersistence();
         builder.Services.AddEventStoreReadModelStore();
         builder.Services.RemoveAll<IConfidentialAliasStore>();

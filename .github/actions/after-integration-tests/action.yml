@@ -7,8 +7,8 @@ runs:
       shell: bash
       env:
         TMPDIR: ${{ runner.temp }}
-        HEXALITH_VERIFY_PYTHON_IMAGE: ${{ vars.HEXALITH_VERIFY_PYTHON_IMAGE || 'python@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2' }}
       run: |
+        export HEXALITH_VERIFY_PYTHON_IMAGE="${HEXALITH_VERIFY_PYTHON_IMAGE:-python@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2}"
         docker pull "$HEXALITH_VERIFY_PYTHON_IMAGE"
         python3 -B tests/tools/verify_credential_principals.py tests/Hexalith.Folders.Cli.Tests/bin/Release/net11.0/Hexalith.Folders.Cli.Tests.dll
     - name: Run AppHost model-only and Keycloak consumer-cohort controls

@@ -25,7 +25,6 @@
     <Project Path="src/Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj" />
     <Project Path="src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj" />
     <Project Path="src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj" />
-    <Project Path="src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj" />
     <Project Path="src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj" />
     <Project Path="src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj" />
     <Project Path="src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj" />

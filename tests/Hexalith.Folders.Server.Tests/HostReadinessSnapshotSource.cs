@@ -1,4 +1,4 @@
-using Hexalith.Folders.ServiceDefaults;
+using Hexalith.Folders.Readiness;
 
 namespace Hexalith.Folders.Server.Tests;
 

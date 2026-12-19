@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: c6c925956d35897a430af42bf06f51662e71b4b5766817debf240862468f0d57
-artifact_count: 1928
+candidate_set_sha256: 6052b3b129f0238c67410f90fca80b3f9b1170bdfe421ba282fdf85c7d5bca5e
+artifact_count: 1927
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 1425783b30fd0d5db6e52e1109a5102b89d350790b0a6e301be65a34111299c7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 138920
-    sha256: f40e5c8257672e76d1524d773a5caef5ae93581032368210e3ad634ab5edffb5
+    bytes: 138774
+    sha256: 9d92ee72e4bb9ff94f7cf5bfae51dec351dd2d536dd48e45f259661debe145c5
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -1606,16 +1606,16 @@ artifacts:
     sha256: d9aea2b77cbb1f885b54d05aac6f3e783c06ed2e818488c5ee054e633de47774
   - path: "src/Hexalith.Folders.Server/FoldersServerHostComposition.cs"
     kind: file
-    bytes: 24433
-    sha256: 467f48d76e070fd441d82dc34fa4da2de165010a70c518d8c4b3d066ab246037
+    bytes: 24649
+    sha256: 2e5d4d0a18857fb03aace838d25b5ee9db513cc15ec8a5cb36982a48f7beef7b
   - path: "src/Hexalith.Folders.Server/FoldersServerJsonOptions.cs"
     kind: file
     bytes: 1181
     sha256: 4989e920dfdb56a3deec48fb4d43f7f15fac674641795fbb493bb9bf442898e2
   - path: "src/Hexalith.Folders.Server/FoldersServerModule.cs"
     kind: file
-    bytes: 7369
-    sha256: 03374ec0845cb3097f882eaa390a81d3c0b674b9d991d7c7d37277a839f50259
+    bytes: 7416
+    sha256: d5450a41a6af144e51b5576d522b2f4e22bc0a4a919299901c9336636ecc5fe8
   - path: "src/Hexalith.Folders.Server/FoldersServerServiceCollectionExtensions.cs"
     kind: file
     bytes: 23455
@@ -1630,8 +1630,8 @@ artifacts:
     sha256: 93078617c0d98460d8051a673ee43afa09911a6a9fa010504b772b3b387ac799
   - path: "src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj"
     kind: file
-    bytes: 5599
-    sha256: 92859a4c3c1bc276d630f3ecdb53d9e6885c7c765423bdc4819b5bf862cd4f0c
+    bytes: 5899
+    sha256: 586b7fcd8214c7b8000eb9ef0c638f5177c044314c54f12cf963c0dd586d95d6
   - path: "src/Hexalith.Folders.Server/HistoricalMutationAuthorization.cs"
     kind: file
     bytes: 11039
@@ -1804,30 +1804,6 @@ artifacts:
     kind: file
     bytes: 1738
     sha256: d65204a6a6e2b184ad740e51ad15b86e0b337fb762595cf1b1d3f9e94bd1c2a3
-  - path: "src/Hexalith.Folders.ServiceDefaults/Extensions.cs"
-    kind: file
-    bytes: 6682
-    sha256: 2c652a5034122a73c1be1c8c2a1812156ca6fecda64ea21db8b1f62c638708c5
-  - path: "src/Hexalith.Folders.ServiceDefaults/HealthyReadinessSnapshotSource.cs"
-    kind: file
-    bytes: 421
-    sha256: dfee7eec964796a2e69d783cd19c98787490760fe82c5830cdad81194634a08a
-  - path: "src/Hexalith.Folders.ServiceDefaults/Hexalith.Folders.ServiceDefaults.csproj"
-    kind: file
-    bytes: 1102
-    sha256: cb66f8799c49e611c33a55c274e30c66becc4a2c807df66a7b306046087d04eb
-  - path: "src/Hexalith.Folders.ServiceDefaults/IReadinessSnapshotSource.cs"
-    kind: file
-    bytes: 438
-    sha256: 57ceda5b4b6d7a8eac979450401438e3f477a631a0d305030c0b4a1c2603f7e6
-  - path: "src/Hexalith.Folders.ServiceDefaults/MonitoredSnapshotReadinessCheck.cs"
-    kind: file
-    bytes: 3018
-    sha256: 32260c60c0b94fab19a2a3a72d96622c420fd09fa0ca08be59b0262ccb2aad34
-  - path: "src/Hexalith.Folders.ServiceDefaults/ReadinessSnapshotState.cs"
-    kind: file
-    bytes: 1107
-    sha256: f695bffd0276796e02d50c1606a28e31ead9d3d1cdd7b74e04d8f0fbf86d71cf
   - path: "src/Hexalith.Folders.Testing/Authentication/TestClaimTransformEvidenceAccessor.cs"
     kind: file
     bytes: 3004
@@ -1946,24 +1922,24 @@ artifacts:
     sha256: 6b571b2af815e5470b9229fa65d055688bec30a2c97f6688f7b45c91f2d0c6d0
   - path: "src/Hexalith.Folders.UI/CompositionRoot.cs"
     kind: file
-    bytes: 12514
-    sha256: 670e9087f22a0b4d2355565285d552d0d79697bb155b8c5eb5d3cbd09630db5f
+    bytes: 13299
+    sha256: 0fc0fa1639aa96ab69f6a3e1d5ff22dc3fde2ebdcb98e470f3b6ea0a2cbe80cf
   - path: "src/Hexalith.Folders.UI/Configuration/FoldersAuthenticationOptions.cs"
     kind: file
     bytes: 486
     sha256: 007cdd78eb5b06a1c4144b4cd77ec88fd33d49b1a4cf439c255eff8747907fc9
   - path: "src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj"
     kind: file
-    bytes: 1874
-    sha256: 4f912e9b0aa7c9d131ed70cef8a838cd882c136d14bbfa9624c09bb6613c9392
+    bytes: 2193
+    sha256: 1a659a64edd297a28de61bfff249586fe24bf3b39e87ac6505e9266759e06a33
   - path: "src/Hexalith.Folders.UI/Infrastructure/BearerTokenDelegatingHandler.cs"
     kind: file
     bytes: 3156
     sha256: f3e6f87265b9a9257d766b6f3942838bd15b3d83046a3ee55d043772e476582f
   - path: "src/Hexalith.Folders.UI/Program.cs"
     kind: file
-    bytes: 701
-    sha256: 94009386c988be8dcf76ff4b18f439b9e35b5cdbe4cee284db00eee9b511eefb
+    bytes: 632
+    sha256: eb9f119ca79010308b74656770a472a15e38f61f803b400f034beec5e357f18a
   - path: "src/Hexalith.Folders.UI/Services/ConsoleErrorDisposition.cs"
     kind: file
     bytes: 551
@@ -2018,16 +1994,16 @@ artifacts:
     sha256: 6a7e73ac68c9d96fdd7cc863c9af332396eb8dadef57060a03a6e123e94eb5a5
   - path: "src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs"
     kind: file
-    bytes: 10524
-    sha256: 30641b22d2c4094cfe4ae15e9aacbb70cb5ad280f8eed05611041d258470fcba
+    bytes: 11199
+    sha256: 46b67abb6970c2d1508138390f96ba24083e8bc5bbc368d6d55b3a1c2bae82e9
   - path: "src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj"
     kind: file
-    bytes: 2692
-    sha256: a501416867faca216e1049e01910dc4fc03851c5d9881787ceea7fbdd013a93b
+    bytes: 2992
+    sha256: 1e6c8fab4069fe84c5bfb7be809475bc26cb0e77ddf0ef5851329dfcb70a6c77
   - path: "src/Hexalith.Folders.Workers/Program.cs"
     kind: file
-    bytes: 702
-    sha256: a5963dd34f1d8b4546ba393f60fab8c2070da4ae1e695705939d304fb7aeb9f4
+    bytes: 662
+    sha256: ac9c6a03e3d94aeecd7088ce65309234e674d643d2c1f25e071a731f18eaa167
   - path: "src/Hexalith.Folders.Workers/SemanticIndexing/FoldersSemanticIndexingDefaults.cs"
     kind: file
     bytes: 1683
@@ -5300,6 +5276,26 @@ artifacts:
     kind: file
     bytes: 289
     sha256: 96cfcbbe3c4c214dc31dfc0e1f6b5f683935c35685fe6251124b34fa5d1971c3
+  - path: "src/shared/Readiness/FoldersProbeEndpoints.cs"
+    kind: file
+    bytes: 2915
+    sha256: 132c5b88d36b6bd3ec50757b1f30c8c2c7f4daf5942dcb8d98013f2a37cf2014
+  - path: "src/shared/Readiness/HealthyReadinessSnapshotSource.cs"
+    kind: file
+    bytes: 417
+    sha256: c20869b3755e390012f531ff109c119f2bfb7fd1aa3a06afa8d4f916cb414c43
+  - path: "src/shared/Readiness/IReadinessSnapshotSource.cs"
+    kind: file
+    bytes: 501
+    sha256: 7d411973d258b3fe2cd1876e67035f7b0d18da76b661750ffba78ec8abcc01bc
+  - path: "src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs"
+    kind: file
+    bytes: 3088
+    sha256: 4dab5f41beb3b0c6c71b66781c96f46f3b9df1be93a152eef3d0d31932b5eaae
+  - path: "src/shared/Readiness/ReadinessSnapshotState.cs"
+    kind: file
+    bytes: 1160
+    sha256: 22d491007650ae208aaadd9b146c1eaa867720d9739844badcfaa99aa62e7ee0
   - path: "src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs"
     kind: file
     bytes: 8717
@@ -5466,16 +5462,16 @@ artifacts:
     sha256: ac7ffdb3fe52457e21ad79e764c458d5c2437ba712a53f4aa2743183811d4373
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ProductionObservabilityConformanceTests.cs"
     kind: file
-    bytes: 23089
-    sha256: 4cf3220b80d9a41c3b246021b39a795fa89278c1bf5becf5068e04a4b2ea89dd
+    bytes: 27097
+    sha256: 5de3865c995f19471b8a55e44fe1a91af0e1a70c664cedd6cd5d4fa1d54e62ca
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ProviderErrorDocsConformanceTests.cs"
     kind: file
     bytes: 30757
     sha256: 55265bbc5d2d39ad1cd34fdf50a574ce7c7cf4d992086312a29b887a522f2b41
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ReleasePackageConformanceTests.cs"
     kind: file
-    bytes: 9874
-    sha256: 9ceccab394fb05d2dd56709c2adf3bb228b0491638b51a8f626b9b958a256539
+    bytes: 9778
+    sha256: a34ef2f974c7c839ffa4f008c8d618d6135f7247c636ea1115568fbdf3da5866
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/RetentionAndTenantDeletionConformanceTests.cs"
     kind: file
     bytes: 20398
@@ -6034,8 +6030,8 @@ artifacts:
     sha256: 7c2b727acd134497f85fa7e10bd8451944288f93366d7b1fd5d7704a92e384c9
   - path: "tests/Hexalith.Folders.Server.Tests/FoldersHostSecurityEnrollmentTests.cs"
     kind: file
-    bytes: 15956
-    sha256: a881aeeeaeef89039bbda4a4073cc164e8d7080de1766bcdae4e21bab3e42c9a
+    bytes: 16272
+    sha256: 9422301bac057c2a7dc9d99e9e47fbc65526b41c13280d5ab743cf0dadad562b
   - path: "tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs"
     kind: file
     bytes: 11794
@@ -6058,8 +6054,8 @@ artifacts:
     sha256: 474e4842f49b45afedc480706fdba5c5765c7622c237c0b262be11049bf64fb4
   - path: "tests/Hexalith.Folders.Server.Tests/FoldersServerHostCompositionTests.cs"
     kind: file
-    bytes: 42394
-    sha256: d32433305717758d60a2c171069da1c32626928cf3ca2705bf065a0ba0f09a59
+    bytes: 42382
+    sha256: 29fbdc6916df22c7646000f1881a16cb13f83e9f8812b7417b8e5169abbc96d8
   - path: "tests/Hexalith.Folders.Server.Tests/FoldersServerJsonOptionsTests.cs"
     kind: file
     bytes: 1061
@@ -6110,8 +6106,8 @@ artifacts:
     sha256: f5bde5b99b3d8c225a80cb22a4f19da6231901b8aaacbe8784f998e9e61f9267
   - path: "tests/Hexalith.Folders.Server.Tests/HostReadinessSnapshotSource.cs"
     kind: file
-    bytes: 465
-    sha256: ad4a1651868de8666231cf292b05f23fd0d958374fdbc425ea46f8d59098b6cc
+    bytes: 459
+    sha256: 49a1b5ca82e6a7bd2cbd5880f1680843088f783cd1eb7794c5184445f1e0487b
   - path: "tests/Hexalith.Folders.Server.Tests/HttpContextEventStoreClaimTransformEvidenceAccessorTests.cs"
     kind: file
     bytes: 1523
@@ -6406,24 +6402,24 @@ artifacts:
     sha256: 68f8ad6dca47847ebc289b347dbecb19b31e27adf43f9fb5ca77714905ed6aab
   - path: "tests/Hexalith.Folders.Server.Tests/Security/DaprAppChannelAndBearerBoundaryTests.cs"
     kind: file
-    bytes: 37630
-    sha256: 9bcf2874fbe6e6a683167bdeb17f615ac90444c78e907aaf26c7836397fa0962
+    bytes: 38523
+    sha256: 17943a4550ed41b271dcbdcad3ef5328daf8e16674f03f5ab3e0d8f14151fae5
   - path: "tests/Hexalith.Folders.Server.Tests/Security/IngressLimitTests.cs"
     kind: file
     bytes: 12142
     sha256: ccef776325c34dbd6bfa074b06e146b5600efda29919b73c8a29090374018f24
   - path: "tests/Hexalith.Folders.Server.Tests/ServerEndpointRegistrationTests.cs"
     kind: file
-    bytes: 27819
-    sha256: f48e7e29509a0488335837763afa1d67432d3e22ecefa3fdbd05e269bb87b750
+    bytes: 28233
+    sha256: 2c233c4224f0b95062d2ad7148f9ef106c8c4f343936b1db19b7b2dce3b28ac7
   - path: "tests/Hexalith.Folders.Server.Tests/ServerSmokeTests.cs"
     kind: file
     bytes: 1100
     sha256: 67567cf724ae341b13ccf82448b255d019fc82aa177fed1f7fd3870df967447d
   - path: "tests/Hexalith.Folders.Server.Tests/ServiceDefaultsHealthEndpointTests.cs"
     kind: file
-    bytes: 9790
-    sha256: c70b0f70112e66632b07fa5dae262b82ede8170e73504f7899ef70b8d8280e72
+    bytes: 12498
+    sha256: 89960292567c8a12791ef45b6bf54836e7c9efa6425a17040102e59d7a5fcfbb
   - path: "tests/Hexalith.Folders.Server.Tests/SourceHeadBoundaryCollection.cs"
     kind: file
     bytes: 299
@@ -7722,8 +7718,8 @@ artifacts:
     sha256: a714bc25906a5a495f35c3c1d8221fd282f829c5fbbe2ee9d1bdf0ce5f81eecb
   - path: "tests/tools/run-production-observability-gates.ps1"
     kind: file
-    bytes: 8289
-    sha256: 3120a1fe48b10424a9387ba9104d6eeaf1fb2550ce1fc08d47f1b415cb143638
+    bytes: 8267
+    sha256: 1b582e6b0c956bc68752ac227c68f925f8468df7a48e012f4c5880f8a5c08d4e
   - path: "tests/tools/run-provider-error-docs-gates.ps1"
     kind: file
     bytes: 10148

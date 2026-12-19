@@ -2,17 +2,24 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 
+using Hexalith.Commons.ServiceDefaults;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
-using Hexalith.Folders.ServiceDefaults;
+using Hexalith.Folders.Readiness;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 
 using Shouldly;
 using Xunit;
@@ -86,6 +93,33 @@ public sealed class ServiceDefaultsHealthEndpointTests
     }
 
     [Fact]
+    public async Task CommonsServiceDefaultsShouldWireAllThreeOtelSignalsAndCanonicalProbeDefaults()
+    {
+        HexalithServiceDefaultsOptions defaults = new();
+        defaults.HealthEndpointPath.ShouldBe("/health");
+        defaults.LivenessEndpointPath.ShouldBe("/alive");
+        defaults.ReadinessEndpointPath.ShouldBe("/ready");
+        defaults.LivenessTag.ShouldBe("live");
+        defaults.ReadinessTag.ShouldBe("ready");
+        defaults.UseOtlpExporterWhenConfigured.ShouldBeTrue();
+
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Production",
+        });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://127.0.0.1:4317",
+        });
+        builder.AddHexalithServiceDefaults();
+
+        await using WebApplication app = builder.Build();
+        app.Services.GetServices<TracerProvider>().ShouldHaveSingleItem();
+        app.Services.GetServices<MeterProvider>().ShouldHaveSingleItem();
+        app.Services.GetServices<ILoggerProvider>().OfType<OpenTelemetryLoggerProvider>().ShouldHaveSingleItem();
+    }
+
+    [Fact]
     public async Task DefaultHealthEndpointsShouldExposeLivenessReadinessAndCompatibilityAlias()
     {
         using RSA rsa = RSA.Create(2048);
@@ -113,6 +147,22 @@ public sealed class ServiceDefaultsHealthEndpointTests
         alias.StatusCode.ShouldBe(HttpStatusCode.OK);
         anonymousReady.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         ready.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Retired legacy probe aliases must return 404 for both anonymous and authenticated callers.
+        foreach (string retiredRoute in new[] { "/health/live", "/health/ready" })
+        {
+            using HttpResponseMessage anonRetired = await client
+                .GetAsync(retiredRoute, TestContext.Current.CancellationToken)
+                .ConfigureAwait(true);
+            anonRetired.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
+
+            using HttpRequestMessage authRetiredRequest = new(HttpMethod.Get, retiredRoute);
+            authRetiredRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", CreateHumanToken(rsa));
+            using HttpResponseMessage authRetired = await client
+                .SendAsync(authRetiredRequest, TestContext.Current.CancellationToken)
+                .ConfigureAwait(true);
+            authRetired.StatusCode.ShouldBe(HttpStatusCode.NotFound, retiredRoute);
+        }
     }
 
     [Fact]
@@ -180,7 +230,13 @@ public sealed class ServiceDefaultsHealthEndpointTests
         });
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(source);
-        builder.AddDefaultHealthChecks();
+        builder.AddHexalithDefaultHealthChecks(static options =>
+        {
+            options.ConfigureHealthChecks.Add(healthChecks =>
+                healthChecks.AddCheck<MonitoredSnapshotReadinessCheck>(
+                    "monitored-snapshots",
+                    tags: [options.ReadinessTag]));
+        });
         builder.Services.AddAuthentication("Bearer").AddJwtBearer(options =>
         {
             options.TokenValidationParameters = new TokenValidationParameters
@@ -197,7 +253,7 @@ public sealed class ServiceDefaultsHealthEndpointTests
         app.UseAuthentication();
         app.UseEventStoreHttpHostSecurity();
         app.UseAuthorization();
-        app.MapDefaultEndpoints();
+        app.MapFoldersProbeEndpoints(EventStoreHttpHostSecurityExtensions.HumanPolicy);
         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         return app;
     }

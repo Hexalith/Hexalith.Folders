@@ -28,7 +28,7 @@ observed evidence; attach source audit notes and diagnostic paths.
 | Direct root .gitmodules / recorded gitlinks / checkout HEAD comparison | Observed clean direct-only checkouts (`PASS references`, `PASS gitlinks`, `PASS nested-references`); re-verify on final SM-2 run |
 | Direct-only initialization command / before and after state | pending |
 | Initialized nested reference check / result | pending (static `PASS nested-references`; re-verify during SM-2 run) |
-| Hosting inventory / freeze / gated retirement review | `module/hosting-inventory.json` inventories `Hexalith.Folders.AppHost`, `Hexalith.Folders.Aspire`, and `Hexalith.Folders.ServiceDefaults` as `frozen` with pending retirement gates |
+| Hosting inventory / freeze / gated retirement review | `module/hosting-inventory.json` inventories `Hexalith.Folders.AppHost` and `Hexalith.Folders.Aspire` as `frozen` with pending retirement gates (`Hexalith.Folders.ServiceDefaults` was retired in favor of `Hexalith.Commons.ServiceDefaults`) |
 | Readiness / tasks / duration / deadline / diagnostic files | pending |
 | Down command / run identity / cleanup outcome | pending |
 | Result / failures / corrective action / evidence links | pending |
