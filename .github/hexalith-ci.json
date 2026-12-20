@@ -1,7 +1,7 @@
 {
   "browsers": true,
   "buildProjects": [],
-  "buildsTag": "v6.22.3",
+  "buildsTag": "v6.22.4",
   "ciTimeoutMinutes": 120,
   "codeql": [
     "csharp"
