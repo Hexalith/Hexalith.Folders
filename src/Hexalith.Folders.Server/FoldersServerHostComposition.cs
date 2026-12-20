@@ -5,6 +5,8 @@ using Dapr;
 
 using Hexalith.EventStore.ServiceDefaults.Routing;
 using Hexalith.EventStore.DomainService;
+using Hexalith.EventStore.Contracts.Commands;
+using Hexalith.Folders.Server.Authorization;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.CredentialFileConfiguration;
@@ -226,12 +228,41 @@ public static partial class FoldersServerHostComposition
         }
         app.MapFoldersServerEndpoints();
         app.MapFoldersProvisioning();
+        // The Development catalog gateway invokes the SDK admission stages before
+        // committing an idempotency record. This callback must never run the processor.
+        if (app.Environment.IsDevelopment()
+            && !string.IsNullOrWhiteSpace(app.Configuration["EventStore:RouteCatalog:DevelopmentBootstrap:Directory"]))
+        {
+            app.UseWhen(static context => context.GetEndpoint() is Microsoft.AspNetCore.Routing.RouteEndpoint endpoint
+                && endpoint.RoutePattern.RawText == CommandPreAdmissionAuthorizationContract.Route,
+                static branch => branch.Use(AuthorizeBeforeAdmissionAsync));
+            app.MapEventStoreDomainCommandAuthorization();
+        }
         app.MapEventStoreDomainProjectionEndpoints();
         app.MapEventStoreDomainProjectionMetadataEndpoint();
         app.MapEventStoreRouteCatalog();
         app.UseEventStoreDevelopmentDomainCatalog();
 
         return app;
+    }
+
+    internal static async Task AuthorizeBeforeAdmissionAsync(HttpContext context, RequestDelegate next)
+    {
+        using var scope = context.RequestServices.GetRequiredService<FoldersDomainAdmissionScope>();
+        scope.IsPreAdmission = true;
+        try
+        {
+            await next(context).ConfigureAwait(false);
+        }
+        catch (FoldersDomainAdmissionDeniedException denial) when (!context.Response.HasStarted)
+        {
+            // The SDK recognizes only a bounded status and its exact denial marker.
+            int? status = (denial.DenialResult as IStatusCodeHttpResult)?.StatusCode;
+            context.Response.StatusCode = status is 401 or 403 or 404 or 503 ? status.Value : StatusCodes.Status403Forbidden;
+            context.Response.Headers[CommandPreAdmissionAuthorizationContract.DenialHeaderName] =
+                CommandPreAdmissionAuthorizationContract.DenialHeaderValue;
+            context.Response.ContentLength = 0;
+        }
     }
 
     private static int? RequestBodyLimit(HttpRequest request)

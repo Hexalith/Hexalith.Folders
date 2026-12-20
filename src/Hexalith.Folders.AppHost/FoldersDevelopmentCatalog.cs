@@ -57,9 +57,7 @@ public static class FoldersDevelopmentCatalog
         [
             new(gateway, [.. incomingGateway, .. readiness]) { TechnicalHttp = true },
             new(tenants, [.. DomainGrants(), .. readiness]),
-            // The pinned Development catalog cannot qualify Memories' /api/v1/health.
-            // Keep it denied and report unavailable until its owner enrolls that route.
-            new(memories, []),
+            new(memories, [new(folders, "api/v1/health", ["GET"])]),
             .. folderHosts.Select(project => new DevelopmentRouteCatalogReceiver(project, DomainGrants())),
             .. workers.Select(project => new DevelopmentRouteCatalogReceiver(project, [])),
         ];

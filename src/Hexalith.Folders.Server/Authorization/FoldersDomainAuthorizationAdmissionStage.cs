@@ -143,7 +143,9 @@ public sealed class FoldersDomainAuthorizationAdmissionStage(
             FoldersServerModule.GrantOrganizationAclPrincipalCommandType, StringComparison.Ordinal)
             || string.Equals(request.Command.CommandType,
                 FoldersServerModule.RevokeOrganizationAclPrincipalCommandType, StringComparison.Ordinal);
-        if (mutatingAcl)
+        // Pre-admission has no actor snapshot. Leave the authoritative head reader in
+        // place instead of interpreting an absent snapshot as a sequence-zero actor.
+        if (!admissionScope.IsPreAdmission && mutatingAcl)
         {
             DomainServiceCurrentState? actorState;
             try
@@ -167,7 +169,7 @@ public sealed class FoldersDomainAuthorizationAdmissionStage(
                 request.Command.AggregateId,
                 actorState?.CurrentSequence ?? 0));
         }
-        else if (mapping.ScopeKind == FolderCommandOperationScopeKind.FolderAggregate)
+        else if (!admissionScope.IsPreAdmission && mapping.ScopeKind == FolderCommandOperationScopeKind.FolderAggregate)
         {
             DomainServiceCurrentState? actorState;
             try
@@ -207,6 +209,8 @@ public sealed class FoldersDomainAuthorizationAdmissionStage(
             return DomainServiceAdmissionResult.Rejected(
                 [FolderDomainProcessor.CreateRejectionEvent(request.Command, FolderResultCode.UnsupportedCommandType, null)]);
         }
+
+        if (admissionScope.IsPreAdmission) return DomainServiceAdmissionResult.Accepted();
 
         admissionScope.BeginAuthorizationResultScope(authorizationResultAccessor, authorization);
         if (!initializingAcl

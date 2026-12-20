@@ -91,7 +91,8 @@ internal sealed class LiveReadinessSnapshotSource(
                     ? ObservationState.Timeout : ObservationState.Unavailable;
             }
 
-            if (response.Headers.Age > TimeSpan.Zero)
+            // Age is measured in whole seconds. A cache hit can still carry Age: 0.
+            if (response.Headers.Contains("Age"))
             {
                 return ObservationState.Stale;
             }
@@ -103,24 +104,7 @@ internal sealed class LiveReadinessSnapshotSource(
             {
                 using JsonDocument document = JsonDocument.Parse(body, new JsonDocumentOptions { AllowDuplicateProperties = false });
                 JsonElement root = document.RootElement;
-                if (requireMemoriesV1)
-                {
-                    return ReadMemoriesV1(root);
-                }
-
-                if (!root.TryGetProperty("entries", out JsonElement checks) && !root.TryGetProperty("results", out checks)
-                    || checks.ValueKind != JsonValueKind.Object || !checks.EnumerateObject().Any()
-                    || !root.TryGetProperty("status", out JsonElement value))
-                {
-                    return ObservationState.Invalid;
-                }
-
-                status = value.GetString();
-                if (status == "Healthy" && checks.EnumerateObject().Any(static item =>
-                    !item.Value.TryGetProperty("status", out JsonElement state) || state.GetString() != "Healthy"))
-                {
-                    return ObservationState.Invalid;
-                }
+                return ReadHealthReport(root, requireMemoriesV1);
             }
             else
             {
@@ -149,18 +133,25 @@ internal sealed class LiveReadinessSnapshotSource(
     }
 
     // Only the version and health evidence are relevant. Never forward upstream diagnostics.
-    private static ObservationState ReadMemoriesV1(JsonElement root)
+    private static ObservationState ReadHealthReport(JsonElement root, bool requireMemoriesV1)
     {
-        if (!root.TryGetProperty("schemaVersion", out JsonElement schema) || !schema.TryGetInt32(out int version) || version != 1
-            || !root.TryGetProperty("status", out JsonElement status)
-            || !root.TryGetProperty("entries", out JsonElement entries) || entries.ValueKind != JsonValueKind.Object
-            || !entries.EnumerateObject().Any())
+        bool hasEntries = root.TryGetProperty("entries", out JsonElement entries);
+        bool hasResults = root.TryGetProperty("results", out JsonElement results);
+        if (hasEntries == hasResults || !root.TryGetProperty("status", out JsonElement status)
+            || (requireMemoriesV1 && (!hasEntries || !root.TryGetProperty("schemaVersion", out JsonElement schema)
+                || !schema.TryGetInt32(out int version) || version != 1)))
+        {
+            return ObservationState.Invalid;
+        }
+
+        JsonElement checks = hasEntries ? entries : results;
+        if (checks.ValueKind != JsonValueKind.Object || !checks.EnumerateObject().Any())
         {
             return ObservationState.Invalid;
         }
 
         bool degraded = false;
-        foreach (JsonProperty entry in entries.EnumerateObject())
+        foreach (JsonProperty entry in checks.EnumerateObject())
         {
             if (string.IsNullOrWhiteSpace(entry.Name) || !entry.Value.TryGetProperty("status", out JsonElement check)
                 || check.GetString() is not ("Healthy" or "Degraded"))

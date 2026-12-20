@@ -45,7 +45,7 @@ internal sealed class ServerReadinessCheck(
                 return HealthCheckResult.Unhealthy("session_denied");
             }
 
-            if (response.Headers.Age > TimeSpan.Zero
+            if (response.Headers.Contains("Age")
                 || !string.Equals(response.Content.Headers.ContentType?.MediaType, "text/plain", StringComparison.OrdinalIgnoreCase))
             {
                 return HealthCheckResult.Unhealthy("server_invalid");

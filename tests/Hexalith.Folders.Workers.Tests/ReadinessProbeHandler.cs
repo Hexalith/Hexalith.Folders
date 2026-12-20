@@ -26,7 +26,7 @@ internal sealed class ReadinessProbeHandler : HttpMessageHandler
                 {
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
-                        Headers = { Age = TimeSpan.FromMinutes(1) },
+                        Headers = { Age = TimeSpan.Zero },
                         Content = new StringContent("Healthy"),
                     };
                 }
@@ -36,7 +36,11 @@ internal sealed class ReadinessProbeHandler : HttpMessageHandler
                 }
                 if (TenantsFault is not null)
                 {
-                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(TenantsFault) };
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(TenantsFault, System.Text.Encoding.UTF8,
+                            TenantsFault.StartsWith('{') ? "application/json" : "text/plain"),
+                    };
                 }
                 break;
             case "/v1.0/invoke/memories/method/api/v1/health":

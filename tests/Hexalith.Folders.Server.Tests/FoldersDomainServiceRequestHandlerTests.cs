@@ -29,6 +29,63 @@ public sealed class FoldersDomainServiceRequestHandlerTests
 {
     private static readonly DateTimeOffset Now = new(2026, 5, 18, 12, 0, 0, TimeSpan.Zero);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyAnActorTurnMaySupplyAclSequenceAndHandOffAuthorization(bool preAdmission)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), token);
+        CapturingFolderPermissionEvidenceProvider permission = new();
+        ScopedLayeredFolderAuthorizationResultAccessor accessor = new();
+        using FoldersDomainAdmissionScope scope = new() { IsPreAdmission = preAdmission };
+        if (!preAdmission) scope.OpenAmbientSlots();
+        FoldersDomainAuthorizationAdmissionStage stage = new(CreateAuthorizer(store, permission),
+            new TestTenantContextAccessor("tenant-a", "user-a"), new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"),
+            new FolderCommandActionTokenMapper(), accessor, scope);
+        DomainServiceRequest original = CreateRequest("tenant-a", "user-a");
+        DomainServiceRequest request = original with
+        {
+            Command = original.Command with
+            {
+                AggregateId = "tenant-a",
+                CommandType = FoldersServerModule.GrantOrganizationAclPrincipalCommandType,
+            },
+        };
+
+        (await stage.EvaluateAsync(new(request), token)).IsAccepted.ShouldBeTrue();
+        permission.LastRequest.ShouldNotBeNull().ActionToken.ShouldBe("manage_organization_acl");
+        permission.HadActorSequence.ShouldBe(!preAdmission);
+        (accessor.Current is not null).ShouldBe(!preAdmission);
+    }
+
+    [Theory]
+    [InlineData(401, 401)]
+    [InlineData(403, 403)]
+    [InlineData(404, 404)]
+    [InlineData(503, 503)]
+    [InlineData(400, 403)]
+    public async Task PreAdmissionDenialsReturnOnlyTheSdkMarkerAndBoundedStatus(int status, int expected)
+    {
+        using ServiceProvider provider = new ServiceCollection().AddScoped<FoldersDomainAdmissionScope>().BuildServiceProvider();
+        using IServiceScope request = provider.CreateScope();
+        DefaultHttpContext context = new() { RequestServices = request.ServiceProvider };
+        FoldersDomainAdmissionScope scope = request.ServiceProvider.GetRequiredService<FoldersDomainAdmissionScope>();
+        await FoldersServerHostComposition.AuthorizeBeforeAdmissionAsync(context, _ =>
+        {
+            scope.IsPreAdmission.ShouldBeTrue();
+            throw new FoldersDomainAdmissionDeniedException(Results.Problem(statusCode: status));
+        });
+
+        scope.IsPreAdmission.ShouldBeFalse();
+        context.Response.StatusCode.ShouldBe(expected);
+        context.Response.ContentLength.ShouldBe(0);
+        context.Response.Headers[CommandPreAdmissionAuthorizationContract.DenialHeaderName].ToString()
+            .ShouldBe(CommandPreAdmissionAuthorizationContract.DenialHeaderValue);
+        context.Response.Headers.ContainsKey(CommandPreAdmissionAuthorizationContract.DecisionHeaderName).ShouldBeFalse();
+    }
+
     [Fact]
     public async Task NewProviderBindingUsesOrganizationGrantDespiteItsDedicatedActorId()
     {
@@ -1137,12 +1194,15 @@ public sealed class FoldersDomainServiceRequestHandlerTests
 
     private sealed class CapturingFolderPermissionEvidenceProvider : IFolderPermissionEvidenceProvider
     {
+        public bool HadActorSequence { get; private set; }
+
         public FolderPermissionEvidenceRequest? LastRequest { get; private set; }
 
         public Task<FolderPermissionEvidenceResult> GetEvidenceAsync(
             FolderPermissionEvidenceRequest request, CancellationToken cancellationToken = default)
         {
             LastRequest = request;
+            HadActorSequence = OrganizationActorSequenceScope.TryGet("tenant-a", "tenant-a", out _);
             return Task.FromResult(FolderPermissionEvidenceResult.Allowed("organization_watermark_v1"));
         }
     }

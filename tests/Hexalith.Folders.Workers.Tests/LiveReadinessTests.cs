@@ -50,6 +50,37 @@ public sealed class LiveReadinessTests
     }
 
     [Fact]
+    public async Task NamedDispatchNeedsAVisibleCheckpointAndCannotRenewTheRetainedTimestamp()
+    {
+        var source = OperationalStatusTestData.Envelope(OperationalStatusTestData.Created());
+        _clock.Now = source.Timestamp;
+        OperationalStatusTestStore store = new();
+        var coordinator = new SharedProjectionEpochCoordinator(store, store, _clock);
+        var observer = new OperationalStatusProjectionWriter(coordinator, _clock, OperationalStatusTestData.Scanner, _observations);
+        var writer = new FoldersOperationalStatusEventProcessor(new OperationalStatusProjectionWriter(
+            coordinator, _clock, OperationalStatusTestData.Scanner));
+        var token = TestContext.Current.CancellationToken;
+        TimeSpan lifetime = TimeSpan.FromSeconds(30);
+        await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", token);
+        _observations.Read(_clock.Now, lifetime).Commit.ShouldBeNull();
+
+        await writer.ProcessAsync(source, token);
+        _clock.Advance(TimeSpan.FromMilliseconds(501));
+        await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-b", token);
+        await observer.ObserveSelectedCheckpointAsync("tenant-b", "folder-a", token);
+        await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", new CancellationToken(canceled: true));
+        _observations.Read(_clock.Now, lifetime).Commit.ShouldBeNull();
+
+        await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", token);
+        var confirmed = _observations.Read(_clock.Now, lifetime);
+        confirmed.Commit.ShouldBe(source.Timestamp);
+        confirmed.CompletionLag.ShouldBe(TimeSpan.FromMilliseconds(501));
+        _clock.Advance(lifetime);
+        await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", token);
+        _observations.Read(_clock.Now, lifetime).ShouldBe(confirmed);
+    }
+
+    [Fact]
     public async Task IdleExpiryAndDuplicateDeliveryShouldNotFabricateFreshEvidence()
     {
         using var handler = new ReadinessProbeHandler();
@@ -181,6 +212,24 @@ public sealed class LiveReadinessTests
         result.Memories.ShouldBe(ObservationState.Invalid);
         handler.TenantsFault = "cached";
         (await source.CaptureAsync(TestContext.Current.CancellationToken)).Tenants.ShouldBe(ObservationState.Stale);
+    }
+
+    /// <summary>Both supported check collections must independently give unambiguous evidence.</summary>
+    [Theory]
+    [InlineData("""{"status":"Healthy","entries":{}}""")]
+    [InlineData("""{"status":"Healthy","results":{"":{"status":"Healthy"}}}""")]
+    [InlineData("""{"status":"Degraded","entries":{"store":{"status":"Healthy"}}}""")]
+    [InlineData("""{"status":"Healthy","entries":{"a":{"status":"Healthy"}},"results":{"b":{"status":"Unhealthy"}}}""")]
+    public async Task AuthorityRejectsMalformedJsonAndRecoversOnCurrentChecks(string malformed)
+    {
+        using var handler = new ReadinessProbeHandler { TenantsFault = malformed };
+        using var source = Create(handler);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Invalid);
+        handler.TenantsFault = """{"status":"Degraded","results":{"store":{"status":"Degraded"}}}""";
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Degraded);
+        handler.TenantsFault = """{"status":"Healthy","entries":{"store":{"status":"Healthy"}}}""";
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Current);
     }
 
     /// <summary>Only the Memories v1 envelope with consistent, nonempty health checks can qualify search.</summary>

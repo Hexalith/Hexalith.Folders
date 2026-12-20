@@ -78,8 +78,8 @@ public sealed class FoldersDevelopmentCatalogCompositionTests
                     Path.Combine(catalog.Directory, receiver + ".configuration.json"), TestContext.Current.CancellationToken).ConfigureAwait(true));
                 JsonElement access = configuration.RootElement.GetProperty("spec").GetProperty("accessControl");
                 access.GetProperty("defaultAction").GetString().ShouldBe("deny");
-                const string method = "ready";
-                string[] expected = receiver == "memories" ? [] : ["folders-selected", "folders-workers-selected"];
+                string method = receiver == "memories" ? "api/v1/health" : "ready";
+                string[] expected = receiver == "memories" ? ["folders-selected"] : ["folders-selected", "folders-workers-selected"];
                 List<string> observed = [];
                 foreach (JsonElement policy in access.GetProperty("policies").EnumerateArray())
                 {

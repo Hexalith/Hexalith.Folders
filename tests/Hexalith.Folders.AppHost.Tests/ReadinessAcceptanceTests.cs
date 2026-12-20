@@ -22,6 +22,8 @@ namespace Hexalith.Folders.AppHost.Tests;
 public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture, ITestOutputHelper output)
     : IClassFixture<ReadinessAcceptanceFixture>
 {
+    private static readonly TimeSpan ProjectionBudget = TimeSpan.FromMilliseconds(500);
+    private readonly List<string> _lateDeliveries = [];
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>Verifies protected readiness through faults, recovery, duplicate delivery and process replacement.</summary>
@@ -44,10 +46,15 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
             await RequireBackendsAsync("Degraded", "projection_missing").ConfigureAwait(true);
             await fixture.RequireUiAsync(ui, "Degraded").ConfigureAwait(true);
 
-            _ = await RequireHealthyDeliveryAsync(ui).ConfigureAwait(true);
-            await RequireTenantsFaultAsync(ui, projectionReason: null).ConfigureAwait(true);
+            // The first real callback initializes the shared epoch. Measure the next
+            // commit independently, keeping the cold observation on both hosts.
+            _ = await DeliverAsync(await CreateFolderAsync().ConfigureAwait(true)).ConfigureAwait(true);
+            _ = await RequireFreshDeliveryAsync(ui, "baseline").ConfigureAwait(true);
+            await RequireLagAndTenantsFaultAsync(ui).ConfigureAwait(true);
             await RequireDelayedDeliveryAsync(ui).ConfigureAwait(true);
-            OperationalStatusCheckpoint retained = await RequireHealthyDeliveryAsync(ui).ConfigureAwait(true);
+            var recovered = await RequireFreshDeliveryAsync(ui, "after replay").ConfigureAwait(true);
+            await RequireTenantsFaultAsync(ui, recovered.ProjectionReason).ConfigureAwait(true);
+            var retained = await RequireFreshDeliveryAsync(ui, "before storage fault").ConfigureAwait(true);
 
             await fixture.SetStoragePausedAsync(true).ConfigureAwait(true);
             try
@@ -59,16 +66,23 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
             {
                 await fixture.SetStoragePausedAsync(false).ConfigureAwait(true);
             }
-            output.WriteLine("Store timeout reported without losing liveness.");
+            await RequireBackendsAsync(retained.Status, retained.ProjectionReason, recovering: "state_store").ConfigureAwait(true);
+            await fixture.RequireUiAsync(ui, retained.Status).ConfigureAwait(true);
+            await RequireRetainedCheckpointAsync(retained.Checkpoint).ConfigureAwait(true);
+            output.WriteLine("Store timeout and recovery reported without losing liveness or the durable checkpoint.");
 
             var restarted = await fixture.RestartHostsAsync(() => fixture.RequireUiAsync(ui, "Unhealthy", serverStopped: true)).ConfigureAwait(true);
             restarted["folders"].Before.ShouldNotBe(restarted["folders"].After);
             restarted["folders-workers"].Before.ShouldNotBe(restarted["folders-workers"].After);
-            await RequireBackendsAsync("Degraded", "projection_missing").ConfigureAwait(true);
+            await RequireBackendsAsync("Degraded", "projection_missing", recovering: "eventstore").ConfigureAwait(true);
+            await RequireProbeBoundariesAsync(afterRestart: true).ConfigureAwait(true);
             await fixture.RequireUiAsync(ui, "Degraded").ConfigureAwait(true);
-            await RequireRetainedCheckpointAsync(retained).ConfigureAwait(true);
-            _ = await RequireHealthyDeliveryAsync(ui).ConfigureAwait(true);
-            output.WriteLine("Replaced hosts recovered only after new evidence.");
+            await RequireRetainedCheckpointAsync(retained.Checkpoint).ConfigureAwait(true);
+            output.WriteLine("Replacement preserved the checkpoint and denied foreign access before new evidence.");
+            _ = await DeliverAsync(await CreateFolderAsync().ConfigureAwait(true)).ConfigureAwait(true);
+            _ = await RequireFreshDeliveryAsync(ui, "after replacement").ConfigureAwait(true);
+            Assert.True(_lateDeliveries.Count == 0,
+                "Required healthy deliveries missed the 500 ms checkpoint deadline during " + string.Join(", ", _lateDeliveries));
         }
         catch (Exception exception) when (exception is PlaywrightException or TimeoutException)
         {
@@ -77,7 +91,7 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         }
     }
 
-    private async Task RequireProbeBoundariesAsync()
+    private async Task RequireProbeBoundariesAsync(bool afterRestart = false)
     {
         foreach (string resource in new[] { "folders", "folders-workers", "folders-ui" })
         {
@@ -90,6 +104,7 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
             await fixture.RequireNoDetailAsync(response).ConfigureAwait(true);
         }
 
+        await fixture.RequireUnenrolledReadinessDeniedAsync(Token, afterRestart).ConfigureAwait(true);
         await fixture.RequireForeignDenialAsync().ConfigureAwait(true);
     }
 
@@ -110,7 +125,7 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         visible.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    private async Task<OperationalStatusCheckpoint> RequireHealthyDeliveryAsync(IPage ui)
+    private async Task ValidateProviderAsync()
     {
         using HttpClient server = fixture.CreateFoldersClient();
         using HttpResponseMessage validation = await server.PostAsJsonAsync("/api/v1/provider-readiness/validations",
@@ -118,12 +133,23 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         validation.StatusCode.ShouldBe(HttpStatusCode.OK);
         var result = await validation.Content.ReadFromJsonAsync<JsonElement>(Token).ConfigureAwait(true);
         Assert.True(result.GetProperty("status").GetString() == "ready");
+    }
 
+    private async Task<(OperationalStatusCheckpoint Checkpoint, string Status, string? ProjectionReason)> RequireFreshDeliveryAsync(
+        IPage ui, string phase)
+    {
+        await ValidateProviderAsync().ConfigureAwait(true);
         string folder = await CreateFolderAsync().ConfigureAwait(true);
-        OperationalStatusCheckpoint checkpoint = await DeliverAsync(folder).ConfigureAwait(true);
-        await RequireBackendsAsync("Healthy", null).ConfigureAwait(true);
-        await fixture.RequireUiAsync(ui, "Healthy").ConfigureAwait(true);
-        return checkpoint;
+        var (checkpoint, late) = await DeliverAsync(folder, checkDeadline: true).ConfigureAwait(true);
+        // A missing checkpoint after the deadline is already a failed C2 sample.
+        // Keep checking independent faults without misclassifying the lag as healthy.
+        if (late) _lateDeliveries.Add(phase);
+        string status = late ? "Degraded" : "Healthy";
+        string? reason = late ? "projection_lag" : null;
+        await RequireBackendsAsync(status, reason).ConfigureAwait(true);
+        await fixture.RequireUiAsync(ui, status).ConfigureAwait(true);
+        output.WriteLine($"Readiness phase: {phase} Server and UI confirmed {status}.");
+        return (checkpoint, status, reason);
     }
 
     private async Task<string> CreateFolderAsync()
@@ -135,7 +161,7 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         return fixture.CreatedFolderId(key);
     }
 
-    private async Task<OperationalStatusCheckpoint> DeliverAsync(string folder)
+    private async Task<(OperationalStatusCheckpoint Checkpoint, bool Late)> DeliverAsync(string folder, bool checkDeadline = false)
     {
         // The broker may select a replica. Send the unchanged, retained event through both
         // authenticated production dispatchers to prove the exact processes under observation.
@@ -147,15 +173,58 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
             StoredPayloadVersion = item.PayloadVersion,
             GlobalPosition = item.GlobalPosition,
         };
-        var dispatch = await fixture.NamedDeliveryAsync(folder, source).ConfigureAwait(true);
+        // Each subscriber receives the original retained event independently. Serial
+        // delivery would charge the other receiver's full dispatch time to Workers.
+        bool lateAtRead = DateTimeOffset.UtcNow - item.Timestamp > ProjectionBudget;
+        var namedDelivery = fixture.NamedDeliveryAsync(folder, source);
+        var workerDelivery = fixture.DeliverRetainedFolderEventAsync(folder, item);
+        var deadline = checkDeadline ? MissingAtDeadlineAsync(folder, item.Timestamp) : Task.FromResult(false);
+        var completion = OverBudgetAfterDeliveryAsync();
+        try
+        {
+            await Task.WhenAll(completion, deadline).ConfigureAwait(true);
+        }
+        catch
+        {
+            if (workerDelivery.IsCompletedSuccessfully) (await workerDelivery.ConfigureAwait(true)).Dispose();
+            throw;
+        }
+        using HttpResponseMessage worker = await workerDelivery.ConfigureAwait(true);
+        var dispatch = await namedDelivery.ConfigureAwait(true);
+        bool lateAfterDelivery = await completion.ConfigureAwait(true);
+        output.WriteLine($"Readiness phase: overBudgetAtRead={lateAtRead} overBudgetAfterBoth={lateAfterDelivery}");
         dispatch.Status.ShouldBeOneOf(ProjectionDispatchStatus.Completed, ProjectionDispatchStatus.AlreadyCompleted);
-        using HttpResponseMessage worker = await fixture.DeliverRetainedFolderEventAsync(folder, item).ConfigureAwait(true);
         worker.StatusCode.ShouldBe(HttpStatusCode.OK);
         var checkpoint = await fixture.Store.GetAsync<OperationalStatusCheckpoint>("statestore",
             OperationalStatusKeys.Checkpoint(fixture.TenantId, folder), Token).ConfigureAwait(true);
-        Assert.True(checkpoint.Value?.Sequence == item.SequenceNumber);
-        Assert.False(string.IsNullOrEmpty(checkpoint.Value.IntegrityDigest));
-        return checkpoint.Value;
+        Assert.True(checkpoint.Value?.Sequence == item.SequenceNumber
+            && checkpoint.Value.ObservedAt == item.Timestamp
+            && OperationalStatusFold.Valid(checkpoint.Value, fixture.TenantId, folder),
+            "The selected checkpoint must match the retained source and pass integrity verification.");
+        return (checkpoint.Value, await deadline.ConfigureAwait(true));
+
+        async Task<bool> OverBudgetAfterDeliveryAsync()
+        {
+            await Task.WhenAll(namedDelivery, workerDelivery).ConfigureAwait(true);
+            return DateTimeOffset.UtcNow - item.Timestamp > ProjectionBudget;
+        }
+    }
+
+    private async Task<bool> MissingAtDeadlineAsync(string folder, DateTimeOffset committed)
+    {
+        // A newly created stream cannot have an earlier checkpoint. Check the
+        // selected generation once after C2, independently of the HTTP responses.
+        TimeSpan age = DateTimeOffset.UtcNow - committed;
+        Assert.True(age >= TimeSpan.Zero, "A fresh retained event has a future timestamp.");
+        if (age <= ProjectionBudget)
+        {
+            await Task.Delay(ProjectionBudget - age + TimeSpan.FromMilliseconds(1), Token).ConfigureAwait(true);
+        }
+        Assert.True(DateTimeOffset.UtcNow - committed > ProjectionBudget, "The checkpoint sample must follow C2.");
+        var selected = await fixture.Store.GetAsync<OperationalStatusCheckpoint>("statestore",
+            OperationalStatusKeys.Checkpoint(fixture.TenantId, folder), Token).ConfigureAwait(true);
+        output.WriteLine($"Readiness phase: checkpoint missing after C2={selected.Value is null}");
+        return selected.Value is null;
     }
 
     private async Task RequireRetainedCheckpointAsync(OperationalStatusCheckpoint previous)
@@ -168,35 +237,52 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
             "The original durable checkpoint changed or was lost.");
     }
 
+    private async Task RequireLagAndTenantsFaultAsync(IPage ui)
+    {
+        // Cross C2 while the evidence is still current. The longer interruption below
+        // exercises expiry separately, when lag alone can no longer explain degradation.
+        string folder = await HoldDeliveryAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+        _ = await DeliverAsync(folder).ConfigureAwait(true);
+        await RequireBackendsAsync("Degraded", "projection_lag").ConfigureAwait(true);
+        await fixture.RequireUiAsync(ui, "Degraded").ConfigureAwait(true);
+        await RequireTenantsFaultAsync(ui, "projection_lag").ConfigureAwait(true);
+    }
+
     private async Task RequireDelayedDeliveryAsync(IPage ui)
     {
-        string folder;
+        string folder = await HoldDeliveryAsync(TimeSpan.FromSeconds(ReadinessAcceptanceFixture.ObservationLifetimeSeconds + 1),
+            requireExpiry: true).ConfigureAwait(true);
+        var (retained, _) = await DeliverAsync(folder).ConfigureAwait(true);
+        await RequireBackendsAsync("Degraded", "projection_stale").ConfigureAwait(true);
+        await fixture.RequireUiAsync(ui, "Degraded").ConfigureAwait(true);
+        _ = await DeliverAsync(folder).ConfigureAwait(true);
+        await RequireRetainedCheckpointAsync(retained).ConfigureAwait(true);
+        await RequireBackendsAsync("Degraded", "projection_stale").ConfigureAwait(true);
+        output.WriteLine("Delayed commit and expiry observed on both hosts. Duplicate delivery did not renew evidence.");
+    }
+
+    private async Task<string> HoldDeliveryAsync(TimeSpan duration, bool requireExpiry = false)
+    {
         await fixture.SetBrokerPausedAsync(true).ConfigureAwait(true);
         try
         {
-            folder = await CreateFolderAsync().ConfigureAwait(true);
+            string folder = await CreateFolderAsync().ConfigureAwait(true);
             (await fixture.ReadStreamAsync(folder).ConfigureAwait(true)).Metadata.LatestSequence.ShouldBe(1);
-            // The retained stream has advanced, but neither writer has seen that commit.
-            // Even before dispatch resumes, the previous success must expire on both hosts.
-            await Task.Delay(TimeSpan.FromSeconds(ReadinessAcceptanceFixture.ObservationLifetimeSeconds + 1), Token).ConfigureAwait(true);
+            await Task.Delay(duration, Token).ConfigureAwait(true);
             var held = await fixture.Store.GetAsync<OperationalStatusCheckpoint>("statestore",
                 OperationalStatusKeys.Checkpoint(fixture.TenantId, folder), Token).ConfigureAwait(true);
             Assert.True(held.Value is null, "Projection already advanced during the broker stall.");
-            await RequireBackendsAsync("Degraded", "projection_stale").ConfigureAwait(true);
+            if (requireExpiry)
+            {
+                await RequireBackendsAsync("Degraded", "projection_stale").ConfigureAwait(true);
+            }
+
+            return folder;
         }
         finally
         {
             await fixture.SetBrokerPausedAsync(false).ConfigureAwait(true);
         }
-
-        OperationalStatusCheckpoint retained = await DeliverAsync(folder).ConfigureAwait(true);
-        await RequireBackendsAsync("Degraded", "projection_lag").ConfigureAwait(true);
-        await RequireTenantsFaultAsync(ui, "projection_lag").ConfigureAwait(true);
-        await RequireBackendsAsync("Degraded", "projection_stale").ConfigureAwait(true);
-        _ = await DeliverAsync(folder).ConfigureAwait(true);
-        await RequireRetainedCheckpointAsync(retained).ConfigureAwait(true);
-        await RequireBackendsAsync("Degraded", "projection_stale").ConfigureAwait(true);
-        output.WriteLine("Delayed commit and expiry observed on both hosts. Duplicate delivery did not renew evidence.");
     }
 
     private async Task RequireTenantsFaultAsync(IPage ui, string? projectionReason)
@@ -211,11 +297,13 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         {
             await fixture.ResourceCommandAsync("tenants", KnownResourceCommands.StartCommand).ConfigureAwait(true);
         }
-        await RequireBackendsAsync(projectionReason is null ? "Healthy" : "Degraded", projectionReason).ConfigureAwait(true);
+        string recovered = projectionReason is null ? "Healthy" : "Degraded";
+        await RequireBackendsAsync(recovered, projectionReason, recovering: "tenants").ConfigureAwait(true);
+        await fixture.RequireUiAsync(ui, recovered).ConfigureAwait(true);
         output.WriteLine("Tenants failure and recovery observed on both hosts.");
     }
 
-    private async Task RequireBackendsAsync(string expected, string? projectionReason, bool tenantsDown = false)
+    private async Task RequireBackendsAsync(string expected, string? projectionReason, bool tenantsDown = false, string? recovering = null)
     {
         using HttpClient server = fixture.CreateFoldersClient();
         using HttpClient workers = await fixture.CreateWorkersClientAsync().ConfigureAwait(true);
@@ -225,18 +313,42 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         {
             using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(15));
-            using HttpRequestMessage request = new(HttpMethod.Get, "/ready");
-            request.Headers.Accept.ParseAdd("application/json");
-            using HttpResponseMessage response = await client.SendAsync(request, deadline.Token).ConfigureAwait(true);
-            response.StatusCode.ShouldBe(expected == "Unhealthy" ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK);
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>(deadline.Token).ConfigureAwait(true);
+            JsonElement body;
+            while (true)
+            {
+                using HttpRequestMessage request = new(HttpMethod.Get, "/ready");
+                request.Headers.Accept.ParseAdd("application/json");
+                using HttpResponseMessage response = await client.SendAsync(request, deadline.Token).ConfigureAwait(true);
+                Assert.True(response.StatusCode is HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable);
+                body = await response.Content.ReadFromJsonAsync<JsonElement>(deadline.Token).ConfigureAwait(true);
+                // Aspire process health can precede discovery of the replacement by
+                // its peers. Only the interrupted dependency may need to reconnect.
+                if (recovering is null || body.GetProperty("freshness").GetProperty(recovering).GetString() is not ("timeout" or "unavailable"))
+                {
+                    response.StatusCode.ShouldBe(expected == "Unhealthy" ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK);
+                    break;
+                }
+                await Task.Delay(TimeSpan.FromMilliseconds(500), deadline.Token).ConfigureAwait(true);
+            }
             // Only Server has validated the binding. Workers must not borrow that observation.
+            var reasons = body.GetProperty("reasons").EnumerateArray().Select(value => value.GetString()).ToArray();
+            bool lagging = reasons.Contains("projection_lag", StringComparer.Ordinal);
             string expectedStatus = worker && expected == "Healthy" ? "Degraded" : expected;
-            Assert.True(body.GetProperty("status").GetString() == expectedStatus);
+            string host = worker ? "Workers" : "Server";
+            string[] known = ["projection_missing", "projection_pending", "projection_stale", "projection_future",
+                "provider_missing", "provider_stale", "provider_degraded", "memories_invalid", "memories_unavailable",
+                "tenants_timeout", "tenants_unavailable", "state_store_timeout", "state_store_unavailable"];
+            string flags = string.Join(',', known.Where(code => reasons.Contains(code, StringComparer.Ordinal)));
+            output.WriteLine($"Readiness phase: {host} expected={expectedStatus} lag={lagging} flags={flags}");
+            Assert.True(body.GetProperty("status").GetString() == expectedStatus, host + " readiness status mismatch.");
             JsonElement freshness = body.GetProperty("freshness");
             Assert.True(freshness.ValueKind == JsonValueKind.Object);
-            var reasons = body.GetProperty("reasons").EnumerateArray().Select(value => value.GetString()).ToArray();
-            if (worker) reasons.Contains("provider_missing", StringComparer.Ordinal).ShouldBeTrue();
+            if (worker)
+            {
+                reasons.Contains("provider_missing", StringComparer.Ordinal).ShouldBeTrue();
+                Assert.True(freshness.GetProperty("provider").GetString() == "missing");
+                Assert.False(freshness.TryGetProperty("memories", out _));
+            }
             if (expected == "Healthy") reasons.Length.ShouldBe(worker ? 1 : 0);
             if (projectionReason is not null) reasons.Contains(projectionReason, StringComparer.Ordinal).ShouldBeTrue();
             if (expected != "Unhealthy")
@@ -247,10 +359,22 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
                 }
                 Assert.True(tenantsDown ? freshness.GetProperty("tenants").GetString() is "unavailable" or "timeout"
                     : freshness.GetProperty("tenants").GetString() == "current");
-                if (projectionReason is null)
+                string projection = projectionReason switch
                 {
-                    Assert.True(freshness.GetProperty("projection").GetString() == "current");
-                    reasons.Contains("projection_lag", StringComparer.Ordinal).ShouldBeFalse();
+                    "projection_missing" => "missing",
+                    "projection_stale" => "stale",
+                    _ => "current",
+                };
+                Assert.True(freshness.GetProperty("projection").GetString() == projection);
+                if (projection == "current")
+                {
+                    if (!worker)
+                    {
+                        Assert.True(freshness.GetProperty("memories").GetString() == "current");
+                        Assert.True(freshness.GetProperty("provider").GetString() == "current");
+                    }
+                    lagging.ShouldBe(projectionReason == "projection_lag");
+                    reasons.Length.ShouldBe((worker ? 1 : 0) + (tenantsDown ? 1 : 0) + (projectionReason is null ? 0 : 1));
                 }
                 reasons.Any(reason => reason is "tenants_unavailable" or "tenants_timeout").ShouldBe(tenantsDown);
             }

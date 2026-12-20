@@ -14,6 +14,9 @@ public sealed class FoldersDomainAdmissionScope : IDisposable
 {
     private static readonly AsyncLocal<FoldersDomainAdmissionScope?> ActiveScope = new();
 
+    /// <summary>The gateway is checking authority outside an actor turn, before idempotency admission.</summary>
+    internal bool IsPreAdmission { get; set; }
+
     private FoldersDomainAdmissionScope? _previousActiveScope;
     private bool _hasActiveScopeSlot;
     private IDisposable? _folderSequenceSlot;
@@ -164,6 +167,7 @@ public sealed class FoldersDomainAdmissionScope : IDisposable
     /// <summary>Tears down every active scope in reverse entry order and resets state for reuse or container disposal.</summary>
     public void Dispose()
     {
+        IsPreAdmission = false;
         FinalizedDomainResult = null;
         IDisposable? initialAuthorizationScope = _initialAuthorizationScope;
         _initialAuthorizationScope = null;

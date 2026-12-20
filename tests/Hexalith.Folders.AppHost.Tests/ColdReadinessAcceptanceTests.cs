@@ -38,6 +38,8 @@ public sealed class ColdReadinessAcceptanceTests(ITestOutputHelper output) : Rea
         using HttpClient server = CreateFoldersClient(await ForeignTokenAsync().ConfigureAwait(true));
         using HttpClient workers = await CreateWorkersClientAsync().ConfigureAwait(true);
         await CheckHostsAsync(available: true).ConfigureAwait(true);
+        await RequireUnenrolledReadinessDeniedAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        output.WriteLine("Tenants, EventStore and Memories denied readiness to a distinct proof caller.");
         await RequireForeignDenialAsync().ConfigureAwait(true);
         output.WriteLine("Foreign tenant diagnostic request denied.");
         await ResourceCommandAsync("tenants", KnownResourceCommands.StopCommand).ConfigureAwait(true);
@@ -58,6 +60,7 @@ public sealed class ColdReadinessAcceptanceTests(ITestOutputHelper output) : Rea
             IBrowser browser = await playwright.Chromium.LaunchAsync().ConfigureAwait(true);
             await using var lifetime = browser.ConfigureAwait(true);
             IPage session = await SignInAsync(browser).ConfigureAwait(true);
+            output.WriteLine("Disposable operator signed in.");
             await RequireUiAsync(session, "Unhealthy").ConfigureAwait(true);
             output.WriteLine("Readiness phase: operator observed EventStore outage");
 
@@ -79,6 +82,10 @@ public sealed class ColdReadinessAcceptanceTests(ITestOutputHelper output) : Rea
             restarted["folders"].Before.ShouldNotBe(restarted["folders"].After);
             restarted["folders-workers"].Before.ShouldNotBe(restarted["folders-workers"].After);
             await CheckHostsAsync(available: true).ConfigureAwait(true);
+            await RequireUnenrolledReadinessDeniedAsync(TestContext.Current.CancellationToken, afterRestart: true).ConfigureAwait(true);
+            output.WriteLine("Second independent caller denied after replacement.");
+            await RequireForeignDenialAsync().ConfigureAwait(true);
+            output.WriteLine("Foreign tenant diagnostic request still denied after replacement.");
             await RequireUiAsync(session, "Unhealthy").ConfigureAwait(true);
             output.WriteLine("UI detected the stopped Server and recovered a current result from its replacement.");
         }
@@ -136,7 +143,7 @@ public sealed class ColdReadinessAcceptanceTests(ITestOutputHelper output) : Rea
                     string State(string name) => freshness.TryGetProperty(name, out JsonElement entry)
                         && entry.GetString() is "current" or "unavailable" or "timeout" or "invalid" or "degraded"
                         ? entry.GetString()! : "unknown";
-                    string summary = $"{resource} sidecar={State("dapr_sidecar")} store={State("state_store")} catalog={State("catalog")} gateway={State("eventstore")} tenants={State("tenants")}";
+                    string summary = $"{resource} sidecar={State("dapr_sidecar")} store={State("state_store")} catalog={State("catalog")} gateway={State("eventstore")} tenants={State("tenants")} memories={State("memories")}";
                     if (summary != previous)
                     {
                         output.WriteLine(summary);
@@ -148,6 +155,7 @@ public sealed class ColdReadinessAcceptanceTests(ITestOutputHelper output) : Rea
                     if (response.StatusCode == HttpStatusCode.ServiceUnavailable
                         && State("state_store") == "current" && State("dapr_sidecar") == "current"
                         && State("eventstore") == "unavailable" && State("catalog") == "current"
+                        && (resource != "folders" || State("memories") == "current")
                         && (available
                         ? State("tenants") == "current" : State("tenants") is "unavailable" or "timeout"))
                     {
@@ -170,9 +178,8 @@ public sealed class ColdReadinessAcceptanceTests(ITestOutputHelper output) : Rea
                 string?[] reasons = [.. body.GetProperty("reasons").EnumerateArray().Select(static item => item.GetString())];
                 if (resource == "folders")
                 {
-                    string? memories = freshness.GetProperty("memories").GetString();
-                    Assert.True(memories is "unavailable" or "timeout");
-                    Assert.True(reasons.Contains("memories_" + memories, StringComparer.Ordinal));
+                    Assert.True(freshness.GetProperty("memories").GetString() == "current");
+                    reasons.Any(static reason => reason?.StartsWith("memories_", StringComparison.Ordinal) == true).ShouldBeFalse();
                 }
                 else
                 {

@@ -42,7 +42,11 @@ public sealed class UiReadinessTests
             }
 
             int observation = Interlocked.Increment(ref observations);
-            if (observation == 6)
+            if (observation == 5)
+            {
+                context.Response.Headers.Age = "0";
+            }
+            if (observation == 7)
             {
                 await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted).ConfigureAwait(false);
             }
@@ -53,7 +57,7 @@ public sealed class UiReadinessTests
                 2 => Results.Text("Unhealthy", statusCode: 503),
                 3 => Results.Redirect("/unexpected"),
                 4 => Results.Text("Healthy-secret-sentinel"),
-                5 => Results.Unauthorized(),
+                6 => Results.Unauthorized(),
                 _ => Results.Text("Healthy"),
             };
         });
@@ -111,6 +115,7 @@ public sealed class UiReadinessTests
             ("server_unhealthy", "current"),
             ("server_invalid", "invalid"),
             ("server_invalid", "invalid"),
+            ("server_invalid", "invalid"),
         })
         {
             using HttpResponseMessage response = await client.GetAsync("/ready", cancellation);
@@ -141,7 +146,7 @@ public sealed class UiReadinessTests
         using HttpResponseMessage recovered = await client.GetAsync("/ready", cancellation);
         recovered.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await recovered.Content.ReadAsStringAsync(cancellation)).ShouldBe("Healthy");
-        observations.ShouldBe(7);
+        observations.ShouldBe(8);
         await ui.StopAsync(cancellation);
         await server.StopAsync(cancellation);
     }

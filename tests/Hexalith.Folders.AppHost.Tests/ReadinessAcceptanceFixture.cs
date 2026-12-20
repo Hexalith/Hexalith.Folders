@@ -15,10 +15,13 @@ namespace Hexalith.Folders.AppHost.Tests;
 public class ReadinessAcceptanceFixture : FolderDurabilityAcceptanceFixture
 {
     /// <summary>Bounds the period without delivery before the prior observation must expire.</summary>
-    internal const int ObservationLifetimeSeconds = 20;
+    internal const int ObservationLifetimeSeconds = 60;
 
     /// <inheritdoc />
     protected override bool UseSeparateBroker => true;
+
+    /// <inheritdoc />
+    protected override bool ActivateDisposableWriter => RequiresManagedTenant;
 
     /// <inheritdoc />
     protected override IEnumerable<string> AdditionalIdentityPermissions =>
@@ -101,6 +104,25 @@ public class ReadinessAcceptanceFixture : FolderDurabilityAcceptanceFixture
     protected override void ConfigureAdditionalHostEnvironment(IDistributedApplicationTestingBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        if (RequiresManagedTenant)
+        {
+            // The durable activation worker can independently deliver while pub/sub is
+            // paused. Schedule its first retry beyond the controlled interruption.
+            // Keep admission, the outbox and the normal authenticated receivers active.
+            builder.CreateResourceBuilder(builder.Resources.OfType<ProjectResource>().Single(project => project.Name == "eventstore"))
+                .WithEnvironment("EventStore__ProjectionDispatch__RetryWorkerInterval", "00:04:00");
+        }
+
+        // Aspire container startup can precede Redis Stack and FalkorDB accepting connections.
+        // Bound initial connection retries to the same disposable endpoints and require success.
+        var memories = builder.CreateResourceBuilder(builder.Resources.OfType<ProjectResource>().Single(project => project.Name == "memories"));
+        foreach ((string name, string endpoint) in new[] { ("memories-vectors", "redis"), ("memories-graphs", "falkordb") })
+        {
+            var store = builder.CreateResourceBuilder(builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == name));
+            var address = store.GetEndpoint(endpoint).Property(EndpointProperty.HostAndPort);
+            memories.WithEnvironment("ConnectionStrings__" + endpoint, ReferenceExpression.Create($"{address},connectRetry=6,connectTimeout=10000,abortConnect=true"));
+        }
+
         foreach (ProjectResource host in builder.Resources.OfType<ProjectResource>()
             .Where(project => project.Name is "folders" or "folders-workers" or "folders-workers-replica"))
         {

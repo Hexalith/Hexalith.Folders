@@ -7,11 +7,13 @@ using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Contracts.Projections;
 using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Projections.OperationalStatus;
+using Microsoft.AspNetCore.Http;
 
 namespace Hexalith.Folders.Server;
 
 /// <summary>Named SDK operational projection with side-effect-free complete-prefix rebuild planning.</summary>
-public sealed class OperationalStatusProjectionHandler(OperationalStatusProjectionWriter writer)
+public sealed class OperationalStatusProjectionHandler(OperationalStatusProjectionWriter writer,
+    IHttpContextAccessor? requests = null)
     : IAsyncDomainSharedProjectionStreamingRebuildHandler
 {
     private static readonly DiagnosticListener _foldDiagnostics = new("Hexalith.Folders.OperationalStatus");
@@ -77,6 +79,27 @@ public sealed class OperationalStatusProjectionHandler(OperationalStatusProjecti
     public bool EpochEnabled => true;
     /// <inheritdoc/>
     public string OrdinaryWriterId => OperationalStatusGeneration.WriterId;
+
+    /// <inheritdoc/>
+    public string SourceStreamKey(string tenantId, string aggregateId)
+    {
+        // Named epoch dispatch bypasses ProjectAsync. The SDK selects the owner after
+        // native-source admission, even for an already journaled delivery. A fold alone
+        // does not prove a commit. Read back the selected generation once after dispatch.
+        if (requests?.HttpContext is { } context
+            && context.GetEndpoint() is Microsoft.AspNetCore.Routing.RouteEndpoint endpoint
+            && endpoint.RoutePattern.RawText == "/project/v2"
+            && Aggregates.Folder.FolderStreamName.TryCreate(tenantId, aggregateId, out _, out _)
+            && context.Items.TryAdd(typeof(OperationalStatusProjectionHandler), true))
+        {
+            context.Response.OnStarting(() => context.Response.StatusCode == 200
+                ? writer.ObserveSelectedCheckpointAsync(tenantId, aggregateId, context.RequestAborted)
+                : Task.CompletedTask);
+        }
+
+        return aggregateId;
+    }
+
     /// <inheritdoc/>
     public SharedProjectionScope CreateScope(string tenantId) => OperationalStatusGeneration.Scope(tenantId);
     /// <inheritdoc/>

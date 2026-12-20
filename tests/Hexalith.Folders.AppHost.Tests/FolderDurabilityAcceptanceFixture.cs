@@ -45,6 +45,9 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
     /// <summary>Gets whether the scenario needs a provisioned tenant and its workload grants.</summary>
     protected virtual bool RequiresManagedTenant => true;
 
+    /// <summary>Requests a verified cutover before any tenant bootstrap traffic.</summary>
+    protected virtual bool ActivateDisposableWriter => false;
+
     /// <summary>Separates the event broker for delivery fault tests that must keep the store available.</summary>
     protected virtual bool UseSeparateBroker => false;
 
@@ -190,6 +193,32 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
         HttpClient client = App.CreateHttpClient("folders-workers", "http");
         client.DefaultRequestHeaders.Add("dapr-api-token", token);
         return client;
+    }
+
+    /// <summary>Requires an explicit denial from each receiver for an independent Dapr caller.</summary>
+    /// <param name="cancellationToken">The acceptance test deadline.</param>
+    /// <param name="afterRestart">Selects a fresh proof caller after receiver replacement.</param>
+    internal async Task RequireUnenrolledReadinessDeniedAsync(CancellationToken cancellationToken, bool afterRestart = false)
+    {
+        // The EventStore resiliency policy can open a caller's circuit after a denied invocation.
+        // Use the second ungranted identity after replacement so the request reaches the receiver.
+        string caller = afterRestart ? "folders-workers-proof-b" : "folders-workers-proof-a";
+        string sidecar = _builder!.Resources.OfType<ProjectResource>().Single(project => project.Name == caller)
+            .Annotations.OfType<DaprSidecarAnnotation>().Single().Sidecar.Name + "-cli";
+        using DaprClient proof = new DaprClientBuilder().UseHttpEndpoint(App.GetEndpoint(sidecar, "http").ToString()).Build();
+        using HttpClient client = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false })
+        {
+            Timeout = TimeSpan.FromSeconds(10),
+        };
+        foreach (string target in new[] { "tenants", "eventstore", "memories" })
+        {
+            string method = target == "memories" ? "api/v1/health" : "ready";
+            using HttpRequestMessage request = proof.CreateInvokeMethodRequest(HttpMethod.Get, AppId(target), method);
+            using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
+            Assert.True(response.StatusCode == HttpStatusCode.Forbidden,
+                $"The {target} readiness policy did not return 403 for the independent proof caller (HTTP {(int)response.StatusCode}).");
+        }
     }
 
     /// <summary>Creates a discovered public Folders client with the real human bearer.</summary>
@@ -1159,6 +1188,23 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
             }
         }
 
+        // Dapr's internal listener and the unproxied application listeners can be
+        // assigned the same port by separate allocators. Keep the readiness cohort
+        // on distinct OS-selected ports outside the Aspire proxy allocation range.
+        HashSet<int> internalPorts = [];
+        int NextInternalPort()
+        {
+            for (int attempt = 0; attempt < 32; attempt++)
+            {
+                using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+                listener.Start();
+                int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                if (internalPorts.Add(port)) return port;
+            }
+
+            throw new InvalidOperationException("Could not allocate distinct disposable sidecar ports.");
+        }
+
         foreach (ProjectResource project in _builder.Resources.OfType<ProjectResource>())
         {
             foreach (DaprSidecarAnnotation annotation in project.Annotations.OfType<DaprSidecarAnnotation>())
@@ -1184,12 +1230,41 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
                 annotation.Sidecar.Annotations.Add(new DaprSidecarOptionsAnnotation(options with
                 {
                     AppId = AppId(project.Name),
+                    // The fixed Memories gRPC port can collide with an ephemeral loopback socket.
+                    // Let Aspire allocate it for the disposable sidecar and its client together.
+                    DaprGrpcPort = UseSeparateBroker && project.Name == "memories" ? null : options.DaprGrpcPort,
+                    DaprInternalGrpcPort = UseSeparateBroker ? NextInternalPort() : options.DaprInternalGrpcPort,
                     Config = isolatedConfig,
                     ResourcesPaths = [project.Name.StartsWith("folders-workers-proof-", StringComparison.Ordinal)
                         ? Path.Combine(_temporaryDirectory, "ordinary-proof") : componentDirectory],
                 }));
                 annotation.Sidecar.Annotations.Add(new EnvironmentCallbackAnnotation(context => context.EnvironmentVariables["NAMESPACE"] = DaprNamespace));
             }
+        }
+
+        if (ActivateDisposableWriter)
+        {
+            // EventStore reports Degraded without the real optional configuration store.
+            // Keep it private to the disposable gateway and separate from authority storage.
+            string configStore = $$"""
+                apiVersion: dapr.io/v1alpha1
+                kind: Component
+                metadata:
+                  name: configstore
+                spec:
+                  type: configuration.redis
+                  version: v1
+                  metadata:
+                    - name: redisHost
+                      value: "{{_redisAddress}}"
+                    - name: redisPassword
+                      value: ""
+                    - name: redisDB
+                      value: "2"
+                scopes:
+                  - {{AppId("eventstore")}}
+                """;
+            await File.WriteAllTextAsync(Path.Combine(componentDirectory, "configstore.yaml"), configStore, timeout.Token).ConfigureAwait(false);
         }
 
         string proofDirectory = Path.Combine(_temporaryDirectory, "ordinary-proof");
@@ -1369,6 +1444,10 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
 
         // Configure every actual receiver/caller, including replicas and distinct proof Workers,
         // before the catalog captures their environment. Missing owner references remain disabled.
+        if (ActivateDisposableWriter)
+        {
+            _builder.Configuration["Folders:WorkloadEnrollment:Profile"] = "folders-bootstrap-v1";
+        }
         _workloadEnrollment = await Hexalith.Platform.Composition.PlatformRunOwnedWorkloadEnrollment.AdoptAsync(
             _builder, TenantId, timeout.Token, _provider?.TrustFile).ConfigureAwait(false);
         _ = await Hexalith.Platform.Composition.PlatformWorkloadEnrollment.ConfigureAsync(_builder, timeout.Token, TenantId).ConfigureAwait(false);
@@ -1382,6 +1461,16 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
                 "local1", new Dictionary<string, string> { ["local1"] = catalogDigest }, "local1"), isolatedState, DaprNamespace);
         _builder.CreateResourceBuilder(_builder.Resources.OfType<ProjectResource>().Single(project => project.Name == "tenants"))
             .WithEnvironment("Tenants__BootstrapBoundWorkloadReceiptPath", Path.Combine(_catalog.Directory, "tenants.bootstrap.json"));
+
+        DisposableProjectionWriter? writer = null;
+        if (ActivateDisposableWriter)
+        {
+            if (_workloadEnrollment is null || _builder.Resources.OfType<ProjectResource>().Count(project => project.Name == "eventstore") != 1)
+                throw new InvalidOperationException("Writer maintenance requires one run-owned gateway.");
+            _builder.CreateResourceBuilder(_builder.Resources.OfType<ProjectResource>().Single(project => project.Name == "tenants"))
+                .WithEnvironment("Tenants__BootstrapWaitForMaintenance", "true");
+            writer = await DisposableProjectionWriter.PrepareAsync(_redisName!, _temporaryDirectory, timeout.Token).ConfigureAwait(false);
+        }
 
         _app = await _builder.BuildAsync(timeout.Token).ConfigureAwait(false);
         await _app.StartAsync(timeout.Token).ConfigureAwait(false);
@@ -1420,12 +1509,39 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
             }
         }
 
+        if (writer is not null)
+            await ActivateWriterAsync(writer, timeout.Token).ConfigureAwait(false);
+
         RawStore = new DaprReadModelStore(_dapr ?? throw new InvalidOperationException("Worker sidecar discovery did not complete."));
         Store = new SelectedOperationalAcceptanceStore(RawStore, TenantId);
         ProofStore = new SelectedOperationalAcceptanceStore(new DaprReadModelStore(_proofDapr
             ?? throw new InvalidOperationException("Ordinary proof sidecar discovery did not complete.")), TenantId);
         foreach (string resource in OwningHosts)
             await FolderDurabilityRuntimeBinding.RecordWhenReadyAsync(resource, ResourceProcessId(resource), timeout.Token).ConfigureAwait(false);
+    }
+
+    private async Task ActivateWriterAsync(DisposableProjectionWriter writer, CancellationToken token)
+    {
+        string receipt = Path.Combine(_catalog!.Directory, "tenants.bootstrap.json");
+        string committed = Path.Combine(_catalog.Directory, "eventstore.committed.json");
+        using CancellationTokenSource maintenance = CancellationTokenSource.CreateLinkedTokenSource(token);
+        maintenance.CancelAfter(TimeSpan.FromSeconds(60));
+        while (!File.Exists(receipt + ".paused") || !File.Exists(committed))
+            await Task.Delay(TimeSpan.FromMilliseconds(100), maintenance.Token).ConfigureAwait(false);
+        var binding = FolderDurabilityCatalogBinding.Read(
+            await File.ReadAllBytesAsync(committed, maintenance.Token).ConfigureAwait(false), _catalog.RootDigest);
+        if (File.Exists(receipt) || File.Exists(receipt + ".resume")
+            || await File.ReadAllTextAsync(receipt + ".paused", maintenance.Token).ConfigureAwait(false) != binding.AttemptId)
+            throw new InvalidOperationException("The selected bootstrap command is not held for this catalog generation.");
+        Console.WriteLine("WRITER_CHECK catalog=serving bootstrap=paused");
+        using HttpClient client = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
+        {
+            BaseAddress = App.GetEndpoint("eventstore", "http"),
+        };
+        string administrator = await TokenAsync("hexalith-eventstore", "admin-user", "admin-pass").ConfigureAwait(false);
+        await writer.ActivateAsync(client, administrator, QualificationPersistedValueAsync, maintenance.Token).ConfigureAwait(false);
+        // Release only the authenticated command that observed this exact committed attempt.
+        File.Move(receipt + ".paused", receipt + ".resume");
     }
 
     private async Task BootstrapAsync()
@@ -1705,15 +1821,16 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
     private async Task<string> TokenAsync(string clientId, string username, string password)
     {
         using HttpClient client = App.CreateHttpClient("security", "http");
+        CancellationToken token = TestContext.Current.CancellationToken;
         using HttpResponseMessage response = await client.PostAsync("/realms/hexalith/protocol/openid-connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = clientId,
             ["username"] = username,
             ["password"] = password,
-        }), TestContext.Current.CancellationToken).ConfigureAwait(false);
-        await RequireStatusAsync(response, HttpStatusCode.OK, "Real human JWT acquisition").ConfigureAwait(false);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(false)).GetProperty("access_token").GetString()!;
+        }), token).ConfigureAwait(false);
+        await RequireStatusAsync(response, HttpStatusCode.OK, "Real human JWT acquisition", token).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(token).ConfigureAwait(false)).GetProperty("access_token").GetString()!;
     }
 
     /// <summary>Submits a real scoped command and observes Completed, optionally bounded by a foreground caller and original identities.</summary>

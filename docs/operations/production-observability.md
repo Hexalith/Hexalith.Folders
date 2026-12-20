@@ -53,9 +53,13 @@ Reasons accumulate, so `tenants_unavailable` and `projection_lag` can occur toge
 host observes only its own authorized provider activity. A current observation supplies
 evidence of recent activity and cannot certify other bindings. No probe contacts a provider.
 
-Server accepts Memories health only as a version 1 JSON report with nonempty `entries`
-whose statuses agree with the overall result. Plain text, empty checks and conflicting
-success reports produce `memories_invalid`. No entry names or descriptions are forwarded.
+Keep readiness routes out of caches. For upstream HTTP 200 responses, the backends treat
+any `Age` header, even zero seconds, as stale. The UI rejects a cached Server report with
+`server_invalid`. For EventStore and Tenants, JSON health reports must have exactly one
+nonempty collection (`entries` or `results`) with named checks and a consistent overall status.
+Server accepts Memories health only as a version 1 JSON report with nonempty `entries`.
+Plain text, empty checks and conflicting success reports produce `memories_invalid`.
+No entry names or descriptions are forwarded.
 
 C2 lag starts at retained persistence time and ends when the delivery's durable checkpoint is
 visible. Lag above 500 ms degrades readiness, including outstanding writes. Idle periods expire
@@ -73,8 +77,11 @@ separate preproduction evidence.
 A fresh EventStore without the [projection delivery v2 cutover](../../references/Hexalith.EventStore/docs/operations/projection-delivery-v2-cutover.md)
 is unready. Folders propagates that failure. Readiness never activates the writer protocol.
 The SDK's development catalog admits exact GET `/ready` calls to EventStore and Tenants.
-It cannot currently qualify Memories' `/api/v1/health`. Under that catalog Server reports
-`memories_unavailable` until the owner supports the declared route.
+The local development integration also requires Memories to observe its anonymous
+`/api/v1/health` endpoint and the catalog to verify that observation against the
+declared GET from Server. A missing, ambiguous or mismatched observation blocks
+catalog activation. Workers have no grant to this endpoint. Use matched builds of
+the source dependencies when testing these local changes.
 
 ## Alert intent
 

@@ -217,11 +217,23 @@ a supported production deployment or close another story's acceptance.
 ## Story 13.4 readiness acceptance
 
 Complete the [durability prerequisites](#durability-acceptance-prerequisites), including the
-Memories build and workload provider. Run each class under its own disposable enrollment.
+Memories build and workload provider. The local integration requires the updated
+Platform issuer and consumer, the Tenants bootstrap maintenance hold,
+the FrontComposer catalog check and the Memories server built with the
+versioned health probe validator. The managed case also requires a clean
+EventStore source revision matching the deployed gateway. Until the local
+changes ship together, build the Memories server separately with the updated
+validator. Use a disposable workspace with the clean EventStore revision
+for the gateway, then place the independently built Memories server output
+at its normal Debug location. Run each class under its own disposable enrollment.
 
 ```bash
 run-with-temp pwsh tests/install-playwright.ps1 -Browser chromium
 for scenario in ColdReadinessAcceptanceTests ReadinessAcceptanceTests; do
+  if [ "$scenario" = ReadinessAcceptanceTests ]; then
+    git -C references/Hexalith.EventStore diff --quiet HEAD -- src || exit 1
+    export HEXALITH_FOLDERS_DISPOSABLE_WRITER_COMMIT=$(git -C references/Hexalith.EventStore rev-parse HEAD)
+  fi
   HEXALITH_FOLDERS_RUN_ASPIRE_INTEGRATION=true \
     run-with-temp python3 -B references/Hexalith.Platform/infrastructure/keycloak-workload-binding/run_owned.py \
     --owner disposable-folders-acceptance --lifetime-seconds 3600 -- \
@@ -245,24 +257,68 @@ of contact from a current Server report of an unhealthy dependency. UI liveness 
 remain available. Only Server may report a Memories observation. Managed-tenant denial
 still requires the full case.
 
-The full case requires a qualified EventStore and Memories deployment in addition to tenant
-bootstrap. The current disposable profile creates an empty store and its development catalog
-cannot enroll the Memories health route. These conditions block a healthy baseline. Never
-seed a marker, change the route or waive the healthy assertions to qualify this profile.
-See the [EventStore cutover procedure](../../references/Hexalith.EventStore/docs/operations/projection-delivery-v2-cutover.md).
+Both scenarios require HTTP 403 on GET `/ready` from Tenants and EventStore
+and GET `/api/v1/health` from Memories for
+an independent Worker without a readiness grant. The test uses proof Worker A
+before replacement and proof Worker B afterward. Each has a separate app ID and
+sidecar so earlier denials cannot trip the second caller's EventStore circuit
+breaker. An outage or timeout fails the check. The test also repeats the
+foreign-tenant check after replacement.
 
-If bootstrap fails with HTTP 500 after a missing workload assertion on Tenants `/process`,
-verify the callback contract with the Platform and EventStore owners. Platform's
-[enrollment inventory](../../references/Hexalith.Platform/src/Hexalith.Platform.Composition/PlatformWorkloadEnrollmentInventory.cs)
-requires unbound process grants. EventStore's
-[domain invoker](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/DomainServices/DaprDomainServiceInvoker.cs)
-can bind administrator commands to actor authority. Keep the issuer's refusal intact and
-record the failed bootstrap separately from readiness observations.
+The managed case selects the verified run-owned `folders-bootstrap-v1` profile.
+In addition to the ordinary grants, the disposable EventStore caller needs
+actor-bound process callbacks to Tenants for the two platform domains. The
+[owner inventory](../../references/Hexalith.Platform/src/Hexalith.Platform.Composition/PlatformWorkloadEnrollmentInventory.cs)
+and issuer must agree on every binding. A profile string alone grants no authority.
+
+When the Development catalog is selected, the Server maps the SDK's
+POST `/process/authorize` under the existing process policy. The gateway
+sends the human authority receipt before admission and supplies no actor
+state. The Server checks current permission evidence against the independent
+stream head. Execution repeats admission in the actor turn before handing
+authority to the processor. The authorization callback makes no domain
+change and returns no resource details.
+
+Follow the [EventStore cutover procedure](../../references/Hexalith.EventStore/docs/operations/projection-delivery-v2-cutover.md)
+only for the new, isolated Redis store. The fixture takes a native RDB backup before
+starting the gateway and checks the backup in an isolated container. A real
+Redis configuration store is scoped to the gateway. Tenants joins the catalog
+and pauses its authenticated bootstrap command under the existing deadline.
+The fixture matches the pause to the serving catalog attempt before requesting
+activation. It releases that command only after verifying the marker and healthy
+gateway readiness. Existing projection or retry state requires separate
+maintenance. Never seed a marker or target a shared deployment.
 
 The second case requires an operator session in Chromium, real Keycloak and
-Forgejo, and separate disposable Redis instances for pub/sub and state. It interrupts delivery,
-stops and starts Tenants, pauses storage and replaces the backend processes. The original
-checkpoint sequence, event time and integrity digest must survive duplicate dispatch and
+Forgejo, and separate disposable Redis instances for pub/sub and state. The fixture uses a
+60-second observation lifetime. The broker pause alone cannot prevent EventStore's
+durable activation worker from dispatching. Only the managed fixture sets the
+worker retry interval to four minutes to keep the first retry outside the fault
+window. It verifies the retained event exists and its checkpoint is still absent
+before resuming delivery. Server and Workers then receive the same retained event
+independently. On initial startup and after replacement a real folder creation
+exercises the cold path before the next creation measures steady-state delivery.
+The test checks the selected checkpoint once just after the 500 ms C2 deadline,
+using the retained timestamp. It also checks the final sequence, timestamp and
+integrity. A checkpoint absent at that sample fails the test. The driver records
+the missed phase and requires both hosts to report lag while it continues the
+other fault checks. A checkpoint present at the sample still requires both hosts
+to report current projection evidence without lag. The HTTP completion measurement
+excludes the independent sample wait.
+
+A one-second delivery interruption must exceed the 500 ms
+lag limit while observations remain current. Tenants then stops and restarts during this lag.
+A separate interruption longer than the observation lifetime must expire the previous
+evidence before dispatch resumes. Duplicate delivery must preserve the stale
+observation. A new on-time delivery must restore healthy Server and UI reports
+before the separate Tenants outage. A Tenants outage during measured lag only
+exercises the combined fault and cannot qualify the isolated outage. The test pauses
+storage and requires recovery of the same processes before it replaces them.
+After a restart or storage interruption the probes allow up to 15 seconds for the
+interrupted dependency to reconnect, then require the full expected response.
+The selected checkpoint must pass the domain
+integrity check and match the original event sequence and timestamp. Its sequence,
+event time and integrity digest must survive duplicate dispatch and
 process replacement, even as the replacement processes report missing evidence. Only Server receives
 the operator's provider validation. Workers must retain `provider_missing` after recovering the
 other dependencies. Local results do not qualify the preproduction profile.

@@ -1326,6 +1326,8 @@ src/shared/Readiness/ReadinessRegistration.cs
 src/shared/Readiness/ReadinessSnapshotState.cs
 src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs
 tests/Hexalith.Folders.AppHost.Tests/ColdReadinessAcceptanceTests.cs
+tests/Hexalith.Folders.AppHost.Tests/DisposableProjectionWriter.cs
+tests/Hexalith.Folders.AppHost.Tests/DisposableProjectionWriterTests.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityRuntimeBinding.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilitySourceReadConfiguration.cs
@@ -1334,6 +1336,7 @@ tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenance.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceAcceptanceTests.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceTests.cs
 tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityTenantMaintenanceTimer.cs
+tests/Hexalith.Folders.AppHost.Tests/FoldersDevelopmentCatalogCompositionTests.cs
 tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj
 tests/Hexalith.Folders.AppHost.Tests/OperationalProviderFixture.cs
 tests/Hexalith.Folders.AppHost.Tests/ReadinessAcceptanceFixture.cs

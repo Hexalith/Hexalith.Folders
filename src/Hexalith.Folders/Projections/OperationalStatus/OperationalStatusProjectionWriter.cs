@@ -159,6 +159,28 @@ public sealed class OperationalStatusProjectionWriter
         return changed ? ReadModelBatchResult.Completed(dispatchId) : ReadModelBatchResult.AlreadyCompleted(dispatchId);
     }
 
+    /// <summary>Observes the SDK-owned named path without treating a dispatch or a fold as a durable write.</summary>
+    internal async Task ObserveSelectedCheckpointAsync(string tenantId, string folderId, CancellationToken cancellationToken)
+    {
+        if (_observations is null || cancellationToken.IsCancellationRequested) return;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(1));
+        try
+        {
+            var selected = await _coordinator.ReadAsync<OperationalStatusCheckpoint>(OperationalStatusGeneration.Scope(tenantId),
+                OperationalStatusKeys.Checkpoint(tenantId, folderId), budget.Token).ConfigureAwait(false);
+            if (!selected.IsAvailable || selected.IsStale || selected.IsDegraded || selected.Value is not { } checkpoint
+                || !OperationalStatusFold.Valid(checkpoint, tenantId, folderId) || budget.IsCancellationRequested) return;
+
+            _observations.Deliver(tenantId, folderId, checkpoint.Sequence, checkpoint.ObservedAt);
+            _observations.Confirm(tenantId, folderId, checkpoint.Sequence, _clock.UtcNow, alreadyVisible: true);
+        }
+        catch (Exception)
+        {
+            // Observation failure cannot change the SDK acknowledgement or refresh prior evidence.
+        }
+    }
+
     /// <summary>Folds one immutable SDK journal entry into a bounded set of logical domain writes.</summary>
     public Task<IReadOnlyList<ReadModelBatchOperation>> FoldCatchUpAsync(SharedProjectionDelivery delivery,
         long generation, CancellationToken cancellationToken)

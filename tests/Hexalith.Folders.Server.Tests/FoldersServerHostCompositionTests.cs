@@ -633,6 +633,64 @@ public sealed class FoldersServerHostCompositionTests
             SigningCredentials = new(key, SecurityAlgorithms.RsaSha256),
         });
 
+    /// <summary>Only a Development catalog may expose the SDK pre-admission callback.</summary>
+    /// <param name="environment">Host environment.</param>
+    /// <param name="catalog">Whether to select the Development catalog at mapping time.</param>
+    /// <param name="mapped">Whether the callback must be present.</param>
+    [Theory]
+    [InlineData("Development", true, true)]
+    [InlineData("Development", false, false)]
+    [InlineData("Production", true, false)]
+    [InlineData("Production", false, false)]
+    public void PreAdmissionCallbackRequiresDevelopmentCatalogAndProcessPolicy(string environment, bool catalog, bool mapped)
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string prefix = "EventStore:RouteCatalog:DevelopmentBootstrap:";
+            Dictionary<string, string?> settings = [];
+            if (catalog)
+            {
+                string acl = Path.Combine(directory.FullName, "config.json");
+                File.WriteAllText(acl, """
+                    {"spec":{"accessControl":{"defaultAction":"deny","policies":[{"appId":"eventstore","operations":[
+                      {"name":"/process","httpVerb":["POST"],"action":"allow"}
+                    ]}]}}}
+                    """);
+                settings[prefix + "Directory"] = directory.FullName;
+                settings[prefix + "HostId"] = "folders";
+                settings[prefix + "CoordinatorHostId"] = "eventstore";
+                settings[prefix + "AttemptId"] = "test";
+                settings[prefix + "RequiredHostIds:0"] = "folders";
+                settings[prefix + "RequiredHostIds:1"] = "eventstore";
+                settings[prefix + "AccessControlPath"] = acl;
+            }
+
+            WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder(settings, environment, useCallbackCatalog: !catalog);
+            using WebApplication app = builder.Build();
+            app.UseFoldersServerPipeline();
+
+            RouteEndpoint? endpoint = ((IEndpointRouteBuilder)app).DataSources
+                .SelectMany(static source => source.Endpoints).OfType<RouteEndpoint>()
+                .SingleOrDefault(static endpoint => endpoint.RoutePattern.RawText == "/process/authorize");
+            if (!mapped)
+            {
+                endpoint.ShouldBeNull();
+                return;
+            }
+
+            endpoint.ShouldNotBeNull();
+            endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.ShouldBe([HttpMethods.Post]);
+            endpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldBeNull();
+            endpoint.Metadata.OfType<IAuthorizeData>()
+                .ShouldContain(static data => data.Policy == EventStoreDomainServicePolicies.Process);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Checks that each actual callback requires its own workload operation.</summary>
     /// <param name="route">The callback route.</param>
     /// <param name="operation">The only operation accepted by the route's policy.</param>
