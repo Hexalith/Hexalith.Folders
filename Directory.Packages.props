@@ -21,7 +21,11 @@
     <HexalithAspireHostingDaprVersion>17.0.0-preview.1.261120-0454</HexalithAspireHostingDaprVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="System.Threading.RateLimiting" Version="11.0.1" />
+    <PackageVersion Include="System.Threading.RateLimiting" Version="11.0.1"
+                    Condition="$(MSBuildProjectName.StartsWith('Hexalith.Folders')) and '@(PackageVersion->WithMetadataValue('Identity', 'System.Threading.RateLimiting'))' == ''" />
+    <PackageVersion Update="System.Threading.RateLimiting" Condition="$(MSBuildProjectName.StartsWith('Hexalith.Folders'))">
+      <Version Condition="'%(PackageVersion.Version)' == '11.0.0'">11.0.1</Version>
+    </PackageVersion>
     <PackageVersion Update="Aspire.Hosting" Version="17.0.1" />
     <PackageVersion Update="Aspire.Hosting.Redis" Version="17.0.1" />
     <PackageVersion Update="Aspire.Hosting.Testing" Version="17.0.1" />
