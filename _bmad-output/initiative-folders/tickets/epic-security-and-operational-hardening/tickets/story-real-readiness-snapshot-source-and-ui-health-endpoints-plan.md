@@ -1681,3 +1681,249 @@ CI/CD update. All eight recorded working input hashes still match.
 The product and test sources were unchanged by that update. Independent
 checks reproduced the three duration reports and all 36 page pairings,
 verified 31 artifact checksums and matched the generated PD10 inventory.
+
+### Approved first preparation experiment, 2026-12-24
+
+Jerome approved the three items in Decision requested on racing the
+first preparation and resumed Story 13.4. This experiment supersedes
+the earlier open latency tasks. Keep the story in progress. Preserve
+all staged changes and the frozen matrix. Edit this plan only in the
+working tree. Keep all experiment source, tests and builds in disposable
+copies under `run-with-temp`. Retain patches and bounded evidence under
+ignored `.artifacts`. No shared product edits, Folders commit, dependency
+or grant changes, publication, push or rollout.
+
+- [ ] Rebuild the exact `ad5a47a729a496f6ec9b1aea83a09e8c6d932795`
+  control from the installer bundles. Use the
+  [verified launcher](../../../../../.artifacts/13.4-split.pW2Dymsa/run.sh)
+  and adjacent reproduction notes, including the separately built
+  Memories output. Verify the input hashes against the working files.
+  Prove the existing order with a deterministic delayed named fold and
+  verify the Worker's actual plan and journal eligibility.
+- [x] Implement and test only the approved race in isolated EventStore
+  and Folders copies. Preserve every condition in the decision above,
+  the two independent signed reads, and a fresh authenticated handoff
+  check. Prove the verified checkpoint and each receiver's own completion.
+  Exercise adverse interleavings before deployment. No timer changes,
+  warm-up, borrowed authority or repeated tuning. Keep the original
+  fallback. Retain the validated disposable EventStore Conventional
+  Commit, incremental bundle, Folders patch, tests and checksums.
+- [ ] Measure net time including revalidation against the control under
+  comparable conditions. Run the unchanged clean managed and cold suites
+  with no concurrent test load, all original deadlines and assertions.
+  Run affected regression checks, gates and PD10. Report limitations and
+  stop before expanding scope on unresolved misses. Record concise
+  results here and keep detailed reproduction evidence with the patches.
+
+### First preparation results, 2026-12-24
+
+The [isolated comparison](../../../../../.artifacts/13.4-preparation.RCZvRTWw/verification.md)
+verified all eight inputs and rebuilt the control SDK and core tests on
+`ad5a47a7`. The held named fold exposed an eligible sole inline head and
+five distinct Worker writes at `AlreadyJournaled`. The control waited
+and scanned again. Disposable EventStore `39cb99f0` and the
+[Folders patch](../../../../../.artifacts/13.4-preparation.RCZvRTWw/folders.patch)
+let that Worker recheck its own complete scan with a fresh current proof
+and attempt one conditional preparation. The selected checkpoint was
+valid before the named fold resumed. Independent completion, same-writer
+interleaving, denial, competing work, interruption and restart passed.
+
+In four [paired observations](../../../../../.artifacts/13.4-preparation.RCZvRTWw/paired.log)
+from release at the first Worker range read through selected verification,
+the control took (350,400] ms and the candidate took (100,150] or
+(150,200] ms including revalidation. A separate candidate observation
+reached (350,400] ms. These in-process results with a deliberately held
+peer establish no deployed gain.
+
+The [current checks](../../../../../.artifacts/13.4-preparation.RCZvRTWw/checks.log)
+passed 197 SDK, 3,412 ordinary core, 344 Workers and 590 UI cases with
+zero skips. Two explicit Forgejo tests were unselected. The regenerated
+PD10 inventory reproduced exactly. Gateway, Server and Workers client
+assemblies matched. SDK whitespace verification reported brace formatting
+differences and the Folders test analyzer had incomplete FrontComposer
+references. The standard restore failed the FrontComposer catalog guard.
+
+The verified launcher's full control and candidate AppHost builds,
+Contracts and Server test builds and both policy scripts stopped on
+`NU1903` for YamlDotNet 18.1.1 or 18.1.0, advisory `GHSA-r5w3-c3gf-w53h`.
+The managed and cold suites, four Healthy phases, fault matrix, affected
+blocked suites and PD10 assertions remain unrun. No audit, dependency,
+grant or shared runtime change was made. Story 13.4 remains in progress.
+
+Independent verification matched all 13 checksums and the EventStore
+patch to the bundle's exact parent-to-child diff. All three Folders
+patches passed `git apply --check` against `13ec655a`. Regenerating
+both original and candidate PD10 inventories reproduced the respective
+files byte for byte. The candidate leaves AppHost acceptance unchanged.
+Worker tests cover the 500 and 501 ms boundary, Tenants and sidecar
+faults, expiry, concurrent delivery and cancellation. The missing Server,
+Contracts and deployed checks leave the full matrix open.
+
+### Decision requested on the two disposable builds, 2026-12-24
+
+Keep the first-event preparation experiment isolated. The delayed peer
+test exposes a repeated scan that was absent from the three earlier
+managed baselines. Its measured gain cannot be subtracted from those
+deliveries. No result explains the clean replacement miss yet.
+
+**Pending Jerome's decision.** Allow only YamlDotNet `18.1.2` in the
+disposable dependency graphs for both the control and candidate, including
+the affected Folders, Tenants, Memories and EventStore projects. The
+package is available locally. Its audit and compatibility are unverified.
+Use identical resolution on both sides. Retain normal NuGet audit,
+warnings as errors and every existing assertion. Leave shared catalogs,
+gitlinks, grants, product sources and CI unchanged.
+
+If approved, resume `$bmad-build 13.4` using the
+[retained inputs and commands](../../../../../.artifacts/13.4-preparation.RCZvRTWw/verification.md).
+Check resolved versions, audit, builds and matching binaries before
+deployment. Recheck affected suites, both policy gates and PD10. Run
+the unchanged managed and cold suites sequentially on clean disposable
+hosts. Record all four Healthy phases and fault outcomes individually,
+including the first and measured deliveries after replacement. Keep
+500 ms, independent authorization, full durable verification and restart
+behavior unchanged. Stop on unresolved failures. No rollout or shared
+repository change is authorized by this proposal.
+
+### Approved disposable build comparison, 2026-12-24
+
+Jerome approved Decision requested on the two disposable builds and
+resumed Story 13.4. The only new authorization is YamlDotNet `18.1.2`
+in both disposable graphs as described above. Keep the story in progress
+and preserve the frozen matrix, current shared inputs and index. No other
+dependency, grant, source, threshold or deployment policy change. Append
+results only to this working plan. Keep all copies and builds inside
+`run-with-temp` and bounded evidence under ignored `.artifacts`.
+
+- [x] Rebuild the recorded control `ad5a47a7` and candidate `39cb99f0`
+  with its retained Folders patch. Use the verified launcher and original
+  inputs, independent Memories build and matching gateway and caller
+  binaries. Check both dependency graphs and audits. Keep the isolated
+  EventStore worktrees clean, including for the disposable writer.
+- [x] On the candidate recheck affected tests, policy gates and PD10.
+  Run the unchanged managed and cold acceptance classes sequentially on
+  clean disposable deployments for both builds. A control timing miss
+  is comparison evidence. Keep independent checks separate. No extra
+  deliveries, tuning, retries for a pass or instrumentation. Preserve
+  existing enrollment, backup, maintenance, recovery and cleanup.
+- [x] Document each outcome including unobserved phases, commands and
+  reproduction inputs. Stop before wider work on any unresolved failure.
+- [ ] Establish all four Healthy managed phases and the full managed
+  fault matrix within the unchanged 500 ms requirement. The completed
+  comparison below failed acceptance.
+
+### Disposable build comparison results, 2026-12-24
+
+Story 13.4 remains in progress. The [commands and evidence](../../../../../.artifacts/13.4-yaml.z0jwsbTG/verification.md)
+record both clean builds, the original inputs, separate Memories output
+and four sequential deployments. Control `ad5a47a7` and candidate
+`39cb99f0` with the retained Folders patch resolved identical packages
+across 40 projects. All seven YamlDotNet consumers used `18.1.2`.
+Normal audit and warnings as errors stayed enabled. Both project builds
+passed with the existing Tenants CS0618 warning. The common gateway and
+caller binaries matched within each build and carried the expected
+revision. Stock Aspire startup and solution restore still hit the
+FrontComposer guard for EventStore 7.2.0.
+
+Both managed cases verified empty Redis backups, maintenance, administrator
+cutover, schema 1 and protocol 2 readback, healthy EventStore, bootstrap
+and initial denials. Each failed once with no skips. Every measured
+fresh event was read within 500 ms. Both receivers reported lag on
+each measured delivery.
+
+| Managed phase | Control | Candidate |
+| --- | --- | --- |
+| Baseline | Checkpoint present, Server Healthy assertion failed before UI | Checkpoint absent, Server and UI Degraded |
+| After replay | Unobserved | Checkpoint absent, Server and UI Degraded |
+| Before storage interruption | Unobserved | Checkpoint present, Server Healthy assertion failed before UI |
+| First creation after replacement | Unobserved | Unobserved |
+| Measured after replacement | Unobserved | Unobserved |
+
+The candidate verified both broker holds, combined Tenants loss and lag,
+expiry and duplicate replay without renewal. Both Tenants recoveries
+left lag. Isolated loss from Healthy, managed storage recovery and
+replacement remain open. Both cold cases passed with zero skips,
+including independent liveness, storage and Tenants recovery, caller
+and foreign-tenant denial, and UI contact loss and recovery during
+replacement. All four launchers verified cleanup. Background host load
+varied. No measured gain or cause of the timing failures is established.
+
+The [candidate checks](../../../../../.artifacts/13.4-yaml.z0jwsbTG/checks.log)
+passed 197 focused SDK cases and 26 PD10 cases. Regeneration matched
+byte for byte. Both policy gates verified nine checks each. The ordinary
+Folders assemblies passed 7,465 cases with one failure and 33 explicit
+cases unselected. The Server test
+`RequestCancellationReachesDecoratedPerItemInspection` timed out at
+line 1591 waiting for cancellation of file inspection. Its cause is
+unresolved. No retries, extra deliveries, shared product changes or
+rollout followed.
+
+### Winston's assessment and proposed measurement, 2026-12-24
+
+Independent review verified all 37 retained checksums, both acceptance
+source hashes, the matching package graphs, the assembly revisions,
+the four outcomes and cleanup. The results do not establish consistent
+500 ms delivery. Keep `ad5a47a7` as control and `39cb99f0` isolated.
+No further change to dispatch or verification is justified yet.
+
+Winston found that [earlier managed traces](../../../../../.artifacts/13.4-split.pW2Dymsa/verification.md)
+started the winning batch with 50 to under 100 ms remaining. Different
+runs crossed the deadline during post-commit work, on return from
+catch-up or only on Workers. Each receiver scanned once in those
+baselines. The held-peer test exposed a second scan under a different
+ordering. The new clean runs show neither eligibility nor which
+receiver prepared the batch. A checkpoint present at the single
+post-deadline read does not date either host's verified observation.
+Each [readiness calculation](../../../../../src/shared/Readiness/LiveReadinessSnapshotSource.cs#L42)
+can report a late completion or aged pending work. The
+[retained lag](../../../../../src/Hexalith.Folders/Observability/ReadinessObservations.cs#L37)
+can include another stream. The cause of the earlier replacement miss
+remains unknown.
+
+**Pending Jerome's decision.** Authorize one diagnostic managed run on
+each retained build in disposable copies with the same audited YamlDotNet
+`18.1.2` selection, enrollment and launcher. Restrict changes to bounded
+metadata-only instrumentation and validated disposable EventStore
+commits, with local Folders patches. Retain checksums and redacted
+results only.
+
+1. EventStore records eligibility, fresh proof duration, which receiver
+   won the conditional preparation and any fallback. Separate batch
+   commit, compaction, final receipt, physical verification and epoch
+   catch-up return. Keep the existing persistence and dispatch marks.
+2. Folders correlates the broker, direct Worker and named attempts by
+   anonymous phase and role with the independent sample and each host's
+   verified selected read. Distinguish pending work from retained
+   completion lag and the current delivery from older work in memory.
+   Export only bounded categories and time bands.
+3. Keep all original calls, independent authorization, ordered writes,
+   concurrency, recovery, cancellation, assertions and 500 ms unchanged.
+   Stop each run at its first failing assertion. Report unreached phases.
+   No retry, warm-up, acceptance credit, behavior change, shared product
+   edit or publication. Return the evidence for a decision before any
+   correction. Keep the independent Server timeout outside this scope.
+
+### Approved diagnostic comparison, 2026-12-24
+
+Jerome approved the three items in Winston's assessment and proposed
+measurement above and resumed Story 13.4. Only that diagnostic comparison
+is in scope. Keep the story in progress and the approval matrix frozen.
+Preserve shared sources, gitlinks, staging and earlier evidence. Append
+results only to this working plan. Use `run-with-temp` for all disposable
+workspaces and builds. Retain the validated diagnostic bundles, local
+patches, commands, bounded evidence and checksums in ignored `.artifacts`.
+
+- [ ] Rebuild from the [audited launch inputs](../../../../../.artifacts/13.4-yaml.z0jwsbTG/verification.md)
+  with identical disposable YamlDotNet 18.1.2 selection. Validate one
+  diagnostic EventStore Conventional Commit directly on each retained
+  revision and its corresponding Folders instrumentation. Use the prior
+  [timing evidence](../../../../../.artifacts/13.4-split.pW2Dymsa/verification.md)
+  for existing markers. Verify clean writer revisions, metadata, audited
+  dependencies, binary matches, input digests and unchanged assertions.
+- [ ] Run the unchanged managed scenario once per diagnostic, serially
+  on fresh isolated deployments with the same enrollment, backup,
+  maintenance and cleanup. No cold rerun, additional deployment,
+  behavior change, release or unrelated repair. Verify the measurements
+  and distinguish overlapping spans, missing observations and known
+  outcomes from hypotheses. Report each stage in the approved comparison,
+  any unobserved phases and limitations before proposing any correction.
