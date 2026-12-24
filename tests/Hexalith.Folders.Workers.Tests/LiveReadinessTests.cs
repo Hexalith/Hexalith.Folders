@@ -21,6 +21,128 @@ public sealed class LiveReadinessTests
     private readonly NativeContentClock _clock = new();
     private readonly ReadinessObservations _observations = new();
 
+    /// <summary>A duplicate must not install a competing batch or report a journal entry as visible.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConcurrentRedeliveryWaitsForDurableCompletion(bool cancelDuplicate)
+    {
+        var source = OperationalStatusTestData.Envelope(OperationalStatusTestData.Created());
+        _clock.Now = source.Timestamp;
+        var token = TestContext.Current.CancellationToken;
+        OperationalStatusTestStore store = new();
+        TaskCompletionSource prepared = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int attempts = 0;
+        store.BatchFaultHook = (phase, _, _) =>
+        {
+            if (phase != ReadModelBatchPhase.BeforeCommit) return Task.CompletedTask;
+            Interlocked.Increment(ref attempts);
+            prepared.TrySetResult();
+            return release.Task;
+        };
+        FoldersOperationalStatusEventProcessor Receiver(ReadinessObservations observations)
+            => new(new OperationalStatusProjectionWriter(new SharedProjectionEpochCoordinator(store, store, _clock),
+                _clock, OperationalStatusTestData.Scanner, observations));
+
+        Task owner = Receiver(new()).ProcessAsync(source, token);
+        await prepared.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+        using var duplicateToken = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Task duplicate = Receiver(_observations).ProcessAsync(source, duplicateToken.Token);
+        try
+        {
+            _observations.Read(_clock.Now, TimeSpan.FromSeconds(30)).Visible.ShouldBeNull();
+            duplicate.IsCompleted.ShouldBeFalse();
+            if (cancelDuplicate) await duplicateToken.CancelAsync();
+        }
+        finally
+        {
+            release.TrySetResult();
+            await owner.ConfigureAwait(true);
+        }
+
+        if (cancelDuplicate)
+        {
+            await Should.ThrowAsync<OperationCanceledException>(() => duplicate);
+            _observations.Read(_clock.Now, TimeSpan.FromSeconds(30)).Pending.ShouldBe(source.Timestamp);
+            await Receiver(_observations).ProcessAsync(source, token);
+        }
+        else
+        {
+            await duplicate.ConfigureAwait(true);
+        }
+        attempts.ShouldBe(1);
+        _observations.Read(_clock.Now, TimeSpan.FromSeconds(30)).Commit.ShouldBe(source.Timestamp);
+        store.Snapshot<OperationalStatusCheckpoint>(OperationalStatusKeys.StoreName,
+            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"))!.Sequence.ShouldBe(1);
+    }
+
+    /// <summary>A pending batch for another folder may require recovery, never a wait for this folder.</summary>
+    [Fact]
+    public async Task CompletedDuplicateDoesNotWaitBehindAnotherFolder()
+    {
+        var source = OperationalStatusTestData.Envelope(OperationalStatusTestData.Created());
+        var other = OperationalStatusTestData.Envelope(OperationalStatusTestData.Created(folder: "folder-b"));
+        _clock.Now = source.Timestamp;
+        var token = TestContext.Current.CancellationToken;
+        OperationalStatusTestStore store = new();
+        var writer = new FoldersOperationalStatusEventProcessor(new OperationalStatusProjectionWriter(
+            new SharedProjectionEpochCoordinator(store, store, _clock), _clock, OperationalStatusTestData.Scanner, _observations));
+        await writer.ProcessAsync(source, token);
+        store.BatchFaultHook = (phase, _, _) => phase is ReadModelBatchPhase.BeforeDispatch or ReadModelBatchPhase.Reconcile
+            ? throw new IOException("Synthetic interruption") : Task.CompletedTask;
+        await Should.ThrowAsync<InvalidOperationException>(() => writer.ProcessAsync(other, token));
+        store.BatchFaultHook = null;
+        // All dependencies in this fixture complete synchronously. An unnecessary
+        // backoff would yield before the SDK could recover the interrupted batch.
+        var duplicate = writer.ProcessAsync(source, token);
+        bool immediate = duplicate.IsCompleted;
+        await duplicate.ConfigureAwait(true);
+        immediate.ShouldBeTrue();
+        store.Snapshot<OperationalStatusCheckpoint>(OperationalStatusKeys.StoreName,
+            OperationalStatusKeys.Checkpoint("tenant-a", "folder-b"))!.Sequence.ShouldBe(1);
+    }
+
+    /// <summary>Checking duplicate views must preserve an earlier verified observation of the exact selected value.</summary>
+    [Fact]
+    public async Task VisibilityPrecedesDuplicateViewValidation()
+    {
+        var source = OperationalStatusTestData.Envelope(OperationalStatusTestData.Created());
+        _clock.Now = source.Timestamp;
+        var token = TestContext.Current.CancellationToken;
+        OperationalStatusTestStore store = new();
+        var owner = new FoldersOperationalStatusEventProcessor(new OperationalStatusProjectionWriter(
+            new SharedProjectionEpochCoordinator(store, store, _clock), _clock, OperationalStatusTestData.Scanner));
+        await owner.ProcessAsync(source, token);
+        string lifecycle = store.PhysicalKey(OperationalStatusKeys.Lifecycle("tenant-a", "folder-a"));
+        var observer = new OperationalStatusReadObserver(store, beforeRead: key =>
+        {
+            if (key == lifecycle) _clock.Advance(TimeSpan.FromMilliseconds(501));
+            return Task.CompletedTask;
+        });
+        var receiver = new FoldersOperationalStatusEventProcessor(new OperationalStatusProjectionWriter(
+            new SharedProjectionEpochCoordinator(observer, store, _clock), _clock, OperationalStatusTestData.Scanner, _observations));
+        await receiver.ProcessAsync(source, token);
+        _clock.Now.ShouldBeGreaterThan(source.Timestamp.AddMilliseconds(500));
+        _observations.Read(_clock.Now, TimeSpan.FromSeconds(30)).Visible.ShouldBe(source.Timestamp);
+    }
+
+    /// <summary>A duplicate completing validation cannot roll back a newer stream that completed meanwhile.</summary>
+    [Fact]
+    public void EarlierVisibilityCannotReplaceNewerCommit()
+    {
+        var first = _clock.Now;
+        _observations.Deliver("a", "one", 1, first);
+        _clock.Advance(TimeSpan.FromMilliseconds(10));
+        _observations.Deliver("b", "two", 1, _clock.Now);
+        _observations.Confirm("b", "two", 1, _clock.Now);
+        _observations.Confirm("a", "one", 1, _clock.Now, alreadyVisible: true, firstVisible: first);
+        var evidence = _observations.Read(_clock.Now, TimeSpan.FromSeconds(30));
+        evidence.Commit.ShouldBe(_clock.Now);
+        evidence.Visible.ShouldBe(_clock.Now);
+        evidence.Pending.ShouldBeNull();
+    }
+
     [Fact]
     public async Task WriterMustObserveDurabilityAndIgnoreDuplicateCompletionTime()
     {

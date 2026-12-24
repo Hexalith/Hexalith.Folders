@@ -98,6 +98,7 @@ public sealed class OperationalStatusProjectionWriter
             }
             SharedProjectionLease lease = await _coordinator.RegisterWriterAsync(scope,
                 OperationalStatusGeneration.WriterId, cancellationToken).ConfigureAwait(false);
+            var observed = await ObserveConcurrentDeliveryAsync(scope, folderId, source, cancellationToken).ConfigureAwait(false);
             // Resume retained SDK preparations before reading any fresh fold/CAS evidence.
             await _coordinator.CatchUpAsync(scope, (value, generation, token) => FoldCatchUpCoreAsync(value, generation, tenantId, token),
                 cancellationToken).ConfigureAwait(false);
@@ -114,7 +115,7 @@ public sealed class OperationalStatusProjectionWriter
                     && validatedDigest is not null
                     && string.Equals(validatedDigest, existing.IntegrityDigest, StringComparison.Ordinal))
                 {
-                    _observations?.Confirm(tenantId, folderId, source.SequenceNumber, _clock.UtcNow, alreadyVisible: true);
+                    Confirm(before.Generation, existing, alreadyVisible: true);
                     continue;
                 }
                 (IReadOnlyList<ReadModelBatchOperation> rechecked, string? recheckedDigest) = await PrepareDeliveryCoreAsync(
@@ -129,7 +130,7 @@ public sealed class OperationalStatusProjectionWriter
                     && string.Equals(recheckedDigest, confirmedCheckpoint.IntegrityDigest, StringComparison.Ordinal)
                     && string.Equals(confirmedCheckpoint.IntegrityDigest, existing.IntegrityDigest, StringComparison.Ordinal))
                 {
-                    _observations?.Confirm(tenantId, folderId, source.SequenceNumber, _clock.UtcNow, alreadyVisible: true);
+                    Confirm(confirmed.Generation, confirmedCheckpoint, alreadyVisible: true);
                     continue;
                 }
                 return ReadModelBatchResult.Indeterminate(string.Empty, "operational_delivery_retry");
@@ -145,6 +146,8 @@ public sealed class OperationalStatusProjectionWriter
             if (journal is SharedProjectionJournalResult.StaleLease or SharedProjectionJournalResult.Backpressure
                 or SharedProjectionJournalResult.DeliveryGap or SharedProjectionJournalResult.RebuildRequired)
                 return ReadModelBatchResult.Indeterminate(string.Empty, "operational_delivery_retry");
+            if (journal == SharedProjectionJournalResult.AlreadyJournaled)
+                observed ??= await ObserveConcurrentDeliveryAsync(scope, folderId, source, cancellationToken).ConfigureAwait(false);
             await _coordinator.CatchUpAsync(scope,
                 (value, generation, token) => FoldCatchUpCoreAsync(value, generation, tenantId, token), cancellationToken).ConfigureAwait(false);
             SharedProjectionReadResult<OperationalStatusCheckpoint> selected = await _coordinator.ReadAsync<OperationalStatusCheckpoint>(
@@ -153,10 +156,50 @@ public sealed class OperationalStatusProjectionWriter
                 return ReadModelBatchResult.Indeterminate(string.Empty, "operational_delivery_incomplete");
             if (_observations is not null && !selected.IsDegraded && OperationalStatusFold.Valid(checkpoint, tenantId, folderId))
             {
-                _observations.Confirm(tenantId, folderId, source.SequenceNumber, _clock.UtcNow);
+                Confirm(selected.Generation, checkpoint, alreadyVisible: false);
+            }
+
+            void Confirm(long generation, OperationalStatusCheckpoint validated, bool alreadyVisible)
+            {
+                // Activity after visibility (including checking required views) is
+                // not projection lag. Only reuse a read of this exact generation and value.
+                DateTimeOffset? visible = observed is { } first && generation == first.Generation
+                    && string.Equals(first.Digest, validated.IntegrityDigest, StringComparison.Ordinal)
+                    ? first.At : null;
+                _observations?.Confirm(tenantId, folderId, source.SequenceNumber, _clock.UtcNow, alreadyVisible, visible);
             }
         }
         return changed ? ReadModelBatchResult.Completed(dispatchId) : ReadModelBatchResult.AlreadyCompleted(dispatchId);
+    }
+
+    // The named receiver and the subscription can race to install the very same
+    // prepared batch. Give its first writer a bounded head start. The SDK owner
+    // checkpoint proves admission only. Always resume catch-up and validate the
+    // selected domain checkpoint, including when that writer disappeared.
+    private async Task<(long Generation, string Digest, DateTimeOffset At)?> ObserveConcurrentDeliveryAsync(
+        SharedProjectionScope scope, string folderId, ProjectionEventDto source, CancellationToken cancellationToken)
+    {
+        var owner = await _coordinator.GetCheckpointAsync(scope, folderId, cancellationToken).ConfigureAwait(false);
+        if (owner?.Position != source.GlobalPosition || owner.OwnerSequenceNumber != source.SequenceNumber)
+            return null;
+
+        string key = OperationalStatusKeys.Checkpoint(scope.TenantId, folderId);
+        for (int attempt = 0; ; attempt++)
+        {
+            var selected = await _coordinator.ReadAsync<OperationalStatusCheckpoint>(scope, key, cancellationToken).ConfigureAwait(false);
+            if (!selected.IsAvailable || selected.IsDegraded) return null;
+            if (selected.Value is { } checkpoint && checkpoint.Sequence >= source.SequenceNumber)
+            {
+                // Other folders can keep the family stale even after this owner committed.
+                // Don't wait on them and don't count a stale read as evidence.
+                return !selected.IsStale && checkpoint.Sequence == source.SequenceNumber
+                    && checkpoint.ObservedAt == source.Timestamp && OperationalStatusFold.Valid(checkpoint, scope.TenantId, folderId)
+                    ? (selected.Generation, checkpoint.IntegrityDigest, _clock.UtcNow)
+                    : null;
+            }
+            if (!selected.IsStale || attempt == 10) return null;
+            await Task.Delay(TimeSpan.FromMilliseconds(20), cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Observes the SDK-owned named path without treating a dispatch or a fold as a durable write.</summary>
@@ -244,7 +287,12 @@ public sealed class OperationalStatusProjectionWriter
         }
         if (current is { SchemaVersion: < 4 })
             throw new OperationalStatusUnavailableException(); // Old compacted anchors have no complete retained closure inventory; rebuild from source.
-        if (receipt is not null || message is not null) throw new InvalidOperationException("Operational message identity is reused.");
+        if (receipt is not null || message is not null)
+        {
+            string digest = await RevalidateCompletionAsync(scope, folderId, generation, current, source, receipt, message, cancellationToken)
+                .ConfigureAwait(false);
+            return ([], digest);
+        }
         await RequireNativeIdentityAsync(tenantId, folderId, source, current, cancellationToken).ConfigureAwait(false);
         // The remote scan can outlive a concurrent writer's lawful completion. Observe the selected
         // checkpoint again before combining it with current views; do not plan from the old anchor.
@@ -335,6 +383,44 @@ public sealed class OperationalStatusProjectionWriter
         operations.Add(Write(OperationalStatusKeys.Checkpoint(tenantId, folderId),
             OperationalStatusCompaction.Compact(next.Checkpoint with { TaskEvidence = taskEvidence })));
         return (operations, null);
+    }
+
+    // Receipt reads can straddle a peer's commit. Only one recheck is allowed.
+    // Bind this receiver's native scan and both receipts to a stable, selected checkpoint.
+    private async Task<string> RevalidateCompletionAsync(SharedProjectionScope scope, string folderId, long generation,
+        OperationalStatusCheckpoint? current, OperationalStatusEvent source, OperationalStatusReceipt? receipt,
+        OperationalStatusReceipt? message, CancellationToken cancellationToken)
+    {
+        string tenantId = scope.TenantId;
+        cancellationToken.ThrowIfCancellationRequested();
+        string key = OperationalStatusKeys.Checkpoint(tenantId, folderId);
+        var advanced = await _coordinator.ReadAsync<OperationalStatusCheckpoint>(scope, key, cancellationToken).ConfigureAwait(false);
+        if (!advanced.IsAvailable || advanced.IsStale || advanced.IsDegraded || advanced.Generation != generation)
+            throw new OperationalStatusUnavailableException();
+        if (advanced.Value is not { } anchor || anchor.Sequence < source.Sequence)
+            throw new InvalidOperationException("Operational message identity is reused.");
+        if (!OperationalStatusFold.Valid(anchor, tenantId, folderId))
+            throw new OperationalStatusUnavailableException();
+        RequireTailIdentity(anchor, source);
+        await RequireNativeIdentityAsync(tenantId, folderId, source, anchor, cancellationToken).ConfigureAwait(false);
+        var bySequence = (await ReadAsync<OperationalStatusReceipt>(scope, generation,
+            OperationalStatusKeys.Receipt(tenantId, folderId, source.Sequence), cancellationToken).ConfigureAwait(false)).Value;
+        var byMessage = (await ReadAsync<OperationalStatusReceipt>(scope, generation,
+            OperationalStatusKeys.Message(tenantId, folderId, source.MessageId), cancellationToken).ConfigureAwait(false)).Value;
+        string prefix = current?.SourceDigest ?? OperationalStatusKeys.Digest(tenantId, folderId);
+        if (bySequence is null || bySequence != byMessage || !bySequence.Valid()
+            || receipt is not null && receipt != bySequence || message is not null && message != bySequence
+            || bySequence.Sequence != source.Sequence || bySequence.MessageId != source.MessageId || bySequence.EventDigest != source.Digest
+            || source.Sequence == (current?.Sequence ?? 0) + 1 && bySequence.SourceDigest != OperationalStatusKeys.Digest(prefix, source.Digest)
+            || anchor.Sequence == source.Sequence && bySequence.SourceDigest != anchor.SourceDigest)
+            throw new InvalidOperationException("Operational source identity conflict.");
+        await RequireCurrentViewsAsync(scope, generation, anchor, bySequence.RequiredViews, cancellationToken).ConfigureAwait(false);
+        var stable = await _coordinator.ReadAsync<OperationalStatusCheckpoint>(scope, key, cancellationToken).ConfigureAwait(false);
+        if (!stable.IsAvailable || stable.IsStale || stable.IsDegraded || stable.Generation != generation
+            || stable.Value is not { } retained || !OperationalStatusFold.Valid(retained, tenantId, folderId)
+            || retained.IntegrityDigest != anchor.IntegrityDigest)
+            throw new OperationalStatusUnavailableException();
+        return anchor.IntegrityDigest;
     }
 
     private async Task RequireNativeIdentityAsync(string tenantId, string folderId, OperationalStatusEvent source,

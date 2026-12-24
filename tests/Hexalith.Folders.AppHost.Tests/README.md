@@ -298,9 +298,14 @@ window. It verifies the retained event exists and its checkpoint is still absent
 before resuming delivery. Server and Workers then receive the same retained event
 independently. On initial startup and after replacement a real folder creation
 exercises the cold path before the next creation measures steady-state delivery.
-The test checks the selected checkpoint once just after the 500 ms C2 deadline,
-using the retained timestamp. It also checks the final sequence, timestamp and
-integrity. A checkpoint absent at that sample fails the test. The driver records
+The test starts an independent checkpoint observation as soon as the retained
+event arrives, before either authenticated dispatch starts. It samples the selected
+checkpoint once just after the 500 ms C2 deadline, using the retained timestamp.
+The sampled and final checkpoints must each match the event sequence and timestamp,
+pass the domain integrity check and have the same digest. When the retained read
+itself finishes late and the checkpoint is already visible, the test fails with
+a missed sample. The broker could have delivered on time. An absent checkpoint
+after the deadline proves a late delivery and fails the test. The driver records
 the missed phase and requires both hosts to report lag while it continues the
 other fault checks. A checkpoint present at the sample still requires both hosts
 to report current projection evidence without lag. The HTTP completion measurement

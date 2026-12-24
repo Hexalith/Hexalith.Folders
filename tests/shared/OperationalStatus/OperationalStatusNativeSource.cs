@@ -62,12 +62,13 @@ internal sealed class OperationalStatusNativeSource : IEventStoreGatewayClient
                 _proofs[identity.ActorId] = proof;
             }
             _observedHeads[identity.ActorId] = proof.HeadSequence;
+            long upper = Math.Min(request.ToSequence ?? proof.HeadSequence, proof.HeadSequence);
             StreamReadEvent[] events = request.ToSequence == 0 ? [] : stream.Values
-                .Where(item => item.SequenceNumber > request.FromSequence && item.SequenceNumber <= request.ToSequence)
+                .Where(item => item.SequenceNumber > request.FromSequence && item.SequenceNumber <= upper)
                 .Take(request.PageSize).ToArray();
             return Task.FromResult(new StreamReadPage(identity.TenantId, identity.Domain, identity.AggregateId, events,
                 new(request.FromSequence, request.ToSequence, events.LastOrDefault()?.SequenceNumber, proof.HeadSequence,
-                    events.Length, events.Length > 0 && events[^1].SequenceNumber < request.ToSequence, null)
+                    events.Length, events.Length > 0 && events[^1].SequenceNumber < upper, null)
                 { NativeProof = proof }));
         }
     }

@@ -19,6 +19,88 @@ namespace Hexalith.Folders.Tests.Projections.OperationalStatus;
 public sealed class OperationalStatusRoundSevenTests
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CompletionBetweenAnchorAndReceiptsRequiresIndependentSourceProofAsync(bool afterReceipt, bool hasPrefix)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        OperationalStatusTestStore store = new();
+        OperationalStatusClock clock = new();
+        var sources = OperationalStatusTestData.Sources(OperationalStatusTestData.LockedPrefix(OperationalStatusTestData.Now));
+        OperationalStatusEvent item = sources[hasPrefix ? 1 : 0];
+        OperationalStatusProjectionWriter peer = new(store, store, store, clock, scanner: OperationalStatusTestData.Scanner);
+        if (hasPrefix)
+            (await peer.ApplyAsync("tenant-a", "folder-a", "prefix", [sources[0]], token)).IsSuccess.ShouldBeTrue();
+
+        string checkpointKey = OperationalStatusKeys.Checkpoint("tenant-a", "folder-a");
+        string receiptKey = OperationalStatusKeys.Receipt("tenant-a", "folder-a", item.Sequence);
+        string trigger = store.PhysicalKey(afterReceipt ? receiptKey : checkpointKey);
+        OperationalStatusCheckpoint? committed = null;
+        int independentReads = 0;
+        OperationalStatusReadObserver observer = new(store, afterRead: async key =>
+        {
+            if (key != trigger || committed is not null) return;
+            (await peer.ApplyAsync("tenant-a", "folder-a", "peer", [item], token).ConfigureAwait(true)).IsSuccess.ShouldBeTrue();
+            committed = store.Snapshot<OperationalStatusCheckpoint>("statestore", checkpointKey).ShouldNotBeNull();
+            OperationalStatusTestData.NativeSource.OnRead = () => independentReads++;
+        });
+        OperationalStatusProjectionWriter writer = new(observer, store, store, clock, scanner: OperationalStatusTestData.Scanner);
+        ReadModelBatchResult result = await writer.ApplyAsync("tenant-a", "folder-a", "late", [item], token);
+
+        result.Status.ShouldBe(ReadModelBatchStatus.AlreadyCompleted);
+        independentReads.ShouldBeGreaterThan(0);
+        committed.ShouldNotBeNull().Sequence.ShouldBe(item.Sequence);
+        store.Snapshot<OperationalStatusCheckpoint>("statestore", checkpointKey)!.IntegrityDigest.ShouldBe(committed.IntegrityDigest);
+        var receipt = store.Snapshot<OperationalStatusReceipt>("statestore", receiptKey).ShouldNotBeNull();
+        receipt.Valid().ShouldBeTrue();
+        receipt.SourceDigest.ShouldBe(committed.SourceDigest);
+        store.Snapshot<OperationalStatusReceipt>("statestore", OperationalStatusKeys.Message("tenant-a", "folder-a", item.MessageId))
+            .ShouldBe(receipt);
+    }
+
+    [Theory]
+    [InlineData("receipt")]
+    [InlineData("lifecycle")]
+    [InlineData("native")]
+    [InlineData("cancel")]
+    public async Task RacedCompletionCannotAcknowledgeMissingProofAsync(string loss)
+    {
+        using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        OperationalStatusTestStore store = new();
+        OperationalStatusClock clock = new();
+        OperationalStatusEvent item = OperationalStatusTestData.Sources([OperationalStatusTestData.Created()]).Single();
+        OperationalStatusProjectionWriter peer = new(store, store, store, clock, scanner: OperationalStatusTestData.Scanner);
+        string receipt = OperationalStatusKeys.Receipt("tenant-a", "folder-a", item.Sequence);
+        string trigger = store.PhysicalKey(receipt);
+        bool interleaved = false;
+        OperationalStatusReadObserver observer = new(store, afterRead: async key =>
+        {
+            if (key != trigger || interleaved) return;
+            interleaved = true;
+            (await peer.ApplyAsync("tenant-a", "folder-a", "peer", [item], cancellation.Token).ConfigureAwait(true)).IsSuccess.ShouldBeTrue();
+            if (loss == "cancel") cancellation.Cancel();
+            else if (loss == "native") OperationalStatusTestData.NativeSource.Unavailable = true;
+            else
+            {
+                string erased = loss == "receipt" ? receipt : OperationalStatusKeys.Lifecycle("tenant-a", "folder-a");
+                var row = await store.TryReadEtagAsync("statestore", erased, cancellation.Token).ConfigureAwait(true);
+                (await store.TryEraseAsync("statestore", erased, row.Etag, cancellation.Token).ConfigureAwait(true)).ShouldBeTrue();
+            }
+        });
+        OperationalStatusProjectionWriter writer = new(observer, store, store, clock, scanner: OperationalStatusTestData.Scanner);
+        Task<ReadModelBatchResult> DeliverAsync() => writer.ApplyAsync("tenant-a", "folder-a", "late", [item], cancellation.Token);
+
+        if (loss == "cancel") await Should.ThrowAsync<OperationCanceledException>(DeliverAsync);
+        else if (loss == "receipt") await Should.ThrowAsync<InvalidOperationException>(DeliverAsync);
+        else await Should.ThrowAsync<OperationalStatusUnavailableException>(DeliverAsync);
+        interleaved.ShouldBeTrue();
+        store.Snapshot<OperationalStatusCheckpoint>("statestore", OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"))!
+            .Sequence.ShouldBe(item.Sequence);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task HistoricalDuplicateCannotAcknowledgeCoherentPreclosureViewsAsync(bool workspace)
@@ -472,9 +554,10 @@ public sealed class OperationalStatusRoundSevenTests
         {
             if (key != checkpointKey) return;
             checkpointReads++;
-            // Read 1 is inside PrepareDeliveryCoreAsync (which sees seq == initial.Length and returns an empty plan).
-            // Read 2 is the post-PrepareDeliveryCoreAsync read of `before` in ApplyCoreAsync.
-            if (!interleaved && checkpointReads == 2)
+            // Read 1 observes the already admitted duplicate.
+            // Read 2 is inside PrepareDeliveryCoreAsync (which sees seq == initial.Length and returns an empty plan).
+            // Read 3 is the post-PrepareDeliveryCoreAsync read of `before` in ApplyCoreAsync.
+            if (!interleaved && checkpointReads == 3)
             {
                 interleaved = true;
                 (await baseline.ApplyAsync("tenant-a", "folder-a", "competing-same-gen", [grown[^1]], token).ConfigureAwait(true)).IsSuccess.ShouldBeTrue();
@@ -620,16 +703,17 @@ public sealed class OperationalStatusRoundSevenTests
         {
             if (key != checkpointKey) return;
             checkpointReads++;
-            // Read 1: initial PrepareDeliveryCoreAsync (seq 8, returns empty plan).
-            // Read 2: `before` attempt 1 in ApplyCoreAsync -> advance to seq 9 (epoch ETag changes so ReadAsync retries at Read 3).
-            if (!triggeredBefore && checkpointReads == 2)
+            // Read 1 observes the already admitted duplicate.
+            // Read 2: initial PrepareDeliveryCoreAsync (seq 8, returns empty plan).
+            // Read 3: `before` attempt 1 in ApplyCoreAsync -> advance to seq 9 (epoch ETag changes so ReadAsync retries at Read 4).
+            if (!triggeredBefore && checkpointReads == 3)
             {
                 triggeredBefore = true;
                 (await baseline.ApplyAsync("tenant-a", "folder-a", "advance-to-9", [grown[^2]], token).ConfigureAwait(true)).IsSuccess.ShouldBeTrue();
             }
-            // Read 4: recheck PrepareDeliveryCoreAsync (seq 9, returns empty plan).
-            // Read 5: `confirmed` read in ApplyCoreAsync -> either advance to seq 10 or tamper confirmed fields while keeping the same IntegrityDigest.
-            else if (!triggeredConfirmed && checkpointReads == 5)
+            // Read 5: recheck PrepareDeliveryCoreAsync (seq 9, returns empty plan).
+            // Read 6: `confirmed` read in ApplyCoreAsync -> either advance to seq 10 or tamper confirmed fields while keeping the same IntegrityDigest.
+            else if (!triggeredConfirmed && checkpointReads == 6)
             {
                 triggeredConfirmed = true;
                 if (tamperConfirmed)

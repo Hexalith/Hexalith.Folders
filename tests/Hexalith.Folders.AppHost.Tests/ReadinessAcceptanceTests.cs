@@ -166,6 +166,11 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         // The broker may select a replica. Send the unchanged, retained event through both
         // authenticated production dispatchers to prove the exact processes under observation.
         StreamReadEvent item = (await fixture.ReadStreamAsync(folder).ConfigureAwait(true)).Events.Single();
+        // Arm the independent observer before token renewal, catalog discovery or
+        // either receiver's synchronous request setup can consume the remaining budget.
+        TimeSpan ageAtRead = DateTimeOffset.UtcNow - item.Timestamp;
+        var deadline = checkDeadline ? SampleCheckpointAsync(folder, item)
+            : Task.FromResult<OperationalStatusCheckpoint?>(null);
         ProjectionEventDto source = new(item.EventTypeName, item.Payload, item.SerializationFormat,
             item.SequenceNumber, item.Timestamp, item.CorrelationId!, item.MessageId, item.UserId)
         {
@@ -175,10 +180,8 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         };
         // Each subscriber receives the original retained event independently. Serial
         // delivery would charge the other receiver's full dispatch time to Workers.
-        bool lateAtRead = DateTimeOffset.UtcNow - item.Timestamp > ProjectionBudget;
         var namedDelivery = fixture.NamedDeliveryAsync(folder, source);
         var workerDelivery = fixture.DeliverRetainedFolderEventAsync(folder, item);
-        var deadline = checkDeadline ? MissingAtDeadlineAsync(folder, item.Timestamp) : Task.FromResult(false);
         var completion = OverBudgetAfterDeliveryAsync();
         try
         {
@@ -192,7 +195,7 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         using HttpResponseMessage worker = await workerDelivery.ConfigureAwait(true);
         var dispatch = await namedDelivery.ConfigureAwait(true);
         bool lateAfterDelivery = await completion.ConfigureAwait(true);
-        output.WriteLine($"Readiness phase: overBudgetAtRead={lateAtRead} overBudgetAfterBoth={lateAfterDelivery}");
+        output.WriteLine($"Readiness phase: overBudgetAtRead={ageAtRead > ProjectionBudget} overBudgetAfterBoth={lateAfterDelivery}");
         dispatch.Status.ShouldBeOneOf(ProjectionDispatchStatus.Completed, ProjectionDispatchStatus.AlreadyCompleted);
         worker.StatusCode.ShouldBe(HttpStatusCode.OK);
         var checkpoint = await fixture.Store.GetAsync<OperationalStatusCheckpoint>("statestore",
@@ -201,7 +204,10 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
             && checkpoint.Value.ObservedAt == item.Timestamp
             && OperationalStatusFold.Valid(checkpoint.Value, fixture.TenantId, folder),
             "The selected checkpoint must match the retained source and pass integrity verification.");
-        return (checkpoint.Value, await deadline.ConfigureAwait(true));
+        var sample = await deadline.ConfigureAwait(true);
+        Assert.True(sample is null || string.Equals(sample.IntegrityDigest, checkpoint.Value.IntegrityDigest, StringComparison.Ordinal),
+            "The selected checkpoint changed between sampling and delivery completion.");
+        return (checkpoint.Value, checkDeadline && sample is null);
 
         async Task<bool> OverBudgetAfterDeliveryAsync()
         {
@@ -210,21 +216,32 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
         }
     }
 
-    private async Task<bool> MissingAtDeadlineAsync(string folder, DateTimeOffset committed)
+    private async Task<OperationalStatusCheckpoint?> SampleCheckpointAsync(string folder, StreamReadEvent item)
     {
         // A newly created stream cannot have an earlier checkpoint. Check the
         // selected generation once after C2, independently of the HTTP responses.
-        TimeSpan age = DateTimeOffset.UtcNow - committed;
+        TimeSpan age = DateTimeOffset.UtcNow - item.Timestamp;
         Assert.True(age >= TimeSpan.Zero, "A fresh retained event has a future timestamp.");
-        if (age <= ProjectionBudget)
+        // A timer can wake a fraction of a millisecond early. Wait against
+        // the retained timestamp before taking the single independent sample.
+        TimeSpan remaining = ProjectionBudget - age;
+        while (remaining >= TimeSpan.Zero)
         {
-            await Task.Delay(ProjectionBudget - age + TimeSpan.FromMilliseconds(1), Token).ConfigureAwait(true);
+            await Task.Delay(remaining + TimeSpan.FromMilliseconds(1), Token).ConfigureAwait(true);
+            remaining = ProjectionBudget - (DateTimeOffset.UtcNow - item.Timestamp);
         }
-        Assert.True(DateTimeOffset.UtcNow - committed > ProjectionBudget, "The checkpoint sample must follow C2.");
+        Assert.True(DateTimeOffset.UtcNow - item.Timestamp > ProjectionBudget, "The checkpoint sample must follow C2.");
         var selected = await fixture.Store.GetAsync<OperationalStatusCheckpoint>("statestore",
             OperationalStatusKeys.Checkpoint(fixture.TenantId, folder), Token).ConfigureAwait(true);
         output.WriteLine($"Readiness phase: checkpoint missing after C2={selected.Value is null}");
-        return selected.Value is null;
+        if (selected.Value is null) return null;
+        // A broker delivery can beat a slow driver. Its presence at an unscheduled
+        // late read proves neither on-time delivery nor lag.
+        Assert.True(age <= ProjectionBudget, "Missed C2 sample. The checkpoint was already visible when the retained read finished late.");
+        Assert.True(selected.Value.Sequence == item.SequenceNumber && selected.Value.ObservedAt == item.Timestamp
+            && OperationalStatusFold.Valid(selected.Value, fixture.TenantId, folder),
+            "The checkpoint sampled after C2 must match the retained source and pass integrity verification.");
+        return selected.Value;
     }
 
     private async Task RequireRetainedCheckpointAsync(OperationalStatusCheckpoint previous)

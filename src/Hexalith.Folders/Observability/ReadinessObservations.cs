@@ -29,7 +29,8 @@ internal sealed class ReadinessObservations
     }
 
     /// <summary>Confirms checkpoint visibility. The original persistence time fences replay and expiry.</summary>
-    internal void Confirm(string tenant, string folder, long sequence, DateTimeOffset now, bool alreadyVisible = false)
+    internal void Confirm(string tenant, string folder, long sequence, DateTimeOffset now, bool alreadyVisible = false,
+        DateTimeOffset? firstVisible = null)
     {
         lock (_gate)
         {
@@ -38,17 +39,20 @@ internal sealed class ReadinessObservations
                 return;
             }
 
+            // A peer may have published a newer observation during validation.
+            // Compare future evidence against the current clock, not the earlier read.
+            DateTimeOffset visible = firstVisible ?? now;
             if (_committed is null || committed > _committed || _committed > now)
             {
                 _committed = committed;
-                _visible = now;
-                _completionLag = now - committed;
+                _visible = visible;
+                _completionLag = visible - committed;
             }
-            else if (!alreadyVisible && now - committed > _completionLag)
+            else if (!alreadyVisible && visible - committed > _completionLag)
             {
                 // A slower, older stream can finish after a newer stream. Keep its lag
                 // until a newer commit is visible, without advancing the freshness clock.
-                _completionLag = now - committed;
+                _completionLag = visible - committed;
             }
         }
     }
