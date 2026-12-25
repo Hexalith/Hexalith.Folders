@@ -2299,3 +2299,86 @@ and closed the proposal to overlap lease release with the final proof
 request. Keep the existing disposal order and independent authorization
 for every page. Story 13.4 remains in progress pending evidence that
 both hosts meet the unchanged 500 ms limit after replacement.
+
+### EventStore projection freshness feasibility, 2026-12-25
+
+**No-go for implementation. Story 13.4 remains in progress.** Jerome
+authorized one managed diagnostic on the three-bundle control
+`ad5a47a729a496f6ec9b1aea83a09e8c6d932795`. Its sole disposable
+EventStore instrumentation commit was `ae127303ec9949dfe76df012981fabb5e80a18de`.
+[Inputs, revisions and commands](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/reproduction.md)
+preserve the audited build and writer procedure. Cleanup verified zero
+remaining containers and temporary paths.
+
+[The run stopped after replay](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/verification.md#first-failure-and-stop).
+The broker won preparation by 357 ms. Named lost its CAS, observed a
+batch identity conflict and returned `Retryable` without confirming.
+The original dispatch assertion failed before replacement. No retry,
+additional delivery or acceptance credit.
+
+[Earlier control bounds only](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/verification.md#replacement-bounds-from-retained-evidence-only)
+put the winning preparation write at 751–830 ms on the first delivery
+after replacement and 352–391 ms on the next.
+Even removing the entire interval containing the actor recheck leaves
+at least 701 and 327 ms respectively. The 300 ms hypothesis fails on
+those paths. The first delivery leaves the 200 ms completion hypothesis
+unresolved. Both hosts confirmed within 200 ms of preparation on the next.
+The [design review](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/assessment.md)
+found no safe way to eliminate the actor call after readability checks.
+No qualified Dapr operation preserves ordered conditional installation
+and compaction with the same checks.
+Keep Story 12.2, the resumable protocol and every 500 ms acceptance check
+unchanged. [Evidence checksums](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/SHA256SUMS)
+
+### Batch identity conflict after replay, 2026-12-25
+
+Jerome approved a read-only review of the [failed dispatch](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/control-failure.log)
+and this note. I verified the [four local bundles](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/verified-bundle.log),
+the exact diagnostic diff against the feasibility control above and the
+[Folders inputs](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/control-inputs.log).
+The linked EventStore source files match the control byte for byte.
+`ReadModelBatchProtocol.cs` line numbers refer to the control only.
+
+**Confirmed refusal.** The [Server](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/control-timings.log#L104)
+received `AlreadyJournaled` for the [new creation after replay](../../../../../tests/Hexalith.Folders.AppHost.Tests/ReadinessAcceptanceTests.cs#L142).
+After losing the conditional preparation write, the [coordinator](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Projections/SharedProjectionEpochCoordinator.cs#L2077)
+discarded its local fold, reread the journal and rebuilt the physical
+batch from the saved mutations. Batch execution read the marker once
+and refused a different fingerprint before installing any rows
+(`ReadModelBatchProtocol.cs:359–368`). The coordinator raised a write
+failure at lines 2189–2195. The [dispatcher](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.DomainService/DomainProjectionDispatcher.cs#L859)
+returned `Retryable`. This was a batch conflict after journal admission.
+
+**Likely cause.** The [copy-on-write builder](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Projections/SharedProjectionEpochCoordinator.cs#L3019)
+reads a pointer, then reads the anchor row if the pointer is absent.
+Before the first rebuild the anchor and active generation coincide.
+Each read resolves visibility independently (`ReadModelBatchProtocol.cs:310–354`).
+For a new key, reading both before commit records `PreviousDeleted=true`.
+Reading the committed pointer preserves that history. If the broker
+commits between an absent pointer and the anchor read, the Server can
+mistake the new row for a predecessor. That changes `PreviousDeleted`
+to `false` and can populate `PreviousExpiresAtUtc` for an expiring row.
+The [fingerprint](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Projections/ReadModelBatchFingerprint.cs#L61)
+includes the resulting pointer bytes.
+
+The [broker’s marker write](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/control-timings.log#L84)
+fell within the Server’s batch construction window (423.4–424.4 ms
+within 411.2–426.1 ms from the event). The [direct Worker](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/control-timings.log#L93)
+built afterward and verified `AlreadyCompleted`. The Server’s selected
+read ended by 432.4 ms. The broker still had to finish the batch and
+acknowledged journal removal at 462.4–462.5 ms.
+A pending journal makes that read stale under the [selection rule](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Projections/SharedProjectionEpochCoordinator.cs#L2522),
+so the [observer](../../../../../src/Hexalith.Folders/Projections/OperationalStatus/OperationalStatusProjectionWriter.cs#L215)
+could not confirm freshness.
+
+**Proof still needed.** The [collector](../../../../../.artifacts/13.4-feasibility.bHGSHGp9/control-eventstore.patch#L483)
+starts recording state calls after construction. The overlap cannot
+identify a row or prove which field differed. The control’s
+`ReadModelBatchInstallerTests.cs:20–44` gives both callers the same
+prebuilt batch. A separately authorized EventStore test could pause
+a second coordinator after it reads a missing pointer,
+commit the peer batch, then compare the rebuilt operations against both
+uninterrupted orders. Include expiring and durable rows, genuine identity
+conflicts and independent checkpoint verification. No build, test run,
+retry or deployment followed. Story 13.4 remains in progress with the
+500 ms gate open.
