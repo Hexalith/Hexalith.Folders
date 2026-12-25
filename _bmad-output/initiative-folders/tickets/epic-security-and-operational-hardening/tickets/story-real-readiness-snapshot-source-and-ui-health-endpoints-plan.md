@@ -2382,3 +2382,124 @@ uninterrupted orders. Include expiring and durable rows, genuine identity
 conflicts and independent checkpoint verification. No build, test run,
 retry or deployment followed. Story 13.4 remains in progress with the
 500 ms gate open.
+
+### Copy-on-write pointer/anchor identity race proof, 2026-12-25
+
+**Race proved.** Jerome authorized a test-only EventStore reproduction
+in disposable `run-with-temp` copies without modifying shared
+repositories, pins or product code. The [verification record](../../../../../.artifacts/13.4-identity-proof.vBdJ9QsI/verification.md),
+[test patch](../../../../../.artifacts/13.4-identity-proof.vBdJ9QsI/eventstore-identity-race-tests.patch),
+[reproduction script](../../../../../.artifacts/13.4-identity-proof.vBdJ9QsI/run-proof.sh),
+[logs](../../../../../.artifacts/13.4-identity-proof.vBdJ9QsI/race-tests.log)
+and [checksums](../../../../../.artifacts/13.4-identity-proof.vBdJ9QsI/SHA256SUMS)
+are retained under ignored `.artifacts`.
+
+The script reconstructed the verified three-bundle EventStore control
+`ad5a47a729a496f6ec9b1aea83a09e8c6d932795` with the audited disposable
+`YamlDotNet 18.1.2` selection and zero product edits (`git diff HEAD -- src`
+empty). `SharedProjectionEpochCoordinator.cs`,
+`ReadModelBatchFingerprint.cs` and `DaprReadModelStore.cs` matched
+current `references/Hexalith.EventStore` `HEAD` (`1b4c6f5a6`) byte for
+byte. The [test suite](../../../../../.artifacts/13.4-identity-proof.vBdJ9QsI/SharedProjectionCopyOnWriteIdentityRaceTests.cs)
+drove the real `SharedProjectionEpochCoordinator`, `DaprReadModelStore`
+and `ReadModelBatchProtocol` against `RecordingDaprClient`.
+
+- **Uninterrupted orders match identically.** Building before peer
+  commit and building after peer commit produced byte-for-byte identical
+  operations and fingerprints for durable, expiring (+400 d) and mixed
+  batches (`PreviousGeneration=0`, `PreviousDeleted=true`,
+  `PreviousExpiresAtUtc=null`).
+- **Interleaved pointer-to-anchor pause reproduces `Conflict/Identity`.**
+  Pausing Coordinator 2 right after an absent pointer lookup while the
+  peer reached either `Committed` (pre-compaction) or `Completed`
+  (post-compaction) left all physical data rows identical and mutated
+  only the straddling key's pointer operation:
+  - Durable row (`checkpoint`): `PreviousDeleted` flipped `true` to
+    `false` (`PreviousExpiresAtUtc` stayed `null`); `v1:` fingerprint
+    diverged.
+  - Expiring row (`lifecycle`): `PreviousDeleted` flipped `true` to
+    `false` and `PreviousExpiresAtUtc` changed from `null` to
+    `2028-01-29T18:00:00.0000000+00:00`; `v2:` fingerprint diverged.
+  - Mixed batch (`lifecycle` + `checkpoint`): pausing on either the
+    first or second key isolated divergence strictly to that straddling
+    pointer.
+  - In all six matrix cases plus the second-key case,
+    `ReadModelBatchProtocol.ExecuteAsync` returned `Conflict/Identity`
+    and `SharedProjectionEpochCoordinator.CatchUpAsync` threw
+    `SharedProjectionWriteUnavailableException` ending with
+    `Conflict/Identity`.
+- **Staleness, retry, genuine conflicts and checkpoints verified.**
+  While the peer was paused after commit before journal dequeue,
+  independent `ReadAsync` returned `IsAvailable=true, IsStale=true`
+  (`PendingDeliveryCount=1`), matching the unconfirmed 432.4 ms read.
+  A cold retry once the pointer was visible rebuilt the identical
+  fingerprint and succeeded. Genuine identity conflicts (tampered
+  durable payload or tampered expiring deadline under the same batch
+  scope) remained refused with `Conflict/Identity`. Independent
+  `GetCheckpointAsync`, `ReadAsync`, pointer readback and clock expiry
+  checks verified that committed rows, pointers, deadlines and
+  checkpoints stayed intact.
+
+The disposable Debug build passed with zero warnings and errors. All 50
+tests passed with zero skips across
+`SharedProjectionCopyOnWriteIdentityRaceTests` (10),
+`ReadModelBatchInstallerTests` (15), `SharedProjectionCopyOnWriteTests`
+(8), `SharedProjectionWriteConflictTests` (2) and
+`SharedProjectionExpiryAndScratchTests` (15). Focused
+`dotnet format analyzers --no-restore --verify-no-changes` exited 0.
+Forward and reverse `git apply --check` passed on both `ad5a47a7` and
+`1b4c6f5a6`. All 11 new packet checksums and all prior 13.4 manifests
+verified. No product fix, shared edit, deployment or retry followed.
+Story 13.4 remains in progress with the 500 ms gate open pending an
+owner decision on any EventStore fix.
+
+### Disposable EventStore pointer/anchor race fix, 2026-12-25
+
+**Candidate fix validated in disposable EventStore.** Jerome requested
+the fix while keeping shared repositories and submodule pins untouched.
+Disposable EventStore commit
+`3545e4848fd783d5776e095ef1be8992b6b7e804` extends control
+`ad5a47a729a496f6ec9b1aea83a09e8c6d932795` with Conventional Commit
+`fix(projections): recheck copy-on-write pointer after concurrent anchor read`
+(`commit_policy.py: true`). The [incremental bundle](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/identity-fix.bundle),
+[patch](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/identity-fix.patch),
+[verification record](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/verification.md),
+[reproduction script](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/run-fix.sh)
+and [checksums](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/SHA256SUMS)
+are retained under ignored `.artifacts`.
+
+In `SharedProjectionEpochCoordinator.BuildCopyOnWriteBatchAsync`, when
+the initial pointer lookup is absent and the anchor lookup runs for
+`priorGeneration == generation`:
+
+- If `anchorValue.Value is not null` or
+  `mutation.Kind == ReadModelBatchOperationKind.Delete`, re-read
+  `CopyOnWritePointerKey(mutation.Key)`.
+- If a pointer now exists with `LatestGeneration == generation`, adopt
+  its `PreviousGeneration`, `PreviousDeleted`, `PreviousExpiresAtUtc`
+  and `RetiredGeneration`. If `LatestGeneration != generation`, fail
+  closed with `SharedProjectionReadUnavailableException`. If still
+  absent, retain the anchor value for legacy pre-copy-on-write rows.
+- Uncontested writes to brand-new keys (`anchorValue.Value is null`
+  and `Write`) make zero extra pointer reads.
+
+Ten regressions failed on unpatched `ad5a47a7` (six Write race cases
+across durable, expiring and mixed batches at `Committed` and
+`Completed`, second-key mixed race, two Delete-over-legacy-anchor race
+cases, and concurrent generation-promotion fail-closed) with four
+controls passing. On `3545e484` the Debug build passed with zero
+warnings and errors, all 14 cases in
+`SharedProjectionCopyOnWriteIdentityRaceTests` passed with zero skips
+(including exact single-read hot-path check, legacy anchor migration,
+genuine payload/deadline identity conflict refusal and independent
+checkpoint/expiry verification), and the full
+`Hexalith.EventStore.Client.Tests.Projections` namespace passed 850
+cases with zero failures and two existing live-Dapr endpoint skips.
+Focused `dotnet format analyzers --no-restore --verify-no-changes`
+exited 0 on both `SharedProjectionEpochCoordinator.cs` and all three
+new test files. The four-bundle chain verified cleanly, and
+`identity-fix.patch` passed forward and reverse `git apply --check`
+against both `ad5a47a7` and current `references/Hexalith.EventStore`
+`HEAD` (`1b4c6f5a6`). No shared repository edit, pin change or
+deployment followed. Story 13.4 remains in progress with the 500 ms
+managed gate open.
