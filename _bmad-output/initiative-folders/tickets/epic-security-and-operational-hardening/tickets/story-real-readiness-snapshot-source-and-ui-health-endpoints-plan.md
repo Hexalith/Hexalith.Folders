@@ -1913,17 +1913,389 @@ results only to this working plan. Use `run-with-temp` for all disposable
 workspaces and builds. Retain the validated diagnostic bundles, local
 patches, commands, bounded evidence and checksums in ignored `.artifacts`.
 
-- [ ] Rebuild from the [audited launch inputs](../../../../../.artifacts/13.4-yaml.z0jwsbTG/verification.md)
+- [x] Rebuild from the [audited launch inputs](../../../../../.artifacts/13.4-yaml.z0jwsbTG/verification.md)
   with identical disposable YamlDotNet 18.1.2 selection. Validate one
   diagnostic EventStore Conventional Commit directly on each retained
   revision and its corresponding Folders instrumentation. Use the prior
   [timing evidence](../../../../../.artifacts/13.4-split.pW2Dymsa/verification.md)
   for existing markers. Verify clean writer revisions, metadata, audited
   dependencies, binary matches, input digests and unchanged assertions.
-- [ ] Run the unchanged managed scenario once per diagnostic, serially
+- [x] Run the unchanged managed scenario once per diagnostic, serially
   on fresh isolated deployments with the same enrollment, backup,
   maintenance and cleanup. No cold rerun, additional deployment,
   behavior change, release or unrelated repair. Verify the measurements
   and distinguish overlapping spans, missing observations and known
   outcomes from hypotheses. Report each stage in the approved comparison,
   any unobserved phases and limitations before proposing any correction.
+
+### Diagnostic comparison results, 2026-12-24
+
+The [stage measurements and limitations](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/verification.md),
+[reproduction commands](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/reproduction.md),
+validated bundles, local patches and [checksums](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/SHA256SUMS)
+are retained in ignored evidence. The shared checkout advanced independently
+from `df147a4a` to `4d26098b`. Both disposable builds kept Folders
+`13ec655a` and the audited YamlDotNet 18.1.2 inputs. Each clean EventStore
+revision had one validated diagnostic child, `ec4fbaac` on control
+`ad5a47a7` and `693db14d` on candidate `39cb99f0`. Input digests,
+fixture calls and assertions, assembly revisions, matching caller and
+gateway binaries, 40 restored package graphs and eight deployed dependency
+manifests verified. The stock FrontComposer guard still blocked the
+solution preflight. Both isolated project builds passed.
+
+Each managed scenario ran once, serially, with independent enrollment,
+empty backup, maintenance hold, administrator cutover and verified
+readback. Both reached all eight creation phases. The short hold,
+combined Tenants loss, expiry, duplicate, isolated Tenants loss,
+storage fault, recovery and host replacement checks passed. All eight
+independent samples were present and valid. The samples began after
+500 ms and cannot date either host's verification.
+
+| Measured creation | Control | Candidate |
+| --- | --- | --- |
+| Baseline | Named prepared, Server and UI Healthy | Broker offer won, Server and UI Healthy |
+| After replay | Named prepared, Server and UI Healthy | Both offers failed the epoch check, named prepared, Server and UI Healthy |
+| Before storage | Broker scanned twice and prepared, named committed, direct wrote the receipt, Server and UI Healthy | Broker offer won, Server and UI Healthy |
+| After replacement | Named prepared, Server and UI Healthy | Named prepared, both hosts lagged, Server assertion failed before UI |
+
+Twelve candidate offers entered the SDK. Five stopped at the head
+guard. Seven fresh proofs were current. Three then failed the epoch
+check, one lost the conditional save and three won, including direct
+during the short hold. One further peer fallback occurred before SDK
+entry. The proof spans overlapped independent work.
+
+On measured replacement the candidate direct Worker obtained fresh
+proof in (50,75] ms and fell back at the epoch check. Named won
+preparation by 450 ms and committed in (450,500] ms. Both paths
+crossed 500 ms during row compaction. Final receipt, physical
+verification, epoch return and both verified selected reads followed
+in (500,750] ms. Both snapshots showed retained lag for the current
+delivery with no pending work. Control's later broker confirmation
+used an earlier in-budget peer observation.
+
+Control exited 0. Candidate exited 1 at the [Server status assertion](../../../../../tests/Hexalith.Folders.AppHost.Tests/ReadinessAcceptanceTests.cs#L360).
+The final candidate UI verdict and end-of-test deadline assertion
+were unreached. Each run had one test, zero errors and zero skips.
+All 97 page pairs and 107 host lag decisions reconciled. Both cleanups
+reported zero remaining owned paths and containers and no AppHost
+remained. No retry, cold run, extra deployment or correction followed.
+One instrumented pair cannot establish a net gain or explain earlier
+misses. Story 13.4 remains in progress pending a decision, with no
+acceptance credit or approval change.
+
+### Replacement timing and interpretation, 2026-12-24
+
+The [control](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/control-timings.log)
+and [candidate](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/candidate-timings.log)
+record two distinct deliveries after replacement. Times below are age
+in ms from the original event stamp, which precedes durable save. Lower
+bounds are exclusive. Intervals describe observations, not differences
+between builds.
+
+| Milestone on the measured delivery | Control | Candidate |
+| --- | ---: | ---: |
+| Durable save | (25,50] | (10,25] |
+| Publication complete | (25,50] | (25,50] |
+| Actor returned | (50,75] | (50,75] |
+| Caller acknowledgement | (100,150] | (100,150] |
+| Retained event read and explicit dispatch | (150,200] | (150,200] |
+| Named ingress | (150,200] | (150,200] |
+| Named journal complete and scan started | (150,200] | (200,250] |
+| Named scan complete and batch started | (350,400] | (400,450] |
+| Conditional batch commit | (400,450] | (450,500] |
+| Rows compacted | (400,450] | (500,750] |
+| Named and direct Worker confirmed | (450,500] | (500,750] |
+
+On each build the named receiver spent (5,10] ms journaling and
+(150,200] ms scanning. Direct scanned once independently in (150,200] ms.
+The [candidate durations](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/candidate-spans.log)
+put named catch-up at (250,431] ms, including the scan, (27,60] ms
+from batch start through commit and (40,107] ms from commit to epoch
+return. Row compaction took (25,50] ms on both named paths. On the
+candidate the final receipt took (1,6] ms, physical verification
+(10,25] ms and the subsequent selected read (1,5] ms. Integrity checks
+through confirmation took at most 3 ms after that read. Do not add
+nested intervals or concurrent receivers. The crossing identifies
+where time ran out. It does not isolate a compaction defect or the cost
+of the failed offer. The earlier double scan occurred in a passing phase.
+
+On the **first** delivery after replacement, the explicit dispatch
+occurred in (300,350] ms on control and (350,400] ms on candidate.
+The named scan started in (450,500] and (500,750] ms respectively and
+took (200,250] ms on each. Both had already exceeded 500 ms before
+batch installation. These deliveries had no scheduled deadline sample.
+Keep them separate from the measured case. A change confined to
+compaction could not have brought either first delivery within budget.
+
+### Winston's recommendation and requested authorization, 2026-12-24
+
+The current dispatch path can meet 500 ms on individual deliveries.
+It has failed often enough in clean managed runs that we cannot rely
+on it consistently. Keep `ad5a47a729a496f6ec9b1aea83a09e8c6d932795`
+as control. Set aside the `39cb99f0` preparation race. Its two timed
+wins do not establish an end-to-end gain. Preserve both sets of evidence.
+
+The [phase 8 candidate trace](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/candidate-timings.log)
+also bounds the work **after** row compaction. On each of the named
+and direct paths, the lower bounds between adjacent marks include
+1 ms for the receipt, 10 for physical verification, 1 each for the
+epoch checkpoint, epoch receipt, dequeue decision and epoch return,
+and 1 for the selected read. Each path took **over 16 ms** from row
+completion to confirmation. Both finished rows after 500 ms. Holding
+the remaining work fixed, saving 16 ms upstream would still have missed
+this delivery. This is a feasibility check for this trace only. The
+exact shortfall, available savings and cause of prior misses are unknown.
+
+**Pending Jerome's approval**, resume `$bmad-build 13.4` for one
+bounded experiment in disposable copies. No product change has been
+approved. Winston recommends the following order.
+
+1. **EventStore** starts on the verified control. Check ordinary
+   single-part copy-on-write catch-up on the resumable store. The
+   [component probe](../../../../../.artifacts/13.4-latency.5cJRLpZ8/counts.log)
+   observed five logical writes and ten installs. Confirm the eligible
+   pairs on the real sidecar. In `ReadModelBatchProtocol.InstallAsync`
+   measure the marker read after a successful physical row write and
+   the raw read of its next nonexpiring pointer. For unchanged durations,
+   an ideal overlap can save at most the shorter of each pair. Sum
+   those upper bounds within one installation. Stop before changing
+   behavior if eligibility or a material saving beyond 16 ms cannot
+   be supported. This does not change the earlier pointer and anchor
+   reads used to construct the batch.
+2. **EventStore** may then prototype overlapping just those two reads,
+   one pair at a time. Derive eligibility from the coordinator's own
+   ordered operations. Consume only physical absence with empty bytes
+   and empty ETag. Preserve the logical write policy, null predecessor
+   and physical create-only conditional write. Require the unchanged
+   live preparation after the row write and a fresh marker check for
+   the pointer after its read. Preserve source expiry, cancellation,
+   every owner and generation check and the original write order.
+   Drain both reads on every exit. Discard existing or ambiguous results
+   and retain serial handling, including conflicts, retirement, recovery
+   and failure. Never use an earlier nonempty ETag for a write. Keep
+   compaction, receipt-last, physical verification, checkpoint, epoch
+   receipt, dequeue and independent selected reads unchanged.
+3. **EventStore** must prove safe refusal and recovery under competing
+   creates, lost writes, delayed installers, erasure and recreation,
+   successor writes, expiry, cancellation, interruption and restart.
+   Prove empty-ETag create-only behavior on the actual Dapr store.
+   Require a measurable saving through verified epoch return against
+   the matched control. Stop on uncertainty or insufficient benefit.
+   **Folders** then verifies matching clean gateway and caller builds,
+   unchanged independent authorization and both native proofs, policy
+   gates, PD10 and the full managed and cold suites with zero skips.
+   Keep all four Healthy phases, both broker stalls, expiry and replay,
+   separate and combined faults, recovery, replacement, liveness and
+   denials. Retain the original first deliveries and every 500 ms check.
+
+Use the audited disposable inputs including YamlDotNet `18.1.2`, the
+same isolated enrollment, backup, maintenance and cleanup. Retain only
+validated disposable EventStore commits, local patches and bounded
+evidence. No Folders runtime change, shared repository or dependency
+update, grant change, warm-up, retry for a pass, publication or rollout.
+Return on an unresolved failure. The separate Server cancellation
+timeout remains outside this latency decision. Story 13.4 stays in
+progress.
+
+### Approved installation experiment, 2026-12-24
+
+Jerome approved the three steps in Winston's recommendation immediately
+above and resumed Story 13.4. This is the entire new scope. Preserve
+the working tree, index, history and frozen criteria. Use only disposable
+copies under `run-with-temp` and retain redacted evidence in ignored
+`.artifacts`. No shared source changes or remote operations. Update this
+plan with the results. Keep the story in progress.
+
+- [x] Measure the serial installation pairs on the verified control
+  using the [real sidecar component procedure](../../../../../.artifacts/13.4-latency.5cJRLpZ8/separate-reproduction.txt)
+  and [audited diagnostic inputs](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/reproduction.md).
+  Pin Folders `13ec655a8254796ef743c6b8eab78da02cf3d11c` and the
+  original references. Retain all observations including first use
+  and replacement. Distinguish winning, partial and peer installs.
+  Preserve every check and the original order. Report per-installation
+  upper bounds and limitations with reproducible commands, patches
+  and checksums. No additional managed timing deployment.
+- [ ] Only if the first step supports a material gain beyond the
+  observed 16 ms floor, prototype and test the narrowly scoped overlap
+  above in disposable EventStore. Stop on insufficient evidence, risk
+  or failure. No other optimization or change to the protocol.
+- [ ] Only after a verified safe gain, run the unchanged Folders checks
+  and deployments above. Keep the exact 500 ms requirement. Report any
+  steps not reached without awarding acceptance credit.
+
+### Approved failure diagnostic, 2026-12-25
+
+The [first component probe](../../../../../.artifacts/13.4-installation.yAt2apVA/observations.log)
+failed on the initial creation. Its collector printed only a generic
+exception and discarded peer output. Keep that failure. Jerome approved
+one diagnostic on a quieter host to recover measurements with bounded
+failure-stage labels and retained timings. Preserve each process's
+observations on failure. Keep the same EventStore diagnostic, component
+scenario, original assertions, process replacement and cleanup. Stop at
+the first failed check. Retain the command and evidence separately.
+No retry for a pass, product change, acceptance run or deployment.
+Return the findings before changing any product behavior.
+
+The [first run report](../../../../../.artifacts/13.4-installation.yAt2apVA/verification.md)
+records the validated EventStore diagnostic
+`ad13168faaf6dc079cbb218115d3472314be8f7d` directly on the control.
+The isolated Debug build and dependency audits passed. The stock
+FrontComposer qualification guard persisted. The component launcher
+exited 1 before the first digest comparison. The four possible probe
+checks cover journaling, the readiness observation, checkpoint integrity
+and batch completion. No retained record identifies which check failed.
+The one-minute load was 82 on 28 CPUs and all twelve samples had less
+than 10% idle time. Cause remains unknown. The collector retained no
+installation timings and the analyzer refused the incomplete input.
+All 22 evidence checksums verified. The sidecar and store were removed.
+
+### Installation decision, 2026-12-25
+
+**Stop before prototyping the overlap.** The most it could save
+in any measured installation was **6.2 ms** with unchanged read
+durations, perfect overlap and zero overhead. The earlier failed
+managed delivery needed **more than 16 ms** with the rest of the
+path held fixed. This component experiment provides no evidence of
+enough benefit to justify changing the installer.
+
+The [single diagnostic](../../../../../.artifacts/13.4-installation-diagnostic.kvMrZsrQ/observations.log)
+ran after two consecutive five-second samples with 30–40% idle CPU.
+Load was 35 on 28 CPUs at launch. All product binaries matched the
+first probe. The collector retained each role before evaluating the
+original checks. All 18 observations verified and all three selected
+checkpoint digests agreed on each of six creations. The first failure
+did not recur. Its cause remains unknown.
+
+| Coordinator installation | First creation | Second creation | Third creation |
+| --- | ---: | ---: | ---: |
+| Initial processes | ≤4.6 ms | ≤3.9 ms | ≤6.2 ms |
+| Replacement processes | ≤5.7 ms | ≤6.1 ms | ≤6.0 ms |
+
+These [upper bounds](../../../../../.artifacts/13.4-installation-diagnostic.kvMrZsrQ/bounds.log)
+sum the shorter duration of each eligible read pair, rounded up to
+tenths of a millisecond, within one installation. The coordinator won
+all six batch commits. Five installers wrote all ten participants.
+Two split the second creation. The Worker that wrote one physical
+row found the next pointer already present, excluding that pair.
+Across the six creations, 29 of 30 pairs qualified. The 60 successful
+participant writes and seven lost conditional writes reconciled.
+Adding overlapping receivers would overstate the opportunity.
+
+The [procedure](../../../../../.artifacts/13.4-installation-diagnostic.kvMrZsrQ/reproduction.md)
+used real Dapr and Redis with a fixture supplying native events.
+It measures the serial component and cannot establish deployed savings
+or the cause of the earlier managed miss. No runtime change, safety
+trial, managed or cold deployment, policy gate or PD10 rerun followed.
+Keep the verified control and all acceptance checks. Story 13.4 remains
+in progress with the 500 ms requirement unresolved.
+
+Independent checks reproduced the [pair calculations](../../../../../.artifacts/13.4-installation-diagnostic.kvMrZsrQ/pairs.log)
+and verified all 41 checksums across both probes. The sidecar, Redis
+container and private workspace were removed.
+
+### Possible next design review, pending approval
+
+Winston recommends closing this experiment. The [measured replacement](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/candidate-durations.log#L97)
+spent (25,50] ms releasing the named receiver's first outbound scan
+lease and (5,10] ms on the direct Worker. These are elapsed times.
+Recoverable savings are unknown. EventStore currently awaits release
+in `RouteCatalogInvocationHandler` before the gateway client decodes
+the range. The scanner then validates and folds it before requesting
+the independent final proof.
+
+Jerome could authorize a read-only EventStore design review of whether
+the first release can safely overlap that separately authorized final
+request after range validation. Require fresh admission, the entire
+prefix, final proof, revocation and generation checks, bounded cleanup
+and remote drain on every exit. Folders owns both hosts' independent
+visibility checks and the unchanged managed acceptance gate. Reject the
+idea if release must precede new admission, if any safeguard changes
+or if the evidence cannot support sufficient end-to-end benefit for
+both hosts. No implementation or further launch is authorized.
+
+### Approved read-only design review, 2026-12-25
+
+Jerome approved the [proposed design review](#possible-next-design-review-pending-approval)
+above. Review only the first outbound scan lease release and the
+independently authorized final proof request. Check the ordering and
+safety requirements against the verified EventStore control and the
+retained measurements for both hosts. Apply the stated rejection criteria
+and append the findings here. Use only local evidence and source, with
+`run-with-temp` for any disposable copies. Preserve all earlier work.
+No other edits, remote operations, implementation, builds, service or
+test launches, or deployment. The 500 ms gate remains open and Story
+13.4 stays in progress.
+
+### Outbound scan lease review, 2026-12-25
+
+**Reject the overlap.** The [verified EventStore control](../../../../../.artifacts/13.4-installer.xZf2dc/installer.bundle)
+requires successful disposal of the first lease before this scan can
+proceed. The measured work before the next admission cannot cover the
+delay on both hosts. Source lines below refer to that control,
+`ad5a47a729a496f6ec9b1aea83a09e8c6d932795`.
+
+**Ordering.** `RouteCatalogInvocationHandler.cs:266–289` awaits disposal
+in `finally` before returning the range response. A release failure
+stops the scan before `EventStoreGatewayClient.cs:297–315` buffers,
+decodes and validates the page. `NativeSourceScanner.cs:56–123` checks
+retention and incarnation, folds the contiguous prefix, then requests
+the independent empty current page. It retries on head change and
+requires the matching proof and full prefix digest before completion.
+Dispatching early could send a request even when release fails.
+
+**Admission and cleanup.** Overlapping dispatches can share a live
+generation fence. Each page still needs peer binding, workload
+authorization and its own signed proof. Fresh admission must refuse
+revoked trust, a pending generation, a changed epoch or an invalid
+fence. The last unambiguous reference removes the durable fence.
+That release and the next acquisition use the same local gate
+(`RouteCatalogAuthority.cs:293–296,519–567,830–868`). The exception for
+a callback already holding the gate does not apply here. Keeping a
+reference open through the next admission changes that ordering.
+
+Release retries write conflicts without a deadline. The scan bounds
+the caller's wait and holds a provider slot through actual completion.
+Detached disposal would lose that accounting and failure propagation.
+Cancellation before enrollment starts no call. Every exit must track
+enrolled work until it drains and retain ambiguous fences for reconciliation
+(`AuthoritativeStreamReadDeadline.cs:55–118`,
+`RouteCatalogDispatchLease.cs:125–219`).
+
+**Measured replacement.** I verified the local bundle chain and both
+diagnostic parents, checked the [diagnostic checksums](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/SHA256SUMS)
+and compared [phase 8](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/reproduction.md#L84)
+caller records. Times are milliseconds.
+
+| Diagnostic | Named Server release | Direct Worker release | Both confirmed |
+| --- | ---: | ---: | --- |
+| [Control](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/control-timings.log#L156) | (10,25] | (5,10] | By 500 |
+| [Preparation candidate](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/candidate-timings.log#L164) | (25,50] | (5,10] | After 500 |
+
+The table measures first-page disposal. For the candidate's final
+request, the elapsed bands from `caller` through signing, assertion,
+headers and admission entry to the first `local-start` total at most
+**14 ms** on each host (1 + 10 + 1 + 1 + 1). Even allowing preparation
+after range validation to overlap disposal, the shorter interval caps
+that overlap at **14 ms on Server and 10 ms on Workers** if release
+stays first at the gate and durations stay fixed.
+
+[Server](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/candidate-timings.log#L177)
+and [Workers](../../../../../.artifacts/13.4-diagnostic.ziuzhmKO/candidate-timings.log#L169)
+each finished rows after 500 ms and took over 16 ms more to confirm.
+The broker made no scan in this phase. The candidate's third Worker
+request was a separate handoff proof. These concurrent paths cannot
+be added. Neither diagnostic establishes savings or explains the clean
+replacement miss.
+
+Keep both hosts' independent selected checkpoint checks and the
+[managed acceptance gate](../../../../../tests/Hexalith.Folders.AppHost.Tests/ReadinessAcceptanceTests.cs#L49)
+unchanged. No implementation, build, test or deployment followed.
+Story 13.4 remains in progress with the 500 ms gate open.
+
+### Decision on outbound scan lease release, 2026-12-25
+
+Jerome accepted the [review recommendation](#outbound-scan-lease-review-2026-12-25)
+and closed the proposal to overlap lease release with the final proof
+request. Keep the existing disposal order and independent authorization
+for every page. Story 13.4 remains in progress pending evidence that
+both hosts meet the unchanged 500 ms limit after replacement.
