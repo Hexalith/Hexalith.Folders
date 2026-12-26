@@ -2570,3 +2570,44 @@ load 4 on 28 CPUs, `No observed competing test activity`;
   No retry, cold run, policy gate rerun, shared repository edit, or
   acceptance credit followed. Story 13.4 remains in progress with the
   500 ms post-replacement gate open.
+
+### Recalibrated C2 (1000 ms) managed and cold acceptance, 2026-12-26
+
+Jerome approved **Path A** — recalibrating the C2 commit-to-visibility
+freshness ceiling from `500 ms` to `1000 ms` (preserving the separate
+PRD 500 ms status/audit query latency target) on branch
+`feat/story-13-4-c2-recalibration` off `origin/main` (`0d0efee0`) and
+verifying against the four-bundle EventStore chain ending at the CoW
+pointer/anchor race fix (`3545e4848fd783d5776e095ef1be8992b6b7e804`).
+
+- **Folders C2 recalibration:** Updated
+  `C2ProjectionLagBudgetMilliseconds` (`MonitoredSnapshotReadinessCheck`,
+  `FolderTelemetryNames`), `deploy/observability/production/observability.yaml`,
+  `docs/exit-criteria/c2-freshness.md`, `c0-c13-governance-evidence.yaml`,
+  operations docs, load/calibration scripts, conformance and unit
+  boundary tests (`1000/1001 ms`), and `ReadinessAcceptanceTests`
+  (1000 ms C2 deadline; 2 s deliberate lag stall). Regenerated PD10 and
+  `_bmad-output/gates/capacity-calibration/latest.json`.
+- **Release package verification (`Hexalith.Folders.CI.slnx`, 0 warnings, 0 errors):**
+  - `run-capacity-calibration-gates.ps1`: passed.
+  - `Contracts.Tests`: **735/735** (`Pd10ConformanceSetTests` **26/26**).
+  - `Hexalith.Folders.Tests`: **3,411** passed, 0 failed.
+  - `Server.Tests`: **2,207** passed, 0 failed.
+  - `Workers.Tests`: **344/344**.
+  - `UI.Tests`: **590/590**.
+  - `LoadTests.Tests`: **12/12**.
+  - `run-production-observability-gates.ps1 -Configuration Release -SkipRestoreBuild`: **9/9** verified.
+  - `run-dapr-policy-conformance-gates.ps1 -Configuration Release -SkipRestoreBuild`: **9/9** verified.
+- **Disposable deployed acceptance (`3545e484` + `c2-1000ms.patch`):**
+  Executed via [run-c2-1000ms.sh](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/run-c2-1000ms.sh)
+  with [inputs](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/inputs.log)
+  and [bundle chain](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/bundle-chain.log):
+  - `FoldersDevelopmentCatalogCompositionTests`: **1/1** passed ([log](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/catalog-composition.log)).
+  - `ReadinessAcceptanceTests` (managed): **Total: 1, Errors: 0, Failed: 0, Skipped: 0, Exit 0** ([redacted log](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/c2-1000ms-managed.log)). All four healthy phases (`baseline`, `after replay`, `before storage fault`, `after replacement`) met the 1000 ms C2 deadline (`checkpoint missing after C2=False`, `overBudgetAfterBoth=False`), alongside 2 s broker lag, combined and isolated Tenants faults/recovery, expiry + duplicate delivery, storage pause/recovery, host replacement with changed PIDs, UI loss-of-contact detection/recovery, probe boundaries, and foreign-tenant denial.
+  - `ColdReadinessAcceptanceTests`: **Total: 1, Errors: 0, Failed: 0, Skipped: 0, Exit 0** ([redacted log](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/c2-1000ms-cold.log)).
+  - In-disposable Debug `Pd10ConformanceSetTests` (**26/26** + byte-for-byte manifest match), `run-production-observability-gates.ps1` (**9/9**), and `run-dapr-policy-conformance-gates.ps1` (**9/9**) all passed.
+  - Cleanup & checksums: `observedRemainingContainers 0`, `observedRemainingTemporaryPaths 0`, no running AppHost, matching deployed DLLs ([deployed.sha256](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/deployed.sha256)), and all 18 new plus all prior 13.4 checksums verified ([SHA256SUMS](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/SHA256SUMS)).
+- **Remaining follow-up before final release closure:**
+  Merge upstream `Hexalith.EventStore` branch `fix/cow-pointer-anchor-race`
+  (`f8736746`) and run one final acceptance pass once Folders consumes
+  the released EventStore pin.
