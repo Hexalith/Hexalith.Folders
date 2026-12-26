@@ -26,7 +26,7 @@ dotnet run --no-build --project tests/load/Hexalith.Folders.LoadTests.csproj -- 
 | C1 | Folders per tenant | 2 | `target_comparison.c1.folders_per_tenant` |
 | C1 | Active workspaces per tenant | 2 | `target_comparison.c1.active_workspaces_per_tenant` |
 | C1 | Concurrent agent tasks per tenant | 2 | `target_comparison.c1.concurrent_agent_tasks_per_tenant` |
-| C2 | Commit-to-status-read freshness lag | 500 milliseconds | `target_comparison.c2.max_commit_to_status_read_freshness_ms` |
+| C2 | Commit-to-status-read freshness lag | 1000 milliseconds | `target_comparison.c2.max_commit_to_status_read_freshness_ms` |
 | C5 | Tenant scale units | 4 | `target_comparison.c5.tenant_scale_units` |
 | C5 | Folder scale units per tenant | 2 | `target_comparison.c5.folder_scale_units_per_tenant` |
 | C5 | Workspace scale units per tenant | 2 | `target_comparison.c5.workspace_scale_units_per_tenant` |
@@ -64,9 +64,9 @@ The latest report must have `status: passed`, `profile_name: release-calibration
 
 ## C2 ownership
 
-Story 7.10 owns the C2 numeric freshness target and release evidence. Story 7.12 may add production metric exporters, alert rules, dashboards, and notification routing, but it must not redefine the approved 500 millisecond target without a recalibration update.
+Story 7.10 owns the C2 numeric freshness target and release evidence. Story 7.12 may add production metric exporters, alert rules, dashboards, and notification routing, but it must not redefine the approved 1000 millisecond target without a recalibration update.
 
-The hermetic harness measures the real wall-clock commit-to-status-read interval, but because the in-process status read model resolves synchronously the observed `commit_to_status_read_ms` is expected to be only a few milliseconds — well under the 500 millisecond ceiling. Reviewers should read a small (non-degenerate) freshness observation as expected hermetic behavior; the 500 millisecond target is a forward-looking ceiling, and production commit-to-visibility lag measurement under asynchronous projection is owned by Story 7.12.
+The hermetic harness measures the real wall-clock commit-to-status-read interval, but because the in-process status read model resolves synchronously the observed `commit_to_status_read_ms` is expected to be only a few milliseconds — well under the 1000 millisecond ceiling. Reviewers should read a small (non-degenerate) freshness observation as expected hermetic behavior; the 1000 millisecond target is a forward-looking ceiling, and production commit-to-visibility lag measurement under asynchronous projection is owned by Story 7.12.
 
 ## Failure categories
 

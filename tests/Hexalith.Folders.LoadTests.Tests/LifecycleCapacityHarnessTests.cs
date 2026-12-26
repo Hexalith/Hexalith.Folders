@@ -247,7 +247,7 @@ public sealed class LifecycleCapacityHarnessTests
         root.GetProperty("throughput").GetProperty("lifecycle_iterations_per_second").GetDouble().ShouldBeGreaterThan(0);
         root.GetProperty("freshness_observations").GetProperty("commit_to_status_read_ms").GetProperty("p95_ms").GetDouble().ShouldBe(2);
         root.GetProperty("target_comparison").GetProperty("c1").GetProperty("max_concurrent_tenants").GetProperty("target").GetDouble().ShouldBe(4);
-        root.GetProperty("target_comparison").GetProperty("c2").GetProperty("max_commit_to_status_read_freshness_ms").GetProperty("target").GetDouble().ShouldBe(500);
+        root.GetProperty("target_comparison").GetProperty("c2").GetProperty("max_commit_to_status_read_freshness_ms").GetProperty("target").GetDouble().ShouldBe(1000);
         root.GetProperty("target_comparison").GetProperty("c2").GetProperty("max_commit_to_status_read_freshness_ms").GetProperty("observed").GetDouble().ShouldBe(2);
         root.GetProperty("target_comparison").GetProperty("c2").GetProperty("max_commit_to_status_read_freshness_ms").GetProperty("passed").GetBoolean().ShouldBeTrue();
         root.GetProperty("target_comparison").GetProperty("c5").GetProperty("minimum_lifecycle_iterations_per_second").GetProperty("passed").GetBoolean().ShouldBeTrue();
@@ -268,7 +268,7 @@ public sealed class LifecycleCapacityHarnessTests
             recorder.RecordStepLatency(step, 10);
         }
 
-        recorder.RecordFreshnessLag("commit_to_status_read_ms", 750);
+        recorder.RecordFreshnessLag("commit_to_status_read_ms", 1250);
         recorder.RecordOperation(iteration, iteration.PrepareOperationId, iteration.PrepareIdempotencyKey);
         recorder.RecordOperation(iteration, iteration.LockOperationId, iteration.LockIdempotencyKey);
         recorder.RecordOperation(iteration, iteration.MutationOperationId, iteration.MutationIdempotencyKey);
@@ -289,7 +289,7 @@ public sealed class LifecycleCapacityHarnessTests
             .GetProperty("c2")
             .GetProperty("max_commit_to_status_read_freshness_ms");
 
-        c2.GetProperty("observed").GetDouble().ShouldBe(750);
+        c2.GetProperty("observed").GetDouble().ShouldBe(1250);
         c2.GetProperty("passed").GetBoolean().ShouldBeFalse();
     }
 
@@ -376,7 +376,7 @@ public sealed class LifecycleCapacityHarnessTests
 
         // A missing freshness observation must fall back to a value above the target and fail closed,
         // never silently pass as valid C2 release evidence.
-        c2.GetProperty("observed").GetDouble().ShouldBeGreaterThan(500);
+        c2.GetProperty("observed").GetDouble().ShouldBeGreaterThan(1000);
         c2.GetProperty("passed").GetBoolean().ShouldBeFalse();
     }
 

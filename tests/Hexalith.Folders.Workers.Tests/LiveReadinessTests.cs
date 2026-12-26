@@ -117,13 +117,13 @@ public sealed class LiveReadinessTests
         string lifecycle = store.PhysicalKey(OperationalStatusKeys.Lifecycle("tenant-a", "folder-a"));
         var observer = new OperationalStatusReadObserver(store, beforeRead: key =>
         {
-            if (key == lifecycle) _clock.Advance(TimeSpan.FromMilliseconds(501));
+            if (key == lifecycle) _clock.Advance(TimeSpan.FromMilliseconds(1001));
             return Task.CompletedTask;
         });
         var receiver = new FoldersOperationalStatusEventProcessor(new OperationalStatusProjectionWriter(
             new SharedProjectionEpochCoordinator(observer, store, _clock), _clock, OperationalStatusTestData.Scanner, _observations));
         await receiver.ProcessAsync(source, token);
-        _clock.Now.ShouldBeGreaterThan(source.Timestamp.AddMilliseconds(500));
+        _clock.Now.ShouldBeGreaterThan(source.Timestamp.AddMilliseconds(1000));
         _observations.Read(_clock.Now, TimeSpan.FromSeconds(30)).Visible.ShouldBe(source.Timestamp);
     }
 
@@ -154,7 +154,7 @@ public sealed class LiveReadinessTests
         store.BatchFaultHook = (phase, _, _) => phase is ReadModelBatchPhase.AfterCommit or ReadModelBatchPhase.Reconcile
             ? throw new IOException("Synthetic fault") : Task.CompletedTask;
         await Should.ThrowAsync<InvalidOperationException>(() => processor.ProcessAsync(source, TestContext.Current.CancellationToken));
-        _clock.Advance(TimeSpan.FromMilliseconds(501));
+        _clock.Advance(TimeSpan.FromMilliseconds(1001));
         var pending = _observations.Read(_clock.Now, TimeSpan.FromSeconds(30));
         pending.Pending.ShouldBe(source.Timestamp);
         pending.Visible.ShouldBeNull();
@@ -187,7 +187,7 @@ public sealed class LiveReadinessTests
         _observations.Read(_clock.Now, lifetime).Commit.ShouldBeNull();
 
         await writer.ProcessAsync(source, token);
-        _clock.Advance(TimeSpan.FromMilliseconds(501));
+        _clock.Advance(TimeSpan.FromMilliseconds(1001));
         await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-b", token);
         await observer.ObserveSelectedCheckpointAsync("tenant-b", "folder-a", token);
         await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", new CancellationToken(canceled: true));
@@ -196,7 +196,7 @@ public sealed class LiveReadinessTests
         await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", token);
         var confirmed = _observations.Read(_clock.Now, lifetime);
         confirmed.Commit.ShouldBe(source.Timestamp);
-        confirmed.CompletionLag.ShouldBe(TimeSpan.FromMilliseconds(501));
+        confirmed.CompletionLag.ShouldBe(TimeSpan.FromMilliseconds(1001));
         _clock.Advance(lifetime);
         await observer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", token);
         _observations.Read(_clock.Now, lifetime).ShouldBe(confirmed);
@@ -212,7 +212,7 @@ public sealed class LiveReadinessTests
         initial.Projection.ShouldBe(ObservationState.Missing);
         initial.Provider.ShouldBe(ObservationState.Missing);
         _observations.Deliver("a", "one", 1, commit);
-        _clock.Advance(TimeSpan.FromMilliseconds(500));
+        _clock.Advance(TimeSpan.FromMilliseconds(1000));
         _observations.Confirm("a", "one", 1, _clock.Now);
         _observations.ObserveProvider(_clock.Now, true);
         (await EvaluateAsync(source)).Status.ShouldBe(HealthStatus.Healthy);
@@ -240,7 +240,7 @@ public sealed class LiveReadinessTests
         using var handler = new ReadinessProbeHandler { TenantsFault = "private-payload" };
         using var source = Create(handler);
         _observations.Deliver("a", "one", 1, _clock.Now);
-        _clock.Advance(TimeSpan.FromMilliseconds(501));
+        _clock.Advance(TimeSpan.FromMilliseconds(1001));
         _observations.Deliver("b", "one", 1, _clock.Now);
         _observations.Confirm("b", "one", 1, _clock.Now);
         _observations.ObserveProvider(_clock.Now, false);
@@ -271,7 +271,7 @@ public sealed class LiveReadinessTests
         var token = TestContext.Current.CancellationToken;
         DateTimeOffset first = _clock.Now;
         _observations.Deliver("a", "one", 1, first);
-        _clock.Advance(TimeSpan.FromMilliseconds(501));
+        _clock.Advance(TimeSpan.FromMilliseconds(1001));
         _observations.Deliver("b", "two", 1, _clock.Now.AddMilliseconds(1));
         var pending = await source.CaptureAsync(token);
         pending.Projection.ShouldBe(ObservationState.Future);

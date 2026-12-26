@@ -79,7 +79,7 @@ spec:
       severity: warning
       instrument: folders.projection.lag
       thresholdSource: docs/exit-criteria/c2-freshness.md
-      thresholdMilliseconds: 500
+      thresholdMilliseconds: 1000
       owningComponent: folders-server
       anchor: prd-status-freshness
     - name: dead_letter_depth

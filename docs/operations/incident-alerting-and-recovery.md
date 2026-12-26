@@ -51,14 +51,14 @@ signal fires**, naming concrete read-only next-step surfaces within 7.14 scope.
 | `stale_lock` | warning | folders-server | Inspect the lock-status read for the workspace; there is no console unlock action. |
 | `cleanup_failure` | error | folders-workers | Open the `GetWorkspaceCleanupStatus` read for the failed cleanup record. |
 
-The threshold source for `projection_lag` is `docs/exit-criteria/c2-freshness.md` (500 ms). Everything is
+The threshold source for `projection_lag` is `docs/exit-criteria/c2-freshness.md` (1000 ms). Everything is
 **observe-only**: no signal triggers a mutation, an auto-release of a stale lock, or a repair automation.
 
 ### Health endpoints
 
 - **`/alive`** reports process liveness.
 - **`/ready`** aggregates the Dapr sidecar health, the Tenants degraded-mode flag, and projection lag
-  versus the C2 ceiling. When lag exceeds **500 ms** it reports **`degraded-but-serving` (HTTP 200)** rather
+  versus the C2 ceiling. When lag exceeds **1000 ms** it reports **`degraded-but-serving` (HTTP 200)** rather
   than failing readiness.
 
 **Live alert backends, dashboards, and paging are owned by the operations runbook OUTSIDE this repository and

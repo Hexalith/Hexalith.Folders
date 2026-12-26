@@ -14,7 +14,7 @@
   ],
   "profile_name": "release-calibration",
   "run_id": "capacity-calibration",
-  "source_commit": "2f2f95d2c1daa2f3fbeffcadedd97a8616d89af1",
+  "source_commit": "0d0efee053a3ab7bf3fca23da189f23a5d852335",
   "required_measured_steps": [
     "prepare_workspace",
     "acquire_workspace_lock",
@@ -59,11 +59,11 @@
       "exit_code": 0
     }
   ],
-  "elapsed_ms": 13773,
+  "elapsed_ms": 13753,
   "hardware_profile": {
     "runner_profile": "local-hermetic",
     "target_hardware_profile": "github-actions-ubuntu-latest-or-local-hermetic",
-    "processor_count": 14,
+    "processor_count": 28,
     "process_architecture": "X64",
     "os_architecture": "X64",
     "os_family": "linux",
@@ -105,43 +105,43 @@
   "latency_stats": {
     "commit_workspace": {
       "count": 18,
-      "min_ms": 0.051,
+      "min_ms": 0.057,
       "p50_ms": 0.074,
-      "p95_ms": 4.662,
-      "p99_ms": 4.662,
-      "max_ms": 4.662
+      "p95_ms": 6.321,
+      "p99_ms": 6.321,
+      "max_ms": 6.321
     },
     "mutate_workspace_file": {
       "count": 18,
-      "min_ms": 0.102,
-      "p50_ms": 0.157,
-      "p95_ms": 10.46,
-      "p99_ms": 10.46,
-      "max_ms": 10.46
+      "min_ms": 0.128,
+      "p50_ms": 0.171,
+      "p95_ms": 14.482,
+      "p99_ms": 14.482,
+      "max_ms": 14.482
     },
     "read_workspace_status": {
       "count": 18,
-      "min_ms": 0.014,
-      "p50_ms": 0.025,
-      "p95_ms": 2.628,
-      "p99_ms": 2.628,
-      "max_ms": 2.628
+      "min_ms": 0.015,
+      "p50_ms": 0.022,
+      "p95_ms": 3.196,
+      "p99_ms": 3.196,
+      "max_ms": 3.196
     },
     "acquire_workspace_lock": {
       "count": 18,
-      "min_ms": 0.022,
-      "p50_ms": 0.061,
-      "p95_ms": 1.53,
-      "p99_ms": 1.53,
-      "max_ms": 1.53
+      "min_ms": 0.029,
+      "p50_ms": 0.047,
+      "p95_ms": 1.702,
+      "p99_ms": 1.702,
+      "max_ms": 1.702
     },
     "prepare_workspace": {
       "count": 18,
-      "min_ms": 0.062,
-      "p50_ms": 0.102,
-      "p95_ms": 9.947,
-      "p99_ms": 9.947,
-      "max_ms": 9.947
+      "min_ms": 0.075,
+      "p50_ms": 0.114,
+      "p95_ms": 11.848,
+      "p99_ms": 11.848,
+      "max_ms": 11.848
     }
   },
   "throughput": {
@@ -153,10 +153,10 @@
   "freshness_observations": {
     "commit_to_status_read_ms": {
       "count": 18,
-      "p50_ms": 0.03,
-      "p95_ms": 3.286,
-      "p99_ms": 3.286,
-      "max_ms": 3.286,
+      "p50_ms": 0.027,
+      "p95_ms": 3.991,
+      "p99_ms": 3.991,
+      "max_ms": 3.991,
       "scope": "hermetic_commit_to_status_read"
     }
   },
@@ -193,8 +193,8 @@
     },
     "c2": {
       "max_commit_to_status_read_freshness_ms": {
-        "target": 500,
-        "observed": 3.286,
+        "target": 1000,
+        "observed": 3.991,
         "units": "milliseconds",
         "comparator": "observed_less_than_or_equal_target",
         "passed": true

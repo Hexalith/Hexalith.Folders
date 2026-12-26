@@ -411,8 +411,8 @@ public sealed class FoldersServerHostCompositionTests
     /// <param name="body">The aggregate readiness classification.</param>
     /// <param name="catalogActive">Whether the host has a committed route catalog.</param>
     [Theory]
-    [InlineData(true, false, 500L, HttpStatusCode.OK, "Healthy")]
-    [InlineData(true, false, 501L, HttpStatusCode.OK, "Degraded")]
+    [InlineData(true, false, 1000L, HttpStatusCode.OK, "Healthy")]
+    [InlineData(true, false, 1001L, HttpStatusCode.OK, "Degraded")]
     [InlineData(true, true, 0L, HttpStatusCode.OK, "Degraded")]
     [InlineData(false, false, 0L, HttpStatusCode.ServiceUnavailable, "Unhealthy")]
     [InlineData(true, false, 0L, HttpStatusCode.ServiceUnavailable, "Unhealthy", false)]

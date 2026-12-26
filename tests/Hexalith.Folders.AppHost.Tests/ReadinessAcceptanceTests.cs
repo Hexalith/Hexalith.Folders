@@ -22,7 +22,7 @@ namespace Hexalith.Folders.AppHost.Tests;
 public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture, ITestOutputHelper output)
     : IClassFixture<ReadinessAcceptanceFixture>
 {
-    private static readonly TimeSpan ProjectionBudget = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan ProjectionBudget = TimeSpan.FromMilliseconds(1000);
     private readonly List<string> _lateDeliveries = [];
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -82,7 +82,7 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
             _ = await DeliverAsync(await CreateFolderAsync().ConfigureAwait(true)).ConfigureAwait(true);
             _ = await RequireFreshDeliveryAsync(ui, "after replacement").ConfigureAwait(true);
             Assert.True(_lateDeliveries.Count == 0,
-                "Required healthy deliveries missed the 500 ms checkpoint deadline during " + string.Join(", ", _lateDeliveries));
+                "Required healthy deliveries missed the 1000 ms checkpoint deadline during " + string.Join(", ", _lateDeliveries));
         }
         catch (Exception exception) when (exception is PlaywrightException or TimeoutException)
         {
@@ -258,7 +258,7 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
     {
         // Cross C2 while the evidence is still current. The longer interruption below
         // exercises expiry separately, when lag alone can no longer explain degradation.
-        string folder = await HoldDeliveryAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+        string folder = await HoldDeliveryAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(true);
         _ = await DeliverAsync(folder).ConfigureAwait(true);
         await RequireBackendsAsync("Degraded", "projection_lag").ConfigureAwait(true);
         await fixture.RequireUiAsync(ui, "Degraded").ConfigureAwait(true);

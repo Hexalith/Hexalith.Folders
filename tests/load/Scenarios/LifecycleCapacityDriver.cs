@@ -211,7 +211,7 @@ public sealed class LifecycleCapacityDriver
         // read. The domain clock is a FixedTimeProvider, so a clock-based delta would be 0; the
         // monotonic Stopwatch elapsed is the genuine hermetic commit-to-status-read freshness sample.
         // It traces to observed harness work and lets the C2 target comparison fail closed if the
-        // status-read path ever regresses past the 500 ms target. Falls back to the status-read
+        // status-read path ever regresses past the 1000 ms target. Falls back to the status-read
         // latency when invoked without a preceding accepted commit (focused unit tests).
         double commitToStatusReadMs = _committedTimestamp == 0
             ? stopwatch.Elapsed.TotalMilliseconds

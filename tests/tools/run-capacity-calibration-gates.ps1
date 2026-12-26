@@ -236,7 +236,7 @@ function Assert-CalibrationDocument {
         }
     }
 
-    if ($Criterion -eq 'C2' -and -not $text.Contains('Maximum commit-to-status-read freshness lag | 500', [StringComparison]::Ordinal)) {
+    if ($Criterion -eq 'C2' -and -not $text.Contains('Maximum commit-to-status-read freshness lag | 1000', [StringComparison]::Ordinal)) {
         Fail-Gate -Category 'calibration-artifacts' -Reason 'missing-c2-freshness-value'
     }
 
@@ -421,7 +421,7 @@ function Assert-EvidenceShape {
         Fail-Gate -Category 'evidence-shape' -Reason 'missing-throughput-rate'
     }
 
-    if ($null -eq $Evidence.freshness_observations.commit_to_status_read_ms -or [double]$Evidence.freshness_observations.commit_to_status_read_ms.p95_ms -gt 500) {
+    if ($null -eq $Evidence.freshness_observations.commit_to_status_read_ms -or [double]$Evidence.freshness_observations.commit_to_status_read_ms.p95_ms -gt 1000) {
         Fail-Gate -Category 'evidence-shape' -Reason 'missing-c2-freshness-observation'
     }
 

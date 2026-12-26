@@ -2503,3 +2503,70 @@ against both `ad5a47a7` and current `references/Hexalith.EventStore`
 `HEAD` (`1b4c6f5a6`). No shared repository edit, pin change or
 deployment followed. Story 13.4 remains in progress with the 500 ms
 managed gate open.
+
+### Upstream EventStore branch push, 2026-12-25
+
+Jerome authorized applying the fix upstream in `Hexalith.EventStore`
+together with the AD-34 Builds catalog pin refresh and the pinned MSAL
+`4.94.0` diagnostic alignment needed for `check.py` to pass on fresh
+`origin/main` (`510a3040238ab6792d803e52330dcdfe42d0cb1d`, Builds
+`v6.24.2` `62ebf2f5dee1d18e635d7d32b521728482bdb7f0`). Executed in a
+clean standalone `run-with-temp` clone via
+[apply-upstream-full.sh](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/apply-upstream-full.sh)
+without touching `/home/administrator/projects/hexalith/eventstore` or
+any Folders submodule pin.
+
+Pushed branch `fix/cow-pointer-anchor-race` to
+`https://github.com/Hexalith/Hexalith.EventStore.git` with three
+`guard_tools` commitlint-validated commits
+([commitlint log](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/upstream-commitlint-final.log)):
+
+1. `ea0c484504d511e03f3eaff36d660a18eba4d562` — `fix(architecture): refresh AD-34 Dapr boundary pins for Builds catalog` (`DaprInfrastructureBoundaryTests` 39/39).
+2. `a907dfc4cdbbd3980e985f602b8f8b15ecdafa62` — `fix(payload-protection): align pinned MSAL diagnostic version to 4.94.0` (`AzureKeyVault.Tests` 192/192).
+3. `f87367465c7301ee947828445aa23ad45c3c9748` — `fix(projections): recheck copy-on-write pointer after concurrent anchor read` (`SharedProjectionCopyOnWriteIdentityRaceTests` 14/14; analyzers clean).
+
+Full `python3 references/Hexalith.Builds/check.py` exited 0 across all
+21 Release test assemblies (**22,564 succeeded, 0 failed, 60 skipped**,
+[check.py log](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/upstream-check-py-final-2.log)).
+Verified remote ref `refs/heads/fix/cow-pointer-anchor-race` at
+`f87367465c7301ee947828445aa23ad45c3c9748`
+([push log](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/upstream-push-final.log)).
+Story 13.4 remains in progress with the 500 ms managed gate open.
+
+### Managed acceptance against CoW fix, 2026-12-25
+
+Ran one clean, uninstrumented managed-tenant invocation of
+`ReadinessAcceptanceTests` in a disposable `run-with-temp` workspace
+against Folders `13ec655a8254796ef743c6b8eab78da02cf3d11c`, the audited
+reference pins ([inputs](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/inputs.log))
+with `YamlDotNet 18.1.2`, and the verified four-bundle EventStore chain
+ending at the CoW pointer/anchor race fix
+`3545e4848fd783d5776e095ef1be8992b6b7e804`
+([bundle log](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/bundle-chain.log),
+[runner](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/run-cow-managed.sh)).
+Prelaunch waited for two consecutive quiet windows (`70–90%` idle,
+load 4 on 28 CPUs, `No observed competing test activity`;
+[headroom](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/cow-managed-headroom.log)).
+
+- **Outcome (`Total: 1, Errors: 0, Failed: 1, Skipped: 0`, exit 1):**
+  Every functional phase passed end-to-end with zero `Conflict/Identity`,
+  including `baseline` (Healthy ≤500 ms), 1 s broker lag + combined
+  Tenants outage/recovery, expiry + duplicate delivery, `after replay`
+  (Healthy ≤500 ms — previously blocked by the CoW race), isolated
+  Tenants outage/recovery, `before storage fault` (Healthy ≤500 ms),
+  storage pause/recovery with durable checkpoint intact, and host
+  replacement (changed PIDs, UI loss-of-contact detection and recovery,
+  probe boundaries, foreign-tenant denial, and checkpoint preservation).
+- **Sole failure:** `after replacement` missed the unchanged 500 ms C2
+  checkpoint deadline (`checkpoint missing after C2=True`,
+  `overBudgetAtRead=False overBudgetAfterBoth=True`, Server and UI
+  reported `Degraded` / `projection_lag`;
+  [redacted log](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/cow-managed.log)).
+- **Cleanup & integrity:** `observedRemainingContainers 0`,
+  `observedRemainingTemporaryPaths 0`, no running AppHost, matching
+  deployed DLL digests ([deployed.sha256](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/deployed.sha256)),
+  and all 11 new plus all prior 13.4 checksums verified
+  ([SHA256SUMS](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/SHA256SUMS)).
+  No retry, cold run, policy gate rerun, shared repository edit, or
+  acceptance credit followed. Story 13.4 remains in progress with the
+  500 ms post-replacement gate open.
