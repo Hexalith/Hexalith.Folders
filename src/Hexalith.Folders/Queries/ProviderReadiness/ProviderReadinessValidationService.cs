@@ -308,9 +308,12 @@ public sealed partial class ProviderReadinessValidationService(
             : MapFailure(discovery, providerBindingRef, tenantAccess.ProjectionWatermark);
 
         // TargetEvidence.ObservedAt may be the binding date. Only the completed, authorized
-        // provider call is new evidence, and no preflight denial may supply it.
-        ObserveAuthorizedOutcome(_observations, discoveryRequest.AuthorizationEvidence,
-            discovery.FailureCategory, result.Status == Ready && discovery.Profile?.TargetEvidence.IsStale == false, _clock.UtcNow);
+        // provider call is new evidence, and no preflight denial or stale binding metadata may supply it.
+        if (discovery.Profile?.TargetEvidence.IsStale != true)
+        {
+            ObserveAuthorizedOutcome(_observations, discoveryRequest.AuthorizationEvidence,
+                result.FailureCategory, result.Status == Ready, _clock.UtcNow);
+        }
         await StoreAsync(
             result,
             managedTenantId,

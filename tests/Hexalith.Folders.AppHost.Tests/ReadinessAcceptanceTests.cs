@@ -383,11 +383,19 @@ public sealed class ReadinessAcceptanceTests(ReadinessAcceptanceFixture fixture,
                     _ => "current",
                 };
                 Assert.True(freshness.GetProperty("projection").GetString() == projection);
+                if (!worker)
+                {
+                    Assert.True(freshness.GetProperty("memories").GetString() == "current");
+                }
+                if (projectionReason == "projection_missing")
+                {
+                    Assert.True(freshness.GetProperty("provider").GetString() == "missing");
+                    reasons.Contains("provider_missing", StringComparer.Ordinal).ShouldBeTrue();
+                }
                 if (projection == "current")
                 {
                     if (!worker)
                     {
-                        Assert.True(freshness.GetProperty("memories").GetString() == "current");
                         Assert.True(freshness.GetProperty("provider").GetString() == "current");
                     }
                     lagging.ShouldBe(projectionReason == "projection_lag");

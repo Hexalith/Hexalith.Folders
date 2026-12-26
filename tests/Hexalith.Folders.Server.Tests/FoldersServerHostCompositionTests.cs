@@ -725,4 +725,314 @@ public sealed class FoldersServerHostCompositionTests
         endpoint.Metadata.OfType<IAuthorizeData>()
             .ShouldContain(authorize => authorize.Policy == policyName);
     }
+
+    /// <summary>Rejects out-of-range observation lifetimes, invalid dev/test app IDs, and non-loopback or credential-bearing Dapr endpoints at startup.</summary>
+    [Theory]
+    [InlineData("Development", "Folders:Readiness:ObservationLifetimeSeconds", "0")]
+    [InlineData("Development", "Folders:Readiness:ObservationLifetimeSeconds", "3601")]
+    [InlineData("Development", "Folders:Readiness:TenantsAppId", "other-tenants")]
+    [InlineData("Development", "Folders:Readiness:EventStoreAppId", "eventstore-bad/path")]
+    [InlineData("Development", "Folders:Readiness:MemoriesAppId", "memories-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("Production", "DAPR_HTTP_ENDPOINT", "http://example.invalid:3500")]
+    [InlineData("Production", "DAPR_HTTP_ENDPOINT", "ftp://localhost:3500")]
+    [InlineData("Production", "DAPR_HTTP_ENDPOINT", "http://user:pass@localhost:3500")]
+    [InlineData("Production", "DAPR_HTTP_PORT", "not-a-port")]
+    public void ReadinessRegistrationFailsClosedOnInvalidSettingsAtStartup(string environment, string key, string value)
+    {
+        Should.Throw<InvalidOperationException>(() =>
+            FoldersProductionTestHost.CreateBuilder(new Dictionary<string, string?> { [key] = value }, environment));
+    }
+
+    /// <summary>Verifies Production ignores isolated app-ID overrides, falls back on empty env vars, forwards dapr-api-token, wraps SDK checks with a 3 s timeout, and keeps EventStore unstarved while Memories stalls.</summary>
+    [Fact]
+    public async Task ReadinessRegistrationEnforcesProductionAppIdsTokenHeaderSdkWrappingAndConnectionHeadroom()
+    {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        ConcurrentQueue<(string Path, string? ApiToken)> observed = new();
+        TaskCompletionSource stallMemories = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        WebApplicationBuilder sidecarBuilder = WebApplication.CreateSlimBuilder();
+        sidecarBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using WebApplication sidecar = sidecarBuilder.Build();
+        sidecar.MapGet("/v1.0/invoke/{**rest}", async (HttpContext context) =>
+        {
+            string path = context.Request.Path.Value ?? string.Empty;
+            observed.Enqueue((path, context.Request.Headers["dapr-api-token"].FirstOrDefault()));
+            if (path == "/v1.0/invoke/memories/method/api/v1/health")
+            {
+                await stallMemories.Task.WaitAsync(context.RequestAborted).ConfigureAwait(false);
+                return Results.Text("""{"schemaVersion":1,"status":"Healthy","entries":{"index":{"status":"Healthy"}}}""", "application/json");
+            }
+
+            return Results.Text("Healthy", "text/plain");
+        });
+        await sidecar.StartAsync(cancellation);
+
+        try
+        {
+            // Empty/whitespace DAPR_HTTP_ENDPOINT/DAPR_HTTP_PORT must fall back cleanly to localhost:3500 without throwing at startup or resolution.
+            WebApplicationBuilder emptyEnvBuilder = FoldersProductionTestHost.CreateBuilder(new Dictionary<string, string?>
+            {
+                ["DAPR_HTTP_ENDPOINT"] = "   ",
+                ["DAPR_HTTP_PORT"] = " ",
+            });
+            await using (WebApplication emptyEnvApp = emptyEnvBuilder.Build())
+            {
+                emptyEnvApp.Services.GetRequiredService<IReadinessSnapshotSource>().ShouldBeOfType<LiveReadinessSnapshotSource>();
+            }
+
+            WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder(new Dictionary<string, string?>
+            {
+                ["DAPR_HTTP_ENDPOINT"] = sidecar.Urls.Single(),
+                ["DAPR_API_TOKEN"] = "synthetic-dapr-api-token",
+                ["Folders:Readiness:TenantsAppId"] = "tenants-isolated",
+                ["Folders:Readiness:EventStoreAppId"] = "eventstore-isolated",
+                ["Folders:Readiness:MemoriesAppId"] = "memories-isolated",
+            }, environmentName: Environments.Production);
+            builder.Services.RemoveAll<Dapr.Client.DaprClient>();
+            builder.Services.AddSingleton<Dapr.Client.DaprClient>(new Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient { PersistTypedState = true });
+
+            await using WebApplication app = builder.Build();
+
+            // Verify SDK store and catalog health checks are wrapped with DependencyReadinessCheck and capped at <= 3 s.
+            var healthOptions = app.Services.GetRequiredService<IOptions<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckServiceOptions>>().Value;
+            foreach (string name in new[] { "route-catalog", "dapr-statestore-folders" })
+            {
+                var registration = healthOptions.Registrations.Single(r => r.Name == name);
+                registration.Timeout.ShouldBeLessThanOrEqualTo(TimeSpan.FromSeconds(3));
+                registration.Factory(app.Services).ShouldBeOfType<DependencyReadinessCheck>();
+            }
+
+            // Verify ReadinessObservations is shared as a single singleton between Server composition and readiness source.
+            app.Services.GetRequiredService<Hexalith.Folders.Observability.ReadinessObservations>()
+                .ShouldBeSameAs(app.Services.GetRequiredService<Hexalith.Folders.Observability.ReadinessObservations>());
+
+            // Issue 8 concurrent captures while Memories stalls: all 8 EventStore and Tenants probes must complete promptly
+            // without connection-pool starvation (MaxConnectionsPerServer >= 24).
+            IReadinessSnapshotSource source = app.Services.GetRequiredService<IReadinessSnapshotSource>();
+            using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            deadline.CancelAfter(TimeSpan.FromSeconds(10));
+            ReadinessSnapshotState[] snapshots = await Task.WhenAll(
+                Enumerable.Range(0, 8).Select(_ => source.CaptureAsync(deadline.Token))).ConfigureAwait(true);
+
+            snapshots.ShouldAllBe(static s => s.EventStore == ObservationState.Current
+                && s.Tenants == ObservationState.Current
+                && s.Memories == ObservationState.Timeout);
+
+            // Production must ignore isolated app-ID overrides and send dapr-api-token to stable app IDs only.
+            observed.ShouldAllBe(static item => item.ApiToken == "synthetic-dapr-api-token");
+            observed.Select(static item => item.Path).Distinct(StringComparer.Ordinal).ShouldBe(
+                [
+                    "/v1.0/invoke/eventstore/method/ready",
+                    "/v1.0/invoke/tenants/method/ready",
+                    "/v1.0/invoke/memories/method/api/v1/health",
+                ],
+                ignoreOrder: true);
+        }
+        finally
+        {
+            stallMemories.TrySetResult();
+            await sidecar.StopAsync(cancellation);
+        }
+    }
+
+    /// <summary>Verifies /project/v2 response observation confirms only Completed/AlreadyCompleted outcomes and ignores failed/retryable HTTP 200 outcomes or non-folder/non-/project/v2 calls.</summary>
+    [Theory]
+    [InlineData(Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus.Completed, true)]
+    [InlineData(Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus.AlreadyCompleted, true)]
+    [InlineData(Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus.Retryable, false)]
+    [InlineData(Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus.Indeterminate, false)]
+    [InlineData(Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus.Failed, false)]
+    public async Task NamedProjectionDispatchObserverOnlyConfirmsCompletedOutcomes(
+        Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus outcomeStatus,
+        bool shouldObserve)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        DateTimeOffset now = Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Now;
+        TimeSpan lifetime = TimeSpan.FromSeconds(30);
+        Hexalith.Folders.Tests.OperationalStatus.OperationalStatusClock clock = new() { UtcNow = now };
+        Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestStore store = new();
+        var coordinator = new Hexalith.EventStore.Client.Projections.SharedProjectionEpochCoordinator(store, store, clock);
+        var seedWriter = new OperationalStatusProjectionWriter(
+            coordinator, clock, Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner);
+        var created = Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Sources(
+            [Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Created()]);
+        (await seedWriter.ApplyAsync("tenant-a", "folder-a", "seed-1", created, token)).IsSuccess.ShouldBeTrue();
+
+        Hexalith.Folders.Observability.ReadinessObservations observations = new();
+        var writer = new OperationalStatusProjectionWriter(
+            coordinator, clock, Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner, observations);
+        HttpContextAccessor accessor = new();
+        OperationalStatusProjectionHandler handler = new(writer, accessor);
+
+        using ServiceProvider services = new ServiceCollection()
+            .AddSingleton(writer)
+            .BuildServiceProvider();
+
+        DefaultHttpContext context = new()
+        {
+            RequestServices = services,
+            Response = { Body = new MemoryStream() },
+        };
+        context.SetEndpoint(new RouteEndpoint(
+            _ => Task.CompletedTask,
+            Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory.Parse("/project/v2"),
+            order: 0,
+            metadata: EndpointMetadataCollection.Empty,
+            displayName: "/project/v2"));
+        accessor.HttpContext = context;
+
+        await OperationalStatusProjectionHandler.ObserveDispatchAsync(context, async ctx =>
+        {
+            // Non-folder stream ("system" tenant) must be ignored even on /project/v2.
+            handler.SourceStreamKey("system", "folder-a").ShouldBe("folder-a");
+            // Valid folder stream registers dispatch target.
+            handler.SourceStreamKey("tenant-a", "folder-a").ShouldBe("folder-a");
+            ctx.Response.StatusCode = StatusCodes.Status200OK;
+            var payload = new Hexalith.EventStore.Contracts.Projections.ProjectionDispatchResponse(
+                1,
+                [new Hexalith.EventStore.Contracts.Projections.ProjectionDispatchOutcome(
+                    OperationalStatusKeys.ProjectionType,
+                    outcomeStatus,
+                    null,
+                    outcomeStatus is Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus.Completed
+                        or Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus.AlreadyCompleted ? null : "synthetic_fault")]);
+            await JsonSerializer.SerializeAsync(ctx.Response.Body, payload, JsonSerializerOptions.Web, token).ConfigureAwait(false);
+        });
+
+        var evidence = observations.Read(now, lifetime);
+        if (shouldObserve)
+        {
+            evidence.Commit.ShouldBe(now);
+        }
+        else
+        {
+            evidence.Commit.ShouldBeNull();
+        }
+
+        // Verify original response body bytes were faithfully forwarded to the caller.
+        context.Response.Body.Position = 0;
+        var roundTripped = await JsonSerializer.DeserializeAsync<Hexalith.EventStore.Contracts.Projections.ProjectionDispatchResponse>(
+            context.Response.Body, JsonSerializerOptions.Web, token);
+        roundTripped.ShouldNotBeNull().Outcomes.Single().Status.ShouldBe(outcomeStatus);
+    }
+
+    /// <summary>Verifies Completed /project/v2 dispatches release tracked pending entries even when post-dispatch readback returns early due to IsStale, IsDegraded, or store failure.</summary>
+    [Theory]
+    [InlineData("stale")]
+    [InlineData("degraded")]
+    [InlineData("store_error")]
+    public async Task NamedProjectionDispatchReleasesTrackedPendingWhenCompletedReadbackReturnsEarly(string readbackCondition)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        DateTimeOffset now = Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Now;
+        TimeSpan lifetime = TimeSpan.FromSeconds(30);
+        Hexalith.Folders.Tests.OperationalStatus.OperationalStatusClock clock = new() { UtcNow = now };
+        Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestStore store = new();
+        bool failReads = false;
+        var readObserver = new Hexalith.Folders.Tests.OperationalStatus.OperationalStatusReadObserver(store, beforeRead: _ =>
+        {
+            if (failReads)
+            {
+                throw new IOException("synthetic readback failure");
+            }
+
+            return Task.CompletedTask;
+        });
+        var coordinator = new Hexalith.EventStore.Client.Projections.SharedProjectionEpochCoordinator(readObserver, store, clock);
+        var scope = OperationalStatusGeneration.Scope("tenant-a");
+        var created = Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Sources(
+            [Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Created(folder: "folder-a")])[0];
+        var deliveryDto = created.Source!;
+        var request = new Hexalith.EventStore.Contracts.Projections.ProjectionRequest("tenant-a", "folders", "folder-a", [deliveryDto]);
+        var delivery = new Hexalith.EventStore.Client.Projections.SharedProjectionDelivery(
+            "folder-a",
+            deliveryDto.GlobalPosition,
+            JsonSerializer.SerializeToUtf8Bytes(request, JsonSerializerOptions.Web),
+            JsonSerializer.SerializeToUtf8Bytes(deliveryDto.GlobalPosition, JsonSerializerOptions.Web),
+            OwnerSequenceNumber: deliveryDto.SequenceNumber);
+
+        var lease = await coordinator.RegisterWriterAsync(scope, OperationalStatusGeneration.WriterId, token);
+        var status = await coordinator.GetStatusAsync(scope, token);
+
+        Hexalith.Folders.Observability.ReadinessObservations observations = new();
+        var writer = new OperationalStatusProjectionWriter(
+            coordinator, clock, Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner, observations);
+        HttpContextAccessor accessor = new();
+        OperationalStatusProjectionHandler handler = new(writer, accessor);
+        using ServiceProvider services = new ServiceCollection().AddSingleton(writer).BuildServiceProvider();
+
+        DefaultHttpContext context = new()
+        {
+            RequestServices = services,
+            Response = { Body = new MemoryStream() },
+        };
+        context.SetEndpoint(new RouteEndpoint(
+            _ => Task.CompletedTask,
+            Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory.Parse("/project/v2"),
+            order: 0,
+            metadata: EndpointMetadataCollection.Empty,
+            displayName: "/project/v2"));
+        accessor.HttpContext = context;
+
+        await OperationalStatusProjectionHandler.ObserveDispatchAsync(context, async ctx =>
+        {
+            handler.SourceStreamKey("tenant-a", "folder-a").ShouldBe("folder-a");
+            _ = await handler.FoldCatchUpAsync(delivery, status.ActiveGeneration, coordinator, token).ConfigureAwait(false);
+            observations.Read(now, lifetime).Pending.ShouldBe(now);
+
+            if (readbackCondition == "stale")
+            {
+                // Keep a sibling journal entry active so ObserveSelectedCheckpointAsync sees IsStale == true.
+                var sibling = Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Sources(
+                    [Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Created(folder: "folder-b")])[0].Source!;
+                var siblingReq = new Hexalith.EventStore.Contracts.Projections.ProjectionRequest("tenant-a", "folders", "folder-b", [sibling]);
+                await coordinator.JournalAsync(scope, lease, new Hexalith.EventStore.Client.Projections.SharedProjectionDelivery(
+                    "folder-b",
+                    sibling.GlobalPosition + 10,
+                    JsonSerializer.SerializeToUtf8Bytes(siblingReq, JsonSerializerOptions.Web),
+                    JsonSerializer.SerializeToUtf8Bytes(sibling.GlobalPosition + 10, JsonSerializerOptions.Web),
+                    OwnerSequenceNumber: sibling.SequenceNumber), token).ConfigureAwait(false);
+            }
+            else if (readbackCondition == "degraded")
+            {
+                var seedWriter = new OperationalStatusProjectionWriter(
+                    new Hexalith.EventStore.Client.Projections.SharedProjectionEpochCoordinator(store, store, clock),
+                    clock, Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner);
+                (await seedWriter.ApplyAsync("tenant-a", "folder-a", "seed-a", [created], token).ConfigureAwait(false)).IsSuccess.ShouldBeTrue();
+                var conflictDto = deliveryDto with
+                {
+                    Payload = JsonSerializer.SerializeToUtf8Bytes(
+                        Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Created(folder: "folder-a") with { DisplayName = "conflict" }),
+                };
+                var conflictReq = new Hexalith.EventStore.Contracts.Projections.ProjectionRequest("tenant-a", "folders", "folder-a", [conflictDto]);
+                var freshLease = await coordinator.RegisterWriterAsync(scope, OperationalStatusGeneration.WriterId, token).ConfigureAwait(false);
+                (await coordinator.JournalAsync(scope, freshLease, new Hexalith.EventStore.Client.Projections.SharedProjectionDelivery(
+                    "folder-a",
+                    conflictDto.GlobalPosition,
+                    JsonSerializer.SerializeToUtf8Bytes(conflictReq, JsonSerializerOptions.Web),
+                    JsonSerializer.SerializeToUtf8Bytes(conflictDto.GlobalPosition, JsonSerializerOptions.Web),
+                    OwnerSequenceNumber: conflictDto.SequenceNumber), token).ConfigureAwait(false))
+                    .ShouldBe(Hexalith.EventStore.Client.Projections.SharedProjectionJournalResult.IdentityConflict);
+            }
+            else
+            {
+                failReads = true;
+            }
+
+            ctx.Response.StatusCode = StatusCodes.Status200OK;
+            var payload = new Hexalith.EventStore.Contracts.Projections.ProjectionDispatchResponse(
+                1,
+                [new Hexalith.EventStore.Contracts.Projections.ProjectionDispatchOutcome(
+                    OperationalStatusKeys.ProjectionType,
+                    Hexalith.EventStore.Contracts.Projections.ProjectionDispatchStatus.Completed,
+                    null,
+                    null)]);
+            await JsonSerializer.SerializeAsync(ctx.Response.Body, payload, JsonSerializerOptions.Web, token).ConfigureAwait(false);
+        });
+
+        var after = observations.Read(now, lifetime);
+        after.Pending.ShouldBeNull();
+        after.Commit.ShouldBeNull();
+    }
 }

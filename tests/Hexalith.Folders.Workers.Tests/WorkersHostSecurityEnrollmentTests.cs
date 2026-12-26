@@ -183,6 +183,18 @@ public sealed class WorkersHostSecurityEnrollmentTests
             using HttpResponseMessage response = await client.SendAsync(authenticated, TestContext.Current.CancellationToken);
             response.StatusCode.ShouldBe(status);
             (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(body);
+
+            // Workers JSON readiness must return bounded schema without a memories entry.
+            using HttpRequestMessage jsonRequest = new(HttpMethod.Get, "/ready");
+            jsonRequest.Headers.Add(DaprAppChannelToken.HeaderName, "workers-readiness-channel");
+            jsonRequest.Headers.Accept.ParseAdd("application/json");
+            using HttpResponseMessage jsonResponse = await client.SendAsync(jsonRequest, TestContext.Current.CancellationToken);
+            jsonResponse.StatusCode.ShouldBe(status);
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(
+                await jsonResponse.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+            document.RootElement.EnumerateObject().Select(static p => p.Name).ShouldBe(["status", "reasons", "freshness"]);
+            document.RootElement.GetProperty("status").GetString().ShouldBe(body);
+            document.RootElement.GetProperty("freshness").TryGetProperty("memories", out _).ShouldBeFalse();
         }
         finally
         {

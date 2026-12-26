@@ -27,7 +27,7 @@ public class ReadinessAcceptanceFixture : FolderDurabilityAcceptanceFixture
     protected override IEnumerable<string> AdditionalIdentityPermissions =>
         ["tenant-context-and-ops-console-diagnostic-read"];
 
-    /// <summary>Rejects a foreign bearer attempting to select the fixture tenant via a header.</summary>
+    /// <summary>Rejects a foreign bearer and a wrong-tenant header even when the caller holds diagnostic read scope.</summary>
     internal async Task RequireForeignDenialAsync()
     {
         using HttpClient foreign = CreateFoldersClient(await ForeignTokenAsync().ConfigureAwait(true));
@@ -35,6 +35,17 @@ public class ReadinessAcceptanceFixture : FolderDurabilityAcceptanceFixture
         using HttpResponseMessage denied = await foreign.GetAsync("/api/v1/ops-console/readiness-diagnostics", TestContext.Current.CancellationToken).ConfigureAwait(true);
         denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         await RequireNoDetailAsync(denied).ConfigureAwait(true);
+
+        if (RequiresManagedTenant)
+        {
+            // Also exercise client-controlled tenant-header mismatch using a principal that actually
+            // holds tenant-context-and-ops-console-diagnostic-read so missing permission cannot mask it.
+            using HttpClient scoped = CreateFoldersClient();
+            scoped.DefaultRequestHeaders.Add("X-Hexalith-Tenant-Id", TenantId + "-foreign");
+            using HttpResponseMessage wrongTenant = await scoped.GetAsync("/api/v1/ops-console/readiness-diagnostics", TestContext.Current.CancellationToken).ConfigureAwait(true);
+            wrongTenant.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            await RequireNoDetailAsync(wrongTenant).ConfigureAwait(true);
+        }
     }
 
     /// <summary>Verifies denied probes disclose no tenant or dependency details.</summary>

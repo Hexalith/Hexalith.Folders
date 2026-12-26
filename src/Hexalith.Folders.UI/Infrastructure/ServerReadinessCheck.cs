@@ -37,21 +37,34 @@ internal sealed class ServerReadinessCheck(
             }
 
             using HttpClient client = clients.CreateClient(nameof(ServerReadinessCheck));
+            TimeSpan timeout = client.Timeout > TimeSpan.Zero && client.Timeout != Timeout.InfiniteTimeSpan
+                ? client.Timeout
+                : TimeSpan.FromSeconds(5);
+            using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(timeout);
+
             using HttpRequestMessage request = new(HttpMethod.Get, new Uri(address, "/ready"));
             request.Headers.CacheControl = new() { NoCache = true, NoStore = true };
-            using HttpResponseMessage response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
                 return HealthCheckResult.Unhealthy("session_denied");
             }
 
-            if (response.Headers.Contains("Age")
-                || !string.Equals(response.Content.Headers.ContentType?.MediaType, "text/plain", StringComparison.OrdinalIgnoreCase))
+            if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable)
+                || response.Headers.Contains("Age")
+                || !string.Equals(response.Content.Headers.ContentType?.MediaType, "text/plain", StringComparison.OrdinalIgnoreCase)
+                || response.Content.Headers.ContentLength > 32)
             {
                 return HealthCheckResult.Unhealthy("server_invalid");
             }
 
-            byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            byte[]? body = await ReadBoundedBytesAsync(response.Content, maxBytes: 32, deadline.Token).ConfigureAwait(false);
+            if (body is null)
+            {
+                return HealthCheckResult.Unhealthy("server_invalid");
+            }
+
             return response.StatusCode switch
             {
                 HttpStatusCode.OK when body.AsSpan().SequenceEqual("Healthy"u8) => HealthCheckResult.Healthy(),
@@ -113,5 +126,50 @@ internal sealed class ServerReadinessCheck(
             reasons,
             freshness = new { server = freshness },
         }, context.RequestAborted);
+    }
+
+    /// <summary>Writes a fail-fast busy response when concurrent readiness probes exceed the host cap.</summary>
+    /// <param name="context">The authorized readiness request.</param>
+    /// <returns>The response write operation.</returns>
+    internal static Task WriteBusyResponseAsync(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        context.Response.Headers.CacheControl = "no-store";
+        if (context.Request.GetTypedHeaders().Accept?.Any(static type =>
+            type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) && type.Quality != 0) == true)
+        {
+            return context.Response.WriteAsJsonAsync(new
+            {
+                status = nameof(HealthStatus.Unhealthy),
+                reasons = new[] { "probe_busy" },
+                freshness = new Dictionary<string, string>(StringComparer.Ordinal),
+            }, context.RequestAborted);
+        }
+
+        context.Response.ContentType = "text/plain; charset=utf-8";
+        return context.Response.WriteAsync(nameof(HealthStatus.Unhealthy), context.RequestAborted);
+    }
+
+    private static async Task<byte[]?> ReadBoundedBytesAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+    {
+        Stream stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            byte[] buffer = new byte[maxBytes + 1];
+            int total = 0;
+            while (total < buffer.Length)
+            {
+                int read = await stream.ReadAsync(buffer.AsMemory(total, buffer.Length - total), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    return buffer[..total];
+                }
+
+                total += read;
+            }
+
+            return null;
+        }
     }
 }

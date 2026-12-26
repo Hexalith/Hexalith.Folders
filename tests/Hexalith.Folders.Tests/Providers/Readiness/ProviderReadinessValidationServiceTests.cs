@@ -759,6 +759,122 @@ public sealed class ProviderReadinessValidationServiceTests
         resolver.ProviderCalls.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task ValidateAsync_ShouldObserveOnlyAuthorizedProviderOutcomesAndNotPoisonHostOnUnsupportedCapabilityOrStaleBinding()
+    {
+        TimeSpan lifetime = TimeSpan.FromSeconds(30);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        // 1. Preflight denials (tenant denied, missing binding) must never populate ReadinessObservations.
+        var deniedObservations = new Hexalith.Folders.Observability.ReadinessObservations();
+        var deniedService = ServiceWithObservations(
+            new RecordingProviderReadinessBindingReader(Binding()),
+            new RecordingProviderCapabilityResolver(FakeGitProvider.WithOperationRows(
+                ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.ReadinessValidation))),
+            deniedObservations,
+            tenantStore: TenantStore(TenantAccessOutcome.Denied));
+        (await deniedService.ValidateAsync(Request(), token)).Code.ShouldBe(ProviderReadinessResultCode.AuthorizationDenied);
+        deniedObservations.Read(Now, lifetime).Provider.ShouldBeNull();
+
+        var missingBindingService = ServiceWithObservations(
+            new RecordingProviderReadinessBindingReader(null),
+            new RecordingProviderCapabilityResolver(FakeGitProvider.WithOperationRows()),
+            deniedObservations);
+        (await missingBindingService.ValidateAsync(Request(), token)).ReasonCode.ShouldBe("provider_configuration_missing");
+        deniedObservations.Read(Now, lifetime).Provider.ShouldBeNull();
+
+        // 2. Healthy authorized validation records healthy provider evidence.
+        var healthyObservations = new Hexalith.Folders.Observability.ReadinessObservations();
+        var healthyResolver = new RecordingProviderCapabilityResolver(FakeGitProvider.WithOperationRows(
+            ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.ReadinessValidation),
+            ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.ProviderSupportEvidence),
+            ProviderCapabilityOperationRow.Supported(ProviderOperationCatalog.RepositoryCreation),
+            ProviderCapabilityOperationRow.Unsupported(ProviderOperationCatalog.FileMutationSupport)));
+        var healthyService = ServiceWithObservations(
+            new RecordingProviderReadinessBindingReader(Binding()),
+            healthyResolver,
+            healthyObservations);
+        var readyResult = await healthyService.ValidateAsync(
+            Request(ProviderReadinessRequestedCapability.RepositoryCreation), token);
+        readyResult.Status.ShouldBe("ready");
+        var readyEvidence = healthyObservations.Read(Now, lifetime);
+        readyEvidence.Provider.ShouldBe(Now);
+        readyEvidence.ProviderFailure.ShouldBeFalse();
+
+        // 3. Unsupported capability query against a healthy provider must NOT mark host provider_degraded.
+        var unsupportedResult = await healthyService.ValidateAsync(
+            Request(ProviderReadinessRequestedCapability.FileOperations), token);
+        unsupportedResult.Status.ShouldBe("failed");
+        unsupportedResult.FailureCategory.ShouldBe(ProviderFailureCategory.UnsupportedProviderCapability);
+        healthyObservations.Read(Now, lifetime).ProviderFailure.ShouldBeFalse();
+
+        // 4. Stale binding metadata (ConfiguredStatus != "configured") must NOT certify or poison host readiness.
+        var staleObservations = new Hexalith.Folders.Observability.ReadinessObservations();
+        var staleBindingService = ServiceWithObservations(
+            new RecordingProviderReadinessBindingReader(Binding() with { ConfiguredStatus = "pending" }),
+            healthyResolver,
+            staleObservations);
+        _ = await staleBindingService.ValidateAsync(Request(ProviderReadinessRequestedCapability.RepositoryCreation), token);
+        staleObservations.Read(Now, lifetime).Provider.ShouldBeNull();
+        staleObservations.Read(Now, lifetime).ProviderFailure.ShouldBeFalse();
+
+        // 5. Transport/availability failures record ProviderFailure = true; auth/config failures are ignored.
+        var failureObservations = new Hexalith.Folders.Observability.ReadinessObservations();
+        var unavailableService = ServiceWithObservations(
+            new RecordingProviderReadinessBindingReader(Binding()),
+            new RecordingProviderCapabilityResolver(FakeGitProvider.Failing(ProviderFailureCategory.ProviderUnavailable)),
+            failureObservations);
+        _ = await unavailableService.ValidateAsync(Request(), token);
+        var failedEvidence = failureObservations.Read(Now, lifetime);
+        failedEvidence.Provider.ShouldBe(Now);
+        failedEvidence.ProviderFailure.ShouldBeTrue();
+
+        var ignoredFailureObservations = new Hexalith.Folders.Observability.ReadinessObservations();
+        var authFailedService = ServiceWithObservations(
+            new RecordingProviderReadinessBindingReader(Binding()),
+            new RecordingProviderCapabilityResolver(FakeGitProvider.Failing(ProviderFailureCategory.ProviderAuthenticationRequired)),
+            ignoredFailureObservations);
+        _ = await authFailedService.ValidateAsync(Request(), token);
+        ignoredFailureObservations.Read(Now, lifetime).Provider.ShouldBeNull();
+
+        // 6. ObserveAuthorizedOutcome rejects stale auth or blank fingerprint.
+        var directObservations = new Hexalith.Folders.Observability.ReadinessObservations();
+        ProviderReadinessValidationService.ObserveAuthorizedOutcome(
+            directObservations,
+            new ProviderAuthorizationEvidenceSnapshot("authz-fp", Now, "stale"),
+            ProviderFailureCategory.None,
+            success: true,
+            Now);
+        ProviderReadinessValidationService.ObserveAuthorizedOutcome(
+            directObservations,
+            new ProviderAuthorizationEvidenceSnapshot("   ", Now, "fresh"),
+            ProviderFailureCategory.None,
+            success: true,
+            Now);
+        directObservations.Read(Now, lifetime).Provider.ShouldBeNull();
+    }
+
+    private static ProviderReadinessValidationService ServiceWithObservations(
+        IProviderReadinessBindingReader bindingReader,
+        IProviderCapabilityResolver resolver,
+        Hexalith.Folders.Observability.ReadinessObservations observations,
+        IFolderTenantAccessProjectionStore? tenantStore = null)
+        => new(
+            new TenantAccessAuthorizer(
+                tenantStore ?? TenantStore(TenantAccessOutcome.Allowed),
+                new FixedTimeProvider(Now),
+                new TenantAccessOptions()),
+            bindingReader,
+            new ProviderCapabilityDiscoveryService(
+                RecordingProviderCapabilityAuthorizer.Allowed("authz-fresh"),
+                resolver,
+                new RecordingProviderCapabilityEvidenceStore()),
+            new RecordingProviderReadinessEvidenceStore(),
+            new FixedTimeProvider(Now),
+            logger: null,
+            Hexalith.Folders.Providers.Shared.ProviderDestinationPolicy.Default,
+            observations);
+
     private static ProviderReadinessValidationService Service(
         IProviderReadinessBindingReader bindingReader,
         IProviderReadinessEvidenceStore readinessStore,

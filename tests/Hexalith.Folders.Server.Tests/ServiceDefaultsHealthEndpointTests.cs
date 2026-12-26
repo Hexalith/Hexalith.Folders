@@ -46,14 +46,13 @@ public sealed class ServiceDefaultsHealthEndpointTests
         result.Data[MonitoredSnapshotReadinessCheck.ProjectionLagSnapshot].ShouldBe(true);
     }
 
-    [Theory]
-    [InlineData(MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds + 1)]
-    [InlineData(MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds * 2)]
-    public async Task ReadinessCheckShouldReportDegradedButServingWhenProjectionLagExceedsC2Budget(long lagMilliseconds)
+    [Fact]
+    public async Task ReadinessCheckShouldReportDegradedButServingWhenProjectionLagExceedsC2Budget()
     {
+        MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds.ShouldBe(1000);
         HealthCheckResult result = await CheckAsync(Current with
         {
-            ExcessLag = lagMilliseconds > MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds,
+            ExcessLag = true,
         }).ConfigureAwait(true);
 
         result.Status.ShouldBe(HealthStatus.Degraded);
@@ -233,6 +232,7 @@ public sealed class ServiceDefaultsHealthEndpointTests
             await source.Full.WaitAsync(deadline.Token).ConfigureAwait(true);
             using var busy = await client.GetAsync("/ready", deadline.Token).ConfigureAwait(true);
             busy.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            busy.Headers.CacheControl?.NoStore.ShouldBeTrue();
             (await busy.Content.ReadAsStringAsync(deadline.Token).ConfigureAwait(true)).ShouldContain("probe_busy");
             using var alive = await client.GetAsync("/alive", deadline.Token).ConfigureAwait(true);
             alive.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -295,6 +295,79 @@ public sealed class ServiceDefaultsHealthEndpointTests
             ["eventstore_unavailable", "tenants_timeout", "memories_invalid", "projection_pending", "provider_stale", "projection_lag"]);
         body.GetProperty("freshness").EnumerateObject().Select(field => field.Value.GetString()).ShouldBe(
             ["current", "unavailable", "timeout", "invalid", "pending", "stale"]);
+
+        // Accept: application/json;q=0 must fall back to plain text status.
+        using HttpRequestMessage zeroQuality = new(HttpMethod.Get, "/ready");
+        zeroQuality.Headers.Authorization = new AuthenticationHeaderValue("Bearer", CreateHumanToken(rsa));
+        zeroQuality.Headers.Accept.ParseAdd("application/json;q=0");
+        using HttpResponseMessage plain = await client.SendAsync(zeroQuality, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        plain.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        plain.Content.Headers.ContentType?.MediaType.ShouldBe("text/plain");
+        (await plain.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldBe("Unhealthy");
+    }
+
+    [Fact]
+    public async Task ReadinessEndpointReportsSnapshotMissingTimeoutReasonsAndUnknownDependencyFailures()
+    {
+        using RSA rsa = RSA.Create(2048);
+        RsaSecurityKey key = new(rsa) { KeyId = "health-test-key" };
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Development",
+        });
+        builder.WebHost.UseTestServer();
+        builder.AddHexalithDefaultHealthChecks(static options =>
+        {
+            options.ConfigureHealthChecks.Add(healthChecks =>
+            {
+                // Intentionally omit monitored-snapshots to verify fail-closed snapshot_missing behavior.
+                healthChecks.AddCheck("dapr-statestore-folders", () => HealthCheckResult.Unhealthy(DependencyReadinessCheck.TimedOut), tags: [options.ReadinessTag]);
+                healthChecks.AddCheck("route-catalog", () => HealthCheckResult.Unhealthy(DependencyReadinessCheck.TimedOut), tags: [options.ReadinessTag]);
+                healthChecks.AddCheck("extra-dependency", () => HealthCheckResult.Unhealthy("raw-secret-description"), tags: [options.ReadinessTag]);
+            });
+        });
+        builder.Services.AddAuthentication("Bearer").AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = false,
+                ValidateAudience = false,
+                ValidateLifetime = true,
+                IssuerSigningKey = key,
+            };
+        });
+        builder.Services.AddEventStoreHttpHostSecurity();
+
+        await using WebApplication app = builder.Build();
+        app.UseAuthentication();
+        app.UseEventStoreHttpHostSecurity();
+        app.UseAuthorization();
+        app.MapFoldersProbeEndpoints(EventStoreHttpHostSecurityExtensions.HumanPolicy);
+        await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateHumanToken(rsa));
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            using HttpResponseMessage response = await client.GetAsync("/ready", TestContext.Current.CancellationToken).ConfigureAwait(true);
+            response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            string raw = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            raw.ShouldNotContain("raw-secret-description");
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(raw);
+            var body = document.RootElement;
+            body.GetProperty("status").GetString().ShouldBe("Unhealthy");
+            string?[] reasons = [.. body.GetProperty("reasons").EnumerateArray().Select(static v => v.GetString())];
+            reasons.ShouldContain("snapshot_missing");
+            reasons.ShouldContain("state_store_timeout");
+            reasons.ShouldContain("catalog_timeout");
+            reasons.ShouldContain("dependency_unavailable");
+            body.GetProperty("freshness").GetProperty("state_store").GetString().ShouldBe("timeout");
+            body.GetProperty("freshness").GetProperty("catalog").GetString().ShouldBe("timeout");
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
     }
 
     private static async Task<HealthCheckResult> CheckAsync(ReadinessSnapshotState snapshot)

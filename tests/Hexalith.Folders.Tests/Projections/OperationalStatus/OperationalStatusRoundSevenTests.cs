@@ -100,6 +100,80 @@ public sealed class OperationalStatusRoundSevenTests
             .Sequence.ShouldBe(item.Sequence);
     }
 
+    [Fact]
+    public async Task FoldCatchUpRejectsReusedMessageIdAndRevalidatesPeerCommitWhileJournalIsNonEmptyAsync()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        OperationalStatusTestStore store = new();
+        OperationalStatusClock clock = new();
+        SharedProjectionScope scope = OperationalStatusGeneration.Scope("tenant-a");
+        var sources = OperationalStatusTestData.Sources(OperationalStatusTestData.LockedPrefix(OperationalStatusTestData.Now));
+        OperationalStatusProjectionWriter peer = new(store, store, store, clock, scanner: OperationalStatusTestData.Scanner);
+        (await peer.ApplyAsync("tenant-a", "folder-a", "seq-1", [sources[0]], token)).IsSuccess.ShouldBeTrue();
+
+        // Keep an active journal entry in the tenant scope so public coordinator.ReadAsync().IsStale is true,
+        // matching real FoldCatchUpAsync execution inside SharedProjectionEpochCoordinator.CatchUpAsync.
+        SharedProjectionEpochCoordinator coordinator = new(store, store, clock);
+        SharedProjectionLease lease = await coordinator.RegisterWriterAsync(scope, OperationalStatusGeneration.WriterId, token);
+        ProjectionEventDto reusedDto = sources[1].Source! with { MessageId = sources[0].MessageId };
+        ProjectionRequest reusedRequest = new("tenant-a", "folders", "folder-a", [reusedDto]);
+        SharedProjectionDelivery reusedDelivery = new(
+            "folder-a",
+            reusedDto.GlobalPosition,
+            JsonSerializer.SerializeToUtf8Bytes(reusedRequest, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            JsonSerializer.SerializeToUtf8Bytes(reusedDto.GlobalPosition, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            OwnerSequenceNumber: reusedDto.SequenceNumber);
+        (await coordinator.JournalAsync(scope, lease, reusedDelivery, token)).ShouldBe(SharedProjectionJournalResult.Journaled);
+
+        OperationalStatusProjectionWriter catchUpWriter = new(store, store, store, clock, scanner: OperationalStatusTestData.Scanner);
+        SharedProjectionEpochStatus status = await coordinator.GetStatusAsync(scope, token);
+        // Genuine reused MessageId during journaled catch-up must throw terminal InvalidOperationException,
+        // never OperationalStatusUnavailableException caused by the active journal entry's IsStale flag.
+        InvalidOperationException conflict = await Should.ThrowAsync<InvalidOperationException>(() =>
+            catchUpWriter.FoldCatchUpAsync(reusedDelivery, status.ActiveGeneration, token));
+        conflict.Message.ShouldContain("Operational message identity is reused.");
+
+        // Now verify peer-commit revalidation during FoldCatchUpAsync when another folder keeps the tenant journal nonempty.
+        OperationalStatusTestStore peerStore = new();
+        OperationalStatusProjectionWriter peerWriter = new(peerStore, peerStore, peerStore, clock, scanner: OperationalStatusTestData.Scanner);
+        SharedProjectionEpochCoordinator peerCoordinator = new(peerStore, peerStore, clock);
+        SharedProjectionLease peerLease = await peerCoordinator.RegisterWriterAsync(scope, OperationalStatusGeneration.WriterId, token);
+        ProjectionEventDto secondDto = sources[0].Source!;
+        ProjectionRequest secondRequest = new("tenant-a", "folders", "folder-a", [secondDto]);
+        SharedProjectionDelivery secondDelivery = new(
+            "folder-a",
+            secondDto.GlobalPosition,
+            JsonSerializer.SerializeToUtf8Bytes(secondRequest, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            JsonSerializer.SerializeToUtf8Bytes(secondDto.GlobalPosition, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            OwnerSequenceNumber: secondDto.SequenceNumber);
+        (await peerCoordinator.JournalAsync(scope, peerLease, secondDelivery, token)).ShouldBe(SharedProjectionJournalResult.Journaled);
+        string checkpointTrigger = peerStore.PhysicalKey(OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"));
+        bool committedPeer = false;
+        OperationalStatusReadObserver observer = new(peerStore, afterRead: async key =>
+        {
+            if (key != checkpointTrigger || committedPeer) return;
+            committedPeer = true;
+            (await peerWriter.ApplyAsync("tenant-a", "folder-a", "peer-win", [sources[0]], token).ConfigureAwait(true)).IsSuccess.ShouldBeTrue();
+            // Re-journal a sibling folder so state.Journal.Length > 0 (IsStale == true) during RevalidateCompletionAsync.
+            ProjectionEventDto sibling = OperationalStatusTestData.Sources([OperationalStatusTestData.Created(folder: "folder-b")])[0].Source!;
+            ProjectionRequest siblingRequest = new("tenant-a", "folders", "folder-b", [sibling]);
+            SharedProjectionDelivery siblingDelivery = new(
+                "folder-b",
+                sibling.GlobalPosition + 100,
+                JsonSerializer.SerializeToUtf8Bytes(siblingRequest, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                JsonSerializer.SerializeToUtf8Bytes(sibling.GlobalPosition + 100, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                OwnerSequenceNumber: sibling.SequenceNumber);
+            SharedProjectionLease freshLease = await peerCoordinator.RegisterWriterAsync(scope, OperationalStatusGeneration.WriterId, token).ConfigureAwait(true);
+            (await peerCoordinator.JournalAsync(scope, freshLease, siblingDelivery, token).ConfigureAwait(true))
+                .ShouldBe(SharedProjectionJournalResult.Journaled);
+        });
+        OperationalStatusProjectionWriter racedCatchUpWriter = new(observer, peerStore, peerStore, clock, scanner: OperationalStatusTestData.Scanner);
+        SharedProjectionEpochStatus peerStatus = await peerCoordinator.GetStatusAsync(scope, token);
+        IReadOnlyList<ReadModelBatchOperation> ops = await racedCatchUpWriter.FoldCatchUpAsync(secondDelivery, peerStatus.ActiveGeneration, token);
+        committedPeer.ShouldBeTrue();
+        ops.ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

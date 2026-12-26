@@ -260,7 +260,30 @@ internal static class CompositionRoot
             ResultStatusCodes = HexalithServiceDefaults.CreateHealthStatusCodes(),
             ResponseWriter = ServerReadinessCheck.WriteResponseAsync,
         }).WithMetadata(new HttpMethodMetadata([HttpMethods.Get]))
-            .RequireAuthorization(nameof(ServerReadinessCheck));
+            .RequireAuthorization(nameof(ServerReadinessCheck))
+            .Add(static endpoint =>
+            {
+                // Bound concurrent authenticated probes because FoldersIngress exempts probe paths.
+                RequestDelegate run = endpoint.RequestDelegate!;
+                int active = 0;
+                endpoint.RequestDelegate = async context =>
+                {
+                    try
+                    {
+                        if (Interlocked.Increment(ref active) > 8)
+                        {
+                            await ServerReadinessCheck.WriteBusyResponseAsync(context).ConfigureAwait(false);
+                            return;
+                        }
+
+                        await run(context).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref active);
+                    }
+                };
+            });
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode()
             .RequireAuthorization();

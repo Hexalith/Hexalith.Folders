@@ -401,10 +401,294 @@ public sealed class LiveReadinessTests
         (await EvaluateAsync(source)).Status.ShouldBe(HealthStatus.Healthy);
     }
 
+    /// <summary>Pending map overflow uses current observation time, ignores retries of tracked keys, and expires cleanly.</summary>
+    [Fact]
+    public async Task PendingOverflowUsesWallClockTimeAndRetriesDoNotTriggerFalseOverflow()
+    {
+        TimeSpan lifetime = TimeSpan.FromSeconds(30);
+        DateTimeOffset start = _clock.Now;
+        for (int index = 1; index <= 4096; index++)
+        {
+            _observations.Deliver("tenant-a", $"folder-{index}", 1, start, _clock.Now);
+        }
+
+        // Retrying an already-tracked key at exact capacity must NOT trigger overflow.
+        _observations.Deliver("tenant-a", "folder-1", 1, start, _clock.Now);
+        _observations.Read(_clock.Now, lifetime).Overflow.ShouldBeFalse();
+
+        // Advance past lifetime so an old backlogged event's committed timestamp is stale; overflow must still be observed using wall-clock now.
+        _clock.Advance(TimeSpan.FromSeconds(45));
+        _observations.Deliver("tenant-a", "folder-4097", 1, start, _clock.Now);
+        _observations.Read(_clock.Now, lifetime).Overflow.ShouldBeTrue();
+        using var handler = new ReadinessProbeHandler();
+        using var source = Create(handler);
+        (await source.CaptureAsync(TestContext.Current.CancellationToken)).Projection.ShouldBe(ObservationState.Unavailable);
+
+        // Overflow expires at exact lifetime boundary (< lifetime).
+        _clock.Advance(lifetime);
+        _observations.Read(_clock.Now, lifetime).Overflow.ShouldBeFalse();
+    }
+
+    /// <summary>Provider observations stay monotonic and strictly expire at lifetime without future failure stickiness.</summary>
+    [Fact]
+    public void ProviderObservationsAreMonotonicAndRespectStrictLifetimeBoundary()
+    {
+        TimeSpan lifetime = TimeSpan.FromSeconds(30);
+        DateTimeOffset now = _clock.Now;
+        _observations.ObserveProvider(now.AddSeconds(5), success: false);
+        _observations.ObserveProvider(now, success: true);
+
+        // Future failure relative to `now` must not falsely report ProviderFailure, and older timestamp cannot roll back _provider.
+        var atNow = _observations.Read(now, lifetime);
+        atNow.Provider.ShouldBe(now.AddSeconds(5));
+        atNow.ProviderFailure.ShouldBeFalse();
+
+        var atFailure = _observations.Read(now.AddSeconds(5), lifetime);
+        atFailure.ProviderFailure.ShouldBeTrue();
+
+        // At exact lifetime delta, failure expires (< lifetime matching Freshness >= lifetime).
+        _observations.Read(now.AddSeconds(5) + lifetime, lifetime).ProviderFailure.ShouldBeFalse();
+    }
+
+    /// <summary>Exact 1000 ms pending/completion boundaries, pending-within-budget degradation, HTTP status codes, oversized responses, and Dapr faults.</summary>
+    [Fact]
+    public async Task LiveSourceHandlesExactLagBoundariesOversizedBodiesNon200CodesAndDaprFaults()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using var handler = new ReadinessProbeHandler();
+        using var source = Create(handler, search: true);
+        handler.SearchBody = """{"schemaVersion":1,"status":"Healthy","entries":{"index":{"status":"Healthy"}}}""";
+
+        // Pending at exact 1000 ms -> ObservationState.Pending without ExcessLag; Degraded.
+        DateTimeOffset commit = _clock.Now;
+        _observations.Deliver("a", "one", 1, commit, _clock.Now);
+        _observations.Confirm("a", "one", 1, _clock.Now);
+        _observations.ObserveProvider(_clock.Now, true);
+
+        DateTimeOffset secondCommit = _clock.Now;
+        _observations.Deliver("a", "two", 1, secondCommit, _clock.Now);
+        _clock.Advance(TimeSpan.FromMilliseconds(1000));
+        var pendingAtLimit = await source.CaptureAsync(token);
+        pendingAtLimit.Projection.ShouldBe(ObservationState.Pending);
+        pendingAtLimit.ExcessLag.ShouldBeFalse();
+        (await EvaluateAsync(source)).Status.ShouldBe(HealthStatus.Degraded);
+        handler.SawNoCacheHeaders.ShouldBeTrue();
+
+        // Completion at exact 1001 ms sets ExcessLag = true.
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+        _observations.Confirm("a", "two", 1, _clock.Now);
+        var completedOverLimit = await source.CaptureAsync(token);
+        completedOverLimit.Projection.ShouldBe(ObservationState.Current);
+        completedOverLimit.ExcessLag.ShouldBeTrue();
+
+        // Non-200 HTTP codes (including >32 KiB bodies) classify accurately without buffer-overflow misclassification.
+        handler.TenantsFault = new string('X', 40_000);
+        handler.TenantsStatusCode = System.Net.HttpStatusCode.RequestTimeout;
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Timeout);
+
+        handler.TenantsStatusCode = System.Net.HttpStatusCode.GatewayTimeout;
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Timeout);
+
+        handler.TenantsStatusCode = System.Net.HttpStatusCode.ServiceUnavailable;
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Unavailable);
+
+        handler.TenantsStatusCode = System.Net.HttpStatusCode.Redirect;
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Unavailable);
+
+        // HTTP 200 with Age header and >32 KiB body classifies as Stale, not Unavailable.
+        handler.TenantsStatusCode = null;
+        handler.TenantsFault = "cached-oversized";
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Stale);
+
+        // HTTP 200 with >32 KiB body classifies as Invalid, not Unavailable.
+        handler.TenantsFault = new string('H', 40_000);
+        (await source.CaptureAsync(token)).Tenants.ShouldBe(ObservationState.Invalid);
+
+        // Dapr sidecar false, OperationCanceledException, and generic exception outcomes.
+        DaprClient unhealthyDapr = Substitute.For<DaprClient>();
+        unhealthyDapr.CheckHealthAsync(Arg.Any<CancellationToken>()).Returns(false);
+        using var unhealthySource = CreateWithDapr(handler, unhealthyDapr);
+        (await unhealthySource.CaptureAsync(token)).Dapr.ShouldBe(ObservationState.Unavailable);
+
+        DaprClient cancellingDapr = Substitute.For<DaprClient>();
+        cancellingDapr.CheckHealthAsync(Arg.Any<CancellationToken>()).Returns<bool>(_ => throw new OperationCanceledException());
+        using var timeoutSource = CreateWithDapr(handler, cancellingDapr);
+        (await timeoutSource.CaptureAsync(token)).Dapr.ShouldBe(ObservationState.Timeout);
+
+        DaprClient throwingDapr = Substitute.For<DaprClient>();
+        throwingDapr.CheckHealthAsync(Arg.Any<CancellationToken>()).Returns<bool>(_ => throw new InvalidOperationException("secret-sidecar-error"));
+        using var errorSource = CreateWithDapr(handler, throwingDapr);
+        (await errorSource.CaptureAsync(token)).Dapr.ShouldBe(ObservationState.Invalid);
+    }
+
+    /// <summary>Verifies DependencyReadinessCheck passthrough, Degraded downgrade, TimeoutException, and exception redaction.</summary>
+    [Fact]
+    public async Task DependencyReadinessCheckRedactsNonTimeoutFailuresAndDowngradesDegraded()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var healthy = Substitute.For<IHealthCheck>();
+        healthy.CheckHealthAsync(Arg.Any<HealthCheckContext>(), token).Returns(HealthCheckResult.Healthy("secret-healthy"));
+        var healthyResult = await new DependencyReadinessCheck(healthy).CheckHealthAsync(new HealthCheckContext(), token);
+        healthyResult.Status.ShouldBe(HealthStatus.Healthy);
+        healthyResult.Description.ShouldBeNull();
+
+        var degraded = Substitute.For<IHealthCheck>();
+        degraded.CheckHealthAsync(Arg.Any<HealthCheckContext>(), token).Returns(HealthCheckResult.Degraded("secret-degraded"));
+        var degradedResult = await new DependencyReadinessCheck(degraded).CheckHealthAsync(new HealthCheckContext(), token);
+        degradedResult.Status.ShouldBe(HealthStatus.Unhealthy);
+        degradedResult.Description.ShouldBeNull();
+
+        var unhealthy = Substitute.For<IHealthCheck>();
+        unhealthy.CheckHealthAsync(Arg.Any<HealthCheckContext>(), token)
+            .Returns(HealthCheckResult.Unhealthy("secret-unhealthy", new IOException("secret-io")));
+        var unhealthyResult = await new DependencyReadinessCheck(unhealthy).CheckHealthAsync(new HealthCheckContext(), token);
+        unhealthyResult.Status.ShouldBe(HealthStatus.Unhealthy);
+        unhealthyResult.Description.ShouldBeNull();
+        unhealthyResult.Exception.ShouldBeNull();
+
+        var timeoutCheck = Substitute.For<IHealthCheck>();
+        timeoutCheck.CheckHealthAsync(Arg.Any<HealthCheckContext>(), token)
+            .Returns<HealthCheckResult>(_ => throw new TimeoutException("secret-timeout"));
+        var timeoutResult = await new DependencyReadinessCheck(timeoutCheck).CheckHealthAsync(new HealthCheckContext(), token);
+        timeoutResult.Status.ShouldBe(HealthStatus.Unhealthy);
+        timeoutResult.Description.ShouldBe(DependencyReadinessCheck.TimedOut);
+        timeoutResult.Exception.ShouldBeNull();
+
+        var throwing = Substitute.For<IHealthCheck>();
+        throwing.CheckHealthAsync(Arg.Any<HealthCheckContext>(), token)
+            .Returns<HealthCheckResult>(_ => throw new InvalidOperationException("secret-exception"));
+        var errorResult = await new DependencyReadinessCheck(throwing).CheckHealthAsync(new HealthCheckContext(), token);
+        errorResult.Status.ShouldBe(HealthStatus.Unhealthy);
+        errorResult.Description.ShouldBeNull();
+        errorResult.Exception.ShouldBeNull();
+    }
+
+    /// <summary>Terminal non-retryable delivery failures must release their pending slot rather than permanently pinning projection_lag.</summary>
+    [Fact]
+    public async Task TerminalSourceConflictReleasesPendingObservation()
+    {
+        var created = OperationalStatusTestData.Envelope(OperationalStatusTestData.Created());
+        _clock.Now = created.Timestamp;
+        OperationalStatusTestStore store = new();
+        var writer = new OperationalStatusProjectionWriter(
+            new SharedProjectionEpochCoordinator(store, store, _clock), _clock, OperationalStatusTestData.Scanner, _observations);
+        var validSource = OperationalStatusEventReader.ReadStored(created);
+        (await writer.ApplyAsync("tenant-a", "folder-a", "ok-1", [validSource], TestContext.Current.CancellationToken))
+            .IsSuccess.ShouldBeTrue();
+
+        // Delivering sequence 1 again with a conflicting digest throws terminal InvalidOperationException.
+        var conflicting = validSource with
+        {
+            Source = validSource.Source! with
+            {
+                SequenceNumber = 2,
+                GlobalPosition = validSource.Source.GlobalPosition + 1,
+                MessageId = validSource.MessageId,
+            },
+        };
+        var parsedConflict = OperationalStatusEventReader.ReadStored(conflicting.Source!);
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            writer.ApplyAsync("tenant-a", "folder-a", "bad-2", [parsedConflict], TestContext.Current.CancellationToken));
+
+        _observations.Read(_clock.Now, TimeSpan.FromSeconds(30)).Pending.ShouldBeNull();
+    }
+
+    /// <summary>A completed sibling folder under tenant-scope degradation must succeed without leaking _pending or fabricating fresh commit evidence.</summary>
+    [Fact]
+    public async Task SiblingCompletionUnderTenantScopeDegradationReleasesPendingWithoutRefreshingCommit()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        OperationalStatusTestStore store = new();
+        SharedProjectionEpochCoordinator coordinator = new(store, store, _clock);
+        var writer = new OperationalStatusProjectionWriter(coordinator, _clock, OperationalStatusTestData.Scanner, _observations);
+        var folderA = OperationalStatusTestData.Sources([OperationalStatusTestData.Created(folder: "folder-a")])[0];
+        var folderB = OperationalStatusTestData.Sources([OperationalStatusTestData.Created(folder: "folder-b")])[0];
+        _clock.Now = folderA.Timestamp;
+
+        // First commit folder-a, then submit a conflicting journal entry on folder-a to mark tenant scope IsDegraded.
+        var seedWriter = new OperationalStatusProjectionWriter(coordinator, _clock, OperationalStatusTestData.Scanner);
+        (await seedWriter.ApplyAsync("tenant-a", "folder-a", "seed-a", [folderA], token)).IsSuccess.ShouldBeTrue();
+        SharedProjectionScope scope = OperationalStatusGeneration.Scope("tenant-a");
+        SharedProjectionLease lease = await coordinator.RegisterWriterAsync(scope, OperationalStatusGeneration.WriterId, token);
+        var conflictingDto = folderA.Source! with
+        {
+            Payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+                OperationalStatusTestData.Created(folder: "folder-a") with { DisplayName = "conflicting-display" }),
+        };
+        var conflictingRequest = new Hexalith.EventStore.Contracts.Projections.ProjectionRequest("tenant-a", "folders", "folder-a", [conflictingDto]);
+        (await coordinator.JournalAsync(scope, lease, new SharedProjectionDelivery(
+            "folder-a",
+            conflictingDto.GlobalPosition,
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(conflictingRequest, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(conflictingDto.GlobalPosition, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+            OwnerSequenceNumber: conflictingDto.SequenceNumber), token)).ShouldBe(SharedProjectionJournalResult.IdentityConflict);
+        (await coordinator.GetStatusAsync(scope, token)).IsDegraded.ShouldBeTrue();
+
+        // Now deliver healthy sibling folder-b through the observed writer: must complete durably without leaking _pending.
+        (await writer.ApplyAsync("tenant-a", "folder-b", "ok-b", [folderB], token)).IsSuccess.ShouldBeTrue();
+        var evidence = _observations.Read(_clock.Now, TimeSpan.FromSeconds(30));
+        evidence.Pending.ShouldBeNull();
+        evidence.Commit.ShouldBeNull();
+        store.Snapshot<OperationalStatusCheckpoint>(OperationalStatusKeys.StoreName,
+            OperationalStatusKeys.Checkpoint("tenant-a", "folder-b"))!.Sequence.ShouldBe(1);
+    }
+
+    /// <summary>ObserveSelectedCheckpointAsync ignores stale, corrupted, and throwing store reads without failing or fabricating freshness.</summary>
+    [Fact]
+    public async Task ObserveSelectedCheckpointIgnoresStaleCorruptAndThrowingReads()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        TimeSpan lifetime = TimeSpan.FromSeconds(30);
+        var source = OperationalStatusTestData.Envelope(OperationalStatusTestData.Created());
+        _clock.Now = source.Timestamp;
+        OperationalStatusTestStore store = new();
+        var coordinator = new SharedProjectionEpochCoordinator(store, store, _clock);
+        var writer = new OperationalStatusProjectionWriter(coordinator, _clock, OperationalStatusTestData.Scanner, _observations);
+        var processor = new FoldersOperationalStatusEventProcessor(
+            new OperationalStatusProjectionWriter(coordinator, _clock, OperationalStatusTestData.Scanner));
+        await processor.ProcessAsync(source, token);
+
+        // Corrupt checkpoint digest -> invalid fold must be ignored.
+        string checkpointKey = OperationalStatusKeys.Checkpoint("tenant-a", "folder-a");
+        OperationalStatusCheckpoint existing = store.Snapshot<OperationalStatusCheckpoint>(OperationalStatusKeys.StoreName, checkpointKey)!;
+        store.SeedRaw(OperationalStatusKeys.StoreName, checkpointKey,
+            System.Text.Json.JsonSerializer.SerializeToNode(existing with { IntegrityDigest = "tampered" }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!);
+        await writer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", token);
+        _observations.Read(_clock.Now, lifetime).Commit.ShouldBeNull();
+
+        // Throwing read store must be swallowed safely without throwing or updating observations.
+        var throwingStore = new OperationalStatusReadObserver(store, beforeRead: _ => throw new IOException("store-down"));
+        var throwingObserver = new OperationalStatusProjectionWriter(
+            new SharedProjectionEpochCoordinator(throwingStore, store, _clock), _clock, OperationalStatusTestData.Scanner, _observations);
+        await throwingObserver.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", token);
+        _observations.Read(_clock.Now, lifetime).Commit.ShouldBeNull();
+
+        // Restore valid checkpoint, then journal a pending delivery so coordinator.ReadAsync reports IsStale == true.
+        store.SeedRaw(OperationalStatusKeys.StoreName, checkpointKey,
+            System.Text.Json.JsonSerializer.SerializeToNode(existing, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!);
+        SharedProjectionScope scope = OperationalStatusGeneration.Scope("tenant-a");
+        SharedProjectionLease lease = await coordinator.RegisterWriterAsync(scope, OperationalStatusGeneration.WriterId, token);
+        var pendingEvent = OperationalStatusTestData.Sources([OperationalStatusTestData.Created(folder: "folder-b")])[0].Source!;
+        var pendingRequest = new Hexalith.EventStore.Contracts.Projections.ProjectionRequest("tenant-a", "folders", "folder-b", [pendingEvent]);
+        await coordinator.JournalAsync(scope, lease, new SharedProjectionDelivery(
+            "folder-b",
+            pendingEvent.GlobalPosition + 10,
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(pendingRequest, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(pendingEvent.GlobalPosition + 10, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+            OwnerSequenceNumber: pendingEvent.SequenceNumber), token);
+        await writer.ObserveSelectedCheckpointAsync("tenant-a", "folder-a", token);
+        _observations.Read(_clock.Now, lifetime).Commit.ShouldBeNull();
+    }
+
     private LiveReadinessSnapshotSource Create(ReadinessProbeHandler handler, bool search = false)
     {
         DaprClient dapr = Substitute.For<DaprClient>();
         dapr.CheckHealthAsync(Arg.Any<CancellationToken>()).Returns(true);
+        return CreateWithDapr(handler, dapr, search);
+    }
+
+    private LiveReadinessSnapshotSource CreateWithDapr(ReadinessProbeHandler handler, DaprClient dapr, bool search = false)
+    {
         var client = new HttpClient(handler, disposeHandler: false) { BaseAddress = new Uri("http://localhost/v1.0/invoke/") };
         return new(dapr, client, _observations, _clock, TimeSpan.FromSeconds(30), "tenants", "eventstore", search ? "memories" : null);
     }

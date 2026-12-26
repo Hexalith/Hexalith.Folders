@@ -61,6 +61,67 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyAnActorTurnMaySupplyFolderSequenceAndHandOffAuthorization(bool preAdmission)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        InMemoryFolderTenantAccessProjectionStore store = new();
+        await store.SaveAsync(Projection("tenant-a", Now.AddMinutes(-1), enabled: true, principals: ["user-a"]), token);
+        CapturingFolderPermissionEvidenceProvider permission = new();
+        ScopedLayeredFolderAuthorizationResultAccessor accessor = new();
+        using FoldersDomainAdmissionScope scope = new() { IsPreAdmission = preAdmission };
+        if (!preAdmission) scope.OpenAmbientSlots();
+        FoldersDomainAuthorizationAdmissionStage stage = new(CreateAuthorizer(store, permission),
+            new TestTenantContextAccessor("tenant-a", "user-a"), new TestClaimTransformEvidenceAccessor("tenant-a", "user-a"),
+            new FolderCommandActionTokenMapper(), accessor, scope);
+        DomainServiceRequest original = CreateRequest("tenant-a", "user-a");
+        DomainServiceRequest request = original with
+        {
+            Command = original.Command with
+            {
+                AggregateId = "folder-a",
+                CommandType = FoldersServerModule.ArchiveFolderCommandType,
+            },
+        };
+
+        (await stage.EvaluateAsync(new(request), token)).IsAccepted.ShouldBeTrue();
+        permission.LastRequest.ShouldNotBeNull().ActionToken.ShouldBe("archive_folder");
+        permission.HadFolderActorSequence.ShouldBe(!preAdmission);
+        (accessor.Current is not null).ShouldBe(!preAdmission);
+    }
+
+    [Fact]
+    public async Task PreAdmissionReturns503WithSdkDenialHeaderWhenMutationsAreFrozen()
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Folders:Provisioning:FreezeMutations"] = "true",
+            })
+            .Build();
+        using ServiceProvider provider = new ServiceCollection()
+            .AddSingleton(configuration)
+            .AddScoped<FoldersDomainAdmissionScope>()
+            .BuildServiceProvider();
+        using IServiceScope request = provider.CreateScope();
+        DefaultHttpContext context = new() { RequestServices = request.ServiceProvider };
+        bool nextCalled = false;
+
+        await FoldersServerHostComposition.AuthorizeBeforeAdmissionAsync(context, _ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        nextCalled.ShouldBeFalse();
+        context.Response.StatusCode.ShouldBe(StatusCodes.Status503ServiceUnavailable);
+        context.Response.ContentLength.ShouldBe(0);
+        context.Response.Headers[CommandPreAdmissionAuthorizationContract.DenialHeaderName].ToString()
+            .ShouldBe(CommandPreAdmissionAuthorizationContract.DenialHeaderValue);
+    }
+
+    [Theory]
     [InlineData(401, 401)]
     [InlineData(403, 403)]
     [InlineData(404, 404)]
@@ -1196,6 +1257,8 @@ public sealed class FoldersDomainServiceRequestHandlerTests
     {
         public bool HadActorSequence { get; private set; }
 
+        public bool HadFolderActorSequence { get; private set; }
+
         public FolderPermissionEvidenceRequest? LastRequest { get; private set; }
 
         public Task<FolderPermissionEvidenceResult> GetEvidenceAsync(
@@ -1203,6 +1266,7 @@ public sealed class FoldersDomainServiceRequestHandlerTests
         {
             LastRequest = request;
             HadActorSequence = OrganizationActorSequenceScope.TryGet("tenant-a", "tenant-a", out _);
+            HadFolderActorSequence = FolderActorSequenceScope.TryGet("tenant-a", "folder-a", out _);
             return Task.FromResult(FolderPermissionEvidenceResult.Allowed("organization_watermark_v1"));
         }
     }

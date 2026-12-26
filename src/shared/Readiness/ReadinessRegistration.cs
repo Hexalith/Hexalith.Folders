@@ -56,30 +56,37 @@ internal static class ReadinessRegistration
             }
         });
 
+        string? configuredEndpoint = configuration["DAPR_HTTP_ENDPOINT"];
+        string? configuredPort = configuration["DAPR_HTTP_PORT"];
+        string endpoint = string.IsNullOrWhiteSpace(configuredEndpoint)
+            ? $"http://localhost:{(string.IsNullOrWhiteSpace(configuredPort) ? "3500" : configuredPort.Trim())}"
+            : configuredEndpoint.Trim();
+        if (!Uri.TryCreate(endpoint.TrimEnd('/') + "/v1.0/invoke/", UriKind.Absolute, out Uri? address)
+            || !address.IsLoopback || address.Scheme is not ("http" or "https") || address.UserInfo.Length != 0)
+        {
+            throw new InvalidOperationException("Readiness requires a local Dapr HTTP endpoint.");
+        }
+
+        string? daprToken = configuration["DAPR_API_TOKEN"];
         builder.Services.AddSingleton<IReadinessSnapshotSource>(sp =>
         {
-            string endpoint = configuration["DAPR_HTTP_ENDPOINT"] ?? $"http://localhost:{configuration["DAPR_HTTP_PORT"] ?? "3500"}";
-            var address = new Uri(endpoint.TrimEnd('/') + "/v1.0/invoke/");
-            if (!address.IsLoopback || address.Scheme is not ("http" or "https") || address.UserInfo.Length != 0)
-            {
-                throw new InvalidOperationException("Readiness requires a local Dapr HTTP endpoint.");
-            }
-
             var client = new HttpClient(new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
                 UseCookies = false,
                 UseProxy = false,
-                MaxConnectionsPerServer = 8,
+                // 8 concurrent /ready requests fan out to up to 3 upstream probes each (24 total).
+                // Keep enough loopback connections so a stalled optional probe cannot starve EventStore.
+                MaxConnectionsPerServer = 32,
                 PooledConnectionLifetime = TimeSpan.FromMinutes(2),
             })
             {
                 BaseAddress = address,
                 MaxResponseContentBufferSize = 32768,
             };
-            if (configuration["DAPR_API_TOKEN"] is { Length: > 0 } token)
+            if (daprToken is { Length: > 0 })
             {
-                client.DefaultRequestHeaders.Add("dapr-api-token", token);
+                client.DefaultRequestHeaders.Add("dapr-api-token", daprToken);
             }
 
             return new LiveReadinessSnapshotSource(sp.GetRequiredService<DaprClient>(), client,

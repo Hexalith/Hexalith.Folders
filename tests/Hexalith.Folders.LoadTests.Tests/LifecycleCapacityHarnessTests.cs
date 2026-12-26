@@ -293,6 +293,59 @@ public sealed class LifecycleCapacityHarnessTests
         c2.GetProperty("passed").GetBoolean().ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(1000, true)]
+    [InlineData(1001, false)]
+    public void ReleaseCalibrationEvidenceShouldEnforceExact1000MsC2Boundary(double lagMilliseconds, bool expectedPassed)
+    {
+        string reportFolder = Path.Combine(Path.GetTempPath(), $"folders-load-calibration-c2-boundary-{Guid.NewGuid():N}");
+        try
+        {
+            LifecycleCapacityProfile profile = LifecycleCapacityProfile.ReleaseCalibration;
+            LifecycleCapacityRunRecorder recorder = new();
+            LifecycleCapacityIteration iteration = profile.CreateIteration(1);
+            recorder.RecordIteration(iteration);
+
+            foreach (string step in RequiredMeasuredSteps())
+            {
+                recorder.RecordMeasuredStep(step);
+                recorder.RecordStepLatency(step, 10);
+            }
+
+            recorder.RecordFreshnessLag("commit_to_status_read_ms", lagMilliseconds);
+            recorder.RecordOperation(iteration, iteration.PrepareOperationId, iteration.PrepareIdempotencyKey);
+            recorder.RecordOperation(iteration, iteration.LockOperationId, iteration.LockIdempotencyKey);
+            recorder.RecordOperation(iteration, iteration.MutationOperationId, iteration.MutationIdempotencyKey);
+            recorder.RecordOperation(iteration, iteration.CommitOperationId, iteration.CommitIdempotencyKey);
+
+            string evidencePath = LifecycleCapacityEvidenceWriter.Write(
+                reportFolder,
+                profile,
+                recorder,
+                [LifecycleCapacityScenario.FullLifecycleScenarioName],
+                ["capacity-calibration.md"],
+                "capacity-calibration",
+                new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.Zero));
+
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(evidencePath));
+            JsonElement c2 = document.RootElement
+                .GetProperty("target_comparison")
+                .GetProperty("c2")
+                .GetProperty("max_commit_to_status_read_freshness_ms");
+
+            c2.GetProperty("target").GetDouble().ShouldBe(1000);
+            c2.GetProperty("observed").GetDouble().ShouldBe(lagMilliseconds);
+            c2.GetProperty("passed").GetBoolean().ShouldBe(expectedPassed);
+        }
+        finally
+        {
+            if (Directory.Exists(reportFolder))
+            {
+                Directory.Delete(reportFolder, recursive: true);
+            }
+        }
+    }
+
     [Fact]
     public void ReleaseCalibrationProfileShouldBeDistinctFromQuickSmoke()
     {

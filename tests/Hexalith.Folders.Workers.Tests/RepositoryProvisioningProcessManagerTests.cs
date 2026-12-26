@@ -30,7 +30,9 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
-        observations.Read(Now, TimeSpan.FromSeconds(30)).Provider.ShouldBe(Now);
+        var evidence = observations.Read(Now, TimeSpan.FromSeconds(30));
+        evidence.Provider.ShouldBe(Now);
+        evidence.ProviderFailure.ShouldBeFalse();
         provider.CreateRepositoryCalls.ShouldBe(1);
         ProviderRepositoryCreationRequest sent = provider.LastRequest.ShouldNotBeNull();
         sent.ManagedTenantId.ShouldBe("tenant-a");
@@ -744,6 +746,95 @@ public sealed class RepositoryProvisioningProcessManagerTests
             ProviderRepositoryBindingRequest request,
             CancellationToken cancellationToken = default)
             => Task.FromResult(ProviderRepositoryBindingResult.Success(request, equivalentExisting: true, "safe-target-a"));
+
+        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
+            ProviderCapabilityProfile current,
+            ProviderCapabilityProfile candidate)
+            => ProviderCapabilityProfileFactory.Compare(current, candidate);
+    }
+
+    [Fact]
+    public async Task ReadinessObservationsShouldRecordProviderFailuresAndIgnoreReplayPreDispatchCancellationAndPreflightDenial()
+    {
+        TimeSpan lifetime = TimeSpan.FromSeconds(30);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        // EquivalentExisting replay must not refresh readiness observations.
+        var replayObservations = new Observability.ReadinessObservations();
+        RepositoryProvisioningProcessManager replayManager = new(
+            RepositoryWithRequestedBinding(),
+            new RecordingProviderResolver(RecordingGitProvider.EquivalentExisting()),
+            new FixedTimeProvider(Now))
+        {
+            Observations = replayObservations,
+        };
+        (await replayManager.HandleAsync(Requested(), Context(), token)).Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
+        replayObservations.Read(Now, lifetime).Provider.ShouldBeNull();
+
+        // Preflight context mismatch must not refresh readiness observations.
+        var preflightObservations = new Observability.ReadinessObservations();
+        RepositoryProvisioningProcessManager preflightManager = new(
+            RepositoryWithRequestedBinding(),
+            new RecordingProviderResolver(RecordingGitProvider.Success()),
+            new FixedTimeProvider(Now))
+        {
+            Observations = preflightObservations,
+        };
+        (await preflightManager.HandleAsync(Requested() with { IdempotencyFingerprint = "wrong" }, Context(), token))
+            .Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
+        preflightObservations.Read(Now, lifetime).Provider.ShouldBeNull();
+
+        // Caller cancellation before dispatch must not poison readiness observations.
+        using CancellationTokenSource callerCancellation = new();
+        var cancelledObservations = new Observability.ReadinessObservations();
+        RepositoryProvisioningProcessManager cancelledManager = new(
+            RepositoryWithRequestedBinding(),
+            new RecordingProviderResolver(new CancellingGitProvider(callerCancellation)),
+            new FixedTimeProvider(Now))
+        {
+            Observations = cancelledObservations,
+        };
+        _ = await cancelledManager.HandleAsync(Requested(), Context(), callerCancellation.Token);
+        cancelledObservations.Read(Now, lifetime).Provider.ShouldBeNull();
+
+        // UnknownProviderOutcome / provider exception must record ProviderFailure = true.
+        var failureObservations = new Observability.ReadinessObservations();
+        RepositoryProvisioningProcessManager failureManager = new(
+            RepositoryWithRequestedBinding(),
+            new RecordingProviderResolver(RecordingGitProvider.Throwing(new TimeoutException("synthetic-provider-failure"))),
+            new FixedTimeProvider(Now))
+        {
+            Observations = failureObservations,
+        };
+        (await failureManager.HandleAsync(Requested(), Context(), token)).Code.ShouldBe(RepositoryProvisioningResultCode.UnknownProviderOutcome);
+        var failedEvidence = failureObservations.Read(Now, lifetime);
+        failedEvidence.Provider.ShouldBe(Now);
+        failedEvidence.ProviderFailure.ShouldBeTrue();
+    }
+
+    private sealed class CancellingGitProvider(CancellationTokenSource source) : IGitProvider
+    {
+        public string ProviderFamily => "github";
+
+        public string ProviderKey => "github";
+
+        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
+            ProviderCapabilityDiscoveryRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
+            ProviderRepositoryCreationRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            source.Cancel();
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
+            ProviderRepositoryBindingRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
 
         public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
             ProviderCapabilityProfile current,

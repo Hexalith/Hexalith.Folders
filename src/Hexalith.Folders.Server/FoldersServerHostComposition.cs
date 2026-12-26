@@ -238,6 +238,9 @@ public static partial class FoldersServerHostComposition
                 static branch => branch.Use(AuthorizeBeforeAdmissionAsync));
             app.MapEventStoreDomainCommandAuthorization();
         }
+        app.UseWhen(static context => context.GetEndpoint() is Microsoft.AspNetCore.Routing.RouteEndpoint endpoint
+            && endpoint.RoutePattern.RawText == "/project/v2",
+            static branch => branch.Use(OperationalStatusProjectionHandler.ObserveDispatchAsync));
         app.MapEventStoreDomainProjectionEndpoints();
         app.MapEventStoreDomainProjectionMetadataEndpoint();
         app.MapEventStoreRouteCatalog();
@@ -246,8 +249,26 @@ public static partial class FoldersServerHostComposition
         return app;
     }
 
+    /// <summary>Executes pre-admission command authorization with bounded fail-closed denial responses.</summary>
+    /// <param name="context">The incoming pre-admission authorization request.</param>
+    /// <param name="next">The downstream SDK pre-admission endpoint delegate.</param>
+    /// <returns>The completed pre-admission middleware task.</returns>
     internal static async Task AuthorizeBeforeAdmissionAsync(HttpContext context, RequestDelegate next)
     {
+        if (context.RequestServices.GetService<IConfiguration>() is { } configuration
+            && FolderProvisioningService.MutationsFrozen(configuration))
+        {
+            if (!context.Response.HasStarted)
+            {
+                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                context.Response.Headers[CommandPreAdmissionAuthorizationContract.DenialHeaderName] =
+                    CommandPreAdmissionAuthorizationContract.DenialHeaderValue;
+                context.Response.ContentLength = 0;
+            }
+
+            return;
+        }
+
         using var scope = context.RequestServices.GetRequiredService<FoldersDomainAdmissionScope>();
         scope.IsPreAdmission = true;
         try

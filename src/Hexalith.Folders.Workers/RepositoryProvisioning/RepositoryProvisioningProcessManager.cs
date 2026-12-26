@@ -173,10 +173,13 @@ public sealed class RepositoryProvisioningProcessManager
             // An IGitProvider maps post-dispatch ambiguity to a result itself, so a cancellation that
             // escapes the port did not reach dispatch and performed no mutation. Reporting it as an
             // unknown outcome would manufacture a reconciliation requirement AC9 does not call for.
+            string reason = cancellationToken.IsCancellationRequested
+                ? "operation_cancelled_before_dispatch"
+                : "provider_timeout";
             providerResult = ProviderRepositoryCreationResult.Failure(
                 providerRequest,
                 ProviderFailureCategory.ProviderTransientFailure,
-                "operation_cancelled_before_dispatch");
+                reason);
         }
         catch (Exception)
         {

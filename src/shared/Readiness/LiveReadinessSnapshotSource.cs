@@ -19,6 +19,7 @@ internal sealed class LiveReadinessSnapshotSource(
     string eventStore,
     string? memories) : IReadinessSnapshotSource, IDisposable
 {
+    private const int MaxResponseBytes = 32768;
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan LagLimit = TimeSpan.FromMilliseconds(MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds);
 
@@ -84,7 +85,7 @@ internal sealed class LiveReadinessSnapshotSource(
 
             using var request = new HttpRequestMessage(HttpMethod.Get, route);
             request.Headers.CacheControl = new() { NoCache = true, NoStore = true };
-            using HttpResponseMessage response = await client.SendAsync(request, token).ConfigureAwait(false);
+            using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 return response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout
@@ -97,20 +98,28 @@ internal sealed class LiveReadinessSnapshotSource(
                 return ObservationState.Stale;
             }
 
-            string body = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
-            string? status;
             string? mediaType = response.Content.Headers.ContentType?.MediaType;
-            if (string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase))
+            bool isJson = string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase);
+            bool isPlainText = !requireMemoriesV1 && string.Equals(mediaType, "text/plain", StringComparison.OrdinalIgnoreCase);
+            if ((!isJson && !isPlainText) || response.Content.Headers.ContentLength > MaxResponseBytes)
             {
-                using JsonDocument document = JsonDocument.Parse(body, new JsonDocumentOptions { AllowDuplicateProperties = false });
+                return ObservationState.Invalid;
+            }
+
+            byte[]? payload = await ReadBoundedBytesAsync(response.Content, MaxResponseBytes, token).ConfigureAwait(false);
+            if (payload is null)
+            {
+                return ObservationState.Invalid;
+            }
+
+            if (isJson)
+            {
+                using JsonDocument document = JsonDocument.Parse(payload, new JsonDocumentOptions { AllowDuplicateProperties = false });
                 JsonElement root = document.RootElement;
                 return ReadHealthReport(root, requireMemoriesV1);
             }
-            else
-            {
-                status = !requireMemoriesV1 && string.Equals(mediaType, "text/plain", StringComparison.OrdinalIgnoreCase) ? body : null;
-            }
 
+            string status = System.Text.Encoding.UTF8.GetString(payload);
             return status switch
             {
                 "Healthy" => ObservationState.Current,
@@ -129,6 +138,31 @@ internal sealed class LiveReadinessSnapshotSource(
         catch (Exception)
         {
             return ObservationState.Unavailable;
+        }
+    }
+
+    private static async Task<byte[]?> ReadBoundedBytesAsync(HttpContent content, int maxBytes, CancellationToken token)
+    {
+        Stream stream = await content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            using MemoryStream buffer = new();
+            byte[] chunk = new byte[Math.Min(4096, maxBytes + 1)];
+            while (true)
+            {
+                int remaining = maxBytes + 1 - (int)buffer.Length;
+                int read = await stream.ReadAsync(chunk.AsMemory(0, Math.Min(chunk.Length, remaining)), token).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    return buffer.ToArray();
+                }
+
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > maxBytes)
+                {
+                    return null;
+                }
+            }
         }
     }
 

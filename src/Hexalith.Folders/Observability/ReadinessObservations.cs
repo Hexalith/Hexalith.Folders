@@ -14,17 +14,37 @@ internal sealed class ReadinessObservations
     private DateTimeOffset? _overflow;
 
     /// <summary>Starts tracking before any store I/O, retaining failures until a durable retry.</summary>
-    internal void Deliver(string tenant, string folder, long sequence, DateTimeOffset committed)
+    internal void Deliver(string tenant, string folder, long sequence, DateTimeOffset committed, DateTimeOffset? observedAt = null)
     {
         lock (_gate)
         {
-            if (_pending.Count >= Capacity)
+            (string Tenant, string Folder, long Sequence) key = (tenant, folder, sequence);
+            if (_pending.ContainsKey(key))
             {
-                _overflow = committed;
                 return;
             }
 
-            _pending.TryAdd((tenant, folder, sequence), committed);
+            if (_pending.Count >= Capacity)
+            {
+                DateTimeOffset overflowAt = observedAt ?? committed;
+                if (_overflow is null || overflowAt > _overflow)
+                {
+                    _overflow = overflowAt;
+                }
+
+                return;
+            }
+
+            _pending.Add(key, committed);
+        }
+    }
+
+    /// <summary>Removes a terminal non-retryable delivery so it cannot permanently pin pending lag.</summary>
+    internal void Abandon(string tenant, string folder, long sequence)
+    {
+        lock (_gate)
+        {
+            _pending.Remove((tenant, folder, sequence));
         }
     }
 
@@ -37,6 +57,26 @@ internal sealed class ReadinessObservations
             if (!_pending.Remove((tenant, folder, sequence), out DateTimeOffset committed))
             {
                 return;
+            }
+
+            // Checkpoint durability at sequence subsumes any earlier pending deliveries on the same folder.
+            List<(string Tenant, string Folder, long Sequence)>? subsumed = null;
+            foreach ((string Tenant, string Folder, long Sequence) key in _pending.Keys)
+            {
+                if (key.Sequence < sequence
+                    && string.Equals(key.Tenant, tenant, StringComparison.Ordinal)
+                    && string.Equals(key.Folder, folder, StringComparison.Ordinal))
+                {
+                    (subsumed ??= []).Add(key);
+                }
+            }
+
+            if (subsumed is not null)
+            {
+                foreach ((string Tenant, string Folder, long Sequence) key in subsumed)
+                {
+                    _pending.Remove(key);
+                }
             }
 
             // A peer may have published a newer observation during validation.
@@ -62,8 +102,12 @@ internal sealed class ReadinessObservations
     {
         lock (_gate)
         {
-            _provider = observed;
-            if (!success)
+            if (_provider is null || observed > _provider)
+            {
+                _provider = observed;
+            }
+
+            if (!success && (_providerFailure is null || observed > _providerFailure))
             {
                 _providerFailure = observed;
             }
@@ -87,7 +131,9 @@ internal sealed class ReadinessObservations
                 }
             }
 
-            return (_committed, _visible, oldest, future, _completionLag, _provider, now - _providerFailure <= lifetime, now - _overflow <= lifetime);
+            bool providerFailure = _providerFailure is { } failureAt && now >= failureAt && now - failureAt < lifetime;
+            bool overflow = _overflow is { } overflowAt && now >= overflowAt && now - overflowAt < lifetime;
+            return (_committed, _visible, oldest, future, _completionLag, _provider, providerFailure, overflow);
         }
     }
 }

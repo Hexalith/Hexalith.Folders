@@ -328,6 +328,17 @@ public sealed class FolderAuditObservationTests
     }
 
     [Theory]
+    [InlineData(1000L, false)]
+    [InlineData(1001L, true)]
+    public void ProjectionLagThresholdExceededTagShouldMatchExact1000MsC2Boundary(long lagMilliseconds, bool expectedExceeded)
+    {
+        List<KeyValuePair<string, object?>> captured = CaptureOperationalSignalTags(emitter =>
+            emitter.RecordProjectionLag(lagMilliseconds, "status"));
+
+        captured.Single(tag => tag.Key == FolderTelemetryNames.ThresholdExceededTag).Value.ShouldBe(expectedExceeded);
+    }
+
+    [Theory]
     [MemberData(nameof(ForbiddenSentinelIds))]
     public void OperationalSignalTagsShouldNotLeakForbiddenSentinels(string sampleId)
     {

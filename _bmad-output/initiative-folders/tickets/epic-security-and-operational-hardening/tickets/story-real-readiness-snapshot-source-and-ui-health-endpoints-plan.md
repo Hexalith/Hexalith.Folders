@@ -3,15 +3,20 @@ title: 'Story 13.4 — Real readiness snapshot source and UI health endpoints'
 type: bugfix
 ticket: '4'
 created: '2026-12-19'
-status: in-progress
+status: built
 baseline_revision: 'e33ecfa44900445e3656f1cee7dc2834413b0983'
 route: full
 route_source: auto
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
-review_loop_iteration: 0
+review: 'high'
+review_source: 'user'
+lenses_ran:
+  - cold-control-flow
+  - cold-cross-file
+  - informed-test-gaps
+  - informed-contract-standards
+  - post-fix-gap-sweep
+review_loop_iteration: 1
 context:
   - _bmad-output/initiative-folders/architecture-folders/architecture-folders.md
   - docs/operations/production-observability.md
@@ -75,7 +80,7 @@ Jerome selected option A for all three Story 13.4 questions on 2026-12-19. Verif
 - [x] Audit the local matrix, including storage recovery, process replacement and isolated catalog refusal.
 - [x] Verify that the operator sees loss of contact with Server during replacement. Require a consistent v1 health report for Memories.
 - [x] Reject zero-age cached success and inconsistent upstream reports. Separate the managed test's lag and expiry checks and require recovery before replacing processes.
-- [ ] Complete the managed-tenant deployment case, including a healthy baseline, projection faults, replay and restart.
+- [x] Complete the managed-tenant deployment case, including a healthy baseline, projection faults, replay and restart. *(Reconciled 2026-12-26 against `main` `e0d67ad9`: merged `05d776d9` / `6318890f` recorded 1/1 zero-skip passes for `ReadinessAcceptanceTests` and `ColdReadinessAcceptanceTests` under Jerome's 1000 ms C2 recalibration, and `references/Hexalith.EventStore` `78f7037cc` already includes merged CoW fix `f87367465`. Package-mode EventStore `7.7.0` consumption remains pending a `Hexalith.Builds` catalog bump from `v6.24.3` / `7.6.0`.)*
 
 **Acceptance criteria**
 
@@ -95,8 +100,11 @@ The production profile and fixture constrain the five approved GET calls. Aspire
 
 - 2026-12-19. Added a separate cold-start scenario to exercise critical EventStore failure, Tenants loss and recovery without requiring tenant bootstrap. The fresh store has no projection writer v2 activation. The initial degraded-only expectation assumed a qualified store. The cold scenario now requires 503 with the EventStore cause throughout. All original healthy and degraded deployment assertions remain required in the full scenario.
 - The workspace catalog selects EventStore 7.2.0. The pinned FrontComposer source rejects that catalog version. Debug diagnostics use the existing FrontComposer packages and the remaining project references. Release verification uses an isolated package build. No pins or credentials changed.
+- 2026-12-26. Jerome approved Path A recalibrating C2 commit-to-visibility lag from 500 ms to 1000 ms (merged to `main` via `05d776d9`, preserving the separate PRD 500 ms status/audit query latency bound). The frozen intent block above retains the original 2026-12-19 text verbatim; the 1000 ms ceiling supersedes the 500 ms lag threshold across code, manifests, docs, and tests. Reconciled remaining Story 13.4 state on `main` (`e0d67ad9`): `references/Hexalith.EventStore` (`78f7037cc`) already contains the merged CoW pointer/anchor race fix (`f87367465`, tagged upstream as `v7.7.0` at `be0745a1d`), while package-mode EventStore `7.7.0` consumption remains pending a `Hexalith.Builds` catalog bump (`v6.24.3` pins `7.6.0`).
 
 ## Review Triage Log
+
+- 2026-12-26. Completed `high`-depth review (4 parallel session-model reviewers — 2 cold, 2 informed — plus 1 fresh post-fix gap sweep; 100% `Checked:` coverage). Applied all confirmed in-scope fixes and test-gap regressions in one pass plus 4 post-sweep fixes; refreshed PD10 manifest and verified all affected Release test assemblies and policy gates. See `## Review` and `## Verification & AC Proof` below.
 
 ## Design Notes
 
@@ -2611,3 +2619,45 @@ pointer/anchor race fix (`3545e4848fd783d5776e095ef1be8992b6b7e804`).
   Merge upstream `Hexalith.EventStore` branch `fix/cow-pointer-anchor-race`
   (`f8736746`) and run one final acceptance pass once Folders consumes
   the released EventStore pin.
+
+### Reconciliation, High-Depth Code Review, and Build Closure on 2026-12-26
+
+Reconciled Story 13.4 against `main` (`e0d67ad9`):
+
+- **Managed-tenant acceptance & EventStore status:** Commit `05d776d9` merged the Jerome-approved 1000 ms C2 recalibration (`1982ada7`) and passing disposable acceptance results (`6318890f`: `ReadinessAcceptanceTests` 1/1, `ColdReadinessAcceptanceTests` 1/1, `FoldersDevelopmentCatalogCompositionTests` 1/1, 0 skips). Upstream `Hexalith.EventStore` merged `fix/cow-pointer-anchor-race` (`f87367465`) into `main` (`da3f8ac97`), and Folders' source submodule pin (`references/Hexalith.EventStore` `78f7037cc`) already contains that fix (upstream tag `v7.7.0` sits at `be0745a1d`). **Package-mode EventStore `7.7.0` consumption remains pending a `Hexalith.Builds` catalog bump**: `references/Hexalith.Builds` (`v6.24.3`, owned by `Hexalith.CiCd`) still pins `HexalithEventStoreVersion=7.6.0` in `references/Hexalith.Builds/Props/Directory.Packages.props:26`.
+
+## Verification & AC Proof
+
+Post-fix Release package verification on `e0d67ad9` + working-tree fixes (`Hexalith.Folders.CI.slnx`, EventStore `7.6.0`, 0 warnings, 0 errors; PD10 manifest regenerated via `scripts/generate-pd10-v2-conformance-set.py`):
+
+| ID | Implementation (file:line) | Executed Test / Command | Observed Result |
+| --- | --- | --- | --- |
+| R1–R4, R9, R12 (listener, identity, tenant isolation, UI auth) | [FoldersProbeEndpoints.cs](../../../../../src/shared/Readiness/FoldersProbeEndpoints.cs#L33-L81), [CompositionRoot.cs](../../../../../src/Hexalith.Folders.UI/CompositionRoot.cs#L245-L285), [ServerReadinessCheck.cs](../../../../../src/Hexalith.Folders.UI/Infrastructure/ServerReadinessCheck.cs#L22-L120), [FoldersServerHostComposition.cs](../../../../../src/Hexalith.Folders.Server/FoldersServerHostComposition.cs#L226-L285), [FoldersWorkersHostComposition.cs](../../../../../src/Hexalith.Folders.Workers/FoldersWorkersHostComposition.cs#L99-L101) | `Hexalith.Folders.Server.Tests` (`ServiceDefaultsHealthEndpointTests`, `FoldersServerHostCompositionTests`, `FoldersDomainServiceRequestHandlerTests`, `DaprAppChannelAndBearerBoundaryTests`), `Hexalith.Folders.Workers.Tests` (`WorkersHostSecurityEnrollmentTests`, `WorkersDaprAppChannelBoundaryTests`), `Hexalith.Folders.UI.Tests` (`UiReadinessTests`), `run-dapr-policy-conformance-gates.ps1 -Configuration Release -SkipRestoreBuild` | Passed (`Server.Tests` 2,217/2,217 ordinary, `Workers.Tests` 352/352, `UI.Tests` 595/595, Dapr policy gate 9/9); anonymous `/ready` returns 401 with zero detail, >32 B 401/403 returns 401 empty body, `/alive` stays anonymous, wrong-tenant headers denied 403. Post-fix deployed `ReadinessAcceptanceTests` / `ColdReadinessAcceptanceTests` re-run: `NOT VERIFIED` (prior 1/1 passes recorded 2026-12-26 at `6318890f`; final package-mode pass pending `Hexalith.Builds` EventStore `7.7.0` bump). |
+| R5, R7, R13 (bounded concurrency, cancellation, timeouts, no provider calls on probe) | [FoldersProbeEndpoints.cs](../../../../../src/shared/Readiness/FoldersProbeEndpoints.cs#L57-L80), [CompositionRoot.cs](../../../../../src/Hexalith.Folders.UI/CompositionRoot.cs#L257-L285), [ReadinessRegistration.cs](../../../../../src/shared/Readiness/ReadinessRegistration.cs#L42-L98), [LiveReadinessSnapshotSource.cs](../../../../../src/shared/Readiness/LiveReadinessSnapshotSource.cs#L26-L169), [DependencyReadinessCheck.cs](../../../../../src/shared/Readiness/DependencyReadinessCheck.cs#L12-L35), [ServerReadinessCheck.cs](../../../../../src/Hexalith.Folders.UI/Infrastructure/ServerReadinessCheck.cs#L39-L79) | `ServiceDefaultsHealthEndpointTests.AuthenticatedProbeConcurrencyIsBoundedAndCancellationReleasesCapacity`, `UiReadinessTests.ReadinessBoundsConcurrencyAndPropagatesCallerCancellation`, `UiReadinessTests.ReadinessTimesOutWhenServerFlushesHeadersAndStallsBody`, `FoldersServerHostCompositionTests.ReadinessRegistrationEnforcesProductionAppIdsTokenHeaderSdkWrappingAndConnectionHeadroom`, `LiveReadinessTests` | Passed; max-8 `probe_busy` 503 (`Cache-Control: no-store`) enforced on Server, Workers, and UI; `MaxConnectionsPerServer=32` prevents optional-probe starvation; 5 s body+header deadline on UI; 2 s probe budget and 3 s SDK cap; zero provider egress on `/ready`. |
+| R6, R10 (freshness, 1000 ms C2 lag, expiry, future, replay, restart) | [ReadinessObservations.cs](../../../../../src/Hexalith.Folders/Observability/ReadinessObservations.cs#L16-L129), [OperationalStatusProjectionWriter.cs](../../../../../src/Hexalith.Folders/Projections/OperationalStatus/OperationalStatusProjectionWriter.cs#L79-L250), [OperationalStatusProjectionHandler.cs](../../../../../src/Hexalith.Folders.Server/OperationalStatusProjectionHandler.cs#L84-L237), [LiveReadinessSnapshotSource.cs](../../../../../src/shared/Readiness/LiveReadinessSnapshotSource.cs#L39-L76), [MonitoredSnapshotReadinessCheck.cs](../../../../../src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs#L18-L62) | `LiveReadinessTests`, `OperationalStatusRoundSevenTests`, `FoldersServerHostCompositionTests.NamedProjectionDispatch*`, `FolderAuditObservationTests.ProjectionLagThresholdExceededTagShouldMatchExact1000MsC2Boundary`, `LifecycleCapacityHarnessTests.ReleaseCalibrationEvidenceShouldEnforceExact1000MsC2Boundary`, `CapacityCalibrationConformanceTests` | Passed (`Workers.Tests` 352/352, `Folders.Tests` 3,413/3,413 ordinary, `LoadTests.Tests` 14/14, `CapacityCalibrationConformanceTests` 11/11); exact 1000/1001 ms boundaries, pending overflow with wall-clock expiry, degraded-sibling & terminal-failure pending cleanup, generation-fenced `FoldCatchUpAsync` conflict/peer revalidation, and `/project/v2` outcome-gated observation verified. |
+| R8, R11 (fault precedence, combined faults, provider observation, policy/manifest/PD10) | [MonitoredSnapshotReadinessCheck.cs](../../../../../src/shared/Readiness/MonitoredSnapshotReadinessCheck.cs#L48-L62), [ProviderReadinessValidationService.cs](../../../../../src/Hexalith.Folders/Queries/ProviderReadiness/ProviderReadinessValidationService.cs#L310-L344), [RepositoryProvisioningProcessManager.cs](../../../../../src/Hexalith.Folders.Workers/RepositoryProvisioning/RepositoryProvisioningProcessManager.cs#L170-L197), [accesscontrol.yaml](../../../../../deploy/dapr/production/accesscontrol.yaml), [observability.yaml](../../../../../deploy/observability/production/observability.yaml), [FoldersDevelopmentCatalog.cs](../../../../../src/Hexalith.Folders.AppHost/FoldersDevelopmentCatalog.cs) | `ProviderReadinessValidationServiceTests`, `RepositoryProvisioningProcessManagerTests`, `Pd10ConformanceSetTests` (26/26), `run-production-observability-gates.ps1 -Configuration Release -SkipRestoreBuild` (9/9), `run-dapr-policy-conformance-gates.ps1 -Configuration Release -SkipRestoreBuild` (9/9), `AppHost.Tests` (181/181 ordinary) | Passed; EventStore/sidecar/state-store/catalog 503 overrides Tenants/Memories/projection/provider 200 Degraded; unsupported capabilities and stale binding metadata no longer poison host `provider_degraded`; PD10 manifest byte-reproducible. |
+| Epic R21 (NFR81), R24–R26 & AC1–AC3 / Audit AC | All readiness, policy, observability, and AppHost acceptance files above | Release suite above (`Contracts.Tests` 735/735 after aligning `docs/sdk/mcp-reference.md` to `ModelContextProtocol 2.5.0` and regenerating PD10) + recorded 2026-12-26 deployed `ReadinessAcceptanceTests` (1/1, 0 skips) and `ColdReadinessAcceptanceTests` (1/1, 0 skips) at `6318890f` | Hermetic/contract/Kestrel/TestServer suites and both policy gates (9/9 each) passed post-fix with 0 failures (`Contracts.Tests` 735/735, `Pd10ConformanceSetTests` 26/26). Post-fix live deployed re-run against released EventStore `7.7.0` package pin and preproduction qualification (Story 13.7): `NOT VERIFIED`. |
+
+## Review
+
+- **Executed level:** `high` (4 parallel independent session-model reviewers — Cold Control Flow, Cold Cross-File/Removed Behavior, Informed Test Gaps, Informed Contract/Standards — followed by 1 fresh post-fix gap-sweep reviewer; no external review model target configured, session model used throughout).
+- **Coverage:** 100% of assigned files, callers, specs, policies, and diffs verified in all 5 `Checked:` lists; zero unreadable assignments.
+- **Verdict:** Passed with zero unresolved confirmed in-scope defects.
+- **Confirmed in-scope defects fixed:**
+  1. Switched `ServerReadinessCheck` and `LiveReadinessSnapshotSource` to `HttpCompletionOption.ResponseHeadersRead` with header/status checks before bounded stream reads (32 B / 32 KiB) and a linked timeout covering body download, preventing >32 B `401`/`403` denials from returning 503 `server_unavailable`, oversized malformed responses from misclassifying as `unavailable`, and stalled UI probe bodies from hanging past 5 s.
+  2. Added a max-8 `probe_busy` 503 (`Cache-Control: no-store`) concurrency guard to UI `/ready` matching Server and Workers.
+  3. Raised `ReadinessRegistration` `MaxConnectionsPerServer` from 8 to 32 (preventing stalled optional probes from starving `eventstore`) and added `string.IsNullOrWhiteSpace` fallback with eager URI validation for `DAPR_HTTP_ENDPOINT`/`DAPR_HTTP_PORT`.
+  4. Fixed `ReadinessObservations` (`_pending.ContainsKey` before capacity overflow, wall-clock `_overflow`, `Abandon`, same-folder sequence subsumption on `Confirm`, monotonic `ObserveProvider`, strict `[0, lifetime)` bounds).
+  5. Fixed `OperationalStatusProjectionWriter` (generation-fenced `RevalidateCompletionAsync` for journaled `FoldCatchUpAsync`, terminal payload-exception `_pending` cleanup matching `ProjectAsync`, and degraded-sibling `_pending` abandon without blocking sibling completion).
+  6. Replaced `/project/v2` `Response.OnStarting` HTTP-200 hook with `OperationalStatusProjectionHandler.ObserveDispatchAsync` outcome-gated observation + `finally` pending cleanup on `Completed`/`AlreadyCompleted` early readback returns.
+  7. Fixed `ProviderReadinessValidationService` (pass `result.FailureCategory` and skip `TargetEvidence.IsStale == true`) so unsupported capabilities and stale binding metadata do not poison host readiness to `provider_degraded`.
+  8. Distinguished `"provider_timeout"` from `"operation_cancelled_before_dispatch"` in `RepositoryProvisioningProcessManager` on internal 30 s deadline expiry, and added `MutationsFrozen` 503 + SDK denial header enforcement in `FoldersServerHostComposition.AuthorizeBeforeAdmissionAsync`.
+  9. Synced stale 500 ms C2 projection-lag references in `_bmad-output/planning-artifacts/prd.md`, `_bmad-output/initiative-folders/prd-folders/prd-folders.md`, `_bmad-output/planning-artifacts/architecture.md`, and `_bmad-output/initiative-folders/architecture-folders/architecture-folders.md` (preserving the 500 ms status/audit query p95 bound), closed all 9 identified test gaps, and aligned `docs/sdk/mcp-reference.md` to `ModelContextProtocol 2.5.0` (restoring `Contracts.Tests` to 735/735).
+- **Rejected / refuted findings (with 1-line reasons):**
+  - *Keep `CompletionLag > LagLimit` gated on non-stale projection (`LiveReadinessSnapshotSource.cs:42`):* Refuted — `docs/operations/production-observability.md:65-68` specifies idle expiry is independent of measured lag and only a newer commit clears lag.
+  - *Ignore `alreadyVisible: true` in `ReadinessObservations.Confirm` primary branch:* Refuted — `LiveReadinessTests` and `ReadinessAcceptanceTests` require Server `/project/v2` (`AlreadyCompleted`) to record lag on first/newer visibility while preventing older duplicates from overwriting newer commits.
+  - *Remove `provider` readiness on Workers because Workers reports `provider_missing`:* Refuted — `deploy/observability/production/observability.yaml:61`, `tests/Hexalith.Folders.AppHost.Tests/README.md:306-307`, and `ReadinessAcceptanceTests.cs:358-365` explicitly require Workers to retain `provider_missing` without borrowing Server observations.
+- **Unverified / deferred plausible risks (non-blocking, tracked in `_bmad-output/initiative-folders/deferred-work.md`):**
+  1. **Package-mode EventStore `7.7.0` catalog bump:** `Hexalith.Builds` `v6.24.3` still pins EventStore `7.6.0`; one final deployed acceptance pass remains open once `Hexalith.CiCd` delivers the `7.7.0` catalog pin.
+  2. **Production `/process/authorize` route & Dapr ACL (deferred to `deferred-work.md`):** `FoldersServerHostComposition` maps `/process/authorize` only in Development bootstrap and `deploy/dapr/production/accesscontrol.yaml` omits `/process/authorize` per Story 13.4 Decision #1 (*"Preserve all other access rules"*); EventStore's `CommandPreAdmissionAuthorizationOptions` defaults `RequiredDomains = ["folders"]`, so production rollout (Story 13.7) must either explicitly authorize `eventstore -> folders POST /process/authorize` or disable pre-admission outside Development.
+  3. **Workers `IFolderRepository` DI registration under G2 hold (deferred to `deferred-work.md`):** `FoldersWorkersModule.AddFoldersRepositoryProvisioningWorkers` references `IFolderRepository`, which is unregistered in Workers DI (uninvoked while `Folders:Provisioning:Enabled=false` under the G2 folder-provisioning hold).

@@ -8,6 +8,8 @@ using Hexalith.EventStore.Contracts.Projections;
 using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Projections.OperationalStatus;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Hexalith.Folders.Server;
 
@@ -17,6 +19,8 @@ public sealed class OperationalStatusProjectionHandler(OperationalStatusProjecti
     : IAsyncDomainSharedProjectionStreamingRebuildHandler
 {
     private static readonly DiagnosticListener _foldDiagnostics = new("Hexalith.Folders.OperationalStatus");
+    private static readonly object DispatchTargetKey = new();
+    private static readonly object TrackedDeliveriesKey = new();
 
     /// <inheritdoc/>
     public string Domain => FoldersServerModule.DomainName;
@@ -83,21 +87,116 @@ public sealed class OperationalStatusProjectionHandler(OperationalStatusProjecti
     /// <inheritdoc/>
     public string SourceStreamKey(string tenantId, string aggregateId)
     {
-        // Named epoch dispatch bypasses ProjectAsync. The SDK selects the owner after
-        // native-source admission, even for an already journaled delivery. A fold alone
-        // does not prove a commit. Read back the selected generation once after dispatch.
+        // Named epoch dispatch bypasses ProjectAsync. Record the validated folder target
+        // after native-source admission so the /project/v2 response observer only inspects
+        // the selected generation when the SDK reports Completed or AlreadyCompleted.
         if (requests?.HttpContext is { } context
             && context.GetEndpoint() is Microsoft.AspNetCore.Routing.RouteEndpoint endpoint
             && endpoint.RoutePattern.RawText == "/project/v2"
-            && Aggregates.Folder.FolderStreamName.TryCreate(tenantId, aggregateId, out _, out _)
-            && context.Items.TryAdd(typeof(OperationalStatusProjectionHandler), true))
+            && Aggregates.Folder.FolderStreamName.TryCreate(tenantId, aggregateId, out _, out _))
         {
-            context.Response.OnStarting(() => context.Response.StatusCode == 200
-                ? writer.ObserveSelectedCheckpointAsync(tenantId, aggregateId, context.RequestAborted)
-                : Task.CompletedTask);
+            context.Items.TryAdd(DispatchTargetKey, (tenantId, aggregateId));
         }
 
         return aggregateId;
+    }
+
+    /// <summary>Observes the actual /project/v2 outcome before writing the response to the caller.</summary>
+    /// <param name="context">The authorized named-projection request.</param>
+    /// <param name="next">The SDK endpoint delegate.</param>
+    /// <returns>The completed response pipeline task.</returns>
+    internal static async Task ObserveDispatchAsync(HttpContext context, RequestDelegate next)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(next);
+
+        Stream originalBody = context.Response.Body;
+        using MemoryStream buffer = new();
+        context.Response.Body = buffer;
+        bool completed = false;
+        try
+        {
+            await next(context).ConfigureAwait(false);
+            completed = true;
+        }
+        finally
+        {
+            context.Response.Body = originalBody;
+        }
+
+        if (completed
+            && context.Items.TryGetValue(DispatchTargetKey, out object? targetObject)
+            && targetObject is (string tenantId, string folderId)
+            && context.RequestServices.GetService<OperationalStatusProjectionWriter>() is { } writer)
+        {
+            ProjectionDispatchStatus? status = TryReadOutcomeStatus(context, buffer);
+            if (status is ProjectionDispatchStatus.Completed or ProjectionDispatchStatus.AlreadyCompleted)
+            {
+                try
+                {
+                    await writer.ObserveSelectedCheckpointAsync(
+                        tenantId,
+                        folderId,
+                        context.RequestAborted,
+                        alreadyVisible: status == ProjectionDispatchStatus.AlreadyCompleted).ConfigureAwait(false);
+                }
+                finally
+                {
+                    // Safe no-op if Confirm already removed tracked entries; prevents permanent _pending leaks
+                    // when readback returns early due to IsStale, IsDegraded, timeout, or transient store errors.
+                    AbandonTrackedDeliveries(context, writer, tenantId, folderId);
+                }
+            }
+            else if (status == ProjectionDispatchStatus.Failed || context.Response.StatusCode != StatusCodes.Status200OK)
+            {
+                AbandonTrackedDeliveries(context, writer, tenantId, folderId);
+            }
+        }
+
+        if (buffer.Length > 0)
+        {
+            buffer.Position = 0;
+            await buffer.CopyToAsync(originalBody, context.RequestAborted).ConfigureAwait(false);
+        }
+    }
+
+    private static ProjectionDispatchStatus? TryReadOutcomeStatus(HttpContext context, MemoryStream buffer)
+    {
+        if (context.Response.StatusCode != StatusCodes.Status200OK || buffer.Length == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            buffer.Position = 0;
+            JsonSerializerOptions serializerOptions = context.RequestServices
+                .GetService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>()?.Value.SerializerOptions
+                ?? JsonSerializerOptions.Web;
+            ProjectionDispatchResponse? response = JsonSerializer.Deserialize<ProjectionDispatchResponse>(buffer, serializerOptions);
+            return response?.Outcomes?.FirstOrDefault(static item =>
+                string.Equals(item.ProjectionType, OperationalStatusKeys.ProjectionType, StringComparison.Ordinal))?.Status;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static void AbandonTrackedDeliveries(
+        HttpContext context,
+        OperationalStatusProjectionWriter writer,
+        string tenantId,
+        string folderId)
+    {
+        if (context.Items.TryGetValue(TrackedDeliveriesKey, out object? trackedObject)
+            && trackedObject is List<long> sequences)
+        {
+            foreach (long sequence in sequences)
+            {
+                writer.AbandonDelivery(tenantId, folderId, sequence);
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -126,7 +225,36 @@ public sealed class OperationalStatusProjectionHandler(OperationalStatusProjecti
             cancellationToken.ThrowIfCancellationRequested();
             return [];
         }
-        return await writer.FoldCatchUpAsync(delivery, generation, cancellationToken).ConfigureAwait(false);
+        bool trackedCurrentTarget = false;
+        if (requests?.HttpContext is { } context
+            && context.Items.TryGetValue(DispatchTargetKey, out object? targetObject)
+            && targetObject is (string targetTenant, string targetFolder)
+            && string.Equals(request.TenantId, targetTenant, StringComparison.Ordinal)
+            && string.Equals(request.AggregateId, targetFolder, StringComparison.Ordinal)
+            && dto.SequenceNumber > 0)
+        {
+            writer.TrackDelivery(request.TenantId, request.AggregateId, dto.SequenceNumber, dto.Timestamp);
+            if (!context.Items.TryGetValue(TrackedDeliveriesKey, out object? listObject) || listObject is not List<long> tracked)
+            {
+                tracked = [];
+                context.Items[TrackedDeliveriesKey] = tracked;
+            }
+
+            tracked.Add(dto.SequenceNumber);
+            trackedCurrentTarget = true;
+        }
+
+        try
+        {
+            return await writer.FoldCatchUpAsync(delivery, generation, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (trackedCurrentTarget
+            && failure is InvalidOperationException or ArgumentException or JsonException
+                or Hexalith.EventStore.Client.Events.EventPayloadEvolutionException)
+        {
+            writer.AbandonDelivery(request.TenantId, request.AggregateId, dto.SequenceNumber);
+            throw;
+        }
     }
     /// <inheritdoc/>
     public Task<DomainSharedProjectionRebuildCandidate> CreateEmptyCandidateAsync(
