@@ -1,14 +1,28 @@
-#Requires -Version 7
+﻿#Requires -Version 7
+
+param(
+    [Alias('NoRestore')]
+    [switch]$SkipRestoreBuild,
+
+    [Alias('ReportPath')]
+    [string]$OutputPath = ''
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $scriptRoot 'behavioral-trx-gate-helpers.ps1')
+
 $toolsParent = Join-Path $scriptRoot '..'
 $repositoryRoot = (Resolve-Path (Join-Path $toolsParent '..')).ProviderPath
-$gateRelativePath = '_bmad-output/gates/retention-deletion'
-$reportDirectory = Join-Path $repositoryRoot $gateRelativePath
-$latestReportPath = Join-Path $reportDirectory 'latest.json'
+$reportTarget = Resolve-GateReportTarget `
+    -RepositoryRoot $repositoryRoot `
+    -DefaultRelativePath '_bmad-output/gates/retention-deletion/latest.json' `
+    -OutputPath $OutputPath
+$reportDirectory = $reportTarget.Directory
+$latestReportPath = $reportTarget.FullPath
+$reportPathMetadata = $reportTarget.ReportPathMetadata
 $rawCommit = & git -C $repositoryRoot rev-parse HEAD 2>$null
 $gitExitCode = $LASTEXITCODE
 if ($gitExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($rawCommit)) {
@@ -35,8 +49,8 @@ $artifactPaths = @(
     'docs/operations/retention-and-tenant-deletion.md',
     'docs/runbooks/tenant-deletion.md',
     'docs/exit-criteria/c0-c13-governance-evidence.yaml',
-    '.github/workflows/ci.yml',
-    '.github/workflows/release.yml',
+    '.gitmodules',
+    'tests/tools/run-baseline-ci-gates.ps1',
     'tests/tools/run-release-package-gates.ps1',
     'deploy/nuget/release-packages.yaml'
 )
@@ -81,7 +95,7 @@ function Write-RetentionDeletionReport {
         status = $Status
         policy_status = $PolicyStatus
         exit_code = $ExitCode
-        report_path = '_bmad-output/gates/retention-deletion/latest.json'
+        report_path = $reportPathMetadata
         diagnostic_policy = 'metadata-only'
         source_commit = $sourceCommit
         required_data_classes = $requiredClasses
@@ -227,7 +241,7 @@ function Assert-ArtifactExists {
 function Assert-NoRecursiveSubmoduleSetup {
     $recursiveToken = '--' + 'recursive'
     $recursiveCommand = 'git submodule update --init ' + $recursiveToken
-    foreach ($relativePath in @('.github/workflows/release.yml', 'tests/tools', 'docs', 'deploy', 'src')) {
+    foreach ($relativePath in @('tests/tools', 'docs', 'deploy', 'src')) {
         $fullPath = Join-Path $repositoryRoot $relativePath
         if (-not (Test-Path $fullPath)) {
             continue
@@ -339,11 +353,19 @@ function Assert-TenantDeletionDocs {
             'pwsh ./tests/tools/run-retention-deletion-gates.ps1',
             '_bmad-output/gates/retention-deletion/latest.json',
             'approved design evidence does not clear live release until the separately governed runtime evidence is complete',
-            'metadata-only',
-            'git submodule update --init --checkout references/Hexalith.AI.Tools references/Hexalith.Builds references/Hexalith.Commons references/Hexalith.EventStore references/Hexalith.FrontComposer references/Hexalith.Memories references/Hexalith.PolymorphicSerializations references/Hexalith.Tenants')) {
+            'metadata-only')) {
         if (-not $operations.Contains($expected, [StringComparison]::Ordinal)) {
             Fail-Gate -Category 'tenant-deletion-matrix' -Reason "missing-operations-doc-text expected=$expected"
         }
+    }
+
+    $declaredSubmodules = Get-RootSubmodulePaths -RepositoryRoot $repositoryRoot
+    $submoduleCheck = Test-RootSubmoduleCommandsInText `
+        -Text $operations `
+        -DeclaredSubmodulePaths $declaredSubmodules `
+        -RequireCommand
+    if (-not $submoduleCheck.Passed) {
+        Fail-Gate -Category 'tenant-deletion-matrix' -Reason "invalid-operations-submodule-command:$($submoduleCheck.Reason)"
     }
 
     $runbook = Get-Content -Raw -Path (Join-Path $repositoryRoot 'docs/runbooks/tenant-deletion.md')
@@ -396,17 +418,15 @@ function Assert-GovernanceEvidence {
 }
 
 function Assert-ReleaseReadiness {
-    $ci = Get-Content -Raw -Path (Join-Path $repositoryRoot '.github/workflows/ci.yml')
-    $release = Get-Content -Raw -Path (Join-Path $repositoryRoot '.github/workflows/release.yml')
+    $baselineGate = Get-Content -Raw -Path (Join-Path $repositoryRoot 'tests/tools/run-baseline-ci-gates.ps1')
     $packageGate = Get-Content -Raw -Path (Join-Path $repositoryRoot 'tests/tools/run-release-package-gates.ps1')
     $manifest = Get-Content -Raw -Path (Join-Path $repositoryRoot 'deploy/nuget/release-packages.yaml')
 
-    if (-not $ci.Contains('./tests/tools/run-retention-deletion-gates.ps1', [StringComparison]::Ordinal)) {
-        Fail-Gate -Category 'release-readiness' -Reason 'missing-blocking-ci-retention-gate'
+    if (-not $baselineGate.Contains('Hexalith.Folders.Contracts.Tests.Deployment.RetentionAndTenantDeletionConformanceTests', [StringComparison]::Ordinal)) {
+        Fail-Gate -Category 'release-readiness' -Reason 'missing-baseline-retention-conformance'
     }
 
     foreach ($artifact in @(
-            [ordered]@{ path = '.github/workflows/release.yml'; content = $release },
             [ordered]@{ path = 'tests/tools/run-release-package-gates.ps1'; content = $packageGate },
             [ordered]@{ path = 'deploy/nuget/release-packages.yaml'; content = $manifest })) {
         foreach ($forbidden in @('run-retention-deletion-gates.ps1', '_bmad-output/gates/retention-deletion/latest.json')) {

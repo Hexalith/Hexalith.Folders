@@ -5,7 +5,10 @@ param(
     [switch]$SkipRestoreBuild,
 
     [ValidateSet('Debug', 'Release')]
-    [string]$Configuration = 'Debug'
+    [string]$Configuration = 'Debug',
+
+    [Alias('ReportPath')]
+    [string]$OutputPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -18,43 +21,29 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 }
 
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $scriptRoot 'behavioral-trx-gate-helpers.ps1')
+
 $toolsParent = Join-Path $scriptRoot '..'
 $repositoryRoot = (Resolve-Path (Join-Path $toolsParent '..')).ProviderPath
-$reportDirectory = Join-Path $repositoryRoot '_bmad-output/gates/consumer-docs'
-$reportPath = Join-Path $reportDirectory 'latest.json'
+$reportTarget = Resolve-GateReportTarget `
+    -RepositoryRoot $repositoryRoot `
+    -DefaultRelativePath '_bmad-output/gates/consumer-docs/latest.json' `
+    -OutputPath $OutputPath
+$reportDirectory = $reportTarget.Directory
+$reportPath = $reportTarget.FullPath
+$reportPathMetadata = $reportTarget.ReportPathMetadata
 $pushed = $false
 $trxDirectory = $null
 $testProject = 'tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj'
 $testClass = 'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests'
-$runnerMethods = @(
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.RequiredConsumerReferenceDocsExist',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.ApiReferenceOperationAndTagInventoryEqualsSpine',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.ApiReferenceDocumentsSecurityHeadersAndProblemDetailsFromSpine',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.CliReferenceExitCodeRowsEqualFoldersExitCodes',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.McpReferenceEnumeratesAllFortyNineToolsAndTwoResources',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.McpReferenceFailureKindCatalogEqualsOraclePlusPreSdkKinds',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.AllPublishedConsumerDocsStayMetadataOnly',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.ConsumerDocsGateScriptFailsClosedAndEmitsBoundedEvidence',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.ContractSpineWorkflowAndBaselineCiWireConsumerDocsGate',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.ConsumerDocsLatestReportStaysMetadataOnlyWhenPresent',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.PatternExampleManifestRegistersCompilableGoldenLifecycleExample',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.SdkReferencesPinGoldenLifecycleAndIdempotencyHelperTrap',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.CliReferencePinsCommandGroupsCredentialPrecedenceAndMutationRules',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.McpReferencePinsToolGroupCountsTransportDiscoveryAndFailureDrift',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.AuthenticationReferencePinsS2ClaimProvenanceAndCredentialSources',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.LifecycleDiagramsRenderThreeMermaidFencesWithExpectedDiagramTypes',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.WorkspaceLifecycleDiagramDispositionTableMatchesC6StateCatalog',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.WorkspaceLifecycleDiagramEventLabelsEqualC6EventVocabulary',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.WorkspaceLifecycleDiagramEdgesEqualArchitectureC6Matrix',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.FileCommitFlowDiagramNodesAreCanonicalSpineOperations',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.AuthAclDecisionFlowEncodesFixedSixLayerDenyByDefaultOrder',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests.NegativeControlsRejectVacuousAndUnsafeConsumerDocsEvidence'
-)
 
 function Write-ConsumerDocsReport {
     param(
         [Parameter(Mandatory = $true)][string]$Status,
-        [int]$ExitCode = 0
+        [int]$ExitCode = 0,
+        [int]$DiscoveredTestCount = 0,
+        [int]$ExecutedTestCount = 0,
+        [int]$PassedTestCount = 0
     )
 
     [ordered]@{
@@ -62,10 +51,13 @@ function Write-ConsumerDocsReport {
         status = $Status
         exit_code = $ExitCode
         diagnostic_policy = 'metadata-only'
-        report_path = '_bmad-output/gates/consumer-docs/latest.json'
+        report_path = $reportPathMetadata
         test_project = 'tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj'
+        discovered_test_count = $DiscoveredTestCount
+        executed_test_count = $ExecutedTestCount
+        passed_test_count = $PassedTestCount
         canonical_inputs = @(
-            'src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml',
+            'src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml',
             'tests/fixtures/parity-contract.yaml',
             'src/Hexalith.Folders.Cli/FoldersExitCodes.cs',
             'tests/fixtures/pattern-example-manifest.yaml'
@@ -74,7 +66,7 @@ function Write-ConsumerDocsReport {
             [ordered]@{ surface = 'openapi-reference'; doc = 'docs/sdk/api-reference.md'; assertion = 'operation-and-tag-inventory-equals-spine' },
             [ordered]@{ surface = 'sdk-quickstart'; doc = 'docs/sdk/quickstart.md'; assertion = 'metadata-only' },
             [ordered]@{ surface = 'cli-reference'; doc = 'docs/sdk/cli-reference.md'; assertion = 'exit-code-rows-equal-foldersexitcodes' },
-            [ordered]@{ surface = 'mcp-reference'; doc = 'docs/sdk/mcp-reference.md'; assertion = '47-tools-2-resources-and-failure-kind-catalog' },
+            [ordered]@{ surface = 'mcp-reference'; doc = 'docs/sdk/mcp-reference.md'; assertion = 'tools-resources-and-failure-kind-catalog-equal-source' },
             [ordered]@{ surface = 'authentication'; doc = 'docs/sdk/authentication.md'; assertion = 'metadata-only-invalid-issuers-only' },
             [ordered]@{ surface = 'lifecycle-diagrams'; doc = 'docs/diagrams'; assertion = 'c6-traceable-metadata-only' },
             [ordered]@{ surface = 'examples-validation'; doc = 'tests/tools/pattern-examples'; assertion = 'compilable-example-and-hermetic-sample-tests' }
@@ -112,6 +104,20 @@ try {
         }
     }
 
+    $discoveryOutput = dotnet test --project $testProject --configuration $Configuration --no-build `
+        --filter-class $testClass --list-tests 2>&1
+    $discoveryExitCode = $LASTEXITCODE
+    $discovery = Parse-MtpDiscoveredTests `
+        -CommandOutput $discoveryOutput `
+        -CommandExitCode $discoveryExitCode `
+        -ExpectedClasses @($testClass) `
+        -GatePrefix 'CONSUMER-DOCS'
+    if (-not $discovery.Passed) {
+        Write-ConsumerDocsReport -Status 'failed' -ExitCode 1
+        Write-Error $discovery.Message
+        exit 1
+    }
+
     $trxName = 'consumer-docs-conformance.trx'
     $trxDirectory = [IO.Directory]::CreateTempSubdirectory('folders-conformance-').FullName
     $trxPath = Join-Path $trxDirectory $trxName
@@ -122,32 +128,34 @@ try {
     $testExitCode = $LASTEXITCODE
     if ($testExitCode -ne 0) {
         Write-Host "The conformance test runner exited with code $testExitCode."
-        Write-ConsumerDocsReport -Status 'failed' -ExitCode $testExitCode
+        Write-ConsumerDocsReport -Status 'failed' -ExitCode $testExitCode -DiscoveredTestCount $discovery.Count
         exit $testExitCode
     }
 
-    $passedMethods = @()
-    try {
-        [xml]$trx = Get-Content -Raw -LiteralPath $trxPath
-        $passedIds = @($trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -ceq 'Passed' } |
-            ForEach-Object { $_.testId })
-        $passedMethods = @($trx.TestRun.TestDefinitions.UnitTest | Where-Object { $_.id -cin $passedIds } |
-            ForEach-Object { "$($_.TestMethod.className).$($_.TestMethod.name)" })
-    }
-    catch {
-        # Report missing or malformed results through the bounded gate diagnostic.
-        $passedMethods = @()
-    }
-
-    $missingMethods = @($runnerMethods | Where-Object { $_ -cnotin $passedMethods })
-    if ($missingMethods.Count -gt 0) {
-        Write-ConsumerDocsReport -Status 'failed' -ExitCode 1
-        Write-Error "CONSUMER-DOCS-GATE-VACUOUS: $($missingMethods.Count) required test methods have no passing result. Check the class selector and TRX report."
+    $verification = Test-BehavioralTrxGateResult `
+        -TrxPath $trxPath `
+        -ExpectedClasses @($testClass) `
+        -DiscoveredTests $discovery.DiscoveredTests `
+        -DiscoveryMode 'test-case' `
+        -RunnerExitCode $testExitCode `
+        -GatePrefix 'CONSUMER-DOCS'
+    if (-not $verification.Passed) {
+        Write-ConsumerDocsReport `
+            -Status 'failed' `
+            -ExitCode 1 `
+            -DiscoveredTestCount $verification.DiscoveredCount `
+            -ExecutedTestCount $verification.ExecutedCount `
+            -PassedTestCount $verification.PassedCount
+        Write-Error $verification.Message
         exit 1
     }
 
-    Write-Host "Verified $($runnerMethods.Count) required test methods in $testClass."
-    Write-ConsumerDocsReport -Status 'passed'
+    Write-Host "Verified $($verification.PassedCount) discovered test case(s) in $testClass."
+    Write-ConsumerDocsReport `
+        -Status 'passed' `
+        -DiscoveredTestCount $verification.DiscoveredCount `
+        -ExecutedTestCount $verification.ExecutedCount `
+        -PassedTestCount $verification.PassedCount
 }
 finally {
     if ($pushed) {

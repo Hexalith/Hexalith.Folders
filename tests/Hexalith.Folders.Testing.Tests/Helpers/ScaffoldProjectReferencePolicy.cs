@@ -10,15 +10,43 @@ internal static class ScaffoldProjectReferencePolicy
     internal static void VerifyRepository(string root)
     {
         XDocument policy = XDocument.Load(Path.Combine(root, "tests", "fixtures", "scaffold-project-references.xml"));
-        Dictionary<string, XDocument> projects = new[] { "samples", "src", "tests" }
-            .SelectMany(area => DiscoverProjectPaths(Path.Combine(root, area)))
+        Dictionary<string, XDocument> projects = DiscoverRepositoryProjectPaths(root)
             .ToDictionary(
-                path => Path.GetRelativePath(root, path).Replace('\\', '/'),
-                path => XDocument.Load(path),
+                relativePath => relativePath,
+                relativePath => XDocument.Load(Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar))),
                 StringComparer.Ordinal);
 
         Verify(policy, projects);
     }
+
+    /// <summary>Reads the authoritative ordered unique project inventory declared in <c>tests/fixtures/scaffold-project-references.xml</c>.</summary>
+    internal static string[] ReadPolicyProjectPaths(string root)
+    {
+        XDocument policy = XDocument.Load(Path.Combine(root, "tests", "fixtures", "scaffold-project-references.xml"));
+        XElement policyRoot = policy.Root.ShouldNotBeNull();
+        policyRoot.Name.ShouldBe((XName)"projectReferences");
+
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        foreach (XElement entry in policyRoot.Elements())
+        {
+            entry.Name.ShouldBe((XName)"project");
+            string path = RequiredAttribute(entry, "path").Replace('\\', '/');
+            seen.Add(path).ShouldBeTrue($"Duplicate project in scaffold reference policy: {path}");
+        }
+
+        seen.ShouldNotBeEmpty("Scaffold reference policy must declare at least one project.");
+        return seen.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>Discovers all repository-owned <c>.csproj</c> files under <c>samples/</c>, <c>src/</c>, and <c>tests/</c>, excluding <c>bin/</c> and <c>obj/</c>.</summary>
+    internal static string[] DiscoverRepositoryProjectPaths(string root) =>
+        new[] { "samples", "src", "tests" }
+            .Select(area => Path.Combine(root, area))
+            .Where(Directory.Exists)
+            .SelectMany(DiscoverProjectPaths)
+            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
 
     private static IEnumerable<string> DiscoverProjectPaths(string directory)
     {

@@ -1367,6 +1367,7 @@ tests/Hexalith.Folders.Client.Tests/IdempotencyHasherScalarTests.cs
 tests/Hexalith.Folders.Contracts.Tests/ContractsSmokeTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/AdrRunbookDocsConformanceTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/AppHostPlatformCompositionConformanceTests.cs
+tests/Hexalith.Folders.Contracts.Tests/Deployment/BehavioralGateVerificationTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacityCalibrationConformanceTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacitySmokeCiWorkflowConformanceTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs
@@ -1934,6 +1935,7 @@ tests/tools/Task36FoldObserver/StartupHook.cs
 tests/tools/Task36FoldObserver/Task36FoldObserver.csproj
 tests/tools/Task36FoldObserver/Task36HostingStartup.cs
 tests/tools/Task36FoldObserver/Task36ProviderDestination.cs
+tests/tools/behavioral-trx-gate-helpers.ps1
 tests/tools/parity-oracle-generator/OperationSchemaReferences.cs
 tests/tools/parity-oracle-generator/Program.cs
 tests/tools/parity-oracle-generator/README.md

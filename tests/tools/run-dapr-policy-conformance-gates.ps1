@@ -5,7 +5,10 @@ param(
     [switch]$SkipRestoreBuild,
 
     [ValidateSet('Debug', 'Release')]
-    [string]$Configuration = 'Debug'
+    [string]$Configuration = 'Debug',
+
+    [Alias('ReportPath')]
+    [string]$OutputPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -18,30 +21,29 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 }
 
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $scriptRoot 'behavioral-trx-gate-helpers.ps1')
+
 $toolsParent = Join-Path $scriptRoot '..'
 $repositoryRoot = (Resolve-Path (Join-Path $toolsParent '..')).ProviderPath
-$reportDirectory = Join-Path $repositoryRoot '_bmad-output/gates/dapr-policy-conformance'
-$reportPath = Join-Path $reportDirectory 'latest.json'
+$reportTarget = Resolve-GateReportTarget `
+    -RepositoryRoot $repositoryRoot `
+    -DefaultRelativePath '_bmad-output/gates/dapr-policy-conformance/latest.json' `
+    -OutputPath $OutputPath
+$reportDirectory = $reportTarget.Directory
+$reportPath = $reportTarget.FullPath
+$reportPathMetadata = $reportTarget.ReportPathMetadata
 $pushed = $false
 $trxDirectory = $null
 $testProject = 'tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj'
 $testClass = 'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests'
-$runnerMethods = @(
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.ProductionAccessControlPolicyShouldBeDenyByDefaultAndMatchFixtureProvenance',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.ProductionDaprSystemConfigurationShouldEnableMtlsWithoutSecretMaterial',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.PolicyConformanceFixtureShouldCoverAllowedAndDeniedTriples',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.LocalDevelopmentAccessControlShouldRemainPermissiveAndMarkedLocalOnly',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.ProductionSidecarBindingsShouldAttachEveryAppToItsAccessControlConfiguration',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.ProductionPubSubComponentShouldConstrainTenantEventTopicScopes',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.ProductionSecretStoreArtifactsShouldBeReferenceOnlyAndDenyByDefault',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.OnlyServerAndWorkersMayInvokeTenantsAndEventStoreReadiness',
-    'Hexalith.Folders.Contracts.Tests.OpenApi.DaprPolicyConformance.DaprPolicyConformanceTests.MemoriesAllowsOnlyServerSearchAndHealthReadsAndWorkersPublishViaPubSub'
-)
 
 function Write-DaprPolicyConformanceReport {
     param(
         [Parameter(Mandatory = $true)][string]$Status,
-        [int]$ExitCode = 0
+        [int]$ExitCode = 0,
+        [int]$DiscoveredTestCount = 0,
+        [int]$ExecutedTestCount = 0,
+        [int]$PassedTestCount = 0
     )
 
     [ordered]@{
@@ -56,8 +58,11 @@ function Write-DaprPolicyConformanceReport {
             'tests/fixtures/dapr-policy-conformance.yaml'
         )
         test_project = 'tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj'
-        report_path = '_bmad-output/gates/dapr-policy-conformance/latest.json'
+        report_path = $reportPathMetadata
         diagnostic_policy = 'metadata-only'
+        discovered_test_count = $DiscoveredTestCount
+        executed_test_count = $ExecutedTestCount
+        passed_test_count = $PassedTestCount
         live_dapr_kind_gate = 'reference_pending_story_7_8'
     } | ConvertTo-Json -Depth 5 | Set-Content -Path $reportPath -Encoding utf8NoBOM
 }
@@ -83,6 +88,20 @@ try {
         }
     }
 
+    $discoveryOutput = dotnet test --project $testProject --configuration $Configuration --no-build `
+        --filter-class $testClass --list-tests 2>&1
+    $discoveryExitCode = $LASTEXITCODE
+    $discovery = Parse-MtpDiscoveredTests `
+        -CommandOutput $discoveryOutput `
+        -CommandExitCode $discoveryExitCode `
+        -ExpectedClasses @($testClass) `
+        -GatePrefix 'DAPR-POLICY'
+    if (-not $discovery.Passed) {
+        Write-DaprPolicyConformanceReport -Status 'failed' -ExitCode 1
+        Write-Error $discovery.Message
+        exit 1
+    }
+
     $trxName = 'dapr-policy-conformance.trx'
     $trxDirectory = [IO.Directory]::CreateTempSubdirectory('folders-conformance-').FullName
     $trxPath = Join-Path $trxDirectory $trxName
@@ -93,32 +112,34 @@ try {
     $testExitCode = $LASTEXITCODE
     if ($testExitCode -ne 0) {
         Write-Host "The conformance test runner exited with code $testExitCode."
-        Write-DaprPolicyConformanceReport -Status 'failed' -ExitCode $testExitCode
+        Write-DaprPolicyConformanceReport -Status 'failed' -ExitCode $testExitCode -DiscoveredTestCount $discovery.Count
         exit $testExitCode
     }
 
-    $passedMethods = @()
-    try {
-        [xml]$trx = Get-Content -Raw -LiteralPath $trxPath
-        $passedIds = @($trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -ceq 'Passed' } |
-            ForEach-Object { $_.testId })
-        $passedMethods = @($trx.TestRun.TestDefinitions.UnitTest | Where-Object { $_.id -cin $passedIds } |
-            ForEach-Object { "$($_.TestMethod.className).$($_.TestMethod.name)" })
-    }
-    catch {
-        # Report missing or malformed results through the bounded gate diagnostic.
-        $passedMethods = @()
-    }
-
-    $missingMethods = @($runnerMethods | Where-Object { $_ -cnotin $passedMethods })
-    if ($missingMethods.Count -gt 0) {
-        Write-DaprPolicyConformanceReport -Status 'failed' -ExitCode 1
-        Write-Error "DAPR-POLICY-GATE-VACUOUS: $($missingMethods.Count) required test methods have no passing result. Check the class selector and TRX report."
+    $verification = Test-BehavioralTrxGateResult `
+        -TrxPath $trxPath `
+        -ExpectedClasses @($testClass) `
+        -DiscoveredTests $discovery.DiscoveredTests `
+        -DiscoveryMode 'test-case' `
+        -RunnerExitCode $testExitCode `
+        -GatePrefix 'DAPR-POLICY'
+    if (-not $verification.Passed) {
+        Write-DaprPolicyConformanceReport `
+            -Status 'failed' `
+            -ExitCode 1 `
+            -DiscoveredTestCount $verification.DiscoveredCount `
+            -ExecutedTestCount $verification.ExecutedCount `
+            -PassedTestCount $verification.PassedCount
+        Write-Error $verification.Message
         exit 1
     }
 
-    Write-Host "Verified $($runnerMethods.Count) required test methods in $testClass."
-    Write-DaprPolicyConformanceReport -Status 'passed'
+    Write-Host "Verified $($verification.PassedCount) discovered test case(s) in $testClass."
+    Write-DaprPolicyConformanceReport `
+        -Status 'passed' `
+        -DiscoveredTestCount $verification.DiscoveredCount `
+        -ExecutedTestCount $verification.ExecutedCount `
+        -PassedTestCount $verification.PassedCount
 }
 finally {
     if ($pushed) {

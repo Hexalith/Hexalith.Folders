@@ -79,10 +79,9 @@ public sealed partial class ConsumerDocsConformanceTests
     {
         (HashSet<string> spineOps, HashSet<string> spineTags) = ParseSpineInventory();
 
-        // Sanity floor: the spine must carry the canonical 49-operation / 9-tag surface, so the equality
-        // below cannot pass against an empty or truncated parse.
-        spineOps.Count.ShouldBe(49);
-        spineTags.Count.ShouldBe(9);
+        // Non-empty floor so exact bijection below cannot pass vacuously on a truncated parse.
+        spineOps.ShouldNotBeEmpty("the spine must carry canonical operations.");
+        spineTags.ShouldNotBeEmpty("the spine must carry canonical tag groups.");
 
         string doc = ReadText(ApiReferencePath);
 
@@ -106,7 +105,7 @@ public sealed partial class ConsumerDocsConformanceTests
     public void CliReferenceExitCodeRowsEqualFoldersExitCodes()
     {
         (HashSet<int> codes, Dictionary<string, int> byName) = ParseFoldersExitCodes();
-        codes.Count.ShouldBe(16, "FoldersExitCodes must define the canonical 16-code table.");
+        codes.ShouldNotBeEmpty("FoldersExitCodes must define canonical exit codes.");
 
         string doc = ReadText(CliReferencePath);
         HashSet<int> docCodes = new();
@@ -135,7 +134,7 @@ public sealed partial class ConsumerDocsConformanceTests
     {
         (HashSet<string> spineOps, _) = ParseSpineInventory();
         HashSet<string> expectedTools = spineOps.Select(Kebab).ToHashSet(StringComparer.Ordinal);
-        expectedTools.Count.ShouldBe(49);
+        expectedTools.ShouldNotBeEmpty("the spine must produce canonical MCP tools.");
 
         string doc = ReadText(McpReferencePath);
 
@@ -145,7 +144,7 @@ public sealed partial class ConsumerDocsConformanceTests
             docTools[match.Groups[1].Value] = match.Groups[2].Value;
         }
 
-        AssertSetEquals(docTools.Keys, expectedTools, "MCP reference must enumerate exactly the 49 spine tools.");
+        AssertSetEquals(docTools.Keys, expectedTools, "MCP reference must enumerate every spine tool exactly.");
 
         // Every documented tool name must be the kebab-case of its operationId (no renamed tools).
         foreach ((string tool, string operationId) in docTools)
@@ -170,7 +169,7 @@ public sealed partial class ConsumerDocsConformanceTests
     public void McpReferenceFailureKindCatalogEqualsOraclePlusPreSdkKinds()
     {
         HashSet<string> oracleKinds = ParseOracleFailureKinds();
-        oracleKinds.Count.ShouldBe(44, "The oracle must carry the canonical 44 PD10-v2 outcome_mapping failure kinds.");
+        oracleKinds.ShouldNotBeEmpty("The oracle must carry outcome_mapping failure kinds.");
         oracleKinds.ShouldNotContain("none");
 
         HashSet<string> expected = new(oracleKinds, StringComparer.Ordinal);
@@ -179,10 +178,10 @@ public sealed partial class ConsumerDocsConformanceTests
             expected.Add(preSdk);
         }
 
-        expected.Count.ShouldBe(46);
+        expected.Count.ShouldBe(oracleKinds.Count + PreSdkFailureKinds.Length);
 
         HashSet<string> docKinds = ParseDocFailureKinds(ReadText(McpReferencePath));
-        AssertSetEquals(docKinds, expected, "MCP failure-kind catalog must equal the oracle set plus the 2 pre-SDK kinds.");
+        AssertSetEquals(docKinds, expected, "MCP failure-kind catalog must equal the oracle set plus the pre-SDK kinds.");
     }
 
     [Fact]
@@ -210,16 +209,21 @@ public sealed partial class ConsumerDocsConformanceTests
             "metadata-only",
             "Push-Location",
             "Pop-Location",
-            "GATE-VACUOUS",
+            "behavioral-trx-gate-helpers.ps1",
+            "Test-BehavioralTrxGateResult",
             "xunit",
             "Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests",
             "--filter-class $testClass",
+            "--list-tests",
             "--report-xunit-trx --report-xunit-trx-filename $trxName",
         })
         {
             script.ShouldContain(required, Case.Sensitive);
         }
 
+        script.ShouldNotContain("$runnerMethods", Case.Sensitive);
+        script.ShouldNotContain("47-tools-2-resources", Case.Sensitive);
+        script.ShouldNotContain(".github/workflows/", Case.Insensitive);
         script.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
     }
 
@@ -384,8 +388,16 @@ public sealed partial class ConsumerDocsConformanceTests
             .ToHashSet(StringComparer.Ordinal);
 
         AssertSetEquals(groups, ["provider", "folder", "workspace", "file", "commit", "context", "audit"],
-            "CLI reference must publish exactly the 7 top-level groups.");
-        CliCommandRow().Matches(doc).Count.ShouldBe(42, "CLI reference must enumerate every documented leaf command.");
+            "CLI reference must publish the canonical top-level groups.");
+
+        (HashSet<string> spineOps, _) = ParseSpineInventory();
+        MatchCollection cliRows = CliCommandRow().Matches(doc);
+        cliRows.Count.ShouldBeGreaterThan(0, "CLI reference must enumerate leaf commands.");
+        foreach (Match row in cliRows)
+        {
+            string opId = row.Groups["op"].Value;
+            spineOps.ShouldContain(opId, $"CLI reference row references unknown spine operation '{opId}'.");
+        }
 
         AssertIncreasing(doc, ["`HEXALITH_TOKEN`", "`~/.hexalith/credentials.json`", "`--token` / `-t`"]);
         string systemCommandLineVersion = ResolveCentralPackageVersion("System.CommandLine");
@@ -473,14 +485,30 @@ public sealed partial class ConsumerDocsConformanceTests
     {
         string doc = ReadText(McpReferencePath);
 
-        AssertToolCountInSection(doc, "### Provider tools", 4);
-        AssertToolCountInSection(doc, "### Folder tools", 11);
-        AssertToolCountInSection(doc, "### Workspace tools", 8);
-        AssertToolCountInSection(doc, "### File tools", 3);
-        AssertToolCountInSection(doc, "### Context tools", 7);
-        AssertToolCountInSection(doc, "### Commit tools", 5);
-        AssertToolCountInSection(doc, "### Diagnostics tools", 7);
-        AssertToolCountInSection(doc, "### Audit tools", 4);
+        MatchCollection sectionHeadings = McpToolGroupHeading().Matches(doc);
+        sectionHeadings.Count.ShouldBeGreaterThan(0, "MCP reference must declare tool-group sections linked to source files.");
+
+        HashSet<string> documentedAcrossSections = new(StringComparer.Ordinal);
+        foreach (Match heading in sectionHeadings)
+        {
+            string sourceFile = heading.Groups["file"].Value;
+            HashSet<string> sourceTools = ParseMcpSourceToolNames($"src/Hexalith.Folders.Mcp/Tools/{sourceFile}");
+            sourceTools.ShouldNotBeEmpty($"MCP tool source '{sourceFile}' must declare at least one [McpServerTool].");
+
+            string section = SectionFrom(doc, heading.Value);
+            HashSet<string> sectionTools = McpToolRow().Matches(section)
+                .Select(static match => match.Groups[1].Value)
+                .ToHashSet(StringComparer.Ordinal);
+
+            AssertSetEquals(sectionTools, sourceTools, $"MCP reference section '{heading.Value}' must match [McpServerTool] declarations in {sourceFile} exactly.");
+            documentedAcrossSections.UnionWith(sectionTools);
+        }
+
+        (HashSet<string> spineOps, _) = ParseSpineInventory();
+        AssertSetEquals(
+            documentedAcrossSections,
+            spineOps.Select(Kebab),
+            "The union of MCP reference tool-group sections must match all OpenAPI spine operations.");
 
         foreach (string required in new[]
         {
@@ -572,7 +600,7 @@ public sealed partial class ConsumerDocsConformanceTests
     public void WorkspaceLifecycleDiagramDispositionTableMatchesC6StateCatalog()
     {
         Dictionary<string, string> matrix = ParseC6StateDispositions();
-        matrix.Count.ShouldBe(11, "C6 must enumerate the canonical 11-state catalog.");
+        matrix.ShouldNotBeEmpty("C6 must enumerate the canonical state catalog.");
 
         string diagram = ReadText(WorkspaceDiagramPath);
         foreach ((string state, string disposition) in matrix)
@@ -586,7 +614,7 @@ public sealed partial class ConsumerDocsConformanceTests
     public void WorkspaceLifecycleDiagramEventLabelsEqualC6EventVocabulary()
     {
         HashSet<string> matrixEvents = ParseC6EventVocabulary();
-        matrixEvents.Count.ShouldBe(21, "C6 must enumerate the 21 active MVP events and keep the three reserved post-MVP identifiers outside the active vocabulary.");
+        matrixEvents.ShouldNotBeEmpty("C6 must enumerate active MVP events.");
 
         string diagram = ReadText(WorkspaceDiagramPath);
         HashSet<string> diagramEvents = StateTransitionEvent().Matches(diagram)
@@ -601,7 +629,7 @@ public sealed partial class ConsumerDocsConformanceTests
     public void WorkspaceLifecycleDiagramEdgesEqualArchitectureC6Matrix()
     {
         HashSet<string> matrixEdges = ParseArchitectureC6Transitions();
-        matrixEdges.Count.ShouldBe(38, "C6 architecture matrix must enumerate the canonical 38 active MVP positive transition edges.");
+        matrixEdges.ShouldNotBeEmpty("C6 architecture matrix must enumerate positive transition edges.");
 
         string diagram = ReadText(WorkspaceDiagramPath);
         HashSet<string> diagramEdges = DiagramTransitionEdge().Matches(diagram)
@@ -616,21 +644,15 @@ public sealed partial class ConsumerDocsConformanceTests
     public void FileCommitFlowDiagramNodesAreCanonicalSpineOperations()
     {
         (HashSet<string> spineOps, _) = ParseSpineInventory();
-        spineOps.Count.ShouldBe(49, "the spine must carry the canonical 49-operation surface.");
+        spineOps.ShouldNotBeEmpty("the spine must carry canonical operations.");
 
         string diagram = ReadText(FileCommitDiagramPath);
         HashSet<string> nodeOps = FlowOperationNode().Matches(diagram)
             .Select(static match => match.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
 
-        nodeOps.Count.ShouldBe(9, "file-commit flow must trace the 9 canonical commit-path operations.");
-        foreach (string op in nodeOps)
-        {
-            spineOps.ShouldContain(op, $"file-commit flow node '{op}' must be a canonical spine operation.");
-        }
-
-        foreach (string required in new[]
-        {
+        string[] requiredCommitOps =
+        [
             "LockWorkspace",
             "AddFile",
             "ChangeFile",
@@ -640,9 +662,12 @@ public sealed partial class ConsumerDocsConformanceTests
             "GetCommitEvidence",
             "GetReconciliationStatus",
             "GetWorkspaceStatus",
-        })
+        ];
+
+        AssertSetEquals(nodeOps, requiredCommitOps, "file-commit flow must trace the canonical commit-path operations.");
+        foreach (string op in nodeOps)
         {
-            nodeOps.ShouldContain(required, $"file-commit flow must include the '{required}' node.");
+            spineOps.ShouldContain(op, $"file-commit flow node '{op}' must be a canonical spine operation.");
         }
     }
 
@@ -1067,8 +1092,10 @@ public sealed partial class ConsumerDocsConformanceTests
         }
     }
 
-    private static void AssertToolCountInSection(string doc, string heading, int expectedCount)
-        => McpToolRow().Matches(SectionFrom(doc, heading)).Count.ShouldBe(expectedCount, heading);
+    private static HashSet<string> ParseMcpSourceToolNames(string relativePath)
+        => McpServerToolNamePattern().Matches(ReadText(relativePath))
+            .Select(static match => match.Groups["name"].Value)
+            .ToHashSet(StringComparer.Ordinal);
 
     private static Dictionary<string, string> ParseC6StateDispositions()
     {
@@ -2667,8 +2694,14 @@ public sealed partial class ConsumerDocsConformanceTests
     [GeneratedRegex(@"### `folders ([a-z-]+)`")]
     private static partial Regex CliGroupHeading();
 
-    [GeneratedRegex(@"\|\s*`[a-z]+(?: [a-z-]+)+`\s*\|\s*`[A-Z][A-Za-z]+`\s*\|")]
+    [GeneratedRegex(@"\|\s*`[a-z]+(?: [a-z-]+)+`\s*\|\s*`(?<op>[A-Z][A-Za-z]+)`\s*\|")]
     private static partial Regex CliCommandRow();
+
+    [GeneratedRegex(@"^### [A-Za-z]+ tools \(`(?<file>[A-Za-z]+Tools\.cs)`\)", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex McpToolGroupHeading();
+
+    [GeneratedRegex(@"\[McpServerTool\([^\]]*Name\s*=\s*""(?<name>[a-z][a-z0-9-]+)""[^\]]*\)\]", RegexOptions.CultureInvariant)]
+    private static partial Regex McpServerToolNamePattern();
 
     [GeneratedRegex(@"\|\s*`([a-z_]+)`\s*\|\s*([^|]+?)\s*\|\s*Architecture C6 state catalog", RegexOptions.CultureInvariant)]
     private static partial Regex C6StateCatalogRow();

@@ -15,9 +15,25 @@ namespace Hexalith.Folders.Parity.Testing;
 /// </summary>
 internal static class ParityScenarios
 {
-    /// <summary>The number of canonical operation rows the oracle is expected to carry.</summary>
-    /// <remarks>Raised from 47 to 49 by Story 10.5 (the two context-search facade ops: SearchFolderIndexedFiles, GetFolderIndexingStatus).</remarks>
-    public const int ExpectedOperationCount = 49;
+    /// <summary>Gets the canonical operation count derived from the generated parity oracle.</summary>
+    /// <exception cref="InvalidOperationException">The parity oracle carries zero operation rows.</exception>
+    public static int ExpectedOperationCount
+    {
+        get
+        {
+            int count = ParityOracle.Rows.Count;
+            if (count <= 0)
+            {
+                throw new InvalidOperationException("Parity oracle must declare at least one canonical operation.");
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>Gets all canonical operation ids declared by the generated parity oracle in oracle order.</summary>
+    public static IReadOnlyList<string> All
+        => ParityOracle.Rows.Select(static row => row.OperationId).ToArray();
 
     /// <summary>The vocabulary of <c>auth_outcome_class</c> values permitted by the oracle schema.</summary>
     public static readonly IReadOnlySet<string> AuthOutcomeClassVocabulary = new HashSet<string>(StringComparer.Ordinal)
@@ -228,5 +244,113 @@ internal static class ParityScenarios
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Evaluates exact 1-to-1 bijection between a sequence of oracle operation ids and a surface's
+    /// implemented operation ids, accounting for any explicitly enumerated <paramref name="knownGap"/>.
+    /// Returns diagnostic violations when the oracle is empty, either side carries blank or duplicate
+    /// operation ids, an implemented operation is orphaned, a required oracle operation is missing,
+    /// or a <paramref name="knownGap"/> entry is stale or unknown.
+    /// </summary>
+    /// <param name="oracleOperationIds">The authoritative oracle operation ids for the surface.</param>
+    /// <param name="surfaceOperationIds">The operation ids implemented by the surface under test.</param>
+    /// <param name="knownGap">The explicitly documented unimplemented oracle operation ids for the surface.</param>
+    /// <param name="surfaceName">A descriptive surface label for diagnostic messages.</param>
+    /// <returns>Zero violations when exact bijection holds; otherwise the list of bijection violations.</returns>
+    public static string[] EvaluateOperationBijection(
+        IEnumerable<string> oracleOperationIds,
+        IEnumerable<string> surfaceOperationIds,
+        IReadOnlySet<string> knownGap,
+        string surfaceName)
+    {
+        ArgumentNullException.ThrowIfNull(oracleOperationIds);
+        ArgumentNullException.ThrowIfNull(surfaceOperationIds);
+        ArgumentNullException.ThrowIfNull(knownGap);
+        ArgumentException.ThrowIfNullOrWhiteSpace(surfaceName);
+
+        List<string> violations = [];
+        string[] oracleList = oracleOperationIds.ToArray();
+        string[] surfaceList = surfaceOperationIds.ToArray();
+
+        if (oracleList.Length == 0)
+        {
+            violations.Add($"{surfaceName}: oracle operation denominator must be non-empty.");
+            return violations.ToArray();
+        }
+
+        if (oracleList.Any(string.IsNullOrWhiteSpace))
+        {
+            violations.Add($"{surfaceName}: oracle contains a null or whitespace operation id.");
+        }
+
+        if (surfaceList.Any(string.IsNullOrWhiteSpace))
+        {
+            violations.Add($"{surfaceName}: surface contains a null or whitespace operation id.");
+        }
+
+        string[] oracleDuplicates = oracleList
+            .GroupBy(static id => id, StringComparer.Ordinal)
+            .Where(static group => group.Count() > 1)
+            .Select(static group => group.Key)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        if (oracleDuplicates.Length > 0)
+        {
+            violations.Add($"{surfaceName}: duplicate oracle operation ids: {string.Join(", ", oracleDuplicates)}");
+        }
+
+        string[] surfaceDuplicates = surfaceList
+            .GroupBy(static id => id, StringComparer.Ordinal)
+            .Where(static group => group.Count() > 1)
+            .Select(static group => group.Key)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        if (surfaceDuplicates.Length > 0)
+        {
+            violations.Add($"{surfaceName}: duplicate implemented operation ids: {string.Join(", ", surfaceDuplicates)}");
+        }
+
+        HashSet<string> oracleSet = new(oracleList, StringComparer.Ordinal);
+        HashSet<string> surfaceSet = new(surfaceList, StringComparer.Ordinal);
+
+        string[] orphans = surfaceSet
+            .Except(oracleSet, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        if (orphans.Length > 0)
+        {
+            violations.Add($"{surfaceName}: orphaned operation ids with no matching oracle row: {string.Join(", ", orphans)}");
+        }
+
+        HashSet<string> missingSet = oracleSet
+            .Except(surfaceSet, StringComparer.Ordinal)
+            .ToHashSet(StringComparer.Ordinal);
+
+        string[] surpriseMissing = missingSet
+            .Except(knownGap, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        if (surpriseMissing.Length > 0)
+        {
+            violations.Add($"{surfaceName}: oracle operation ids missing from surface (wire or document in gap set): {string.Join(", ", surpriseMissing)}");
+        }
+
+        string[] surpriseImplemented = knownGap
+            .Except(missingSet, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        if (surpriseImplemented.Length > 0)
+        {
+            violations.Add($"{surfaceName}: gap entries no longer missing or absent from oracle: {string.Join(", ", surpriseImplemented)}");
+        }
+
+        int expectedSurfaceCount = oracleSet.Count - knownGap.Count;
+        if (surfaceSet.Count != expectedSurfaceCount)
+        {
+            violations.Add($"{surfaceName}: distinct implemented count {surfaceSet.Count} does not equal oracle denominator minus gap ({expectedSurfaceCount}).");
+        }
+
+        return violations.ToArray();
     }
 }

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Hexalith.Folders.Testing.Paths;
 using Shouldly;
 using Xunit;
@@ -42,9 +43,149 @@ public sealed class GitHubDependencyGuardTests
     public void SharedBuildPackageManagementPinsOctokitVersion()
     {
         string root = FindRepositoryRoot();
-        string packagesProps = File.ReadAllText(Path.Combine(root, "references", "Hexalith.Builds", "Props", "Directory.Packages.props"));
+        string octokitVersion = ResolveCentralPackageVersion(root, "Octokit");
+        string catalogPath = Path.Combine(root, "docs", "contract", "provider-compatibility-catalog.md");
+        File.Exists(catalogPath).ShouldBeTrue("Story 3.10 requires explicit, reviewable GitHub compatibility assumptions.");
 
-        packagesProps.ShouldContain("PackageVersion Include=\"Octokit\" Version=\"14.0.0\"", Case.Sensitive);
+        ValidateCatalogOctokitVersionPins(File.ReadAllText(catalogPath), octokitVersion);
+    }
+
+    [Fact]
+    public void CentralOctokitPinAndCatalogGuardRejectMissingInvalidAndDriftedVersions()
+    {
+        const string rootPropsWithBuildsImport = """
+            <Project>
+              <PropertyGroup>
+                <Hexalith1BuildPackageProps>$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props</Hexalith1BuildPackageProps>
+              </PropertyGroup>
+              <Import Project="$(Hexalith1BuildPackageProps)" />
+            </Project>
+            """;
+
+        // 1. Missing Octokit package version in central package management fails closed.
+        const string missingOctokitBuildsProps = """
+            <Project>
+              <ItemGroup>
+                <PackageVersion Include="Other.Package" Version="1.0.0" />
+              </ItemGroup>
+            </Project>
+            """;
+        Should.Throw<ShouldAssertException>(() =>
+            ResolveCentralPackageVersionFromXml(rootPropsWithBuildsImport, missingOctokitBuildsProps, "Octokit"))
+            .Message.ShouldContain("Octokit");
+
+        // 2. Empty, non-semver, or unresolved MSBuild property values fail closed.
+        foreach (string badVersion in new[] { "", "   ", "not-a-semver", "14.0", "$(UndefinedOctokitVersion)" })
+        {
+            string invalidBuildsProps = $"""
+                <Project>
+                  <ItemGroup>
+                    <PackageVersion Include="Octokit" Version="{badVersion}" />
+                  </ItemGroup>
+                </Project>
+                """;
+            Should.Throw<ShouldAssertException>(() =>
+                ResolveCentralPackageVersionFromXml(rootPropsWithBuildsImport, invalidBuildsProps, "Octokit"));
+        }
+
+        // 3. Valid semver resolved directly or through an MSBuild property succeeds and matches catalog.
+        const string propertyBackedBuildsProps = """
+            <Project>
+              <PropertyGroup>
+                <OctokitVersion>15.2.0</OctokitVersion>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageVersion Include="Octokit" Version="$(OctokitVersion)" />
+              </ItemGroup>
+            </Project>
+            """;
+        string resolved = ResolveCentralPackageVersionFromXml(rootPropsWithBuildsImport, propertyBackedBuildsProps, "Octokit");
+        resolved.ShouldBe("15.2.0");
+        Should.NotThrow(() => ValidateCatalogOctokitVersionPins(
+            "| SDK and native pin | Octokit `15.2.0` |\n- SDK: Octokit `15.2.0`, centrally pinned.",
+            resolved));
+
+        // 4. Drifted catalog version (either completely drifted or partially stale) fails closed.
+        Should.Throw<ShouldAssertException>(() => ValidateCatalogOctokitVersionPins(
+            "| SDK and native pin | Octokit `13.0.0` |",
+            resolved))
+            .Message.ShouldContain("13.0.0");
+
+        Should.Throw<ShouldAssertException>(() => ValidateCatalogOctokitVersionPins(
+            "| SDK and native pin | Octokit `15.2.0` |\n- Cancellation limitation: Octokit `14.0.0` exposes...",
+            resolved))
+            .Message.ShouldContain("14.0.0");
+
+        // 5. Catalog omitting any Octokit version pin fails closed rather than passing vacuously.
+        Should.Throw<ShouldAssertException>(() => ValidateCatalogOctokitVersionPins(
+            "# Provider Compatibility Catalog\nNo SDK pin listed.",
+            resolved));
+
+        // 6. Unconditional child <Version> and valid Include -> Update sequence succeed.
+        const string childVersionBuildsProps = """
+            <Project>
+              <ItemGroup>
+                <PackageVersion Include="Octokit">
+                  <Version>14.0.0</Version>
+                </PackageVersion>
+                <PackageVersion Update="Octokit" Version="15.3.0" />
+              </ItemGroup>
+            </Project>
+            """;
+        ResolveCentralPackageVersionFromXml(rootPropsWithBuildsImport, childVersionBuildsProps, "Octokit")
+            .ShouldBe("15.3.0");
+
+        // 7. Conditional child <Version>, PackageVersion Remove, orphan Update, and dual/multiple Version declarations fail closed.
+        foreach (string unsafeBuildsProps in new[]
+                 {
+                     """
+                     <Project>
+                       <ItemGroup>
+                         <PackageVersion Include="Octokit">
+                           <Version Condition="'$(CI)' == 'true'">14.0.0</Version>
+                         </PackageVersion>
+                       </ItemGroup>
+                     </Project>
+                     """,
+                     """
+                     <Project>
+                       <ItemGroup>
+                         <PackageVersion Include="Octokit" Version="14.0.0" />
+                         <PackageVersion Remove="Octokit" />
+                       </ItemGroup>
+                     </Project>
+                     """,
+                     """
+                     <Project>
+                       <ItemGroup>
+                         <PackageVersion Update="Octokit" Version="14.0.0" />
+                       </ItemGroup>
+                     </Project>
+                     """,
+                     """
+                     <Project>
+                       <ItemGroup>
+                         <PackageVersion Include="Octokit" Version="14.0.0">
+                           <Version>14.0.0</Version>
+                         </PackageVersion>
+                       </ItemGroup>
+                     </Project>
+                     """,
+                     """
+                     <Project>
+                       <ItemGroup>
+                         <PackageVersion Include="Octokit">
+                           <Version>14.0.0</Version>
+                           <Version>15.0.0</Version>
+                         </PackageVersion>
+                       </ItemGroup>
+                     </Project>
+                     """,
+                 })
+        {
+            Should.Throw<ShouldAssertException>(() =>
+                ResolveCentralPackageVersionFromXml(rootPropsWithBuildsImport, unsafeBuildsProps, "Octokit"));
+        }
     }
 
     [Fact]
@@ -55,10 +196,13 @@ public sealed class GitHubDependencyGuardTests
 
         File.Exists(catalogPath).ShouldBeTrue("Story 3.10 requires explicit, reviewable GitHub compatibility assumptions.");
         string catalog = File.ReadAllText(catalogPath);
+        string octokitVersion = ResolveCentralPackageVersion(root, "Octokit");
+
+        ValidateCatalogOctokitVersionPins(catalog, octokitVersion);
 
         string[] requiredEvidence =
         [
-            "Octokit `14.0.0`",
+            $"Octokit `{octokitVersion}`",
             "`X-GitHub-Api-Version: 2022-11-28`",
             "AppInstallationReference",
             "UserDelegatedReference",
@@ -195,6 +339,263 @@ public sealed class GitHubDependencyGuardTests
         @"\b(approved|accepted)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
+
+    private static readonly Regex SemVerPattern = new(
+        @"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex CatalogOctokitPinPattern = new(
+        @"\bOctokit\s+`(?<version>[^`]+)`",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex MsBuildPropertyReferencePattern = new(
+        @"\$\((?<name>[A-Za-z_][A-Za-z0-9_]*)\)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex DefaultMsBuildPropertyConditionPattern = new(
+        @"^'\$\((?<prop>[A-Za-z_][A-Za-z0-9_]*)\)'\s*==\s*''$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private static string ResolveCentralPackageVersion(string root, string packageId)
+    {
+        string rootPropsPath = Path.Combine(root, "Directory.Packages.props");
+        string buildsPropsPath = Path.Combine(root, "references", "Hexalith.Builds", "Props", "Directory.Packages.props");
+        File.Exists(rootPropsPath).ShouldBeTrue("Root Directory.Packages.props must exist.");
+        File.Exists(buildsPropsPath).ShouldBeTrue("Hexalith.Builds Directory.Packages.props must exist.");
+
+        return ResolveCentralPackageVersionFromXml(
+            File.ReadAllText(rootPropsPath),
+            File.ReadAllText(buildsPropsPath),
+            packageId);
+    }
+
+    private static string ResolveCentralPackageVersionFromXml(string rootPropsXml, string buildsPropsXml, string packageId)
+    {
+        XElement root = XDocument.Parse(rootPropsXml).Root.ShouldNotBeNull("Root Directory.Packages.props must have a root element.");
+        XElement builds = XDocument.Parse(buildsPropsXml).Root.ShouldNotBeNull("Builds Directory.Packages.props must have a root element.");
+
+        Dictionary<string, string> properties = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> conditionalProperties = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> versions = new(StringComparer.OrdinalIgnoreCase);
+        bool buildsImported = false;
+
+        foreach (XElement child in root.Elements())
+        {
+            if (child.Name.LocalName == "PropertyGroup")
+            {
+                CollectProperties(child, properties, conditionalProperties);
+            }
+            else if (child.Name.LocalName == "ItemGroup")
+            {
+                CollectPackageVersions(child, versions, packageId);
+            }
+            else if (!buildsImported && IsBuildsPackagesImport(child))
+            {
+                buildsImported = true;
+                foreach (XElement buildsChild in builds.Elements())
+                {
+                    if (buildsChild.Name.LocalName == "PropertyGroup")
+                    {
+                        CollectProperties(buildsChild, properties, conditionalProperties);
+                    }
+                    else if (buildsChild.Name.LocalName == "ItemGroup")
+                    {
+                        CollectPackageVersions(buildsChild, versions, packageId);
+                    }
+                }
+            }
+        }
+
+        buildsImported.ShouldBeTrue("Root Directory.Packages.props must import the Hexalith.Builds Directory.Packages.props catalog.");
+        versions.TryGetValue(packageId, out string? rawVersion)
+            .ShouldBeTrue($"Central package management must declare a <PackageVersion> for '{packageId}'.");
+
+        string resolved = ExpandMsBuildProperties(rawVersion!, properties, conditionalProperties, packageId).Trim();
+        resolved.ShouldNotBeNullOrWhiteSpace($"Central package version for '{packageId}' must not be empty.");
+        MsBuildPropertyReferencePattern.IsMatch(resolved)
+            .ShouldBeFalse($"Central package version '{resolved}' for '{packageId}' contains an unresolved MSBuild property reference.");
+        SemVerPattern.IsMatch(resolved)
+            .ShouldBeTrue($"Central package version '{resolved}' for '{packageId}' must be a valid semantic version.");
+
+        return resolved;
+    }
+
+    private static void CollectProperties(
+        XElement group,
+        Dictionary<string, string> properties,
+        HashSet<string> conditionalProperties)
+    {
+        if (!string.IsNullOrWhiteSpace((string?)group.Attribute("Condition")))
+        {
+            foreach (XElement property in group.Elements())
+            {
+                conditionalProperties.Add(property.Name.LocalName);
+            }
+
+            return;
+        }
+
+        foreach (XElement property in group.Elements())
+        {
+            string name = property.Name.LocalName;
+            string value = property.Value.Trim();
+            string? condition = (string?)property.Attribute("Condition");
+            if (string.IsNullOrWhiteSpace(condition))
+            {
+                properties[name] = value;
+                continue;
+            }
+
+            Match defaultCondition = DefaultMsBuildPropertyConditionPattern.Match(condition.Trim());
+            if (defaultCondition.Success
+                && string.Equals(defaultCondition.Groups["prop"].Value, name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!properties.TryGetValue(name, out string? existing) || string.IsNullOrEmpty(existing))
+                {
+                    properties[name] = value;
+                }
+            }
+            else
+            {
+                conditionalProperties.Add(name);
+            }
+        }
+    }
+
+    private static void CollectPackageVersions(
+        XElement group,
+        Dictionary<string, string> versions,
+        string trackedPackageId)
+    {
+        string? groupCondition = (string?)group.Attribute("Condition");
+        foreach (XElement item in group.Elements().Where(static element => element.Name.LocalName == "PackageVersion"))
+        {
+            bool matchesInclude = MatchesItemList((string?)item.Attribute("Include"), trackedPackageId);
+            bool matchesUpdate = MatchesItemList((string?)item.Attribute("Update"), trackedPackageId);
+            bool matchesRemove = MatchesItemList((string?)item.Attribute("Remove"), trackedPackageId);
+            if (!matchesInclude && !matchesUpdate && !matchesRemove)
+            {
+                continue;
+            }
+
+            string.IsNullOrWhiteSpace(groupCondition)
+                .ShouldBeTrue($"Central package version for '{trackedPackageId}' must not be conditionally scoped by ItemGroup.");
+            string.IsNullOrWhiteSpace((string?)item.Attribute("Condition"))
+                .ShouldBeTrue($"Central package version for '{trackedPackageId}' must not be conditionally scoped on PackageVersion.");
+
+            int actionCount = (matchesInclude ? 1 : 0) + (matchesUpdate ? 1 : 0) + (matchesRemove ? 1 : 0);
+            actionCount.ShouldBe(
+                1,
+                $"<PackageVersion> for '{trackedPackageId}' must specify exactly one of Include, Update, or Remove.");
+
+            if (matchesRemove)
+            {
+                versions.Remove(trackedPackageId);
+                continue;
+            }
+
+            if (matchesUpdate)
+            {
+                versions.ContainsKey(trackedPackageId).ShouldBeTrue(
+                    $"<PackageVersion Update=\"{trackedPackageId}\"> has no prior <PackageVersion Include> and is an MSBuild no-op.");
+            }
+
+            XAttribute? versionAttribute = item.Attribute("Version");
+            XElement[] versionElements = item.Elements()
+                .Where(static child => child.Name.LocalName == "Version")
+                .ToArray();
+            foreach (XElement versionElement in versionElements)
+            {
+                string.IsNullOrWhiteSpace((string?)versionElement.Attribute("Condition"))
+                    .ShouldBeTrue($"<PackageVersion> for '{trackedPackageId}' must not conditionally scope child <Version>.");
+            }
+
+            int declarationCount = (versionAttribute is not null ? 1 : 0) + versionElements.Length;
+            declarationCount.ShouldBe(
+                1,
+                $"<PackageVersion> for '{trackedPackageId}' must declare Version exactly once (attribute or single child element).");
+
+            string version = (versionAttribute?.Value ?? versionElements[0].Value).Trim();
+            version.ShouldNotBeNullOrWhiteSpace($"<PackageVersion> for '{trackedPackageId}' must specify a non-empty Version.");
+            versions[trackedPackageId] = version;
+        }
+    }
+
+    private static bool MatchesItemList(string? attributeValue, string trackedPackageId)
+    {
+        if (string.IsNullOrWhiteSpace(attributeValue))
+        {
+            return false;
+        }
+
+        return attributeValue
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(token => string.Equals(token, trackedPackageId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string ExpandMsBuildProperties(
+        string rawValue,
+        Dictionary<string, string> properties,
+        HashSet<string> conditionalProperties,
+        string packageId)
+    {
+        string current = rawValue;
+        for (int depth = 0; depth < 8; depth++)
+        {
+            string next = MsBuildPropertyReferencePattern.Replace(current, match =>
+            {
+                string name = match.Groups["name"].Value;
+                conditionalProperties.Contains(name)
+                    .ShouldBeFalse($"Central package version for '{packageId}' depends on conditional MSBuild property '$({name})'.");
+                properties.TryGetValue(name, out string? value)
+                    .ShouldBeTrue($"Central package version for '{packageId}' references undefined MSBuild property '$({name})'.");
+                return value!;
+            });
+
+            if (string.Equals(next, current, StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            current = next;
+        }
+
+        return current;
+    }
+
+    private static bool IsBuildsPackagesImport(XElement element)
+    {
+        if (element.Name.LocalName != "Import")
+        {
+            return false;
+        }
+
+        string project = ((string?)element.Attribute("Project")) ?? string.Empty;
+        return project.Contains("BuildPackageProps", StringComparison.OrdinalIgnoreCase)
+            || project.Contains("Directory.Packages.props", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void ValidateCatalogOctokitVersionPins(string catalog, string expectedVersion)
+    {
+        MatchCollection matches = CatalogOctokitPinPattern.Matches(catalog);
+        matches.Count.ShouldBeGreaterThan(
+            0,
+            "Provider compatibility catalog must document the centrally pinned Octokit package version.");
+
+        string[] driftedVersions = matches
+            .Select(static match => match.Groups["version"].Value)
+            .Where(version => !string.Equals(version, expectedVersion, StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        driftedVersions.ShouldBeEmpty(
+            $"Provider compatibility catalog documents Octokit version(s) [{string.Join(", ", driftedVersions)}] that drift from centrally pinned '{expectedVersion}'.");
+    }
 
     private static string FindRepositoryRoot()
         => RepositoryTestPaths.FindRoot()

@@ -17,8 +17,8 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: aa48290ad4318f9f8e2df0345818a40417b422c754072610648212e22e46bfd9
-artifact_count: 1949
+candidate_set_sha256: a97a0c21519c981cb85fb218f022ef20706e88de24cdc37f92a2140c2083edae
+artifact_count: 1951
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
     kind: file
@@ -114,8 +114,8 @@ artifacts:
     sha256: 1425783b30fd0d5db6e52e1109a5102b89d350790b0a6e301be65a34111299c7
   - path: "scripts/pd10-v2-story-owned-paths.txt"
     kind: file
-    bytes: 140216
-    sha256: a629e67b457657d63cc5a44e5b7758adedc3e7adb08058e7d495bf7925baf43d
+    bytes: 140345
+    sha256: 7dcf15169fa875649b86ba7d6d97b1afdd75b4baeb5306ce5132904e042762c6
   - path: "scripts/prepare-ci-topology-projects.sh"
     kind: file
     bytes: 12269
@@ -5490,48 +5490,52 @@ artifacts:
     sha256: d9c3e58bdc42cae335437d52dbad22ff8aab630c25e424c39a2c09a74818527d
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/AdrRunbookDocsConformanceTests.cs"
     kind: file
-    bytes: 25471
-    sha256: 0a3a49bbd86c3e9110b9e26abb816e1d41cf1ade2907157808bc813aefa807e5
+    bytes: 33792
+    sha256: 927682ccfe3d41a9462beead0f72a5a0f1acecd70c24e7da2b390d6a448c53bb
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/AppHostPlatformCompositionConformanceTests.cs"
     kind: file
     bytes: 14813
     sha256: b999235b8ba37eedb30e1eb4833180515345a28c6485d8133fd9b2e8aae92448
+  - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/BehavioralGateVerificationTests.cs"
+    kind: file
+    bytes: 43022
+    sha256: 040a940a568ef4a9e72c50b86d0f970115da1603f07e38cdb1fd383f1a9dd51f
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacityCalibrationConformanceTests.cs"
     kind: file
     bytes: 17787
     sha256: 8afa34918c5efd69b0dd407e26b0fb6ed4ced3b839adf19639855165e4c73208
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacitySmokeCiWorkflowConformanceTests.cs"
     kind: file
-    bytes: 14025
-    sha256: d704a076acb05edc09e54805a787377d08d03793d17676361db7d5b7c9397486
+    bytes: 14772
+    sha256: c4280b8f556e4bb7ed543c7c75bf69abeecb9229a866b961b5cfff2d81413b56
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs"
     kind: file
-    bytes: 113584
-    sha256: bda9e7270aa763563bbcda1a8a4c12baed05bb9a4f2a8ca8f488a4ea826b7edf
+    bytes: 115372
+    sha256: d91686b21610c2eec3947436b5ff42ff6bccfd45f97771e81524bdec89c6b474
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ContainerImageConformanceTests.cs"
     kind: file
     bytes: 19951
     sha256: 33274c5a03863c1ad104d352dffaca28ebb7a20d77167cc0f51f46f541a3d5fb
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/OperationsAuditDocsConformanceTests.cs"
     kind: file
-    bytes: 34961
-    sha256: ac7ffdb3fe52457e21ad79e764c458d5c2437ba712a53f4aa2743183811d4373
+    bytes: 35365
+    sha256: be971386c7505134992c967348671a0c9751a03ff60f88961cd17ceb4815561a
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ProductionObservabilityConformanceTests.cs"
     kind: file
-    bytes: 28416
-    sha256: 44cbc14c780abe7897434ef56bdebad210a0b62fd58905774d60e6087d243f37
+    bytes: 28844
+    sha256: 02978f393325407dd7e5bd6313b72c3ceff0e9aea156abcf5eda7f0aa03cdff4
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ProviderErrorDocsConformanceTests.cs"
     kind: file
-    bytes: 30757
-    sha256: 55265bbc5d2d39ad1cd34fdf50a574ce7c7cf4d992086312a29b887a522f2b41
+    bytes: 31263
+    sha256: b169ba805858e1e67f9b95082a11470c6d48fa52dd1f80f9192dc5406679bf85
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/ReleasePackageConformanceTests.cs"
     kind: file
     bytes: 9778
     sha256: a34ef2f974c7c839ffa4f008c8d618d6135f7247c636ea1115568fbdf3da5866
   - path: "tests/Hexalith.Folders.Contracts.Tests/Deployment/RetentionAndTenantDeletionConformanceTests.cs"
     kind: file
-    bytes: 20398
-    sha256: 4f9edbe990a050e208681465edf57c51000abdf85db5285ea932e889d553d833
+    bytes: 20642
+    sha256: 49976e854a4c41d97feaeff381b4643e63a0f18b59430fc597b94d5200e39082
   - path: "tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj"
     kind: file
     bytes: 1398
@@ -6514,8 +6518,8 @@ artifacts:
     sha256: b8c627458c1317e057f7fc700c0604113af46f2ccb698d0d8670cbf54f0e78a7
   - path: "tests/Hexalith.Folders.Server.Tests/TransportParityConformanceTests.cs"
     kind: file
-    bytes: 37097
-    sha256: de8ae143ae3a387e4b9f53959196a7e408f4f7be4734f5ab851f7cf885de7f2f
+    bytes: 40032
+    sha256: 5fb732cd9a860fbbdc5343153dceedc3f7d70d5fe4f1d019d562812daab709b4
   - path: "tests/Hexalith.Folders.Server.Tests/VerifiedReceiptEventStoreAuthorizationValidatorTests.cs"
     kind: file
     bytes: 13874
@@ -7234,8 +7238,8 @@ artifacts:
     sha256: cf8905e032fba516145f26490463e0909f980dd6594330a61776831e4c04ba38
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDependencyGuardTests.cs"
     kind: file
-    bytes: 11320
-    sha256: 0239b91c369018770afec883f842429441679ecf19b06cb661a349f7fa0b1586
+    bytes: 29358
+    sha256: 537259c9eec93e36e608e5e816ba8292ba38825b84fa95fe8e3985efe9212cb3
   - path: "tests/Hexalith.Folders.Tests/Providers/GitHub/GitHubDriftConformanceTests.cs"
     kind: file
     bytes: 26106
@@ -7714,8 +7718,8 @@ artifacts:
     sha256: 12ee72c666d7ad1891515577dd6eababf30e3a190f089fd987342dc98f67af51
   - path: "tests/shared/Parity/ParityScenarios.cs"
     kind: file
-    bytes: 9480
-    sha256: d8b4ef9712d0134c5bf8f9d337b998b507ecc6d6aa51067e97d9106355ae58d8
+    bytes: 14885
+    sha256: bd5a30474fac2d7da9ccff72b2bfbc36fcd991602c704c9c37877b6de8b18994
   - path: "tests/tools/Task36FoldObserver/ContentQualificationClock.cs"
     kind: file
     bytes: 413
@@ -7764,6 +7768,10 @@ artifacts:
     kind: file
     bytes: 2339
     sha256: 609b9a58e6bbf13c07516ab84529029c4b59622b904ec0d05f60379ab058b7e3
+  - path: "tests/tools/behavioral-trx-gate-helpers.ps1"
+    kind: file
+    bytes: 23389
+    sha256: 04a00fc817bc421d82500042df826993542a6290012cce2dea298ff8c2eda82e
   - path: "tests/tools/parity-oracle-generator/OperationSchemaReferences.cs"
     kind: file
     bytes: 8094
@@ -7778,12 +7786,12 @@ artifacts:
     sha256: 29b66b3326598be83906c8b34afb85197170ab28ce73da1ca017629d7336cdbb
   - path: "tests/tools/run-adr-runbook-docs-gates.ps1"
     kind: file
-    bytes: 9137
-    sha256: dc94735ff77f8c55e6a4d9d6f2cd30f39ecf129c478b8cbd0ed5dc4b2784304d
+    bytes: 8508
+    sha256: 16ba78e030a940f1c25598a832541420ba646eee0149932199aa7d465cb02347
   - path: "tests/tools/run-consumer-docs-gates.ps1"
     kind: file
-    bytes: 9062
-    sha256: bd8be55954aaaa6a587bacfe6f8eb7cd741f0969c07f8982f22d400e329ec288
+    bytes: 7086
+    sha256: 89e92f39c566549affa86e2e6c823155726df79ceb31538c19b5cae56c79d679
   - path: "tests/tools/run-contract-parity-ci-gates.ps1"
     kind: file
     bytes: 19314
@@ -7794,24 +7802,24 @@ artifacts:
     sha256: 0a589be5dd1959141465d0e4556ef2210abfd2abf6510a6d94a96fcc63f38eb9
   - path: "tests/tools/run-dapr-policy-conformance-gates.ps1"
     kind: file
-    bytes: 6191
-    sha256: d57e8eda7f1743ec60e72a94b3b38f61a308166c8377d6651f1e6a777bb56141
+    bytes: 5719
+    sha256: d07ee1916f3779ae7dc448187cf387bafd8c5a992f866c730efe1f4bc8245e6e
   - path: "tests/tools/run-governance-completeness-gates.ps1"
     kind: file
     bytes: 7226
     sha256: 8a6f2e3a07f08aed69104e34ed052346d2ebbce4abacad57c761d3833ce88f71
   - path: "tests/tools/run-operations-audit-docs-gates.ps1"
     kind: file
-    bytes: 9374
-    sha256: a714bc25906a5a495f35c3c1d8221fd282f829c5fbbe2ee9d1bdf0ce5f81eecb
+    bytes: 8128
+    sha256: dc79e4dad6c68148f10ccfa63d28dcdc9e1e1de6333b34cd330bd763dbaaa819
   - path: "tests/tools/run-production-observability-gates.ps1"
     kind: file
-    bytes: 8708
-    sha256: db69cdc8c3df4cb7c5556c710b338c1bda3ce99c8e2fd5e9ebdbf492a3c2786e
+    bytes: 8321
+    sha256: 9a6a6040ffc8a249bfb67ab2eb5998b512c545137daf317a29145aa54aec6e26
   - path: "tests/tools/run-provider-error-docs-gates.ps1"
     kind: file
-    bytes: 10148
-    sha256: b949bd04eb454056dedb6c56b96d92da50043962297b52ebd809d821d3df6fdd
+    bytes: 8372
+    sha256: 06c62644716aedd5620eb84a6a6dd5edfa6ebf872338c9389687807f653749a8
   - path: "tests/tools/verify_credential_principals.py"
     kind: file
     bytes: 3786

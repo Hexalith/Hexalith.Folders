@@ -84,13 +84,12 @@ public sealed partial class RetentionAndTenantDeletionConformanceTests
             "_bmad-output/gates/retention-deletion/latest.json",
             "approved design evidence does not clear live release until the separately governed runtime evidence is complete",
             "metadata-only",
-            "git submodule update --init --checkout references/Hexalith.AI.Tools references/Hexalith.Builds references/Hexalith.Commons references/Hexalith.EventStore references/Hexalith.FrontComposer references/Hexalith.Memories references/Hexalith.PolymorphicSerializations references/Hexalith.Tenants",
         })
         {
             operations.ShouldContain(required, Case.Sensitive);
         }
 
-        operations.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
+        BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(operations, OperationsPath, requireCommand: true);
 
         MarkdownRow[] rows = ReadMarkdownRows(RunbookPath, "Disposition");
         foreach (string requiredClass in RequiredClasses)
@@ -170,6 +169,7 @@ public sealed partial class RetentionAndTenantDeletionConformanceTests
             script.ShouldContain($"'{requiredClass}'", Case.Sensitive);
         }
 
+        script.ShouldNotContain(".github/workflows/", Case.Insensitive);
         script.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
     }
 
@@ -255,11 +255,18 @@ public sealed partial class RetentionAndTenantDeletionConformanceTests
         using JsonDocument absolutePath = JsonDocument.Parse("{\"evidence_path\":\"/workspace/evidence/latest.json\"}");
         Should.Throw<ShouldAssertException>(() => AssertMetadataOnlyJson(absolutePath.RootElement));
 
-        // Recursive-submodule detection semantics: the forbidden recursive form is flagged while
-        // the approved references command is not.
-        string recursiveToken = string.Concat("--", "recursive");
-        ("git submodule update --init " + recursiveToken).Contains(recursiveToken, StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
-        "git submodule update --init --checkout references/Hexalith.Commons".Contains(recursiveToken, StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
+        // Behavioral root-submodule validation rejects recursive, remote, and undeclared paths while accepting root .gitmodules entries.
+        string validSubmoduleCommand = "git submodule update --init --checkout "
+            + string.Join(' ', BehavioralGateVerificationTests.ReadRootSubmodulePaths().Take(2));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init " + string.Concat("--", "recursive"),
+            "negative-control"));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init --checkout references/Hexalith.NonExistent",
+            "negative-control"));
+        Should.NotThrow(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            validSubmoduleCommand,
+            "positive-control"));
     }
 
     private static void AssertRequiredPolicyRows(MarkdownRow[] rows)

@@ -273,17 +273,21 @@ public sealed partial class ProductionObservabilityConformanceTests
             "metadata-only",
             "Push-Location",
             "Pop-Location",
-            "GATE-VACUOUS",
+            "behavioral-trx-gate-helpers.ps1",
+            "Test-BehavioralTrxGateResult",
             "xunit",
             LiveAlertEvidence,
             "Hexalith.Folders.Contracts.Tests.Deployment.ProductionObservabilityConformanceTests",
             "--filter-class $testClass",
+            "--list-tests",
             "--report-xunit-trx --report-xunit-trx-filename $trxName",
         })
         {
             script.ShouldContain(required, Case.Sensitive);
         }
 
+        script.ShouldNotContain("$runnerMethods", Case.Sensitive);
+        script.ShouldNotContain(".github/workflows/", Case.Insensitive);
         script.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
         script.ShouldContain("owning_component = 'folders-server'; liveness = '/alive'; readiness = '/ready'", Case.Sensitive);
         script.ShouldContain("owning_component = 'folders-workers'; liveness = '/alive'; readiness = '/ready'", Case.Sensitive);
@@ -321,13 +325,12 @@ public sealed partial class ProductionObservabilityConformanceTests
             "metadata-only",
             "reviewer",
             "rerun",
-            "git submodule update --init --checkout references/Hexalith.AI.Tools references/Hexalith.Builds references/Hexalith.Commons references/Hexalith.EventStore references/Hexalith.FrontComposer references/Hexalith.Memories references/Hexalith.PolymorphicSerializations references/Hexalith.Tenants",
         })
         {
             operations.ShouldContain(required, Case.Sensitive);
         }
 
-        operations.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
+        BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(operations, OperationsPath, requireCommand: true);
         AssertManifestMetadataOnly(operations);
     }
 
@@ -369,10 +372,18 @@ public sealed partial class ProductionObservabilityConformanceTests
         Should.Throw<ShouldAssertException>(() => AssertManifestMetadataOnly("token: synthetic_pat_value"));
         Should.Throw<ShouldAssertException>(() => AssertManifestMetadataOnly("evidence_path: /home/runner/work/secret"));
 
-        // Recursive-submodule detection: the forbidden recursive form is flagged; the approved references command is not.
-        string recursiveToken = string.Concat("--", "recursive");
-        ("git submodule update --init " + recursiveToken).Contains(recursiveToken, StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
-        "git submodule update --init --checkout references/Hexalith.Commons".Contains(recursiveToken, StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
+        // Behavioral root-submodule validation rejects recursive, remote, and undeclared paths while accepting root .gitmodules entries.
+        string validSubmoduleCommand = "git submodule update --init --checkout "
+            + string.Join(' ', BehavioralGateVerificationTests.ReadRootSubmodulePaths().Take(2));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init " + string.Concat("--", "recursive"),
+            "negative-control"));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init --checkout references/Hexalith.NonExistent",
+            "negative-control"));
+        Should.NotThrow(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            validSubmoduleCommand,
+            "positive-control"));
     }
 
     private static SignalIntent[] ParseSignals(YamlMappingNode spec)
