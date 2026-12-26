@@ -24,6 +24,8 @@ context:
   - docs/operations/dapr-policy-conformance.md
   - docs/deployment/supported-mvp-profile.md
   - docs/governance/approval-policy.md
+blocked_at: "2026-12-26"
+blocked_reason: "Post-high-depth-review hardening committed at 69c449cd (zero unresolved in-scope defects; Release hermetic, contract, and policy gates passed). Kept in review pending the Hexalith.Builds EventStore 7.7.0 catalog bump (currently pinned at 7.6.0 in v6.24.3) for the final package-mode deployed ReadinessAcceptanceTests and ColdReadinessAcceptanceTests pass; production /process/authorize ACL alignment and Workers IFolderRepository DI under the G2 hold remain deferred in deferred-work.md for Story 13.7."
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">

@@ -70,6 +70,7 @@ notes = [
   "Manifest execution rank: 30.",
   "Named prerequisites in the authority manifest: DEC-A8-HOLD.",
   "Decision: On 2026-12-19, Jerome authorized scoped execution for Story 13.4 (ordered after Story 11.9) under docs/governance/approval-policy.md and cleared its execution hold.",
+  "Decision: On 2026-12-26, Story 13.4 post-high-depth-review disposition recorded under docs/governance/approval-policy.md: commit 69c449cd completed high-depth review with zero unresolved in-scope defects and passing Release hermetic, contract, and policy gates; Story 13.4 stays in review (built, blocked) pending the Hexalith.Builds EventStore 7.7.0 catalog pin (currently 7.6.0 in v6.24.3) for the final package-mode deployed pass.",
 ]
 
 [[entry]]
