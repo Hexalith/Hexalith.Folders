@@ -25,7 +25,7 @@ public static class FolderTelemetryNames
     // intent is declared in deploy/observability/production. These are observe-only.
     // C2 status-freshness ceiling (ms) pinned in docs/exit-criteria/c2-freshness.md; the projection-lag
     // alert threshold traces to this value rather than an engineering guess.
-    public const long C2ProjectionLagBudgetMilliseconds = 500;
+    public const long C2ProjectionLagBudgetMilliseconds = 1000;
 
     public const string ProjectionLagHistogram = "folders.projection.lag";
     public const string DeadLetterDepthHistogram = "folders.deadletter.depth";

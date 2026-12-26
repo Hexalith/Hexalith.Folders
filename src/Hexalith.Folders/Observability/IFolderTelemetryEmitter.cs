@@ -6,7 +6,7 @@ public interface IFolderTelemetryEmitter
 {
     ValueTask EmitAsync(FolderAuditObservation observation, CancellationToken cancellationToken = default);
 
-    /// <summary>Records the projection-lag signal; threshold-exceeded traces to the pinned C2 500 ms target.</summary>
+    /// <summary>Records the projection-lag signal; threshold-exceeded traces to the pinned C2 1000 ms target.</summary>
     void RecordProjectionLag(long ageMilliseconds, string? stateSource);
 
     /// <summary>Records the dead-letter-depth signal for a bounded domain.</summary>

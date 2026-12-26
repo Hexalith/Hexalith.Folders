@@ -163,7 +163,7 @@ public static class LifecycleCapacityEvidenceWriter
         var c2 = new Dictionary<string, TargetComparison>(StringComparer.Ordinal)
         {
             ["max_commit_to_status_read_freshness_ms"] = TargetComparison.AtMost(
-                500,
+                1000,
                 ObservedFreshnessP95(recorder.FreshnessLagMilliseconds, "commit_to_status_read_ms"),
                 "milliseconds"),
         };

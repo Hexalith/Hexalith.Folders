@@ -39,7 +39,7 @@ public sealed partial class CapacityCalibrationConformanceTests
 
         AssertExitCriteriaArtifact(
             "docs/exit-criteria/c2-freshness.md",
-            ["Maximum commit-to-status-read freshness lag | 500"]);
+            ["Maximum commit-to-status-read freshness lag | 1000"]);
 
         AssertExitCriteriaArtifact(
             "docs/exit-criteria/c5-scalability-quantifiers.md",
@@ -148,7 +148,7 @@ public sealed partial class CapacityCalibrationConformanceTests
             "C1",
             "C2",
             "C5",
-            "500 milliseconds",
+            "1000 milliseconds",
             "metadata-only",
             "Story 7.12",
             ReportPath,
@@ -185,7 +185,7 @@ public sealed partial class CapacityCalibrationConformanceTests
         AssertTargetComparison(targetComparison.GetProperty("c1"), "folders_per_tenant", 2);
         AssertTargetComparison(targetComparison.GetProperty("c1"), "active_workspaces_per_tenant", 2);
         AssertTargetComparison(targetComparison.GetProperty("c1"), "concurrent_agent_tasks_per_tenant", 2);
-        AssertTargetComparison(targetComparison.GetProperty("c2"), "max_commit_to_status_read_freshness_ms", 500);
+        AssertTargetComparison(targetComparison.GetProperty("c2"), "max_commit_to_status_read_freshness_ms", 1000);
         AssertTargetComparison(targetComparison.GetProperty("c5"), "tenant_scale_units", 4);
         AssertTargetComparison(targetComparison.GetProperty("c5"), "folder_scale_units_per_tenant", 2);
         AssertTargetComparison(targetComparison.GetProperty("c5"), "workspace_scale_units_per_tenant", 2);
@@ -199,7 +199,7 @@ public sealed partial class CapacityCalibrationConformanceTests
             root.GetProperty("latency_stats").GetProperty(step).GetProperty("p95_ms").GetDouble().ShouldBeGreaterThanOrEqualTo(0);
         }
 
-        root.GetProperty("freshness_observations").GetProperty("commit_to_status_read_ms").GetProperty("p95_ms").GetDouble().ShouldBeLessThanOrEqualTo(500);
+        root.GetProperty("freshness_observations").GetProperty("commit_to_status_read_ms").GetProperty("p95_ms").GetDouble().ShouldBeLessThanOrEqualTo(1000);
         AssertMetadataOnlyJson(root);
     }
 

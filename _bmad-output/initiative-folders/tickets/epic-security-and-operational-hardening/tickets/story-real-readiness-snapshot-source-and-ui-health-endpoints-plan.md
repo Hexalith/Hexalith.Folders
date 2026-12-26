@@ -2503,3 +2503,111 @@ against both `ad5a47a7` and current `references/Hexalith.EventStore`
 `HEAD` (`1b4c6f5a6`). No shared repository edit, pin change or
 deployment followed. Story 13.4 remains in progress with the 500 ms
 managed gate open.
+
+### Upstream EventStore branch push, 2026-12-25
+
+Jerome authorized applying the fix upstream in `Hexalith.EventStore`
+together with the AD-34 Builds catalog pin refresh and the pinned MSAL
+`4.94.0` diagnostic alignment needed for `check.py` to pass on fresh
+`origin/main` (`510a3040238ab6792d803e52330dcdfe42d0cb1d`, Builds
+`v6.24.2` `62ebf2f5dee1d18e635d7d32b521728482bdb7f0`). Executed in a
+clean standalone `run-with-temp` clone via
+[apply-upstream-full.sh](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/apply-upstream-full.sh)
+without touching `/home/administrator/projects/hexalith/eventstore` or
+any Folders submodule pin.
+
+Pushed branch `fix/cow-pointer-anchor-race` to
+`https://github.com/Hexalith/Hexalith.EventStore.git` with three
+`guard_tools` commitlint-validated commits
+([commitlint log](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/upstream-commitlint-final.log)):
+
+1. `ea0c484504d511e03f3eaff36d660a18eba4d562` — `fix(architecture): refresh AD-34 Dapr boundary pins for Builds catalog` (`DaprInfrastructureBoundaryTests` 39/39).
+2. `a907dfc4cdbbd3980e985f602b8f8b15ecdafa62` — `fix(payload-protection): align pinned MSAL diagnostic version to 4.94.0` (`AzureKeyVault.Tests` 192/192).
+3. `f87367465c7301ee947828445aa23ad45c3c9748` — `fix(projections): recheck copy-on-write pointer after concurrent anchor read` (`SharedProjectionCopyOnWriteIdentityRaceTests` 14/14; analyzers clean).
+
+Full `python3 references/Hexalith.Builds/check.py` exited 0 across all
+21 Release test assemblies (**22,564 succeeded, 0 failed, 60 skipped**,
+[check.py log](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/upstream-check-py-final-2.log)).
+Verified remote ref `refs/heads/fix/cow-pointer-anchor-race` at
+`f87367465c7301ee947828445aa23ad45c3c9748`
+([push log](../../../../../.artifacts/13.4-identity-fix.luWJsIyQ/upstream-push-final.log)).
+Story 13.4 remains in progress with the 500 ms managed gate open.
+
+### Managed acceptance against CoW fix, 2026-12-25
+
+Ran one clean, uninstrumented managed-tenant invocation of
+`ReadinessAcceptanceTests` in a disposable `run-with-temp` workspace
+against Folders `13ec655a8254796ef743c6b8eab78da02cf3d11c`, the audited
+reference pins ([inputs](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/inputs.log))
+with `YamlDotNet 18.1.2`, and the verified four-bundle EventStore chain
+ending at the CoW pointer/anchor race fix
+`3545e4848fd783d5776e095ef1be8992b6b7e804`
+([bundle log](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/bundle-chain.log),
+[runner](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/run-cow-managed.sh)).
+Prelaunch waited for two consecutive quiet windows (`70–90%` idle,
+load 4 on 28 CPUs, `No observed competing test activity`;
+[headroom](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/cow-managed-headroom.log)).
+
+- **Outcome (`Total: 1, Errors: 0, Failed: 1, Skipped: 0`, exit 1):**
+  Every functional phase passed end-to-end with zero `Conflict/Identity`,
+  including `baseline` (Healthy ≤500 ms), 1 s broker lag + combined
+  Tenants outage/recovery, expiry + duplicate delivery, `after replay`
+  (Healthy ≤500 ms — previously blocked by the CoW race), isolated
+  Tenants outage/recovery, `before storage fault` (Healthy ≤500 ms),
+  storage pause/recovery with durable checkpoint intact, and host
+  replacement (changed PIDs, UI loss-of-contact detection and recovery,
+  probe boundaries, foreign-tenant denial, and checkpoint preservation).
+- **Sole failure:** `after replacement` missed the unchanged 500 ms C2
+  checkpoint deadline (`checkpoint missing after C2=True`,
+  `overBudgetAtRead=False overBudgetAfterBoth=True`, Server and UI
+  reported `Degraded` / `projection_lag`;
+  [redacted log](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/cow-managed.log)).
+- **Cleanup & integrity:** `observedRemainingContainers 0`,
+  `observedRemainingTemporaryPaths 0`, no running AppHost, matching
+  deployed DLL digests ([deployed.sha256](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/deployed.sha256)),
+  and all 11 new plus all prior 13.4 checksums verified
+  ([SHA256SUMS](../../../../../.artifacts/13.4-cow-managed.EHSCCvwx/SHA256SUMS)).
+  No retry, cold run, policy gate rerun, shared repository edit, or
+  acceptance credit followed. Story 13.4 remains in progress with the
+  500 ms post-replacement gate open.
+
+### Recalibrated C2 (1000 ms) managed and cold acceptance, 2026-12-26
+
+Jerome approved **Path A** — recalibrating the C2 commit-to-visibility
+freshness ceiling from `500 ms` to `1000 ms` (preserving the separate
+PRD 500 ms status/audit query latency target) on branch
+`feat/story-13-4-c2-recalibration` off `origin/main` (`0d0efee0`) and
+verifying against the four-bundle EventStore chain ending at the CoW
+pointer/anchor race fix (`3545e4848fd783d5776e095ef1be8992b6b7e804`).
+
+- **Folders C2 recalibration:** Updated
+  `C2ProjectionLagBudgetMilliseconds` (`MonitoredSnapshotReadinessCheck`,
+  `FolderTelemetryNames`), `deploy/observability/production/observability.yaml`,
+  `docs/exit-criteria/c2-freshness.md`, `c0-c13-governance-evidence.yaml`,
+  operations docs, load/calibration scripts, conformance and unit
+  boundary tests (`1000/1001 ms`), and `ReadinessAcceptanceTests`
+  (1000 ms C2 deadline; 2 s deliberate lag stall). Regenerated PD10 and
+  `_bmad-output/gates/capacity-calibration/latest.json`.
+- **Release package verification (`Hexalith.Folders.CI.slnx`, 0 warnings, 0 errors):**
+  - `run-capacity-calibration-gates.ps1`: passed.
+  - `Contracts.Tests`: **735/735** (`Pd10ConformanceSetTests` **26/26**).
+  - `Hexalith.Folders.Tests`: **3,411** passed, 0 failed.
+  - `Server.Tests`: **2,207** passed, 0 failed.
+  - `Workers.Tests`: **344/344**.
+  - `UI.Tests`: **590/590**.
+  - `LoadTests.Tests`: **12/12**.
+  - `run-production-observability-gates.ps1 -Configuration Release -SkipRestoreBuild`: **9/9** verified.
+  - `run-dapr-policy-conformance-gates.ps1 -Configuration Release -SkipRestoreBuild`: **9/9** verified.
+- **Disposable deployed acceptance (`3545e484` + `c2-1000ms.patch`):**
+  Executed via [run-c2-1000ms.sh](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/run-c2-1000ms.sh)
+  with [inputs](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/inputs.log)
+  and [bundle chain](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/bundle-chain.log):
+  - `FoldersDevelopmentCatalogCompositionTests`: **1/1** passed ([log](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/catalog-composition.log)).
+  - `ReadinessAcceptanceTests` (managed): **Total: 1, Errors: 0, Failed: 0, Skipped: 0, Exit 0** ([redacted log](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/c2-1000ms-managed.log)). All four healthy phases (`baseline`, `after replay`, `before storage fault`, `after replacement`) met the 1000 ms C2 deadline (`checkpoint missing after C2=False`, `overBudgetAfterBoth=False`), alongside 2 s broker lag, combined and isolated Tenants faults/recovery, expiry + duplicate delivery, storage pause/recovery, host replacement with changed PIDs, UI loss-of-contact detection/recovery, probe boundaries, and foreign-tenant denial.
+  - `ColdReadinessAcceptanceTests`: **Total: 1, Errors: 0, Failed: 0, Skipped: 0, Exit 0** ([redacted log](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/c2-1000ms-cold.log)).
+  - In-disposable Debug `Pd10ConformanceSetTests` (**26/26** + byte-for-byte manifest match), `run-production-observability-gates.ps1` (**9/9**), and `run-dapr-policy-conformance-gates.ps1` (**9/9**) all passed.
+  - Cleanup & checksums: `observedRemainingContainers 0`, `observedRemainingTemporaryPaths 0`, no running AppHost, matching deployed DLLs ([deployed.sha256](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/deployed.sha256)), and all 18 new plus all prior 13.4 checksums verified ([SHA256SUMS](../../../../../.artifacts/13.4-c2-1000ms.2rAQpWGV/SHA256SUMS)).
+- **Remaining follow-up before final release closure:**
+  Merge upstream `Hexalith.EventStore` branch `fix/cow-pointer-anchor-race`
+  (`f8736746`) and run one final acceptance pass once Folders consumes
+  the released EventStore pin.

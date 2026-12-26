@@ -62,7 +62,7 @@ Plain text, empty checks and conflicting success reports produce `memories_inval
 No entry names or descriptions are forwarded.
 
 C2 lag starts at retained persistence time and ends when the delivery's durable checkpoint is
-visible. Lag above 500 ms degrades readiness, including outstanding writes. Idle periods expire
+visible. Lag above 1000 ms degrades readiness, including outstanding writes. Idle periods expire
 the observation independently of measured lag. Duplicate delivery cannot extend freshness.
 A late completion on an older stream still counts toward the lag limit even if a newer
 stream finished first. A newer durable commit can clear the lag. Future timestamps are
@@ -87,7 +87,7 @@ the source dependencies when testing these local changes.
 
 | Signal | Severity | Threshold source | Owning component |
 |---|---|---|---|
-| projection_lag | warning | docs/exit-criteria/c2-freshness.md (500 ms) | folders-server |
+| projection_lag | warning | docs/exit-criteria/c2-freshness.md (1000 ms) | folders-server |
 | dead_letter_depth | warning | architecture I-7 | folders-workers |
 | provider_failure | error | architecture I-7 | folders-workers |
 | stale_lock | warning | architecture process patterns | folders-server |

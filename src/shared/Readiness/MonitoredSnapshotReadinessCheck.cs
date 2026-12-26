@@ -15,7 +15,7 @@ internal sealed class MonitoredSnapshotReadinessCheck(IReadinessSnapshotSource s
     /// C2 status-freshness ceiling in milliseconds, pinned in <c>docs/exit-criteria/c2-freshness.md</c>.
     /// Projection lag above this threshold reports degraded-but-serving, not unhealthy.
     /// </summary>
-    public const int C2ProjectionLagBudgetMilliseconds = 500;
+    public const int C2ProjectionLagBudgetMilliseconds = 1000;
 
     /// <summary>Monitored-snapshot key: Dapr sidecar health.</summary>
     public const string DaprSidecarSnapshot = "dapr_sidecar_health";

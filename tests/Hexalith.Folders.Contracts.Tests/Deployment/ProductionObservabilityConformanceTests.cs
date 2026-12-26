@@ -111,7 +111,7 @@ public sealed partial class ProductionObservabilityConformanceTests
         projectionLag.ThresholdSource.ShouldBe(C2Path, "Projection-lag threshold must trace to the pinned C2 artifact.");
         YamlMappingNode projectionLagNode = Sequence(spec, "signals").Children.Cast<YamlMappingNode>()
             .Single(signal => Scalar(signal, "name") == "projection_lag");
-        Scalar(projectionLagNode, "thresholdMilliseconds").ShouldBe("500", "Projection-lag threshold must reuse the pinned C2 500 ms ceiling.");
+        Scalar(projectionLagNode, "thresholdMilliseconds").ShouldBe("1000", "Projection-lag threshold must reuse the pinned C2 1000 ms ceiling.");
 
         AlertRuleIntent[] alertRules = ParseAlertRules(spec);
         alertRules.ShouldBe(ExpectedAlertRules, ignoreOrder: true);
@@ -186,7 +186,7 @@ public sealed partial class ProductionObservabilityConformanceTests
         probeEndpoints.ShouldNotContain("\"/health/ready\"", Case.Sensitive);
 
         string readiness = ReadText(ReadinessCheckPath);
-        readiness.ShouldContain("C2ProjectionLagBudgetMilliseconds = 500", Case.Sensitive);
+        readiness.ShouldContain("C2ProjectionLagBudgetMilliseconds = 1000", Case.Sensitive);
         readiness.ShouldContain("degraded-but-serving", Case.Sensitive);
         readiness.ShouldContain("HealthStatus.Degraded", Case.Sensitive);
         foreach (string snapshot in ExpectedMonitoredSnapshots)
@@ -204,7 +204,7 @@ public sealed partial class ProductionObservabilityConformanceTests
             telemetryNames.ShouldContain($"\"{instrument}\"", Case.Sensitive);
         }
 
-        telemetryNames.ShouldContain("C2ProjectionLagBudgetMilliseconds = 500", Case.Sensitive);
+        telemetryNames.ShouldContain("C2ProjectionLagBudgetMilliseconds = 1000", Case.Sensitive);
 
         // Low-cardinality guard: no raw scoped identifier may appear as a metric/trace tag name.
         foreach (string rawIdentifierTag in ForbiddenRawIdentifierTags)
@@ -303,7 +303,7 @@ public sealed partial class ProductionObservabilityConformanceTests
         Scalar(c2, "result_summary").ShouldContain("production observability", Case.Insensitive);
 
         string c2Doc = ReadText(C2Path);
-        c2Doc.ShouldContain("500", Case.Sensitive);
+        c2Doc.ShouldContain("1000", Case.Sensitive);
         c2Doc.ShouldContain("Story 7.12", Case.Sensitive);
         // The deferred-implementation section must record what 7.12 now implements without redefining the target.
         string deferred = c2Doc[c2Doc.IndexOf("## Deferred implementation", StringComparison.Ordinal)..];

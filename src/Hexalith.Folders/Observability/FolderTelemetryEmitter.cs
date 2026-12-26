@@ -98,7 +98,7 @@ public sealed class FolderTelemetryEmitter(
 
     /// <summary>
     /// Records the projection-lag signal (severity Warning). The threshold-exceeded flag traces to the
-    /// pinned C2 500 ms target. Lag is clock-derived and never persisted to replayable projection state.
+    /// pinned C2 1000 ms target. Lag is clock-derived and never persisted to replayable projection state.
     /// </summary>
     public void RecordProjectionLag(long ageMilliseconds, string? stateSource)
     {

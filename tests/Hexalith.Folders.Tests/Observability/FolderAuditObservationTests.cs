@@ -296,7 +296,7 @@ public sealed class FolderAuditObservationTests
     {
         List<KeyValuePair<string, object?>> captured = CaptureOperationalSignalTags(emitter =>
         {
-            emitter.RecordProjectionLag(900, "status");
+            emitter.RecordProjectionLag(1500, "status");
             emitter.RecordDeadLetterDepth("folders", 4);
             emitter.RecordProviderFailure(ProviderFailureCategory.ProviderUnavailable);
             emitter.RecordStaleLock("lock_expired");
@@ -316,7 +316,7 @@ public sealed class FolderAuditObservationTests
                 ],
                 ignoreOrder: true);
 
-        // Projection lag of 900 ms exceeds the pinned C2 500 ms target.
+        // Projection lag of 1500 ms exceeds the pinned C2 1000 ms target.
         captured.Single(tag => tag.Key == FolderTelemetryNames.ThresholdExceededTag).Value.ShouldBe(true);
         captured.Single(tag => tag.Key == FolderTelemetryNames.DomainTag).Value.ShouldBe("folders");
         captured.Single(tag => tag.Key == FolderTelemetryNames.ProviderFailureCategoryTag).Value

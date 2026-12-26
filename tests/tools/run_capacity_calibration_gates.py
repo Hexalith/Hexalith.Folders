@@ -191,7 +191,7 @@ class CalibrationGate:
             ):
                 if target not in text:
                     self.fail("calibration-artifacts", f"missing-numeric-target criterion=C1 target={target}")
-        if criterion == "C2" and "Maximum commit-to-status-read freshness lag | 500" not in text:
+        if criterion == "C2" and "Maximum commit-to-status-read freshness lag | 1000" not in text:
             self.fail("calibration-artifacts", "missing-c2-freshness-value")
         if criterion == "C5":
             for target in (
@@ -324,7 +324,7 @@ class CalibrationGate:
 
         freshness = (evidence.get("freshness_observations") or {}).get("commit_to_status_read_ms") or {}
         p95 = freshness.get("p95_ms")
-        if p95 is None or float(p95) > 500.0:
+        if p95 is None or float(p95) > 1000.0:
             self.fail("evidence-shape", "missing-c2-freshness-observation")
 
         for path_value in evidence.get("result_artifact_paths") or []:

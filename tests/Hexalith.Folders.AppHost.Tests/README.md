@@ -300,7 +300,7 @@ independently. On initial startup and after replacement a real folder creation
 exercises the cold path before the next creation measures steady-state delivery.
 The test starts an independent checkpoint observation as soon as the retained
 event arrives, before either authenticated dispatch starts. It samples the selected
-checkpoint once just after the 500 ms C2 deadline, using the retained timestamp.
+checkpoint once just after the 1000 ms C2 deadline, using the retained timestamp.
 The sampled and final checkpoints must each match the event sequence and timestamp,
 pass the domain integrity check and have the same digest. When the retained read
 itself finishes late and the checkpoint is already visible, the test fails with
@@ -311,7 +311,7 @@ other fault checks. A checkpoint present at the sample still requires both hosts
 to report current projection evidence without lag. The HTTP completion measurement
 excludes the independent sample wait.
 
-A one-second delivery interruption must exceed the 500 ms
+A two-second delivery interruption must exceed the 1000 ms
 lag limit while observations remain current. Tenants then stops and restarts during this lag.
 A separate interruption longer than the observation lifetime must expire the previous
 evidence before dispatch resumes. Duplicate delivery must preserve the stale

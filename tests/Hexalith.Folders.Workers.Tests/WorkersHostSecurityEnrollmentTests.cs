@@ -143,8 +143,8 @@ public sealed class WorkersHostSecurityEnrollmentTests
     /// <param name="status">The required HTTP status.</param>
     /// <param name="body">The aggregate readiness classification.</param>
     [Theory]
-    [InlineData(true, false, 500L, HttpStatusCode.OK, "Healthy")]
-    [InlineData(true, false, 501L, HttpStatusCode.OK, "Degraded")]
+    [InlineData(true, false, 1000L, HttpStatusCode.OK, "Healthy")]
+    [InlineData(true, false, 1001L, HttpStatusCode.OK, "Degraded")]
     [InlineData(true, true, 0L, HttpStatusCode.OK, "Degraded")]
     [InlineData(false, false, 0L, HttpStatusCode.ServiceUnavailable, "Unhealthy")]
     public async Task WorkersReadinessReportsHealthyDegradedAndUnavailableDapr(
