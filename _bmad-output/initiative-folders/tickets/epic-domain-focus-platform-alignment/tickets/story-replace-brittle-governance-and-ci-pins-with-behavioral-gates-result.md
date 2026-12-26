@@ -41,7 +41,8 @@ review: medium
 | Requirement / Criterion | Command / Check | Result |
 |---|---|---|
 | Release full-solution build (`-warnaserror`) | `dotnet build Hexalith.Folders.CI.slnx --configuration Release -p:UseNuGetDeps=true --no-restore -warnaserror -m:4` | PASS (`0 warnings, 0 errors`) |
-| PD10 manifest & all Contracts conformance + negative controls | `dotnet tests/Hexalith.Folders.Contracts.Tests/bin/Release/net11.0/Hexalith.Folders.Contracts.Tests.dll -noLogo -noColor` | PASS (`749/749`, `0` failed, `0` skipped) |
+| PD10 manifest & all Contracts conformance + negative controls | `dotnet tests/Hexalith.Folders.Contracts.Tests/bin/Release/net11.0/Hexalith.Folders.Contracts.Tests.dll -noLogo -noColor` | PASS (`750/750`, `0` failed, `0` skipped) |
+| Client & MCP generated parity-count follow-ups | `dotnet tests/Hexalith.Folders.Client.Tests/bin/Release/net11.0/Hexalith.Folders.Client.Tests.dll -noLogo -noColor` & `Mcp.Tests` | PASS (`481/481` & `801/801`, `0` failed, `0` skipped) |
 | Scaffold, project-ref, build-config, submodule & litter behavioral gates | `dotnet tests/Hexalith.Folders.Testing.Tests/bin/Release/net11.0/Hexalith.Folders.Testing.Tests.dll -noLogo -noColor` | PASS (`202/202`, `0` failed, `0` skipped) |
 | Generated parity denominator & bijection negative controls | `dotnet tests/Hexalith.Folders.Server.Tests/bin/Release/net11.0/Hexalith.Folders.Server.Tests.dll -noLogo -noColor -class '*TransportParityConformanceTests'` & `IntegrationTests` `*CrossAdapterBehavioralParityTests` | PASS (`11/11` & `590/590`) |
 | Central Octokit package-version resolution & negative controls | `dotnet tests/Hexalith.Folders.Tests/bin/Release/net11.0/Hexalith.Folders.Tests.dll -noLogo -noColor -class '*GitHubDependencyGuardTests'` | PASS (`5/5`, `0` failed, `0` skipped) |
@@ -63,7 +64,7 @@ review: medium
   - `B3` (Medium): Restricted `alignmentRule` to `{"exact-catalog-package", "exact-manifest"}`, enforced `"exact-catalog-package"` on `apphost-sdk`, and verified real `dotnet-tools.json` tool/version matching for `"exact-manifest"`.
   - `B4` (Medium): Hardened `GitHubDependencyGuardTests.CollectPackageVersions` for `Remove`, orphan `Update`, conditional child `<Version>`, and dual/multiple version declarations.
   - `B5` (Low): Replaced residual `"references/Hexalith.Tenants"` hardcode in `CanonicalInitCommandRejectsUnsafeAndNonCanonicalVariants` with dynamic index selection.
-- **Separate untouched observations (passed to epic closeout, non-blocking):**
-  - `tests/Hexalith.Folders.Client.Tests/ClientGenerationTests.cs:1720`, `tests/Hexalith.Folders.Mcp.Tests/RegistrationTests.cs:35`, and `tests/Hexalith.Folders.Mcp.Tests/SourcingTests.cs:115` still pin `49` for operation counts.
-  - `tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacityCalibrationConformanceTests.cs:156` still asserts an older 8-submodule literal.
-  - `docs/contract/security-redaction-ci-gates.md:17-20` lists the legacy 4 category names instead of the 3 class-level categories emitted by `run-security-redaction-ci-gates.ps1`.
+- **Separate follow-ups included per user choice (`yes`) and verified (`medium` follow-up review: PASS, 0 defects):**
+  - Replaced remaining hardcoded `49` operation counts with `ParityScenarios.ExpectedOperationCount` in `tests/Hexalith.Folders.Client.Tests/ClientGenerationTests.cs:1721`, `tests/Hexalith.Folders.Mcp.Tests/RegistrationTests.cs:35`, and `tests/Hexalith.Folders.Mcp.Tests/SourcingTests.cs:116`.
+  - Replaced legacy 8-submodule literal in `tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacityCalibrationConformanceTests.cs` with `BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands` plus `RootSubmoduleCommandValidationRejectsRecursiveAndUndeclaredPaths`.
+  - Synchronized `docs/contract/security-redaction-ci-gates.md` with `tests/tools/run-security-redaction-ci-gates.ps1` (3 dynamic class-level categories, flags, TRX discovery flow, and module-owned `.github/actions/after-unit-tests/action.yml`) and regenerated the PD10 manifest (`1,952/1,952` digests verified).

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Hexalith.Folders.Client.Generated;
 using Hexalith.Folders.Mcp.Tooling;
 using Hexalith.Folders.Mcp.Tools;
+using Hexalith.Folders.Parity.Testing;
 
 using ModelContextProtocol.Server;
 
@@ -112,6 +113,6 @@ public sealed class SourcingTests
             seen++;
         }
 
-        seen.ShouldBe(49); // All 49 canonical operations are exposed as tools (Story 10.5 added 2).
+        seen.ShouldBe(ParityScenarios.ExpectedOperationCount); // Every canonical operation declared in the parity oracle is exposed as a tool.
     }
 }

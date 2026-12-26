@@ -10,6 +10,7 @@ using Hexalith.Folders.Client.Generated;
 using Hexalith.Folders.Client.Generation.Shared;
 using Hexalith.Folders.Client.Idempotency;
 using Hexalith.Folders.Client.Serialization;
+using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Testing.Paths;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -1717,7 +1718,7 @@ Endpoint_destination_prohibited=53
                 && !directlyProjectedTypes.Contains(type.Name, StringComparer.Ordinal))
             .ToArray();
 
-        operationUnavailableTypes.Length.ShouldBe(49);
+        operationUnavailableTypes.Length.ShouldBe(ParityScenarios.ExpectedOperationCount);
         foreach (Type type in operationUnavailableTypes)
         {
             object mapped = map.Invoke(null, [type.Name]).ShouldNotBeNull(type.Name);
