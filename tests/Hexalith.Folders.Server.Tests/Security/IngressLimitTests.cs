@@ -7,6 +7,8 @@ using Hexalith.Folders.Ingress;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -230,6 +232,187 @@ public sealed class IngressLimitTests
         }
     }
 
+    [Fact]
+    public async Task ExtendedConnectHubTransportBypassesBodyBufferingAndTimeouts()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await using WebApplication app = CreateHost(permits: 10);
+        TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource releaseBody = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        UnendedRequestBodyStream openStream = new(releaseBody.Task);
+        await using var openStreamScope = openStream.ConfigureAwait(false);
+        app.UseRouting();
+        app.UseFoldersIngress();
+        app.MapMethods("/transport", new[] { HttpMethods.Connect }, async (HttpContext context) =>
+        {
+            ReferenceEquals(context.Request.Body, openStream).ShouldBeTrue();
+            openStream.ReadCount.ShouldBe(0);
+            context.Features.Get<IHttpRequestTimeoutFeature>().ShouldBeNull();
+            reached.TrySetResult();
+            await Task.Delay(TimeSpan.FromMilliseconds(1200), context.RequestAborted).ConfigureAwait(false);
+            return Results.Ok();
+        }).WithMetadata(new Microsoft.AspNetCore.SignalR.HubMetadata(typeof(Microsoft.AspNetCore.SignalR.Hub)));
+        await app.StartAsync(token);
+
+        try
+        {
+            HttpContext responseContext = await app.GetTestServer().SendAsync(context =>
+            {
+                context.Request.Method = HttpMethods.Connect;
+                context.Request.Path = "/transport";
+                context.Request.Protocol = HttpProtocol.Http2;
+                context.Request.Body = openStream;
+                context.Features.Set<IHttpRequestBodyDetectionFeature>(new StaticBodyDetectionFeature(canHaveBody: true));
+            }, token).WaitAsync(TimeSpan.FromSeconds(5), token).ConfigureAwait(true);
+
+            reached.Task.IsCompletedSuccessfully.ShouldBeTrue();
+            responseContext.Response.StatusCode.ShouldBe(StatusCodes.Status200OK);
+            openStream.ReadCount.ShouldBe(0);
+        }
+        finally
+        {
+            releaseBody.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task AnonymousFloodDoesNotRateLimitVerifiedSidecarChannelCallbacks()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await using WebApplication app = CreateHost(permits: 2);
+        app.Use(static (context, next) =>
+        {
+            if (string.Equals(context.Request.Headers["X-Test-Channel"].ToString(), "verified", StringComparison.Ordinal))
+            {
+                context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("eventstore:channel", "dapr-app-channel")],
+                    "EventStoreSidecarChannel"));
+            }
+
+            return next(context);
+        });
+        app.UseRouting();
+        app.UseFoldersIngress();
+        app.MapGet("/public", () => Results.Ok());
+        app.MapPost("/tenants/events", () => Results.Ok());
+        app.MapGet("/dapr/subscribe", () => Results.Ok());
+        await app.StartAsync(token);
+
+        using HttpClient client = app.GetTestClient();
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            using HttpResponseMessage allowed = await client.GetAsync("/public", token);
+            allowed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using HttpResponseMessage anonymousRejected = await client.GetAsync("/public", token);
+        await AssertProblemAsync(anonymousRejected, 429, "provider_rate_limited", token);
+        anonymousRejected.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldNotBeNull().TotalSeconds.ShouldBeInRange(1d, 60d);
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            using HttpRequestMessage callback = new(HttpMethod.Post, "/tenants/events");
+            callback.Headers.Add("X-Test-Channel", "verified");
+            using HttpResponseMessage response = await client.SendAsync(callback, token);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using HttpRequestMessage callbackExhausted = new(HttpMethod.Post, "/tenants/events");
+        callbackExhausted.Headers.Add("X-Test-Channel", "verified");
+        using HttpResponseMessage callbackRejected = await client.SendAsync(callbackExhausted, token);
+        await AssertProblemAsync(callbackRejected, 429, "provider_rate_limited", token);
+        callbackRejected.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldNotBeNull().TotalSeconds.ShouldBeInRange(1d, 60d);
+
+        using HttpRequestMessage subscribe = new(HttpMethod.Get, "/dapr/subscribe");
+        subscribe.Headers.Add("X-Test-Channel", "verified");
+        using HttpResponseMessage subscribeResponse = await client.SendAsync(subscribe, token);
+        subscribeResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task PlatformHooksPreservePerEndpointExemptionAndPriorOnRejected()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Logging.ClearProviders();
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
+                context => context.Request.Path == "/retired"
+                    ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("retired")
+                    : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                        context.Request.Path.Value ?? "default",
+                        static _ => new()
+                        {
+                            PermitLimit = 1,
+                            Window = TimeSpan.FromSeconds(1),
+                        }));
+            options.OnRejected = static (rejection, _) =>
+            {
+                rejection.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                rejection.HttpContext.Response.Headers.CacheControl = "no-store";
+                return ValueTask.CompletedTask;
+            };
+        });
+        builder.Services.AddFoldersIngress(
+            builder.Configuration,
+            permits: 1,
+            concurrency: 1,
+            usePlatformIdentityQuota: static context => context.Request.Path.Value is "/actor" or "/retired",
+            isPlatformExempt: static context => context.Request.Path == "/retired",
+            usePriorOnRejected: static context => context.Request.Path == "/admin-ready");
+        await using WebApplication app = builder.Build();
+        app.UseRouting();
+        app.UseFoldersIngress();
+        app.MapGet("/actor", () => Results.Ok());
+        app.MapPost("/retired", () => Results.NotFound());
+        app.MapGet("/admin-ready", () => Results.Ok());
+        app.MapGet("/ordinary", () => Results.Ok());
+        await app.StartAsync(token);
+
+        using HttpClient client = app.GetTestClient();
+
+        // Exhaust the anonymous bucket on /ordinary first.
+        using (HttpResponseMessage firstOrdinary = await client.GetAsync("/ordinary", token))
+        {
+            firstOrdinary.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using (HttpResponseMessage rejectedOrdinary = await client.GetAsync("/ordinary", token))
+        {
+            await AssertProblemAsync(rejectedOrdinary, 429, "provider_rate_limited", token);
+            rejectedOrdinary.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldNotBeNull().TotalSeconds.ShouldBeInRange(1d, 60d);
+        }
+
+        // /admin-ready delegates 429 rendering to the prior OnRejected handler (no-store, empty body).
+        using (HttpResponseMessage adminReadyRejected = await client.GetAsync("/admin-ready", token))
+        {
+            adminReadyRejected.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+            adminReadyRejected.Headers.CacheControl?.NoStore.ShouldBeTrue();
+            (await adminReadyRejected.Content.ReadAsByteArrayAsync(token)).ShouldBeEmpty();
+        }
+
+        // /actor delegates identity quota to the platform limiter and preserves its 1-second Retry-After.
+        using (HttpResponseMessage actorFirst = await client.GetAsync("/actor", token))
+        {
+            actorFirst.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using (HttpResponseMessage actorSecond = await client.GetAsync("/actor", token))
+        {
+            await AssertProblemAsync(actorSecond, 429, "provider_rate_limited", token);
+            actorSecond.Headers.RetryAfter?.Delta.ShouldBe(TimeSpan.FromSeconds(1));
+        }
+
+        // /retired is platform-exempt and never turns into retryable 429.
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            using HttpResponseMessage retired = await client.PostAsync("/retired", null, token);
+            retired.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        }
+    }
+
     private static WebApplication CreateHost(int permits)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
@@ -249,5 +432,53 @@ public sealed class IngressLimitTests
         body.RootElement.GetProperty("retryable").GetBoolean().ShouldBe(status != 413);
         body.RootElement.GetProperty("details").EnumerateObject().Count().ShouldBe(1);
         body.RootElement.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("redacted");
+    }
+
+    private sealed class StaticBodyDetectionFeature(bool canHaveBody) : IHttpRequestBodyDetectionFeature
+    {
+        public bool CanHaveBody { get; } = canHaveBody;
+    }
+
+    private sealed class UnendedRequestBodyStream(Task releaseTask) : Stream
+    {
+        private int _readCount;
+
+        public int ReadCount => Volatile.Read(ref _readCount);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            Interlocked.Increment(ref _readCount);
+            releaseTask.GetAwaiter().GetResult();
+            return 0;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _readCount);
+            await releaseTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

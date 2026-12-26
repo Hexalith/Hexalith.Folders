@@ -1,5 +1,5 @@
-using Hexalith.Folders.SensitiveDiagnostics;
 using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.SensitiveDiagnostics;
 using Hexalith.Folders.UI.Components.Models;
 
 namespace Hexalith.Folders.UI.Services;
@@ -45,14 +45,28 @@ public static class ConsoleErrorPresenter
             retryable = problem.Retryable;
             clientAction = ResolveClientAction(problem.ClientAction);
         }
+        else if (exception.StatusCode == 429)
+        {
+            reasonToken = "provider_rate_limited";
+            retryable = true;
+            clientAction = "retry";
+        }
+        else if (exception.StatusCode == 408)
+        {
+            reasonToken = "query_timeout";
+            retryable = true;
+            clientAction = "revise_request";
+        }
 
+        bool isCorrelationRedacted = ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(correlationId);
         return new ConsoleErrorView(
             reasonToken,
             ConsoleStatusText.ResolveErrorExplanation(reasonToken),
-            ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(correlationId) ? "[redacted]" : correlationId,
+            isCorrelationRedacted ? string.Empty : correlationId,
             retryable,
             clientAction,
-            ResolveDisposition(reasonToken));
+            ResolveDisposition(reasonToken),
+            isCorrelationRedacted);
     }
 
     private static ConsoleErrorDisposition ResolveDisposition(string reasonToken)

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -19,6 +20,9 @@ internal sealed class ProviderRateLimitingHandler(
 
     /// <summary>Maximum request cost of a stage that fits in one full window.</summary>
     internal int BurstLimit => limiter.BurstLimit;
+
+    /// <summary>Gets or sets the per-request transport and response-body deadline.</summary>
+    internal TimeSpan? RequestTimeout { get; set; } = requestTimeout;
 
     /// <summary>Prepay the remaining sequential sends on this operation's private handler.</summary>
     internal bool TryReserve(int count)
@@ -62,8 +66,10 @@ internal sealed class ProviderRateLimitingHandler(
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        TimeSpan effectiveTimeout = RequestTimeout ?? TimeSpan.FromSeconds(30);
+        long startedAt = Stopwatch.GetTimestamp();
         CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(operationToken, cancellationToken);
-        deadline.CancelAfter(requestTimeout ?? TimeSpan.FromSeconds(30));
+        deadline.CancelAfter(effectiveTimeout);
         CancellationToken token = deadline.Token;
         bool read = (request.Method == HttpMethod.Get || request.Method == HttpMethod.Head) && request.Content is null;
         request.Options.Set(Admission, this);
@@ -88,7 +94,8 @@ internal sealed class ProviderRateLimitingHandler(
                     if (IsLocalDenial(response)) return response;
 
                     delay = limiter.Observe(tenantId, provider, response, attempt, waited);
-                    if (_mutationStarted || !read || delay is null)
+                    TimeSpan remaining = effectiveTimeout - Stopwatch.GetElapsedTime(startedAt);
+                    if (_mutationStarted || !read || delay is null || delay.Value >= remaining)
                     {
                         // Headers-only sends detach HttpClient's timer. Leave the slot and the
                         // independent deadline with the body through its existing bounded reader.

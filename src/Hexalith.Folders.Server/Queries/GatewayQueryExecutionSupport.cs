@@ -267,11 +267,12 @@ internal sealed partial class GatewayQueryExecutionSupport(
         return new(value.ReadConsistency, value.ObservedAt, watermark, value.Stale, null);
     }
 
-    /// <summary>Replaces missing or secret-shaped correlation identifiers so redaction never strips required response fields.</summary>
+    /// <summary>Replaces missing or disclosure-unsafe correlation identifiers so redaction never strips required response fields.</summary>
     internal static string SanitizeCorrelationId(string? value, string? fallback = null)
     {
         string? candidate = string.IsNullOrWhiteSpace(value) ? fallback : value;
-        return string.IsNullOrWhiteSpace(candidate) || FolderSensitiveDiagnosticDetector.ContainsSecret(candidate)
+        return string.IsNullOrWhiteSpace(candidate)
+            || SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(candidate)
             ? $"correlation_{Guid.NewGuid():N}"
             : candidate;
     }

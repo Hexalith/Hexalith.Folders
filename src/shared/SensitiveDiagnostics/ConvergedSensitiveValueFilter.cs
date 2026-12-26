@@ -53,8 +53,7 @@ internal static partial class ConvergedSensitiveValueFilter
         if (value.Length > 1_048_576) return true;
         try
         {
-            string text = Normalize(value);
-            if (matches(text) || (!string.Equals(value, text, StringComparison.Ordinal) && matches(value))) return true;
+            if (MatchesVariants(value, matches, out string text)) return true;
 
             // Inspect overlapping, quartet-aligned windows once. An opaque identifier may be as
             // large as a C4 response and must not be redacted merely for resembling Base64.
@@ -105,13 +104,40 @@ internal static partial class ConvergedSensitiveValueFilter
 
         if (!System.Text.Unicode.Utf8.IsValid(bytes)) return false;
         string decoded = Encoding.UTF8.GetString(bytes);
-        string normalized = Normalize(decoded);
-        return matches(normalized) || (!string.Equals(decoded, normalized, StringComparison.Ordinal) && matches(decoded));
+        return MatchesVariants(decoded, matches, out _);
+    }
+
+    private static bool MatchesVariants(string value, Func<string, bool> matches, out string normalized)
+    {
+        normalized = Normalize(value);
+        if (matches(normalized) || (!string.Equals(value, normalized, StringComparison.Ordinal) && matches(value)))
+        {
+            return true;
+        }
+
+        if (value.Contains('%') && (value.Contains('\\') || !System.Text.Ascii.IsValid(value)))
+        {
+            string unescaped = NormalizeJsonAndUnicode(value);
+            if (!string.Equals(unescaped, value, StringComparison.Ordinal)
+                && !string.Equals(unescaped, normalized, StringComparison.Ordinal)
+                && matches(unescaped))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string Normalize(string value)
     {
         string text = value.Contains('%') ? Uri.UnescapeDataString(value) : value;
+        return NormalizeJsonAndUnicode(text);
+    }
+
+    private static string NormalizeJsonAndUnicode(string value)
+    {
+        string text = value;
         if (text.Contains('\\'))
         {
             text = JsonEscape().Replace(text, static match => match.Length == 2 ? "/" :
@@ -130,7 +156,7 @@ internal static partial class ConvergedSensitiveValueFilter
     [GeneratedRegex(@"[\p{Cf}\u034F\uFE00-\uFE0F]")]
     private static partial Regex Invisible();
 
-    [GeneratedRegex(@"[A-Za-z0-9+/_-]{12,}={0,2}")]
+    [GeneratedRegex(@"[A-Za-z0-9+/_-]{7,}={0,2}")]
     private static partial Regex Base64Token();
 
     [GeneratedRegex(@"(?:AKIA|ASIA)[A-Z0-9]{15,}|(?:gh[pousr]_|_pat_|glpat-)[a-z0-9_-]{20,}|eyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|(?:AccountKey|SharedAccessKey|Password|Pwd|ClientSecret)\s*=|diff\s+--git|""(?:password|secret|token|clientSecret)""\s*:|generated[-_ ]context[-_ ]payload|(?:file_content|generated_context|provider_payload|tenant_data|unauthorized_resource|local_path|diff|diagnostic_echo)_synthetic", Options, MatchTimeoutMilliseconds)]

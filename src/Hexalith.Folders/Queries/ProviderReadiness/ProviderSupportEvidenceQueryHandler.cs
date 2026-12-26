@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using Hexalith.Folders.Authorization;
+using Hexalith.Folders.Domain.SensitiveDiagnostics;
 using Hexalith.Folders.Projections.TenantAccess;
 
 using Microsoft.Extensions.Logging;
@@ -229,9 +230,18 @@ public sealed partial class ProviderSupportEvidenceQueryHandler(
             && evidence.HasPermissionFor(ReadActionToken);
 
     private static string SafeCorrelationId(string? value)
-        => !string.IsNullOrWhiteSpace(value) && CanonicalIdentifierPattern().IsMatch(value.Trim())
-            ? value.Trim()
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return $"correlation_{Guid.NewGuid():N}";
+        }
+
+        string trimmed = value.Trim();
+        return CanonicalIdentifierPattern().IsMatch(trimmed)
+            && !ConvergedSensitiveValueFilter.ContainsDiagnosticLeak(trimmed)
+            ? trimmed
             : $"correlation_{Guid.NewGuid():N}";
+    }
 
     [GeneratedRegex("\\A[A-Za-z0-9][A-Za-z0-9_-]{0,255}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex CanonicalIdentifierPattern();

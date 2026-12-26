@@ -1,5 +1,5 @@
-using Hexalith.Folders.Ingress;
 using Hexalith.EventStore;
+using Hexalith.EventStore.Controllers;
 using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.Extensions;
 using Hexalith.EventStore.HealthChecks;
@@ -10,7 +10,10 @@ using Hexalith.EventStore.ServiceDefaults;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.EventStore.SignalRHub;
 using Hexalith.Folders.EventStore;
+using Hexalith.Folders.Ingress;
 using Hexalith.Folders.Server;
+
+using Microsoft.AspNetCore.Mvc.Controllers;
 
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -53,7 +56,12 @@ if (builder.Configuration.GetValue<bool>("EventStore:Testing:OriginalSource:Enab
     throw new InvalidOperationException("Synthetic original-primary fixture requires an explicitly selected Debug source proof build.");
 #endif
 
-builder.Services.AddFoldersIngress(builder.Configuration, bodyLimit: 1_048_576);
+builder.Services.AddFoldersIngress(
+    builder.Configuration,
+    bodyLimit: 1_048_576,
+    usePlatformIdentityQuota: static context => IsVerifiedActorCallback(context) || IsVerifiedRetiredProjectionNotification(context),
+    isPlatformExempt: IsVerifiedRetiredProjectionNotification,
+    usePriorOnRejected: IsAdminReadyEndpoint);
 WebApplication app = builder.Build();
 
 app.Use(static (context, next) =>
@@ -119,6 +127,30 @@ if (signalROptions?.Enabled == true)
 }
 
 app.Run();
+
+static bool IsVerifiedSidecarChannel(HttpContext context)
+    => context.User.Identities.Any(static identity =>
+        identity.IsAuthenticated
+        && string.Equals(identity.AuthenticationType, EventStoreWorkloadAuthenticationDefaults.SidecarChannelScheme, StringComparison.Ordinal)
+        && string.Equals(
+            identity.FindFirst(EventStoreWorkloadAuthenticationDefaults.ChannelClaimType)?.Value,
+            DaprSidecarChannelAuthenticationHandler.VerifiedChannel,
+            StringComparison.Ordinal));
+
+static bool IsAdminReadyEndpoint(HttpContext context)
+    => context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>()
+        ?.ControllerTypeInfo.AsType() == typeof(AdminReadyController);
+
+static bool IsVerifiedRetiredProjectionNotification(HttpContext context)
+    => IsVerifiedSidecarChannel(context)
+        && HttpMethods.IsPost(context.Request.Method)
+        && context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>() is { } action
+        && action.ControllerTypeInfo.AsType() == typeof(ProjectionNotificationController)
+        && string.Equals(action.MethodInfo.Name, nameof(ProjectionNotificationController.OnProjectionChanged), StringComparison.Ordinal);
+
+static bool IsVerifiedActorCallback(HttpContext context)
+    => IsVerifiedSidecarChannel(context)
+        && context.GetEndpoint()?.Metadata.GetMetadata<EventStoreActorCallbackEndpointMetadata>() is not null;
 
 /// <summary>
 /// Folders EventStore command-host entry point.

@@ -33,6 +33,76 @@ public sealed class ForgejoHttpApiClientTests
         handler.Requests.Count(request => request.Method == HttpMethod.Post).ShouldBe(tenantLimit - 1);
     }
 
+    [Fact]
+    public async Task SingleConcurrencySlotSucceedsAcrossSequentialReadinessBindingAndConflictReconciliation()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using SingleSlotProviderRateLimiter limiter = new();
+
+        RecordingHttpMessageHandler readinessHandler = new(
+            JsonResponse(HttpStatusCode.OK, """{"id":7,"login":"forgejo-user"}"""),
+            JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""),
+            JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""),
+            JsonResponse(HttpStatusCode.OK, """{"id":42,"name":"forgejo-repository","owner":{"login":"forgejo-owner"},"private":true,"internal":false,"default_branch":"main","permissions":{"pull":true,"admin":true}}"""),
+            JsonResponse(HttpStatusCode.OK, """{"name":"main","protected":true,"effective_branch_protection_name":"main"}"""),
+            JsonResponse(HttpStatusCode.OK, """{"rule_name":"main"}"""));
+        using (HttpClient http = new(new ProviderRateLimitingHandler(readinessHandler, limiter, "tenant-a", "forgejo", token)))
+        {
+            ForgejoHttpApiClient client = new(http, new Uri("https://forgejo.example.test/"));
+            await using var scope = client.ConfigureAwait(false);
+            ForgejoReadinessResult readiness = await client.GetReadinessAsync(
+                new(
+                    "tenant-a",
+                    "organization-a",
+                    "binding-a",
+                    ProviderCredentialMode.UserDelegatedReference,
+                    ForgejoProviderConstants.ApiSurfaceVersion,
+                    "16.0.3",
+                    "safe-target",
+                    "correlation-a",
+                    Target()),
+                token);
+            readiness.IsSuccess.ShouldBeTrue(readiness.FailureCondition?.ToString());
+        }
+
+        readinessHandler.Requests.Count.ShouldBe(6);
+        limiter.AvailablePermits.ShouldBe(1);
+
+        RecordingHttpMessageHandler bindingHandler = new(
+            JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""),
+            JsonResponse(HttpStatusCode.OK, """{"id":42,"name":"forgejo-repository","owner":{"login":"forgejo-owner"},"private":true,"internal":false,"default_branch":"main","permissions":{"pull":true,"admin":true}}"""),
+            JsonResponse(HttpStatusCode.OK, """{"name":"main","protected":true,"effective_branch_protection_name":"main"}"""),
+            JsonResponse(HttpStatusCode.OK, """{"rule_name":"main"}"""));
+        using (HttpClient http = new(new ProviderRateLimitingHandler(bindingHandler, limiter, "tenant-a", "forgejo", token)))
+        {
+            ForgejoHttpApiClient client = new(http, new Uri("https://forgejo.example.test/"));
+            await using var scope = client.ConfigureAwait(false);
+            ForgejoRepositoryBindingResult binding = await client.ValidateRepositoryBindingAsync(BindingRequest(), token);
+            binding.IsSuccess.ShouldBeTrue(binding.FailureCondition?.ToString());
+        }
+
+        bindingHandler.Requests.Count.ShouldBe(4);
+        limiter.AvailablePermits.ShouldBe(1);
+
+        RecordingHttpMessageHandler conflictHandler = new(
+            JsonResponse(HttpStatusCode.OK, """{"version":"16.0.3"}"""),
+            new HttpResponseMessage(HttpStatusCode.Conflict),
+            JsonResponse(HttpStatusCode.OK, """{"id":42,"name":"forgejo-repository","owner":{"login":"forgejo-owner"},"private":true,"internal":false,"default_branch":"main","permissions":{"pull":true,"admin":true}}"""));
+        using (HttpClient http = new(new ProviderRateLimitingHandler(conflictHandler, limiter, "tenant-a", "forgejo", token)))
+        {
+            ForgejoHttpApiClient client = new(http, new Uri("https://forgejo.example.test/"));
+            await using var scope = client.ConfigureAwait(false);
+            ForgejoRepositoryCreationResult created = await client.CreateRepositoryAsync(
+                CreationRequest(Target(expectedCanonicalRepositoryId: "42", equivalentExistingAuthorized: true)),
+                token);
+            created.IsSuccess.ShouldBeTrue(created.FailureCondition?.ToString());
+            created.EquivalentExisting.ShouldBeTrue();
+        }
+
+        conflictHandler.Requests.Count.ShouldBe(3);
+        limiter.AvailablePermits.ShouldBe(1);
+    }
+
     [Theory]
     [InlineData("available", true)]
     [InlineData("deleted", false)]

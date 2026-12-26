@@ -1,7 +1,8 @@
-using System.Text.Json;
 using System.Net;
+using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.GitHub;
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Testing.Providers;
 using Hexalith.Folders.Testing.Time;
 using Microsoft.Extensions.Configuration;
@@ -1399,6 +1400,152 @@ public sealed partial class GitHubProviderTests
     }
 
     [Fact]
+    public async Task RealTransportPreDispatchLocalDenialsRecordNoDispatchWithoutWrites()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        // 1. Stage discovery exhaustion (used = 30)
+        using (TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter())
+        {
+            limiter.TryReserve("tenant-a", "github", 30).ShouldBeTrue();
+            RecordingGitHubHttpMessageHandler handler = new((_, _) =>
+                throw new InvalidOperationException("No HTTP call should reach the wire when quota is exhausted."));
+            using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+            RecordingProviderOperationOutcomeStore store = RecordingProviderOperationOutcomeStore.Acquired();
+            GitHubProvider provider = new(
+                RecordingGitHubCredentialResolver.Success("token-sentinel"),
+                factory,
+                RecordingProviderRepositoryTargetResolver.Success(),
+                RecordingProviderOperationSourceResolver.Success(),
+                store,
+                new FixedTimeProvider(OperationNow.AddMinutes(1)));
+
+            ProviderFileMutationResult result = await provider.StageFileChangesAsync(FileMutationRequest(), token);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderRateLimited);
+            result.ReasonCode.ShouldBe("github_primary_rate_limited");
+            result.Retryable.ShouldBeTrue();
+            result.RetryAfter.ShouldBe(TimeSpan.FromMinutes(1));
+            result.ReconciliationReference.ShouldBeNull();
+            store.FinalizeCalls.ShouldBe(1);
+            store.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+            handler.Requests.ShouldBeEmpty();
+        }
+
+        // 2. Stage global concurrency slot exhaustion right before first write
+        using (TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter(new() { TenantLimit = 10, GlobalLimit = 10 }))
+        {
+            List<ProviderRateLimitLease> heldSlots = [];
+            int calls = 0;
+            RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls switch
+            {
+                1 => OperationJson(HttpStatusCode.OK, OperationReferenceJson(RecordingProviderOperationSourceResolver.HeadSha)),
+                2 => OperationJson(HttpStatusCode.OK, JsonSerializer.Serialize(new { sha = RecordingProviderOperationSourceResolver.HeadSha, tree = new { sha = "4444444444444444444444444444444444444444" }, parents = Array.Empty<object>() })),
+                3 => OperationJson(HttpStatusCode.OK, """{"sha":"4444444444444444444444444444444444444444","tree":[{"path":"docs/two.txt","mode":"100644","type":"blob","sha":"6666666666666666666666666666666666666666"}],"truncated":false}"""),
+                _ => throw new InvalidOperationException("No write should reach the wire while global slots are exhausted."),
+            }));
+            using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+            RecordingProviderOperationOutcomeStore innerStore = RecordingProviderOperationOutcomeStore.Acquired();
+            HookedOperationOutcomeStore store = new(innerStore, () =>
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    ProviderRateLimitLease slot = limiter.Acquire("tenant-b", "github", prepaid: true);
+                    slot.IsAcquired.ShouldBeTrue();
+                    heldSlots.Add(slot);
+                }
+            });
+            GitHubProvider provider = new(
+                RecordingGitHubCredentialResolver.Success("token-sentinel"),
+                factory,
+                RecordingProviderRepositoryTargetResolver.Success(),
+                RecordingProviderOperationSourceResolver.Success(),
+                store,
+                new FixedTimeProvider(OperationNow.AddMinutes(1)));
+
+            try
+            {
+                ProviderFileMutationResult result = await provider.StageFileChangesAsync(FileMutationRequest(), token);
+
+                result.IsSuccess.ShouldBeFalse();
+                result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderRateLimited);
+                result.ReasonCode.ShouldBe("github_primary_rate_limited");
+                result.Retryable.ShouldBeTrue();
+                result.RetryAfter.ShouldBe(TimeSpan.FromSeconds(1));
+                result.ReconciliationReference.ShouldBeNull();
+                innerStore.FinalizeCalls.ShouldBe(1);
+                innerStore.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+                handler.Requests.Count.ShouldBe(3);
+                handler.Requests.ShouldAllBe(static request => request.Method == HttpMethod.Get);
+            }
+            finally
+            {
+                foreach (ProviderRateLimitLease slot in heldSlots)
+                {
+                    slot.Dispose();
+                }
+            }
+        }
+
+        // 3. Commit pre-dispatch local denial (both ref read and pre-dispatch commit write)
+        foreach ((int used, int expectedGets) in new[] { (30, 0), (29, 1) })
+        {
+            using TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter();
+            limiter.TryReserve("tenant-a", "github", used).ShouldBeTrue();
+            int calls = 0;
+            RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls switch
+            {
+                1 => OperationJson(HttpStatusCode.OK, OperationReferenceJson(RecordingProviderOperationSourceResolver.HeadSha)),
+                _ => throw new InvalidOperationException("No commit write should reach the wire after local denial."),
+            }));
+            using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+            RecordingProviderOperationOutcomeStore store = RecordingProviderOperationOutcomeStore.Acquired();
+            GitHubProvider provider = new(
+                RecordingGitHubCredentialResolver.Success("token-sentinel"),
+                factory,
+                RecordingProviderRepositoryTargetResolver.Success(),
+                RecordingProviderOperationSourceResolver.Success(),
+                store,
+                new FixedTimeProvider(OperationNow.AddMinutes(1)));
+
+            ProviderCommitResult result = await provider.CommitAsync(CommitRequest(), token);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.FailureCategory.ShouldBe(ProviderFailureCategory.ProviderRateLimited);
+            result.ReasonCode.ShouldBe("github_primary_rate_limited");
+            result.Retryable.ShouldBeTrue();
+            result.RetryAfter.ShouldBe(TimeSpan.FromMinutes(1));
+            result.ReconciliationReference.ShouldBeNull();
+            store.FinalizeCalls.ShouldBe(1);
+            store.Records.ShouldHaveSingleItem().Kind.ShouldBe(ProviderOperationOutcomeKind.NoDispatch);
+            handler.Requests.Count.ShouldBe(expectedGets);
+            handler.Requests.ShouldAllBe(static request => request.Method == HttpMethod.Get);
+        }
+
+        // 4. Malformed commit result claiming AdmissionDenied after commit creation fails closed as unknown
+        RecordingProviderOperationOutcomeStore malformedStore = RecordingProviderOperationOutcomeStore.Acquired();
+        RecordingGitHubApiClient malformedClient = new(
+            GitHubReadinessResult.Success(
+                new GitHubPermissionEvidence(true, true, true, true, true, true, true),
+                new GitHubRateLimitEvidence("bounded", true, TimeSpan.FromSeconds(1))),
+            commitResult: GitHubCommitResult.Failure(
+                GitHubApiFailureCondition.PrimaryRateLimit,
+                TimeSpan.FromMinutes(1),
+                createdCommitSha: RecordingProviderOperationSourceResolver.CommitSha,
+                admissionDenied: true));
+        ProviderCommitResult malformedCommit = await OperationProvider(
+            RecordingProviderOperationSourceResolver.Success(),
+            RecordingGitHubCredentialResolver.Success("token-sentinel"),
+            malformedClient,
+            malformedStore).CommitAsync(CommitRequest(), token);
+
+        malformedCommit.FailureCategory.ShouldBe(ProviderFailureCategory.UnknownProviderOutcome);
+        malformedCommit.ReasonCode.ShouldBe("github_mutation_evidence_ambiguous");
+        malformedStore.FinalizeCalls.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task CredentialNoDispatchFinalizationPreservesSanitizedRetryEvidence()
     {
         TimeSpan retryAfter = TimeSpan.FromSeconds(37);
@@ -2202,4 +2349,32 @@ public sealed partial class GitHubProviderTests
             AllowsFileMutation: true,
             AllowsCommit: true,
             AllowsNonForceUpdate: true);
+
+    private sealed class HookedOperationOutcomeStore(
+        IProviderOperationOutcomeStore inner,
+        Action onValidate) : IProviderOperationOutcomeStore
+    {
+        public ValueTask<ProviderOperationReservationResult> ReserveAsync(
+            ProviderOperationReservationRequest request,
+            CancellationToken cancellationToken = default)
+            => inner.ReserveAsync(request, cancellationToken);
+
+        public ValueTask<bool> ValidateAsync(
+            ProviderOperationReservationValidationRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            onValidate();
+            return inner.ValidateAsync(request, cancellationToken);
+        }
+
+        public ValueTask<bool?> RecordAsync(
+            ProviderOperationOutcomeRecord record,
+            CancellationToken cancellationToken = default)
+            => inner.RecordAsync(record, cancellationToken);
+
+        public ValueTask<bool?> FinalizeNoDispatchAsync(
+            ProviderOperationOutcomeRecord record,
+            CancellationToken cancellationToken = default)
+            => inner.FinalizeNoDispatchAsync(record, cancellationToken);
+    }
 }

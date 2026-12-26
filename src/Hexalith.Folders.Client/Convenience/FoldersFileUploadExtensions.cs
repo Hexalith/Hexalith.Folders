@@ -21,6 +21,9 @@ namespace Hexalith.Folders.Client.Convenience;
 /// </remarks>
 public static class FoldersFileUploadExtensions
 {
+    /// <summary>The default timeout budget for reading local stream bytes before inline upload dispatch.</summary>
+    internal static readonly TimeSpan DefaultStreamReadTimeout = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// Uploads in-memory file content using the inline transport, selecting it automatically because the
     /// content is at or below the inline boundary. Content above the boundary throws
@@ -73,7 +76,7 @@ public static class FoldersFileUploadExtensions
     /// <param name="taskId">The caller-provided task ID (required, never SDK-generated).</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The accepted-command acknowledgement.</returns>
-    public static async Task<AcceptedCommand> UploadFileAsync(
+    public static Task<AcceptedCommand> UploadFileAsync(
         this IClient client,
         FileUploadDescriptor descriptor,
         Stream content,
@@ -81,13 +84,44 @@ public static class FoldersFileUploadExtensions
         string correlationId,
         string taskId,
         CancellationToken cancellationToken = default)
+        => UploadFileWithReadTimeoutAsync(
+            client,
+            descriptor,
+            content,
+            idempotencyKey,
+            correlationId,
+            taskId,
+            DefaultStreamReadTimeout,
+            cancellationToken);
+
+    /// <summary>
+    /// Uploads file content from a stream using the inline transport with an explicit pre-dispatch stream read timeout.
+    /// </summary>
+    /// <param name="client">The typed Folders client.</param>
+    /// <param name="descriptor">The file mutation descriptor.</param>
+    /// <param name="content">The content stream.</param>
+    /// <param name="idempotencyKey">The caller-sourced idempotency key (never SDK-generated).</param>
+    /// <param name="correlationId">The resolved correlation ID.</param>
+    /// <param name="taskId">The caller-provided task ID (required, never SDK-generated).</param>
+    /// <param name="readTimeout">The pre-dispatch stream read timeout.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The accepted-command acknowledgement.</returns>
+    internal static async Task<AcceptedCommand> UploadFileWithReadTimeoutAsync(
+        this IClient client,
+        FileUploadDescriptor descriptor,
+        Stream content,
+        string idempotencyKey,
+        string correlationId,
+        string taskId,
+        TimeSpan readTimeout,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(descriptor);
         FileUpload.ValidateDurableObservation(descriptor.ExpectedFileVersion, descriptor.ExpectedLockFence);
         ArgumentNullException.ThrowIfNull(content);
 
-        ReadOnlyMemory<byte> inlineContent = await ReadInlineCandidateAsync(content, cancellationToken).ConfigureAwait(false);
+        ReadOnlyMemory<byte> inlineContent = await ReadInlineCandidateAsync(content, readTimeout, cancellationToken).ConfigureAwait(false);
         return await UploadFileAsync(client, descriptor, inlineContent, idempotencyKey, correlationId, taskId, cancellationToken)
             .ConfigureAwait(false);
     }
@@ -226,7 +260,15 @@ public static class FoldersFileUploadExtensions
         return result;
     }
 
-    private static async Task<ReadOnlyMemory<byte>> ReadInlineCandidateAsync(Stream content, CancellationToken cancellationToken)
+    /// <summary>Reads up to one byte past the inline boundary with a bounded pre-dispatch read timeout.</summary>
+    /// <param name="content">The source content stream.</param>
+    /// <param name="readTimeout">The pre-dispatch read timeout budget.</param>
+    /// <param name="cancellationToken">A caller cancellation token.</param>
+    /// <returns>The buffered inline file bytes.</returns>
+    internal static async Task<ReadOnlyMemory<byte>> ReadInlineCandidateAsync(
+        Stream content,
+        TimeSpan readTimeout,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (content.CanSeek && content.Length - content.Position > FileUpload.MaximumFileBytes)
@@ -238,10 +280,18 @@ public static class FoldersFileUploadExtensions
         // unbounded content into memory.
         int capacity = FileUpload.InlineTransportBoundaryBytes + 1;
         byte[] buffer = new byte[capacity];
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(TimeSpan.FromSeconds(30));
-        int total = await content.ReadAtLeastAsync(buffer, capacity, throwOnEndOfStream: false, deadline.Token)
-            .AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(readTimeout);
+        int total;
+        try
+        {
+            total = await content.ReadAtLeastAsync(buffer, capacity, throwOnEndOfStream: false, deadline.Token)
+                .AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("Timed out reading file content before upload.");
+        }
 
         if (total > FileUpload.InlineTransportBoundaryBytes)
         {

@@ -47,6 +47,9 @@ public sealed class FolderDetailPageTests
         rendered.FindAll("h1").Count.ShouldBe(1);
         rendered.Find("[data-testid=\"operator-disposition-badge\"]").ShouldNotBeNull();
         rendered.Find("[data-testid=\"metadata-only-folder-tree-no-context\"]").ShouldNotBeNull();
+        rendered.FindAll("[data-fc-disclosure=\"visible\"] code")
+            .Select(node => node.TextContent)
+            .ShouldBe(["rb-1", "pb-1"]);
         rendered.ShouldHaveNoMutationAffordances();
     }
 
@@ -61,9 +64,13 @@ public sealed class FolderDetailPageTests
         client.GetFolderLifecycleStatusAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ReadConsistencyClass?>(), Arg.Any<CancellationToken>())
             .Returns(status);
         IRenderedComponent<FolderDetail> rendered = ctx.Render<FolderDetail>(p => p.Add(d => d.FolderId, "folder-1"));
-        rendered.WaitForAssertion(() => rendered.FindAll("code").Count(node => node.TextContent == "[redacted]").ShouldBe(2));
+        rendered.WaitForAssertion(() => rendered.FindAll("[data-fc-disclosure=\"redacted\"]").Count.ShouldBe(2));
+        rendered.FindAll("[data-fc-disclosure=\"redacted\"] [data-fc-icon=\"lock\"]").Count.ShouldBe(2);
+        rendered.FindAll("code").Any(node => node.TextContent == "[redacted]").ShouldBeFalse();
+        rendered.Markup.Contains("[redacted]", StringComparison.Ordinal).ShouldBeFalse();
         rendered.Markup.Contains(status.RepositoryBindingId, StringComparison.Ordinal).ShouldBeFalse();
         rendered.Markup.Contains(status.ProviderBindingRef, StringComparison.Ordinal).ShouldBeFalse();
+        rendered.ShouldHaveNoMutationAffordances();
     }
 
     [Fact]

@@ -32,11 +32,17 @@ internal sealed class ForgejoHttpApiClientFactory : IForgejoApiClientFactory
         // The named handler is pooled. Keep verified tenant state on the individual client.
         _meteredClientFactory = (tenantId, token) =>
         {
-            HttpClient client = new(new ProviderRateLimitingHandler(
-                handlers.CreateHandler(HttpClientName), limiter, tenantId, "forgejo", token));
+            ProviderRateLimitingHandler rateLimitingHandler = new(
+                handlers.CreateHandler(HttpClientName), limiter, tenantId, "forgejo", token);
+            HttpClient client = new(rateLimitingHandler);
             foreach (Action<HttpClient> configure in options.Get(HttpClientName).HttpClientActions)
             {
                 configure(client);
+            }
+
+            if (client.Timeout > TimeSpan.Zero && client.Timeout != Timeout.InfiniteTimeSpan)
+            {
+                rateLimitingHandler.RequestTimeout = client.Timeout;
             }
 
             return client;

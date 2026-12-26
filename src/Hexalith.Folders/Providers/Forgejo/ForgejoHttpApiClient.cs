@@ -82,6 +82,9 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
             return ForgejoReadinessResult.Failure(ForgejoApiFailureCondition.UnexpectedTransportFailure);
         }
 
+        string productVersion;
+        ForgejoSupportedVersionEntry supportedVersion;
+        TimeSpan? versionRetryAfter;
         using (response)
         {
             ForgejoApiFailureCondition? responseFailure = MapObservationResponse(
@@ -92,60 +95,28 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                 return ForgejoReadinessResult.Failure(responseFailure.Value, RetryAfter(response));
             }
 
+            versionRetryAfter = RetryAfter(response);
             try
             {
                 using JsonDocument? document = await ReadJsonDocumentAsync(response, cancellationToken).ConfigureAwait(false);
-                string? productVersion = document is not null
+                string? parsedVersion = document is not null
                     && document.RootElement.ValueKind == JsonValueKind.Object
                     && document.RootElement.TryGetProperty("version", out JsonElement version)
                     && version.ValueKind == JsonValueKind.String
                         ? version.GetString()
                         : null;
-                if (string.IsNullOrWhiteSpace(productVersion))
+                if (string.IsNullOrWhiteSpace(parsedVersion))
                 {
                     return ForgejoReadinessResult.Failure(ForgejoApiFailureCondition.MalformedResponse);
                 }
 
-                if (!ForgejoSupportedVersionCatalog.TryFind(productVersion, out ForgejoSupportedVersionEntry? supportedVersion))
+                if (!ForgejoSupportedVersionCatalog.TryFind(parsedVersion, out ForgejoSupportedVersionEntry matchedVersion))
                 {
                     return ForgejoReadinessResult.Failure(ForgejoApiFailureCondition.VersionIncompatible);
                 }
 
-                if (request.BoundTarget is { } boundTarget)
-                {
-                    ForgejoRepositoryBindingResult observed = await ValidateRepositoryBindingAsync(new(
-                        request.ManagedTenantId, request.OrganizationId, request.ProviderBindingRef, "readiness-observation",
-                        boundTarget, request.CredentialMode, request.ApiSurfaceVersion, request.SupportedSnapshotVersion,
-                        request.SafeTargetFingerprint, request.CorrelationId, "read-only-observation"), cancellationToken).ConfigureAwait(false);
-                    if (!observed.IsSuccess)
-                        return ForgejoReadinessResult.Failure(observed.FailureCondition ?? ForgejoApiFailureCondition.MalformedResponse,
-                            observed.RetryAfter);
-                }
-
-                return ForgejoReadinessResult.Success(
-                    new ForgejoVersionEvidence(
-                        productVersion,
-                        supportedVersion.Version,
-                        ForgejoProviderConstants.ApiSurfaceVersion,
-                        supportedVersion.ExpectedApiCompatibilityPosture,
-                        supportedVersion.ExpectedApiCompatibilityPosture),
-                    new ForgejoPermissionEvidence(
-                        SupportsRepositoryCreation: true,
-                        SupportsRepositoryBinding: true,
-                        SupportsBranchRefInspection: true,
-                        SupportsFileMutation: nativeProfileAvailable,
-                        SupportsCommit: nativeProfileAvailable,
-                        SupportsStatus: nativeProfileAvailable,
-                        SupportsMetadata: true,
-                        SupportsPagination: true,
-                        SupportsContentsApi: true,
-                        RequiredScopePosture: "repository_contents_status_scope",
-                        SupportsWorkspacePreparation: request.BoundTarget is not null),
-                    new ForgejoRateLimitEvidence(
-                        "bounded",
-                        Retryable: true,
-                        RetryAfter(response),
-                        "forgejo_headers_metadata_only"));
+                productVersion = parsedVersion;
+                supportedVersion = matchedVersion;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -160,6 +131,45 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                 return ForgejoReadinessResult.Failure(ForgejoApiFailureCondition.UnexpectedTransportFailure);
             }
         }
+
+        if (request.BoundTarget is { } boundTarget)
+        {
+            ForgejoRepositoryBindingResult observed = await ValidateRepositoryBindingAsync(new(
+                request.ManagedTenantId, request.OrganizationId, request.ProviderBindingRef, "readiness-observation",
+                boundTarget, request.CredentialMode, request.ApiSurfaceVersion, request.SupportedSnapshotVersion,
+                request.SafeTargetFingerprint, request.CorrelationId, "read-only-observation"), cancellationToken).ConfigureAwait(false);
+            if (!observed.IsSuccess)
+            {
+                return ForgejoReadinessResult.Failure(
+                    observed.FailureCondition ?? ForgejoApiFailureCondition.MalformedResponse,
+                    observed.RetryAfter);
+            }
+        }
+
+        return ForgejoReadinessResult.Success(
+            new ForgejoVersionEvidence(
+                productVersion,
+                supportedVersion.Version,
+                ForgejoProviderConstants.ApiSurfaceVersion,
+                supportedVersion.ExpectedApiCompatibilityPosture,
+                supportedVersion.ExpectedApiCompatibilityPosture),
+            new ForgejoPermissionEvidence(
+                SupportsRepositoryCreation: true,
+                SupportsRepositoryBinding: true,
+                SupportsBranchRefInspection: true,
+                SupportsFileMutation: nativeProfileAvailable,
+                SupportsCommit: nativeProfileAvailable,
+                SupportsStatus: nativeProfileAvailable,
+                SupportsMetadata: true,
+                SupportsPagination: true,
+                SupportsContentsApi: true,
+                RequiredScopePosture: "repository_contents_status_scope",
+                SupportsWorkspacePreparation: request.BoundTarget is not null),
+            new ForgejoRateLimitEvidence(
+                "bounded",
+                Retryable: true,
+                versionRetryAfter,
+                "forgejo_headers_metadata_only"));
     }
 
     public async Task<ForgejoRepositoryCreationResult> CreateRepositoryAsync(
@@ -206,56 +216,59 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
         {
             cancellationToken.ThrowIfCancellationRequested();
             mutationDispatched = true;
-            using HttpResponseMessage response = await _client.SendAsync(
+            using (HttpResponseMessage response = await _client.SendAsync(
                 httpRequest,
                 HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken).ConfigureAwait(false);
-
-            if (ProviderRateLimitingHandler.IsLocalDenial(response))
+                cancellationToken).ConfigureAwait(false))
             {
-                return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.RateLimit, RetryAfter(response));
-            }
+                if (ProviderRateLimitingHandler.IsLocalDenial(response))
+                {
+                    return ForgejoRepositoryCreationResult.Failure(ForgejoApiFailureCondition.RateLimit, RetryAfter(response));
+                }
 
-            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
-            {
-                return ForgejoRepositoryCreationResult.Failure(
-                    ForgejoApiFailureCondition.ValidationFailure,
-                    suppressMutationRetry: true);
-            }
-
-            if (response.StatusCode == HttpStatusCode.Conflict)
-            {
-                if (!request.Target.EquivalentExistingAuthorized
-                    || string.IsNullOrWhiteSpace(request.Target.ExpectedCanonicalRepositoryId))
+                if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
                 {
                     return ForgejoRepositoryCreationResult.Failure(
-                        ForgejoApiFailureCondition.RepositoryConflict,
+                        ForgejoApiFailureCondition.ValidationFailure,
                         suppressMutationRetry: true);
                 }
 
-                return await ReconcileExistingRepositoryAsync(request, cancellationToken).ConfigureAwait(false);
+                if (response.StatusCode == HttpStatusCode.Conflict)
+                {
+                    if (!request.Target.EquivalentExistingAuthorized
+                        || string.IsNullOrWhiteSpace(request.Target.ExpectedCanonicalRepositoryId))
+                    {
+                        return ForgejoRepositoryCreationResult.Failure(
+                            ForgejoApiFailureCondition.RepositoryConflict,
+                            suppressMutationRetry: true);
+                    }
+                }
+                else
+                {
+                    if (response.StatusCode != HttpStatusCode.Created)
+                    {
+                        return ForgejoRepositoryCreationResult.Failure(
+                            MapMutationResponse(response),
+                            RetryAfter(response));
+                    }
+
+                    using JsonDocument? document = await ReadJsonDocumentAsync(response, cancellationToken).ConfigureAwait(false);
+                    if (!TryReadRepositoryIdentity(document, request.Target, requirePolicyEvidence: false, out string? canonicalRepositoryId, out _))
+                    {
+                        return ForgejoRepositoryCreationResult.Failure(
+                            ForgejoApiFailureCondition.AmbiguousMutationResponse,
+                            suppressMutationRetry: true);
+                    }
+
+                    return TryReadExactString(document, "default_branch", request.Target.DefaultBranch)
+                        ? ForgejoRepositoryCreationResult.Success(canonicalRepositoryId: canonicalRepositoryId)
+                        : ForgejoRepositoryCreationResult.Failure(
+                            ForgejoApiFailureCondition.DefaultBranchConflict,
+                            suppressMutationRetry: true);
+                }
             }
 
-            if (response.StatusCode != HttpStatusCode.Created)
-            {
-                return ForgejoRepositoryCreationResult.Failure(
-                    MapMutationResponse(response),
-                    RetryAfter(response));
-            }
-
-            using JsonDocument? document = await ReadJsonDocumentAsync(response, cancellationToken).ConfigureAwait(false);
-            if (!TryReadRepositoryIdentity(document, request.Target, requirePolicyEvidence: false, out string? canonicalRepositoryId, out _))
-            {
-                return ForgejoRepositoryCreationResult.Failure(
-                    ForgejoApiFailureCondition.AmbiguousMutationResponse,
-                    suppressMutationRetry: true);
-            }
-
-            return TryReadExactString(document, "default_branch", request.Target.DefaultBranch)
-                ? ForgejoRepositoryCreationResult.Success(canonicalRepositoryId: canonicalRepositoryId)
-                : ForgejoRepositoryCreationResult.Failure(
-                    ForgejoApiFailureCondition.DefaultBranchConflict,
-                    suppressMutationRetry: true);
+            return await ReconcileExistingRepositoryAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!mutationDispatched)
         {
@@ -320,48 +333,54 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
 
         try
         {
-            using HttpResponseMessage repositoryResponse = await SendObservationAsync(
+            string? canonicalRepositoryId;
+            using (HttpResponseMessage repositoryResponse = await SendObservationAsync(
                 ApiUri($"repos/{Escape(request.Target.Owner)}/{Escape(request.Target.RepositoryName)}"),
-                cancellationToken).ConfigureAwait(false);
-            ForgejoApiFailureCondition? repositoryFailure = MapObservationResponse(
-                repositoryResponse,
-                ForgejoApiFailureCondition.NotFoundOrHidden);
-            if (repositoryFailure is not null)
+                cancellationToken).ConfigureAwait(false))
             {
-                return ForgejoRepositoryBindingResult.Failure(repositoryFailure.Value, RetryAfter(repositoryResponse));
+                ForgejoApiFailureCondition? repositoryFailure = MapObservationResponse(
+                    repositoryResponse,
+                    ForgejoApiFailureCondition.NotFoundOrHidden);
+                if (repositoryFailure is not null)
+                {
+                    return ForgejoRepositoryBindingResult.Failure(repositoryFailure.Value, RetryAfter(repositoryResponse));
+                }
+
+                using JsonDocument? repositoryDocument = await ReadJsonDocumentAsync(repositoryResponse, cancellationToken).ConfigureAwait(false);
+                if (!TryReadRepositoryIdentity(
+                    repositoryDocument,
+                    request.Target,
+                    requirePolicyEvidence: true,
+                    out canonicalRepositoryId,
+                    out ForgejoApiFailureCondition policyFailure))
+                {
+                    return ForgejoRepositoryBindingResult.Failure(policyFailure);
+                }
             }
 
-            using JsonDocument? repositoryDocument = await ReadJsonDocumentAsync(repositoryResponse, cancellationToken).ConfigureAwait(false);
-            if (!TryReadRepositoryIdentity(
-                repositoryDocument,
-                request.Target,
-                requirePolicyEvidence: true,
-                out string? canonicalRepositoryId,
-                out ForgejoApiFailureCondition policyFailure))
-            {
-                return ForgejoRepositoryBindingResult.Failure(policyFailure);
-            }
-
-            using HttpResponseMessage branchResponse = await SendObservationAsync(
+            string? protectionName;
+            using (HttpResponseMessage branchResponse = await SendObservationAsync(
                 ApiUri($"repos/{Escape(request.Target.Owner)}/{Escape(request.Target.RepositoryName)}/branches/{Escape(request.Target.SelectedRef)}"),
-                cancellationToken).ConfigureAwait(false);
-            ForgejoApiFailureCondition? branchFailure = MapObservationResponse(
-                branchResponse,
-                ForgejoApiFailureCondition.MissingBranchOrPath);
-            if (branchFailure is not null)
+                cancellationToken).ConfigureAwait(false))
             {
-                return ForgejoRepositoryBindingResult.Failure(branchFailure.Value, RetryAfter(branchResponse));
-            }
+                ForgejoApiFailureCondition? branchFailure = MapObservationResponse(
+                    branchResponse,
+                    ForgejoApiFailureCondition.MissingBranchOrPath);
+                if (branchFailure is not null)
+                {
+                    return ForgejoRepositoryBindingResult.Failure(branchFailure.Value, RetryAfter(branchResponse));
+                }
 
-            using JsonDocument? branchDocument = await ReadJsonDocumentAsync(branchResponse, cancellationToken).ConfigureAwait(false);
-            if (!TryReadBranch(
-                branchDocument,
-                request.Target.SelectedRef,
-                request.Target.RequireProtectedRef,
-                out string? protectionName,
-                out ForgejoApiFailureCondition branchValidationFailure))
-            {
-                return ForgejoRepositoryBindingResult.Failure(branchValidationFailure);
+                using JsonDocument? branchDocument = await ReadJsonDocumentAsync(branchResponse, cancellationToken).ConfigureAwait(false);
+                if (!TryReadBranch(
+                    branchDocument,
+                    request.Target.SelectedRef,
+                    request.Target.RequireProtectedRef,
+                    out protectionName,
+                    out ForgejoApiFailureCondition branchValidationFailure))
+                {
+                    return ForgejoRepositoryBindingResult.Failure(branchValidationFailure);
+                }
             }
 
             if (request.Target.RequireProtectedRef)

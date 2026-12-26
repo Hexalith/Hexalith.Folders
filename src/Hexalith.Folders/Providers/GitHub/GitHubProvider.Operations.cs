@@ -466,7 +466,8 @@ public sealed partial class GitHubProvider
         if (!result.IsSuccess)
         {
             (ProviderFailureCategory Category, string ReasonCode) mapped = GitHubFailureMapper.ToProviderOperationFailure(result.FailureCondition);
-            if (result.FailureCondition is GitHubApiFailureCondition.CancellationBeforeDispatch or GitHubApiFailureCondition.ReservationInvalidated
+            if ((result.AdmissionDenied && result.CreatedCommitSha is null)
+                || result.FailureCondition is GitHubApiFailureCondition.CancellationBeforeDispatch or GitHubApiFailureCondition.ReservationInvalidated
                 || (result.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited && result.CreatedCommitSha is null))
             {
                 bool finalized = await FinalizeNoDispatchAsync(operationReference, generation, mapped.Category, mapped.ReasonCode, result.RetryAfter).ConfigureAwait(false);
@@ -1347,7 +1348,10 @@ public sealed partial class GitHubProvider
             : Enum.IsDefined(result.FailureCondition)
                 && result.FailureCondition != GitHubApiFailureCondition.None
                 && result.TreeSha is null
-                && (!result.AdmissionDenied || result.FailureCondition is GitHubApiFailureCondition.PrimaryRateLimit or GitHubApiFailureCondition.ValidationFailure)
+                && (!result.AdmissionDenied
+                    || result.FailureCondition is GitHubApiFailureCondition.PrimaryRateLimit
+                        or GitHubApiFailureCondition.SecondaryRateLimit
+                        or GitHubApiFailureCondition.ValidationFailure)
                 && (!result.PriorObjectWriteConfirmed || result.FailureCondition == GitHubApiFailureCondition.EndpointDestinationProhibited)
                 && (result.RetryAfter is null || SafeRetryAfter(result.RetryAfter) == result.RetryAfter);
 
@@ -1358,6 +1362,7 @@ public sealed partial class GitHubProvider
         if (result.IsSuccess)
         {
             return result.FailureCondition == GitHubApiFailureCondition.None
+                && !result.AdmissionDenied
                 && result.RetryAfter is null
                 && ProviderGitOperationResolvedTarget.IsGitObjectId(result.CommitSha)
                 && !string.Equals(result.CommitSha, source.Target.ExpectedHeadSha, StringComparison.OrdinalIgnoreCase)
@@ -1367,6 +1372,11 @@ public sealed partial class GitHubProvider
         if (!Enum.IsDefined(result.FailureCondition)
             || result.FailureCondition == GitHubApiFailureCondition.None
             || result.CommitSha is not null
+            || (result.AdmissionDenied
+                && (result.CreatedCommitSha is not null
+                    || result.FailureCondition is not (GitHubApiFailureCondition.PrimaryRateLimit
+                        or GitHubApiFailureCondition.SecondaryRateLimit
+                        or GitHubApiFailureCondition.ValidationFailure)))
             || (result.RetryAfter is not null && SafeRetryAfter(result.RetryAfter) != result.RetryAfter))
         {
             return false;

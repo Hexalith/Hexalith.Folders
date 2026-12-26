@@ -75,7 +75,7 @@ internal static class ResultRenderer
 
         console.Error.WriteLine($"error: {projected.Category}");
         console.Error.WriteLine($"code: {projected.Code}");
-        console.Error.WriteLine($"message: {AdapterCore.MetadataOnlyJson.Redact(projected.Message)}");
+        console.Error.WriteLine($"message: {AdapterCore.MetadataOnlyJson.RedactMessage(projected.Message)}");
         console.Error.WriteLine($"correlationId: {AdapterCore.MetadataOnlyJson.Redact(projected.CorrelationId)}");
         console.Error.WriteLine($"retryable: {projected.Retryable.ToString(CultureInfo.InvariantCulture).ToLowerInvariant()}");
         console.Error.WriteLine($"clientAction: {projected.ClientAction}");

@@ -505,6 +505,85 @@ public sealed class ProviderEgressRegistrationTests
     }
 
     [Fact]
+    public async Task NamedForgejoPostConfiguredTimeoutGovernsStalledResponseBodyStream()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        int versionBodyStarted = 0;
+        using X509Certificate2 certificate = CreateCertificate(ForgejoHost);
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listen =>
+            listen.UseHttps(certificate)));
+        await using WebApplication origin = builder.Build();
+        origin.Run(async context =>
+        {
+            string path = context.Request.Path.Value!;
+            context.Response.ContentType = "application/json";
+            if (path == "/api/v1/user")
+            {
+                await context.Response.WriteAsync("""{"id":7,"login":"fixture-user"}""", context.RequestAborted).ConfigureAwait(false);
+                return;
+            }
+
+            if (path == "/api/v1/version")
+            {
+                await context.Response.WriteAsync("{\"version\":", context.RequestAborted).ConfigureAwait(false);
+                await context.Response.Body.FlushAsync(context.RequestAborted).ConfigureAwait(false);
+                Interlocked.Increment(ref versionBodyStarted);
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                return;
+            }
+
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+        });
+        await origin.StartAsync(token).ConfigureAwait(true);
+        int originPort = new Uri(origin.Urls.Single()).Port;
+        ProviderDestinationPolicy policy = new(new(),
+            (name, _) =>
+            {
+                name.ShouldBe(ForgejoHost);
+                return Task.FromResult(new[] { VettedSyntheticAddress });
+            },
+            (endpoint, cancellationToken) =>
+            {
+                endpoint.Address.ShouldBe(VettedSyntheticAddress);
+                endpoint.Port.ShouldBe(443);
+                return ConnectLoopbackAsync(originPort, cancellationToken);
+            },
+            new SslClientAuthenticationOptions
+            {
+                CertificateChainPolicy = new X509ChainPolicy
+                {
+                    TrustMode = X509ChainTrustMode.CustomRootTrust,
+                    CustomTrustStore = { certificate },
+                    RevocationMode = X509RevocationMode.NoCheck,
+                },
+            });
+        ServiceCollection services = new();
+        services.AddSingleton(policy);
+        services.AddFoldersProviderReadiness();
+        services.PostConfigure<HttpClientFactoryOptions>(ForgejoHttpApiClientFactory.HttpClientName, options =>
+            options.HttpClientActions.Add(static client => client.Timeout = TimeSpan.FromMilliseconds(500)));
+        await using ServiceProvider registrations = services.BuildServiceProvider();
+
+        Stopwatch elapsed = Stopwatch.StartNew();
+        string? failure = await ForgejoRegisteredDestinationFixture.ExecuteAsync(
+            registrations, CredentialSentinel, ForgejoHost, mutation: false, token).ConfigureAwait(true);
+        elapsed.Stop();
+
+        Volatile.Read(ref versionBodyStarted).ShouldBe(1);
+        failure.ShouldBe(nameof(ForgejoApiFailureCondition.ServerUnavailable));
+        elapsed.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
+        token.IsCancellationRequested.ShouldBeFalse();
+    }
+
+    [Fact]
     public void ForgejoBuilderDisposesAndRemovesPreconfiguredHandlers()
     {
         ServiceCollection services = new();

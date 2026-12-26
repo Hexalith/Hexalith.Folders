@@ -45,25 +45,19 @@
                 <dd>@(_lifecycle.Archived ? "Yes" : "No")</dd>
                 <dt>Repository binding</dt>
                 <dd>
-                    @if (RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.RepositoryBindingId) is { } repoToken)
-                    {
-                        <RedactedField Disclosure="FieldDisclosure.Withheld" CorrelationToken="@repoToken" ColumnHeader="Repository binding" />
-                    }
-                    else
-                    {
-                        <code>@DisplayOrUnknown(_lifecycle.RepositoryBindingId)</code>
-                    }
+                    <RedactedField Disclosure="@RedactionDisclosureMapper.ResolveValueOrWithheld(_lifecycle.RepositoryBindingId)"
+                                   Value="@_lifecycle.RepositoryBindingId"
+                                   CorrelationToken="@RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.RepositoryBindingId)"
+                                   Monospace="true"
+                                   ColumnHeader="Repository binding" />
                 </dd>
                 <dt>Provider binding</dt>
                 <dd>
-                    @if (RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.ProviderBindingRef) is { } providerToken)
-                    {
-                        <RedactedField Disclosure="FieldDisclosure.Withheld" CorrelationToken="@providerToken" ColumnHeader="Provider binding" />
-                    }
-                    else
-                    {
-                        <code>@DisplayOrUnknown(_lifecycle.ProviderBindingRef)</code>
-                    }
+                    <RedactedField Disclosure="@RedactionDisclosureMapper.ResolveValueOrWithheld(_lifecycle.ProviderBindingRef)"
+                                   Value="@_lifecycle.ProviderBindingRef"
+                                   CorrelationToken="@RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.ProviderBindingRef)"
+                                   Monospace="true"
+                                   ColumnHeader="Provider binding" />
                     <a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/provider")" data-testid="console-page-folder-detail-provider-link">Provider readiness</a>
                 </dd>
                 <dt>Audit &amp; timeline</dt>
@@ -214,9 +208,4 @@
                 $"/folders/{Uri.EscapeDataString(FolderId)}/workspaces/{Uri.EscapeDataString(_workspaceId.Trim())}");
         }
     }
-
-    private static string DisplayOrUnknown(string? value)
-        => string.IsNullOrWhiteSpace(value) ? "Unknown"
-            : Hexalith.Folders.SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(value)
-                ? "[redacted]" : value;
 }

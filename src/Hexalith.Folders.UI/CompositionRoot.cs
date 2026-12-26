@@ -68,6 +68,9 @@ internal static class CompositionRoot
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.ConfigureHexalithOpenTelemetry();
+        // Suppress Information-level ASP.NET Core framework request logs (such as Hosting.Diagnostics)
+        // so raw route segments and query strings cannot leak into console or OpenTelemetry logs.
+        builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
         builder.AddHexalithDefaultHealthChecks();
         ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
 

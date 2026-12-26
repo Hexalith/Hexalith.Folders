@@ -40,7 +40,10 @@ public sealed class ContentNeutralizationTests
                 query.GetPayload().TryGetProperty("note", out _).ShouldBeFalse(sample.Id);
                 var content = (ProblemHttpResult)FoldersDomainServiceEndpoints.PrivateContentProblem("validation_error", value, value);
                 JsonElement diagnostic = JsonSerializer.SerializeToElement(content.ProblemDetails);
-                diagnostic.GetProperty("correlationId").GetString().ShouldNotBeNullOrWhiteSpace(sample.Id);
+                string actualCorrelation = diagnostic.GetProperty("correlationId").GetString().ShouldNotBeNull(sample.Id);
+                actualCorrelation.ShouldNotBeNullOrWhiteSpace(sample.Id);
+                (actualCorrelation == value).ShouldBeFalse(sample.Id);
+                FolderSensitiveDiagnosticDetector.IsSensitive(actualCorrelation).ShouldBeFalse(sample.Id);
                 diagnostic.GetProperty("taskId").ValueKind.ShouldBe(JsonValueKind.Null, sample.Id);
                 ProblemHttpResult result = (ProblemHttpResult)FolderProblemDetailsFactory.ForDomain(
                     400, "validation_error", "validation_error", false, value, value);
@@ -122,15 +125,127 @@ public sealed class ContentNeutralizationTests
     public void DisclosureProtectsEncodedAndEmbeddedMetadataAtWindowEdges()
     {
         const string marker = "Bearer synthetic";
-        string text = marker.PadRight(3071, ' ') + "é" + new string('a', 250);
-        FolderSensitiveDiagnosticDetector.ContainsSecret(Convert.ToBase64String(Encoding.UTF8.GetBytes(text))).ShouldBeTrue();
+        string window1SplitText = marker.PadRight(3071, ' ') + "é" + new string('a', 250);
+        FolderSensitiveDiagnosticDetector.ContainsSecret(Convert.ToBase64String(Encoding.UTF8.GetBytes(window1SplitText))).ShouldBeTrue();
+
+        // Window 2 begins at Base64 offset 3840 (byte 2880); split a 2-byte UTF-8 rune across bytes 2879..2880
+        // and place the marker past Window 1 (> 3072 bytes) so detection requires Window 2's hasPrevious trim.
+        string window2SplitText = new string('a', 2879) + "é" + new string(' ', 220) + marker;
+        FolderSensitiveDiagnosticDetector.ContainsSecret(Convert.ToBase64String(Encoding.UTF8.GetBytes(window2SplitText))).ShouldBeTrue();
+
+        // Arbitrary non-UTF-8 binary data containing ASCII bytes must not be misclassified as UTF-8 text.
+        byte[] nonUtf8Binary = [0x80, 0xFF, .. Encoding.UTF8.GetBytes(marker), 0xFE, 0x80];
+        FolderSensitiveDiagnosticDetector.ContainsSecret(Convert.ToBase64String(nonUtf8Binary)).ShouldBeFalse();
+
         FolderSensitiveDiagnosticDetector.ContainsSecret("https://user:private%2Fvalue@example.invalid").ShouldBeTrue();
+        const string jsonEscapedAndPercentEncodedUrl = @"https:\/\/user:private%2Fvalue@example.invalid";
+        FolderSensitiveDiagnosticDetector.ContainsSecret(jsonEscapedAndPercentEncodedUrl).ShouldBeTrue();
+        SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(jsonEscapedAndPercentEncodedUrl).ShouldBeTrue();
+        FolderSensitiveDiagnosticDetector.ContainsSecret(Convert.ToBase64String(Encoding.UTF8.GetBytes(jsonEscapedAndPercentEncodedUrl))).ShouldBeTrue();
+
         Aggregates.Organization.OrganizationProviderBindingSecretDetector.ContainsForbiddenValue(
             "ref:aaaaaaaaaa.bbbbbbbbbb.cccccccccc").ShouldBeTrue();
         foreach (string value in new[] { "label=/private/item", "label:/private/item", "\"/private/item\"" })
         {
             SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(value).ShouldBeTrue();
         }
+    }
+
+    [Fact]
+    public void ShortBase64EncodedSecretsAndUntrustedVectorsAreDetectedWithoutFalsePositives()
+    {
+        foreach (string secret in new[] { "Bearer a", "Pwd=1234" })
+        {
+            string padded = Convert.ToBase64String(Encoding.UTF8.GetBytes(secret));
+            string unpadded = padded.TrimEnd('=');
+            FolderSensitiveDiagnosticDetector.ContainsSecret(padded).ShouldBeTrue(secret);
+            FolderSensitiveDiagnosticDetector.ContainsSecret(unpadded).ShouldBeTrue(secret);
+        }
+
+        foreach (string diagnosticSecret in new[] { "password", "secret", "token" })
+        {
+            string padded = Convert.ToBase64String(Encoding.UTF8.GetBytes(diagnosticSecret));
+            string unpadded = padded.TrimEnd('=');
+            FolderSensitiveDiagnosticDetector.IsSensitive(padded).ShouldBeTrue(diagnosticSecret);
+            FolderSensitiveDiagnosticDetector.IsSensitive(unpadded).ShouldBeTrue(diagnosticSecret);
+            SensitiveDiagnostics.ConvergedSensitiveValueFilter.IsSensitiveKey(padded).ShouldBeTrue(diagnosticSecret);
+        }
+
+        foreach (string vector in UntrustedContentSamples.Values)
+        {
+            string padded = Convert.ToBase64String(Encoding.UTF8.GetBytes(vector));
+            string unpadded = padded.TrimEnd('=');
+            FolderSensitiveDiagnosticDetector.IsSensitive(padded).ShouldBeTrue(vector);
+            FolderSensitiveDiagnosticDetector.IsSensitive(unpadded).ShouldBeTrue(vector);
+        }
+
+        foreach (string safe in new[]
+        {
+            "folder.task.v1",
+            "provider_rate_limited",
+            "corr_content_0000001",
+            "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+            "corr-a",
+            "workspace_1",
+        })
+        {
+            FolderSensitiveDiagnosticDetector.IsSensitive(safe).ShouldBeFalse(safe);
+            SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(safe).ShouldBeFalse(safe);
+        }
+    }
+
+    [Fact]
+    public void SanitizeCorrelationIdPreventsDisclosureRedactionFromStrippingRequiredField()
+    {
+        foreach (string value in new[]
+        {
+            "owner@example.invalid",
+            "/private/folder",
+            "corr_SYNTHETIC_01HZY7Z6N7J4Q2X8Y9V0SAFE01",
+        })
+        {
+            string sanitized = GatewayQueryExecutionSupport.SanitizeCorrelationId(value);
+            (sanitized == value).ShouldBeFalse(value);
+            sanitized.ShouldStartWith("correlation_");
+            SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(sanitized).ShouldBeFalse(value);
+
+            QueryResult query = GatewayQueryExecutionSupport.Success(
+                new { correlationId = sanitized },
+                "diagnostic",
+                GatewayQueryExecutionSupport.EventuallyConsistent,
+                new(GatewayQueryExecutionSupport.EventuallyConsistent, DateTimeOffset.UnixEpoch, null, false, null));
+            JsonElement payload = query.GetPayload();
+            payload.TryGetProperty("correlationId", out JsonElement correlation).ShouldBeTrue(value);
+            correlation.GetString().ShouldBe(sanitized);
+        }
+
+        GatewayQueryExecutionSupport.SanitizeCorrelationId("corr-safe-01").ShouldBe("corr-safe-01");
+    }
+
+    [Fact]
+    public void ContentProblemReplacesSensitiveGatewayShapedCorrelationIds()
+    {
+        foreach (string sensitive in new[]
+        {
+            "ASIA0000000000000000",
+            "ghp_000000000000000000000",
+            "repo_aaaaaaaaaaaaaaaaaaaa",
+            "client_secret_0000000001",
+        })
+        {
+            FoldersDomainServiceEndpoints.IsSafeGatewayCorrelationId(sensitive).ShouldBeTrue(sensitive);
+            var result = (ProblemHttpResult)FoldersDomainServiceEndpoints.ContentProblem("validation_error", sensitive);
+            JsonElement problem = JsonSerializer.SerializeToElement(result.ProblemDetails);
+            string actualCorrelation = problem.GetProperty("correlationId").GetString().ShouldNotBeNull(sensitive);
+            actualCorrelation.ShouldNotBeNullOrWhiteSpace(sensitive);
+            (actualCorrelation == sensitive).ShouldBeFalse(sensitive);
+            FolderSensitiveDiagnosticDetector.IsSensitive(actualCorrelation).ShouldBeFalse(sensitive);
+        }
+
+        const string safeCorrelation = "corr_safe_00000001";
+        var safeResult = (ProblemHttpResult)FoldersDomainServiceEndpoints.ContentProblem("validation_error", safeCorrelation);
+        JsonElement safeProblem = JsonSerializer.SerializeToElement(safeResult.ProblemDetails);
+        safeProblem.GetProperty("correlationId").GetString().ShouldBe(safeCorrelation);
     }
 
     private static IEnumerable<string> Encodings(string value)

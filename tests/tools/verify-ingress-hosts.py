@@ -93,6 +93,8 @@ def running(host, issuer, **overrides):
                Folders__Ingress__ConcurrencyLimit="2")
     if host == "Workers":
         env.update(Folders__Ingress__TimeoutSeconds="2", Folders__Ingress__PermitLimit="10")
+    if host == "UI":
+        env.update(Folders__Ingress__PermitLimit="4")
     if host == "Server":
         env.update(Folders__Ingress__PermitLimit="5", Folders__ApiRouting__Mode="Coexistence", Folders__Authentication__Authority=issuer, Folders__Authentication__ValidIssuer=issuer,
                    Folders__Authentication__Audience="folders", Folders__Authentication__RequireHttpsMetadata="false")
@@ -105,7 +107,10 @@ def running(host, issuer, **overrides):
     def inspect_output():
         # Discard each line immediately. Keep only a boolean, including on failure.
         for line in process.stdout:
-            if MARKER.encode() in line or CHANNEL.encode() in line or base64.b64encode(MARKER.encode()) in line:
+            if (MARKER.encode() in line or CHANNEL.encode() in line
+                    or base64.b64encode(MARKER.encode()) in line
+                    or b"hermetic-test-token" in line
+                    or ("%41" + MARKER[1:]).encode() in line):
                 leaked.set()
 
     reader = threading.Thread(target=inspect_output)
@@ -218,6 +223,10 @@ def check(host):
             encoded = urllib.parse.quote(payload, safe="")
             status, page, _ = request(port, "/_admin/incident-stream?folder=" + encoded, headers=auth)
             require(status == 200 and payload.encode() not in page and encoded.encode() in page, "inert folder link")
+            status, redacted_page, _ = request(
+                port, "/_admin/incident-stream?folder=" + urllib.parse.quote(MARKER, safe=""), headers=auth)
+            require(status == 200 and b'data-fc-disclosure="redacted"' in redacted_page
+                    and MARKER.encode() not in redacted_page, "redacted folder query")
             for size in (65_536, 65_537):
                 status, body, _ = request(port, "/folders", b" " * size, auth)
                 require((status == 413) == (size > 65_536), "UI body ceiling")

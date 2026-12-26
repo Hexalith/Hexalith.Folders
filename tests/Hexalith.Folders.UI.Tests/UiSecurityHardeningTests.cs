@@ -1,15 +1,22 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 
 using Hexalith.Folders.AdapterCore;
 using Hexalith.Folders.Client;
+using Hexalith.Folders.Client.Generated;
+using Hexalith.Folders.Ingress;
+using Hexalith.Folders.UI.Components.Models;
 using Hexalith.Folders.UI.Configuration;
 using Hexalith.Folders.UI.Infrastructure;
+using Hexalith.Folders.UI.Services;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,11 +25,11 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using NSubstitute;
+
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
-
-using NSubstitute;
 
 using Shouldly;
 
@@ -114,6 +121,10 @@ public sealed class UiSecurityHardeningTests
             app.Services.GetServices<TracerProvider>().ShouldHaveSingleItem();
             app.Services.GetServices<MeterProvider>().ShouldHaveSingleItem();
             app.Services.GetServices<ILoggerProvider>().OfType<OpenTelemetryLoggerProvider>().ShouldHaveSingleItem();
+            app.Services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Microsoft.AspNetCore.Hosting.Diagnostics")
+                .IsEnabled(LogLevel.Information)
+                .ShouldBeFalse();
 
             HealthCheckServiceOptions healthOptions = app.Services.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value;
             HealthCheckRegistration selfCheck = healthOptions.Registrations.Single(static registration =>
@@ -245,6 +256,148 @@ public sealed class UiSecurityHardeningTests
         transport.SentRequests.Count.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task InteractiveClientRead429_PreservesProviderRateLimitedThroughConsoleErrorPresenter()
+    {
+        IDictionary<string, string?> settings = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
+        settings["Folders:Ingress:PermitLimit"] = "1";
+        (IServiceCollection services, _, _) = CompositionRootFactory.Build(settings, Environments.Production);
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        using CapturingInnerHandler transport = new();
+        BearerTokenDelegatingHandler handler = provider.GetRequiredService<BearerTokenDelegatingHandler>();
+        handler.InnerHandler = transport;
+        using HttpClient httpClient = new(handler, disposeHandler: false)
+        {
+            BaseAddress = new Uri("https://folders.invalid/"),
+        };
+        IClient sdkClient = new Hexalith.Folders.Client.Generated.Client(httpClient);
+
+        AuthenticationStateProvider authentication = Substitute.For<AuthenticationStateProvider>();
+        ClaimsPrincipal user = new(new ClaimsIdentity(
+            [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, "user-429")], "verified"));
+        authentication.GetAuthenticationStateAsync().Returns(new AuthenticationState(user));
+        using BackendCircuitIdentity circuit = new(authentication);
+
+        await circuit.CreateInboundActivityHandler(async _ =>
+        {
+            using HttpResponseMessage first = await httpClient
+                .GetAsync("https://folders.invalid/warmup", TestContext.Current.CancellationToken)
+                .ConfigureAwait(true);
+            first.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+            HexalithFoldersApiException exception = await Should.ThrowAsync<HexalithFoldersApiException>(
+                () => sdkClient.GetFolderLifecycleStatusAsync(
+                    "folder-1",
+                    "corr-interactive-429",
+                    ReadConsistencyClass.Eventually_consistent,
+                    TestContext.Current.CancellationToken)).ConfigureAwait(true);
+
+            exception.StatusCode.ShouldBe(StatusCodes.Status429TooManyRequests);
+            exception.ProblemDetails.ShouldBeNull();
+
+            ConsoleErrorView view = ConsoleErrorPresenter.FromException(exception, "corr-interactive-429");
+            view.ReasonToken.ShouldBe("provider_rate_limited");
+            view.Retryable.ShouldBe(true);
+            view.ClientAction.ShouldBe("retry");
+            view.CorrelationId.ShouldBe("corr-interactive-429");
+            view.IsCorrelationRedacted.ShouldBeFalse();
+            view.SafeExplanation.ShouldBe(ConsoleStatusText.ResolveErrorExplanation("provider_rate_limited"));
+            view.SafeExplanation.ShouldNotBe(ConsoleStatusText.DefaultErrorExplanation);
+        })(null!).ConfigureAwait(true);
+
+        transport.SentRequests.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(4.2, 60, 5)]
+    [InlineData(0.2, 60, 1)]
+    [InlineData(0.0, 60, 1)]
+    [InlineData(null, 45, 45)]
+    public async Task BearerTokenDelegatingHandler_HonorsLeaseRetryAfterMetadataAndClampsToOneSecond(
+        double? leaseRetryAfterSeconds,
+        int windowSeconds,
+        int expectedRetryAfterSeconds)
+    {
+        TimeSpan? leaseRetryAfter = leaseRetryAfterSeconds is double seconds
+            ? TimeSpan.FromSeconds(seconds)
+            : null;
+        using PartitionedRateLimiter<HttpContext> limiter = PartitionedRateLimiter.Create<HttpContext, string>(_ =>
+            RateLimitPartition.Get("fixed", _ => new RejectedRetryAfterRateLimiter(leaseRetryAfter)));
+        IHttpContextAccessor accessor = Substitute.For<IHttpContextAccessor>();
+        IOptions<FoldersServerIngressOptions> options = Options.Create(new FoldersServerIngressOptions
+        {
+            WindowSeconds = windowSeconds,
+        });
+        using CapturingInnerHandler transport = new();
+        using BearerTokenDelegatingHandler handler = new(accessor, limiter, options) { InnerHandler = transport };
+        using HttpClient httpClient = new(handler, disposeHandler: false);
+
+        AuthenticationStateProvider authentication = Substitute.For<AuthenticationStateProvider>();
+        ClaimsPrincipal user = new(new ClaimsIdentity(
+            [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, "user-retry")], "verified"));
+        authentication.GetAuthenticationStateAsync().Returns(new AuthenticationState(user));
+        using BackendCircuitIdentity circuit = new(authentication);
+
+        await circuit.CreateInboundActivityHandler(async _ =>
+        {
+            using HttpResponseMessage response = await httpClient
+                .GetAsync("https://folders.invalid/resource", TestContext.Current.CancellationToken)
+                .ConfigureAwait(true);
+            response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter.ShouldNotBeNull();
+            response.Headers.RetryAfter.Delta.ShouldBe(TimeSpan.FromSeconds(expectedRetryAfterSeconds));
+        })(null!).ConfigureAwait(true);
+
+        transport.SentRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task BackendCircuitIdentity_PreservesCapturedSynchronizationContextAcrossAsyncAuthenticationState()
+    {
+        TaskCompletionSource<AuthenticationState> pendingAuthentication = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        AuthenticationStateProvider authentication = Substitute.For<AuthenticationStateProvider>();
+        authentication.GetAuthenticationStateAsync().Returns(pendingAuthentication.Task);
+
+        using BackendCircuitIdentity circuit = new(authentication);
+        TrackingSynchronizationContext rendererContext = new();
+        SynchronizationContext? observedBeforeYield = null;
+        SynchronizationContext? observedAfterYield = null;
+        ClaimsPrincipal? observedPrincipal = null;
+
+        Func<CircuitInboundActivityContext, Task> handler = circuit.CreateInboundActivityHandler(async _ =>
+        {
+            observedBeforeYield = SynchronizationContext.Current;
+            observedPrincipal = BackendCircuitIdentity.Current.Value;
+            await Task.Yield();
+            observedAfterYield = SynchronizationContext.Current;
+        });
+
+        Task activityTask;
+        SynchronizationContext? previousContext = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(rendererContext);
+        try
+        {
+            activityTask = handler(null!);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        ClaimsPrincipal expectedUser = new(new ClaimsIdentity(
+            [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, "user-sync")], "verified"));
+        pendingAuthentication.SetResult(new AuthenticationState(expectedUser));
+
+        await activityTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        observedBeforeYield.ShouldBeSameAs(rendererContext);
+        observedAfterYield.ShouldBeSameAs(rendererContext);
+        observedPrincipal.ShouldBeSameAs(expectedUser);
+        rendererContext.PostCount.ShouldBeGreaterThanOrEqualTo(1);
+        BackendCircuitIdentity.Current.Value.ShouldBeNull();
+    }
+
     private sealed class CapturingInnerHandler : HttpMessageHandler
     {
         public List<string?> SentRequests { get; } = [];
@@ -253,6 +406,64 @@ public sealed class UiSecurityHardeningTests
         {
             SentRequests.Add(request.Headers.Authorization?.ToString());
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
+    }
+
+    private sealed class RejectedRetryAfterRateLimiter(TimeSpan? retryAfter) : RateLimiter
+    {
+        public override TimeSpan? IdleDuration => null;
+
+        public override RateLimiterStatistics? GetStatistics() => null;
+
+        protected override RateLimitLease AttemptAcquireCore(int permitCount)
+            => new RejectedRetryAfterLease(retryAfter);
+
+        protected override ValueTask<RateLimitLease> AcquireAsyncCore(int permitCount, CancellationToken cancellationToken)
+            => ValueTask.FromResult<RateLimitLease>(new RejectedRetryAfterLease(retryAfter));
+    }
+
+    private sealed class RejectedRetryAfterLease(TimeSpan? retryAfter) : RateLimitLease
+    {
+        public override bool IsAcquired => false;
+
+        public override IEnumerable<string> MetadataNames => retryAfter is null ? [] : [MetadataName.RetryAfter.Name];
+
+        public override bool TryGetMetadata(string metadataName, out object? metadata)
+        {
+            if (retryAfter is TimeSpan retry && string.Equals(metadataName, MetadataName.RetryAfter.Name, StringComparison.Ordinal))
+            {
+                metadata = retry;
+                return true;
+            }
+
+            metadata = null;
+            return false;
+        }
+    }
+
+    private sealed class TrackingSynchronizationContext : SynchronizationContext
+    {
+        private int _postCount;
+
+        public int PostCount => Volatile.Read(ref _postCount);
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            ArgumentNullException.ThrowIfNull(d);
+            Interlocked.Increment(ref _postCount);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                SynchronizationContext? previous = Current;
+                SetSynchronizationContext(this);
+                try
+                {
+                    d(state);
+                }
+                finally
+                {
+                    SetSynchronizationContext(previous);
+                }
+            });
         }
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 
 using Hexalith.Folders.Client.Generated;
 using Hexalith.Folders.Client.Serialization;
+using Hexalith.Folders.Tests.Shared.AuditLeakage;
 using Hexalith.Folders.UI.Components.Models;
 using Hexalith.Folders.UI.Services;
 
@@ -133,6 +134,69 @@ public sealed class ConsoleErrorPresenterTests
         view.ReasonToken.ShouldBe("internal_error");
         view.Disposition.ShouldBe(ConsoleErrorDisposition.Failure);
         view.CorrelationId.ShouldBe("correlation-fallback");
+        view.IsCorrelationRedacted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void FromException_MapsRateLimited429WithoutProblemDetails()
+    {
+        HexalithFoldersApiException exception = new(
+            "The HTTP status code of the response was not expected (429).",
+            429,
+            """{"category":"provider_rate_limited"}""",
+            _noHeaders,
+            innerException: null);
+        exception.ProblemDetails.ShouldBeNull();
+
+        ConsoleErrorView view = ConsoleErrorPresenter.FromException(exception, "corr-rate-limit");
+
+        view.ReasonToken.ShouldBe("provider_rate_limited");
+        view.Retryable.ShouldBe(true);
+        view.ClientAction.ShouldBe("retry");
+        view.Disposition.ShouldBe(ConsoleErrorDisposition.Failure);
+        view.CorrelationId.ShouldBe("corr-rate-limit");
+        view.IsCorrelationRedacted.ShouldBeFalse();
+        view.SafeExplanation.ShouldBe(ConsoleStatusText.ResolveErrorExplanation("provider_rate_limited"));
+        view.SafeExplanation.ShouldNotBe(ConsoleStatusText.DefaultErrorExplanation);
+    }
+
+    [Fact]
+    public void FromException_MapsTimeout408WithoutProblemDetails()
+    {
+        HexalithFoldersApiException exception = new(
+            "The HTTP status code of the response was not expected (408).",
+            408,
+            """{"category":"query_timeout"}""",
+            _noHeaders,
+            innerException: null);
+        exception.ProblemDetails.ShouldBeNull();
+
+        ConsoleErrorView view = ConsoleErrorPresenter.FromException(exception, "corr-timeout");
+
+        view.ReasonToken.ShouldBe("query_timeout");
+        view.Retryable.ShouldBe(true);
+        view.ClientAction.ShouldBe("revise_request");
+        view.Disposition.ShouldBe(ConsoleErrorDisposition.Failure);
+        view.CorrelationId.ShouldBe("corr-timeout");
+        view.IsCorrelationRedacted.ShouldBeFalse();
+        view.SafeExplanation.ShouldBe(ConsoleStatusText.ResolveErrorExplanation("query_timeout"));
+        view.SafeExplanation.ShouldNotBe(ConsoleStatusText.DefaultErrorExplanation);
+    }
+
+    [Fact]
+    public void FromException_MarksCorpusSensitiveCorrelationIdsAsRedactedWithoutSentinelText()
+    {
+        HexalithFoldersApiException exception = new("oops", 500, "not-json-at-all", _noHeaders, innerException: null);
+
+        foreach (AuditLeakageSample sample in AuditLeakageCorpus.Samples)
+        {
+            ConsoleErrorView view = ConsoleErrorPresenter.FromException(exception, sample.Value);
+
+            view.IsCorrelationRedacted.ShouldBeTrue(sample.Id);
+            view.CorrelationId.ShouldBe(string.Empty, sample.Id);
+            view.CorrelationId.ShouldNotBe("[redacted]", sample.Id);
+            view.SafeExplanation.Contains(sample.Value, StringComparison.Ordinal).ShouldBeFalse(sample.Id);
+        }
     }
 
     private static HexalithFoldersApiException ProblemException(int status, string body)

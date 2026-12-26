@@ -47,9 +47,20 @@ internal sealed class BoundedStdioInput(Stream input) : Stream
         => Validate(buffer.AsSpan(offset, input.Read(buffer, offset, count)));
 
     /// <inheritdoc/>
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        ValidateBufferArguments(buffer, offset, count);
+        return ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+    }
+
+    /// <inheritdoc/>
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        int count = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        ValueTask<int> pending = input.ReadAsync(buffer, cancellationToken);
+        int count = pending.IsCompletedSuccessfully
+            ? pending.Result
+            : await pending.AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
         return Validate(buffer.Span[..count]);
     }
 

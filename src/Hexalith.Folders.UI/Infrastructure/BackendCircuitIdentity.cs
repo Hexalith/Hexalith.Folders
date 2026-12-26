@@ -33,8 +33,9 @@ internal sealed class BackendCircuitIdentity : CircuitHandler, IDisposable
             ClaimsPrincipal? previous = Current.Value;
             try
             {
-                Current.Value = (await (_state ?? _authentication.GetAuthenticationStateAsync()).ConfigureAwait(false)).User;
-                await next(context).ConfigureAwait(false);
+                // Keep Blazor's captured RendererSynchronizationContext so next(context) runs on the circuit dispatcher.
+                Current.Value = (await (_state ?? _authentication.GetAuthenticationStateAsync()).ConfigureAwait(true)).User;
+                await next(context).ConfigureAwait(true);
             }
             finally
             {

@@ -1,5 +1,6 @@
 @namespace Hexalith.Folders.UI.Components
 @using Hexalith.Folders.UI.Components.Icons
+@using Hexalith.Folders.UI.Services
 @using Hexalith.FrontComposer.Contracts.Rendering
 @using Microsoft.FluentUI.AspNetCore.Components
 
@@ -19,7 +20,14 @@
     <p data-testid="console-error-explanation">@Error.SafeExplanation</p>
     <p>
         <strong>Correlation:</strong>
-        <SafeCopyId Value="@Error.CorrelationId" ColumnHeader="Correlation ID" CodeTestId="console-error-correlation" />
+        @if (Error.IsCorrelationRedacted)
+        {
+            <RedactedField Disclosure="FieldDisclosure.Redacted" ColumnHeader="Correlation ID" />
+        }
+        else
+        {
+            <SafeCopyId Value="@Error.CorrelationId" ColumnHeader="Correlation ID" CodeTestId="console-error-correlation" />
+        }
     </p>
     <p data-testid="console-error-escalation">
         @if (Error.Retryable is bool retryable)

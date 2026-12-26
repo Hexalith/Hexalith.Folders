@@ -3,13 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.RateLimiting;
 
-using Hexalith.Folders.Ingress;
-using Microsoft.Extensions.Options;
-
 using Hexalith.Folders.AdapterCore;
+using Hexalith.Folders.Ingress;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 
 namespace Hexalith.Folders.UI.Infrastructure;
 
@@ -23,12 +22,19 @@ namespace Hexalith.Folders.UI.Infrastructure;
 internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-
     private readonly PartitionedRateLimiter<HttpContext>? _limiter;
     private readonly TimeSpan _retryAfter;
 
-    public BearerTokenDelegatingHandler(IHttpContextAccessor httpContextAccessor,
-        PartitionedRateLimiter<HttpContext>? limiter = null, IOptions<FoldersServerIngressOptions>? settings = null)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BearerTokenDelegatingHandler"/> class.
+    /// </summary>
+    /// <param name="httpContextAccessor">Accessor for the current request's <see cref="HttpContext"/>.</param>
+    /// <param name="limiter">Optional shared identity rate limiter applied to interactive circuit reads.</param>
+    /// <param name="settings">Optional ingress options supplying the fallback retry-after window.</param>
+    public BearerTokenDelegatingHandler(
+        IHttpContextAccessor httpContextAccessor,
+        PartitionedRateLimiter<HttpContext>? limiter = null,
+        IOptions<FoldersServerIngressOptions>? settings = null)
     {
         ArgumentNullException.ThrowIfNull(httpContextAccessor);
         _httpContextAccessor = httpContextAccessor;
@@ -36,6 +42,7 @@ internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
         _retryAfter = TimeSpan.FromSeconds(settings?.Value.WindowSeconds ?? 60);
     }
 
+    /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken)
@@ -50,9 +57,12 @@ internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
             using RateLimitLease lease = _limiter.AttemptAcquire(new DefaultHttpContext { User = principal });
             if (!lease.IsAcquired)
             {
+                TimeSpan retryAfter = lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retry)
+                    ? TimeSpan.FromSeconds(Math.Max(1, Math.Ceiling(retry.TotalSeconds)))
+                    : _retryAfter;
                 return new HttpResponseMessage(HttpStatusCode.TooManyRequests)
                 {
-                    Headers = { RetryAfter = new RetryConditionHeaderValue(_retryAfter) },
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(retryAfter) },
                     RequestMessage = request,
                     Content = JsonContent.Create(FoldersIngress.Problem(429), new MediaTypeHeaderValue("application/problem+json")),
                 };
