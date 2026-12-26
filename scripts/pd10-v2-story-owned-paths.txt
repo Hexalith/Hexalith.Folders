@@ -477,6 +477,8 @@ src/Hexalith.Folders.UI/CompositionRoot.cs
 src/Hexalith.Folders.UI/Configuration/FoldersAuthenticationOptions.cs
 src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj
 src/Hexalith.Folders.UI/Infrastructure/BearerTokenDelegatingHandler.cs
+src/Hexalith.Folders.UI/Infrastructure/HermeticTestAuthenticationHandler.cs
+src/Hexalith.Folders.UI/Infrastructure/HttpContextAccessTokenFallbackHandler.cs
 src/Hexalith.Folders.UI/Infrastructure/ServerReadinessCheck.cs
 src/Hexalith.Folders.UI/Program.cs
 src/Hexalith.Folders.UI/Services/ConsoleErrorDisposition.cs
@@ -484,7 +486,6 @@ src/Hexalith.Folders.UI/Services/ConsoleErrorPresenter.cs
 src/Hexalith.Folders.UI/Services/ConsoleStatusText.cs
 src/Hexalith.Folders.UI/Services/DispositionLabelMapper.cs
 src/Hexalith.Folders.UI/Services/FieldDisclosure.cs
-src/Hexalith.Folders.UI/Services/FoldersUserContextAccessor.cs
 src/Hexalith.Folders.UI/Services/ProviderStatusText.cs
 src/Hexalith.Folders.UI/Services/RedactionDisclosureMapper.cs
 src/Hexalith.Folders.UI/Services/TenantAccessState.cs

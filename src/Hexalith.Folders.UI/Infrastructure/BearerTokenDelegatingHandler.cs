@@ -5,39 +5,44 @@ using System.Threading.RateLimiting;
 
 using Hexalith.Folders.AdapterCore;
 using Hexalith.Folders.Ingress;
+using Hexalith.FrontComposer.Shell.Services.Auth;
 
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Hexalith.Folders.UI.Infrastructure;
 
 /// <summary>
-/// Forwards the OIDC access token captured on the inbound circuit's <see cref="HttpContext"/>
-/// onto outbound SDK requests as an <c>Authorization: Bearer &lt;token&gt;</c> header. When no
-/// token is available the request is sent without an <c>Authorization</c> header — the Folders
-/// server then fails-closed with a canonical 401 / safe-denial envelope, which is the desired
-/// behaviour for unauthenticated calls.
+/// Outermost delegating handler for UI-to-Server HTTP requests. Enforces
+/// <see cref="BearerTransportPolicy.Validate"/> before any token lookup or header mutation and
+/// applies the shared per-user interactive circuit <see cref="PartitionedRateLimiter{TResource}"/>
+/// using FrontComposer's <see cref="CircuitServicesAccessor"/>.
 /// </summary>
+/// <remarks>
+/// Composed ahead of <see cref="FrontComposerGatewayAuthorizationHandler"/> and
+/// <see cref="HttpContextAccessTokenFallbackHandler"/> so neither token lookup nor backend egress
+/// can occur over an unsafe transport URI or past an interactive circuit's rate limit.
+/// </remarks>
 internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
 {
-    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly CircuitServicesAccessor? _circuitServicesAccessor;
     private readonly PartitionedRateLimiter<HttpContext>? _limiter;
     private readonly TimeSpan _retryAfter;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BearerTokenDelegatingHandler"/> class.
     /// </summary>
-    /// <param name="httpContextAccessor">Accessor for the current request's <see cref="HttpContext"/>.</param>
+    /// <param name="circuitServicesAccessor">Optional FrontComposer circuit-services accessor supplying the active circuit's authentication state.</param>
     /// <param name="limiter">Optional shared identity rate limiter applied to interactive circuit reads.</param>
     /// <param name="settings">Optional ingress options supplying the fallback retry-after window.</param>
     public BearerTokenDelegatingHandler(
-        IHttpContextAccessor httpContextAccessor,
+        CircuitServicesAccessor? circuitServicesAccessor = null,
         PartitionedRateLimiter<HttpContext>? limiter = null,
         IOptions<FoldersServerIngressOptions>? settings = null)
     {
-        ArgumentNullException.ThrowIfNull(httpContextAccessor);
-        _httpContextAccessor = httpContextAccessor;
+        _circuitServicesAccessor = circuitServicesAccessor;
         _limiter = limiter;
         _retryAfter = TimeSpan.FromSeconds(settings?.Value.WindowSeconds ?? 60);
     }
@@ -52,9 +57,13 @@ internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
 
         // Static rendering has already paid for the HTTP request. Interactive activity may
         // issue many backend reads over the same authenticated SignalR connection.
-        if (_limiter is not null && BackendCircuitIdentity.Current.Value is { } principal)
+        if (_limiter is not null
+            && _circuitServicesAccessor?.Services?.GetService<AuthenticationStateProvider>() is { } authenticationStateProvider)
         {
-            using RateLimitLease lease = _limiter.AttemptAcquire(new DefaultHttpContext { User = principal });
+            AuthenticationState state = await authenticationStateProvider
+                .GetAuthenticationStateAsync()
+                .ConfigureAwait(false);
+            using RateLimitLease lease = _limiter.AttemptAcquire(new DefaultHttpContext { User = state.User });
             if (!lease.IsAcquired)
             {
                 TimeSpan retryAfter = lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retry)
@@ -66,18 +75,6 @@ internal sealed class BearerTokenDelegatingHandler : DelegatingHandler
                     RequestMessage = request,
                     Content = JsonContent.Create(FoldersIngress.Problem(429), new MediaTypeHeaderValue("application/problem+json")),
                 };
-            }
-        }
-
-        HttpContext? httpContext = _httpContextAccessor.HttpContext;
-        if (httpContext is not null)
-        {
-            string? token = await httpContext
-                .GetTokenAsync("access_token")
-                .ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(token))
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             }
         }
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 
 using Hexalith.Folders.UI.Configuration;
 using Hexalith.Folders.UI.Infrastructure;
+using Hexalith.FrontComposer.Shell.Services.Auth;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -385,6 +386,86 @@ public sealed class UiReadinessTests
             doc.RootElement.GetProperty("status").GetString().ShouldBe("Unhealthy");
             doc.RootElement.GetProperty("reasons").EnumerateArray().Single().GetString().ShouldBe("server_timeout");
             doc.RootElement.GetProperty("freshness").GetProperty("server").GetString().ShouldBe("timeout");
+        }
+        finally
+        {
+            await ui.StopAsync(cancellation);
+            await server.StopAsync(cancellation);
+        }
+    }
+
+    /// <summary>Verifies FrontComposer session-store tokens drive readiness and fail closed once revoked.</summary>
+    [Fact]
+    public async Task ReadinessRelaysFrontComposerTokenSessionAndFailsClosedWhenSessionRevoked()
+    {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        const string sessionToken = "frontcomposer-session-operator-token";
+        const string staleCookieToken = "stale-cookie-token-must-not-be-used";
+        const string sessionId = "readiness-session-11-11";
+        int observations = 0;
+
+        WebApplicationBuilder serverBuilder = WebApplication.CreateBuilder();
+        serverBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using WebApplication server = serverBuilder.Build();
+        server.MapGet("/ready", (HttpContext context) =>
+        {
+            Interlocked.Increment(ref observations);
+            return context.Request.Headers.Authorization == $"Bearer {sessionToken}"
+                ? Results.Text("Healthy")
+                : Results.Unauthorized();
+        });
+        await server.StartAsync(cancellation);
+
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+            ApplicationName = typeof(Program).Assembly.GetName().Name,
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+        builder.Configuration[FoldersAuthenticationOptions.SectionName + ":Authority"] = "https://issuer.invalid";
+        builder.Configuration["Folders:Client:BaseAddress"] = server.Urls.Single();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.AddFoldersUiHost();
+        await using WebApplication ui = builder.Build();
+        ui.UseUiPipeline();
+        await ui.StartAsync(cancellation);
+
+        try
+        {
+            FrontComposerUserTokenStore tokenStore = ui.Services.GetRequiredService<FrontComposerUserTokenStore>();
+            FrontComposerTokenSession tokenSession = new(sessionId, "operator-sub", "tenant-a");
+            tokenStore.Set(tokenSession, sessionToken, DateTimeOffset.UtcNow.AddMinutes(10));
+
+            CookieAuthenticationOptions cookies = ui.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+            ClaimsPrincipal principal = new(new ClaimsIdentity(
+            [
+                new Claim("tenant_id", "tenant-a"),
+                new Claim("sub", "operator-sub"),
+                new Claim(FrontComposerTokenSession.ClaimType, sessionId),
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme));
+            AuthenticationProperties properties = new();
+            // Even if a stale cookie access_token is present, FrontComposerUserTokenStore must remain authoritative.
+            properties.StoreTokens([new AuthenticationToken { Name = "access_token", Value = staleCookieToken }]);
+            AuthenticationTicket ticket = new(principal, properties, CookieAuthenticationDefaults.AuthenticationScheme);
+
+            using HttpClient client = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            {
+                BaseAddress = new Uri(ui.Urls.Single(), UriKind.Absolute),
+            };
+            client.DefaultRequestHeaders.Add("Cookie", $"{cookies.Cookie.Name}={cookies.TicketDataFormat.Protect(ticket)}");
+
+            using HttpResponseMessage healthy = await client.GetAsync("/ready", cancellation);
+            healthy.StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await healthy.Content.ReadAsStringAsync(cancellation)).ShouldBe("Healthy");
+            observations.ShouldBe(1);
+
+            tokenStore.Remove(tokenSession);
+            using HttpResponseMessage revoked = await client.GetAsync("/ready", cancellation);
+            revoked.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            (await revoked.Content.ReadAsByteArrayAsync(cancellation)).Length.ShouldBe(0);
+            observations.ShouldBe(1);
         }
         finally
         {

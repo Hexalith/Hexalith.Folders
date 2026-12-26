@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Net;
 
 using Hexalith.Folders.AdapterCore;
 using Hexalith.Folders.Client;
+using Hexalith.FrontComposer.Shell.Services.Auth;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -13,10 +15,14 @@ namespace Hexalith.Folders.UI.Infrastructure;
 /// <param name="clients">Factory for the bounded, non-redirecting bearer transport.</param>
 /// <param name="options">The same trusted Server destination as the console's SDK client.</param>
 /// <param name="accessor">The authenticated request supplying the operator session.</param>
+/// <param name="tokenProvider">FrontComposer token provider resolving session-bound access tokens.</param>
+/// <param name="timeProvider">Clock used to reject expired non-session cookie token properties.</param>
 internal sealed class ServerReadinessCheck(
     IHttpClientFactory clients,
     IOptions<FoldersClientOptions> options,
-    IHttpContextAccessor accessor) : IHealthCheck
+    IHttpContextAccessor accessor,
+    FrontComposerAccessTokenProvider tokenProvider,
+    TimeProvider timeProvider) : IHealthCheck
 {
     /// <inheritdoc />
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
@@ -31,7 +37,7 @@ internal sealed class ServerReadinessCheck(
             }
 
             if (accessor.HttpContext is not { } session
-                || string.IsNullOrWhiteSpace(await session.GetTokenAsync("access_token").ConfigureAwait(false)))
+                || !await HasActiveSessionTokenAsync(session, cancellationToken).ConfigureAwait(false))
             {
                 return HealthCheckResult.Unhealthy("session_denied");
             }
@@ -149,6 +155,43 @@ internal sealed class ServerReadinessCheck(
 
         context.Response.ContentType = "text/plain; charset=utf-8";
         return context.Response.WriteAsync(nameof(HealthStatus.Unhealthy), context.RequestAborted);
+    }
+
+    private async Task<bool> HasActiveSessionTokenAsync(HttpContext session, CancellationToken cancellationToken)
+    {
+        if (session.User.HasClaim(static c => string.Equals(c.Type, FrontComposerTokenSession.ClaimType, StringComparison.Ordinal)))
+        {
+            try
+            {
+                string? sessionToken = await tokenProvider.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+                return !string.IsNullOrWhiteSpace(sessionToken);
+            }
+            catch (FrontComposerAuthenticationException)
+            {
+                return false;
+            }
+        }
+
+        AuthenticateResult result = await session.AuthenticateAsync().ConfigureAwait(false);
+        if (!result.Succeeded
+            || result.Principal?.Identity?.IsAuthenticated != true
+            || result.Principal.HasClaim(static c => string.Equals(c.Type, FrontComposerTokenSession.ClaimType, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        if (result.Properties?.GetTokenValue("expires_at") is { } expiresAt
+            && (!DateTimeOffset.TryParse(
+                    expiresAt,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                    out DateTimeOffset expiry)
+                || expiry <= timeProvider.GetUtcNow()))
+        {
+            return false;
+        }
+
+        return !string.IsNullOrWhiteSpace(result.Properties?.GetTokenValue("access_token"));
     }
 
     private static async Task<byte[]?> ReadBoundedBytesAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)

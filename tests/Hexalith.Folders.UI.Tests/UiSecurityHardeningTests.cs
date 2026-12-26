@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -11,8 +12,14 @@ using Hexalith.Folders.UI.Components.Models;
 using Hexalith.Folders.UI.Configuration;
 using Hexalith.Folders.UI.Infrastructure;
 using Hexalith.Folders.UI.Services;
+using Hexalith.FrontComposer.Contracts.Rendering;
+using Hexalith.FrontComposer.Shell.Extensions;
+using Hexalith.FrontComposer.Shell.Options;
+using Hexalith.FrontComposer.Shell.Services.Auth;
 
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -20,6 +27,7 @@ using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -77,7 +85,9 @@ public sealed class UiSecurityHardeningTests
             [$"{FoldersAuthenticationOptions.SectionName}:Authority"] = "http://keycloak.invalid/realms/hexalith",
             [$"{FoldersAuthenticationOptions.SectionName}:ClientId"] = "hexalith-folders",
         };
-        Should.Throw<InvalidOperationException>(() => CompositionRootFactory.Build(httpAuthority, environmentName));
+        InvalidOperationException httpEx = Should.Throw<InvalidOperationException>(
+            () => CompositionRootFactory.Build(httpAuthority, environmentName));
+        httpEx.Message.ShouldContain($"{FoldersAuthenticationOptions.SectionName}:Authority must use https:// outside Development;");
 
         Dictionary<string, string?> disabledMetadata = new()
         {
@@ -86,6 +96,37 @@ public sealed class UiSecurityHardeningTests
             [$"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata"] = "false",
         };
         Should.Throw<InvalidOperationException>(() => CompositionRootFactory.Build(disabledMetadata, environmentName));
+    }
+
+    [Fact]
+    public async Task TestEnvironment_RefusesHttpOidcAuthorityAndAllowsHttpsOidcAuthority()
+    {
+        Dictionary<string, string?> httpAuthority = new()
+        {
+            [$"{FoldersAuthenticationOptions.SectionName}:Authority"] = "http://keycloak.invalid/realms/hexalith",
+            [$"{FoldersAuthenticationOptions.SectionName}:ClientId"] = "hexalith-folders",
+        };
+        InvalidOperationException httpEx = Should.Throw<InvalidOperationException>(
+            () => CompositionRootFactory.Build(httpAuthority, CompositionRoot.TestEnvironmentName));
+        httpEx.Message.ShouldContain($"{FoldersAuthenticationOptions.SectionName}:Authority must use https:// outside Development;");
+
+        IDictionary<string, string?> httpsAuthority = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
+        (IServiceCollection httpsServices, _, _) = CompositionRootFactory.Build(httpsAuthority, CompositionRoot.TestEnvironmentName);
+        await using ServiceProvider httpsProvider = httpsServices.BuildServiceProvider(validateScopes: true);
+        OpenIdConnectOptions httpsOidc = httpsProvider
+            .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+            .Get(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme);
+        httpsOidc.Authority.ShouldBe("https://keycloak.invalid/realms/hexalith");
+        httpsOidc.RequireHttpsMetadata.ShouldBeTrue();
+
+        IDictionary<string, string?> httpsRelaxedMetadata = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
+        httpsRelaxedMetadata[$"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata"] = "false";
+        (IServiceCollection relaxedServices, _, _) = CompositionRootFactory.Build(httpsRelaxedMetadata, CompositionRoot.TestEnvironmentName);
+        await using ServiceProvider relaxedProvider = relaxedServices.BuildServiceProvider(validateScopes: true);
+        relaxedProvider
+            .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+            .Get(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme)
+            .RequireHttpsMetadata.ShouldBeFalse();
     }
 
     [Fact]
@@ -143,7 +184,12 @@ public sealed class UiSecurityHardeningTests
                 typedClientHandler = delegating.InnerHandler!;
             }
 
-            handlerTypes.ShouldContain(typeof(BearerTokenDelegatingHandler));
+            int outerIndex = handlerTypes.IndexOf(typeof(BearerTokenDelegatingHandler));
+            int relayIndex = handlerTypes.IndexOf(typeof(FrontComposerGatewayAuthorizationHandler));
+            int fallbackIndex = handlerTypes.IndexOf(typeof(HttpContextAccessTokenFallbackHandler));
+            outerIndex.ShouldBeGreaterThanOrEqualTo(0);
+            relayIndex.ShouldBeGreaterThan(outerIndex);
+            fallbackIndex.ShouldBeGreaterThan(relayIndex);
             handlerTypes.ShouldAllBe(static type =>
                 !(type.FullName ?? string.Empty).Contains("ResilienceHandler", StringComparison.Ordinal));
 
@@ -195,7 +241,18 @@ public sealed class UiSecurityHardeningTests
         accessor.HttpContext.Returns(httpContext);
 
         CapturingInnerHandler inner = new();
-        using BearerTokenDelegatingHandler handler = new(accessor) { InnerHandler = inner };
+        CircuitServicesAccessor circuitAccessor = new();
+        FrontComposerUserTokenStore tokenStore = new();
+        using HttpContextAccessTokenFallbackHandler fallbackHandler = new(accessor, circuitAccessor) { InnerHandler = inner };
+        using FrontComposerGatewayAuthorizationHandler relayHandler = new(
+            accessor,
+            circuitAccessor,
+            tokenStore,
+            Options.Create(CreateClaimAliasOptions()))
+        {
+            InnerHandler = fallbackHandler,
+        };
+        using BearerTokenDelegatingHandler handler = new(circuitAccessor) { InnerHandler = relayHandler };
         using HttpMessageInvoker invoker = new(handler);
 
         using HttpRequestMessage unsafeRequest = new(HttpMethod.Get, "http://folders.example.invalid/api/v1/folders");
@@ -221,24 +278,539 @@ public sealed class UiSecurityHardeningTests
     }
 
     [Fact]
+    public async Task FrontComposerGatewayAuthorization_RelaysSessionTokenAndFailsClosedWhenRevokedOrInCircuit()
+    {
+        const string sessionToken = "FC_SESSION_STORE_TOKEN_11_11";
+        const string staleCookieToken = "STALE_COOKIE_FALLBACK_TOKEN_11_11";
+        const string sessionId = "session-11-11-active";
+
+        IDictionary<string, string?> settings = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
+        (IServiceCollection services, _, _) = CompositionRootFactory.Build(settings, Environments.Production);
+
+        AuthenticationStateProvider authentication = Substitute.For<AuthenticationStateProvider>();
+        ClaimsPrincipal sessionPrincipal = new(new ClaimsIdentity(
+        [
+            new Claim("tenant_id", "tenant-a"),
+            new Claim("sub", "user-oidc"),
+            new Claim(FrontComposerTokenSession.ClaimType, sessionId),
+        ],
+        "Cookies"));
+        authentication.GetAuthenticationStateAsync().Returns(new AuthenticationState(sessionPrincipal));
+        services.Replace(ServiceDescriptor.Scoped(_ => authentication));
+
+        IAuthenticationService authService = Substitute.For<IAuthenticationService>();
+        AuthenticationProperties staleProps = new();
+        staleProps.StoreTokens([new AuthenticationToken { Name = "access_token", Value = staleCookieToken }]);
+        authService.AuthenticateAsync(Arg.Any<HttpContext>(), Arg.Any<string?>())
+            .Returns(AuthenticateResult.Success(new AuthenticationTicket(sessionPrincipal, staleProps, "Cookies")));
+
+        ServiceCollection requestServices = [];
+        requestServices.AddSingleton(authService);
+        await using ServiceProvider requestSp = requestServices.BuildServiceProvider();
+
+        DefaultHttpContext? activeHttpContext = null;
+        IHttpContextAccessor httpContextAccessor = Substitute.For<IHttpContextAccessor>();
+        httpContextAccessor.HttpContext.Returns(_ => activeHttpContext);
+        services.Replace(ServiceDescriptor.Singleton(httpContextAccessor));
+
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        FrontComposerUserTokenStore tokenStore = provider.GetRequiredService<FrontComposerUserTokenStore>();
+        FrontComposerTokenSession session = new(sessionId, "user-oidc", "tenant-a");
+        tokenStore.Set(session, sessionToken, DateTimeOffset.UtcNow.AddMinutes(10));
+
+        using CapturingInnerHandler transport = new();
+        using HttpContextAccessTokenFallbackHandler fallbackHandler = provider.GetRequiredService<HttpContextAccessTokenFallbackHandler>();
+        fallbackHandler.InnerHandler = transport;
+        using FrontComposerGatewayAuthorizationHandler relayHandler = provider.GetRequiredService<FrontComposerGatewayAuthorizationHandler>();
+        relayHandler.InnerHandler = fallbackHandler;
+        using BearerTokenDelegatingHandler outerHandler = provider.GetRequiredService<BearerTokenDelegatingHandler>();
+        outerHandler.InnerHandler = relayHandler;
+        using HttpClient httpClient = new(outerHandler, disposeHandler: false);
+
+        using IServiceScope circuitScope = provider.CreateScope();
+        CircuitServicesAccessor circuitAccessor = provider.GetRequiredService<CircuitServicesAccessor>();
+        FrontComposerCircuitServicesHandler circuitHandler = new(circuitScope.ServiceProvider, circuitAccessor);
+
+        // 1. Active interactive circuit (HttpContext is null) relays token from FrontComposerUserTokenStore.
+        await circuitHandler.CreateInboundActivityHandler(async _ =>
+        {
+            using HttpResponseMessage response = await httpClient
+                .GetAsync("https://folders.invalid/api/v1/folders", TestContext.Current.CancellationToken)
+                .ConfigureAwait(true);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        })(null!).ConfigureAwait(true);
+
+        transport.SentRequests.ShouldHaveSingleItem().ShouldBe($"Bearer {sessionToken}");
+
+        // 2. Revoking the FrontComposer token session fails closed even on an HTTP request with stale cookie tokens.
+        tokenStore.Remove(session);
+        activeHttpContext = new DefaultHttpContext { RequestServices = requestSp, User = sessionPrincipal };
+        using (HttpResponseMessage revokedResponse = await httpClient
+            .GetAsync("https://folders.invalid/api/v1/folders", TestContext.Current.CancellationToken))
+        {
+            revokedResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        transport.SentRequests.Count.ShouldBe(2);
+        transport.SentRequests[1].ShouldBeNull();
+
+        // 3. An interactive circuit without a FrontComposerTokenSession must never fall back to stale HttpContext cookies.
+        ClaimsPrincipal circuitWithoutSession = new(new ClaimsIdentity(
+            [new Claim("tenant_id", "tenant-a"), new Claim("sub", "user-oidc")],
+            "Cookies"));
+        authentication.GetAuthenticationStateAsync().Returns(new AuthenticationState(circuitWithoutSession));
+        activeHttpContext = new DefaultHttpContext { RequestServices = requestSp, User = circuitWithoutSession };
+        await circuitHandler.CreateInboundActivityHandler(async _ =>
+        {
+            using HttpResponseMessage response = await httpClient
+                .GetAsync("https://folders.invalid/api/v1/folders", TestContext.Current.CancellationToken)
+                .ConfigureAwait(true);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        })(null!).ConfigureAwait(true);
+
+        transport.SentRequests.Count.ShouldBe(3);
+        transport.SentRequests[2].ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task OidcConfiguration_PreservesRequireHttpsMetadataAndInteractiveChallengeScheme()
+    {
+        // Production enforces HTTPS metadata, OIDC interactive challenge scheme, and cookie 401 for readiness.
+        (IServiceCollection prodServices, _, _) = CompositionRootFactory.Build(
+            CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith"),
+            Environments.Production);
+        await using ServiceProvider prodProvider = prodServices.BuildServiceProvider(validateScopes: true);
+
+        AuthenticationOptions prodAuth = prodProvider.GetRequiredService<IOptions<AuthenticationOptions>>().Value;
+        prodAuth.DefaultScheme.ShouldBe(CookieAuthenticationDefaults.AuthenticationScheme);
+        prodAuth.DefaultChallengeScheme.ShouldBe(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme);
+
+        OpenIdConnectOptions prodOidc = prodProvider
+            .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+            .Get(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme);
+        prodOidc.Authority.ShouldBe("https://keycloak.invalid/realms/hexalith");
+        prodOidc.ClientId.ShouldBe("hexalith-folders");
+        prodOidc.SignInScheme.ShouldBe(CookieAuthenticationDefaults.AuthenticationScheme);
+        prodOidc.ResponseType.ShouldBe("code");
+        prodOidc.MapInboundClaims.ShouldBeFalse();
+        prodOidc.SaveTokens.ShouldBeTrue();
+        prodOidc.GetClaimsFromUserInfoEndpoint.ShouldBeTrue();
+        prodOidc.RequireHttpsMetadata.ShouldBeTrue();
+
+        CookieAuthenticationOptions prodCookie = prodProvider
+            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+        DefaultHttpContext cookieChallengeContext = new();
+        AuthenticationScheme cookieScheme = new(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            displayName: null,
+            typeof(CookieAuthenticationHandler));
+        await prodCookie.Events.OnRedirectToLogin(new RedirectContext<CookieAuthenticationOptions>(
+            cookieChallengeContext,
+            cookieScheme,
+            prodCookie,
+            new AuthenticationProperties(),
+            "/authentication/challenge"));
+        cookieChallengeContext.Response.StatusCode.ShouldBe(StatusCodes.Status401Unauthorized);
+        cookieChallengeContext.Response.Headers.Location.ToString().ShouldBeEmpty();
+
+        // Development honors explicit RequireHttpsMetadata (true by default, false when configured).
+        IDictionary<string, string?> devDefault = CompositionRootFactory.WithAuthority("http://localhost:8080/realms/hexalith");
+        (IServiceCollection devDefaultServices, _, _) = CompositionRootFactory.Build(devDefault, Environments.Development);
+        await using ServiceProvider devDefaultProvider = devDefaultServices.BuildServiceProvider(validateScopes: true);
+        devDefaultProvider
+            .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+            .Get(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme)
+            .RequireHttpsMetadata.ShouldBeTrue();
+
+        IDictionary<string, string?> devRelaxed = CompositionRootFactory.WithAuthority("http://localhost:8080/realms/hexalith");
+        devRelaxed[$"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata"] = "false";
+        (IServiceCollection devRelaxedServices, _, _) = CompositionRootFactory.Build(devRelaxed, Environments.Development);
+        await using ServiceProvider devRelaxedProvider = devRelaxedServices.BuildServiceProvider(validateScopes: true);
+        devRelaxedProvider
+            .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+            .Get(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme)
+            .RequireHttpsMetadata.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OidcPipeline_MapsChallengeAnonymouslyAndSignOutRequiresAuthAndRevokesTokenSession()
+    {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+            ApplicationName = typeof(Program).Assembly.GetName().Name,
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+        builder.Configuration[FoldersAuthenticationOptions.SectionName + ":Authority"] = "https://keycloak.invalid/realms/hexalith";
+        builder.Configuration["Folders:Client:BaseAddress"] = "http://127.0.0.1:1/";
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.AddFoldersUiHost();
+
+        await using WebApplication app = builder.Build();
+        app.UseUiPipeline();
+        await app.StartAsync(cancellation);
+
+        try
+        {
+            Microsoft.AspNetCore.Routing.EndpointDataSource dataSource = app.Services
+                .GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>();
+            Microsoft.AspNetCore.Routing.RouteEndpoint challengeEndpoint = dataSource.Endpoints
+                .OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+                .Single(static e => string.Equals(e.RoutePattern.RawText?.TrimStart('/'), "authentication/challenge", StringComparison.Ordinal));
+            challengeEndpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldNotBeNull();
+
+            Microsoft.AspNetCore.Routing.RouteEndpoint signOutEndpoint = dataSource.Endpoints
+                .OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+                .Single(static e => string.Equals(e.RoutePattern.RawText?.TrimStart('/'), "authentication/sign-out", StringComparison.Ordinal));
+            signOutEndpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldBeNull();
+
+            const string sessionId = "signout-session-11-11";
+            FrontComposerUserTokenStore tokenStore = app.Services.GetRequiredService<FrontComposerUserTokenStore>();
+            FrontComposerTokenSession tokenSession = new(sessionId, "user-signout", "tenant-a");
+            tokenStore.Set(tokenSession, "active-token-11-11", DateTimeOffset.UtcNow.AddMinutes(10));
+            tokenStore.TryGet(tokenSession, out _).ShouldBeTrue();
+
+            CookieAuthenticationOptions cookies = app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+            ClaimsPrincipal principal = new(new ClaimsIdentity(
+            [
+                new Claim("tenant_id", "tenant-a"),
+                new Claim("sub", "user-signout"),
+                new Claim(FrontComposerTokenSession.ClaimType, sessionId),
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme));
+            AuthenticationTicket ticket = new(principal, new AuthenticationProperties(), CookieAuthenticationDefaults.AuthenticationScheme);
+
+            using HttpClient client = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            {
+                BaseAddress = new Uri(app.Urls.Single(), UriKind.Absolute),
+            };
+            client.DefaultRequestHeaders.Add("Cookie", $"{cookies.Cookie.Name}={cookies.TicketDataFormat.Protect(ticket)}");
+
+            using HttpResponseMessage signOutResponse = await client.GetAsync("/authentication/sign-out?returnUrl=/", cancellation);
+            signOutResponse.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            signOutResponse.Headers.Location?.ToString().ShouldBe("/");
+            tokenStore.TryGet(tokenSession, out _).ShouldBeFalse();
+        }
+        finally
+        {
+            await app.StopAsync(cancellation);
+        }
+    }
+
+    [Fact]
+    public async Task OidcOnTicketReceived_KeycloakEventStoreTenantClaim_CapturesSessionRelaysBearerAndPassesReadiness()
+    {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        const string keycloakToken = "keycloak-access-token-11-11";
+        int readyObservations = 0;
+        List<string?> observedApiAuthorizations = [];
+
+        WebApplicationBuilder serverBuilder = WebApplication.CreateBuilder();
+        serverBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using WebApplication server = serverBuilder.Build();
+        server.MapGet("/ready", (HttpContext context) =>
+        {
+            Interlocked.Increment(ref readyObservations);
+            return context.Request.Headers.Authorization == $"Bearer {keycloakToken}"
+                ? Results.Text("Healthy")
+                : Results.Unauthorized();
+        });
+        server.MapGet("/api/v1/folders", (HttpContext context) =>
+        {
+            observedApiAuthorizations.Add(context.Request.Headers.Authorization.ToString() is { Length: > 0 } auth ? auth : null);
+            return Results.Ok();
+        });
+        await server.StartAsync(cancellation);
+
+        WebApplicationBuilder uiBuilder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+            ApplicationName = typeof(Program).Assembly.GetName().Name,
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+        uiBuilder.Configuration[FoldersAuthenticationOptions.SectionName + ":Authority"] = "https://keycloak.invalid/realms/hexalith";
+        uiBuilder.Configuration["Folders:Client:BaseAddress"] = server.Urls.Single();
+        uiBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        uiBuilder.AddFoldersUiHost();
+
+        await using WebApplication ui = uiBuilder.Build();
+        ui.UseUiPipeline();
+        await ui.StartAsync(cancellation);
+
+        try
+        {
+            OpenIdConnectOptions oidcOptions = ui.Services
+                .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+                .Get(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme);
+            DateTimeOffset expiresAt = ui.Services.GetRequiredService<TimeProvider>().GetUtcNow().AddMinutes(10);
+            ClaimsPrincipal keycloakPrincipal = new(new ClaimsIdentity(
+            [
+                new Claim("sub", "tenant-a-user"),
+                new Claim("eventstore:tenant", "tenant-a"),
+            ],
+            FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme));
+            AuthenticationProperties properties = new();
+            properties.StoreTokens(
+            [
+                new AuthenticationToken { Name = "access_token", Value = keycloakToken },
+                new AuthenticationToken { Name = "expires_at", Value = expiresAt.ToString("O", CultureInfo.InvariantCulture) },
+            ]);
+            AuthenticationScheme oidcScheme = new(
+                FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme,
+                FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme,
+                typeof(OpenIdConnectHandler));
+            TicketReceivedContext ticketContext = new(
+                new DefaultHttpContext { RequestServices = ui.Services },
+                oidcScheme,
+                oidcOptions,
+                new AuthenticationTicket(keycloakPrincipal, properties, oidcScheme.Name));
+
+            await oidcOptions.Events.OnTicketReceived(ticketContext).ConfigureAwait(true);
+
+            ClaimsPrincipal signedInPrincipal = ticketContext.Principal.ShouldNotBeNull();
+            string? sessionId = signedInPrincipal.FindFirst(FrontComposerTokenSession.ClaimType)?.Value;
+            sessionId.ShouldNotBeNullOrWhiteSpace();
+
+            // 1. FrontComposerUserTokenStore captured the token session under the Keycloak subject + eventstore:tenant claim.
+            FrontComposerUserTokenStore tokenStore = ui.Services.GetRequiredService<FrontComposerUserTokenStore>();
+            tokenStore.TryGet(new FrontComposerTokenSession(sessionId, "tenant-a-user", "tenant-a"), out string storedToken)
+                .ShouldBeTrue();
+            storedToken.ShouldBe(keycloakToken);
+
+            // 2 & 3. Inside an interactive circuit (no HttpContext), ServerCircuitUserContextAccessor resolves identity
+            // and the real IClient handler pipeline attaches the Bearer header via FrontComposerGatewayAuthorizationHandler.
+            using IServiceScope circuitScope = ui.Services.CreateScope();
+            IHostEnvironmentAuthenticationStateProvider hostAuth =
+                (IHostEnvironmentAuthenticationStateProvider)circuitScope.ServiceProvider.GetRequiredService<AuthenticationStateProvider>();
+            hostAuth.SetAuthenticationState(Task.FromResult(new AuthenticationState(signedInPrincipal)));
+            FrontComposerCircuitServicesHandler circuitHandler = circuitScope.ServiceProvider
+                .GetServices<CircuitHandler>()
+                .OfType<FrontComposerCircuitServicesHandler>()
+                .Single();
+            IUserContextAccessor userContext = circuitScope.ServiceProvider.GetRequiredService<IUserContextAccessor>();
+            HttpClient sdkHttpClient = circuitScope.ServiceProvider
+                .GetRequiredService<IHttpClientFactory>()
+                .CreateClient(nameof(IClient));
+
+            string? observedTenant = null;
+            string? observedUser = null;
+            await circuitHandler.CreateInboundActivityHandler(async _ =>
+            {
+                observedTenant = userContext.TenantId;
+                observedUser = userContext.UserId;
+                using HttpResponseMessage apiResponse = await sdkHttpClient
+                    .GetAsync("/api/v1/folders", cancellation)
+                    .ConfigureAwait(true);
+                apiResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+            })(null!).ConfigureAwait(true);
+
+            observedTenant.ShouldBe("tenant-a");
+            observedUser.ShouldBe("tenant-a-user");
+            observedApiAuthorizations.ShouldHaveSingleItem().ShouldBe($"Bearer {keycloakToken}");
+
+            // 4. ServerReadinessCheck validates the session token over real HTTP /ready and returns Healthy (not 401).
+            CookieAuthenticationOptions cookies = ui.Services
+                .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+            AuthenticationTicket cookieTicket = new(
+                signedInPrincipal,
+                ticketContext.Properties!,
+                CookieAuthenticationDefaults.AuthenticationScheme);
+
+            using HttpClient readinessClient = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            {
+                BaseAddress = new Uri(ui.Urls.Single(), UriKind.Absolute),
+            };
+            readinessClient.DefaultRequestHeaders.Add("Cookie", $"{cookies.Cookie.Name}={cookies.TicketDataFormat.Protect(cookieTicket)}");
+
+            using HttpResponseMessage readinessResponse = await readinessClient.GetAsync("/ready", cancellation);
+            readinessResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await readinessResponse.Content.ReadAsStringAsync(cancellation)).ShouldBe("Healthy");
+            readyObservations.ShouldBe(1);
+        }
+        finally
+        {
+            await ui.StopAsync(cancellation);
+            await server.StopAsync(cancellation);
+        }
+    }
+
+    [Theory]
+    [InlineData("conflicting-aliases")]
+    [InlineData("multi-valued-eventstore-tenant")]
+    public async Task OidcOnTicketReceived_ConflictingOrMultiValuedTenantClaims_FailClosedAcrossUserContextRelayAndReadiness(
+        string scenario)
+    {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        const string keycloakToken = "keycloak-denied-token-11-11";
+        int readyObservations = 0;
+        List<string?> observedApiAuthorizations = [];
+
+        WebApplicationBuilder serverBuilder = WebApplication.CreateBuilder();
+        serverBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using WebApplication server = serverBuilder.Build();
+        server.MapGet("/ready", () =>
+        {
+            Interlocked.Increment(ref readyObservations);
+            return Results.Text("Healthy");
+        });
+        server.MapGet("/api/v1/folders", (HttpContext context) =>
+        {
+            observedApiAuthorizations.Add(context.Request.Headers.Authorization.ToString() is { Length: > 0 } auth ? auth : null);
+            return Results.Ok();
+        });
+        await server.StartAsync(cancellation);
+
+        WebApplicationBuilder uiBuilder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+            ApplicationName = typeof(Program).Assembly.GetName().Name,
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+        uiBuilder.Configuration[FoldersAuthenticationOptions.SectionName + ":Authority"] = "https://keycloak.invalid/realms/hexalith";
+        uiBuilder.Configuration["Folders:Client:BaseAddress"] = server.Urls.Single();
+        uiBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        uiBuilder.AddFoldersUiHost();
+
+        await using WebApplication ui = uiBuilder.Build();
+        ui.UseUiPipeline();
+        await ui.StartAsync(cancellation);
+
+        try
+        {
+            OpenIdConnectOptions oidcOptions = ui.Services
+                .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+                .Get(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme);
+            DateTimeOffset expiresAt = ui.Services.GetRequiredService<TimeProvider>().GetUtcNow().AddMinutes(10);
+            Claim[] claims = scenario switch
+            {
+                "conflicting-aliases" =>
+                [
+                    new Claim("sub", "tenant-a-user"),
+                    new Claim("eventstore:tenant", "tenant-a"),
+                    new Claim("tenant_id", "tenant-b"),
+                ],
+                "multi-valued-eventstore-tenant" =>
+                [
+                    new Claim("sub", "tenant-a-user"),
+                    new Claim("eventstore:tenant", "tenant-a"),
+                    new Claim("eventstore:tenant", "tenant-b"),
+                ],
+                _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario."),
+            };
+            ClaimsPrincipal principal = new(new ClaimsIdentity(claims, FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme));
+            AuthenticationProperties properties = new();
+            properties.StoreTokens(
+            [
+                new AuthenticationToken { Name = "access_token", Value = keycloakToken },
+                new AuthenticationToken { Name = "expires_at", Value = expiresAt.ToString("O", CultureInfo.InvariantCulture) },
+            ]);
+            AuthenticationScheme oidcScheme = new(
+                FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme,
+                FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme,
+                typeof(OpenIdConnectHandler));
+            TicketReceivedContext ticketContext = new(
+                new DefaultHttpContext { RequestServices = ui.Services },
+                oidcScheme,
+                oidcOptions,
+                new AuthenticationTicket(principal, properties, oidcScheme.Name));
+
+            await oidcOptions.Events.OnTicketReceived(ticketContext).ConfigureAwait(true);
+
+            ClaimsPrincipal signedInPrincipal = ticketContext.Principal.ShouldNotBeNull();
+            string? sessionId = signedInPrincipal.FindFirst(FrontComposerTokenSession.ClaimType)?.Value;
+            sessionId.ShouldNotBeNullOrWhiteSpace();
+
+            // 1. OnTicketReceived must NOT store any session token for either tenant.
+            FrontComposerUserTokenStore tokenStore = ui.Services.GetRequiredService<FrontComposerUserTokenStore>();
+            tokenStore.TryGet(new FrontComposerTokenSession(sessionId, "tenant-a-user", "tenant-a"), out _).ShouldBeFalse();
+            tokenStore.TryGet(new FrontComposerTokenSession(sessionId, "tenant-a-user", "tenant-b"), out _).ShouldBeFalse();
+
+            // 2 & 3. ServerCircuitUserContextAccessor returns null/null and real IClient relay attaches no Bearer header.
+            using IServiceScope circuitScope = ui.Services.CreateScope();
+            IHostEnvironmentAuthenticationStateProvider hostAuth =
+                (IHostEnvironmentAuthenticationStateProvider)circuitScope.ServiceProvider.GetRequiredService<AuthenticationStateProvider>();
+            hostAuth.SetAuthenticationState(Task.FromResult(new AuthenticationState(signedInPrincipal)));
+            FrontComposerCircuitServicesHandler circuitHandler = circuitScope.ServiceProvider
+                .GetServices<CircuitHandler>()
+                .OfType<FrontComposerCircuitServicesHandler>()
+                .Single();
+            IUserContextAccessor userContext = circuitScope.ServiceProvider.GetRequiredService<IUserContextAccessor>();
+            HttpClient sdkHttpClient = circuitScope.ServiceProvider
+                .GetRequiredService<IHttpClientFactory>()
+                .CreateClient(nameof(IClient));
+
+            string? observedTenant = "non-null-sentinel";
+            string? observedUser = "non-null-sentinel";
+            await circuitHandler.CreateInboundActivityHandler(async _ =>
+            {
+                observedTenant = userContext.TenantId;
+                observedUser = userContext.UserId;
+                using HttpResponseMessage apiResponse = await sdkHttpClient
+                    .GetAsync("/api/v1/folders", cancellation)
+                    .ConfigureAwait(true);
+                apiResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+            })(null!).ConfigureAwait(true);
+
+            observedTenant.ShouldBeNull();
+            observedUser.ShouldBeNull();
+            observedApiAuthorizations.ShouldHaveSingleItem().ShouldBeNull();
+
+            // 4. Readiness fails closed with 401 (without invoking backend /ready) even though the cookie holds access_token.
+            CookieAuthenticationOptions cookies = ui.Services
+                .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+            AuthenticationTicket cookieTicket = new(
+                signedInPrincipal,
+                ticketContext.Properties!,
+                CookieAuthenticationDefaults.AuthenticationScheme);
+
+            using HttpClient readinessClient = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            {
+                BaseAddress = new Uri(ui.Urls.Single(), UriKind.Absolute),
+            };
+            readinessClient.DefaultRequestHeaders.Add("Cookie", $"{cookies.Cookie.Name}={cookies.TicketDataFormat.Protect(cookieTicket)}");
+
+            using HttpResponseMessage readinessResponse = await readinessClient.GetAsync("/ready", cancellation);
+            readinessResponse.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            (await readinessResponse.Content.ReadAsByteArrayAsync(cancellation)).Length.ShouldBe(0);
+            readyObservations.ShouldBe(0);
+        }
+        finally
+        {
+            await ui.StopAsync(cancellation);
+            await server.StopAsync(cancellation);
+        }
+    }
+
+    [Fact]
     public async Task InteractiveReadsShareTheVerifiedUserWindowAcrossBackendRequests()
     {
         var settings = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
         settings["Folders:Ingress:PermitLimit"] = "1";
         (IServiceCollection services, _, _) = CompositionRootFactory.Build(settings, Environments.Production);
-        using ServiceProvider provider = services.BuildServiceProvider();
+        var authentication = Substitute.For<AuthenticationStateProvider>();
+        services.Replace(ServiceDescriptor.Scoped(_ => authentication));
+
+        using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         CapturingInnerHandler transport = new();
         var handler = provider.GetRequiredService<BearerTokenDelegatingHandler>();
         handler.InnerHandler = transport;
         using HttpClient client = new(handler);
-        var authentication = Substitute.For<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>();
-        using var circuit = new BackendCircuitIdentity(authentication);
+        using IServiceScope circuitScope = provider.CreateScope();
+        FrontComposerCircuitServicesHandler circuit = new(
+            circuitScope.ServiceProvider,
+            provider.GetRequiredService<CircuitServicesAccessor>());
+
         foreach (var (actor, expected) in new[] { ("user-a", 200), ("user-a", 429), ("user-b", 200) })
         {
             ClaimsPrincipal user = new(new ClaimsIdentity(
                 [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, actor)], "verified"));
             authentication.GetAuthenticationStateAsync().Returns(
-                new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(user));
+                new AuthenticationState(user));
             await circuit.CreateInboundActivityHandler(async _ =>
             {
                 using var response = await client.GetAsync("https://folders.invalid/resource", TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -262,7 +834,13 @@ public sealed class UiSecurityHardeningTests
         IDictionary<string, string?> settings = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
         settings["Folders:Ingress:PermitLimit"] = "1";
         (IServiceCollection services, _, _) = CompositionRootFactory.Build(settings, Environments.Production);
-        using ServiceProvider provider = services.BuildServiceProvider();
+        AuthenticationStateProvider authentication = Substitute.For<AuthenticationStateProvider>();
+        ClaimsPrincipal user = new(new ClaimsIdentity(
+            [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, "user-429")], "verified"));
+        authentication.GetAuthenticationStateAsync().Returns(new AuthenticationState(user));
+        services.Replace(ServiceDescriptor.Scoped(_ => authentication));
+
+        using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
 
         using CapturingInnerHandler transport = new();
         BearerTokenDelegatingHandler handler = provider.GetRequiredService<BearerTokenDelegatingHandler>();
@@ -273,11 +851,10 @@ public sealed class UiSecurityHardeningTests
         };
         IClient sdkClient = new Hexalith.Folders.Client.Generated.Client(httpClient);
 
-        AuthenticationStateProvider authentication = Substitute.For<AuthenticationStateProvider>();
-        ClaimsPrincipal user = new(new ClaimsIdentity(
-            [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, "user-429")], "verified"));
-        authentication.GetAuthenticationStateAsync().Returns(new AuthenticationState(user));
-        using BackendCircuitIdentity circuit = new(authentication);
+        using IServiceScope circuitScope = provider.CreateScope();
+        FrontComposerCircuitServicesHandler circuit = new(
+            circuitScope.ServiceProvider,
+            provider.GetRequiredService<CircuitServicesAccessor>());
 
         await circuit.CreateInboundActivityHandler(async _ =>
         {
@@ -324,20 +901,24 @@ public sealed class UiSecurityHardeningTests
             : null;
         using PartitionedRateLimiter<HttpContext> limiter = PartitionedRateLimiter.Create<HttpContext, string>(_ =>
             RateLimitPartition.Get("fixed", _ => new RejectedRetryAfterRateLimiter(leaseRetryAfter)));
-        IHttpContextAccessor accessor = Substitute.For<IHttpContextAccessor>();
         IOptions<FoldersServerIngressOptions> options = Options.Create(new FoldersServerIngressOptions
         {
             WindowSeconds = windowSeconds,
         });
+        CircuitServicesAccessor circuitAccessor = new();
         using CapturingInnerHandler transport = new();
-        using BearerTokenDelegatingHandler handler = new(accessor, limiter, options) { InnerHandler = transport };
+        using BearerTokenDelegatingHandler handler = new(circuitAccessor, limiter, options) { InnerHandler = transport };
         using HttpClient httpClient = new(handler, disposeHandler: false);
 
         AuthenticationStateProvider authentication = Substitute.For<AuthenticationStateProvider>();
         ClaimsPrincipal user = new(new ClaimsIdentity(
             [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, "user-retry")], "verified"));
         authentication.GetAuthenticationStateAsync().Returns(new AuthenticationState(user));
-        using BackendCircuitIdentity circuit = new(authentication);
+
+        ServiceCollection circuitServices = [];
+        circuitServices.AddSingleton(authentication);
+        await using ServiceProvider circuitProvider = circuitServices.BuildServiceProvider();
+        FrontComposerCircuitServicesHandler circuit = new(circuitProvider, circuitAccessor);
 
         await circuit.CreateInboundActivityHandler(async _ =>
         {
@@ -353,22 +934,28 @@ public sealed class UiSecurityHardeningTests
     }
 
     [Fact]
-    public async Task BackendCircuitIdentity_PreservesCapturedSynchronizationContextAcrossAsyncAuthenticationState()
+    public async Task FrontComposerCircuitServicesHandler_PreservesCapturedSynchronizationContextAndClearsCircuitServices()
     {
-        TaskCompletionSource<AuthenticationState> pendingAuthentication = new(TaskCreationOptions.RunContinuationsAsynchronously);
         AuthenticationStateProvider authentication = Substitute.For<AuthenticationStateProvider>();
-        authentication.GetAuthenticationStateAsync().Returns(pendingAuthentication.Task);
+        ClaimsPrincipal expectedUser = new(new ClaimsIdentity(
+            [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, "user-sync")], "verified"));
+        authentication.GetAuthenticationStateAsync().Returns(Task.FromResult(new AuthenticationState(expectedUser)));
 
-        using BackendCircuitIdentity circuit = new(authentication);
+        ServiceCollection circuitServices = [];
+        circuitServices.AddSingleton(authentication);
+        await using ServiceProvider circuitProvider = circuitServices.BuildServiceProvider();
+        CircuitServicesAccessor circuitAccessor = new();
+        FrontComposerCircuitServicesHandler circuit = new(circuitProvider, circuitAccessor);
+
         TrackingSynchronizationContext rendererContext = new();
         SynchronizationContext? observedBeforeYield = null;
         SynchronizationContext? observedAfterYield = null;
-        ClaimsPrincipal? observedPrincipal = null;
+        IServiceProvider? observedServices = null;
 
         Func<CircuitInboundActivityContext, Task> handler = circuit.CreateInboundActivityHandler(async _ =>
         {
             observedBeforeYield = SynchronizationContext.Current;
-            observedPrincipal = BackendCircuitIdentity.Current.Value;
+            observedServices = circuitAccessor.Services;
             await Task.Yield();
             observedAfterYield = SynchronizationContext.Current;
         });
@@ -385,17 +972,23 @@ public sealed class UiSecurityHardeningTests
             SynchronizationContext.SetSynchronizationContext(previousContext);
         }
 
-        ClaimsPrincipal expectedUser = new(new ClaimsIdentity(
-            [new Claim("tenant_id", "tenant-a"), new Claim(ClaimTypes.NameIdentifier, "user-sync")], "verified"));
-        pendingAuthentication.SetResult(new AuthenticationState(expectedUser));
-
         await activityTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
 
         observedBeforeYield.ShouldBeSameAs(rendererContext);
         observedAfterYield.ShouldBeSameAs(rendererContext);
-        observedPrincipal.ShouldBeSameAs(expectedUser);
+        observedServices.ShouldBeSameAs(circuitProvider);
         rendererContext.PostCount.ShouldBeGreaterThanOrEqualTo(1);
-        BackendCircuitIdentity.Current.Value.ShouldBeNull();
+        circuitAccessor.Services.ShouldBeNull();
+    }
+
+    private static FrontComposerAuthenticationOptions CreateClaimAliasOptions()
+    {
+        FrontComposerAuthenticationOptions options = new();
+        options.TenantClaimTypes.Add(CompositionRoot.EventStoreTenantClaimType);
+        options.TenantClaimTypes.Add(CompositionRoot.TenantClaimType);
+        options.UserClaimTypes.Add(ClaimTypes.NameIdentifier);
+        options.UserClaimTypes.Add("sub");
+        return options;
     }
 
     private sealed class CapturingInnerHandler : HttpMessageHandler

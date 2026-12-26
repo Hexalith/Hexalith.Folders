@@ -1,26 +1,25 @@
-using Hexalith.Folders.Ingress;
 using System.Security.Claims;
-using System.Text.Encodings.Web;
 
 using Hexalith.Commons.ServiceDefaults;
 using Hexalith.Folders.AdapterCore;
 using Hexalith.Folders.Client;
 using Hexalith.Folders.HostSecurity;
+using Hexalith.Folders.Ingress;
 using Hexalith.Folders.UI.Components;
 using Hexalith.Folders.UI.Configuration;
 using Hexalith.Folders.UI.Infrastructure;
-using Hexalith.Folders.UI.Services;
 using Hexalith.FrontComposer.Contracts.Rendering;
 using Hexalith.FrontComposer.Shell.Extensions;
+using Hexalith.FrontComposer.Shell.Options;
+using Hexalith.FrontComposer.Shell.Services.Auth;
 
-using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -51,11 +50,30 @@ internal static class CompositionRoot
     /// </summary>
     public const string HermeticTestStaticToken = "hermetic-test-token";
 
+    /// <summary>
+    /// Tenant claim value emitted by <see cref="HermeticTestAuthenticationHandler"/>.
+    /// </summary>
     public const string HermeticTestTenantId = "tenant-a";
 
+    /// <summary>
+    /// User claim value emitted by <see cref="HermeticTestAuthenticationHandler"/>.
+    /// </summary>
     public const string HermeticTestUserId = "user-a";
 
+    /// <summary>
+    /// Authentication scheme name used by <see cref="HermeticTestAuthenticationHandler"/>.
+    /// </summary>
     public const string HermeticTestSchemeName = "HermeticTest";
+
+    /// <summary>
+    /// Primary EventStore tenant claim name emitted by Keycloak and accepted by the Folders ingress and server boundaries.
+    /// </summary>
+    internal const string EventStoreTenantClaimType = "eventstore:tenant";
+
+    /// <summary>
+    /// Wire-contract tenant claim name owned by the Folders authentication boundary.
+    /// </summary>
+    internal const string TenantClaimType = "tenant_id";
 
     /// <summary>
     /// Composes the Folders UI web host with shared OpenTelemetry and default liveness health checks
@@ -77,6 +95,14 @@ internal static class CompositionRoot
         return builder;
     }
 
+    /// <summary>
+    /// Configures the operations console services, FrontComposer authentication/token-relay seams,
+    /// authorization policies, and protected HTTP clients.
+    /// </summary>
+    /// <param name="services">The target service collection.</param>
+    /// <param name="configuration">The host configuration.</param>
+    /// <param name="environment">The hosting environment.</param>
+    /// <returns>The same service collection for chaining.</returns>
     public static IServiceCollection ConfigureServices(
         IServiceCollection services,
         IConfiguration configuration,
@@ -85,6 +111,10 @@ internal static class CompositionRoot
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
+
+        // Register the hosting environment before FrontComposer's eager auth validation so
+        // standalone service-collection compositions (such as bUnit tests) resolve IHostEnvironment.
+        services.TryAddSingleton(environment);
 
         services.AddFoldersIngress(configuration, permits: 300);
         services.AddRazorComponents()
@@ -123,8 +153,8 @@ internal static class CompositionRoot
         });
 
         services.AddHttpContextAccessor();
-        services.AddScoped<CircuitHandler, BackendCircuitIdentity>();
         services.AddTransient<BearerTokenDelegatingHandler>();
+        services.AddTransient<HttpContextAccessTokenFallbackHandler>();
 
         ConfigureFoldersClient(services, configuration);
         services.AddHttpClient(nameof(ServerReadinessCheck), client =>
@@ -140,18 +170,11 @@ internal static class CompositionRoot
                 handler.MaxConnectionsPerServer = 8;
                 return handler;
             })
-            .AddHttpMessageHandler<BearerTokenDelegatingHandler>();
+            .AddHttpMessageHandler<BearerTokenDelegatingHandler>()
+            .AddFrontComposerGatewayAuthorization()
+            .AddHttpMessageHandler<HttpContextAccessTokenFallbackHandler>();
         services.AddHealthChecks().AddCheck<ServerReadinessCheck>(
             nameof(ServerReadinessCheck), tags: [new HexalithServiceDefaultsOptions().ReadinessTag]);
-
-        // services.Replace (rather than TryAddScoped or AddScoped) atomically swaps out
-        // FrontComposer's NullUserContextAccessor (registered via TryAddScoped in AddHexalithFrontComposer
-        // at Shell/Extensions/ServiceCollectionExtensions.cs:236) so the FoldersUserContextAccessor
-        // wins deterministically. Decision rationale lives in the story's "Why `services.Replace`" note.
-        services.Replace(new ServiceDescriptor(
-            typeof(IUserContextAccessor),
-            typeof(FoldersUserContextAccessor),
-            ServiceLifetime.Scoped));
 
         return services;
     }
@@ -176,64 +199,121 @@ internal static class CompositionRoot
             services
                 .AddAuthentication(HermeticTestSchemeName)
                 .AddScheme<AuthenticationSchemeOptions, HermeticTestAuthenticationHandler>(HermeticTestSchemeName, _ => { });
+            AddFrontComposerCircuitUserAndTokenServices(services);
             return HermeticTestSchemeName;
         }
 
         // Production path: real OIDC. Authority MUST be present outside Development so a missing
         // env-var cannot silently disable auth in production.
-        if (string.IsNullOrWhiteSpace(options.Authority) && !environment.IsDevelopment())
+        if (string.IsNullOrWhiteSpace(options.Authority))
+        {
+            if (!environment.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    $"{FoldersAuthenticationOptions.SectionName}:Authority is required outside Development; refusing to start with no auth in a non-dev environment.");
+            }
+
+            // Local Development without Keycloak/Authority: avoid FrontComposer's eager OIDC provider
+            // validator while keeping cookie auth, server authentication state, token-relay primitives,
+            // and FrontComposer's ServerCircuitUserContextAccessor active.
+            services
+                .AddAuthentication(authOptions =>
+                {
+                    authOptions.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                    authOptions.DefaultChallengeScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                })
+                .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, static cookie =>
+                {
+                    cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                    cookie.Cookie.SameSite = SameSiteMode.Lax;
+                    cookie.Cookie.HttpOnly = true;
+                    cookie.SlidingExpiration = false;
+                    ConfigureReadinessCookieChallenge(cookie);
+                });
+            AddFrontComposerCircuitUserAndTokenServices(services);
+            return CookieAuthenticationDefaults.AuthenticationScheme;
+        }
+
+        if (!Uri.TryCreate(options.Authority, UriKind.Absolute, out Uri? authorityUri))
         {
             throw new InvalidOperationException(
-                $"{FoldersAuthenticationOptions.SectionName}:Authority is required outside Development; refusing to start with no auth in a non-dev environment.");
+                $"{FoldersAuthenticationOptions.SectionName}:Authority must be an absolute URI; refusing to start with invalid OIDC authority.");
         }
 
-        if (!environment.IsDevelopment() && !environment.IsEnvironment(TestEnvironmentName))
+        if (!environment.IsDevelopment()
+            && !string.Equals(authorityUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
-            if (!Uri.TryCreate(options.Authority, UriKind.Absolute, out Uri? authorityUri)
-                || !string.Equals(authorityUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    $"{FoldersAuthenticationOptions.SectionName}:Authority must use https:// outside Development and Test; refusing to start with insecure OIDC authority.");
-            }
-
-            if (!options.RequireHttpsMetadata)
-            {
-                throw new InvalidOperationException(
-                    $"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata must be true outside Development and Test; refusing to start with insecure OIDC metadata transport.");
-            }
+            throw new InvalidOperationException(
+                $"{FoldersAuthenticationOptions.SectionName}:Authority must use https:// outside Development; refusing to start with insecure OIDC authority.");
         }
 
-        services
-            .AddAuthentication(authOptions =>
+        if (!environment.IsDevelopment()
+            && !environment.IsEnvironment(TestEnvironmentName)
+            && !options.RequireHttpsMetadata)
+        {
+            throw new InvalidOperationException(
+                $"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata must be true outside Development and Test; refusing to start with insecure OIDC metadata transport.");
+        }
+
+        // Configure OpenIdConnect directly rather than UseKeycloak(...) because Folders UI is a
+        // public OIDC client with no client secret.
+        services.AddHexalithFrontComposerServerSecurity(frontComposerAuth =>
+        {
+            ConfigureClaimAliases(frontComposerAuth);
+            frontComposerAuth.OpenIdConnect.Enabled = true;
+            frontComposerAuth.OpenIdConnect.Authority = authorityUri;
+            frontComposerAuth.OpenIdConnect.ClientId = options.ClientId;
+            frontComposerAuth.OpenIdConnect.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+            frontComposerAuth.OpenIdConnect.ResponseType = "code";
+            frontComposerAuth.OpenIdConnect.SaveTokens = true;
+        });
+
+        services.PostConfigure<CookieAuthenticationOptions>(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            ConfigureReadinessCookieChallenge);
+
+        // Preserve explicit FoldersAuthenticationOptions.RequireHttpsMetadata (validated fail-closed
+        // above outside Development/Test) and UserInfo claim retrieval alongside FrontComposer's
+        // OnTicketReceived token-session capture.
+        services.PostConfigure<OpenIdConnectOptions>(
+            FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme,
+            oidc =>
             {
-                authOptions.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-                authOptions.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
-            })
-            .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, cookie =>
-            {
-                // Only the readiness policy challenges the cookie scheme directly.
-                // Page challenges still use the interactive OIDC flow.
-                cookie.Events.OnRedirectToLogin = context =>
-                {
-                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                    return Task.CompletedTask;
-                };
-            })
-            .AddOpenIdConnect(OpenIdConnectDefaults.AuthenticationScheme, oidc =>
-            {
-                oidc.Authority = options.Authority;
-                oidc.ClientId = options.ClientId;
                 oidc.RequireHttpsMetadata = options.RequireHttpsMetadata;
-                oidc.ResponseType = "code";
-                oidc.MapInboundClaims = false;
-                // Server-side Blazor keeps tokens in the protected auth session so backend API calls can
-                // attach the access token; console state, logs, and projections only use metadata claims.
-                oidc.SaveTokens = true;
                 oidc.GetClaimsFromUserInfoEndpoint = true;
-                oidc.Scope.Add("openid");
-                oidc.Scope.Add("profile");
             });
+
         return CookieAuthenticationDefaults.AuthenticationScheme;
+    }
+
+    private static void AddFrontComposerCircuitUserAndTokenServices(IServiceCollection services)
+    {
+        services.Configure<FrontComposerAuthenticationOptions>(ConfigureClaimAliases);
+        services.AddHexalithFrontComposerServerAuthenticationState();
+        services.AddHexalithFrontComposerTokenRelay();
+        services.TryAddSingleton<FrontComposerAccessTokenProvider>();
+        services.Replace(ServiceDescriptor.Scoped<IUserContextAccessor, ServerCircuitUserContextAccessor>());
+    }
+
+    private static void ConfigureClaimAliases(FrontComposerAuthenticationOptions options)
+    {
+        options.TenantClaimTypes.Clear();
+        options.TenantClaimTypes.Add(EventStoreTenantClaimType);
+        options.TenantClaimTypes.Add(TenantClaimType);
+        options.UserClaimTypes.Clear();
+        options.UserClaimTypes.Add(ClaimTypes.NameIdentifier);
+        options.UserClaimTypes.Add("sub");
+    }
+
+    private static void ConfigureReadinessCookieChallenge(CookieAuthenticationOptions cookie)
+    {
+        // Only the readiness policy challenges the cookie scheme directly.
+        // Interactive page challenges still use the configured DefaultChallengeScheme (OIDC).
+        cookie.Events.OnRedirectToLogin = static context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
     }
 
     /// <summary>Configures the security guards, endpoints, static assets, and Razor components pipeline.</summary>
@@ -291,6 +371,28 @@ internal static class CompositionRoot
             .AddInteractiveServerRenderMode()
             .RequireAuthorization();
 
+        FrontComposerAuthenticationOptions? frontComposerAuth = app.Services
+            .GetService<IOptions<FrontComposerAuthenticationOptions>>()?
+            .Value;
+        if (frontComposerAuth is not null
+            && frontComposerAuth.SelectedProviderKind != FrontComposerAuthenticationProviderKind.None)
+        {
+            // FrontComposer's challenge endpoint initiates the OIDC challenge directly and must be
+            // reachable before authentication so FallbackPolicy does not redirect back to LoginPath
+            // in a loop; sign-out stays protected by FallbackPolicy.
+            RouteGroupBuilder authEndpoints = app.MapGroup(string.Empty);
+            authEndpoints.MapHexalithFrontComposerAuthenticationEndpoints();
+            string loginPath = frontComposerAuth.Redirect.LoginPath.TrimStart('/');
+            ((IEndpointConventionBuilder)authEndpoints).Add(endpoint =>
+            {
+                if (endpoint is RouteEndpointBuilder route
+                    && string.Equals(route.RoutePattern.RawText?.TrimStart('/'), loginPath, StringComparison.Ordinal))
+                {
+                    endpoint.Metadata.Add(new AllowAnonymousAttribute());
+                }
+            });
+        }
+
         return app;
     }
 
@@ -305,60 +407,8 @@ internal static class CompositionRoot
                     o.BaseAddress = new Uri(baseAddress, UriKind.Absolute);
                 }
             })
-            .AddHttpMessageHandler<BearerTokenDelegatingHandler>();
-    }
-
-    /// <summary>
-    /// Authentication handler used by the hermetic-test path. It accepts the fixed
-    /// <see cref="HermeticTestStaticToken"/> bearer token and surfaces a fixed
-    /// <c>tenant_id=tenant-a</c>/<c>NameIdentifier=user-a</c> principal. Strictly Development/Test only
-    /// (gated above in <see cref="ConfigureAuthentication"/>).
-    /// </summary>
-    private sealed class HermeticTestAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
-    {
-        public HermeticTestAuthenticationHandler(
-            IOptionsMonitor<AuthenticationSchemeOptions> options,
-            ILoggerFactory logger,
-            UrlEncoder encoder)
-            : base(options, logger, encoder)
-        {
-        }
-
-        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-        {
-            string? authorization = Request.Headers.Authorization;
-            if (string.IsNullOrWhiteSpace(authorization))
-            {
-                return Task.FromResult(AuthenticateResult.NoResult());
-            }
-
-            const string prefix = "Bearer ";
-            if (!authorization.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                return Task.FromResult(AuthenticateResult.NoResult());
-            }
-
-            string token = authorization[prefix.Length..].Trim();
-            if (!string.Equals(token, HermeticTestStaticToken, StringComparison.Ordinal))
-            {
-                return Task.FromResult(AuthenticateResult.Fail("Hermetic-test token mismatch."));
-            }
-
-            Claim[] claims =
-            [
-                new Claim("tenant_id", HermeticTestTenantId),
-                new Claim(ClaimTypes.NameIdentifier, HermeticTestUserId),
-            ];
-            ClaimsIdentity identity = new(claims, Scheme.Name);
-            ClaimsPrincipal principal = new(identity);
-            AuthenticationProperties properties = new();
-            if (Request.Path == new HexalithServiceDefaultsOptions().ReadinessEndpointPath)
-            {
-                properties.StoreTokens([new AuthenticationToken { Name = "access_token", Value = token }]);
-            }
-
-            AuthenticationTicket ticket = new(principal, properties, Scheme.Name);
-            return Task.FromResult(AuthenticateResult.Success(ticket));
-        }
+            .AddHttpMessageHandler<BearerTokenDelegatingHandler>()
+            .AddFrontComposerGatewayAuthorization()
+            .AddHttpMessageHandler<HttpContextAccessTokenFallbackHandler>();
     }
 }
