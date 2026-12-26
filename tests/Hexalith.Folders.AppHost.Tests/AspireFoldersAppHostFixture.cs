@@ -201,6 +201,7 @@ public sealed class AspireFoldersAppHostFixture : IAsyncLifetime
             .WithEnvironment("Memories__Testing__UseInMemoryCommandStore", "true")
             .WithEnvironment("Authentication__JwtBearer__Authority", string.Empty)
             .WithEnvironment("Authentication__JwtBearer__SigningKey", secret)
+            .WithEnvironment("Authentication__JwtBearer__AllowedAlgorithms__0", "HS256")
             .WithEnvironment("Authentication__JwtBearer__Issuer", MemoriesDiagnosticIssuer)
             .WithEnvironment("Authentication__JwtBearer__Audience", MemoriesDiagnosticAudience)
             .WithEnvironment("Authentication__JwtBearer__TenantClaimName", "tenant_id");

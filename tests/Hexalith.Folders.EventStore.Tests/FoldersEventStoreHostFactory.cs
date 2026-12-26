@@ -25,6 +25,7 @@ internal sealed class FoldersEventStoreHostFactory(bool enableSignalR = false) :
                 ["Authentication:JwtBearer:Issuer"] = "test-issuer",
                 ["Authentication:JwtBearer:Audience"] = "eventstore",
                 ["Authentication:JwtBearer:SigningKey"] = "test-signing-key-with-at-least-thirty-two-bytes",
+                ["Authentication:JwtBearer:AllowedAlgorithms:0"] = "HS256",
                 ["APP_API_TOKEN"] = ChannelToken,
                 ["EventStore:SignalR:Enabled"] = enableSignalR ? "true" : "false",
                 ["OTEL_EXPORTER_OTLP_ENDPOINT"] = string.Empty,

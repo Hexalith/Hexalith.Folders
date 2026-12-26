@@ -45,7 +45,7 @@ public sealed class FoldersDevelopmentCatalogCompositionTests
             envelope.SchemaVersion.ShouldBe(3);
             envelope.Idempotency.Count(entry => entry.Domain == "folders").ShouldBe(19);
             envelope.Idempotency.ShouldContain(entry => entry.Domain == "folders" && entry.OperationId == "provision-folder");
-            envelope.Idempotency.Count(entry => entry.Domain != "folders").ShouldBe(14);
+            envelope.Idempotency.Count(entry => entry.Domain != "folders").ShouldBe(16);
             envelope.Idempotency.ShouldContain(entry => entry.Domain == "tenants" && entry.OperationId == "tenants:refresh-tenant-access");
             envelope.Idempotency.ShouldContain(entry => entry.Domain == "tenants" && entry.OperationId == "tenants:create-synthetic-tenant");
             envelope.Routes.Where(route => route.RouteId.StartsWith("folders-", StringComparison.Ordinal)).ShouldAllBe(route => route.AppId == "folders-selected");

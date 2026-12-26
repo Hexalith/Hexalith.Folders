@@ -35,6 +35,11 @@ builder.Services.AddHealthChecks()
 builder.Services.AddExceptionHandler<FoldersProjectionQueryUnavailableExceptionHandler>();
 builder.Services.AddExceptionHandler<UnwritableDomainServiceDenialExceptionHandler>();
 builder.Services.AddEventStore();
+#if !HEXALITH_FOLDERS_EVENTSTORE_76
+builder.Services.AddSingleton(new JwtResourceReceiver(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme));
+builder.Services.AddSingleton(new JwtResourceReceiver(Hexalith.EventStore.Authentication.DaprInternalAuthenticationOptions.SchemeName));
+builder.Services.AddEventStoreJwtInventory();
+#endif
 builder.Services.AddEventStoreServer(builder.Configuration);
 if (string.IsNullOrEmpty(builder.Configuration["EventStore:RouteCatalog:DevelopmentBootstrap:CatalogPath"]))
     builder.Services.AddFoldersIdempotencyIntentAdapters();

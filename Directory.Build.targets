@@ -10,6 +10,15 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders'">
     <DefineConstants>$(DefineConstants);FOLDERS_DOMAIN_FILTER</DefineConstants>
   </PropertyGroup>
+  <!-- The pinned 7.6 EventStore package predates JwtHostServiceExtensions and DisableOptionalReceiver.
+       Source builds follow the selected EventStore tree even while the catalog pin is 7.6.0. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders.EventStore'
+      or '$(MSBuildProjectName)' == 'Hexalith.Folders.Server'
+      or '$(MSBuildProjectName)' == 'Hexalith.Folders.Server.Tests'">
+    <_FoldersEventStore76 Condition="('$(HexalithEventStoreFromSource)' != 'true' and '$(HexalithEventStoreVersion)' == '7.6.0')
+        or ('$(HexalithEventStoreFromSource)' == 'true' and !Exists('$(HexalithEventStoreRoot)/src/Hexalith.EventStore.ServiceDefaults/Authentication/JwtHostServiceExtensions.cs'))">true</_FoldersEventStore76>
+    <DefineConstants Condition="'$(_FoldersEventStore76)' == 'true'">$(DefineConstants);HEXALITH_FOLDERS_EVENTSTORE_76</DefineConstants>
+  </PropertyGroup>
   <ItemGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^Hexalith[.]Folders([.](Contracts|Server|Workers|EventStore|EventStoreExtensions|Client|Cli|Mcp|UI))?$'))">
     <Compile Include="$(MSBuildThisFileDirectory)src/shared/SensitiveDiagnostics/*.cs" Link="SensitiveDiagnostics/%(Filename)%(Extension)" />
   </ItemGroup>

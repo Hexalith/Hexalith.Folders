@@ -35,13 +35,16 @@ public sealed class FoldersProductionAuthenticationTests
         options.RequireHttpsMetadata.ShouldBeTrue();
         options.AutomaticRefreshInterval.ShouldBe(TimeSpan.FromMinutes(10));
         options.RefreshInterval.ShouldBe(TimeSpan.FromMinutes(1));
-        options.TokenValidationParameters.ClockSkew.ShouldBe(TimeSpan.FromSeconds(30));
+        options.TokenValidationParameters.ClockSkew.ShouldBe(TimeSpan.FromMinutes(1));
         options.TokenValidationParameters.RequireExpirationTime.ShouldBeTrue();
         options.TokenValidationParameters.RequireSignedTokens.ShouldBeTrue();
         options.TokenValidationParameters.ValidateIssuer.ShouldBeTrue();
         options.TokenValidationParameters.ValidIssuer.ShouldBe("https://oidc.example.invalid/realms/folders");
         options.TokenValidationParameters.ValidateAudience.ShouldBeTrue();
-        options.TokenValidationParameters.ValidAudience.ShouldBe("api://hexalith-folders.example.invalid");
+        options.TokenValidationParameters.ValidAudience.ShouldBeNull();
+        options.TokenValidationParameters.ValidAudiences.ShouldBe(["api://hexalith-folders.example.invalid"]);
+        options.TokenValidationParameters.IgnoreTrailingSlashWhenValidatingAudience.ShouldBeFalse();
+        options.TokenValidationParameters.ValidAlgorithms.ShouldBe([Microsoft.IdentityModel.Tokens.SecurityAlgorithms.RsaSha256]);
         options.TokenValidationParameters.ValidateLifetime.ShouldBeTrue();
         options.TokenValidationParameters.ValidateIssuerSigningKey.ShouldBeTrue();
         options.TokenValidationParameters.NameClaimType.ShouldBe("sub");

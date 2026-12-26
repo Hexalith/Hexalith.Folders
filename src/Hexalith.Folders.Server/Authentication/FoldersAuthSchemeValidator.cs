@@ -37,7 +37,9 @@ public sealed class FoldersAuthSchemeValidator(
         JwtBearerOptions jwt = jwtOptions.Get(JwtBearerDefaults.AuthenticationScheme);
         List<string> failures = [];
 
-        if (string.IsNullOrWhiteSpace(oidc.Audience) || string.IsNullOrWhiteSpace(jwt.TokenValidationParameters.ValidAudience))
+        bool hasAudiencePin = !string.IsNullOrWhiteSpace(jwt.TokenValidationParameters.ValidAudience)
+            || (jwt.TokenValidationParameters.ValidAudiences?.Any(static value => !string.IsNullOrWhiteSpace(value)) ?? false);
+        if (string.IsNullOrWhiteSpace(oidc.Audience) || !hasAudiencePin)
         {
             failures.Add("audience pin");
         }

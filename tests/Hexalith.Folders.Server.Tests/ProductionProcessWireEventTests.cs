@@ -85,6 +85,7 @@ public sealed class ProductionProcessWireEventTests
         builder.Configuration["Authentication:JwtBearer:Audience"] = "folders";
         builder.Configuration["Authentication:JwtBearer:Issuer"] = "hexalith-dev";
         builder.Configuration["Authentication:JwtBearer:SigningKey"] = workloadKey;
+        builder.Configuration["Authentication:JwtBearer:AllowedAlgorithms:0"] = "HS256";
         builder.Configuration["Authentication:HumanAuthorityReceipt:SigningKey"] = receiptKey;
         builder.Configuration["Folders:Provisioning:Enabled"] = "true";
         builder.Configuration["Folders:Provisioning:WorkerWorkload"] = "g2-worker";

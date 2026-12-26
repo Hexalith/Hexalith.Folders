@@ -1,3 +1,5 @@
+using Hexalith.EventStore.ServiceDefaults.Authentication;
+
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,7 +51,7 @@ public static class FoldersAuthenticationServiceCollectionExtensions
             .AddJwtBearer(options =>
             {
                 FoldersOidcOptions oidc = ResolveOidcOptions(configuration);
-                ApplyJwtBearerOptions(options, oidc);
+                ApplyJwtBearerOptions(options, oidc, configuration, environment);
             });
 
         services.Configure<TenantContextOptions>(static options =>
@@ -81,13 +83,39 @@ public static class FoldersAuthenticationServiceCollectionExtensions
         return options;
     }
 
-    private static void ApplyJwtBearerOptions(JwtBearerOptions options, FoldersOidcOptions oidc)
+    private static void ApplyJwtBearerOptions(
+        JwtBearerOptions options,
+        FoldersOidcOptions oidc,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
-        options.Authority = BlankToNull(oidc.Authority);
-        string? metadataAddress = BlankToNull(oidc.MetadataAddress);
-        if (metadataAddress is not null)
+        JwtBearerAuthenticationOptions contract = BuildJwtContractOptions(oidc, configuration);
+        if (JwtBearerAuthenticationContract.Validate(contract, environment, FoldersOidcOptions.SectionName).Succeeded)
         {
-            options.MetadataAddress = metadataAddress;
+            JwtBearerAuthenticationContract.Configure(options, contract);
+            string? metadataAddress = BlankToNull(oidc.MetadataAddress);
+            if (metadataAddress is not null)
+            {
+                options.MetadataAddress = metadataAddress;
+            }
+
+            options.AutomaticRefreshInterval = TimeSpan.FromMinutes(10);
+            options.RefreshInterval = TimeSpan.FromMinutes(1);
+            options.TokenValidationParameters.NameClaimType = TenantContextOptions.SubjectClaimType;
+#if HEXALITH_FOLDERS_EVENTSTORE_76
+            options.TokenValidationParameters.IgnoreTrailingSlashWhenValidatingAudience = false;
+#endif
+            return;
+        }
+
+#if !HEXALITH_FOLDERS_EVENTSTORE_76
+        JwtBearerAuthenticationContract.DisableOptionalReceiver(options);
+#else
+        options.Authority = BlankToNull(oidc.Authority);
+        string? fallbackMetadata = BlankToNull(oidc.MetadataAddress);
+        if (fallbackMetadata is not null)
+        {
+            options.MetadataAddress = fallbackMetadata;
         }
 
         options.Audience = BlankToNull(oidc.Audience);
@@ -97,7 +125,7 @@ public static class FoldersAuthenticationServiceCollectionExtensions
         options.RefreshInterval = TimeSpan.FromMinutes(1);
         options.TokenValidationParameters = new TokenValidationParameters
         {
-            ClockSkew = TimeSpan.FromSeconds(30),
+            ClockSkew = TimeSpan.FromMinutes(1),
             RequireExpirationTime = true,
             RequireSignedTokens = true,
             ValidateIssuer = true,
@@ -107,6 +135,50 @@ public static class FoldersAuthenticationServiceCollectionExtensions
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             NameClaimType = TenantContextOptions.SubjectClaimType,
+        };
+#endif
+    }
+
+    private static JwtBearerAuthenticationOptions BuildJwtContractOptions(
+        FoldersOidcOptions oidc,
+        IConfiguration configuration)
+    {
+        IConfigurationSection primary = configuration.GetSection(FoldersOidcOptions.SectionName);
+        IConfigurationSection fallback = configuration.GetSection(LegacyJwtBearerSectionName);
+        string? authority = BlankToNull(oidc.Authority);
+        string? signingKey = BlankToNull(primary["SigningKey"] ?? fallback["SigningKey"]);
+        string[]? configuredAlgorithms = primary.GetSection("AllowedAlgorithms").Get<string[]>();
+        if (configuredAlgorithms is not { Length: > 0 })
+        {
+            configuredAlgorithms = fallback.GetSection("AllowedAlgorithms").Get<string[]>();
+        }
+
+        string[] algorithms = configuredAlgorithms is { Length: > 0 }
+            ? configuredAlgorithms
+            : authority is not null && signingKey is null
+                ? [SecurityAlgorithms.RsaSha256]
+                : [];
+
+        string[]? validAudiences = primary.GetSection("ValidAudiences").Get<string[]>();
+        if (validAudiences is not { Length: > 0 })
+        {
+            validAudiences = fallback.GetSection("ValidAudiences").Get<string[]>();
+        }
+
+        bool allowInsecureSymmetric = primary.GetValue<bool?>("AllowInsecureSymmetricKey")
+            ?? fallback.GetValue<bool?>("AllowInsecureSymmetricKey")
+            ?? false;
+
+        return new JwtBearerAuthenticationOptions
+        {
+            Authority = authority,
+            Issuer = BlankToNull(oidc.ValidIssuer) ?? authority ?? string.Empty,
+            Audience = BlankToNull(oidc.Audience) ?? string.Empty,
+            ValidAudiences = validAudiences ?? [],
+            AllowedAlgorithms = algorithms,
+            SigningKey = signingKey,
+            RequireHttpsMetadata = oidc.RequireHttpsMetadata,
+            AllowInsecureSymmetricKey = allowInsecureSymmetric,
         };
     }
 

@@ -36,6 +36,10 @@ internal static class FoldersProductionTestHost
             ["Authentication:JwtBearer:Issuer"] = "https://identity.example.test/realms/folders",
             ["Authentication:JwtBearer:Audience"] = "folders",
             ["Authentication:JwtBearer:AllowedAlgorithms:0"] = "RS256",
+            ["Authentication:RouteCatalogWorkload:Audience"] = "folders",
+            ["Authentication:RouteCatalogWorkload:AllowedCallers:0"] = "catalog-controller",
+            ["Authentication:FoldersProvisioningLookup:Audience"] = "folders",
+            ["Authentication:FoldersProvisioningLookup:AllowedCallers:0"] = "folders-workers",
             [DaprAppChannelToken.ConfigurationKey] = "test-sidecar-token",
             ["Folders:Dapr:AppChannelPort"] = "8081",
         });
