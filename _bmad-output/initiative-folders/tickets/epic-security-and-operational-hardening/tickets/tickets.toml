@@ -30,6 +30,7 @@ notes = [
   "Named prerequisites in the authority manifest: DEC-A8-HOLD.",
   "Decision: On 2026-12-17, Jerome authorized scoped execution for Story 13.2 under docs/governance/approval-policy.md and cleared its execution hold.",
   "Decision: On 2026-12-19, Jerome kept Story 13.2 in review pending one full multi-lens code review pass.",
+  "Decision: On 2026-12-26, Jerome kept Story 13.2 in review under docs/governance/approval-policy.md, queued first (alongside Story 13.6) for one full multi-lens code review pass covering adjacent probe and auth seams shifted by Stories 11.9 (0655077e), 13.4 (69c449cd), and e0d67ad9.",
 ]
 
 [[entry]]
@@ -51,6 +52,7 @@ notes = [
   "Decision: On 2026-12-16, Jerome authorized scoped execution for Story 13.3 under docs/governance/approval-policy.md and cleared its execution hold.",
   "Decision: On 2026-12-17, Jerome kept Story 13.3 in review pending one full multi-lens code review pass.",
   "Decision: On 2026-12-19, Jerome kept Story 13.3 in review pending native Windows/macOS verification (F15 Option A) and the main CI composite-action fix on .github/actions/after-integration-tests/action.yml.",
+  "Decision: On 2026-12-26, Jerome recorded that commit 6d17974f cleared the .github/actions/after-integration-tests/action.yml CI blocker and kept Story 13.3 in review (blocked) pending F15 Option A native Windows/macOS verification plus a green post-6d17974f hosted CI and full-hook pass after 462e8dcd.",
 ]
 
 [[entry]]
@@ -106,6 +108,7 @@ notes = [
   "Named prerequisites in the authority manifest: DEC-A8-HOLD.",
   "Decision: On 2026-12-17, Jerome authorized scoped execution for Story 13.6 under docs/governance/approval-policy.md and cleared its execution hold.",
   "Decision: On 2026-12-19, Jerome kept Story 13.6 in review pending one targeted post-fix review pass on d7f4f28e and explicit confirmation on Task 9 baseline doc-gate waiver and F8 GitHub burst cap.",
+  "Decision: On 2026-12-26, Jerome confirmed Story 13.6's Task 9 waiver for the 3 GATE-VACUOUS doc-gate wrapper scripts (734/734 executable doc tests pass; script selector cleanup assigned to Story 11.16) and confirmed F8 Option B's 25-addition/change default GitHub stage cap (30-token default tenant bucket, fail-closed before HTTP); Story 13.6 stays in review pending one targeted post-fix review pass on d7f4f28e plus a full Server.Tests rerun.",
 ]
 
 [[entry]]
