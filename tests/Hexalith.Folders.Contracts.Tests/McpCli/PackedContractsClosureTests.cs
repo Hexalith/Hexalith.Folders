@@ -64,9 +64,12 @@ public sealed class PackedContractsClosureTests
                 .Select(node => (string)node.Attribute("id")!)
                 .Order(StringComparer.Ordinal)
                 .ShouldBe(["Hexalith.EventStore.Contracts", "Hexalith.McpCli.Abstractions"]);
+            XDocument rootPackages = XDocument.Load(Path.Combine(McpCliContractTestSupport.RepositoryRoot,
+                "Directory.Packages.props"));
             XDocument catalog = XDocument.Load(Path.Combine(McpCliContractTestSupport.RepositoryRoot,
                 "references/Hexalith.Builds/Props/Directory.Packages.props"));
-            string centralMcpCliVersion = catalog.Descendants("HexalithMcpCliVersion").Single().Value;
+            string centralMcpCliVersion = rootPackages.Descendants("HexalithMcpCliVersion").SingleOrDefault()?.Value
+                ?? catalog.Descendants("HexalithMcpCliVersion").Single().Value;
             dependencies.Single(node => (string?)node.Attribute("id") == "Hexalith.McpCli.Abstractions")
                 .Attribute("version")!.Value.ShouldBe(centralMcpCliVersion);
             manifest.Descendants().Where(node => node.Name.LocalName is "frameworkReference" or "frameworkAssembly")

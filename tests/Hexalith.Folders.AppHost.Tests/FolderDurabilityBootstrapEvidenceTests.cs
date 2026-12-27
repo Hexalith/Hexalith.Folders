@@ -17,6 +17,26 @@ namespace Hexalith.Folders.AppHost.Tests;
 public sealed class FolderDurabilityBootstrapEvidenceTests
 {
     [Fact]
+    public void RequiredMemoriesExitIdentifiesOnlyTheResourceAndTerminalState()
+    {
+        foreach (string state in new[] { KnownResourceStates.FailedToStart, KnownResourceStates.Exited, KnownResourceStates.Finished })
+        {
+            InvalidOperationException failure = Should.Throw<InvalidOperationException>(
+                () => FolderDurabilityBootstrapEvidence.CheckMemoriesState(state));
+            failure.Message.ShouldBe($"Required catalog receiver memories reached {state} during bootstrap.");
+        }
+    }
+
+    [Fact]
+    public void MemoriesStartupAndUnknownStatesDoNotReportAnExit()
+    {
+        FolderDurabilityBootstrapEvidence.CheckMemoriesState(null);
+        FolderDurabilityBootstrapEvidence.CheckMemoriesState(KnownResourceStates.Starting);
+        FolderDurabilityBootstrapEvidence.CheckMemoriesState(KnownResourceStates.Running);
+        FolderDurabilityBootstrapEvidence.CheckMemoriesState("untrusted state detail");
+    }
+
+    [Fact]
     public async Task RealKeycloakModelReplacesItsRunModeImportWithoutAMountAssumption()
     {
         IDistributedApplicationTestingBuilder builder = await DistributedApplicationTestingBuilder

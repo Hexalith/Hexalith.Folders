@@ -13,8 +13,11 @@ public sealed class WorkspaceContentRaceEvidenceTests
 {
     private static readonly FileUploadDescriptor Upload = new()
     {
-        FolderId = "folder", WorkspaceId = "workspace", OperationId = "operation",
-        MediaType = "application/octet-stream", PathMetadata = new(),
+        FolderId = "folder",
+        WorkspaceId = "workspace",
+        OperationId = "operation",
+        MediaType = "application/octet-stream",
+        PathMetadata = new(),
     };
 
     /// <summary>Distinguishes execution, event and correlation IDs for both domain outcomes.</summary>
@@ -81,7 +84,13 @@ public sealed class WorkspaceContentRaceEvidenceTests
         => new(1, rejected ? WorkspaceContentRaceEvidence.RejectionType : typeof(WorkspaceFileMutationAccepted).FullName!,
             rejected
                 ? JsonSerializer.SerializeToUtf8Bytes(new { commandType, taskId = "task", correlationId = "trace", idempotencyKey = "execution" })
-                : JsonSerializer.SerializeToUtf8Bytes(new { WorkspaceId = "workspace", OperationId = "operation",
-                    TaskId = "task", CorrelationId = "trace", IdempotencyKey = "execution" }),
+                : JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    WorkspaceId = "workspace",
+                    OperationId = "operation",
+                    TaskId = "task",
+                    CorrelationId = "trace",
+                    IdempotencyKey = "execution"
+                }),
             "json", 1, "event", "trace", "execution", DateTimeOffset.UnixEpoch, "actor");
 }

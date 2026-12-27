@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aspire.Hosting.ApplicationModel;
 using Hexalith.EventStore.Contracts.Routing;
 using Hexalith.EventStore.Contracts.Streams;
 
@@ -8,6 +9,13 @@ namespace Hexalith.Folders.AppHost.Tests;
 /// <summary>Checks actual owner delivery separately from terminal command and persisted administrator authority.</summary>
 internal static class FolderDurabilityBootstrapEvidence
 {
+    /// <summary>Report only known terminal states, never the resource's output or error details.</summary>
+    internal static void CheckMemoriesState(string? state)
+    {
+        if (state is not null && KnownResourceStates.TerminalStates.Contains(state, StringComparer.Ordinal))
+            throw new InvalidOperationException($"Required catalog receiver memories reached {state} during bootstrap.");
+    }
+
     /// <summary>Observes initially absent authority under the caller's existing deadline; present values retain exact validation.</summary>
     internal static async Task WaitForAuthorityAsync(Func<CancellationToken, Task<JsonObject?>> read, string principal, CancellationToken token)
     {

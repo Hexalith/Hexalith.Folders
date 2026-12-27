@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 923b556e725e0866d50c590ebb9cf7eacc63054a5fc554de66cb73a8254b1d28
+candidate_set_sha256: 8f643d15695b7a79cf739e502488d504d63cfbc561f02e112ae0a0e386fbcae3
 artifact_count: 1953
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -5350,8 +5350,8 @@ artifacts:
     sha256: a888d4f0f8825fbc07a273414317a2a03f60d46ce2f56acca8c1ade17e8fac5e
   - path: "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityAcceptanceFixture.cs"
     kind: file
-    bytes: 132094
-    sha256: 9da3f06573fa59471b32e536f7efec45e8c6526f7b68f48e9db925c0f8c463a6
+    bytes: 132893
+    sha256: ea6338e8633909df36108a044ee9fdd64972fe97a27e24e916e25b38c8f1b4a5
   - path: "tests/Hexalith.Folders.AppHost.Tests/FolderDurabilityRuntimeBinding.cs"
     kind: file
     bytes: 4940
@@ -5574,8 +5574,8 @@ artifacts:
     sha256: c70c06d820e2f554afcd4adc401ebf2576801422a5b16ed3594192d38ddd5ca0
   - path: "tests/Hexalith.Folders.Contracts.Tests/McpCli/PackedContractsClosureTests.cs"
     kind: file
-    bytes: 5609
-    sha256: c36b0c9b6c7551bae6e012fa022aab5aa5e23b3e5b1b45faf8918b01000b4801
+    bytes: 5856
+    sha256: 8595606ea64b9eb1ba3138e87c4e738843c2d78b6170223eb9aee742ebbc0902
   - path: "tests/Hexalith.Folders.Contracts.Tests/OpenApi/AuditOpsConsoleContractGroupTests.cs"
     kind: file
     bytes: 44069

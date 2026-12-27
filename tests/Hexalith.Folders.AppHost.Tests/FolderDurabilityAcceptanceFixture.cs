@@ -1475,6 +1475,14 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
 
         _app = await _builder.BuildAsync(timeout.Token).ConfigureAwait(false);
         await _app.StartAsync(timeout.Token).ConfigureAwait(false);
+        if (QualifyContentReplica)
+        {
+            // A sidecar can stay healthy after its required catalog receiver exits.
+            string state = await _app.ResourceNotifications.WaitForResourceAsync("memories",
+                KnownResourceStates.TerminalStates.Append(KnownResourceStates.Running), timeout.Token).ConfigureAwait(false);
+            FolderDurabilityBootstrapEvidence.CheckMemoriesState(state);
+        }
+
         foreach (string name in new[] { "security", "eventstore", "tenants", "folders", "folders-workers", "folders-workers-replica", "folders-workers-proof-a", "folders-workers-proof-b" }.Concat(QualifyContentReplica ? ["folders-replica"] : Array.Empty<string>()))
         {
             await _app.ResourceNotifications.WaitForResourceHealthyAsync(name, timeout.Token).ConfigureAwait(false);
@@ -1582,6 +1590,8 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
         while (true)
         {
             deadline.Token.ThrowIfCancellationRequested();
+            if (QualifyContentReplica && App.ResourceNotifications.TryGetCurrentState("memories", out ResourceEvent? memories))
+                FolderDurabilityBootstrapEvidence.CheckMemoriesState(memories.Snapshot.State?.Text);
             if (File.Exists(receiptPath))
             {
                 using JsonDocument candidate = JsonDocument.Parse(await File.ReadAllBytesAsync(receiptPath, deadline.Token).ConfigureAwait(false));
