@@ -120,14 +120,12 @@ public static class FoldersAuthenticationServiceCollectionExtensions
             return;
         }
 
+        DisableOptionalReceiverFailClosed(options);
 #if !HEXALITH_FOLDERS_EVENTSTORE_76
         JwtBearerAuthenticationContract.DisableOptionalReceiver(options);
-#else
-        DisableOptionalReceiverFailClosed(options);
 #endif
     }
 
-#if HEXALITH_FOLDERS_EVENTSTORE_76
     private static void DisableOptionalReceiverFailClosed(JwtBearerOptions options)
     {
         options.Authority = null;
@@ -155,8 +153,11 @@ public static class FoldersAuthenticationServiceCollectionExtensions
             NameClaimType = TenantContextOptions.SubjectClaimType,
         };
     }
-#endif
 
+    /// <summary>Builds the shared EventStore JWT bearer authentication contract options from Folders OIDC configuration.</summary>
+    /// <param name="oidc">The resolved Folders OIDC options.</param>
+    /// <param name="configuration">Host configuration inspected for algorithms, audiences, and legacy fallbacks.</param>
+    /// <returns>The normalized <see cref="JwtBearerAuthenticationOptions"/> contract.</returns>
     internal static JwtBearerAuthenticationOptions BuildJwtContractOptions(
         FoldersOidcOptions oidc,
         IConfiguration configuration)
@@ -205,6 +206,11 @@ public static class FoldersAuthenticationServiceCollectionExtensions
         };
     }
 
+    /// <summary>Validates that an OIDC authority or metadata address is an absolute URI with a non-blank host, allowed scheme, and no embedded credentials, query string, or fragment.</summary>
+    /// <param name="value">The raw URI string to validate.</param>
+    /// <param name="allowHttp">Whether <c>http://</c> is permitted alongside <c>https://</c> (Development/Test only).</param>
+    /// <param name="failure">Receives a metadata-only validation failure description when invalid; otherwise empty.</param>
+    /// <returns><see langword="true"/> when <paramref name="value"/> satisfies the endpoint URI contract; otherwise <see langword="false"/>.</returns>
     internal static bool TryValidateEndpointUri(string value, bool allowHttp, out string failure)
     {
         string trimmed = value.Trim();

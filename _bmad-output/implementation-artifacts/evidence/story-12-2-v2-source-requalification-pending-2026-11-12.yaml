@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: dcfa24a1264df0983f441d476df24c18f05e5281b4edbbe33830284e5ea7e326
+candidate_set_sha256: 923b556e725e0866d50c590ebb9cf7eacc63054a5fc554de66cb73a8254b1d28
 artifact_count: 1953
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -1242,8 +1242,8 @@ artifacts:
     sha256: 03c4552b706cc5d0bc3580cc21937a7d1bdc282ae75fa596c0ed7c9813aac303
   - path: "src/Hexalith.Folders.Server/Authentication/FoldersAuthenticationServiceCollectionExtensions.cs"
     kind: file
-    bytes: 14336
-    sha256: 3bc5a4b03c94b38ddcc50c943f2f268838bafb6c11f3a92466b8f43c1a9d9c49
+    bytes: 15375
+    sha256: 47082625768799c24e7bb64b48b1903535056330fc05a2eff6cf19d32f79709f
   - path: "src/Hexalith.Folders.Server/Authentication/FoldersGatewayHumanBearerHandler.cs"
     kind: file
     bytes: 3290
