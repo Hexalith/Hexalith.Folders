@@ -240,11 +240,15 @@ public sealed class FoldersHostSecurityEnrollmentTests
     private static string Token(RSA rsa, bool workload)
     {
         DateTime now = DateTime.UtcNow;
-        var claims = new Dictionary<string, object> { ["sub"] = "enrollment-user", ["eventstore:tenant"] = "tenant" };
+        var claims = new Dictionary<string, object> { ["sub"] = "enrollment-user" };
         if (workload)
         {
             claims[EventStoreWorkloadAuthenticationDefaults.CallerClaimType] = "eventstore";
             claims[EventStoreWorkloadAuthenticationDefaults.OperationClaimType] = EventStoreWorkloadOperations.DomainServiceProject;
+        }
+        else
+        {
+            claims["eventstore:tenant"] = "tenant";
         }
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {

@@ -17,7 +17,7 @@ story_closure_claimed: false
 governance_status: candidate-awaiting-a6b
 production_routed: false
 hash_algorithm: SHA-256
-candidate_set_sha256: 8f643d15695b7a79cf739e502488d504d63cfbc561f02e112ae0a0e386fbcae3
+candidate_set_sha256: e17d837662c18eefce2bbb86e62f1e7e205a399d77e86a870c963ceb8f8fc76e
 artifact_count: 1953
 artifacts:
   - path: "docs/contract/authorization-matrix.md"
@@ -6102,8 +6102,8 @@ artifacts:
     sha256: 7c2b727acd134497f85fa7e10bd8451944288f93366d7b1fd5d7704a92e384c9
   - path: "tests/Hexalith.Folders.Server.Tests/FoldersHostSecurityEnrollmentTests.cs"
     kind: file
-    bytes: 16272
-    sha256: 9422301bac057c2a7dc9d99e9e47fbc65526b41c13280d5ab743cf0dadad562b
+    bytes: 16323
+    sha256: 45e6e81c07ccf75b44df9ca41aece64860017e50fd5999fa612c61ef6bf1f9a3
   - path: "tests/Hexalith.Folders.Server.Tests/FoldersHumanCommandCatalogTests.cs"
     kind: file
     bytes: 11794
@@ -7078,8 +7078,8 @@ artifacts:
     sha256: d2e2df0919f9511ee2ffbf601a65f6973bedf658c432824b2b2e88a9fec0a48a
   - path: "tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusCapacityTests.cs"
     kind: file
-    bytes: 21627
-    sha256: 75d6463721510248feef1ae8035ceb1840330db736c6003b6c0f5bb8414a615c
+    bytes: 21666
+    sha256: 44f9d89e530dd7d1f55a9ff5873e15a3d409167e8caa849392071991e9eb8457
   - path: "tests/Hexalith.Folders.Tests/Projections/OperationalStatus/OperationalStatusClockRegistrationTests.cs"
     kind: file
     bytes: 6828

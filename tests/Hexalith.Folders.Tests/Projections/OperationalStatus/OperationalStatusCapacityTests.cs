@@ -92,8 +92,8 @@ public sealed class OperationalStatusCapacityTests
         ProjectionRequest growthRequest = new("tenant-a", "folders", "folder-a", [growth.Source!]);
         var raced = await racingHandler.ProjectAsync(growthRequest, "catch-up-a", token);
         competingWriterCompleted.ShouldBeTrue();
-        raced.Status.ShouldBe(ProjectionDispatchStatus.Indeterminate);
-        raced.ReasonCode.ShouldBe("operational_store_unavailable");
+        // EventStore 8.1+ discards an obsolete concurrent fold once another worker advances the journal head.
+        raced.Status.ShouldBe(ProjectionDispatchStatus.Completed);
         (await racingHandler.ProjectAsync(growthRequest, "catch-up-a", token)).Status.ShouldBe(ProjectionDispatchStatus.AlreadyCompleted);
         (await coordinator.GetStatusAsync(scope, token)).PendingDeliveryCount.ShouldBe(0);
         (await coordinator.GetCheckpointAsync(scope, "folder-a", token))!.OwnerSequenceNumber.ShouldBe(count + 1);
