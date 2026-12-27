@@ -114,10 +114,11 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
             output.WriteLine($"RACE-RESPONSE contender={index}; http={(int)response.StatusCode}");
             response.StatusCode.ShouldBeOneOf(HttpStatusCode.Accepted, HttpStatusCode.Conflict, HttpStatusCode.ServiceUnavailable);
             if (response.StatusCode == HttpStatusCode.Accepted)
-                await WaitForTerminalCommandAsync(index == 0 ? firstCorrelation : secondCorrelation).ConfigureAwait(true);
+                await WaitForTerminalCommandAsync(index == 0 ? firstRace : secondRace, task,
+                    index == 0 ? firstCorrelation : secondCorrelation).ConfigureAwait(true);
         }
         foreach (StreamReadEvent retained in (await fixture.ReadStreamAsync(folder)).Events.Where(item =>
-            item.EventTypeName == "Hexalith.Folders.Server.FolderCommandRejected"
+            item.EventTypeName == WorkspaceContentRaceEvidence.RejectionType
                 && (item.CorrelationId == firstCorrelation || item.CorrelationId == secondCorrelation)))
         {
             using JsonDocument rejected = JsonDocument.Parse(retained.Payload);
@@ -291,16 +292,23 @@ public sealed class WorkspaceContentDurabilityAcceptanceTests(WorkspaceContentDu
         using var stream = new MemoryStream(bytes, writable: false);
         return await client.UploadWorkspaceFileAsync(descriptor, stream, key, correlation ?? FolderDurabilityAcceptanceFixture.NewId(), task, TestContext.Current.CancellationToken).ConfigureAwait(false);
     }
-    private async Task WaitForTerminalCommandAsync(string correlation)
+    private async Task WaitForTerminalCommandAsync(FileUploadDescriptor upload, string task, string correlation)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(45));
+        // The upload returns a correlation ID. Only the retained decision identifies the execution to poll.
+        (string MessageId, bool Rejected)? decision = null;
+        while (decision is null)
+        {
+            StreamReadPage page = await fixture.ReadStreamWithDeadlineAsync(upload.FolderId, deadline.Token).ConfigureAwait(false);
+            decision = WorkspaceContentRaceEvidence.FindDecision(page, fixture.TenantId, upload, task, correlation);
+            if (decision is null) await Task.Delay(300, deadline.Token).ConfigureAwait(false);
+        }
         while (true)
         {
-            var status = await fixture.ObserveCommandStatusAsync(correlation, deadline.Token).ConfigureAwait(false);
-            if (status?.Status == "Completed" || status?.IsRejected == true) return;
-            if (status?.Status is "Failed" or "PublishFailed" or "TimedOut")
-                throw new InvalidOperationException("Concurrent command did not reach a verifiable domain result.");
+            var status = await fixture.ObserveCommandStatusAsync(decision.Value.MessageId, deadline.Token).ConfigureAwait(false);
+            if (status is not null && WorkspaceContentRaceEvidence.IsTerminal(status, decision.Value, correlation))
+                return;
             await Task.Delay(300, deadline.Token).ConfigureAwait(false);
         }
     }

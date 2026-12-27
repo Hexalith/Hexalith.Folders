@@ -474,11 +474,11 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
             Extensions: new Dictionary<string, string> { ["taskId"] = task }, IdempotencyKey: NewId()), TestContext.Current.CancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<CommandStatusQueryResponse?> ObserveCommandStatusAsync(string correlationId, CancellationToken cancellationToken)
+    internal async Task<CommandStatusQueryResponse?> ObserveCommandStatusAsync(string messageId, CancellationToken cancellationToken)
     {
         using HttpClient client = App.CreateHttpClient("eventstore", "http");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _humanToken);
-        using HttpRequestMessage request = new(HttpMethod.Get, "/api/v1/commands/status/" + correlationId);
+        using HttpRequestMessage request = new(HttpMethod.Get, "/api/v1/commands/status/" + messageId);
         FolderDurabilityGatewayScope.Apply(request, TenantId);
         using HttpResponseMessage response = await FolderDurabilityHttp.SendAsync(client, request, true, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
@@ -1444,7 +1444,8 @@ public class FolderDurabilityAcceptanceFixture : IAsyncLifetime
 
         // Configure every actual receiver/caller, including replicas and distinct proof Workers,
         // before the catalog captures their environment. Missing owner references remain disabled.
-        if (ActivateDisposableWriter)
+        // The content race needs bound administrator callbacks even without writer cutover.
+        if (ActivateDisposableWriter || (QualifyContentReplica && RequiresManagedTenant))
         {
             _builder.Configuration["Folders:WorkloadEnrollment:Profile"] = "folders-bootstrap-v1";
         }
