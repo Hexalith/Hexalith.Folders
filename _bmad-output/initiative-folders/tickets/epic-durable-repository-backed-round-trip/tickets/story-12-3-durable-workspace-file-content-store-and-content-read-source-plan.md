@@ -4,7 +4,7 @@ status: in-progress
 type: "bugfix"
 baseline_revision: "aa54404301aacfdb716ff20160d16ea719219970"
 blocked_at: "2026-12-27"
-blocked_reason: "Requalify the current package and AppHost combination. Earlier range reads timed out and subsequent Redis and host startup failures prevented process replacement. Require a no-skip WorkspaceContentDurabilityAcceptanceTests pass through restart, authorized reads within two seconds, hash integrity, replay, erasure and denial."
+blocked_reason: "2026-12-27 lower-load result on Folders 8c8eca6f and EventStore 062e2d883: the concurrent winner passed, then the first published batch range after restart returned 408 query_timeout in 2388.18 ms (line 474, 0 passed, 1 failed, 0 skipped). Both public bodies and invalid-batch rollback remain unverified. No safe material gain. Stop performance investigation. Still require an unskipped WorkspaceContentDurabilityAcceptanceTests pass on the current cohort with the two-second deadline, restart, integrity, replay, erasure and denial. Runtime changes require a separate decision."
 ---
 
 # Story 12.3 · Durable workspace file-content store and content-read source
