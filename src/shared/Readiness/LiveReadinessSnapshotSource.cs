@@ -9,6 +9,14 @@ using Hexalith.Folders.Projections.TenantAccess;
 namespace Hexalith.Folders.Readiness;
 
 /// <summary>Reads the local sidecar and invokes only the approved dependency endpoints.</summary>
+/// <param name="dapr">The local Dapr sidecar client.</param>
+/// <param name="client">Bounded loopback HTTP client targeting the local Dapr invoke endpoint.</param>
+/// <param name="observations">In-process projection and provider freshness observations.</param>
+/// <param name="clock">UTC clock for freshness calculations.</param>
+/// <param name="lifetime">Maximum lifetime of recorded observations before staleness.</param>
+/// <param name="tenants">Target Dapr app ID for Tenants readiness.</param>
+/// <param name="eventStore">Target Dapr app ID for EventStore readiness.</param>
+/// <param name="memories">Optional target Dapr app ID for Memories readiness on Server.</param>
 internal sealed class LiveReadinessSnapshotSource(
     DaprClient dapr,
     HttpClient client,

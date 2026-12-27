@@ -234,25 +234,40 @@ internal static class CompositionRoot
             return CookieAuthenticationDefaults.AuthenticationScheme;
         }
 
-        if (!Uri.TryCreate(options.Authority, UriKind.Absolute, out Uri? authorityUri))
+        string trimmedAuthority = options.Authority.Trim();
+        if (!Uri.TryCreate(trimmedAuthority, UriKind.Absolute, out Uri? authorityUri)
+            || string.IsNullOrWhiteSpace(authorityUri.Host))
         {
             throw new InvalidOperationException(
-                $"{FoldersAuthenticationOptions.SectionName}:Authority must be an absolute URI; refusing to start with invalid OIDC authority.");
+                $"{FoldersAuthenticationOptions.SectionName}:Authority must be an absolute URI with a non-blank host; refusing to start with invalid OIDC authority.");
         }
 
-        if (!environment.IsDevelopment()
-            && !string.Equals(authorityUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrEmpty(authorityUri.UserInfo)
+            || !string.IsNullOrEmpty(authorityUri.Query)
+            || !string.IsNullOrEmpty(authorityUri.Fragment))
+        {
+            throw new InvalidOperationException(
+                $"{FoldersAuthenticationOptions.SectionName}:Authority must not contain embedded credentials, query strings, or fragments; refusing to start with invalid OIDC authority.");
+        }
+
+        bool isHttps = string.Equals(authorityUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        bool isHttp = string.Equals(authorityUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase);
+        if (!environment.IsDevelopment() && !isHttps)
         {
             throw new InvalidOperationException(
                 $"{FoldersAuthenticationOptions.SectionName}:Authority must use https:// outside Development; refusing to start with insecure OIDC authority.");
         }
 
-        if (!environment.IsDevelopment()
-            && !environment.IsEnvironment(TestEnvironmentName)
-            && !options.RequireHttpsMetadata)
+        if (environment.IsDevelopment() && !isHttps && !isHttp)
         {
             throw new InvalidOperationException(
-                $"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata must be true outside Development and Test; refusing to start with insecure OIDC metadata transport.");
+                $"{FoldersAuthenticationOptions.SectionName}:Authority must use http:// or https:// in Development; refusing to start with invalid OIDC authority.");
+        }
+
+        if (!environment.IsDevelopment() && !options.RequireHttpsMetadata)
+        {
+            throw new InvalidOperationException(
+                $"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata must be true outside Development; refusing to start with insecure OIDC metadata transport.");
         }
 
         // Configure OpenIdConnect directly rather than UseKeycloak(...) because Folders UI is a
@@ -336,37 +351,41 @@ internal static class CompositionRoot
         {
             Predicate = registration => registration.Tags.Contains(probeOptions.LivenessTag),
             ResultStatusCodes = HexalithServiceDefaults.CreateHealthStatusCodes(),
-        }).AllowAnonymous();
-        app.MapHealthChecks(probeOptions.ReadinessEndpointPath, new HealthCheckOptions
+        }).WithMetadata(new HttpMethodMetadata([HttpMethods.Get]))
+            .AllowAnonymous()
+            .Add(RejectProbeRequestBody);
+        IEndpointConventionBuilder readinessEndpoint = app.MapHealthChecks(probeOptions.ReadinessEndpointPath, new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains(probeOptions.ReadinessTag),
             ResultStatusCodes = HexalithServiceDefaults.CreateHealthStatusCodes(),
             ResponseWriter = ServerReadinessCheck.WriteResponseAsync,
         }).WithMetadata(new HttpMethodMetadata([HttpMethods.Get]))
-            .RequireAuthorization(nameof(ServerReadinessCheck))
-            .Add(static endpoint =>
+            .RequireAuthorization(nameof(ServerReadinessCheck));
+        readinessEndpoint.Add(RejectProbeRequestBody);
+        readinessEndpoint.Add(static endpoint =>
+        {
+            // Bound concurrent authenticated probes because FoldersIngress exempts probe paths.
+            RequestDelegate run = endpoint.RequestDelegate!;
+            int active = 0;
+            endpoint.RequestDelegate = async context =>
             {
-                // Bound concurrent authenticated probes because FoldersIngress exempts probe paths.
-                RequestDelegate run = endpoint.RequestDelegate!;
-                int active = 0;
-                endpoint.RequestDelegate = async context =>
+                if (Interlocked.Increment(ref active) > 8)
                 {
-                    try
-                    {
-                        if (Interlocked.Increment(ref active) > 8)
-                        {
-                            await ServerReadinessCheck.WriteBusyResponseAsync(context).ConfigureAwait(false);
-                            return;
-                        }
+                    Interlocked.Decrement(ref active);
+                    await ServerReadinessCheck.WriteBusyResponseAsync(context).ConfigureAwait(false);
+                    return;
+                }
 
-                        await run(context).ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        Interlocked.Decrement(ref active);
-                    }
-                };
-            });
+                try
+                {
+                    await run(context).ConfigureAwait(false);
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref active);
+                }
+            };
+        });
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode()
             .RequireAuthorization();
@@ -396,6 +415,24 @@ internal static class CompositionRoot
         return app;
     }
 
+    private static void RejectProbeRequestBody(EndpointBuilder endpoint)
+    {
+        RequestDelegate run = endpoint.RequestDelegate!;
+        endpoint.RequestDelegate = context =>
+        {
+            if (context.Request.ContentLength is > 0
+                || context.Request.Headers.ContainsKey("Transfer-Encoding")
+                || context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true)
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                context.Response.Headers.CacheControl = "no-store";
+                return Task.CompletedTask;
+            }
+
+            return run(context);
+        };
+    }
+
     private static void ConfigureFoldersClient(IServiceCollection services, IConfiguration configuration)
     {
         string? baseAddress = configuration["Folders:Client:BaseAddress"];
@@ -407,6 +444,7 @@ internal static class CompositionRoot
                     o.BaseAddress = new Uri(baseAddress, UriKind.Absolute);
                 }
             })
+            .ConfigurePrimaryHttpMessageHandler(BearerTransportPolicy.CreatePrimaryHandler)
             .AddHttpMessageHandler<BearerTokenDelegatingHandler>()
             .AddFrontComposerGatewayAuthorization()
             .AddHttpMessageHandler<HttpContextAccessTokenFallbackHandler>();

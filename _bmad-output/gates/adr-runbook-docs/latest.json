@@ -4,7 +4,7 @@
   "exit_code": 0,
   "diagnostic_policy": "metadata-only",
   "report_path": "_bmad-output/gates/adr-runbook-docs/latest.json",
-  "source_commit": "991712494c12ed8407a7d5fbbb1b29f2791534d1",
+  "source_commit": "cda8b6ce1286ab134f50ded9f770979f3e781dd3",
   "test_project": "tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj",
   "discovered_test_count": 9,
   "executed_test_count": 9,

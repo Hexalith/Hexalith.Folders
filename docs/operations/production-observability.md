@@ -37,7 +37,7 @@ Do not initialize nested submodules.
 ## Health intent
 
 - Server probes use `/alive` (anonymous liveness), `/health` (anonymous liveness compatibility alias), and `/ready` (protected by the named human authentication policy) through the actual server pipeline via `FoldersProbeEndpoints`. Legacy `/health/live` and `/health/ready` compatibility routes are retired (HTTP 404).
-- Workers consume `Hexalith.Commons.ServiceDefaults` and expose `/alive` (anonymous liveness), `/health` (anonymous liveness compatibility alias), and `/ready` (protected by the sidecar channel policy) through `FoldersProbeEndpoints`; legacy `/health/live` and `/health/ready` routes are retired (HTTP 404).
+- Workers consume `Hexalith.Commons.ServiceDefaults` and expose `/alive` (anonymous liveness) and `/health` (anonymous liveness compatibility alias) on public port `8080`, while confining `/ready`, `/`, `/maintenance/folder-permissions/reset`, and Dapr callbacks (protected by the sidecar channel policy) strictly to the loopback app-channel port (`8081`) through `FoldersProbeEndpoints`; legacy `/health/live` and `/health/ready` routes are retired (HTTP 404).
 - UI exposes anonymous `/alive` for Aspire and protected `/ready` for a signed-in operator. It uses the saved session and approved authenticated transport to read Server readiness. Never configure unattended UI readiness or follow redirects. An absent or denied session returns 401 without dependency details.
 
 By default, readiness returns `Healthy`, `Degraded` or `Unhealthy` as plain text. Request
@@ -128,4 +128,4 @@ Use these rerun rules to decide when to rerun the gate:
 
 ## Authenticated health aliases
 
-Only exact `/health` and `/alive` probes allow anonymous access. Server `/ready` and `/` require the named human authentication policy. Workers `/ready` and `/` require validation by the receiver application channel. Legacy `/health/live` and `/health/ready` routes are retired and return HTTP 404; probe suffixes and unclassified endpoints stay denied. On UI only `/alive` is anonymous.
+Only exact `/health` and `/alive` probes allow anonymous access on public port `8080`. Server `/ready` and `/` require the named human authentication policy on public port `8080`. Workers `/ready`, `/`, and `/maintenance/folder-permissions/reset` require validation by the receiver application channel (`APP_API_TOKEN`) and are confined to loopback port `8081` (HTTP 404 on public port `8080`). Legacy `/health/live` and `/health/ready` routes are retired and return HTTP 404; probe suffixes, non-GET probe requests, body-bearing probe requests, and unclassified endpoints stay denied. On UI only `/alive` is anonymous.

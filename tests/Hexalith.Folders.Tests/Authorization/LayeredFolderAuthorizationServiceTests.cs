@@ -87,8 +87,75 @@ public sealed class LayeredFolderAuthorizationServiceTests
 
         result.IsAllowed.ShouldBeFalse();
         result.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.EventStoreClaimTransform);
-        result.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.ClaimTransformDenied);
+        result.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        result.Decision.Retryable.ShouldBeTrue();
+        result.Decision.FreshnessClass.ShouldBe("malformed");
         result.EvaluatedLayers.ShouldBe([AuthorizationLayer.JwtValidation, AuthorizationLayer.EventStoreClaimTransform]);
+        tenantStore.GetCalls.ShouldBe(0);
+        folderEvidence.Requests.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task MissingOrConflictingClaimTransformEvidenceShouldReturnRetryableMalformedBeforeTenantLookup()
+    {
+        RecordingTenantAccessProjectionStore tenantStore = TenantStore("tenant-a", "user-a");
+        RecordingFolderPermissionEvidenceProvider folderEvidence = new(FolderPermissionEvidenceResult.Allowed("folder_watermark_v1"));
+        LayeredFolderAuthorizationService service = CreateService(
+            tenantStore,
+            folderEvidence,
+            new RecordingEventStoreAuthorizationValidator(EventStoreAuthorizationValidationResult.Allowed("validator_watermark_v1")),
+            new RecordingDaprPolicyEvidenceProvider(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1")));
+
+        LayeredFolderAuthorizationResult missing = await service.AuthorizeAsync(
+            Context(claimTransformEvidence: EventStoreClaimTransformEvidence.Missing()),
+            TestContext.Current.CancellationToken);
+        missing.IsAllowed.ShouldBeFalse();
+        missing.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.EventStoreClaimTransform);
+        missing.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        missing.Decision.Retryable.ShouldBeTrue();
+        missing.Decision.FreshnessClass.ShouldBe("unavailable");
+
+        LayeredFolderAuthorizationResult principalConflict = await service.AuthorizeAsync(
+            Context(claimTransformEvidence: EventStoreClaimTransformEvidence.Allowed(
+                tenantId: "tenant-a",
+                principalId: "user-other",
+                permissions: ["read_metadata"])),
+            TestContext.Current.CancellationToken);
+        principalConflict.IsAllowed.ShouldBeFalse();
+        principalConflict.Decision.TerminalLayer.ShouldBe(AuthorizationLayer.EventStoreClaimTransform);
+        principalConflict.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+        principalConflict.Decision.Retryable.ShouldBeTrue();
+        principalConflict.Decision.FreshnessClass.ShouldBe("malformed");
+
+        EventStoreAuthorizationValidationResult.Malformed().Retryable.ShouldBeTrue();
+        DaprPolicyEvidenceResult.Malformed().Retryable.ShouldBeTrue();
+
+        PreauthorizedRequestContext.Begin(new PreauthorizedRequestState(
+            TenantId: "tenant-a",
+            PrincipalId: "user-a",
+            FolderId: "folder-other",
+            FreshnessWatermark: "wm:1",
+            OrganizationId: null,
+            CandidateActionToken: "mutate_files",
+            HistoricalActionToken: "mutate_files",
+            DelegatorPrincipalId: null)
+        {
+            TaskId = "task-a",
+        });
+        try
+        {
+            LayeredFolderAuthorizationResult reauthMismatch = await service.ReauthorizeTaskMutationAsync(
+                Context(operationScope: "folder-a", actionToken: "mutate_files"),
+                TestContext.Current.CancellationToken);
+            reauthMismatch.IsAllowed.ShouldBeFalse();
+            reauthMismatch.Decision.OutcomeCode.ShouldBe(LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed);
+            reauthMismatch.Decision.Retryable.ShouldBeTrue();
+        }
+        finally
+        {
+            PreauthorizedRequestContext.End();
+        }
+
         tenantStore.GetCalls.ShouldBe(0);
         folderEvidence.Requests.Count.ShouldBe(0);
     }

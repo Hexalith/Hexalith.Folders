@@ -70,10 +70,16 @@ public sealed class LayeredFolderAuthorizationService(
         TenantAccessAuthorizationResult owner = await tenantAccessAuthorizer.AuthorizeOwnerMutationAsync(
             new TenantAccessAuthorizationContext(context.AuthoritativeTenantId, context.PrincipalId ?? string.Empty,
                 context.AuthoritativeTenantId), cancellationToken).ConfigureAwait(false);
+        bool isMalformedOwnerOutcome = owner.Outcome is TenantAccessOutcome.MalformedEvidence or TenantAccessOutcome.ReplayConflict;
         return owner.IsAllowed ? authorization : Deny(AuthorizationLayer.TenantAccessFreshness,
             MapTenantAccessOutcome(owner.Outcome), context, SafeActorIdentifier(context),
-            authorization.EvaluatedLayers, MapFreshness(owner.FreshnessStatus), owner.ProjectionWatermark,
-            owner.Outcome is TenantAccessOutcome.StaleProjection or TenantAccessOutcome.UnavailableProjection);
+            authorization.EvaluatedLayers,
+            isMalformedOwnerOutcome ? "malformed" : MapFreshness(owner.FreshnessStatus),
+            owner.ProjectionWatermark,
+            owner.Outcome is TenantAccessOutcome.StaleProjection
+                or TenantAccessOutcome.UnavailableProjection
+                or TenantAccessOutcome.MalformedEvidence
+                or TenantAccessOutcome.ReplayConflict);
     }
 
     private async Task<LayeredFolderAuthorizationResult> AuthorizeCoreAsync(
@@ -146,20 +152,45 @@ public sealed class LayeredFolderAuthorizationService(
             return Deny(AuthorizationLayer.EventStoreClaimTransform, LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed,
                 context, actorSafeIdentifier, evaluatedLayers, "unavailable", retryable: true);
         }
+
         if (HasClientControlledMismatch(context.AuthoritativeTenantId, context.ClientControlledTenantValues)
-            || HasClientControlledMismatch(context.PrincipalId, context.ClientControlledPrincipalValues)
-            || !IsClaimTransformEvidenceValid(context))
+            || HasClientControlledMismatch(context.PrincipalId, context.ClientControlledPrincipalValues))
         {
             return Deny(
                 AuthorizationLayer.EventStoreClaimTransform,
-                context.ClaimTransformEvidence.Malformed
-                    ? LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed
-                    : LayeredAuthorizationOutcomeCodes.ClaimTransformDenied,
+                LayeredAuthorizationOutcomeCodes.ClaimTransformDenied,
                 context,
                 actorSafeIdentifier,
                 evaluatedLayers,
-                freshnessClass: context.ClaimTransformEvidence.Malformed ? "malformed" : UnknownFreshness,
-                retryable: context.ClaimTransformEvidence.Malformed);
+                freshnessClass: UnknownFreshness,
+                retryable: false);
+        }
+
+        EventStoreClaimTransformEvidence claimEvidence = context.ClaimTransformEvidence;
+        bool claimIdentityConflicting = !string.Equals(claimEvidence.TenantId?.Trim(), context.AuthoritativeTenantId.Trim(), StringComparison.Ordinal)
+            || !string.Equals(claimEvidence.PrincipalId?.Trim(), context.PrincipalId.Trim(), StringComparison.Ordinal);
+        if (!claimEvidence.IsPresent || claimEvidence.Malformed || claimIdentityConflicting)
+        {
+            return Deny(
+                AuthorizationLayer.EventStoreClaimTransform,
+                LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed,
+                context,
+                actorSafeIdentifier,
+                evaluatedLayers,
+                freshnessClass: !claimEvidence.IsPresent ? "unavailable" : "malformed",
+                retryable: true);
+        }
+
+        if (!claimEvidence.HasPermissionFor(context.ActionToken))
+        {
+            return Deny(
+                AuthorizationLayer.EventStoreClaimTransform,
+                LayeredAuthorizationOutcomeCodes.ClaimTransformDenied,
+                context,
+                actorSafeIdentifier,
+                evaluatedLayers,
+                freshnessClass: UnknownFreshness,
+                retryable: false);
         }
 
         if (includeFolderAcl
@@ -481,7 +512,7 @@ public sealed class LayeredFolderAuthorizationService(
                 Snapshot(
                     AuthorizationLayer.EventStoreClaimTransform,
                     requireCompleteFreshness ? LayeredAuthorizationOutcomeCodes.FolderAclDenied : LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed,
-                    retryable: false,
+                    retryable: !requireCompleteFreshness,
                     freshnessClass: "malformed",
                     freshnessWatermark: null,
                     freshContext,
@@ -580,16 +611,6 @@ public sealed class LayeredFolderAuthorizationService(
             context.OperationPolicy.PolicyClassCode,
             NotRecordedTimingBucket,
             clock.UtcNow);
-
-    private static bool IsClaimTransformEvidenceValid(LayeredFolderAuthorizationContext context)
-    {
-        EventStoreClaimTransformEvidence evidence = context.ClaimTransformEvidence;
-        return evidence.IsPresent
-            && !evidence.Malformed
-            && string.Equals(evidence.TenantId?.Trim(), context.AuthoritativeTenantId?.Trim(), StringComparison.Ordinal)
-            && string.Equals(evidence.PrincipalId?.Trim(), context.PrincipalId?.Trim(), StringComparison.Ordinal)
-            && evidence.HasPermissionFor(context.ActionToken);
-    }
 
     /// <summary>Checks each supplied identity value against the authenticated identity.</summary>
     /// <param name="authoritativeValue">The authenticated tenant or principal identifier.</param>

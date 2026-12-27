@@ -1,4 +1,9 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Net;
+using System.Text.Json;
+
+using Hexalith.Folders.AdapterCore;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -13,10 +18,6 @@ namespace Hexalith.Folders.HostSecurity;
 internal static class BearerTransportGuardExtensions
 {
     private const string ServerTestHostTypeName = "Microsoft.AspNetCore.TestHost.TestServer";
-
-    private static readonly byte[] ProblemJsonPayload =
-        """{"type":"https://hexalith.dev/errors/folders/authentication_denied","title":"Authentication required.","status":401,"category":"authentication_failure","code":"authentication_denied","message":"Bearer credentials require HTTPS or loopback transport.","retryable":false,"clientAction":"no_action","details":{"visibility":"metadata_only"}}"""u8
-            .ToArray();
 
     /// <summary>Rejects inbound requests carrying a <c>Bearer</c> authorization credential on non-HTTPS non-loopback transport.</summary>
     /// <param name="app">The application pipeline builder.</param>
@@ -38,16 +39,43 @@ internal static class BearerTransportGuardExtensions
                     return;
                 }
 
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                context.Response.Headers[HeaderNames.CacheControl] = "no-store";
-                context.Response.Headers[HeaderNames.WWWAuthenticate] = "Bearer";
-                context.Response.ContentType = "application/problem+json";
-                await context.Response.Body.WriteAsync(ProblemJsonPayload, context.RequestAborted).ConfigureAwait(false);
+                await WriteDefaultUnauthorizedProblemAsync(context).ConfigureAwait(false);
                 return;
             }
 
             await next(context).ConfigureAwait(false);
         });
+    }
+
+    private static Task WriteDefaultUnauthorizedProblemAsync(HttpContext context)
+    {
+        string correlationId = ActivityTraceId.CreateRandom().ToString();
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        context.Response.Headers[HeaderNames.CacheControl] = "no-store";
+        context.Response.Headers[HeaderNames.WWWAuthenticate] = "Bearer";
+        context.Response.ContentType = "application/problem+json";
+
+        var payload = new
+        {
+            type = "https://hexalith.dev/errors/folders/authentication_denied",
+            title = "Authentication required.",
+            status = StatusCodes.Status401Unauthorized,
+            category = "authentication_failure",
+            code = "authentication_denied",
+            message = "Bearer credentials require HTTPS or loopback transport.",
+            correlationId,
+            retryable = false,
+            clientAction = "no_action",
+            details = new
+            {
+                visibility = "metadata_only",
+                retryReasonCode = "authentication_denied",
+                reasonCategory = "authentication_failure",
+                evidenceSource = "http_boundary",
+            },
+        };
+
+        return JsonSerializer.SerializeAsync(context.Response.Body, payload, cancellationToken: context.RequestAborted);
     }
 
     private static bool HasBearerAuthorization(StringValues authorizationHeaders)
@@ -83,46 +111,44 @@ internal static class BearerTransportGuardExtensions
             return true;
         }
 
-        if (context.Connection.RemoteIpAddress is { } remote && !IsLoopbackIp(remote))
+        if (!context.Request.Host.HasValue)
         {
             return false;
         }
 
-        if (context.Connection.LocalIpAddress is { } local && !IsLoopbackIp(local))
+        string host = context.Request.Host.Host;
+        int? port = context.Request.Host.Port;
+        string formattedHost = host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[')
+            ? $"[{host}]"
+            : host;
+        string candidateUriString = port.HasValue
+            ? $"http://{formattedHost}:{port.Value.ToString(CultureInfo.InvariantCulture)}/"
+            : $"http://{formattedHost}/";
+        if (!Uri.TryCreate(candidateUriString, UriKind.Absolute, out Uri? candidateUri)
+            || !BearerTransportPolicy.IsAllowed(candidateUri))
         {
             return false;
         }
 
-        if (!context.Request.Host.HasValue || !IsLoopbackHost(context.Request.Host.Host))
+        IPAddress? remote = context.Connection.RemoteIpAddress;
+        IPAddress? local = context.Connection.LocalIpAddress;
+
+        if (remote is not null && !BearerTransportPolicy.IsLoopbackAddress(remote))
         {
             return false;
         }
 
-        if (context.Connection.RemoteIpAddress is null && context.Connection.LocalIpAddress is null)
+        if (local is not null && !BearerTransportPolicy.IsLoopbackAddress(local))
+        {
+            return false;
+        }
+
+        if (remote is null || local is null)
         {
             IServer? server = context.RequestServices.GetService<IServer>();
             return string.Equals(server?.GetType().FullName, ServerTestHostTypeName, StringComparison.Ordinal);
         }
 
         return true;
-    }
-
-    private static bool IsLoopbackHost(string host)
-    {
-        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        string candidate = host.Length >= 2 && host[0] == '[' && host[^1] == ']'
-            ? host[1..^1]
-            : host;
-        return IPAddress.TryParse(candidate, out IPAddress? parsed) && IsLoopbackIp(parsed);
-    }
-
-    private static bool IsLoopbackIp(IPAddress address)
-    {
-        IPAddress normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-        return IPAddress.IsLoopback(normalized);
     }
 }

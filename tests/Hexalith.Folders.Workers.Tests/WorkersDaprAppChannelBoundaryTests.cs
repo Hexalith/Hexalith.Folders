@@ -13,6 +13,7 @@ using Hexalith.Tenants.Contracts.Events;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -69,17 +70,49 @@ public sealed class WorkersDaprAppChannelBoundaryTests
                 channelDenied.StatusCode.ShouldBe(HttpStatusCode.NotFound, probe);
             }
 
-            // /ready and / require dapr-api-token on the public listener and are rejected on the app-channel port.
-            foreach (string hostRoute in new[] { "/", "/ready" })
+            // /ready, /, and /maintenance/folder-permissions/reset are confined to loopback 8081 (D1 Option 1)
+            // and rejected with 404 on public port 8080 even when carrying the valid channel token.
+            foreach ((HttpMethod method, string hostRoute) in new[]
             {
-                using HttpResponseMessage anonPublic = await publicClient.GetAsync(hostRoute, TestContext.Current.CancellationToken);
-                anonPublic.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, hostRoute);
+                (HttpMethod.Get, "/"),
+                (HttpMethod.Get, "/ready"),
+                (HttpMethod.Post, "/maintenance/folder-permissions/reset"),
+            })
+            {
+                using HttpResponseMessage anonPublic = await publicClient.SendAsync(new HttpRequestMessage(method, hostRoute), TestContext.Current.CancellationToken);
+                anonPublic.StatusCode.ShouldBe(HttpStatusCode.NotFound, hostRoute);
 
-                using HttpResponseMessage validPublic = await SendWithTokenAsync(publicClient, HttpMethod.Get, hostRoute, ChannelTokenSentinel);
-                validPublic.StatusCode.ShouldBe(hostRoute == "/ready" ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK, hostRoute);
+                using HttpResponseMessage validPublic = await SendWithTokenAsync(publicClient, method, hostRoute, ChannelTokenSentinel);
+                validPublic.StatusCode.ShouldBe(HttpStatusCode.NotFound, hostRoute);
 
-                using HttpResponseMessage deniedChannel = await SendWithTokenAsync(appChannelClient, HttpMethod.Get, hostRoute, ChannelTokenSentinel);
-                deniedChannel.StatusCode.ShouldBe(HttpStatusCode.NotFound, hostRoute);
+                using HttpResponseMessage anonChannel = await appChannelClient.SendAsync(new HttpRequestMessage(method, hostRoute), TestContext.Current.CancellationToken);
+                anonChannel.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, hostRoute);
+
+                if (method == HttpMethod.Get)
+                {
+                    using HttpResponseMessage validChannel = await SendWithTokenAsync(appChannelClient, method, hostRoute, ChannelTokenSentinel);
+                    validChannel.StatusCode.ShouldBe(hostRoute == "/ready" ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK, hostRoute);
+                }
+            }
+
+            // Non-GET probes are refused by UseEventStoreHttpHostSecurity (403) / HttpMethodMetadata (405)
+            // and body-bearing GET probes are rejected with 400 before handler execution.
+            using (HttpResponseMessage postAlive = await publicClient.PostAsync("/alive", content: null, TestContext.Current.CancellationToken))
+            {
+                postAlive.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            }
+
+            using (HttpRequestMessage bodyAlive = new(HttpMethod.Get, "/alive") { Content = new StringContent("x") })
+            {
+                using HttpResponseMessage rejectedBodyAlive = await publicClient.SendAsync(bodyAlive, TestContext.Current.CancellationToken);
+                rejectedBodyAlive.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            }
+
+            using (HttpRequestMessage postReady = new(HttpMethod.Post, "/ready"))
+            {
+                postReady.Headers.Add(DaprAppChannelToken.HeaderName, ChannelTokenSentinel);
+                using HttpResponseMessage rejectedPostReady = await appChannelClient.SendAsync(postReady, TestContext.Current.CancellationToken);
+                rejectedPostReady.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
             }
 
             // Retired legacy probe aliases return 404 on both listeners regardless of channel token.
@@ -158,14 +191,6 @@ public sealed class WorkersDaprAppChannelBoundaryTests
 
             (await store.GetAsync("workers-isolation-tenant", TestContext.Current.CancellationToken)).ShouldNotBeNull();
 
-            // Maintenance route stays protected on both listeners.
-            foreach (HttpClient targetClient in new[] { publicClient, appChannelClient })
-            {
-                using HttpRequestMessage unauthMaintenance = new(HttpMethod.Post, "/maintenance/folder-permissions/reset");
-                using HttpResponseMessage deniedMaintenance = await targetClient.SendAsync(unauthMaintenance, TestContext.Current.CancellationToken);
-                deniedMaintenance.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-            }
-
             foreach (string logLine in loggerProvider.Messages)
             {
                 logLine.ShouldNotContain(ChannelTokenSentinel, Case.Sensitive);
@@ -201,6 +226,8 @@ public sealed class WorkersDaprAppChannelBoundaryTests
         {
             EnvironmentName = Environments.Production,
         });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection();
         builder.Configuration["Folders:Workers:PubSubName"] = "folders-workers-pubsub";
         builder.Configuration[DaprAppChannelToken.ConfigurationKey] = appApiToken;
         builder.Configuration["Folders:Dapr:AppChannelPort"] = appChannelPort;
@@ -233,12 +260,210 @@ public sealed class WorkersDaprAppChannelBoundaryTests
         ex.Message.ShouldContain(expectedKeyInError, Case.Sensitive);
     }
 
+    [Theory]
+    [InlineData("http_ports", "18081", "18081", "Folders:Dapr:AppChannelPort")]
+    [InlineData("https_ports", "18443", "18443", "Folders:Dapr:AppChannelPort")]
+    [InlineData("http_ports", "not-a-port", "18082", "http_ports")]
+    [InlineData("http_ports", "0", "18082", "http_ports")]
+    [InlineData("https_ports", "70000", "18082", "https_ports")]
+    [InlineData("Kestrel:Endpoints:Http:Url", "http://127.0.0.1:18083", "18083", "Folders:Dapr:AppChannelPort")]
+    [InlineData("Folders:Dapr:AppChannelAddress", "localhost", "18084", "Folders:Dapr:AppChannelAddress")]
+    public async Task ProductionWorkers_RejectsPortCollisionsInvalidPortTokensAndNonIpLoopbackAddress(
+        string extraKey,
+        string extraValue,
+        string appChannelPort,
+        string expectedKeyInError)
+    {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection();
+        builder.Configuration["Folders:Workers:PubSubName"] = "folders-workers-pubsub";
+        builder.Configuration[DaprAppChannelToken.ConfigurationKey] = ChannelTokenSentinel;
+        builder.Configuration["Folders:Dapr:AppChannelPort"] = appChannelPort;
+        builder.Configuration[extraKey] = extraValue;
+        builder.AddFoldersWorkersHost();
+
+        InvalidOperationException ex = await Should.ThrowAsync<InvalidOperationException>(async () =>
+        {
+            WebApplication app = builder.Build();
+            try
+            {
+                app.UseFoldersWorkersPipeline();
+                await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                await app.DisposeAsync().ConfigureAwait(false);
+            }
+        });
+        ex.Message.ShouldContain(expectedKeyInError, Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task ProductionWorkers_DelimiterOnlyUrlsFallsBackToHttpPortsCollisionCheck()
+    {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection();
+        builder.Configuration["Folders:Workers:PubSubName"] = "folders-workers-pubsub";
+        builder.Configuration[DaprAppChannelToken.ConfigurationKey] = ChannelTokenSentinel;
+        builder.Configuration[WebHostDefaults.ServerUrlsKey] = ";";
+        builder.Configuration["http_ports"] = "18085";
+        builder.Configuration["Folders:Dapr:AppChannelPort"] = "18085";
+        builder.AddFoldersWorkersHost();
+
+        InvalidOperationException ex = await Should.ThrowAsync<InvalidOperationException>(async () =>
+        {
+            WebApplication app = builder.Build();
+            try
+            {
+                app.UseFoldersWorkersPipeline();
+                await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                await app.DisposeAsync().ConfigureAwait(false);
+            }
+        });
+        ex.Message.ShouldContain("Folders:Dapr:AppChannelPort", Case.Sensitive);
+    }
+
+    [Theory]
+    [InlineData("DAPR_HTTP_PORT", "3500/extra")]
+    [InlineData("DAPR_HTTP_PORT", "0")]
+    [InlineData("DAPR_HTTP_PORT", "70000")]
+    [InlineData("DAPR_HTTP_ENDPOINT", "http://localhost:3500/proxy")]
+    [InlineData("DAPR_HTTP_ENDPOINT", "http://localhost:3500/?a=1")]
+    [InlineData("DAPR_HTTP_ENDPOINT", "http://localhost:3500/#frag")]
+    [InlineData("DAPR_API_TOKEN", "bad\r\nheader")]
+    public void WorkersReadinessRegistration_RejectsMalformedDaprEndpointPortOrTokenAtStartup(
+        string key,
+        string value)
+    {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection();
+        builder.Configuration["Folders:Workers:PubSubName"] = "folders-workers-pubsub";
+        builder.Configuration[DaprAppChannelToken.ConfigurationKey] = ChannelTokenSentinel;
+        builder.Configuration["Folders:Dapr:AppChannelPort"] = "18086";
+        builder.Configuration[key] = value;
+
+        Should.Throw<InvalidOperationException>(() => builder.AddFoldersWorkersHost());
+    }
+
+    [Fact]
+    public async Task ProductionWorkers_ConfigReloadDoesNotBreakAliveOrDisableBoundary_AndSupportsBracketedIpv6Loopback()
+    {
+        // Empty Kestrel:Endpoints child without Url must not suppress default-port collision validation
+        // or cause ConfigureKestrel to drop the public listener.
+        IConfiguration emptyEndpointConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [DaprAppChannelToken.ConfigurationKey] = ChannelTokenSentinel,
+                ["Folders:Dapr:AppChannelPort"] = "5000",
+                ["DOTNET_RUNNING_IN_CONTAINER"] = "false",
+                ["Kestrel:Endpoints:EmptyPlaceholder:Protocols"] = "Http1",
+            })
+            .Build();
+        Should.Throw<InvalidOperationException>(() =>
+            Hexalith.Folders.HostSecurity.DaprAppChannelBindingSettings.ValidateAndResolve(
+                emptyEndpointConfig,
+                new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = Environments.Production },
+                requireAppApiToken: true));
+
+        int appChannelPort = AllocateFreeLoopbackPort();
+        WebApplicationBuilder builder = CreateProductionWorkersBuilder(appChannelPort);
+        builder.Configuration["Folders:Dapr:AppChannelAddress"] = "[::1]";
+        builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
+        builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(new InMemoryFolderTenantAccessProjectionStore());
+
+        await using WebApplication app = builder.Build();
+        app.UseFoldersWorkersPipeline();
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            app.Urls.Count.ShouldBe(2);
+            Uri publicUri = app.Urls.Select(static u => new Uri(u, UriKind.Absolute)).Single(u => u.Port != appChannelPort);
+            Uri channelUri = app.Urls.Select(static u => new Uri(u, UriKind.Absolute)).Single(u => u.Port == appChannelPort);
+            IPAddress.Parse(channelUri.Host).ShouldBe(IPAddress.IPv6Loopback);
+
+            // Mutate configuration after startup to an invalid value: startup-cached binding must remain active.
+            builder.Configuration["Folders:Dapr:AppChannelPort"] = "invalid-after-start";
+
+            using HttpClient publicClient = new() { BaseAddress = publicUri };
+            using HttpClient channelClient = new() { BaseAddress = channelUri };
+            (await publicClient.GetAsync("/alive", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await SendWithTokenAsync(publicClient, HttpMethod.Get, "/ready", ChannelTokenSentinel)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            (await SendWithTokenAsync(channelClient, HttpMethod.Get, "/", ChannelTokenSentinel)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task ProductionWorkers_PublicBodyBearingAliveFloodDoesNotStarveLoopbackCallbacks()
+    {
+        int appChannelPort = AllocateFreeLoopbackPort();
+        WebApplicationBuilder builder = CreateProductionWorkersBuilder(appChannelPort);
+        builder.Configuration["Folders:Ingress:PermitLimit"] = "1";
+        builder.Configuration["Folders:Ingress:ConcurrencyLimit"] = "1";
+        builder.Services.RemoveAll<IFolderTenantAccessProjectionStore>();
+        builder.Services.AddSingleton<IFolderTenantAccessProjectionStore>(new InMemoryFolderTenantAccessProjectionStore());
+
+        await using WebApplication app = builder.Build();
+        app.UseFoldersWorkersPipeline();
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            Uri publicUri = app.Urls.Select(static u => new Uri(u, UriKind.Absolute)).Single(u => u.Port != appChannelPort);
+            Uri channelUri = app.Urls.Select(static u => new Uri(u, UriKind.Absolute)).Single(u => u.Port == appChannelPort);
+            using HttpClient publicClient = new() { BaseAddress = publicUri };
+            using HttpClient channelClient = new() { BaseAddress = channelUri };
+
+            // Exhaust the unauthenticated public bucket with body-bearing GET /alive requests.
+            using (HttpRequestMessage first = new(HttpMethod.Get, "/alive") { Content = new StringContent("body") })
+            {
+                using HttpResponseMessage r1 = await publicClient.SendAsync(first, TestContext.Current.CancellationToken);
+                r1.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            }
+
+            using (HttpRequestMessage second = new(HttpMethod.Get, "/alive") { Content = new StringContent("body") })
+            {
+                using HttpResponseMessage r2 = await publicClient.SendAsync(second, TestContext.Current.CancellationToken);
+                r2.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+            }
+
+            // Authenticated SidecarChannel loopback callback must remain unaffected.
+            using HttpResponseMessage subscribe = await SendWithTokenAsync(channelClient, HttpMethod.Get, "/dapr/subscribe", ChannelTokenSentinel);
+            subscribe.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
     private static WebApplicationBuilder CreateProductionWorkersBuilder(int appChannelPort)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             EnvironmentName = Environments.Production,
         });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration["Folders:Workers:PubSubName"] = "folders-workers-pubsub";
         builder.Configuration[DaprAppChannelToken.ConfigurationKey] = ChannelTokenSentinel;

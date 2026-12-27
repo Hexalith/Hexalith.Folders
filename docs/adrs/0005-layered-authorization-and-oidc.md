@@ -19,7 +19,7 @@ Architecture decision `S-4` fixes the authorization layering. `S-2` freezes the 
 Authorization is a fixed, short-circuiting layer order, and OIDC validation parameters are frozen.
 
 - `S-4`: the order is JWT validation, then Hexalith.EventStore claim transform, then the local tenant-access projection (fail-closed on stale freshness), then folder ACL, then EventStore validators, then production Dapr deny-by-default policy plus mTLS. Layers are never reordered or skipped for convenience, and no protected resource is touched before its layer passes.
-- `S-2`: production OIDC uses `Microsoft.AspNetCore.Authentication.JwtBearer` with frozen parameters - `ClockSkew=30s`, `RequireExpirationTime=true`, `RequireSignedTokens=true`, `ValidateIssuer=true`, `ValidateAudience=true` - and JWKS refresh bounds. The OIDC client secret and provider credentials are referenced through the Dapr secret store, never inlined into config or code.
+- `S-2`: production OIDC uses `Microsoft.AspNetCore.Authentication.JwtBearer` with frozen parameters - `ClockSkew=60s` (`1 minute`, aligned 2026-12-26 to upstream `Hexalith.EventStore` `JwtBearerAuthenticationContract` under Jerome's D2 Option 1 approval), `RequireExpirationTime=true`, `RequireSignedTokens=true`, `ValidateIssuer=true`, `ValidateAudience=true` - and JWKS refresh bounds. The OIDC client secret and provider credentials are referenced through the Dapr secret store, never inlined into config or code.
 - `S-6` / `C9`: paths, repo names, branch names, and commit messages are classified `tenant-sensitive` by default; a per-tenant override may raise a class to `confidential`. Tenant authority comes only from authenticated context and claim-transform evidence; payload, query, and header values are comparison inputs.
 
 The reserved `system` tenant is never used for managed tenant folder streams.
@@ -28,7 +28,7 @@ The reserved `system` tenant is never used for managed tenant folder streams.
 
 - Unauthorized and nonexistent resources are indistinguishable at the caller-visible boundary, so denial leaks no existence information.
 - Identity validation behaves identically across environments because the validation parameters are frozen, not environment-tuned.
-- The cost is rigidity: changing a layer order, an OIDC parameter, or a sensitivity class is a security-contract change requiring matched updates to validators, tests, and docs.
+- The cost is rigidity: changing a layer order, an OIDC parameter (such as the 2026-12-26 lockstep `ClockSkew=60s` alignment), or a sensitivity class is a security-contract change requiring matched updates to validators, tests, and docs.
 
 ## Alternatives Considered
 

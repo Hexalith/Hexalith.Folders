@@ -30,17 +30,23 @@ internal sealed class ServerReadinessCheck(
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            Uri? address = options.Value.BaseAddress;
-            if (address is null || !BearerTransportPolicy.IsAllowed(address) || address.UserInfo.Length != 0)
-            {
-                return HealthCheckResult.Unhealthy("server_unavailable");
-            }
-
             if (accessor.HttpContext is not { } session
                 || !await HasActiveSessionTokenAsync(session, cancellationToken).ConfigureAwait(false))
             {
                 return HealthCheckResult.Unhealthy("session_denied");
             }
+
+            Uri? address = options.Value.BaseAddress;
+            if (address is null
+                || !BearerTransportPolicy.IsAllowed(address)
+                || address.UserInfo.Length != 0
+                || address.Query.Length != 0
+                || address.Fragment.Length != 0)
+            {
+                return HealthCheckResult.Unhealthy("server_unavailable");
+            }
+
+            Uri readyUri = BuildReadinessUri(address);
 
             using HttpClient client = clients.CreateClient(nameof(ServerReadinessCheck));
             TimeSpan timeout = client.Timeout > TimeSpan.Zero && client.Timeout != Timeout.InfiniteTimeSpan
@@ -49,7 +55,7 @@ internal sealed class ServerReadinessCheck(
             using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             deadline.CancelAfter(timeout);
 
-            using HttpRequestMessage request = new(HttpMethod.Get, new Uri(address, "/ready"));
+            using HttpRequestMessage request = new(HttpMethod.Get, readyUri);
             request.Headers.CacheControl = new() { NoCache = true, NoStore = true };
             using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -83,7 +89,7 @@ internal sealed class ServerReadinessCheck(
         {
             return HealthCheckResult.Unhealthy("server_timeout");
         }
-        catch (Exception ex) when (ex is HttpRequestException or OptionsValidationException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or OptionsValidationException or IOException or UriFormatException or UnsafeBearerTransportException)
         {
             return HealthCheckResult.Unhealthy("server_unavailable");
         }
@@ -125,7 +131,19 @@ internal sealed class ServerReadinessCheck(
             _ when server.Status == HealthStatus.Healthy => (null, "current"),
             _ => ("server_unavailable", "unavailable"),
         };
-        string[] reasons = reason is null ? [] : [reason];
+        List<string> reasons = [];
+        if (reason is not null)
+        {
+            reasons.Add(reason);
+        }
+
+        if (report.Entries.Any(static entry =>
+            entry.Key != nameof(ServerReadinessCheck)
+            && entry.Value.Status != HealthStatus.Healthy))
+        {
+            reasons.Add("dependency_unavailable");
+        }
+
         return context.Response.WriteAsJsonAsync(new
         {
             status = status.ToString(),
@@ -192,6 +210,20 @@ internal sealed class ServerReadinessCheck(
         }
 
         return !string.IsNullOrWhiteSpace(result.Properties?.GetTokenValue("access_token"));
+    }
+
+    private static Uri BuildReadinessUri(Uri baseAddress)
+    {
+        string normalizedPath = baseAddress.AbsolutePath.EndsWith('/')
+            ? baseAddress.AbsolutePath
+            : baseAddress.AbsolutePath + "/";
+        UriBuilder builder = new(baseAddress)
+        {
+            Path = normalizedPath + "ready",
+            Query = string.Empty,
+            Fragment = string.Empty,
+        };
+        return builder.Uri;
     }
 
     private static async Task<byte[]?> ReadBoundedBytesAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
