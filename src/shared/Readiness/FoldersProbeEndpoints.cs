@@ -3,6 +3,7 @@ using Hexalith.Commons.ServiceDefaults;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -41,36 +42,44 @@ internal static class FoldersProbeEndpoints
         {
             Predicate = registration => registration.Tags.Contains(options.LivenessTag),
             ResultStatusCodes = statusCodes,
-        }).AllowAnonymous();
+        }).WithMetadata(new HttpMethodMetadata([HttpMethods.Get]))
+            .AllowAnonymous()
+            .Add(RejectRequestBody);
 
         endpoints.MapHealthChecks(options.HealthEndpointPath, new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains(options.LivenessTag),
             ResultStatusCodes = statusCodes,
-        }).AllowAnonymous();
+        }).WithMetadata(new HttpMethodMetadata([HttpMethods.Get]))
+            .AllowAnonymous()
+            .Add(RejectRequestBody);
 
-        endpoints.MapHealthChecks(options.ReadinessEndpointPath, new HealthCheckOptions
+        IEndpointConventionBuilder readinessEndpoint = endpoints.MapHealthChecks(options.ReadinessEndpointPath, new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains(options.ReadinessTag),
             ResultStatusCodes = statusCodes,
             ResponseWriter = WriteReadinessAsync,
-        }).RequireAuthorization(readinessPolicy).Add(endpoint =>
+        }).WithMetadata(new HttpMethodMetadata([HttpMethods.Get]))
+            .RequireAuthorization(readinessPolicy);
+        readinessEndpoint.Add(RejectRequestBody);
+        readinessEndpoint.Add(endpoint =>
         {
             // Limit the whole request, including the independent SDK store and catalog checks.
             RequestDelegate run = endpoint.RequestDelegate!;
             int active = 0;
             endpoint.RequestDelegate = async context =>
             {
+                if (Interlocked.Increment(ref active) > 8)
+                {
+                    Interlocked.Decrement(ref active);
+                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                    context.Response.Headers.CacheControl = "no-store";
+                    await RespondAsync(context, HealthStatus.Unhealthy, ["probe_busy"], new()).ConfigureAwait(false);
+                    return;
+                }
+
                 try
                 {
-                    if (Interlocked.Increment(ref active) > 8)
-                    {
-                        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                        context.Response.Headers.CacheControl = "no-store";
-                        await RespondAsync(context, HealthStatus.Unhealthy, ["probe_busy"], new()).ConfigureAwait(false);
-                        return;
-                    }
-
                     await run(context).ConfigureAwait(false);
                 }
                 finally
@@ -82,6 +91,27 @@ internal static class FoldersProbeEndpoints
 
         return endpoints;
     }
+
+    private static void RejectRequestBody(EndpointBuilder endpoint)
+    {
+        RequestDelegate run = endpoint.RequestDelegate!;
+        endpoint.RequestDelegate = context =>
+        {
+            if (HasRequestBody(context))
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                context.Response.Headers.CacheControl = "no-store";
+                return Task.CompletedTask;
+            }
+
+            return run(context);
+        };
+    }
+
+    private static bool HasRequestBody(HttpContext context)
+        => context.Request.ContentLength is > 0
+            || context.Request.Headers.ContainsKey("Transfer-Encoding")
+            || context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true;
 
     private static Task WriteReadinessAsync(HttpContext context, HealthReport report)
     {

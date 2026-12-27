@@ -15,11 +15,13 @@ namespace Hexalith.Folders.HostSecurity;
 /// <param name="AppChannelPort">The dedicated loopback Dapr app-channel port, or <see langword="null"/> in Development single-endpoint fallback mode.</param>
 /// <param name="LoopbackAddress">The validated loopback IP address for the Dapr app-channel listener.</param>
 /// <param name="PublicAddresses">Configured public HTTP/HTTPS listener bindings.</param>
+/// <param name="HasConfiguredKestrelEndpoints">Whether <c>Kestrel:Endpoints</c> defines at least one endpoint with a non-blank <c>Url</c>.</param>
 internal sealed record DaprAppChannelBindingSettings(
     bool DualListenerEnabled,
     int? AppChannelPort,
     IPAddress LoopbackAddress,
-    IReadOnlyList<BindingAddress> PublicAddresses)
+    IReadOnlyList<BindingAddress> PublicAddresses,
+    bool HasConfiguredKestrelEndpoints = false)
 {
     private const int ContainerDefaultHttpPort = 8080;
     private const int StandaloneDefaultHttpPort = 5000;
@@ -86,20 +88,22 @@ internal sealed record DaprAppChannelBindingSettings(
         }
 
         IReadOnlyList<BindingAddress> publicAddresses = ResolvePublicAddresses(configuration);
+        IReadOnlyList<BindingAddress> kestrelEndpoints = ResolveKestrelConfiguredEndpoints(configuration);
+        bool hasConfiguredKestrelEndpoints = kestrelEndpoints.Count > 0;
         if (appChannelPort is { } channelPort && channelPort > 0)
         {
             foreach (BindingAddress publicAddress in publicAddresses)
             {
-                if (publicAddress.Port == channelPort)
+                if (!publicAddress.IsUnixPipe && !publicAddress.IsNamedPipe && publicAddress.Port == channelPort)
                 {
                     throw new InvalidOperationException(
                         $"{DaprAppChannelOptions.PortKey} ({channelPort}) must not collide with any public HTTP/HTTPS listener port.");
                 }
             }
 
-            foreach (BindingAddress endpointAddress in ResolveKestrelConfiguredEndpoints(configuration))
+            foreach (BindingAddress endpointAddress in kestrelEndpoints)
             {
-                if (endpointAddress.Port == channelPort)
+                if (!endpointAddress.IsUnixPipe && !endpointAddress.IsNamedPipe && endpointAddress.Port == channelPort)
                 {
                     throw new InvalidOperationException(
                         $"{DaprAppChannelOptions.PortKey} ({channelPort}) must not collide with configured Kestrel endpoint ports.");
@@ -107,13 +111,12 @@ internal sealed record DaprAppChannelBindingSettings(
             }
 
             int defaultHttpPort = ResolveDefaultHttpPort(configuration);
-            if (!isDevelopment
-                && publicAddresses.Count == 0
-                && !configuration.GetSection("Kestrel:Endpoints").GetChildren().Any()
+            if (publicAddresses.Count == 0
+                && !hasConfiguredKestrelEndpoints
                 && channelPort == defaultHttpPort)
             {
                 throw new InvalidOperationException(
-                    $"{DaprAppChannelOptions.PortKey} ({defaultHttpPort}) collides with the default HTTP listener port outside Development.");
+                    $"{DaprAppChannelOptions.PortKey} ({defaultHttpPort}) collides with the default HTTP listener port.");
             }
         }
 
@@ -121,7 +124,8 @@ internal sealed record DaprAppChannelBindingSettings(
             DualListenerEnabled: appChannelPort.HasValue,
             AppChannelPort: appChannelPort,
             LoopbackAddress: loopbackAddress,
-            PublicAddresses: publicAddresses);
+            PublicAddresses: publicAddresses,
+            HasConfiguredKestrelEndpoints: hasConfiguredKestrelEndpoints);
     }
 
     private static IPAddress ParseLoopbackAddress(string? rawAddress)
@@ -165,15 +169,18 @@ internal sealed record DaprAppChannelBindingSettings(
                 addresses.Add(BindingAddress.Parse(rawUrl));
             }
 
-            return addresses;
+            if (addresses.Count > 0)
+            {
+                return addresses;
+            }
         }
 
-        AddPorts(addresses, "http", configuration["http_ports"]);
-        AddPorts(addresses, "https", configuration["https_ports"]);
+        AddPorts(addresses, "http", "http_ports", configuration["http_ports"]);
+        AddPorts(addresses, "https", "https_ports", configuration["https_ports"]);
         return addresses;
     }
 
-    private static void AddPorts(List<BindingAddress> addresses, string scheme, string? rawPorts)
+    private static void AddPorts(List<BindingAddress> addresses, string scheme, string keyName, string? rawPorts)
     {
         if (string.IsNullOrWhiteSpace(rawPorts))
         {
@@ -182,12 +189,15 @@ internal sealed record DaprAppChannelBindingSettings(
 
         foreach (string token in rawPorts.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
-                && port > 0
-                && port <= IPEndPoint.MaxPort)
+            if (!int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
+                || port <= 0
+                || port > IPEndPoint.MaxPort)
             {
-                addresses.Add(BindingAddress.Parse($"{scheme}://*:{port.ToString(CultureInfo.InvariantCulture)}"));
+                throw new InvalidOperationException(
+                    $"{keyName} must contain valid TCP ports (1..{IPEndPoint.MaxPort}).");
             }
+
+            addresses.Add(BindingAddress.Parse($"{scheme}://*:{port.ToString(CultureInfo.InvariantCulture)}"));
         }
     }
 

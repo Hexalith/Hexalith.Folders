@@ -5,8 +5,11 @@
   "diagnostic_policy": "metadata-only",
   "report_path": "_bmad-output/gates/consumer-docs/latest.json",
   "test_project": "tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj",
+  "discovered_test_count": 34,
+  "executed_test_count": 34,
+  "passed_test_count": 34,
   "canonical_inputs": [
-    "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml",
+    "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml",
     "tests/fixtures/parity-contract.yaml",
     "src/Hexalith.Folders.Cli/FoldersExitCodes.cs",
     "tests/fixtures/pattern-example-manifest.yaml"
@@ -30,7 +33,7 @@
     {
       "surface": "mcp-reference",
       "doc": "docs/sdk/mcp-reference.md",
-      "assertion": "47-tools-2-resources-and-failure-kind-catalog"
+      "assertion": "tools-resources-and-failure-kind-catalog-equal-source"
     },
     {
       "surface": "authentication",

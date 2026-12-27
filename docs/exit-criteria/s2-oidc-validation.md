@@ -4,7 +4,7 @@ status: approved architecture parameter set; environment issuer and audience pin
 decision owner: Architect
 approval authority: Architecture team + Security for environment pins
 source inputs: Architecture Authentication and Security S-2, S-3 claim mapping, PRD Security and Tenant Isolation
-last reviewed: 2026-05-11
+last reviewed: 2026-12-26
 open questions: Security must provide real issuer and audience values through deployment configuration outside this documentation-only story.
 
 ## Decision
@@ -13,7 +13,7 @@ Production authentication uses a pluggable OIDC provider through `Microsoft.AspN
 
 | Setting | Value | Provenance | Approval state | Consuming future artifact | Review date |
 |---|---|---|---|---|---|
-| `ClockSkew` | `ClockSkew = TimeSpan.FromSeconds(30)` | Architecture S-2 | approved | Story 7.2 production OIDC configuration | 2026-05-11 |
+| `ClockSkew` | `ClockSkew = TimeSpan.FromSeconds(60)` (`TimeSpan.FromMinutes(1)`) | Architecture S-2 (aligned 2026-12-26 to upstream `Hexalith.EventStore` `JwtBearerAuthenticationContract`) | approved (Jerome, 2026-12-26 D2 Option 1) | Story 7.2 / 13.2 production OIDC configuration | 2026-12-26 |
 | `RequireExpirationTime` | `RequireExpirationTime = true` | Architecture S-2 | approved | Story 7.2 production OIDC configuration | 2026-05-11 |
 | `RequireSignedTokens` | `RequireSignedTokens = true` | Architecture S-2 | approved | Story 7.2 production OIDC configuration | 2026-05-11 |
 | `ValidateIssuer` | `ValidateIssuer = true`; issuer pinned per environment by non-secret configuration | Architecture S-2 | approved for rule; needs human decision for environment value | Story 7.2 deployment configuration | 2026-05-11 |

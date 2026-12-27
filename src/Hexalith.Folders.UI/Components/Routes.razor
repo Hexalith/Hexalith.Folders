@@ -5,21 +5,41 @@
 <CascadingAuthenticationState>
     <Router AppAssembly="typeof(Program).Assembly">
         <Found Context="routeData">
-            @if (routeData.RouteValues.Values.OfType<string>().Any(ConvergedSensitiveValueFilter.ContainsDisclosureLeak)
-                || QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query).Values
-                    .SelectMany(static values => values).Any(ConvergedSensitiveValueFilter.ContainsDisclosureLeak))
-            {
-                <RedactedField Disclosure="@Hexalith.Folders.UI.Services.FieldDisclosure.Redacted" />
-            }
-            else
-            {
-                <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
-                    <NotAuthorized>
-                        <p role="alert">Authentication is required to access this resource.</p>
-                    </NotAuthorized>
-                </AuthorizeRouteView>
-                <FocusOnNavigate RouteData="routeData" Selector="h1" />
-            }
+            <AuthorizeView>
+                <Authorized>
+                    @if (HasRouteDisclosureLeak(routeData))
+                    {
+                        <RedactedField Disclosure="@Hexalith.Folders.UI.Services.FieldDisclosure.Redacted" />
+                    }
+                    else
+                    {
+                        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+                            <NotAuthorized Context="routeAuthContext">
+                                <FluentText role="alert">Authentication is required to access this resource.</FluentText>
+                            </NotAuthorized>
+                        </AuthorizeRouteView>
+                        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+                    }
+                </Authorized>
+                <NotAuthorized>
+                    <FluentText role="alert">Authentication is required to access this resource.</FluentText>
+                </NotAuthorized>
+            </AuthorizeView>
         </Found>
     </Router>
 </CascadingAuthenticationState>
+
+@code {
+    private bool HasRouteDisclosureLeak(RouteData routeData)
+    {
+        if (routeData.RouteValues.Values.OfType<string>().Any(ConvergedSensitiveValueFilter.ContainsDisclosureLeak))
+        {
+            return true;
+        }
+
+        Dictionary<string, Microsoft.Extensions.Primitives.StringValues> query =
+            QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query);
+        return query.Keys.Any(ConvergedSensitiveValueFilter.ContainsDisclosureLeak)
+            || query.Values.SelectMany(static values => values).Any(ConvergedSensitiveValueFilter.ContainsDisclosureLeak);
+    }
+}

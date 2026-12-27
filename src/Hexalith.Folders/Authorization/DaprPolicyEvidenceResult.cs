@@ -42,5 +42,5 @@ public sealed record DaprPolicyEvidenceResult(
             TargetAppId: string.Empty,
             FreshnessWatermark: null,
             FreshnessClass: "malformed",
-            Retryable: false);
+            Retryable: true);
 }

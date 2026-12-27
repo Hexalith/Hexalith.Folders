@@ -61,7 +61,7 @@ that document governs any change.
 - `ValidateIssuer = true`, `ValidateAudience = true`, `ValidateLifetime = true`,
   `ValidateIssuerSigningKey = true`.
 - `RequireSignedTokens = true`, `RequireExpirationTime = true`.
-- `ClockSkew = 30 seconds`.
+- `ClockSkew = 60 seconds` (1 minute).
 - JWKS signing keys refresh automatically every **10 minutes**; forced refresh is floored at **1 minute** to
   bound key-rollover propagation without enabling refresh storms.
 - **JWT-only**: validation is local signature/claim validation with no token-introspection round trip.

@@ -12,5 +12,8 @@
   "test_project": "tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj",
   "report_path": "_bmad-output/gates/dapr-policy-conformance/latest.json",
   "diagnostic_policy": "metadata-only",
+  "discovered_test_count": 16,
+  "executed_test_count": 16,
+  "passed_test_count": 16,
   "live_dapr_kind_gate": "reference_pending_story_7_8"
 }

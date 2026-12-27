@@ -554,7 +554,7 @@ public sealed partial class ConsumerDocsConformanceTests
             "ValidateIssuerSigningKey = true",
             "RequireSignedTokens = true",
             "RequireExpirationTime = true",
-            "ClockSkew = 30 seconds",
+            "ClockSkew = 60 seconds",
             "10 minutes",
             "1 minute",
             "JWT-only",

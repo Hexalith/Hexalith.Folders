@@ -37,5 +37,5 @@ public sealed record EventStoreAuthorizationValidationResult(
             LayeredAuthorizationOutcomeCodes.AuthorizationEvidenceMalformed,
             FreshnessWatermark: null,
             FreshnessClass: "malformed",
-            Retryable: false);
+            Retryable: true);
 }

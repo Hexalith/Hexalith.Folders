@@ -16,7 +16,7 @@ Folders source and durable state store references only. Platform operators provi
 | `Audience` | yes | Environment-owned audience pin. |
 | `RequireHttpsMetadata` | yes | Must be `true` outside Development/Test. |
 
-JWT validation is frozen by `docs/exit-criteria/s2-oidc-validation.md`: 30 second clock skew, expiration required, signed tokens required, issuer/audience/lifetime/signing-key validation enabled, JWKS automatic refresh at 10 minutes, forced refresh minimum at 1 minute, and JWT-only validation with no token introspection.
+JWT validation is frozen by `docs/exit-criteria/s2-oidc-validation.md`: 60 second (1 minute) clock skew, expiration required, signed tokens required, issuer/audience/lifetime/signing-key validation enabled, JWKS automatic refresh at 10 minutes, forced refresh minimum at 1 minute, and JWT-only validation with no token introspection.
 
 Claim provenance is fixed:
 

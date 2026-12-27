@@ -20,6 +20,7 @@ namespace Hexalith.Folders.HostSecurity;
 internal static class DaprAppChannelHostBuilderExtensions
 {
     private const string ServerTestHostTypeName = "Microsoft.AspNetCore.TestHost.TestServer";
+    private const string DeclarativeSidecarMetadataTypeName = "Hexalith.EventStore.DomainService.DomainRouteCatalogSidecarMetadata";
 
     /// <summary>Registers startup validation and loopback Kestrel listener binding for Dapr sidecar callbacks.</summary>
     /// <param name="builder">The web application builder.</param>
@@ -36,12 +37,14 @@ internal static class DaprAppChannelHostBuilderExtensions
         ArgumentNullException.ThrowIfNull(isCallbackPath);
 
         DaprAppChannelRoutePolicy policy = new(requireAppApiToken, isCallbackPath, isSharedOperatorPath);
+        DaprAppChannelBindingHolder holder = new();
         builder.Services.TryAddSingleton(policy);
+        builder.Services.TryAddSingleton(holder);
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, DaprAppChannelStartupValidator>());
 
         builder.WebHost.ConfigureKestrel((context, kestrel) =>
         {
-            DaprAppChannelBindingSettings settings = DaprAppChannelBindingSettings.ValidateAndResolve(
+            DaprAppChannelBindingSettings settings = holder.GetOrResolve(
                 context.Configuration,
                 context.HostingEnvironment,
                 requireAppApiToken);
@@ -50,7 +53,7 @@ internal static class DaprAppChannelHostBuilderExtensions
                 return;
             }
 
-            if (!context.Configuration.GetSection("Kestrel:Endpoints").GetChildren().Any())
+            if (!settings.HasConfiguredKestrelEndpoints)
             {
                 if (settings.PublicAddresses.Count > 0)
                 {
@@ -87,21 +90,20 @@ internal static class DaprAppChannelHostBuilderExtensions
         ArgumentNullException.ThrowIfNull(app);
 
         DaprAppChannelRoutePolicy policy = app.Services.GetRequiredService<DaprAppChannelRoutePolicy>();
+        DaprAppChannelBindingHolder holder = app.Services.GetRequiredService<DaprAppChannelBindingHolder>();
         bool isTestServer = string.Equals(
             app.Services.GetService<IServer>()?.GetType().FullName,
             ServerTestHostTypeName,
             StringComparison.Ordinal);
 
-        Lazy<DaprAppChannelBindingSettings> settingsLazy = new(() =>
-            DaprAppChannelBindingSettings.ValidateAndResolve(
-                app.Configuration,
-                app.Environment,
-                policy.RequireAppApiToken));
         Lazy<HashSet<string>> discoveredTopicRoutes = new(() => CollectTopicRoutes(app));
 
         app.Use(async (context, next) =>
         {
-            DaprAppChannelBindingSettings settings = settingsLazy.Value;
+            DaprAppChannelBindingSettings settings = holder.GetOrResolve(
+                app.Configuration,
+                app.Environment,
+                policy.RequireAppApiToken);
             if (!settings.DualListenerEnabled || settings.AppChannelPort is not { } configuredPort)
             {
                 await next(context).ConfigureAwait(false);
@@ -120,7 +122,7 @@ internal static class DaprAppChannelHostBuilderExtensions
             bool isAppChannelListener = feature is not null
                 || (isTestServer && configuredPort > 0 && localPort == configuredPort);
 
-            if (isAppChannelListener && !IsLoopbackConnection(context.Connection.LocalIpAddress))
+            if (isAppChannelListener && !IsLoopbackConnection(context.Connection, isTestServer))
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 return;
@@ -173,7 +175,11 @@ internal static class DaprAppChannelHostBuilderExtensions
             foreach (Endpoint endpoint in dataSource.Endpoints)
             {
                 if (endpoint is RouteEndpoint routeEndpoint
-                    && endpoint.Metadata.GetMetadata<ITopicMetadata>() is not null)
+                    && (endpoint.Metadata.GetMetadata<ITopicMetadata>() is not null
+                        || endpoint.Metadata.Any(static metadata => string.Equals(
+                            metadata.GetType().FullName,
+                            DeclarativeSidecarMetadataTypeName,
+                            StringComparison.Ordinal))))
                 {
                     routes.Add(NormalizePath(routeEndpoint.RoutePattern.RawText));
                 }
@@ -183,13 +189,31 @@ internal static class DaprAppChannelHostBuilderExtensions
         return routes;
     }
 
-    private static bool IsLoopbackConnection(IPAddress? address)
+    private static bool IsLoopbackConnection(ConnectionInfo connection, bool isTestServer)
     {
-        if (address is null)
+        IPAddress? local = connection.LocalIpAddress;
+        IPAddress? remote = connection.RemoteIpAddress;
+
+        if (local is not null && !IsLoopbackIp(local))
         {
-            return true;
+            return false;
         }
 
+        if (remote is not null && !IsLoopbackIp(remote))
+        {
+            return false;
+        }
+
+        if (local is null || remote is null)
+        {
+            return isTestServer;
+        }
+
+        return true;
+    }
+
+    private static bool IsLoopbackIp(IPAddress address)
+    {
         IPAddress normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
         return IPAddress.IsLoopback(normalized);
     }
@@ -202,6 +226,18 @@ internal static class DaprAppChannelHostBuilderExtensions
             {
                 _ = options.UseHttps();
             }
+        }
+
+        if (address.IsUnixPipe)
+        {
+            kestrel.ListenUnixSocket(address.UnixPipePath, options => ApplyScheme(options, address.Scheme));
+            return;
+        }
+
+        if (address.IsNamedPipe)
+        {
+            kestrel.ListenNamedPipe(address.NamedPipeName, options => ApplyScheme(options, address.Scheme));
+            return;
         }
 
         if (address.Host is "*" or "+" or "[::]")

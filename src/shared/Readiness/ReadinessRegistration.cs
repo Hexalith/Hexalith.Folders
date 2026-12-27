@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Net;
+
 using Dapr.Client;
 
 using Hexalith.EventStore.DomainService;
@@ -12,8 +15,11 @@ namespace Hexalith.Folders.Readiness;
 internal static class ReadinessRegistration
 {
     /// <summary>Registers only the invocation routes available to this host.</summary>
+    /// <param name="builder">The web application builder for the host.</param>
+    /// <param name="includeSearch">Whether this host probes the Memories search dependency.</param>
     internal static void AddFoldersReadiness(this WebApplicationBuilder builder, bool includeSearch)
     {
+        ArgumentNullException.ThrowIfNull(builder);
         IConfiguration configuration = builder.Configuration;
         int lifetime = configuration.GetValue("Folders:Readiness:ObservationLifetimeSeconds", 30);
         if (lifetime is < 1 or > 3600)
@@ -56,21 +62,14 @@ internal static class ReadinessRegistration
             }
         });
 
-        string? configuredEndpoint = configuration["DAPR_HTTP_ENDPOINT"];
-        string? configuredPort = configuration["DAPR_HTTP_PORT"];
-        string endpoint = string.IsNullOrWhiteSpace(configuredEndpoint)
-            ? $"http://localhost:{(string.IsNullOrWhiteSpace(configuredPort) ? "3500" : configuredPort.Trim())}"
-            : configuredEndpoint.Trim();
-        if (!Uri.TryCreate(endpoint.TrimEnd('/') + "/v1.0/invoke/", UriKind.Absolute, out Uri? address)
-            || !address.IsLoopback || address.Scheme is not ("http" or "https") || address.UserInfo.Length != 0)
-        {
-            throw new InvalidOperationException("Readiness requires a local Dapr HTTP endpoint.");
-        }
+        Uri address = ResolveDaprInvokeBaseAddress(
+            configuration["DAPR_HTTP_ENDPOINT"],
+            configuration["DAPR_HTTP_PORT"]);
+        string? daprToken = ValidateDaprApiToken(configuration["DAPR_API_TOKEN"]);
 
-        string? daprToken = configuration["DAPR_API_TOKEN"];
         builder.Services.AddSingleton<IReadinessSnapshotSource>(sp =>
         {
-            var client = new HttpClient(new SocketsHttpHandler
+            HttpClient client = new(new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
                 UseCookies = false,
@@ -84,14 +83,75 @@ internal static class ReadinessRegistration
                 BaseAddress = address,
                 MaxResponseContentBufferSize = 32768,
             };
-            if (daprToken is { Length: > 0 })
+            try
             {
-                client.DefaultRequestHeaders.Add("dapr-api-token", daprToken);
+                if (daprToken is not null)
+                {
+                    client.DefaultRequestHeaders.Add("dapr-api-token", daprToken);
+                }
+
+                return new LiveReadinessSnapshotSource(sp.GetRequiredService<DaprClient>(), client,
+                    sp.GetRequiredService<ReadinessObservations>(), sp.GetRequiredService<IUtcClock>(),
+                    TimeSpan.FromSeconds(lifetime), tenants, eventStore, memories);
+            }
+            catch
+            {
+                client.Dispose();
+                throw;
+            }
+        });
+    }
+
+    private static Uri ResolveDaprInvokeBaseAddress(string? configuredEndpoint, string? configuredPort)
+    {
+        Uri rawEndpoint;
+        if (string.IsNullOrWhiteSpace(configuredEndpoint))
+        {
+            int port = 3500;
+            if (!string.IsNullOrWhiteSpace(configuredPort)
+                && (!int.TryParse(configuredPort.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out port)
+                    || port < 1
+                    || port > IPEndPoint.MaxPort))
+            {
+                throw new InvalidOperationException("Readiness requires a local Dapr HTTP endpoint.");
             }
 
-            return new LiveReadinessSnapshotSource(sp.GetRequiredService<DaprClient>(), client,
-                sp.GetRequiredService<ReadinessObservations>(), sp.GetRequiredService<IUtcClock>(),
-                TimeSpan.FromSeconds(lifetime), tenants, eventStore, memories);
-        });
+            rawEndpoint = new Uri($"http://localhost:{port.ToString(CultureInfo.InvariantCulture)}/", UriKind.Absolute);
+        }
+        else if (!Uri.TryCreate(configuredEndpoint.Trim(), UriKind.Absolute, out Uri? parsed)
+            || !parsed.IsLoopback
+            || parsed.Scheme is not ("http" or "https")
+            || parsed.UserInfo.Length != 0
+            || parsed.AbsolutePath is not ("/" or "")
+            || parsed.Query.Length != 0
+            || parsed.Fragment.Length != 0)
+        {
+            throw new InvalidOperationException("Readiness requires a local Dapr HTTP endpoint.");
+        }
+        else
+        {
+            rawEndpoint = parsed;
+        }
+
+        return new Uri(rawEndpoint, "/v1.0/invoke/");
+    }
+
+    private static string? ValidateDaprApiToken(string? rawToken)
+    {
+        if (string.IsNullOrWhiteSpace(rawToken))
+        {
+            return null;
+        }
+
+        string trimmed = rawToken.Trim();
+        foreach (char character in trimmed)
+        {
+            if ((character < 0x20 && character != '\t') || character >= 0x7F)
+            {
+                throw new InvalidOperationException("DAPR_API_TOKEN contains invalid HTTP header characters.");
+            }
+        }
+
+        return trimmed;
     }
 }

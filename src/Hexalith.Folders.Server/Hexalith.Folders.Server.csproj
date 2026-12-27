@@ -50,6 +50,9 @@
   <ItemGroup>
     <ProjectReference Include="../Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj" />
     <Compile Include="../Hexalith.Folders.Contracts/Routing/Payloads/FoldersCommandPayloads.cs" Link="Routing/FoldersCommandPayloads.cs" />
+    <Compile Include="../shared/AdapterCore/BearerTransportPolicy.cs" Link="AdapterCore/BearerTransportPolicy.cs" />
+    <Compile Include="../shared/AdapterCore/LoopbackBypassProxy.cs" Link="AdapterCore/LoopbackBypassProxy.cs" />
+    <Compile Include="../shared/AdapterCore/UnsafeBearerTransportException.cs" Link="AdapterCore/UnsafeBearerTransportException.cs" />
     <Compile Include="../shared/CredentialFiles/*.cs" Link="CredentialFiles/%(Filename)%(Extension)" />
     <Compile Include="../shared/CredentialFileConfiguration/*.cs" Link="CredentialFileConfiguration/%(Filename)%(Extension)" />
     <Compile Include="../shared/HostSecurity/*.cs" Link="HostSecurity/%(Filename)%(Extension)" />

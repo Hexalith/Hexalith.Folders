@@ -203,6 +203,10 @@ public sealed class DaprPolicyConformanceTests
         documentation.ShouldContain("per component instance");
         documentation.ShouldContain("multiple replicas");
         documentation.ShouldContain("restart and reclaimed deliveries");
+        documentation.ShouldContain("dapr.io/app-port: \"8081\"");
+        documentation.ShouldContain("Folders__Dapr__AppChannelPort: \"8081\"");
+        documentation.ShouldContain("Folders:Dapr:AppChannelAddress");
+        documentation.ShouldContain("omitted from `<ContainerPort>`");
         string repair = File.ReadAllText(RepositoryPath("docs/operations/folder-permission-projection-recovery.md"));
         repair.ShouldContain("per component instance");
         repair.ShouldContain("guarantees global ordering");
@@ -514,7 +518,7 @@ public sealed class DaprPolicyConformanceTests
         runbook.ShouldContain("`" + secret + "` secret's `" + secretReference.GetScalar("key") + "` key");
         runbook.ShouldContain("pods/portforward");
         runbook.ShouldContain("--address 127.0.0.1");
-        runbook.ShouldContain("18080:8080");
+        runbook.ShouldContain("18080:8081");
         runbook.ShouldContain("`dapr-api-token` header");
         runbook.ShouldContain("Missing or wrong tokens must return 401");
         runbook.ShouldContain("never print it");

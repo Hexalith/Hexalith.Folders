@@ -121,12 +121,45 @@ public sealed class UiSecurityHardeningTests
 
         IDictionary<string, string?> httpsRelaxedMetadata = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
         httpsRelaxedMetadata[$"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata"] = "false";
-        (IServiceCollection relaxedServices, _, _) = CompositionRootFactory.Build(httpsRelaxedMetadata, CompositionRoot.TestEnvironmentName);
-        await using ServiceProvider relaxedProvider = relaxedServices.BuildServiceProvider(validateScopes: true);
-        relaxedProvider
-            .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
-            .Get(FrontComposerTokenRelayServiceExtensions.OidcChallengeScheme)
-            .RequireHttpsMetadata.ShouldBeFalse();
+        InvalidOperationException relaxedEx = Should.Throw<InvalidOperationException>(
+            () => CompositionRootFactory.Build(httpsRelaxedMetadata, CompositionRoot.TestEnvironmentName));
+        relaxedEx.Message.ShouldContain("RequireHttpsMetadata must be true outside Development");
+    }
+
+    [Theory]
+    [InlineData("https://user:pass@keycloak.invalid/realms/hexalith")]
+    [InlineData("https://keycloak.invalid/realms/hexalith?foo=bar")]
+    [InlineData("https://keycloak.invalid/realms/hexalith#frag")]
+    [InlineData("https:///realms/hexalith")]
+    public void OidcAuthorityValidation_RejectsUserInfoQueryFragmentAndBlankHost(string invalidAuthority)
+    {
+        IDictionary<string, string?> config = CompositionRootFactory.WithAuthority(invalidAuthority);
+        Should.Throw<InvalidOperationException>(() => CompositionRootFactory.Build(config, Environments.Production));
+        Should.Throw<InvalidOperationException>(() => CompositionRootFactory.Build(config, Environments.Development));
+    }
+
+    [Fact]
+    public async Task UiSdkClient_DisablesCookiesUsesLoopbackBypassProxyAndRejectsUserInfoUris()
+    {
+        IDictionary<string, string?> config = CompositionRootFactory.WithAuthority("https://keycloak.invalid/realms/hexalith");
+        config["Folders:Client:BaseAddress"] = "https://folders.example.invalid/";
+        (IServiceCollection services, _, _) = CompositionRootFactory.Build(config, Environments.Production);
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+
+        IHttpMessageHandlerFactory factory = provider.GetRequiredService<IHttpMessageHandlerFactory>();
+        HttpMessageHandler handler = factory.CreateHandler(typeof(Hexalith.Folders.Client.Generated.IClient).Name);
+        while (handler is DelegatingHandler delegating)
+        {
+            handler = delegating.InnerHandler!;
+        }
+
+        SocketsHttpHandler primary = handler.ShouldBeOfType<SocketsHttpHandler>();
+        primary.UseCookies.ShouldBeFalse();
+        primary.AllowAutoRedirect.ShouldBeFalse();
+        primary.Proxy.ShouldBeOfType<Hexalith.Folders.AdapterCore.LoopbackBypassProxy>();
+
+        Hexalith.Folders.AdapterCore.BearerTransportPolicy.IsAllowed(new Uri("https://user:pass@folders.example.invalid/")).ShouldBeFalse();
+        Hexalith.Folders.AdapterCore.BearerTransportPolicy.IsAllowed(new Uri("http://user:pass@localhost:8080/")).ShouldBeFalse();
     }
 
     [Fact]

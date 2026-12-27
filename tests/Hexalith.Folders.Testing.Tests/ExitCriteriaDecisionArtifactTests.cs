@@ -472,7 +472,7 @@ public sealed class ExitCriteriaDecisionArtifactTests
 
         string[] jwtBearerSettings =
         [
-            "ClockSkew = TimeSpan.FromSeconds(30)",
+            "ClockSkew = TimeSpan.FromSeconds(60)",
             "RequireExpirationTime = true",
             "RequireSignedTokens = true",
             "ValidateIssuer = true",

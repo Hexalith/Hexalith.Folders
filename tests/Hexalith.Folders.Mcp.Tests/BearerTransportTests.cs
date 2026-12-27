@@ -63,6 +63,8 @@ public sealed class BearerTransportTests
     [InlineData("http://[::ffff:126.255.255.255]/")]
     [InlineData("http://2147483648/")]
     [InlineData("http://126.255.255.255/")]
+    [InlineData("https://user:pass@remote.invalid/")]
+    [InlineData("http://user:pass@localhost/")]
     [InlineData("ftp://localhost/private")]
     [InlineData("/relative")]
     [InlineData(null)]

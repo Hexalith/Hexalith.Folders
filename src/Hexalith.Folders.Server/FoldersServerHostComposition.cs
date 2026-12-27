@@ -66,7 +66,10 @@ public static partial class FoldersServerHostComposition
         // Validate before any registration so an invalid mode fails host startup.
         FoldersApiRoutingMode mode = FoldersApiRouting.ResolveMode(builder.Configuration);
 
-        builder.Services.AddFoldersIngress(builder.Configuration, actorClaim: "sub");
+        builder.Services.AddFoldersIngress(
+            builder.Configuration,
+            actorClaim: "sub",
+            isAppChannel: static context => context.Features.Get<IDaprAppChannelConnectionFeature>() is not null);
         builder.Services.AddFoldersServer();
         if (!builder.Environment.IsDevelopment())
         {
@@ -187,7 +190,7 @@ public static partial class FoldersServerHostComposition
             // selects an endpoint. V1Only keeps the implicit routing position unchanged.
             // The candidate seam reads the body and can short-circuit before endpoint routing.
             // Admit authenticated requests before that work. Preserve its anonymous denial path.
-            app.UseWhen(static context => context.User.Identity?.IsAuthenticated == true
+            app.UseWhen(static context => Pd10V2CandidateCompatibilitySeam.IsAdmissibleHumanCandidateRequest(context)
                 && Pd10V2CandidateCompatibilitySeam.IsCandidatePath(context.Request.Path.Value ?? string.Empty), branch =>
             {
                 branch.UseFoldersIngress(RequestBodyLimit, Pd10V2CandidateCompatibilitySeam.DeferInputLimit);

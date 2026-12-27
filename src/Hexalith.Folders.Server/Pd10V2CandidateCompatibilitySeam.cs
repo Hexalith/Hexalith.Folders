@@ -207,18 +207,10 @@ public static partial class Pd10V2CandidateCompatibilitySeam
             {
                 ITenantContextAccessor tenant = context.RequestServices.GetRequiredService<ITenantContextAccessor>();
                 bool isTestTenantAccessor = tenant is not HttpContextTenantContextAccessor;
-                bool hasWorkloadClaims = context.User.HasClaim(static claim =>
-                    claim.Type is EventStoreWorkloadAuthenticationDefaults.WorkloadClaimType
-                        or EventStoreWorkloadAuthenticationDefaults.ChannelClaimType
-                        or EventStoreWorkloadAuthenticationDefaults.OperationClaimType);
-                bool hasConflictingCredentials =
-                    context.Request.Headers.ContainsKey(EventStoreWorkloadAuthenticationDefaults.AssertionHeaderName)
-                    || context.Request.Headers.ContainsKey(DaprAppChannelToken.HeaderName)
-                    || context.Request.Headers.Authorization.Count > 1;
-                bool isHumanPrincipal = !hasWorkloadClaims
-                    && !hasConflictingCredentials
-                    && (EventStoreHttpHostSecurityExtensions.IsHuman(context.User)
-                        || (isTestTenantAccessor && context.User.Identity?.IsAuthenticated != true));
+                bool isHumanPrincipal = IsAdmissibleHumanCandidateRequest(context)
+                    || (!HasNonHumanOrConflictingCredentials(context)
+                        && isTestTenantAccessor
+                        && context.User.Identity?.IsAuthenticated != true);
                 hasAuthenticatedIdentity = isHumanPrincipal
                     && !string.IsNullOrWhiteSpace(tenant.AuthoritativeTenantId)
                     && !string.IsNullOrWhiteSpace(tenant.PrincipalId);
@@ -1866,9 +1858,28 @@ public static partial class Pd10V2CandidateCompatibilitySeam
     /// <summary>Records an ingress refusal without exposing it before candidate authorization.</summary>
     internal static void DeferInputLimit(HttpContext context) => context.Items[DeferredInputLimitItem] = true;
 
+    /// <summary>Determines whether the request carries a non-conflicting authenticated human principal admissible to pre-seam candidate ingress.</summary>
+    /// <param name="context">The current HTTP context.</param>
+    /// <returns><see langword="true"/> only for authenticated human principals without workload claims or conflicting credentials.</returns>
+    internal static bool IsAdmissibleHumanCandidateRequest(HttpContext context)
+        => !HasNonHumanOrConflictingCredentials(context)
+            && EventStoreHttpHostSecurityExtensions.IsHuman(context.User);
+
+    private static bool HasNonHumanOrConflictingCredentials(HttpContext context)
+        => context.User.HasClaim(static claim =>
+                claim.Type is EventStoreWorkloadAuthenticationDefaults.WorkloadClaimType
+                    or EventStoreWorkloadAuthenticationDefaults.ChannelClaimType
+                    or EventStoreWorkloadAuthenticationDefaults.OperationClaimType)
+            || context.Request.Headers.ContainsKey(EventStoreWorkloadAuthenticationDefaults.AssertionHeaderName)
+            || context.Request.Headers.ContainsKey(DaprAppChannelToken.HeaderName)
+            || context.Request.Headers.Authorization.Count > 1;
+
     /// <summary>Identifies paths handled by the candidate seam before routing.</summary>
+    /// <param name="path">The request path to inspect.</param>
+    /// <returns><see langword="true"/> when <paramref name="path"/> targets the <c>/api/v2</c> candidate surface.</returns>
     internal static bool IsCandidatePath(string path)
-        => path == CandidatePrefix || path.StartsWith(CandidatePrefix + "/", StringComparison.Ordinal);
+        => string.Equals(path, CandidatePrefix, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(CandidatePrefix + "/", StringComparison.OrdinalIgnoreCase);
 
     private static string? Value(IReadOnlyDictionary<string, string> values, string key)
         => values.TryGetValue(key, out string? value) ? value : null;

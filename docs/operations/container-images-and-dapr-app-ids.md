@@ -76,6 +76,12 @@ Without it, folder events publish to a per-tenant topic the worker never subscri
 
 The same sanitized sidecar bindings require one Kubernetes app-channel secret per callback host. The `folders` deployment uses `hexalith-folders-server-app-token`; `folders-workers` uses `hexalith-folders-workers-app-token`; `tenants` uses `hexalith-tenants-app-token`. Each sidecar reads its secret through `dapr.io/app-token-secret`, and the matching application container reads the `token` key as `APP_API_TOKEN`. Provision all three secrets through the deployment secret manager before rollout; the manifest contains references only.
 
+Production deployments of `hexalith-folders-server` and `hexalith-folders-workers` also isolate all Dapr sidecar callbacks (and, on Workers, all `SidecarChannelPolicy`-protected routes including `/ready`, `/`, and `/maintenance/folder-permissions/reset`) onto a dedicated loopback-only app-channel listener:
+
+- Set the pod annotation `dapr.io/app-port: "8081"` and the matching container environment variable `Folders__Dapr__AppChannelPort: "8081"` (matching `deploy/dapr/production/sidecar-config-bindings.yaml`). Outside Development, startup fails closed if `Folders:Dapr:AppChannelPort` is absent, zero, out of range, or collides with any public listener port.
+- `Folders:Dapr:AppChannelAddress` defaults to `127.0.0.1` and accepts only a literal loopback IP address (`127.0.0.1` or `::1`); non-loopback or non-IP values fail startup.
+- Keep port `8081` omitted from `<ContainerPort>` metadata (images expose port `8080` only), Kubernetes `Service` specs, and `Ingress` resources so callbacks are unreachable from public or pod-network callers. Public port `8080` rejects callback routes with HTTP 404, and loopback port `8081` rejects non-callback routes with HTTP 404.
+
 EventStore and Folders Server also read the same `signing-key` value from the `hexalith-human-authority-receipt-signing-key` secret as `Authentication__HumanAuthorityReceipt__SigningKey`. Provision this shared secret through the deployment secret manager; keep its material outside source. It must be Base64 encoding of at least 32 random decoded bytes. Rotate it with EventStore and Folders Server quiesced together: allow in-flight receipts to drain, install the same replacement in both hosts, then resume traffic after both reload. The codec supports one signing key, so a rolling mixed-key window would reject mutations.
 
 The EventStore fragment also requires these reference-only bindings:

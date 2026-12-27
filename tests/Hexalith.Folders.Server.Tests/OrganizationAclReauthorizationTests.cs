@@ -53,12 +53,15 @@ public sealed class OrganizationAclReauthorizationTests
         CommandEnvelope command = Command(commandType);
         DomainServiceCurrentState? state = commandType == FoldersServerModule.InitializeOrganizationAclBaselineCommandType
             ? null : RetainedBaseline();
+        HttpStatusCode expectedStatus = failure is "membership" or "owner" or "disabled"
+            ? HttpStatusCode.Forbidden
+            : HttpStatusCode.ServiceUnavailable;
         for (int evaluation = 0; evaluation < 2; evaluation++)
         {
             tenants.Reset();
             using HttpResponseMessage response = await client.PostAsJsonAsync(FoldersServerModule.ProcessRoute,
                 new DomainServiceRequest(command, state), TestContext.Current.CancellationToken);
-            response.StatusCode.ShouldBeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.ServiceUnavailable);
+            response.StatusCode.ShouldBe(expectedStatus, $"{commandType}/{failure}/read={failureRead}");
             string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             body.ShouldContain("metadata_only");
             body.ShouldNotContain("events");

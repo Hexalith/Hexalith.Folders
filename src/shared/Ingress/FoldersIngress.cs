@@ -32,6 +32,7 @@ internal static class FoldersIngress
     /// <param name="usePlatformIdentityQuota">Optional predicate identifying verified requests whose identity quota or exemption is owned by the chained platform limiter.</param>
     /// <param name="isPlatformExempt">Optional predicate identifying verified requests that are exempt from host concurrency and identity limits when a platform limiter is chained.</param>
     /// <param name="usePriorOnRejected">Optional predicate identifying requests that preserve a pre-existing host <see cref="RateLimiterOptions.OnRejected"/> handler.</param>
+    /// <param name="isAppChannel">Optional predicate identifying loopback Dapr app-channel requests so public traffic cannot starve callback concurrency.</param>
     internal static void AddFoldersIngress(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -42,7 +43,8 @@ internal static class FoldersIngress
         string actorClaim = ClaimTypes.NameIdentifier,
         Func<HttpContext, bool>? usePlatformIdentityQuota = null,
         Func<HttpContext, bool>? isPlatformExempt = null,
-        Func<HttpContext, bool>? usePriorOnRejected = null)
+        Func<HttpContext, bool>? usePriorOnRejected = null,
+        Func<HttpContext, bool>? isAppChannel = null)
     {
         services.AddOptions<FoldersServerIngressOptions>().Configure(options =>
         {
@@ -93,11 +95,17 @@ internal static class FoldersIngress
                     ? RateLimitPartition.GetNoLimiter("probe")
                     : hasPlatform && isPlatformExempt?.Invoke(context) == true
                         ? RateLimitPartition.GetNoLimiter("exempt")
-                        : RateLimitPartition.GetConcurrencyLimiter(IsInteractive(context) ? "interactive" : "http", kind => new ConcurrencyLimiterOptions
-                        {
-                            PermitLimit = kind == "interactive" ? limits.InteractiveConcurrencyLimit : limits.ConcurrencyLimit,
-                            QueueLimit = 0,
-                        }));
+                        : isAppChannel?.Invoke(context) == true
+                            ? RateLimitPartition.GetConcurrencyLimiter("app-channel", _ => new ConcurrencyLimiterOptions
+                            {
+                                PermitLimit = limits.ConcurrencyLimit,
+                                QueueLimit = 0,
+                            })
+                            : RateLimitPartition.GetConcurrencyLimiter(IsInteractive(context) ? "interactive" : "http", kind => new ConcurrencyLimiterOptions
+                            {
+                                PermitLimit = kind == "interactive" ? limits.InteractiveConcurrencyLimit : limits.ConcurrencyLimit,
+                                QueueLimit = 0,
+                            }));
             limiter.GlobalLimiter = platform is not null
                 ? PartitionedRateLimiter.CreateChained(global, identity, platform)
                 : PartitionedRateLimiter.CreateChained(global, identity);
@@ -272,7 +280,10 @@ internal static class FoldersIngress
     }
 
     private static bool IsProbe(HttpContext context)
-        => context.Request.Path.Value is "/health" or "/alive" or "/ready"
+        => HttpMethods.IsGet(context.Request.Method)
+            && context.Request.Path.Value is "/health" or "/alive" or "/ready"
+            && context.Request.ContentLength is null or 0
+            && !context.Request.Headers.ContainsKey("Transfer-Encoding")
             && context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true;
 
     private static Task RejectAsync(HttpContext context, int status)

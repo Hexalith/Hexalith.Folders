@@ -102,15 +102,32 @@ public sealed class DaprAppChannelAndBearerBoundaryTests
                 readyOk.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
             }
 
-            // Insecure non-HTTPS non-loopback Bearer request is rejected at the guard before authentication.
+            // Insecure non-HTTPS non-loopback Bearer request carrying a valid human JWT is rejected at the guard
+            // BEFORE authentication with the v1 OpenAPI ProblemDetails envelope (correlationId + details.evidenceSource).
             using (HttpRequestMessage insecureBearer = new(HttpMethod.Get, "/"))
             {
                 insecureBearer.Headers.Host = "api.example.invalid";
-                insecureBearer.Headers.Authorization = new AuthenticationHeaderValue("Bearer", BearerTokenSentinel);
+                insecureBearer.Headers.Authorization = new AuthenticationHeaderValue("Bearer", humanToken);
                 using HttpResponseMessage rejectedBearer = await publicClient.SendAsync(insecureBearer, TestContext.Current.CancellationToken);
                 rejectedBearer.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+                rejectedBearer.Headers.CacheControl?.NoStore.ShouldBeTrue();
+                rejectedBearer.Headers.WwwAuthenticate.ToString().ShouldContain("Bearer");
                 string body = await rejectedBearer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-                body.ShouldNotContain(BearerTokenSentinel, Case.Sensitive);
+                body.ShouldNotContain(humanToken, Case.Sensitive);
+                using JsonDocument problem = JsonDocument.Parse(body);
+                problem.RootElement.GetProperty("code").GetString().ShouldBe("authentication_denied");
+                problem.RootElement.GetProperty("correlationId").GetString().ShouldNotBeNullOrWhiteSpace();
+                problem.RootElement.GetProperty("details").GetProperty("evidenceSource").GetString().ShouldBe("http_boundary");
+                problem.RootElement.GetProperty("details").GetProperty("visibility").GetString().ShouldBe("metadata_only");
+            }
+
+            // IPv4-mapped IPv6 non-127.0.0.1 host (::ffff:127.1.2.3) is rejected consistently with BearerTransportPolicy.
+            using (HttpRequestMessage mappedNonLoopbackHost = new(HttpMethod.Get, "/"))
+            {
+                mappedNonLoopbackHost.Headers.Host = "[::ffff:127.1.2.3]";
+                mappedNonLoopbackHost.Headers.Authorization = new AuthenticationHeaderValue("Bearer", humanToken);
+                using HttpResponseMessage rejectedMapped = await publicClient.SendAsync(mappedNonLoopbackHost, TestContext.Current.CancellationToken);
+                rejectedMapped.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
             }
 
             // Retired legacy probe aliases return 404 on the public listener (anonymous and authenticated).
@@ -265,6 +282,84 @@ public sealed class DaprAppChannelAndBearerBoundaryTests
     }
 
     [Fact]
+    public async Task ProductionServer_RefusesMissingAppApiTokenAtStartup()
+    {
+        WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder(new Dictionary<string, string?>
+        {
+            [DaprAppChannelToken.ConfigurationKey] = null,
+            ["Folders:Dapr:AppChannelPort"] = "18090",
+            [WebHostDefaults.ServerUrlsKey] = "http://127.0.0.1:0",
+        });
+
+        InvalidOperationException ex = await Should.ThrowAsync<InvalidOperationException>(async () =>
+        {
+            WebApplication app = builder.Build();
+            try
+            {
+                app.UseFoldersServerPipeline();
+                await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                await app.DisposeAsync().ConfigureAwait(false);
+            }
+        });
+        ex.Message.ShouldContain(DaprAppChannelToken.ConfigurationKey, Case.Sensitive);
+    }
+
+    [Theory]
+    [InlineData(true, "api.example.invalid", "10.0.0.5", "10.0.0.1", true)]
+    [InlineData(false, "api.example.invalid", "127.0.0.1", "127.0.0.1", false)]
+    [InlineData(false, "127.0.0.1", "127.0.0.1", null, false)]
+    [InlineData(false, "127.0.0.1", null, "127.0.0.1", false)]
+    [InlineData(false, "127.0.0.1", "10.0.0.5", "127.0.0.1", false)]
+    [InlineData(false, "127.0.0.1", "127.0.0.1", "10.0.0.5", false)]
+    [InlineData(false, "[::ffff:127.1.2.3]", "127.0.0.1", "127.0.0.1", false)]
+    [InlineData(false, "[::ffff:127.0.0.1]", "127.0.0.1", "127.0.0.1", true)]
+    public async Task BearerTransportGuard_EnforcesHttpsLoopbackHostAndNonNullEndpointsOutsideTestServer(
+        bool isHttps,
+        string host,
+        string? remoteIp,
+        string? localIp,
+        bool expectedAllowed)
+    {
+        bool reachedNext = false;
+        ApplicationBuilder appBuilder = new(new ServiceCollection().BuildServiceProvider());
+        Hexalith.Folders.HostSecurity.BearerTransportGuardExtensions.UseBearerTransportGuard(appBuilder);
+        appBuilder.Run(context =>
+        {
+            reachedNext = true;
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            return Task.CompletedTask;
+        });
+
+        RequestDelegate pipeline = appBuilder.Build();
+        DefaultHttpContext context = new()
+        {
+            RequestServices = new ServiceCollection().BuildServiceProvider(),
+        };
+        context.Request.Scheme = isHttps ? "https" : "http";
+        context.Request.Host = new HostString(host);
+        context.Request.Headers.Authorization = $"Bearer {BearerTokenSentinel}";
+        context.Connection.RemoteIpAddress = remoteIp is null ? null : IPAddress.Parse(remoteIp);
+        context.Connection.LocalIpAddress = localIp is null ? null : IPAddress.Parse(localIp);
+        using MemoryStream bodyStream = new();
+        context.Response.Body = bodyStream;
+
+        await pipeline(context);
+
+        reachedNext.ShouldBe(expectedAllowed);
+        context.Response.StatusCode.ShouldBe(expectedAllowed ? StatusCodes.Status200OK : StatusCodes.Status401Unauthorized);
+        if (!expectedAllowed)
+        {
+            bodyStream.Position = 0;
+            using JsonDocument problem = await JsonDocument.ParseAsync(bodyStream, cancellationToken: TestContext.Current.CancellationToken);
+            problem.RootElement.GetProperty("correlationId").GetString().ShouldNotBeNullOrWhiteSpace();
+            problem.RootElement.GetProperty("details").GetProperty("evidenceSource").GetString().ShouldBe("http_boundary");
+        }
+    }
+
+    [Fact]
     public async Task DevelopmentServer_PermitsSinglePortFallbackWhenAppChannelPortUnset()
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
@@ -367,6 +462,21 @@ public sealed class DaprAppChannelAndBearerBoundaryTests
                 auditSink.Records.Count.ShouldBe(1);
                 auditSink.Records[0].Operation.ShouldBe("ListFolderAclEntries");
                 auditSink.Records[0].OperationFamily.ShouldBe("folder-administration");
+                auditSink.Records[0].Result.ShouldBe("deny");
+            }
+
+            // 0b. Mixed-case /API/V2/... insecure Bearer also emits canonical PD10 401 envelope + single deny audit.
+            auditSink.Records.Clear();
+            using (HttpRequestMessage upperCaseInsecureV2 = new(HttpMethod.Get, $"/API/V2/folders/{FolderId}/acl"))
+            {
+                upperCaseInsecureV2.Headers.Host = "api.example.invalid";
+                upperCaseInsecureV2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", humanToken);
+                using HttpResponseMessage response = await client.SendAsync(upperCaseInsecureV2, TestContext.Current.CancellationToken);
+                response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+                using JsonDocument problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+                problem.RootElement.GetProperty("code").GetString().ShouldBe("authentication_required");
+                problem.RootElement.GetProperty("correlationId").GetString().ShouldNotBeNullOrWhiteSpace();
+                auditSink.Records.Count.ShouldBe(1);
                 auditSink.Records[0].Result.ShouldBe("deny");
             }
 
@@ -556,6 +666,59 @@ public sealed class DaprAppChannelAndBearerBoundaryTests
             problem.RootElement.GetProperty("category").GetString().ShouldBe("read_model_unavailable");
             problem.RootElement.GetProperty("code").GetString().ShouldBe("projection_unavailable");
             problem.RootElement.GetProperty("retryable").GetBoolean().ShouldBeTrue();
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task V2Seam_WorkloadAndMixedCredentialsBypassPreSeamIngressAndStillEmitCanonical401AndAudit()
+    {
+        using RSA rsa = RSA.Create(2048);
+        RsaSecurityKey key = new(rsa) { KeyId = "v2-ingress-order" };
+        RecordingAuditSink auditSink = new();
+
+        WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder(new Dictionary<string, string?>
+        {
+            [FoldersApiRouting.ModeConfigurationKey] = nameof(FoldersApiRoutingMode.Coexistence),
+            ["Folders:Ingress:PermitLimit"] = "1",
+        });
+        ConfigureSigning(builder, key, JwtBearerDefaults.AuthenticationScheme);
+        builder.Services.RemoveAll<IPd10AuthorizationAuditSink>();
+        builder.Services.AddSingleton<IPd10AuthorizationAuditSink>(auditSink);
+
+        await using WebApplication app = builder.Build();
+        app.UseFoldersServerPipeline();
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+            string route = $"/api/v2/folders/{FolderId}/acl";
+            string humanToken = CreateToken(key, isWorkload: false);
+            string workloadToken = CreateToken(key, isWorkload: true, operation: EventStoreWorkloadOperations.DomainServiceQuery);
+
+            // Repeat more times than PermitLimit (1): non-human/mixed credentials must never be throttled with 429
+            // by pre-seam UseFoldersIngress before Pd10V2CandidateCompatibilitySeam denies them with canonical 401 + audit.
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                auditSink.Records.Clear();
+                using HttpRequestMessage workloadReq = new(HttpMethod.Get, route);
+                workloadReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workloadToken);
+                using HttpResponseMessage workloadResp = await client.SendAsync(workloadReq, TestContext.Current.CancellationToken);
+                workloadResp.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+                auditSink.Records.Count.ShouldBe(1);
+
+                auditSink.Records.Clear();
+                using HttpRequestMessage mixedReq = new(HttpMethod.Get, route);
+                mixedReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", humanToken);
+                mixedReq.Headers.Add(DaprAppChannelToken.HeaderName, "conflicting-channel-token");
+                using HttpResponseMessage mixedResp = await client.SendAsync(mixedReq, TestContext.Current.CancellationToken);
+                mixedResp.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+                auditSink.Records.Count.ShouldBe(1);
+            }
         }
         finally
         {

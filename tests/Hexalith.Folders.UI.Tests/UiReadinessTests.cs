@@ -203,9 +203,10 @@ public sealed class UiReadinessTests
         await ui.StopAsync(cancellation);
     }
 
-    /// <summary>Rejects missing, non-HTTPS remote, and credential-bearing Server base addresses without sending bearer tokens.</summary>
+    /// <summary>Rejects missing, malformed, non-HTTPS remote, and credential-bearing Server base addresses without sending bearer tokens.</summary>
     [Theory]
     [InlineData(null)]
+    [InlineData("not-a-valid-uri")]
     [InlineData("http://remote.invalid")]
     [InlineData("https://user:pass@localhost:8443")]
     public async Task ReadinessRejectsUnsafeOrMissingServerBaseAddress(string? baseAddress)
@@ -230,6 +231,22 @@ public sealed class UiReadinessTests
         await ui.StartAsync(cancellation);
         try
         {
+            // Missing session token must return 401 BEFORE BaseAddress is inspected even when BaseAddress is missing/malformed.
+            CookieAuthenticationOptions cookies = ui.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+            ClaimsPrincipal principal = new(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, "operator")], CookieAuthenticationDefaults.AuthenticationScheme));
+            AuthenticationTicket noTokenTicket = new(principal, new AuthenticationProperties(), CookieAuthenticationDefaults.AuthenticationScheme);
+            using (HttpClient noTokenClient = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            {
+                BaseAddress = new Uri(ui.Urls.Single(), UriKind.Absolute),
+            })
+            {
+                noTokenClient.DefaultRequestHeaders.Add("Cookie", $"{cookies.Cookie.Name}={cookies.TicketDataFormat.Protect(noTokenTicket)}");
+                using HttpResponseMessage denied = await noTokenClient.GetAsync("/ready", cancellation);
+                denied.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            }
+
             using HttpClient client = CreateAuthenticatedClient(ui, "synthetic-operator-secret");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
             using HttpResponseMessage response = await client.GetAsync("/ready", cancellation);
@@ -245,6 +262,109 @@ public sealed class UiReadinessTests
         finally
         {
             await ui.StopAsync(cancellation);
+        }
+    }
+
+    /// <summary>Rejects UserInfo on a live listening loopback Server before any HTTP request or bearer token is sent.</summary>
+    [Fact]
+    public async Task ReadinessRejectsUserInfoAgainstLiveListeningLoopbackServerWithoutSendingBytes()
+    {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        int observations = 0;
+        WebApplicationBuilder serverBuilder = WebApplication.CreateBuilder();
+        serverBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using WebApplication server = serverBuilder.Build();
+        server.MapGet("/ready", () =>
+        {
+            Interlocked.Increment(ref observations);
+            return Results.Text("Healthy");
+        });
+        await server.StartAsync(cancellation);
+
+        Uri listeningUri = new(server.Urls.Single(), UriKind.Absolute);
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+            ApplicationName = typeof(Program).Assembly.GetName().Name,
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+        builder.Configuration[FoldersAuthenticationOptions.SectionName + ":Authority"] = "https://issuer.invalid";
+        builder.Configuration["Folders:Client:BaseAddress"] = $"http://user:pass@127.0.0.1:{listeningUri.Port}/";
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.AddFoldersUiHost();
+        await using WebApplication ui = builder.Build();
+        ui.UseUiPipeline();
+        await ui.StartAsync(cancellation);
+        try
+        {
+            using HttpClient client = CreateAuthenticatedClient(ui, "synthetic-operator-secret");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            using HttpResponseMessage response = await client.GetAsync("/ready", cancellation);
+            response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            observations.ShouldBe(0);
+        }
+        finally
+        {
+            await ui.StopAsync(cancellation);
+            await server.StopAsync(cancellation);
+        }
+    }
+
+    /// <summary>Preserves BaseAddress path prefixes when probing Server readiness and reports dependency_unavailable on secondary check failure.</summary>
+    [Fact]
+    public async Task ReadinessPreservesBaseAddressPathPrefixAndReportsSecondaryCheckFailure()
+    {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        int rootCalls = 0;
+        int prefixedCalls = 0;
+        WebApplicationBuilder serverBuilder = WebApplication.CreateBuilder();
+        serverBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using WebApplication server = serverBuilder.Build();
+        server.MapGet("/ready", () =>
+        {
+            Interlocked.Increment(ref rootCalls);
+            return Results.Text("Healthy");
+        });
+        server.MapGet("/folders-api/ready", () =>
+        {
+            Interlocked.Increment(ref prefixedCalls);
+            return Results.Text("Healthy");
+        });
+        await server.StartAsync(cancellation);
+
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+            ApplicationName = typeof(Program).Assembly.GetName().Name,
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+        builder.Configuration[FoldersAuthenticationOptions.SectionName + ":Authority"] = "https://issuer.invalid";
+        builder.Configuration["Folders:Client:BaseAddress"] = server.Urls.Single() + "/folders-api";
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.AddFoldersUiHost();
+        builder.Services.AddHealthChecks().AddCheck(
+            "secondary-failing-check",
+            () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy("secondary"),
+            tags: [new Hexalith.Commons.ServiceDefaults.HexalithServiceDefaultsOptions().ReadinessTag]);
+        await using WebApplication ui = builder.Build();
+        ui.UseUiPipeline();
+        await ui.StartAsync(cancellation);
+        try
+        {
+            using HttpClient client = CreateAuthenticatedClient(ui, "synthetic-operator");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            using HttpResponseMessage response = await client.GetAsync("/ready", cancellation);
+            response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));
+            doc.RootElement.GetProperty("status").GetString().ShouldBe("Unhealthy");
+            doc.RootElement.GetProperty("reasons").EnumerateArray().Select(static e => e.GetString()).ShouldContain("dependency_unavailable");
+            prefixedCalls.ShouldBe(1);
+            rootCalls.ShouldBe(0);
+        }
+        finally
+        {
+            await ui.StopAsync(cancellation);
+            await server.StopAsync(cancellation);
         }
     }
 

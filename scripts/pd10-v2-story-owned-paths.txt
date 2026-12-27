@@ -1307,6 +1307,7 @@ src/shared/CredentialFiles/WindowsIoStatus.cs
 src/shared/CredentialFiles/WindowsObjectAttributes.cs
 src/shared/CredentialFiles/WindowsUnicodeString.cs
 src/shared/HostSecurity/BearerTransportGuardExtensions.cs
+src/shared/HostSecurity/DaprAppChannelBindingHolder.cs
 src/shared/HostSecurity/DaprAppChannelBindingSettings.cs
 src/shared/HostSecurity/DaprAppChannelConnectionFeature.cs
 src/shared/HostSecurity/DaprAppChannelHostBuilderExtensions.cs

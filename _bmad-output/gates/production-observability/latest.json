@@ -5,6 +5,9 @@
   "diagnostic_policy": "metadata-only",
   "report_path": "_bmad-output/gates/production-observability/latest.json",
   "test_project": "tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj",
+  "discovered_test_count": 9,
+  "executed_test_count": 9,
+  "passed_test_count": 9,
   "canonical_inputs": [
     "deploy/observability/production/observability.yaml",
     "deploy/dapr/production/pubsub.yaml",
