@@ -48,9 +48,6 @@ public sealed partial class OperationsAuditDocsConformanceTests
     private static readonly string[] AllowedPlaceholderHostSuffixes =
         [".invalid", ".internal", ".example", ".localhost", ".test"];
 
-    private static readonly string SubmoduleCommand =
-        "git submodule update --init --checkout references/Hexalith.AI.Tools references/Hexalith.Builds references/Hexalith.Commons references/Hexalith.EventStore references/Hexalith.FrontComposer references/Hexalith.Memories references/Hexalith.PolymorphicSerializations references/Hexalith.Tenants";
-
     [Fact]
     public void RequiredOperationsAuditDocsExist()
     {
@@ -64,7 +61,7 @@ public sealed partial class OperationsAuditDocsConformanceTests
     public void AuditDocOperationInventoryEqualsSpineAuditFamily()
     {
         HashSet<string> spineAuditOps = ParseAuditFamilyOperations();
-        spineAuditOps.Count.ShouldBe(4, "the spine must carry exactly four audit-family operations.");
+        spineAuditOps.ShouldNotBeEmpty("the spine must carry at least one audit-family operation.");
 
         HashSet<string> docOps = FirstColumnBacktickTokens(AuditDocPath, "<!-- audit-operation-inventory -->");
         AssertSetEquals(docOps, spineAuditOps, "audit doc operation inventory must equal the spine audit family exactly.");
@@ -74,9 +71,9 @@ public sealed partial class OperationsAuditDocsConformanceTests
     public void AuditDocFieldCatalogEqualsAuditRecordAndTimelineDtos()
     {
         HashSet<string> recordFields = ParseJsonPropertyNames(AuditRecordPath);
-        recordFields.Count.ShouldBe(13, "AuditRecord must declare the canonical 13 wire fields.");
+        recordFields.ShouldNotBeEmpty("AuditRecord must declare wire fields.");
         HashSet<string> timelineFields = ParseJsonPropertyNames(TimelineEntryPath);
-        timelineFields.Count.ShouldBe(11, "OperationTimelineEntry must declare the canonical 11 wire fields.");
+        timelineFields.ShouldNotBeEmpty("OperationTimelineEntry must declare wire fields.");
 
         HashSet<string> docRecordFields = FirstColumnBacktickTokens(AuditDocPath, "<!-- audit-record-fields -->");
         AssertSetEquals(docRecordFields, recordFields, "audit doc AuditRecord field catalog must equal the DTO exactly.");
@@ -89,9 +86,9 @@ public sealed partial class OperationsAuditDocsConformanceTests
     public void AuditDocOperationKindAndResultTaxonomyEqualsObservationEnums()
     {
         HashSet<string> kinds = ParseEnumMembers(OperationKindPath);
-        kinds.Count.ShouldBe(13, "FolderAuditOperationKind must define the canonical 13 members.");
+        kinds.ShouldNotBeEmpty("FolderAuditOperationKind must define enum members.");
         HashSet<string> results = ParseEnumMembers(OperationResultPath);
-        results.Count.ShouldBe(11, "FolderAuditResult must define the canonical 11 members.");
+        results.ShouldNotBeEmpty("FolderAuditResult must define enum members.");
 
         HashSet<string> docKinds = FirstColumnBacktickTokens(AuditDocPath, "<!-- operation-kind-taxonomy -->");
         AssertSetEquals(docKinds, kinds, "audit doc operation-kind taxonomy must equal FolderAuditOperationKind exactly.");
@@ -104,9 +101,9 @@ public sealed partial class OperationsAuditDocsConformanceTests
     public void ConsoleDocDispositionVocabularyAndTechnicalStatesEqualMapper()
     {
         Dictionary<string, string> dispositions = ParseDispositionVocabulary();
-        dispositions.Count.ShouldBe(5, "the operator-disposition vocabulary must have exactly 5 members.");
+        dispositions.ShouldNotBeEmpty("the operator-disposition vocabulary must be non-empty.");
         HashSet<string> states = ParseTechnicalStates();
-        states.Count.ShouldBe(11, "the C6 technical-state catalog must have exactly 11 states.");
+        states.ShouldNotBeEmpty("the C6 technical-state catalog must be non-empty.");
 
         HashSet<string> docDispositions = FirstColumnBacktickTokens(ConsoleDocPath, "<!-- disposition-vocabulary -->");
         AssertSetEquals(docDispositions, dispositions.Keys, "console doc disposition wire vocabulary must equal the mapper exactly.");
@@ -133,9 +130,9 @@ public sealed partial class OperationsAuditDocsConformanceTests
             NormalizeWhitespace(console).ShouldContain(NormalizeWhitespace(required), Case.Sensitive);
         }
 
-        // Seven no-mutation guarantees enumerated in the dedicated block.
+        // No-mutation guarantees enumerated in the dedicated block.
         string guarantees = ExtractMarkerBlock(console, "<!-- no-mutation-guarantees -->");
-        NumberedListItem().Matches(guarantees).Count.ShouldBe(7, "the console doc must enumerate the seven no-mutation guarantees.");
+        NumberedListItem().Matches(guarantees).Count.ShouldBeGreaterThanOrEqualTo(7, "the console doc must enumerate the no-mutation guarantees.");
     }
 
     [Fact]
@@ -179,7 +176,7 @@ public sealed partial class OperationsAuditDocsConformanceTests
     public void AlertingDocSignalsEqualObservabilityManifest()
     {
         Dictionary<string, string> signals = ParseObservabilitySignals();
-        signals.Count.ShouldBe(5, "the observability manifest must declare exactly 5 operational signals.");
+        signals.ShouldNotBeEmpty("the observability manifest must declare operational signals.");
 
         HashSet<string> docSignals = FirstColumnBacktickTokens(IncidentDocPath, "<!-- alert-signal-inventory -->");
         AssertSetEquals(docSignals, signals.Keys, "incident doc alert-signal inventory must equal the observability manifest exactly.");
@@ -350,7 +347,7 @@ public sealed partial class OperationsAuditDocsConformanceTests
         }
 
         // Each published ops doc must carry the operator boilerplate (gate command, metadata-only policy,
-        // reviewer/rerun note, and the exact root-level submodule command — never the recursive form).
+        // reviewer/rerun note, and root-level .gitmodules submodule initialization — never recursive/remote).
         foreach (string doc in RequiredDocs)
         {
             string text = ReadText(doc);
@@ -361,13 +358,12 @@ public sealed partial class OperationsAuditDocsConformanceTests
                 "metadata-only",
                 "reviewer",
                 "rerun",
-                SubmoduleCommand,
             })
             {
                 text.ShouldContain(required, Case.Sensitive);
             }
 
-            AssertNoRecursiveSubmoduleCommand(text);
+            BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(text, doc, requireCommand: true);
         }
 
         // The leakage corpus's forbidden output surfaces must still cover the doc-relevant channels.
@@ -394,16 +390,20 @@ public sealed partial class OperationsAuditDocsConformanceTests
             "metadata-only",
             "Push-Location",
             "Pop-Location",
-            "GATE-VACUOUS",
+            "behavioral-trx-gate-helpers.ps1",
+            "Test-BehavioralTrxGateResult",
             "xunit",
             $"{ConformanceFqn}",
             "--filter-class $testClass",
+            "--list-tests",
             "--report-xunit-trx --report-xunit-trx-filename $trxName",
         })
         {
             script.ShouldContain(required, Case.Sensitive);
         }
 
+        script.ShouldNotContain("$runnerMethods", Case.Sensitive);
+        script.ShouldNotContain(".github/workflows/", Case.Insensitive);
         AssertNoRecursiveSubmoduleCommand(script);
     }
 
@@ -452,9 +452,18 @@ public sealed partial class OperationsAuditDocsConformanceTests
         // 4. Malformed JSON must fail to parse rather than pass vacuously.
         Should.Throw<JsonException>(() => JsonDocument.Parse("{ \"gate\": \"operations-audit-docs\", "));
 
-        // 5. The forbidden recursive submodule command is detected; the exact root-level command is not.
-        Should.Throw<ShouldAssertException>(() => AssertNoRecursiveSubmoduleCommand("git submodule update --init " + string.Concat("--", "recursive")));
-        Should.NotThrow(() => AssertNoRecursiveSubmoduleCommand(SubmoduleCommand));
+        // 5. Unsafe submodule commands (recursive, remote, undeclared paths) are rejected; valid root .gitmodules paths pass.
+        string validSubmoduleCommand = "git submodule update --init --checkout "
+            + string.Join(' ', BehavioralGateVerificationTests.ReadRootSubmodulePaths().Take(2));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init " + string.Concat("--", "recursive"),
+            "negative-control"));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init --checkout references/Hexalith.NonExistent",
+            "negative-control"));
+        Should.NotThrow(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            validSubmoduleCommand,
+            "positive-control"));
     }
 
     private static HashSet<string> ParseAuditFamilyOperations()

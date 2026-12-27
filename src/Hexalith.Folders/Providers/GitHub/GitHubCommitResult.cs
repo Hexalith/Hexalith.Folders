@@ -5,7 +5,8 @@ internal sealed record GitHubCommitResult(
     GitHubApiFailureCondition FailureCondition,
     TimeSpan? RetryAfter,
     string? CommitSha,
-    string? CreatedCommitSha)
+    string? CreatedCommitSha,
+    bool AdmissionDenied = false)
 {
     public static GitHubCommitResult Success(string commitSha)
     {
@@ -16,8 +17,9 @@ internal sealed record GitHubCommitResult(
     public static GitHubCommitResult Failure(
         GitHubApiFailureCondition condition,
         TimeSpan? retryAfter = null,
-        string? createdCommitSha = null)
-        => new(false, condition, retryAfter, null, createdCommitSha);
+        string? createdCommitSha = null,
+        bool admissionDenied = false)
+        => new(false, condition, retryAfter, null, createdCommitSha, admissionDenied);
 
     public override string ToString() => nameof(GitHubCommitResult);
 }

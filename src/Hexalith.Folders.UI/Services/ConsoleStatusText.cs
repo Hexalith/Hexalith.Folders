@@ -40,6 +40,7 @@ public static class ConsoleStatusText
         ["projection_stale"] = "The projection is stale; data shown may lag the source of truth.",
         ["projection_unavailable"] = "The projection is unavailable and cannot answer this query.",
         ["response_limit_exceeded"] = "The result exceeded the response size budget; narrow the scope.",
+        ["provider_rate_limited"] = "Requests are temporarily rate limited; wait briefly before retrying.",
         ["query_timeout"] = "The query timed out before completing; try again or narrow the scope.",
         ["concurrency_conflict"] = "The operation conflicted with newer state; refresh before retrying.",
         ["redacted"] = "The requested evidence is hidden by tenant policy.",

@@ -275,10 +275,10 @@ function Assert-NoRecursiveSubmoduleSetup {
     $recursiveToken = '--' + 'recursive'
     $recurseSubmodulesToken = '--' + 'recurse-submodules'
     foreach ($relativePath in @(
-            '.github/workflows/release.yml',
             'docs/operations/capacity-calibration.md',
             'tests/load/README.md',
-            'docs/exit-criteria/c0-c13-governance-evidence.yaml')) {
+            'docs/exit-criteria/c0-c13-governance-evidence.yaml',
+            'tests/tools/run-capacity-smoke-ci-gates.ps1')) {
         $fullPath = Join-Path $repositoryRoot $relativePath
         if (-not (Test-Path $fullPath)) {
             continue

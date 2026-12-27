@@ -5,7 +5,10 @@ param(
     [switch]$SkipRestoreBuild,
 
     [ValidateSet('Debug', 'Release')]
-    [string]$Configuration = 'Debug'
+    [string]$Configuration = 'Debug',
+
+    [Alias('ReportPath')]
+    [string]$OutputPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -18,41 +21,29 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 }
 
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $scriptRoot 'behavioral-trx-gate-helpers.ps1')
+
 $toolsParent = Join-Path $scriptRoot '..'
 $repositoryRoot = (Resolve-Path (Join-Path $toolsParent '..')).ProviderPath
-$reportDirectory = Join-Path $repositoryRoot '_bmad-output/gates/provider-error-docs'
-$reportPath = Join-Path $reportDirectory 'latest.json'
+$reportTarget = Resolve-GateReportTarget `
+    -RepositoryRoot $repositoryRoot `
+    -DefaultRelativePath '_bmad-output/gates/provider-error-docs/latest.json' `
+    -OutputPath $OutputPath
+$reportDirectory = $reportTarget.Directory
+$reportPath = $reportTarget.FullPath
+$reportPathMetadata = $reportTarget.ReportPathMetadata
 $pushed = $false
 $trxDirectory = $null
 $testProject = 'tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj'
 $testClass = 'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests'
-$runnerMethods = @(
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.RequiredProviderErrorDocsExist',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderDocCapabilityOperationInventoryEqualsCatalog',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderDocCredentialModeInventoryEqualsEnum',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderDocReadinessResultCodeInventoryEqualsEnum',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderDocFailureCategoryInventoryEqualsEnumAndRetryability',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderDocForgejoSupportedVersionsEqualCatalogAndPinDrift',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderDocGitHubBehaviorAndCapabilityDifferencesArePinned',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderDocPinsKnownFailureHandlingAndNoSilentRetry',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.CanonicalErrorDocGeneratedCategoryInventoryEqualsClient',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.CanonicalErrorDocOracleCategoryInventoryEqualsParityContract',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.CanonicalErrorDocClientActionTokensEqualGeneratedEnum',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.CanonicalErrorDocCliExitCodesEqualFoldersExitCodes',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.CanonicalErrorDocMcpFailureKindProjectionRulesEqualSource',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.CanonicalErrorDocRetryAfterFieldsAreAdvisoryOnly',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.CanonicalErrorDocCrossLinksConsumerAndOpsDocsWithoutDuplication',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.AllPublishedProviderErrorDocsStayMetadataOnly',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderErrorDocsGateScriptFailsClosedAndEmitsBoundedEvidence',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ContractSpineWorkflowAndBaselineCiWireProviderErrorDocsGate',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.ProviderErrorDocsLatestReportStaysMetadataOnlyWhenPresent',
-    'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests.NegativeControlsRejectVacuousAndUnsafeProviderErrorDocsEvidence'
-)
 
 function Write-ProviderErrorDocsReport {
     param(
         [Parameter(Mandatory = $true)][string]$Status,
-        [int]$ExitCode = 0
+        [int]$ExitCode = 0,
+        [int]$DiscoveredTestCount = 0,
+        [int]$ExecutedTestCount = 0,
+        [int]$PassedTestCount = 0
     )
 
     [ordered]@{
@@ -60,8 +51,11 @@ function Write-ProviderErrorDocsReport {
         status = $Status
         exit_code = $ExitCode
         diagnostic_policy = 'metadata-only'
-        report_path = '_bmad-output/gates/provider-error-docs/latest.json'
+        report_path = $reportPathMetadata
         test_project = 'tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj'
+        discovered_test_count = $DiscoveredTestCount
+        executed_test_count = $ExecutedTestCount
+        passed_test_count = $PassedTestCount
         canonical_inputs = @(
             'src/Hexalith.Folders/Providers/Abstractions/ProviderOperationCatalog.cs',
             'src/Hexalith.Folders/Providers/Abstractions/ProviderCredentialMode.cs',
@@ -80,7 +74,7 @@ function Write-ProviderErrorDocsReport {
             [ordered]@{ surface = 'provider-capability'; doc = 'docs/operations/provider-integration-and-testing.md'; assertion = 'capability-operations-credential-modes-readiness-and-failure-categories-equal-source' },
             [ordered]@{ surface = 'forgejo-versions'; doc = 'docs/operations/provider-integration-and-testing.md'; assertion = 'supported-forgejo-versions-and-drift-classification-equal-catalog' },
             [ordered]@{ surface = 'provider-differences'; doc = 'docs/operations/provider-integration-and-testing.md'; assertion = 'github-vs-forgejo-differences-pinned-without-false-parity-and-no-silent-retry' },
-            [ordered]@{ surface = 'canonical-categories'; doc = 'docs/operations/canonical-error-catalog.md'; assertion = 'generated-47-and-oracle-43-categories-equal-source' },
+            [ordered]@{ surface = 'canonical-categories'; doc = 'docs/operations/canonical-error-catalog.md'; assertion = 'generated-and-oracle-categories-equal-source' },
             [ordered]@{ surface = 'cross-surface-projection'; doc = 'docs/operations/canonical-error-catalog.md'; assertion = 'client-actions-cli-exit-codes-and-mcp-failure-kind-rules-equal-source' },
             [ordered]@{ surface = 'retry-after'; doc = 'docs/operations/canonical-error-catalog.md'; assertion = 'retry-after-fields-advisory-only-equal-source' }
         )
@@ -119,6 +113,20 @@ try {
         }
     }
 
+    $discoveryOutput = dotnet test --project $testProject --configuration $Configuration --no-build `
+        --filter-class $testClass --list-tests 2>&1
+    $discoveryExitCode = $LASTEXITCODE
+    $discovery = Parse-MtpDiscoveredTests `
+        -CommandOutput $discoveryOutput `
+        -CommandExitCode $discoveryExitCode `
+        -ExpectedClasses @($testClass) `
+        -GatePrefix 'PROVIDER-ERROR-DOCS'
+    if (-not $discovery.Passed) {
+        Write-ProviderErrorDocsReport -Status 'failed' -ExitCode 1
+        Write-Error $discovery.Message
+        exit 1
+    }
+
     $trxName = 'provider-error-docs-conformance.trx'
     $trxDirectory = [IO.Directory]::CreateTempSubdirectory('folders-conformance-').FullName
     $trxPath = Join-Path $trxDirectory $trxName
@@ -129,32 +137,34 @@ try {
     $testExitCode = $LASTEXITCODE
     if ($testExitCode -ne 0) {
         Write-Host "The conformance test runner exited with code $testExitCode."
-        Write-ProviderErrorDocsReport -Status 'failed' -ExitCode $testExitCode
+        Write-ProviderErrorDocsReport -Status 'failed' -ExitCode $testExitCode -DiscoveredTestCount $discovery.Count
         exit $testExitCode
     }
 
-    $passedMethods = @()
-    try {
-        [xml]$trx = Get-Content -Raw -LiteralPath $trxPath
-        $passedIds = @($trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -ceq 'Passed' } |
-            ForEach-Object { $_.testId })
-        $passedMethods = @($trx.TestRun.TestDefinitions.UnitTest | Where-Object { $_.id -cin $passedIds } |
-            ForEach-Object { "$($_.TestMethod.className).$($_.TestMethod.name)" })
-    }
-    catch {
-        # Report missing or malformed results through the bounded gate diagnostic.
-        $passedMethods = @()
-    }
-
-    $missingMethods = @($runnerMethods | Where-Object { $_ -cnotin $passedMethods })
-    if ($missingMethods.Count -gt 0) {
-        Write-ProviderErrorDocsReport -Status 'failed' -ExitCode 1
-        Write-Error "PROVIDER-ERROR-DOCS-GATE-VACUOUS: $($missingMethods.Count) required test methods have no passing result. Check the class selector and TRX report."
+    $verification = Test-BehavioralTrxGateResult `
+        -TrxPath $trxPath `
+        -ExpectedClasses @($testClass) `
+        -DiscoveredTests $discovery.DiscoveredTests `
+        -DiscoveryMode 'test-case' `
+        -RunnerExitCode $testExitCode `
+        -GatePrefix 'PROVIDER-ERROR-DOCS'
+    if (-not $verification.Passed) {
+        Write-ProviderErrorDocsReport `
+            -Status 'failed' `
+            -ExitCode 1 `
+            -DiscoveredTestCount $verification.DiscoveredCount `
+            -ExecutedTestCount $verification.ExecutedCount `
+            -PassedTestCount $verification.PassedCount
+        Write-Error $verification.Message
         exit 1
     }
 
-    Write-Host "Verified $($runnerMethods.Count) required test methods in $testClass."
-    Write-ProviderErrorDocsReport -Status 'passed'
+    Write-Host "Verified $($verification.PassedCount) discovered test case(s) in $testClass."
+    Write-ProviderErrorDocsReport `
+        -Status 'passed' `
+        -DiscoveredTestCount $verification.DiscoveredCount `
+        -ExecutedTestCount $verification.ExecutedCount `
+        -PassedTestCount $verification.PassedCount
 }
 finally {
     if ($pushed) {

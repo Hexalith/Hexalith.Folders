@@ -1,10 +1,16 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Hexalith.Folders.AdapterCore;
+using Hexalith.Folders.Cli.Commands;
+using Hexalith.Folders.Cli.Commands.File;
+using Hexalith.Folders.Cli.Composition;
+using Hexalith.Folders.Cli.Credentials;
 using Hexalith.Folders.Cli.Tests.TestSupport;
 using Hexalith.Folders.Client.Convenience;
 using Hexalith.Folders.Client.Generated;
@@ -17,6 +23,8 @@ using NSubstitute;
 using Shouldly;
 
 using Xunit;
+
+using GeneratedFoldersClient = Hexalith.Folders.Client.Generated.Client;
 
 namespace Hexalith.Folders.Cli.Tests;
 
@@ -226,6 +234,126 @@ public sealed class FileUploadTransportTests : IDisposable
         handler.Request.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task StalledInputStreamMapsToPreDispatchInputTimeoutWithoutCallingSdk()
+    {
+        TestCliConsole console = new();
+        CapturingHttpHandler handler = new(HttpStatusCode.Accepted, TestData.AcceptedJson());
+        using HttpClient httpClient = new(handler) { BaseAddress = new Uri(BaseAddress) };
+        IClient client = new GeneratedFoldersClient(httpClient);
+        CommandPipeline pipeline = new(new CliDependencies
+        {
+            Console = console,
+            Credentials = new CredentialResolver(_ => Token, "/unused-credential-file"),
+            ClientFactory = (_, _) => client,
+        });
+        GlobalOptions global = new(BaseAddress, Token, "corr_stalled", OutputMode.Json);
+        using BlockingReadStream stalled = new();
+
+        int exit = await pipeline.ExecuteMutationAsync(
+            global,
+            "task_1",
+            "key_1",
+            allowAutoKey: false,
+            async (sdk, sourcing, ct) => await FileCommand.ExecuteUploadAsync(
+                sdk,
+                SampleDescriptor(),
+                stalled,
+                sourcing,
+                TimeSpan.FromMilliseconds(50),
+                ct).ConfigureAwait(false),
+            TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(FoldersExitCodes.InternalError);
+        console.StdErr.ShouldContain("\"code\": \"query_timeout\"");
+        console.StdErr.ShouldContain("\"retryable\": true");
+        console.StdErr.ShouldContain("\"clientAction\": \"revise_request\"");
+        handler.Request.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task LocalStreamIOExceptionMapsToCliUsageErrorWithoutCallingSdk()
+    {
+        TestCliConsole console = new();
+        CapturingHttpHandler handler = new(HttpStatusCode.Accepted, TestData.AcceptedJson());
+        using HttpClient httpClient = new(handler) { BaseAddress = new Uri(BaseAddress) };
+        IClient client = new GeneratedFoldersClient(httpClient);
+        CommandPipeline pipeline = new(new CliDependencies
+        {
+            Console = console,
+            Credentials = new CredentialResolver(_ => Token, "/unused-credential-file"),
+            ClientFactory = (_, _) => client,
+        });
+        GlobalOptions global = new(BaseAddress, Token, "corr_io_error", OutputMode.Json);
+        using FaultingReadStream faulting = new();
+
+        int exit = await pipeline.ExecuteMutationAsync(
+            global,
+            "task_1",
+            "key_1",
+            allowAutoKey: false,
+            async (sdk, sourcing, ct) => await FileCommand.ExecuteUploadAsync(
+                sdk,
+                SampleDescriptor(),
+                faulting,
+                sourcing,
+                FileCommand.DefaultReadTimeout,
+                ct).ConfigureAwait(false),
+            TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(FoldersExitCodes.UsageError);
+        console.StdErr.ShouldContain("client_configuration_error");
+        console.StdErr.ShouldContain("The --file content could not be read.");
+        console.StdErr.ShouldNotContain("[redacted]");
+        handler.Request.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PostDispatchTimeoutAndIOExceptionWithoutSafeBearerHandlerRemainUnknownProviderOutcome(bool simulateTimeout)
+    {
+        System.IO.File.WriteAllText(_contentPath, "small synthetic authorized content");
+        using FaultingTransportHandler handler = new(simulateTimeout
+            ? () => new TaskCanceledException("HTTP timeout after dispatch")
+            : () => new IOException("Connection reset after dispatch"));
+        using HttpClient httpClient = new(handler) { BaseAddress = new Uri(BaseAddress) };
+        CliTestHarness harness = new()
+        {
+            Client = new GeneratedFoldersClient(httpClient),
+        };
+
+        int exit = await RunAddAsync(harness, "docs/readme.md", "readme.md");
+
+        exit.ShouldBe(FoldersExitCodes.UnknownProviderOutcome);
+        handler.Calls.ShouldBe(1);
+        harness.Console.StdErr.ShouldContain("unknown_provider_outcome");
+        harness.Console.StdErr.ShouldContain("retryable: false");
+        harness.Console.StdErr.ShouldContain("clientAction: wait_for_reconciliation");
+        harness.Console.StdErr.ShouldNotContain("query_timeout");
+        harness.Console.StdErr.ShouldNotContain("client_configuration_error");
+        harness.Console.StdErr.ShouldNotContain("The --file content could not be read.");
+    }
+
+    private static FileUploadDescriptor SampleDescriptor() => new()
+    {
+        ExpectedFileVersion = 0,
+        ExpectedLockFence = 1,
+        FolderId = "folder_1",
+        WorkspaceId = "workspace_1",
+        OperationId = "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        MediaType = "text/plain",
+        FileOperationKind = FileMutationRequestFileOperationKind.Add,
+        PathMetadata = new PathMetadata
+        {
+            NormalizedPath = "docs/readme.md",
+            DisplayName = "readme.md",
+            PathPolicyClass = PathMetadataPathPolicyClass.Metadata_only,
+            UnicodeNormalization = PathMetadataUnicodeNormalization.NFC,
+        },
+    };
+
     private async Task<int> RunAddAsync(CliTestHarness harness, string path, string displayName) => await harness.RunAsync(
         "file", "add", "--expected-file-version", "0", "--expected-lock-fence", "1",
         "--folder-id", "folder_1",
@@ -245,6 +373,85 @@ public sealed class FileUploadTransportTests : IDisposable
         if (System.IO.File.Exists(_contentPath))
         {
             System.IO.File.Delete(_contentPath);
+        }
+    }
+
+    private sealed class BlockingReadStream : Stream
+    {
+        private readonly TaskCompletionSource<int> _never = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() { }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => _never.Task;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => new(_never.Task);
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed class FaultingReadStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() { }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("Simulated stream read failure.");
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => Task.FromException<int>(new IOException("Simulated stream read failure."));
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => ValueTask.FromException<int>(new IOException("Simulated stream read failure."));
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed class FaultingTransportHandler(Func<Exception> exceptionFactory) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromException<HttpResponseMessage>(exceptionFactory());
         }
     }
 }

@@ -194,7 +194,7 @@ public sealed partial class CapacitySmokeCiWorkflowConformanceTests
         documentation.ShouldContain("C1");
         documentation.ShouldContain("C2");
         documentation.ShouldContain("C5");
-        documentation.ShouldContain("git submodule update --init --checkout references/Hexalith.AI.Tools references/Hexalith.Builds references/Hexalith.Commons references/Hexalith.EventStore references/Hexalith.FrontComposer references/Hexalith.Memories references/Hexalith.PolymorphicSerializations references/Hexalith.Tenants");
+        BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(documentation, OperatorDocPath, requireCommand: true);
 
         foreach (string step in _requiredSteps)
         {
@@ -235,6 +235,19 @@ public sealed partial class CapacitySmokeCiWorkflowConformanceTests
 
             recursiveSubmodule.IsMatch(ReadText(path)).ShouldBeFalse($"{path} must not initialize nested submodules recursively.");
         }
+
+        // Negative control: behavioral root-submodule check rejects recursive and undeclared paths while accepting root .gitmodules paths.
+        string validSubmoduleCommand = "git submodule update --init --checkout "
+            + string.Join(' ', BehavioralGateVerificationTests.ReadRootSubmodulePaths().Take(2));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init " + string.Concat("--", "recursive"),
+            "negative-control"));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init --checkout references/Hexalith.NonExistent",
+            "negative-control"));
+        Should.NotThrow(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            validSubmoduleCommand,
+            "positive-control"));
     }
 
     private static string[] EnumerateScannedFiles()

@@ -21,113 +21,64 @@ public sealed class ScaffoldContractTests
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     ];
 
-    private static readonly string[] ExpectedRootPolicyProjects =
-    [
-        "samples/Hexalith.Folders.Sample.Tests/Hexalith.Folders.Sample.Tests.csproj",
-        "samples/Hexalith.Folders.Sample/Hexalith.Folders.Sample.csproj",
-        "src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj",
-        "src/Hexalith.Folders.Aspire/Hexalith.Folders.Aspire.csproj",
-        "src/Hexalith.Folders.Cli/Hexalith.Folders.Cli.csproj",
-        "src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj",
-        "src/Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj",
-        "src/Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj",
-        "src/Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj",
-        "src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj",
-        "src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj",
-        "src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj",
-        "src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj",
-        "src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj",
-        "src/Hexalith.Folders/Hexalith.Folders.csproj",
-        "tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj",
-        "tests/Hexalith.Folders.Client.Tests/Hexalith.Folders.Client.Tests.csproj",
-        "tests/Hexalith.Folders.Cli.Tests/Hexalith.Folders.Cli.Tests.csproj",
-        "tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj",
-        "tests/Hexalith.Folders.EventStore.Tests/Hexalith.Folders.EventStore.Tests.csproj",
-        "tests/Hexalith.Folders.IntegrationTests/Hexalith.Folders.IntegrationTests.csproj",
-        "tests/Hexalith.Folders.LoadTests.Tests/Hexalith.Folders.LoadTests.Tests.csproj",
-        "tests/Hexalith.Folders.Mcp.Tests/Hexalith.Folders.Mcp.Tests.csproj",
-        "tests/Hexalith.Folders.Server.Tests/Hexalith.Folders.Server.Tests.csproj",
-        "tests/Hexalith.Folders.Testing.Tests/Hexalith.Folders.Testing.Tests.csproj",
-        "tests/Hexalith.Folders.UI.E2E.Tests/Hexalith.Folders.UI.E2E.Tests.csproj",
-        "tests/Hexalith.Folders.UI.Tests/Hexalith.Folders.UI.Tests.csproj",
-        "tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj",
-        "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj",
-        "tests/tools/parity-oracle-generator/Hexalith.Folders.ParityOracleGenerator.csproj",
-        "tests/tools/pattern-examples/Hexalith.Folders.PatternExamples.csproj"
-    ];
+    // Build/test helper projects intentionally omitted from Hexalith.Folders.slnx, while still
+    // tracked in git and governed by tests/fixtures/scaffold-project-references.xml.
+    private static readonly HashSet<string> NonSolutionHelperProjects = new(StringComparer.Ordinal)
+    {
+        "src/Hexalith.Folders.Client/Generation/Hexalith.Folders.Client.Generation.csproj",
+        "tests/tools/Task36FoldObserver/Task36FoldObserver.csproj",
+    };
 
-    private static readonly string[] ExpectedSolutionProjects =
-    [
-        "references/Hexalith.Commons/src/libraries/Hexalith.Commons.ServiceDefaults/Hexalith.Commons.ServiceDefaults.csproj",
-        "references/Hexalith.Commons/src/libraries/Hexalith.Commons.UniqueIds/Hexalith.Commons.UniqueIds.csproj",
-        "references/Hexalith.EventStore/src/Hexalith.EventStore.Admin.Abstractions/Hexalith.EventStore.Admin.Abstractions.csproj",
-        "references/Hexalith.EventStore/src/Hexalith.EventStore.Aspire/Hexalith.EventStore.Aspire.csproj",
-        "references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Hexalith.EventStore.Client.csproj",
-        "references/Hexalith.EventStore/src/Hexalith.EventStore.Contracts/Hexalith.EventStore.Contracts.csproj",
-        "references/Hexalith.EventStore/src/Hexalith.EventStore.DomainService/Hexalith.EventStore.DomainService.csproj",
-        "references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Hexalith.EventStore.Server.csproj",
-        "references/Hexalith.EventStore/src/Hexalith.EventStore.ServiceDefaults/Hexalith.EventStore.ServiceDefaults.csproj",
-        "references/Hexalith.EventStore/src/Hexalith.EventStore/Hexalith.EventStore.csproj",
-        "references/Hexalith.FrontComposer/src/Hexalith.FrontComposer.Contracts/Hexalith.FrontComposer.Contracts.csproj",
-        "references/Hexalith.FrontComposer/src/Hexalith.FrontComposer.Shell/Hexalith.FrontComposer.Shell.csproj",
-        "references/Hexalith.Memories/src/Hexalith.Memories.Aspire/Hexalith.Memories.Aspire.csproj",
-        "references/Hexalith.Memories/src/Hexalith.Memories.Contracts/Hexalith.Memories.Contracts.csproj",
-        "references/Hexalith.Tenants/src/Hexalith.Tenants.Aspire/Hexalith.Tenants.Aspire.csproj",
-        "references/Hexalith.Tenants/src/Hexalith.Tenants.Client/Hexalith.Tenants.Client.csproj",
-        "references/Hexalith.Tenants/src/Hexalith.Tenants.Contracts/Hexalith.Tenants.Contracts.csproj",
-        "references/Hexalith.Tenants/src/Hexalith.Tenants.Server/Hexalith.Tenants.Server.csproj",
-        "references/Hexalith.Tenants/src/Hexalith.Tenants/Hexalith.Tenants.csproj",
-        "samples/Hexalith.Folders.Sample.Tests/Hexalith.Folders.Sample.Tests.csproj",
-        "samples/Hexalith.Folders.Sample/Hexalith.Folders.Sample.csproj",
-        "src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj",
-        "src/Hexalith.Folders.Aspire/Hexalith.Folders.Aspire.csproj",
-        "src/Hexalith.Folders.Cli/Hexalith.Folders.Cli.csproj",
+    // Standalone client-generation projects that may declare <TargetFramework> locally only when it
+    // matches the root Directory.Build.props <TargetFramework> value.
+    private static readonly HashSet<string> StandaloneCodegenProjects = new(StringComparer.Ordinal)
+    {
+        "src/Hexalith.Folders.Client/Generation/Hexalith.Folders.Client.Generation.csproj",
         "src/Hexalith.Folders.Client/Generation/Shared/Hexalith.Folders.Client.Generation.Shared.csproj",
-        "src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj",
-        "src/Hexalith.Folders.Contracts/Hexalith.Folders.Contracts.csproj",
-        "src/Hexalith.Folders.EventStore/Hexalith.Folders.EventStore.csproj",
-        "src/Hexalith.Folders.EventStoreExtensions/Hexalith.Folders.EventStoreExtensions.csproj",
-        "src/Hexalith.Folders.Mcp/Hexalith.Folders.Mcp.csproj",
-        "src/Hexalith.Folders.Server/Hexalith.Folders.Server.csproj",
-        "src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj",
-        "src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj",
-        "src/Hexalith.Folders.Workers/Hexalith.Folders.Workers.csproj",
-        "src/Hexalith.Folders/Hexalith.Folders.csproj",
-        "tests/Hexalith.Folders.AppHost.Tests/Hexalith.Folders.AppHost.Tests.csproj",
-        "tests/Hexalith.Folders.Cli.Tests/Hexalith.Folders.Cli.Tests.csproj",
-        "tests/Hexalith.Folders.Client.Tests/Hexalith.Folders.Client.Tests.csproj",
-        "tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj",
-        "tests/Hexalith.Folders.EventStore.Tests/Hexalith.Folders.EventStore.Tests.csproj",
-        "tests/Hexalith.Folders.IntegrationTests/Hexalith.Folders.IntegrationTests.csproj",
-        "tests/Hexalith.Folders.LoadTests.Tests/Hexalith.Folders.LoadTests.Tests.csproj",
-        "tests/Hexalith.Folders.Mcp.Tests/Hexalith.Folders.Mcp.Tests.csproj",
-        "tests/Hexalith.Folders.Server.Tests/Hexalith.Folders.Server.Tests.csproj",
-        "tests/Hexalith.Folders.Testing.Tests/Hexalith.Folders.Testing.Tests.csproj",
-        "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj",
-        "tests/Hexalith.Folders.UI.E2E.Tests/Hexalith.Folders.UI.E2E.Tests.csproj",
-        "tests/Hexalith.Folders.UI.Tests/Hexalith.Folders.UI.Tests.csproj",
-        "tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj",
-        "tests/load/Hexalith.Folders.LoadTests.csproj",
-        "tests/tools/parity-oracle-generator/Hexalith.Folders.ParityOracleGenerator.csproj",
-        "tests/tools/pattern-examples/Hexalith.Folders.PatternExamples.csproj",
+    };
+
+    private static readonly string[] RequiredAppHostNoWarnTokens =
+    [
+        "$(NoWarn)",
+        "ASPIRE010",
+        "ASPIRE012",
+        "CS0618",
     ];
 
-    private static readonly string[] RequiredCanonicalSubmodules =
+    // Settings the root Directory.Build.props owns and projects must not override locally.
+    // IsPackable/IsPublishable are deliberately excluded: they are opt-in per project.
+    private static readonly string[] RootOwnedProjectSettings =
     [
-        "references/Hexalith.AI.Tools",
-        "references/Hexalith.Builds",
-        "references/Hexalith.CiCd",
-        "references/Hexalith.Commons",
-        "references/Hexalith.EventStore",
-        "references/Hexalith.FrontComposer",
-        "references/Hexalith.McpCli",
-        "references/Hexalith.Memories",
-        "references/Hexalith.Platform",
-        "references/Hexalith.Parties",
-        "references/Hexalith.PolymorphicSerializations",
-        "references/Hexalith.Projects",
-        "references/Hexalith.Tenants",
+        "TargetFramework",
+        "TargetFrameworks",
+        "Nullable",
+        "ImplicitUsings",
+        "LangVersion",
+        "TreatWarningsAsErrors",
+        "Deterministic",
+        "ContinuousIntegrationBuild",
     ];
+
+    private static readonly HashSet<string> AllowedPackageVersionExceptionAlignmentRules = new(StringComparer.Ordinal)
+    {
+        "exact-catalog-package",
+        "exact-manifest",
+    };
+
+    private static readonly Regex NonPrereleaseSdkVersionPattern = new(
+        @"^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex RootTargetFrameworkPattern = new(
+        @"^net\d+\.\d+$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex CanonicalRootSubmodulePathPattern = new(
+        @"^references/[^/]+$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex DirectedRecursiveSubmoduleProhibitionPattern = new(
         @"\b(?:do\s+not|don't|never|avoid|must\s+not|should\s+not|forbid(?:s|den)?|prohibit(?:s|ed)?)\b[^\r\n.;]*\brecursive\b(?:\s+or\s+[A-Za-z0-9_-]+)?\s+submodules?\s+(?:initializ(?:e|ed|es|ing|ation)|updat(?:e|ed|es|ing))\b",
@@ -145,14 +96,124 @@ public sealed class ScaffoldContractTests
     public void SolutionContainsOnlyCanonicalBuildableProjects()
     {
         string root = RepositoryRoot();
-        string[] solutionProjects = ReadSolutionProjectPaths(root);
-        string[] buildableProjects = EnumerateScaffoldBuildableProjectPaths(root)
-            .Select(path => Normalize(Path.GetRelativePath(root, path)))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
+        string[] policyProjects = ScaffoldProjectReferencePolicy.ReadPolicyProjectPaths(root);
+        string[] discoveredProjects = ScaffoldProjectReferencePolicy.DiscoverRepositoryProjectPaths(root);
+        string[] trackedProjects = ReadTrackedRepositoryProjectPaths(root);
+        string[] solutionProjects = ReadSolutionProjectPaths(root, "Hexalith.Folders.slnx");
+        string[] ciSolutionProjects = ReadSolutionProjectPaths(root, "Hexalith.Folders.CI.slnx");
+        string[] declaredSubmodules = ReadAndValidateRootSubmodulePaths(Path.Combine(root, ".gitmodules"));
 
-        solutionProjects.ShouldBe(ExpectedSolutionProjects.Order(StringComparer.Ordinal).ToArray());
-        buildableProjects.ShouldBe(ExpectedRootPolicyProjects.Order(StringComparer.Ordinal).ToArray());
+        ValidateSolutionAndProjectInventory(
+            policyProjects,
+            discoveredProjects,
+            trackedProjects,
+            solutionProjects,
+            ciSolutionProjects,
+            declaredSubmodules);
+    }
+
+    [Fact]
+    public void SolutionAndProjectInventoryRejectsUndeclaredMissingOrphanedAndNestedProjects()
+    {
+        string[] declaredSubmodules = ["references/Hexalith.Commons", "references/Hexalith.Tenants"];
+        string[] policyProjects =
+        [
+            "src/Hexalith.Folders.Client/Generation/Hexalith.Folders.Client.Generation.csproj",
+            "src/Hexalith.Folders/Hexalith.Folders.csproj",
+            "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj",
+            "tests/tools/Task36FoldObserver/Task36FoldObserver.csproj",
+        ];
+        string[] ciSolutionProjects =
+        [
+            "src/Hexalith.Folders/Hexalith.Folders.csproj",
+            "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj",
+        ];
+        string[] solutionProjects =
+        [
+            "references/Hexalith.Commons/src/libraries/Hexalith.Commons.UniqueIds/Hexalith.Commons.UniqueIds.csproj",
+            .. ciSolutionProjects,
+        ];
+
+        // Valid baseline passes.
+        Should.NotThrow(() => ValidateSolutionAndProjectInventory(
+            policyProjects,
+            policyProjects,
+            policyProjects,
+            solutionProjects,
+            ciSolutionProjects,
+            declaredSubmodules));
+
+        // 1. Undeclared .csproj on disk or tracked in git (missing from scaffold-project-references.xml) fails closed.
+        string[] withUndeclared = [.. policyProjects, "src/Hexalith.Folders.Rogue/Hexalith.Folders.Rogue.csproj"];
+        Should.Throw<ShouldAssertException>(() => ValidateSolutionAndProjectInventory(
+            policyProjects,
+            withUndeclared,
+            withUndeclared,
+            solutionProjects,
+            ciSolutionProjects,
+            declaredSubmodules));
+
+        // 2. Policy project omitted from Hexalith.Folders.slnx fails closed.
+        string[] missingSolutionEntry =
+        [
+            "references/Hexalith.Commons/src/libraries/Hexalith.Commons.UniqueIds/Hexalith.Commons.UniqueIds.csproj",
+            "src/Hexalith.Folders/Hexalith.Folders.csproj",
+        ];
+        Should.Throw<ShouldAssertException>(() => ValidateSolutionAndProjectInventory(
+            policyProjects,
+            policyProjects,
+            policyProjects,
+            missingSolutionEntry,
+            ["src/Hexalith.Folders/Hexalith.Folders.csproj"],
+            declaredSubmodules));
+
+        // 3. Orphaned project present in Hexalith.Folders.slnx but absent from policy fails closed.
+        string[] withOrphanSolutionEntry =
+        [
+            .. solutionProjects,
+            "src/Hexalith.Folders.Orphan/Hexalith.Folders.Orphan.csproj",
+        ];
+        Should.Throw<ShouldAssertException>(() => ValidateSolutionAndProjectInventory(
+            policyProjects,
+            policyProjects,
+            policyProjects,
+            withOrphanSolutionEntry,
+            [.. ciSolutionProjects, "src/Hexalith.Folders.Orphan/Hexalith.Folders.Orphan.csproj"],
+            declaredSubmodules));
+
+        // 4. Unauthorized submodule or nested submodule reference in Hexalith.Folders.slnx fails closed.
+        Should.Throw<ShouldAssertException>(() => ValidateSolutionAndProjectInventory(
+            policyProjects,
+            policyProjects,
+            policyProjects,
+            [.. solutionProjects, "references/Hexalith.Undeclared/src/Foo/Foo.csproj"],
+            ciSolutionProjects,
+            declaredSubmodules));
+
+        Should.Throw<ShouldAssertException>(() => ValidateSolutionAndProjectInventory(
+            policyProjects,
+            policyProjects,
+            policyProjects,
+            [.. solutionProjects, "references/Hexalith.Tenants/references/Hexalith.Builds/Foo.csproj"],
+            ciSolutionProjects,
+            declaredSubmodules));
+
+        // 5. Drifted Hexalith.Folders.CI.slnx (missing Folders project or containing submodule references) fails closed.
+        Should.Throw<ShouldAssertException>(() => ValidateSolutionAndProjectInventory(
+            policyProjects,
+            policyProjects,
+            policyProjects,
+            solutionProjects,
+            ["src/Hexalith.Folders/Hexalith.Folders.csproj"],
+            declaredSubmodules));
+
+        Should.Throw<ShouldAssertException>(() => ValidateSolutionAndProjectInventory(
+            policyProjects,
+            policyProjects,
+            policyProjects,
+            solutionProjects,
+            solutionProjects,
+            declaredSubmodules));
     }
 
     [Fact]
@@ -168,9 +229,7 @@ public sealed class ScaffoldContractTests
             File.WriteAllText(scaffoldProject, "<Project />");
             File.WriteAllText(siblingProject, "<Project />");
 
-            string[] discovered = EnumerateScaffoldBuildableProjectPaths(tempRoot)
-                .Select(path => Normalize(Path.GetRelativePath(tempRoot, path)))
-                .ToArray();
+            string[] discovered = ScaffoldProjectReferencePolicy.DiscoverRepositoryProjectPaths(tempRoot);
 
             discovered.ShouldBe(["src/Hexalith.Folders/Hexalith.Folders.csproj"]);
         }
@@ -335,6 +394,831 @@ public sealed class ScaffoldContractTests
                 kv => new HashSet<string>(kv.Value, StringComparer.Ordinal),
                 StringComparer.Ordinal);
 
+        ValidateForbiddenReferences(references);
+    }
+
+    [Fact]
+    public void ForbiddenReferencesRejectsDisallowedContractClientAdapterAndMemoriesEdges()
+    {
+        static Dictionary<string, HashSet<string>> CreateCleanGraph() => new(StringComparer.Ordinal)
+        {
+            ["Hexalith.Folders.Contracts"] = [],
+            ["Hexalith.Folders"] = ["Hexalith.Folders.Contracts"],
+            ["Hexalith.Folders.Client"] = ["Hexalith.Folders.Contracts"],
+            ["Hexalith.Folders.Cli"] = ["Hexalith.Folders.Client"],
+            ["Hexalith.Folders.Mcp"] = ["Hexalith.Folders.Client"],
+            ["Hexalith.Folders.UI"] = ["Hexalith.Folders.Client"],
+            ["Hexalith.Folders.Testing"] = ["Hexalith.Folders.Contracts", "Hexalith.Folders"],
+            ["Hexalith.Folders.Aspire"] = [],
+            ["Hexalith.Folders.AppHost"] = ["Hexalith.Folders.Aspire", "Hexalith.Folders.Server", "Hexalith.Folders.UI", "Hexalith.Folders.Workers"],
+        };
+
+        Should.NotThrow(() => ValidateForbiddenReferences(CreateCleanGraph()));
+
+        foreach ((string project, string disallowedTarget) in new[]
+                 {
+                     ("Hexalith.Folders.Contracts", "Hexalith.Folders.Server"),
+                     ("Hexalith.Folders.Client", "Hexalith.Folders.Server"),
+                     ("Hexalith.Folders.UI", "Hexalith.Folders.Server"),
+                     ("Hexalith.Folders.UI", "Hexalith.Memories.Contracts"),
+                     ("Hexalith.Folders.Cli", "Hexalith.Memories.Client.Rest"),
+                 })
+        {
+            Dictionary<string, HashSet<string>> poisoned = CreateCleanGraph();
+            poisoned[project].Add(disallowedTarget);
+            Should.Throw<ShouldAssertException>(() => ValidateForbiddenReferences(poisoned));
+        }
+    }
+
+    [Fact]
+    public void RootBuildConfigurationOwnsTargetFrameworkAndPackageVersions()
+    {
+        string root = RepositoryRoot();
+        using JsonDocument globalJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "global.json")));
+        XDocument buildProps = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
+        XDocument packagesProps = XDocument.Load(Path.Combine(root, "Directory.Packages.props"));
+        string buildsRoot = BuildsRepositoryRoot(root);
+        XDocument catalogProps = XDocument.Load(Path.Combine(buildsRoot, "Props", "Directory.Packages.props"));
+        XDocument appHostProject = XDocument.Load(Path.Combine(root, "src", "Hexalith.Folders.AppHost", "Hexalith.Folders.AppHost.csproj"));
+        using JsonDocument exceptionInventory = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(buildsRoot, "Tools", "package-version-exceptions.json")));
+        string[] policyProjects = ScaffoldProjectReferencePolicy.ReadPolicyProjectPaths(root);
+        string[] projectsWithInlineVersions = policyProjects
+            .Select(project => Path.Combine(root, project.Replace('/', Path.DirectorySeparatorChar)))
+            .Where(ProjectHasPackageReferenceVersion)
+            .Select(path => Normalize(Path.GetRelativePath(root, path)))
+            .ToArray();
+
+        string rootTargetFramework = ValidateRootBuildPropsPolicy(buildProps);
+        ValidateGlobalJsonSdkPolicy(globalJson.RootElement, rootTargetFramework);
+        DescendantsByLocalName(packagesProps, "ManagePackageVersionsCentrally").Single().Value.ShouldBe("true");
+        projectsWithInlineVersions.ShouldBeEmpty();
+
+        string aspireHostingVersion = ResolveCatalogPackageVersion(catalogProps, "Aspire.Hosting");
+        string appHostSdk = ((string?)appHostProject.Root?.Attribute("Sdk")).ShouldNotBeNull();
+        appHostSdk.ShouldBe($"Aspire.AppHost.Sdk/{aspireHostingVersion}");
+        XElement aspireUseCliBundle = DescendantsByLocalName(appHostProject, "AspireUseCliBundle").Single();
+        aspireUseCliBundle.Value.ShouldBe("true");
+        aspireUseCliBundle.Attribute("Condition").ShouldBeNull();
+        aspireUseCliBundle.Parent.ShouldNotBeNull().Attribute("Condition").ShouldBeNull();
+
+        ValidateAppHostNoWarnPolicy(appHostProject);
+
+        XElement suppressSdkObsolete = DescendantsByLocalName(appHostProject, "SuppressAspireAppHostSdkObsoleteWarning").Single();
+        suppressSdkObsolete.Value.ShouldBe("true");
+        suppressSdkObsolete.Attribute("Condition").ShouldBeNull();
+        suppressSdkObsolete.Parent.ShouldNotBeNull().Attribute("Condition").ShouldBeNull();
+
+        ValidateFoldersPackageVersionExceptions(exceptionInventory.RootElement, root, catalogProps);
+    }
+
+    [Fact]
+    public void RootBuildConfigurationGuardsRejectUnsafeNoWarnPrereleaseSdkLocalOverridesAndInvalidExceptions()
+    {
+        // (a) <NoWarn> token-set behavioral guard: any token order passes when exact required tokens exist;
+        // dropping $(NoWarn) or any required warning ID, adding extra unauthorized tokens, comma-smuggling,
+        // duplicating/empty tokens, or scoping <NoWarn> behind a Condition fails closed.
+        Should.NotThrow(() => ValidateAppHostNoWarnPolicy(XDocument.Parse("""
+            <Project>
+              <PropertyGroup>
+                <NoWarn>CS0618;ASPIRE012;$(NoWarn);ASPIRE010</NoWarn>
+              </PropertyGroup>
+            </Project>
+            """)));
+
+        foreach (string missingToken in RequiredAppHostNoWarnTokens)
+        {
+            string remaining = string.Join(
+                ';',
+                RequiredAppHostNoWarnTokens.Where(token => !string.Equals(token, missingToken, StringComparison.Ordinal)));
+            Should.Throw<ShouldAssertException>(() => ValidateAppHostNoWarnPolicy(XDocument.Parse($"""
+                <Project>
+                  <PropertyGroup>
+                    <NoWarn>{remaining}</NoWarn>
+                  </PropertyGroup>
+                </Project>
+                """)))
+                .Message.ShouldContain(missingToken);
+        }
+
+        foreach (string unsafeNoWarn in new[]
+                 {
+                     "$(NoWarn);ASPIRE010;ASPIRE012;CS0618;NU1903",
+                     "$(NoWarn);ASPIRE010;ASPIRE012;CS0618;CUSTOM001",
+                     "$(NoWarn);ASPIRE010,NU1903;ASPIRE012;CS0618",
+                     "$(NoWarn);ASPIRE010;ASPIRE010;ASPIRE012;CS0618",
+                     "$(NoWarn);;ASPIRE010;ASPIRE012;CS0618",
+                 })
+        {
+            Should.Throw<ShouldAssertException>(() => ValidateAppHostNoWarnPolicy(XDocument.Parse($"""
+                <Project>
+                  <PropertyGroup>
+                    <NoWarn>{unsafeNoWarn}</NoWarn>
+                  </PropertyGroup>
+                </Project>
+                """)));
+        }
+
+        Should.Throw<ShouldAssertException>(() => ValidateAppHostNoWarnPolicy(XDocument.Parse("""
+            <Project>
+              <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+                <NoWarn>$(NoWarn);ASPIRE010;ASPIRE012;CS0618</NoWarn>
+              </PropertyGroup>
+            </Project>
+            """)));
+
+        // (b) global.json SDK behavioral guard: allowPrerelease=true, prerelease SDK version, non-latestPatch
+        // rollForward, or SDK major.minor mismatch against root Directory.Build.props <TargetFramework> fails closed.
+        using (JsonDocument validGlobal = JsonDocument.Parse("""{"sdk":{"version":"12.0.200","rollForward":"latestPatch","allowPrerelease":false}}"""))
+        {
+            Should.NotThrow(() => ValidateGlobalJsonSdkPolicy(validGlobal.RootElement, "net12.0"));
+        }
+
+        foreach ((string unsafeGlobalJson, string targetFramework) in new[]
+                 {
+                     ("""{"sdk":{"version":"11.0.100","rollForward":"latestPatch","allowPrerelease":true}}""", "net11.0"),
+                     ("""{"sdk":{"version":"11.0.100-preview.1","rollForward":"latestPatch","allowPrerelease":false}}""", "net11.0"),
+                     ("""{"sdk":{"version":"11.0.100","rollForward":"latestMajor","allowPrerelease":false}}""", "net11.0"),
+                     ("""{"sdk":{"version":"10.0.100","rollForward":"latestPatch","allowPrerelease":false}}""", "net11.0"),
+                 })
+        {
+            using JsonDocument invalidGlobal = JsonDocument.Parse(unsafeGlobalJson);
+            Should.Throw<ShouldAssertException>(() => ValidateGlobalJsonSdkPolicy(invalidGlobal.RootElement, targetFramework));
+        }
+
+        // (c) Local project overrides guard: overriding TargetFramework locally fails closed (and standalone codegen
+        // projects fail closed if their TargetFramework drifts from the root Directory.Build.props value).
+        string[] normalProjectViolations = FindLocalRootSettingOverrides(
+            "src/Hexalith.Folders/Hexalith.Folders.csproj",
+            XDocument.Parse("""<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>"""),
+            RootOwnedProjectSettings).ToArray();
+        normalProjectViolations.ShouldContain(v => v.Contains("<TargetFramework>", StringComparison.Ordinal));
+
+        string[] driftedCodegenViolations = FindLocalRootSettingOverrides(
+            "src/Hexalith.Folders.Client/Generation/Hexalith.Folders.Client.Generation.csproj",
+            XDocument.Parse("""<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>"""),
+            RootOwnedProjectSettings,
+            allowedMatchingTargetFramework: "net11.0").ToArray();
+        driftedCodegenViolations.ShouldContain(v => v.Contains("<TargetFramework>", StringComparison.Ordinal));
+
+        // (d) Package-version exceptions guard: missing rationale/fields, version drift against catalog, unknown
+        // alignmentRule, apphost-sdk using non-exact-catalog-package rule, or exact-manifest drift fails closed,
+        // while multiple well-formed Folders exceptions pass without a hardcoded count pin.
+        string root = RepositoryRoot();
+        string buildsRoot = BuildsRepositoryRoot(root);
+        XDocument catalogProps = XDocument.Load(Path.Combine(buildsRoot, "Props", "Directory.Packages.props"));
+        string aspireHostingVersion = ResolveCatalogPackageVersion(catalogProps, "Aspire.Hosting");
+
+        string syntheticRoot = Path.Combine(Path.GetTempPath(), $"folders-pkg-exceptions-{Guid.NewGuid():N}");
+        try
+        {
+            string syntheticAppHostPath = Path.Combine(syntheticRoot, "src", "Hexalith.Folders.AppHost", "Hexalith.Folders.AppHost.csproj");
+            string syntheticToolManifestPath = Path.Combine(syntheticRoot, ".config", "dotnet-tools.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(syntheticAppHostPath)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(syntheticToolManifestPath)!);
+            File.WriteAllText(syntheticAppHostPath, $"<Project Sdk=\"Aspire.AppHost.Sdk/{aspireHostingVersion}\" />");
+            File.WriteAllText(syntheticToolManifestPath, """
+                {
+                  "version": 1,
+                  "isRoot": true,
+                  "tools": {
+                    "example.tool": {
+                      "version": "1.0.0",
+                      "commands": [
+                        "example"
+                      ]
+                    }
+                  }
+                }
+                """);
+
+            using (JsonDocument multiValidExceptions = JsonDocument.Parse($$"""
+                {
+                  "exceptions": [
+                    {
+                      "kind": "apphost-sdk",
+                      "owner": "Hexalith.Folders",
+                      "path": "src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj",
+                      "id": "Aspire.AppHost.Sdk",
+                      "version": "{{aspireHostingVersion}}",
+                      "rationale": "NuGet CPM cannot provide an MSBuild project SDK resolver version.",
+                      "alignmentRule": "exact-catalog-package",
+                      "catalogPackage": "Aspire.Hosting"
+                    },
+                    {
+                      "kind": "dotnet-tool",
+                      "owner": "Hexalith.Folders",
+                      "path": ".config/dotnet-tools.json",
+                      "id": "example.tool",
+                      "version": "1.0.0",
+                      "rationale": "Local manifest cannot participate in NuGet CPM.",
+                      "alignmentRule": "exact-manifest"
+                    }
+                  ]
+                }
+                """))
+            {
+                Should.NotThrow(() => ValidateFoldersPackageVersionExceptions(multiValidExceptions.RootElement, syntheticRoot, catalogProps));
+            }
+
+            foreach (string invalidExceptionsJson in new[]
+                     {
+                         $$"""{"exceptions":[{"kind":"apphost-sdk","owner":"Hexalith.Folders","path":"src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj","id":"Aspire.AppHost.Sdk","version":"{{aspireHostingVersion}}","rationale":"","alignmentRule":"exact-catalog-package","catalogPackage":"Aspire.Hosting"}]}""",
+                         """{"exceptions":[{"kind":"apphost-sdk","owner":"Hexalith.Folders","path":"src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj","id":"Aspire.AppHost.Sdk","version":"0.0.1","rationale":"Drifted version.","alignmentRule":"exact-catalog-package","catalogPackage":"Aspire.Hosting"}]}""",
+                         $$"""{"exceptions":[{"kind":"apphost-sdk","owner":"Hexalith.Folders","path":"src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj","id":"Aspire.AppHost.Sdk","version":"{{aspireHostingVersion}}","rationale":"Missing catalogPackage.","alignmentRule":"exact-catalog-package"}]}""",
+                         $$"""{"exceptions":[{"kind":"apphost-sdk","owner":"Hexalith.Folders","path":"src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj","id":"Aspire.AppHost.Sdk","version":"{{aspireHostingVersion}}","rationale":"Unknown rule.","alignmentRule":"manual"}]}""",
+                         $$"""{"exceptions":[{"kind":"apphost-sdk","owner":"Hexalith.Folders","path":"src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj","id":"Aspire.AppHost.Sdk","version":"{{aspireHostingVersion}}","rationale":"Wrong rule for apphost-sdk.","alignmentRule":"exact-manifest"}]}""",
+                         $$"""{"exceptions":[{"kind":"apphost-sdk","owner":"Hexalith.Folders","path":"src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj","id":"Aspire.AppHost.Sdk","version":"{{aspireHostingVersion}}","rationale":"Valid AppHost SDK.","alignmentRule":"exact-catalog-package","catalogPackage":"Aspire.Hosting"},{"kind":"dotnet-tool","owner":"Hexalith.Folders","path":".config/dotnet-tools.json","id":"example.tool","version":"2.0.0","rationale":"Version drift against manifest.","alignmentRule":"exact-manifest"}]}""",
+                         $$"""{"exceptions":[{"kind":"apphost-sdk","owner":"Hexalith.Folders","path":"src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj","id":"Aspire.AppHost.Sdk","version":"{{aspireHostingVersion}}","rationale":"Valid AppHost SDK.","alignmentRule":"exact-catalog-package","catalogPackage":"Aspire.Hosting"},{"kind":"dotnet-tool","owner":"Hexalith.Folders","path":".config/dotnet-tools.json","id":"missing.tool","version":"1.0.0","rationale":"Missing tool in manifest.","alignmentRule":"exact-manifest"}]}""",
+                     })
+            {
+                using JsonDocument invalidDoc = JsonDocument.Parse(invalidExceptionsJson);
+                Should.Throw<ShouldAssertException>(() => ValidateFoldersPackageVersionExceptions(invalidDoc.RootElement, syntheticRoot, catalogProps));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(syntheticRoot))
+            {
+                Directory.Delete(syntheticRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void FrontComposerTestingDependencyFailsClosedOnPartialSourceCheckout()
+    {
+        string root = RepositoryRoot();
+        XDocument buildProps = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
+        XElement testingSourceFlag = DescendantsByLocalName(buildProps, "HexalithFrontComposerTestingFromSource").Single();
+        string sourceFlagCondition = ((string?)testingSourceFlag.Attribute("Condition")).ShouldNotBeNull();
+
+        sourceFlagCondition.ShouldContain("'$(UseHexalithProjectReferences)' == 'true'", Case.Sensitive);
+        sourceFlagCondition.ShouldContain("Hexalith.FrontComposer.Testing\\Hexalith.FrontComposer.Testing.csproj", Case.Sensitive);
+
+        XDocument uiTestsProject = XDocument.Load(Path.Combine(root, "tests", "Hexalith.Folders.UI.Tests", "Hexalith.Folders.UI.Tests.csproj"));
+        XElement testingProjectReference = DescendantsByLocalName(uiTestsProject, "ProjectReference")
+            .Single(reference => ((string?)reference.Attribute("Include"))?.Contains("Hexalith.FrontComposer.Testing", StringComparison.Ordinal) == true);
+        ((string?)testingProjectReference.Attribute("Condition")).ShouldBe("'$(HexalithFrontComposerTestingFromSource)' == 'true'");
+
+        XElement testingPackageReference = DescendantsByLocalName(uiTestsProject, "PackageReference")
+            .Single(reference => string.Equals((string?)reference.Attribute("Include"), "Hexalith.FrontComposer.Testing", StringComparison.Ordinal));
+        ((string?)testingPackageReference.Attribute("Condition")).ShouldBe("'$(HexalithFrontComposerFromSource)' != 'true'");
+
+        XElement validationTarget = DescendantsByLocalName(uiTestsProject, "Target")
+            .Single(target => string.Equals((string?)target.Attribute("Name"), "ValidateFrontComposerTestingSourceAvailability", StringComparison.Ordinal));
+        string validationCondition = ((string?)validationTarget.Attribute("Condition")).ShouldNotBeNull();
+        validationCondition.ShouldContain("'$(UseHexalithProjectReferences)' == 'true'", Case.Sensitive);
+        validationCondition.ShouldContain("'$(HexalithFrontComposerFromSource)' == 'true'", Case.Sensitive);
+        validationCondition.ShouldContain("'$(HexalithFrontComposerTestingFromSource)' != 'true'", Case.Sensitive);
+        DescendantsByLocalName(validationTarget, "Error").Single().Attribute("Text")?.Value
+            .ShouldContain("complete root FrontComposer submodule checkout", Case.Sensitive);
+    }
+
+    [Fact]
+    public void ProjectsDoNotOverrideRootBuildConfigurationLocally()
+    {
+        string root = RepositoryRoot();
+        XDocument buildProps = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
+        string rootTargetFramework = ValidateRootBuildPropsPolicy(buildProps);
+        string[] policyProjects = ScaffoldProjectReferencePolicy.ReadPolicyProjectPaths(root);
+
+        string[] violations = policyProjects
+            .SelectMany(relative =>
+            {
+                string fullPath = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
+                XDocument project = XDocument.Load(fullPath);
+                string? allowedTargetFramework = StandaloneCodegenProjects.Contains(relative) ? rootTargetFramework : null;
+                return FindLocalRootSettingOverrides(relative, project, RootOwnedProjectSettings, allowedTargetFramework);
+            })
+            .ToArray();
+
+        violations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RequiredRootConfigurationFilesExist()
+    {
+        string root = RepositoryRoot();
+        string[] requiredFiles =
+        [
+            ".editorconfig",
+            ".gitmodules",
+            "Directory.Build.props",
+            "Directory.Packages.props",
+            "Hexalith.Folders.slnx",
+            "global.json",
+            "nuget.config"
+        ];
+
+        string[] missingOrEmpty = requiredFiles
+            .Select(file => (FileName: file, Path: Path.Combine(root, file)))
+            .Where(entry => !File.Exists(entry.Path) || new FileInfo(entry.Path).Length == 0)
+            .Select(entry => entry.FileName)
+            .ToArray();
+
+        missingOrEmpty.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void NuGetConfigurationUsesPublicSourceWithoutCredentials()
+    {
+        string root = RepositoryRoot();
+        string nugetConfigPath = Path.Combine(root, "nuget.config");
+        string content = File.ReadAllText(nugetConfigPath);
+        XDocument nugetConfig = XDocument.Parse(content);
+
+        string[] sourceUrls = DescendantsByLocalName(nugetConfig, "packageSources")
+            .SelectMany(packageSources => DescendantsByLocalName(packageSources, "add"))
+            .Select(source => ((string?)source.Attribute("value")) ?? string.Empty)
+            .ToArray();
+
+        sourceUrls.ShouldBe(["https://api.nuget.org/v3/index.json"]);
+
+        // Forbid any element that carries credentials or per-feed authentication.
+        DescendantsByLocalName(nugetConfig, "packageSourceCredentials").ShouldBeEmpty();
+        DescendantsByLocalName(nugetConfig, "apikeys").ShouldBeEmpty();
+        DescendantsByLocalName(nugetConfig, "clientCertificates").ShouldBeEmpty();
+
+        // Forbid inline user:password@ credentials in any source URL.
+        Regex inlineUrlCredentials = new(@"://[^/@\s]+:[^@\s]+@", RegexOptions.Compiled);
+        foreach (string url in sourceUrls)
+        {
+            inlineUrlCredentials.IsMatch(url).ShouldBeFalse($"NuGet source URL embeds credentials: {url}");
+        }
+
+        // Forbid machine-specific path interpolation that would tie the config to one developer's machine.
+        string[] machinePathMarkers = ["%APPDATA%", "%LOCALAPPDATA%", "%USERPROFILE%", "$HOME"];
+        foreach (string marker in machinePathMarkers)
+        {
+            content.ShouldNotContain(marker, Case.Insensitive);
+        }
+    }
+
+    [Fact]
+    public void SubmodulePolicyIsDiscoverableAndForbidsRecursiveDefaultSetup()
+    {
+        string root = RepositoryRoot();
+        string[] declaredRootSubmodules = ReadAndValidateRootSubmodulePaths(Path.Combine(root, ".gitmodules"));
+        string[] trackedGitlinks = ReadTrackedGitlinkPaths(root);
+        ValidateGitlinksMatchGitmodules(declaredRootSubmodules, trackedGitlinks);
+
+        // Every root submodule parsed from .gitmodules must be consistently excluded from policy-document scanning.
+        foreach (string submodule in declaredRootSubmodules)
+        {
+            string sampleSubmoduleDoc = Path.Combine(root, submodule.Replace('/', Path.DirectorySeparatorChar), "README.md");
+            IsPolicyDocument(root, sampleSubmoduleDoc, declaredRootSubmodules)
+                .ShouldBeFalse($"Declared root submodule '{submodule}' must be excluded from Folders policy document scanning.");
+        }
+
+        string[] universalPolicyDocuments =
+        [
+            "AGENTS.md",
+            "CLAUDE.md",
+            ".github/copilot-instructions.md",
+        ];
+        string[] repositorySetupDocuments =
+        [
+            "README.md",
+            "tests/README.md",
+        ];
+
+        foreach (string document in universalPolicyDocuments)
+        {
+            string path = Path.Combine(root, document.Replace('/', Path.DirectorySeparatorChar));
+            File.Exists(path).ShouldBeTrue($"{document} should exist at the repository root or under tests/.");
+
+            string content = File.ReadAllText(path);
+            ContainsFoldersSpecificInitCommand(content, declaredRootSubmodules).ShouldBeFalse(
+                $"{document} is a universal entry point and must not document the Folders-specific root submodule init command.");
+            ContainsRecursiveInitProhibition(content).ShouldBeTrue(
+                $"{document} must document that recursive submodule init is forbidden by default.");
+        }
+
+        foreach (string document in repositorySetupDocuments)
+        {
+            string path = Path.Combine(root, document.Replace('/', Path.DirectorySeparatorChar));
+            File.Exists(path).ShouldBeTrue($"{document} should exist at the repository root or under tests/.");
+
+            string content = File.ReadAllText(path);
+            ContainsCanonicalInitCommand(content, declaredRootSubmodules).ShouldBeTrue(
+                $"{document} must document the canonical root submodule init command listing all of: {string.Join(", ", declaredRootSubmodules)}.");
+            ContainsRecursiveInitProhibition(content).ShouldBeTrue(
+                $"{document} must document that recursive submodule init is forbidden by default.");
+        }
+
+        string[] violations = PolicyDocumentPaths(root, declaredRootSubmodules)
+            .SelectMany(path => RecursiveDefaultSetupViolations(path)
+                .Select(line => $"{Normalize(Path.GetRelativePath(root, path))}:{line.LineNumber}: {line.Text}"))
+            .ToArray();
+
+        violations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SubmodulePolicyGuardsRejectNestedSubmodulesMissingGitlinksAndForbiddenRecursiveDirectives()
+    {
+        // 1. Nested, non-references, traversal, duplicate, or empty .gitmodules paths fail closed.
+        Should.Throw<ShouldAssertException>(() => ValidateRootSubmodulePaths([]));
+        Should.Throw<ShouldAssertException>(() => ValidateRootSubmodulePaths(["references/Hexalith.Tenants/references/Hexalith.Builds"]));
+        Should.Throw<ShouldAssertException>(() => ValidateRootSubmodulePaths(["Hexalith.Outside"]));
+        Should.Throw<ShouldAssertException>(() => ValidateRootSubmodulePaths(["references/../Hexalith.Outside"]));
+        Should.Throw<ShouldAssertException>(() => ValidateRootSubmodulePaths(["references/Hexalith.Builds", "references/hexalith.builds"]));
+
+        // 2. Missing root submodule or undeclared gitlink fails closed.
+        string[] declared = ["references/Hexalith.Builds", "references/Hexalith.McpCli"];
+        Should.NotThrow(() => ValidateGitlinksMatchGitmodules(declared, declared));
+        Should.Throw<ShouldAssertException>(() => ValidateGitlinksMatchGitmodules(declared, ["references/Hexalith.Builds"]));
+        Should.Throw<ShouldAssertException>(() => ValidateGitlinksMatchGitmodules(
+            declared,
+            ["references/Hexalith.Builds", "references/Hexalith.McpCli", "references/Hexalith.Rogue"]));
+
+        // 3. Dynamic .gitmodules exclusion excludes every declared references/<submodule>/ while catching
+        //    forbidden --recursive directives in Folders policy documents.
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"folders-submodule-guard-{Guid.NewGuid():N}");
+        try
+        {
+            string[] syntheticSubmodules = ["references/Hexalith.CiCd", "references/Hexalith.McpCli"];
+            string docsDir = Path.Combine(tempRoot, "docs");
+            string mcpCliDir = Path.Combine(tempRoot, "references", "Hexalith.McpCli");
+            Directory.CreateDirectory(docsDir);
+            Directory.CreateDirectory(mcpCliDir);
+
+            string badPolicyDoc = Path.Combine(docsDir, "setup.md");
+            File.WriteAllLines(badPolicyDoc,
+            [
+                "# Developer Setup",
+                "git submodule update --init --recursive",
+            ]);
+            string submoduleDoc = Path.Combine(mcpCliDir, "README.md");
+            File.WriteAllLines(submoduleDoc,
+            [
+                "# Submodule doc",
+                "git submodule update --init --recursive",
+            ]);
+
+            IsPolicyDocument(tempRoot, submoduleDoc, syntheticSubmodules).ShouldBeFalse();
+            IsPolicyDocument(tempRoot, badPolicyDoc, syntheticSubmodules).ShouldBeTrue();
+
+            string[] violations = PolicyDocumentPaths(tempRoot, syntheticSubmodules)
+                .SelectMany(path => RecursiveDefaultSetupViolations(path)
+                    .Select(line => $"{Normalize(Path.GetRelativePath(tempRoot, path))}:{line.LineNumber}: {line.Text}"))
+                .ToArray();
+
+            violations.ShouldBe(["docs/setup.md:2: git submodule update --init --recursive"]);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void RecursiveSubmoduleViolationDetectionDoesNotTreatBroadNearbyWordingAsExemption()
+    {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"submodule-policy-{Guid.NewGuid():N}.md");
+        try
+        {
+            File.WriteAllLines(tempPath,
+            [
+                "# Setup",
+                "Nested submodules exist in some sibling modules.",
+                "Run this default setup command:",
+                "git submodule update --init --recursive",
+            ]);
+
+            RecursiveDefaultSetupViolations(tempPath)
+                .Select(violation => violation.LineNumber)
+                .ShouldContain(4);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("```", "", true)]
+    [InlineData("~~~", "", true)]
+    [InlineData("```", "Run this default setup command:\n", false)]
+    [InlineData("```", "Avoid large downloads during setup.\n", false)]
+    public void DisplayedRecursiveCommandRequiresAnAdjacentWarning(string fence, string interveningProse, bool hasWarning)
+    {
+        string content = $"# Setup\nDo not use:\n{interveningProse}\n{fence}text\ngit submodule update --init --recursive\n{fence}\n";
+        string tempPath = Path.Combine(Path.GetTempPath(), $"submodule-policy-{Guid.NewGuid():N}.md");
+        try
+        {
+            File.WriteAllText(tempPath, content);
+
+            ContainsRecursiveInitProhibition(content).ShouldBe(hasWarning);
+            RecursiveDefaultSetupViolations(tempPath).Count().ShouldBe(hasWarning ? 0 : 1);
+        }
+        finally
+        {
+            File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
+    public void CanonicalInitCommandSupportsBashPowerShellAndCmdContinuations()
+    {
+        string[] declaredRootSubmodules = ReadAndValidateRootSubmodulePaths(Path.Combine(RepositoryRoot(), ".gitmodules"));
+
+        foreach (char marker in new[] { '\\', '`', '^' })
+        {
+            ContainsCanonicalInitCommand(CanonicalInitCommandWithContinuation(declaredRootSubmodules, marker), declaredRootSubmodules)
+                .ShouldBeTrue($"Continuation marker '{marker}' should preserve the canonical command.");
+        }
+
+        string fencedCommand = $"```text\n{CanonicalInitCommand(declaredRootSubmodules)}\n```";
+        ContainsCanonicalInitCommand(fencedCommand, declaredRootSubmodules)
+            .ShouldBeTrue("Markdown fences must not be joined as PowerShell continuations.");
+
+        string reversedCommand = CanonicalInitCommand(declaredRootSubmodules.Reverse());
+        ContainsCanonicalInitCommand(reversedCommand, declaredRootSubmodules)
+            .ShouldBeTrue("Canonical root operands are order-insensitive.");
+
+        string quotedCommand = CanonicalInitCommand(declaredRootSubmodules.Select(module => $"\"{module}\""));
+        ContainsCanonicalInitCommand(quotedCommand, declaredRootSubmodules)
+            .ShouldBeTrue("Unambiguous quoted root operands should be normalized.");
+    }
+
+    [Fact]
+    public void CanonicalInitCommandRejectsUnsafeAndNonCanonicalVariants()
+    {
+        string[] declaredRootSubmodules = ReadAndValidateRootSubmodulePaths(Path.Combine(RepositoryRoot(), ".gitmodules"));
+        string operands = string.Join(" ", declaredRootSubmodules);
+        string canonical = CanonicalInitCommand(declaredRootSubmodules);
+        string nestedOperands = string.Join(
+            " ",
+            declaredRootSubmodules.Select((module, index) => index == 0 ? $"{module}/nested" : module));
+        string trailingSlashOperands = string.Join(" ", declaredRootSubmodules.Select(module => $"{module}/"));
+        string[] unsafeCommands =
+        [
+            $"git submodule update --init {operands}",
+            $"git submodule update --init --CHECKOUT {operands}",
+            $"git submodule update --init {operands} --checkout",
+            $"{canonical} --checkout",
+            $"git submodule update --init --checkout {operands} --checkout",
+            $"{canonical} --remote",
+            $"{canonical} --recursive",
+            $"{canonical} --recurse-submodules",
+            $"{canonical} --merge",
+            $"{canonical} --rebase",
+            $"{canonical} --init",
+            $"{canonical} {declaredRootSubmodules[0]}",
+            $"git submodule update --init --checkout {nestedOperands}",
+            $"git submodule update --init --checkout {trailingSlashOperands}",
+            $"git submodule update --init --remote {operands}",
+            $"git submodule update --init --recursive {operands}",
+            $"git submodule update --init --recurse-submodules {operands}",
+            $"git submodule update --init submodule.recurse=true {operands}",
+            $"git -c submodule.recurse=true submodule update --init {operands}",
+            $"git submodule update --init arbitrary-operand {operands}",
+            $"{canonical} references/Hexalith.Extra",
+            $"git submodule update --init {nestedOperands}",
+            $"git submodule update --init {trailingSlashOperands}",
+            $"{canonical} # setup comment",
+            $"Run {canonical}",
+            $"{canonical}; echo done",
+            $"git submodule update --init\n{operands}",
+        ];
+
+        foreach (string command in unsafeCommands)
+        {
+            ContainsCanonicalInitCommand(command, declaredRootSubmodules)
+                .ShouldBeFalse($"Strict canonical detection accepted: {command}");
+        }
+    }
+
+    [Fact]
+    public void FoldersSpecificInitCommandDetectionFindsCommandsWithInvalidExtras()
+    {
+        string[] declaredRootSubmodules = ReadAndValidateRootSubmodulePaths(Path.Combine(RepositoryRoot(), ".gitmodules"));
+        string withExtraPath = $"{CanonicalInitCommand(declaredRootSubmodules)} references/Hexalith.Extra";
+        string trailingSlashOperands = string.Join(" ", declaredRootSubmodules.Select(module => $"{module}/"));
+        string withOptionsAndOperands =
+            $"git submodule update --remote --init arbitrary-operand {trailingSlashOperands} references/Invalid.Extra";
+        string withGitConfigOption =
+            $"git -c submodule.recurse=true submodule update --init {string.Join(" ", declaredRootSubmodules)}";
+
+        ContainsFoldersSpecificInitCommand(withExtraPath, declaredRootSubmodules).ShouldBeTrue();
+        ContainsFoldersSpecificInitCommand(withOptionsAndOperands, declaredRootSubmodules).ShouldBeTrue();
+        ContainsFoldersSpecificInitCommand(withGitConfigOption, declaredRootSubmodules).ShouldBeTrue();
+        ContainsFoldersSpecificInitCommand($"Run {withExtraPath}", declaredRootSubmodules).ShouldBeTrue();
+        ContainsFoldersSpecificInitCommand($"- {withExtraPath}", declaredRootSubmodules).ShouldBeTrue();
+        ContainsFoldersSpecificInitCommand($"sudo {withExtraPath}", declaredRootSubmodules).ShouldBeTrue();
+        ContainsFoldersSpecificInitCommand($"# {withExtraPath}", declaredRootSubmodules).ShouldBeTrue();
+        ContainsCanonicalInitCommand(withExtraPath, declaredRootSubmodules).ShouldBeFalse();
+        ContainsCanonicalInitCommand(withOptionsAndOperands, declaredRootSubmodules).ShouldBeFalse();
+        ContainsCanonicalInitCommand(withGitConfigOption, declaredRootSubmodules).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RecursiveInitProhibitionRequiresDirectedSubmoduleWarning()
+    {
+        string[] accepted =
+        [
+            "Never use recursive or remote submodule updates by default.",
+            "Do not run recursive submodule initialization unless nested submodule work is explicitly requested.",
+            "Do not use:\n\n```text\ngit submodule update --init --recursive\n```",
+        ];
+        string[] rejected =
+        [
+            "Never initialize submodules without --recursive.",
+            "Never initialize a submodule without --recursive.",
+            "Do not avoid recursive submodule initialization.",
+            "Never prohibit recursive submodule updates.",
+            "Never use recursive algorithms when selecting a submodule.",
+            "Never expose credentials\nRecursive submodule updates are supported.",
+            "Never use recursive filesystem scans.\ngit submodule update --init --recursive",
+            "Recursive submodule updates can be slow.",
+            "git submodule update --init --recursive",
+        ];
+
+        foreach (string content in accepted)
+        {
+            ContainsRecursiveInitProhibition(content).ShouldBeTrue($"Expected a directed prohibition: {content}");
+        }
+        foreach (string content in rejected)
+        {
+            ContainsRecursiveInitProhibition(content).ShouldBeFalse($"Expected no directed prohibition: {content}");
+        }
+    }
+
+    [Fact]
+    public void CopilotUnsafeRecursiveCommandRemainsViolationDespiteLaterProhibition()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"copilot-submodule-policy-{Guid.NewGuid():N}");
+        try
+        {
+            string copilotDirectory = Path.Combine(tempRoot, ".github");
+            Directory.CreateDirectory(copilotDirectory);
+            string copilotPath = Path.Combine(copilotDirectory, "copilot-instructions.md");
+            File.WriteAllLines(copilotPath,
+            [
+                "# Setup",
+                "git submodule update --init --recursive",
+                string.Empty,
+                "Never use recursive or remote submodule updates by default.",
+            ]);
+
+            ContainsRecursiveInitProhibition(File.ReadAllText(copilotPath)).ShouldBeTrue();
+            string[] violations = PolicyDocumentPaths(tempRoot, [])
+                .SelectMany(path => RecursiveDefaultSetupViolations(path)
+                    .Select(line => $"{Normalize(Path.GetRelativePath(tempRoot, path))}:{line.LineNumber}: {line.Text}"))
+                .ToArray();
+
+            violations.Any(violation => violation.StartsWith(".github/copilot-instructions.md:2:", StringComparison.OrdinalIgnoreCase))
+                .ShouldBeTrue("A later prohibition must not exempt an earlier unsafe Copilot setup command.");
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ensures that the tracked Git inventory does not re-accrete forbidden local cache, temporary, or BMAD backup litter.
+    /// </summary>
+    [Fact]
+    public void TrackedRepositoryInventoryContainsNoForbiddenLitter()
+    {
+        string root = RepositoryRoot();
+        string[] trackedPaths = ReadTrackedRepositoryPaths(root);
+        trackedPaths.ShouldNotBeEmpty("git ls-files -z returned an empty tracked inventory.");
+
+        string[] violations = FindForbiddenTrackedLitterPaths(trackedPaths);
+
+        violations.ShouldBeEmpty(
+            $"Tracked repository inventory contains forbidden litter paths: {string.Join(", ", violations)}");
+    }
+
+    /// <summary>
+    /// Verifies that forbidden tracked litter detection flags synthetic litter across all guarded patterns while allowing normal files.
+    /// </summary>
+    [Fact]
+    public void ForbiddenTrackedLitterDetectionFlagsSyntheticLitterAndAllowsNormalFiles()
+    {
+        string[] syntheticInventory =
+        [
+            "src/foo.lscache",
+            "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj.LSCACHE",
+            "_tmp-scratch.txt",
+            "_tmp_review_1_11_followup.diff",
+            "sub/_tmp_out/a.log",
+            "docs/_TMP_notes/draft.md",
+            "_bmad/config.bak",
+            "_bmad/nested/file.bak",
+            "_bmad/deep/sub/config.BAK",
+            "src/Hexalith.Folders/Foo.cs",
+            "src/Hexalith.Folders/Foo_tmp.cs",
+            "_bmad/core/config.yaml",
+            "_bmad-output/notes.bak",
+            "docs/tmp/design.md",
+        ];
+
+        string[] flagged = FindForbiddenTrackedLitterPaths(syntheticInventory);
+
+        flagged.ShouldBe(
+        [
+            "_bmad/config.bak",
+            "_bmad/deep/sub/config.BAK",
+            "_bmad/nested/file.bak",
+            "_tmp-scratch.txt",
+            "_tmp_review_1_11_followup.diff",
+            "docs/_TMP_notes/draft.md",
+            "src/foo.lscache",
+            "sub/_tmp_out/a.log",
+            "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj.LSCACHE",
+        ]);
+    }
+
+    private static void ValidateSolutionAndProjectInventory(
+        IReadOnlyCollection<string> policyProjects,
+        IReadOnlyCollection<string> discoveredProjects,
+        IReadOnlyCollection<string> trackedProjects,
+        IReadOnlyCollection<string> solutionProjects,
+        IReadOnlyCollection<string> ciSolutionProjects,
+        IReadOnlyCollection<string> declaredSubmodules)
+    {
+        string[] orderedPolicy = policyProjects.Order(StringComparer.Ordinal).ToArray();
+        orderedPolicy.ShouldNotBeEmpty("tests/fixtures/scaffold-project-references.xml must declare at least one project.");
+        orderedPolicy.Distinct(StringComparer.Ordinal).Count().ShouldBe(
+            orderedPolicy.Length,
+            "Authoritative project inventory must not contain duplicate paths.");
+        orderedPolicy.ShouldAllBe(path =>
+            (path.StartsWith("samples/", StringComparison.Ordinal)
+                || path.StartsWith("src/", StringComparison.Ordinal)
+                || path.StartsWith("tests/", StringComparison.Ordinal))
+            && path.EndsWith(".csproj", StringComparison.Ordinal));
+
+        discoveredProjects.Order(StringComparer.Ordinal).ToArray().ShouldBe(
+            orderedPolicy,
+            "Every .csproj on disk under samples/, src/, and tests/ must match tests/fixtures/scaffold-project-references.xml.");
+        trackedProjects.Order(StringComparer.Ordinal).ToArray().ShouldBe(
+            orderedPolicy,
+            "Every tracked .csproj under samples/, src/, and tests/ must match tests/fixtures/scaffold-project-references.xml.");
+
+        string[] orderedSolution = solutionProjects.Order(StringComparer.Ordinal).ToArray();
+        orderedSolution.Distinct(StringComparer.Ordinal).Count().ShouldBe(
+            orderedSolution.Length,
+            "Hexalith.Folders.slnx must not contain duplicate project entries.");
+        orderedSolution.ShouldAllBe(path =>
+            !string.IsNullOrWhiteSpace(path)
+            && !path.Contains("..", StringComparison.Ordinal)
+            && path.EndsWith(".csproj", StringComparison.Ordinal));
+
+        string[] solutionSubmoduleProjects = orderedSolution
+            .Where(static path => path.StartsWith("references/", StringComparison.Ordinal))
+            .ToArray();
+        string[] solutionFoldersProjects = orderedSolution
+            .Where(static path => !path.StartsWith("references/", StringComparison.Ordinal))
+            .ToArray();
+
+        string[] declaredPrefixes = declaredSubmodules
+            .Select(static submodule => $"{submodule}/")
+            .ToArray();
+        foreach (string submoduleProject in solutionSubmoduleProjects)
+        {
+            declaredPrefixes.Any(prefix => submoduleProject.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .ShouldBeTrue($"Solution project '{submoduleProject}' does not belong to a root submodule declared in .gitmodules.");
+            submoduleProject.Contains("/references/", StringComparison.OrdinalIgnoreCase)
+                .ShouldBeFalse($"Solution project '{submoduleProject}' must not point into a nested submodule.");
+        }
+
+        foreach (string helper in NonSolutionHelperProjects)
+        {
+            orderedPolicy.ShouldContain(helper, $"Documented non-solution helper '{helper}' must remain declared in scaffold-project-references.xml.");
+            solutionFoldersProjects.ShouldNotContain(helper, $"Non-solution helper '{helper}' is now in Hexalith.Folders.slnx; remove it from NonSolutionHelperProjects.");
+        }
+
+        string[] expectedSolutionFoldersProjects = orderedPolicy
+            .Where(path => !NonSolutionHelperProjects.Contains(path))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        solutionFoldersProjects.ShouldBe(
+            expectedSolutionFoldersProjects,
+            "Folders-owned projects in Hexalith.Folders.slnx must match tests/fixtures/scaffold-project-references.xml (excluding documented non-solution helpers) with zero missing or orphaned entries.");
+
+        string[] orderedCiSolution = ciSolutionProjects.Order(StringComparer.Ordinal).ToArray();
+        orderedCiSolution.ShouldAllBe(path => !path.StartsWith("references/", StringComparison.Ordinal));
+        orderedCiSolution.ShouldBe(
+            solutionFoldersProjects,
+            "Hexalith.Folders.CI.slnx must match the Folders-owned project inventory in Hexalith.Folders.slnx.");
+    }
+
+    private static void ValidateForbiddenReferences(IReadOnlyDictionary<string, HashSet<string>> references)
+    {
         string[] forbiddenFromContracts =
         [
             "Hexalith.Folders",
@@ -408,531 +1292,202 @@ public sealed class ScaffoldContractTests
         }
     }
 
-    [Fact]
-    public void RootBuildConfigurationOwnsTargetFrameworkAndPackageVersions()
+    private static void ValidateGlobalJsonSdkPolicy(JsonElement rootElement, string expectedTargetFramework)
     {
-        string root = RepositoryRoot();
-        using JsonDocument globalJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "global.json")));
-        XDocument buildProps = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
-        XDocument packagesProps = XDocument.Load(Path.Combine(root, "Directory.Packages.props"));
-        string buildsRoot = BuildsRepositoryRoot(root);
-        XDocument catalogProps = XDocument.Load(Path.Combine(buildsRoot, "Props", "Directory.Packages.props"));
-        XDocument appHostProject = XDocument.Load(Path.Combine(root, "src", "Hexalith.Folders.AppHost", "Hexalith.Folders.AppHost.csproj"));
-        using JsonDocument exceptionInventory = JsonDocument.Parse(File.ReadAllText(
-            Path.Combine(buildsRoot, "Tools", "package-version-exceptions.json")));
-        string[] projectsWithInlineVersions = ExpectedRootPolicyProjects
-            .Select(project => Path.Combine(root, project.Replace('/', Path.DirectorySeparatorChar)))
-            .Where(ProjectHasPackageReferenceVersion)
-            .Select(path => Normalize(Path.GetRelativePath(root, path)))
-            .ToArray();
-
-        JsonElement sdk = globalJson.RootElement.GetProperty("sdk");
-        sdk.GetProperty("version").GetString().ShouldBe("11.0.100");
+        JsonElement sdk = rootElement.GetProperty("sdk");
+        string? version = sdk.GetProperty("version").GetString();
+        version.ShouldNotBeNullOrWhiteSpace("global.json must pin an explicit .NET SDK version.");
+        Match sdkMatch = NonPrereleaseSdkVersionPattern.Match(version!);
+        sdkMatch.Success
+            .ShouldBeTrue($"global.json SDK version '{version}' must be a non-prerelease MAJOR.MINOR.PATCH version.");
         sdk.GetProperty("rollForward").GetString().ShouldBe("latestPatch");
         sdk.GetProperty("allowPrerelease").GetBoolean().ShouldBeFalse();
 
-        DescendantsByLocalName(buildProps, "TargetFramework").Single().Value.ShouldBe("net11.0");
+        string sdkTargetFramework = $"net{sdkMatch.Groups["major"].Value}.{sdkMatch.Groups["minor"].Value}";
+        sdkTargetFramework.ShouldBe(
+            expectedTargetFramework,
+            $"global.json SDK version '{version}' ({sdkTargetFramework}) must align with root Directory.Build.props <TargetFramework> '{expectedTargetFramework}'.");
+    }
+
+    private static string ValidateRootBuildPropsPolicy(XDocument buildProps)
+    {
+        DescendantsByLocalName(buildProps, "TargetFrameworks").ShouldBeEmpty(
+            "Root Directory.Build.props must declare a single <TargetFramework>, not <TargetFrameworks>.");
+        string targetFramework = DescendantsByLocalName(buildProps, "TargetFramework").Single().Value.Trim();
+        RootTargetFrameworkPattern.IsMatch(targetFramework)
+            .ShouldBeTrue($"Root <TargetFramework> '{targetFramework}' must match net<major>.<minor>.");
+
         DescendantsByLocalName(buildProps, "Nullable").Single().Value.ShouldBe("enable");
         DescendantsByLocalName(buildProps, "ImplicitUsings").Single().Value.ShouldBe("enable");
         DescendantsByLocalName(buildProps, "TreatWarningsAsErrors").Single().Value.ShouldBe("true");
         DescendantsByLocalName(buildProps, "LangVersion").Single().Value.ShouldBe("latest");
-        DescendantsByLocalName(packagesProps, "ManagePackageVersionsCentrally").Single().Value.ShouldBe("true");
-        projectsWithInlineVersions.ShouldBeEmpty();
+        return targetFramework;
+    }
 
-        string aspireHostingVersion = ((string?)DescendantsByLocalName(catalogProps, "PackageVersion")
-            .Single(package => string.Equals((string?)package.Attribute("Include"), "Aspire.Hosting", StringComparison.Ordinal))
-            .Attribute("Version")).ShouldNotBeNull();
-        string appHostSdk = ((string?)appHostProject.Root?.Attribute("Sdk")).ShouldNotBeNull();
-        appHostSdk.ShouldBe($"Aspire.AppHost.Sdk/{aspireHostingVersion}");
-        XElement aspireUseCliBundle = DescendantsByLocalName(appHostProject, "AspireUseCliBundle").Single();
-        aspireUseCliBundle.Value.ShouldBe("true");
-        aspireUseCliBundle.Attribute("Condition").ShouldBeNull();
-        aspireUseCliBundle.Parent.ShouldNotBeNull().Attribute("Condition").ShouldBeNull();
-
+    private static void ValidateAppHostNoWarnPolicy(XDocument appHostProject)
+    {
         XElement noWarn = DescendantsByLocalName(appHostProject, "NoWarn").Single();
-        noWarn.Value.ShouldBe("$(NoWarn);ASPIRE010;ASPIRE012;CS0618");
         noWarn.Attribute("Condition").ShouldBeNull();
         noWarn.Parent.ShouldNotBeNull().Attribute("Condition").ShouldBeNull();
-        XElement suppressSdkObsolete = DescendantsByLocalName(appHostProject, "SuppressAspireAppHostSdkObsoleteWarning").Single();
-        suppressSdkObsolete.Value.ShouldBe("true");
-        suppressSdkObsolete.Attribute("Condition").ShouldBeNull();
-        suppressSdkObsolete.Parent.ShouldNotBeNull().Attribute("Condition").ShouldBeNull();
 
-        JsonElement[] foldersExceptions = exceptionInventory.RootElement
+        string rawValue = noWarn.Value;
+        rawValue.ShouldNotContain(",", Case.Sensitive, "AppHost <NoWarn> must use semicolon delimiters only and never smuggle comma-separated warnings.");
+
+        string[] rawTokens = rawValue.Split(';');
+        rawTokens.ShouldAllBe(
+            static token => !string.IsNullOrWhiteSpace(token),
+            "AppHost <NoWarn> must not contain empty semicolon-delimited tokens.");
+
+        HashSet<string> tokens = new(StringComparer.Ordinal);
+        foreach (string token in rawTokens.Select(static token => token.Trim()))
+        {
+            tokens.Add(token).ShouldBeTrue($"AppHost <NoWarn> contains duplicate warning token '{token}'.");
+        }
+
+        foreach (string requiredToken in RequiredAppHostNoWarnTokens)
+        {
+            tokens.ShouldContain(
+                requiredToken,
+                $"AppHost <NoWarn> must preserve '{requiredToken}' in its semicolon-delimited token set.");
+        }
+
+        tokens.SetEquals(RequiredAppHostNoWarnTokens).ShouldBeTrue(
+            $"AppHost <NoWarn> contains unauthorized suppression token(s): [{string.Join(", ", tokens.Except(RequiredAppHostNoWarnTokens, StringComparer.Ordinal).Order(StringComparer.Ordinal))}].");
+    }
+
+    private static string ResolveCatalogPackageVersion(XDocument catalogProps, string packageId)
+    {
+        string? version = (string?)DescendantsByLocalName(catalogProps, "PackageVersion")
+            .Single(package => string.Equals((string?)package.Attribute("Include"), packageId, StringComparison.Ordinal))
+            .Attribute("Version");
+        version.ShouldNotBeNullOrWhiteSpace($"Builds catalog must declare a non-empty Version for '{packageId}'.");
+        return version!;
+    }
+
+    private static void ValidateFoldersPackageVersionExceptions(
+        JsonElement exceptionInventoryRoot,
+        string root,
+        XDocument catalogProps)
+    {
+        JsonElement[] foldersExceptions = exceptionInventoryRoot
             .GetProperty("exceptions")
             .EnumerateArray()
-            .Where(entry => string.Equals(entry.GetProperty("owner").GetString(), "Hexalith.Folders", StringComparison.Ordinal))
-            .ToArray();
-        foldersExceptions.Length.ShouldBe(1);
-        JsonElement foldersException = foldersExceptions[0];
-        foldersException.GetProperty("kind").GetString().ShouldBe("apphost-sdk");
-        foldersException.GetProperty("path").GetString().ShouldBe("src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj");
-        foldersException.GetProperty("id").GetString().ShouldBe("Aspire.AppHost.Sdk");
-        foldersException.GetProperty("version").GetString().ShouldBe(aspireHostingVersion);
-        foldersException.GetProperty("alignmentRule").GetString().ShouldBe("exact-catalog-package");
-        foldersException.GetProperty("catalogPackage").GetString().ShouldBe("Aspire.Hosting");
-    }
-
-    [Fact]
-    public void FrontComposerTestingDependencyFailsClosedOnPartialSourceCheckout()
-    {
-        string root = RepositoryRoot();
-        XDocument buildProps = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
-        XElement testingSourceFlag = DescendantsByLocalName(buildProps, "HexalithFrontComposerTestingFromSource").Single();
-        string sourceFlagCondition = ((string?)testingSourceFlag.Attribute("Condition")).ShouldNotBeNull();
-
-        sourceFlagCondition.ShouldContain("'$(UseHexalithProjectReferences)' == 'true'", Case.Sensitive);
-        sourceFlagCondition.ShouldContain("Hexalith.FrontComposer.Testing\\Hexalith.FrontComposer.Testing.csproj", Case.Sensitive);
-
-        XDocument uiTestsProject = XDocument.Load(Path.Combine(root, "tests", "Hexalith.Folders.UI.Tests", "Hexalith.Folders.UI.Tests.csproj"));
-        XElement testingProjectReference = DescendantsByLocalName(uiTestsProject, "ProjectReference")
-            .Single(reference => ((string?)reference.Attribute("Include"))?.Contains("Hexalith.FrontComposer.Testing", StringComparison.Ordinal) == true);
-        ((string?)testingProjectReference.Attribute("Condition")).ShouldBe("'$(HexalithFrontComposerTestingFromSource)' == 'true'");
-
-        XElement testingPackageReference = DescendantsByLocalName(uiTestsProject, "PackageReference")
-            .Single(reference => string.Equals((string?)reference.Attribute("Include"), "Hexalith.FrontComposer.Testing", StringComparison.Ordinal));
-        ((string?)testingPackageReference.Attribute("Condition")).ShouldBe("'$(HexalithFrontComposerFromSource)' != 'true'");
-
-        XElement validationTarget = DescendantsByLocalName(uiTestsProject, "Target")
-            .Single(target => string.Equals((string?)target.Attribute("Name"), "ValidateFrontComposerTestingSourceAvailability", StringComparison.Ordinal));
-        string validationCondition = ((string?)validationTarget.Attribute("Condition")).ShouldNotBeNull();
-        validationCondition.ShouldContain("'$(UseHexalithProjectReferences)' == 'true'", Case.Sensitive);
-        validationCondition.ShouldContain("'$(HexalithFrontComposerFromSource)' == 'true'", Case.Sensitive);
-        validationCondition.ShouldContain("'$(HexalithFrontComposerTestingFromSource)' != 'true'", Case.Sensitive);
-        DescendantsByLocalName(validationTarget, "Error").Single().Attribute("Text")?.Value
-            .ShouldContain("complete root FrontComposer submodule checkout", Case.Sensitive);
-    }
-
-    [Fact]
-    public void ProjectsDoNotOverrideRootBuildConfigurationLocally()
-    {
-        string root = RepositoryRoot();
-        // Settings the root file owns and projects must not override. IsPackable/IsPublishable are
-        // deliberately excluded: they are opt-in per project (libraries flip IsPackable=true; hosts
-        // flip IsPublishable=true).
-        string[] driftingElements =
-        [
-            "TargetFramework",
-            "TargetFrameworks",
-            "Nullable",
-            "ImplicitUsings",
-            "LangVersion",
-            "TreatWarningsAsErrors",
-            "Deterministic",
-            "ContinuousIntegrationBuild",
-        ];
-
-        string[] violations = ExpectedRootPolicyProjects
-            .Select(project => Path.Combine(root, project.Replace('/', Path.DirectorySeparatorChar)))
-            .SelectMany(path => FindLocalRootSettingOverrides(root, path, driftingElements))
+            .Where(entry => entry.TryGetProperty("owner", out JsonElement owner)
+                && string.Equals(owner.GetString(), "Hexalith.Folders", StringComparison.Ordinal))
             .ToArray();
 
-        violations.ShouldBeEmpty();
-    }
+        foldersExceptions.ShouldNotBeEmpty(
+            "package-version-exceptions.json must record Hexalith.Folders CPM-incompatible exceptions (such as Aspire.AppHost.Sdk).");
 
-    [Fact]
-    public void RequiredRootConfigurationFilesExist()
-    {
-        string root = RepositoryRoot();
-        string[] requiredFiles =
-        [
-            ".editorconfig",
-            ".gitmodules",
-            "Directory.Build.props",
-            "Directory.Packages.props",
-            "Hexalith.Folders.slnx",
-            "global.json",
-            "nuget.config"
-        ];
-
-        string[] missingOrEmpty = requiredFiles
-            .Select(file => (FileName: file, Path: Path.Combine(root, file)))
-            .Where(entry => !File.Exists(entry.Path) || new FileInfo(entry.Path).Length == 0)
-            .Select(entry => entry.FileName)
-            .ToArray();
-
-        missingOrEmpty.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void NuGetConfigurationUsesPublicSourceWithoutCredentials()
-    {
-        string root = RepositoryRoot();
-        string nugetConfigPath = Path.Combine(root, "nuget.config");
-        string content = File.ReadAllText(nugetConfigPath);
-        XDocument nugetConfig = XDocument.Parse(content);
-
-        string[] sourceUrls = DescendantsByLocalName(nugetConfig, "packageSources")
-            .SelectMany(packageSources => DescendantsByLocalName(packageSources, "add"))
-            .Select(source => ((string?)source.Attribute("value")) ?? string.Empty)
-            .ToArray();
-
-        sourceUrls.ShouldBe(["https://api.nuget.org/v3/index.json"]);
-
-        // Forbid any element that carries credentials or per-feed authentication.
-        DescendantsByLocalName(nugetConfig, "packageSourceCredentials").ShouldBeEmpty();
-        DescendantsByLocalName(nugetConfig, "apikeys").ShouldBeEmpty();
-        DescendantsByLocalName(nugetConfig, "clientCertificates").ShouldBeEmpty();
-
-        // Forbid inline user:password@ credentials in any source URL.
-        Regex inlineUrlCredentials = new(@"://[^/@\s]+:[^@\s]+@", RegexOptions.Compiled);
-        foreach (string url in sourceUrls)
+        bool coversAppHostSdk = false;
+        foreach (JsonElement entry in foldersExceptions)
         {
-            inlineUrlCredentials.IsMatch(url).ShouldBeFalse($"NuGet source URL embeds credentials: {url}");
-        }
+            string kind = RequiredNonEmptyJsonString(entry, "kind");
+            string owner = RequiredNonEmptyJsonString(entry, "owner");
+            string path = Normalize(RequiredNonEmptyJsonString(entry, "path"));
+            string id = RequiredNonEmptyJsonString(entry, "id");
+            string version = RequiredNonEmptyJsonString(entry, "version");
+            _ = RequiredNonEmptyJsonString(entry, "rationale");
+            string alignmentRule = RequiredNonEmptyJsonString(entry, "alignmentRule");
 
-        // Forbid machine-specific path interpolation that would tie the config to one developer's machine.
-        string[] machinePathMarkers = ["%APPDATA%", "%LOCALAPPDATA%", "%USERPROFILE%", "$HOME"];
-        foreach (string marker in machinePathMarkers)
-        {
-            content.ShouldNotContain(marker, Case.Insensitive);
-        }
-    }
+            owner.ShouldBe("Hexalith.Folders");
+            AllowedPackageVersionExceptionAlignmentRules.ShouldContain(
+                alignmentRule,
+                $"Package version exception '{id}' declares unsupported alignmentRule '{alignmentRule}'.");
+            string fullPath = Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar));
+            File.Exists(fullPath).ShouldBeTrue($"Package version exception '{id}' references missing file '{path}'.");
 
-    [Fact]
-    public void SubmodulePolicyIsDiscoverableAndForbidsRecursiveDefaultSetup()
-    {
-        string root = RepositoryRoot();
-        string[] declaredRootSubmodules = ReadGitmodulePaths(Path.Combine(root, ".gitmodules"));
-        declaredRootSubmodules.Length.ShouldBe(
-            RequiredCanonicalSubmodules.Length,
-            ".gitmodules must declare each canonical root submodule path exactly once.");
-        new HashSet<string>(declaredRootSubmodules, StringComparer.OrdinalIgnoreCase)
-            .SetEquals(RequiredCanonicalSubmodules)
-            .ShouldBeTrue(".gitmodules path inventory must exactly match the canonical root submodules.");
-
-        string[] universalPolicyDocuments =
-        [
-            "AGENTS.md",
-            "CLAUDE.md",
-            ".github/copilot-instructions.md",
-        ];
-        string[] repositorySetupDocuments =
-        [
-            "README.md",
-            "tests/README.md",
-        ];
-
-        foreach (string document in universalPolicyDocuments)
-        {
-            string path = Path.Combine(root, document.Replace('/', Path.DirectorySeparatorChar));
-            File.Exists(path).ShouldBeTrue($"{document} should exist at the repository root or under tests/.");
-
-            string content = File.ReadAllText(path);
-            ContainsFoldersSpecificInitCommand(content).ShouldBeFalse(
-                $"{document} is a universal entry point and must not document the Folders-specific root submodule init command.");
-            ContainsRecursiveInitProhibition(content).ShouldBeTrue(
-                $"{document} must document that recursive submodule init is forbidden by default.");
-        }
-
-        foreach (string document in repositorySetupDocuments)
-        {
-            string path = Path.Combine(root, document.Replace('/', Path.DirectorySeparatorChar));
-            File.Exists(path).ShouldBeTrue($"{document} should exist at the repository root or under tests/.");
-
-            string content = File.ReadAllText(path);
-            ContainsCanonicalInitCommand(content).ShouldBeTrue(
-                $"{document} must document the canonical root submodule init command listing all of: {string.Join(", ", RequiredCanonicalSubmodules)}.");
-            ContainsRecursiveInitProhibition(content).ShouldBeTrue(
-                $"{document} must document that recursive submodule init is forbidden by default.");
-        }
-
-        string[] violations = PolicyDocumentPaths(root)
-            .SelectMany(path => RecursiveDefaultSetupViolations(path)
-                .Select(line => $"{Normalize(Path.GetRelativePath(root, path))}:{line.LineNumber}: {line.Text}"))
-            .ToArray();
-
-        violations.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void RecursiveSubmoduleViolationDetectionDoesNotTreatBroadNearbyWordingAsExemption()
-    {
-        string tempPath = Path.Combine(Path.GetTempPath(), $"submodule-policy-{Guid.NewGuid():N}.md");
-        try
-        {
-            File.WriteAllLines(tempPath,
-            [
-                "# Setup",
-                "Nested submodules exist in some sibling modules.",
-                "Run this default setup command:",
-                "git submodule update --init --recursive",
-            ]);
-
-            RecursiveDefaultSetupViolations(tempPath)
-                .Select(violation => violation.LineNumber)
-                .ShouldContain(4);
-        }
-        finally
-        {
-            if (File.Exists(tempPath))
+            if (string.Equals(kind, "apphost-sdk", StringComparison.Ordinal))
             {
-                File.Delete(tempPath);
+                alignmentRule.ShouldBe(
+                    "exact-catalog-package",
+                    $"AppHost SDK exception '{id}' at '{path}' must declare alignmentRule 'exact-catalog-package'.");
+            }
+
+            if (string.Equals(alignmentRule, "exact-catalog-package", StringComparison.Ordinal))
+            {
+                string catalogPackage = RequiredNonEmptyJsonString(entry, "catalogPackage");
+                string catalogVersion = ResolveCatalogPackageVersion(catalogProps, catalogPackage);
+                version.ShouldBe(
+                    catalogVersion,
+                    $"Package version exception '{id}' at '{path}' must stay aligned with catalog package '{catalogPackage}' ({catalogVersion}).");
+            }
+            else if (string.Equals(alignmentRule, "exact-manifest", StringComparison.Ordinal))
+            {
+                using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(fullPath));
+                manifest.RootElement.ValueKind.ShouldBe(
+                    JsonValueKind.Object,
+                    $"Manifest '{path}' for exception '{id}' must be a JSON object.");
+                manifest.RootElement.TryGetProperty("tools", out JsonElement tools)
+                    .ShouldBeTrue($"Manifest '{path}' for exception '{id}' must declare a 'tools' object.");
+                tools.ValueKind.ShouldBe(
+                    JsonValueKind.Object,
+                    $"Manifest '{path}' property 'tools' must be a JSON object.");
+                tools.TryGetProperty(id, out JsonElement toolEntry)
+                    .ShouldBeTrue($"Manifest '{path}' does not declare tool '{id}'.");
+                toolEntry.ValueKind.ShouldBe(
+                    JsonValueKind.Object,
+                    $"Manifest '{path}' entry for tool '{id}' must be a JSON object.");
+                string manifestVersion = RequiredNonEmptyJsonString(toolEntry, "version");
+                manifestVersion.ShouldBe(
+                    version,
+                    $"Manifest '{path}' declares tool '{id}' at version '{manifestVersion}', expected '{version}'.");
+            }
+
+            if (string.Equals(kind, "apphost-sdk", StringComparison.Ordinal))
+            {
+                XDocument targetProject = XDocument.Load(fullPath);
+                string? projectSdk = (string?)targetProject.Root?.Attribute("Sdk");
+                projectSdk.ShouldBe(
+                    $"{id}/{version}",
+                    $"AppHost SDK exception at '{path}' must match the project Sdk attribute.");
+                if (string.Equals(path, "src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj", StringComparison.Ordinal)
+                    && string.Equals(id, "Aspire.AppHost.Sdk", StringComparison.Ordinal))
+                {
+                    coversAppHostSdk = true;
+                }
             }
         }
+
+        coversAppHostSdk.ShouldBeTrue(
+            "package-version-exceptions.json must include an apphost-sdk entry for src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj.");
     }
 
-    [Theory]
-    [InlineData("```", "", true)]
-    [InlineData("~~~", "", true)]
-    [InlineData("```", "Run this default setup command:\n", false)]
-    [InlineData("```", "Avoid large downloads during setup.\n", false)]
-    public void DisplayedRecursiveCommandRequiresAnAdjacentWarning(string fence, string interveningProse, bool hasWarning)
+    private static string RequiredNonEmptyJsonString(JsonElement element, string propertyName)
     {
-        string content = $"# Setup\nDo not use:\n{interveningProse}\n{fence}text\ngit submodule update --init --recursive\n{fence}\n";
-        string tempPath = Path.Combine(Path.GetTempPath(), $"submodule-policy-{Guid.NewGuid():N}.md");
-        try
-        {
-            File.WriteAllText(tempPath, content);
-
-            ContainsRecursiveInitProhibition(content).ShouldBe(hasWarning);
-            RecursiveDefaultSetupViolations(tempPath).Count().ShouldBe(hasWarning ? 0 : 1);
-        }
-        finally
-        {
-            File.Delete(tempPath);
-        }
+        element.TryGetProperty(propertyName, out JsonElement property)
+            .ShouldBeTrue($"Exception entry is missing required property '{propertyName}'.");
+        property.ValueKind.ShouldBe(JsonValueKind.String, $"Exception entry property '{propertyName}' must be a string.");
+        string? value = property.GetString();
+        value.ShouldNotBeNullOrWhiteSpace($"Exception entry property '{propertyName}' must not be empty.");
+        return value!;
     }
-
-    [Fact]
-    public void CanonicalInitCommandSupportsBashPowerShellAndCmdContinuations()
-    {
-        foreach (char marker in new[] { '\\', '`', '^' })
-        {
-            ContainsCanonicalInitCommand(CanonicalInitCommandWithContinuation(marker))
-                .ShouldBeTrue($"Continuation marker '{marker}' should preserve the canonical command.");
-        }
-
-        string fencedCommand = $"```text\n{CanonicalInitCommand()}\n```";
-        ContainsCanonicalInitCommand(fencedCommand).ShouldBeTrue("Markdown fences must not be joined as PowerShell continuations.");
-
-        string reversedCommand = CanonicalInitCommand(RequiredCanonicalSubmodules.Reverse());
-        ContainsCanonicalInitCommand(reversedCommand).ShouldBeTrue("Canonical root operands are order-insensitive.");
-
-        string quotedCommand = CanonicalInitCommand(RequiredCanonicalSubmodules.Select(module => $"\"{module}\""));
-        ContainsCanonicalInitCommand(quotedCommand).ShouldBeTrue("Unambiguous quoted root operands should be normalized.");
-    }
-
-    [Fact]
-    public void CanonicalInitCommandRejectsUnsafeAndNonCanonicalVariants()
-    {
-        string operands = string.Join(" ", RequiredCanonicalSubmodules);
-        string canonical = CanonicalInitCommand();
-        string nestedOperands = string.Join(
-            " ",
-            RequiredCanonicalSubmodules.Select(module => module.Equals("references/Hexalith.Tenants", StringComparison.OrdinalIgnoreCase)
-                ? $"{module}/nested"
-                : module));
-        string trailingSlashOperands = string.Join(" ", RequiredCanonicalSubmodules.Select(module => $"{module}/"));
-        string[] unsafeCommands =
-        [
-            $"git submodule update --init {operands}",
-            $"git submodule update --init --CHECKOUT {operands}",
-            $"git submodule update --init {operands} --checkout",
-            $"{canonical} --checkout",
-            $"git submodule update --init --checkout {operands} --checkout",
-            $"{canonical} --remote",
-            $"{canonical} --recursive",
-            $"{canonical} --recurse-submodules",
-            $"{canonical} --merge",
-            $"{canonical} --rebase",
-            $"{canonical} --init",
-            $"{canonical} {RequiredCanonicalSubmodules[0]}",
-            $"git submodule update --init --checkout {nestedOperands}",
-            $"git submodule update --init --checkout {trailingSlashOperands}",
-            $"git submodule update --init --remote {operands}",
-            $"git submodule update --init --recursive {operands}",
-            $"git submodule update --init --recurse-submodules {operands}",
-            $"git submodule update --init submodule.recurse=true {operands}",
-            $"git -c submodule.recurse=true submodule update --init {operands}",
-            $"git submodule update --init arbitrary-operand {operands}",
-            $"{canonical} references/Hexalith.Extra",
-            $"git submodule update --init {nestedOperands}",
-            $"git submodule update --init {trailingSlashOperands}",
-            $"{canonical} # setup comment",
-            $"Run {canonical}",
-            $"{canonical}; echo done",
-            $"git submodule update --init\n{operands}",
-        ];
-
-        foreach (string command in unsafeCommands)
-        {
-            ContainsCanonicalInitCommand(command).ShouldBeFalse($"Strict canonical detection accepted: {command}");
-        }
-    }
-
-    [Fact]
-    public void FoldersSpecificInitCommandDetectionFindsCommandsWithInvalidExtras()
-    {
-        string withNinthPath = $"{CanonicalInitCommand()} references/Hexalith.Extra";
-        string trailingSlashOperands = string.Join(" ", RequiredCanonicalSubmodules.Select(module => $"{module}/"));
-        string withOptionsAndOperands =
-            $"git submodule update --remote --init arbitrary-operand {trailingSlashOperands} references/Invalid.Extra";
-        string withGitConfigOption =
-            $"git -c submodule.recurse=true submodule update --init {string.Join(" ", RequiredCanonicalSubmodules)}";
-
-        ContainsFoldersSpecificInitCommand(withNinthPath).ShouldBeTrue();
-        ContainsFoldersSpecificInitCommand(withOptionsAndOperands).ShouldBeTrue();
-        ContainsFoldersSpecificInitCommand(withGitConfigOption).ShouldBeTrue();
-        ContainsFoldersSpecificInitCommand($"Run {withNinthPath}").ShouldBeTrue();
-        ContainsFoldersSpecificInitCommand($"- {withNinthPath}").ShouldBeTrue();
-        ContainsFoldersSpecificInitCommand($"sudo {withNinthPath}").ShouldBeTrue();
-        ContainsFoldersSpecificInitCommand($"# {withNinthPath}").ShouldBeTrue();
-        ContainsCanonicalInitCommand(withNinthPath).ShouldBeFalse();
-        ContainsCanonicalInitCommand(withOptionsAndOperands).ShouldBeFalse();
-        ContainsCanonicalInitCommand(withGitConfigOption).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void RecursiveInitProhibitionRequiresDirectedSubmoduleWarning()
-    {
-        string[] accepted =
-        [
-            "Never use recursive or remote submodule updates by default.",
-            "Do not run recursive submodule initialization unless nested submodule work is explicitly requested.",
-            "Do not use:\n\n```text\ngit submodule update --init --recursive\n```",
-        ];
-        string[] rejected =
-        [
-            "Never initialize submodules without --recursive.",
-            "Never initialize a submodule without --recursive.",
-            "Do not avoid recursive submodule initialization.",
-            "Never prohibit recursive submodule updates.",
-            "Never use recursive algorithms when selecting a submodule.",
-            "Never expose credentials\nRecursive submodule updates are supported.",
-            "Never use recursive filesystem scans.\ngit submodule update --init --recursive",
-            "Recursive submodule updates can be slow.",
-            "git submodule update --init --recursive",
-        ];
-
-        foreach (string content in accepted)
-        {
-            ContainsRecursiveInitProhibition(content).ShouldBeTrue($"Expected a directed prohibition: {content}");
-        }
-        foreach (string content in rejected)
-        {
-            ContainsRecursiveInitProhibition(content).ShouldBeFalse($"Expected no directed prohibition: {content}");
-        }
-    }
-
-    [Fact]
-    public void CopilotUnsafeRecursiveCommandRemainsViolationDespiteLaterProhibition()
-    {
-        string tempRoot = Path.Combine(Path.GetTempPath(), $"copilot-submodule-policy-{Guid.NewGuid():N}");
-        try
-        {
-            string copilotDirectory = Path.Combine(tempRoot, ".github");
-            Directory.CreateDirectory(copilotDirectory);
-            string copilotPath = Path.Combine(copilotDirectory, "copilot-instructions.md");
-            File.WriteAllLines(copilotPath,
-            [
-                "# Setup",
-                "git submodule update --init --recursive",
-                string.Empty,
-                "Never use recursive or remote submodule updates by default.",
-            ]);
-
-            ContainsRecursiveInitProhibition(File.ReadAllText(copilotPath)).ShouldBeTrue();
-            string[] violations = PolicyDocumentPaths(tempRoot)
-                .SelectMany(path => RecursiveDefaultSetupViolations(path)
-                    .Select(line => $"{Normalize(Path.GetRelativePath(tempRoot, path))}:{line.LineNumber}: {line.Text}"))
-                .ToArray();
-
-            violations.Any(violation => violation.StartsWith(".github/copilot-instructions.md:2:", StringComparison.OrdinalIgnoreCase))
-                .ShouldBeTrue("A later prohibition must not exempt an earlier unsafe Copilot setup command.");
-        }
-        finally
-        {
-            if (Directory.Exists(tempRoot))
-            {
-                Directory.Delete(tempRoot, recursive: true);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Ensures that the tracked Git inventory does not re-accrete forbidden local cache, temporary, or BMAD backup litter.
-    /// </summary>
-    [Fact]
-    public void TrackedRepositoryInventoryContainsNoForbiddenLitter()
-    {
-        string root = RepositoryRoot();
-        string[] trackedPaths = ReadTrackedRepositoryPaths(root);
-        trackedPaths.ShouldNotBeEmpty("git ls-files -z returned an empty tracked inventory.");
-
-        string[] violations = FindForbiddenTrackedLitterPaths(trackedPaths);
-
-        violations.ShouldBeEmpty(
-            $"Tracked repository inventory contains forbidden litter paths: {string.Join(", ", violations)}");
-    }
-
-    /// <summary>
-    /// Verifies that forbidden tracked litter detection flags synthetic litter across all guarded patterns while allowing normal files.
-    /// </summary>
-    [Fact]
-    public void ForbiddenTrackedLitterDetectionFlagsSyntheticLitterAndAllowsNormalFiles()
-    {
-        string[] syntheticInventory =
-        [
-            "src/foo.lscache",
-            "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj.LSCACHE",
-            "_tmp-scratch.txt",
-            "_tmp_review_1_11_followup.diff",
-            "sub/_tmp_out/a.log",
-            "docs/_TMP_notes/draft.md",
-            "_bmad/config.bak",
-            "_bmad/nested/file.bak",
-            "_bmad/deep/sub/config.BAK",
-            "src/Hexalith.Folders/Foo.cs",
-            "src/Hexalith.Folders/Foo_tmp.cs",
-            "_bmad/core/config.yaml",
-            "_bmad-output/notes.bak",
-            "docs/tmp/design.md",
-        ];
-
-        string[] flagged = FindForbiddenTrackedLitterPaths(syntheticInventory);
-
-        flagged.ShouldBe(
-        [
-            "_bmad/config.bak",
-            "_bmad/deep/sub/config.BAK",
-            "_bmad/nested/file.bak",
-            "_tmp-scratch.txt",
-            "_tmp_review_1_11_followup.diff",
-            "docs/_TMP_notes/draft.md",
-            "src/foo.lscache",
-            "sub/_tmp_out/a.log",
-            "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj.LSCACHE",
-        ]);
-    }
-
-    private static string CanonicalInitCommand() => CanonicalInitCommand(RequiredCanonicalSubmodules);
 
     private static string CanonicalInitCommand(IEnumerable<string> submodules) =>
         $"git submodule update --init --checkout {string.Join(" ", submodules)}";
 
-    private static string CanonicalInitCommandWithContinuation(char marker)
+    private static string CanonicalInitCommandWithContinuation(IReadOnlyList<string> submodules, char marker)
     {
         List<string> lines = [$"git submodule update --init --checkout {marker}"];
-        for (int index = 0; index < RequiredCanonicalSubmodules.Length; index++)
+        for (int index = 0; index < submodules.Count; index++)
         {
-            string suffix = index == RequiredCanonicalSubmodules.Length - 1 ? string.Empty : $" {marker}";
-            lines.Add($"  {RequiredCanonicalSubmodules[index]}{suffix}");
+            string suffix = index == submodules.Count - 1 ? string.Empty : $" {marker}";
+            lines.Add($"  {submodules[index]}{suffix}");
         }
         return string.Join("\n", lines);
     }
 
     private static Dictionary<string, string[]> BuildProjectReferenceMap(string root) =>
-        ExpectedRootPolicyProjects.ToDictionary(
+        ScaffoldProjectReferencePolicy.ReadPolicyProjectPaths(root).ToDictionary(
             project => Path.GetFileNameWithoutExtension(project),
             project => ReadProjectReferenceNames(Path.Combine(root, project.Replace('/', Path.DirectorySeparatorChar))),
             StringComparer.Ordinal);
 
-    private static HashSet<string> RequireReferences(Dictionary<string, HashSet<string>> references, string project)
+    private static HashSet<string> RequireReferences(IReadOnlyDictionary<string, HashSet<string>> references, string project)
     {
         if (!references.TryGetValue(project, out HashSet<string>? refs))
         {
-            throw new ShouldAssertException($"Project '{project}' is missing from the expected scaffold project list; update ExpectedRootPolicyProjects.");
+            throw new ShouldAssertException($"Project '{project}' is missing from tests/fixtures/scaffold-project-references.xml.");
         }
         return refs;
     }
@@ -948,9 +1503,9 @@ public sealed class ScaffoldContractTests
         => RepositoryTestPaths.FindRoot()
             ?? throw new InvalidOperationException("Repository root was not found.");
 
-    private static string[] ReadSolutionProjectPaths(string root)
+    private static string[] ReadSolutionProjectPaths(string root, string solutionFileName)
     {
-        XDocument solution = XDocument.Load(Path.Combine(root, "Hexalith.Folders.slnx"));
+        XDocument solution = XDocument.Load(Path.Combine(root, solutionFileName));
         return DescendantsByLocalName(solution, "Project")
             .Select(project => Normalize((string?)project.Attribute("Path") ?? string.Empty))
             .Order(StringComparer.Ordinal)
@@ -983,44 +1538,45 @@ public sealed class ScaffoldContractTests
         return DescendantsByLocalName(project, "PackageReference").Any(reference => reference.Attribute("Version") is not null);
     }
 
-    private static IEnumerable<string> FindLocalRootSettingOverrides(string root, string projectPath, IEnumerable<string> driftingElements)
+    private static IEnumerable<string> FindLocalRootSettingOverrides(
+        string relativePath,
+        XDocument project,
+        IEnumerable<string> driftingElements,
+        string? allowedMatchingTargetFramework = null)
     {
-        XDocument project = XDocument.Load(projectPath);
-        string relative = Normalize(Path.GetRelativePath(root, projectPath));
         foreach (string element in driftingElements)
         {
-            if (DescendantsByLocalName(project, element).Any())
+            XElement[] occurrences = DescendantsByLocalName(project, element).ToArray();
+            if (occurrences.Length == 0)
             {
-                yield return $"{relative} defines <{element}> locally; root Directory.Build.props owns this setting.";
+                continue;
             }
-        }
-    }
 
-    private static IEnumerable<string> EnumerateScaffoldBuildableProjectPaths(string root)
-    {
-        string[] scaffoldRoots = ["samples", "src", "tests"];
-        return scaffoldRoots
-            .Select(area => Path.Combine(root, area))
-            .Where(Directory.Exists)
-            .SelectMany(area => SafeEnumerate(area, "Hexalith.Folders*.csproj", SearchOption.AllDirectories))
-            .Where(path => !Normalize(Path.GetRelativePath(root, path)).StartsWith("src/Hexalith.Folders.Client/Generation/", StringComparison.Ordinal))
-            .Where(path => !string.Equals(Normalize(Path.GetRelativePath(root, path)), "tests/load/Hexalith.Folders.LoadTests.csproj", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal);
+            if (allowedMatchingTargetFramework is not null
+                && string.Equals(element, "TargetFramework", StringComparison.OrdinalIgnoreCase)
+                && occurrences.Length == 1
+                && string.Equals(occurrences[0].Value.Trim(), allowedMatchingTargetFramework, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            yield return $"{relativePath} defines <{element}> locally; root Directory.Build.props owns this setting.";
+        }
     }
 
     private static IEnumerable<XElement> DescendantsByLocalName(XContainer container, string localName) =>
         container.Descendants().Where(e => e.Name.LocalName.Equals(localName, StringComparison.OrdinalIgnoreCase));
 
-    private static bool ContainsCanonicalInitCommand(string content) =>
-        JoinContinuationLines(content.Split('\n')).Any(line => IsCanonicalRootInitCommand(line.Text));
+    private static bool ContainsCanonicalInitCommand(string content, IReadOnlyCollection<string> declaredRootSubmodules) =>
+        JoinContinuationLines(content.Split('\n')).Any(line => IsCanonicalRootInitCommand(line.Text, declaredRootSubmodules));
 
-    private static bool ContainsFoldersSpecificInitCommand(string content) =>
-        JoinContinuationLines(content.Split('\n')).Any(line => IsFoldersSpecificInitCommand(line.Text));
+    private static bool ContainsFoldersSpecificInitCommand(string content, IReadOnlyCollection<string> declaredRootSubmodules) =>
+        JoinContinuationLines(content.Split('\n')).Any(line => IsFoldersSpecificInitCommand(line.Text, declaredRootSubmodules));
 
-    private static bool IsCanonicalRootInitCommand(string command)
+    private static bool IsCanonicalRootInitCommand(string command, IReadOnlyCollection<string> declaredRootSubmodules)
     {
         if (!TryTokenizeCommand(command, out string[] tokens)
-            || tokens.Length != RequiredCanonicalSubmodules.Length + 5
+            || tokens.Length != declaredRootSubmodules.Count + 5
             || !tokens[0].Equals("git", StringComparison.OrdinalIgnoreCase)
             || !tokens[1].Equals("submodule", StringComparison.OrdinalIgnoreCase)
             || !tokens[2].Equals("update", StringComparison.OrdinalIgnoreCase)
@@ -1031,14 +1587,14 @@ public sealed class ScaffoldContractTests
         }
 
         HashSet<string> operands = new(tokens.Skip(5), StringComparer.OrdinalIgnoreCase);
-        return operands.Count == RequiredCanonicalSubmodules.Length
-            && operands.SetEquals(RequiredCanonicalSubmodules);
+        return operands.Count == declaredRootSubmodules.Count
+            && operands.SetEquals(declaredRootSubmodules);
     }
 
-    private static bool IsFoldersSpecificInitCommand(string command)
+    private static bool IsFoldersSpecificInitCommand(string command, IReadOnlyCollection<string> declaredRootSubmodules)
     {
         if (!TryTokenizeCommand(command, out string[] tokens)
-            || tokens.Length < RequiredCanonicalSubmodules.Length + 4)
+            || tokens.Length < declaredRootSubmodules.Count + 4)
         {
             return false;
         }
@@ -1069,7 +1625,7 @@ public sealed class ScaffoldContractTests
         HashSet<string> operands = tokens.Skip(submoduleUpdateIndex + 2)
             .Select(NormalizeSubmoduleOperand)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return RequiredCanonicalSubmodules.All(operands.Contains);
+        return declaredRootSubmodules.All(operands.Contains);
     }
 
     private static bool TryTokenizeCommand(string command, out string[] tokens)
@@ -1181,6 +1737,50 @@ public sealed class ScaffoldContractTests
         return false;
     }
 
+    private static string[] ReadAndValidateRootSubmodulePaths(string gitmodulesPath)
+    {
+        string[] paths = ReadGitmodulePaths(gitmodulesPath);
+        ValidateRootSubmodulePaths(paths);
+        return paths;
+    }
+
+    private static void ValidateRootSubmodulePaths(IEnumerable<string> paths)
+    {
+        string[] list = paths.ToArray();
+        list.ShouldNotBeEmpty(".gitmodules must declare at least one root submodule under references/.");
+
+        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in list)
+        {
+            path.ShouldNotBeNullOrWhiteSpace(".gitmodules contains an empty submodule path.");
+            path.Contains("..", StringComparison.Ordinal)
+                .ShouldBeFalse($".gitmodules submodule path '{path}' must not contain path traversal segments.");
+            CanonicalRootSubmodulePathPattern.IsMatch(path)
+                .ShouldBeTrue($".gitmodules submodule path '{path}' must be a direct root entry under references/<submodule> with no nested submodule paths.");
+            seen.Add(path).ShouldBeTrue($".gitmodules declares duplicate submodule path '{path}'.");
+        }
+    }
+
+    private static void ValidateGitlinksMatchGitmodules(
+        IReadOnlyCollection<string> declaredRootSubmodules,
+        IReadOnlyCollection<string> trackedGitlinks)
+    {
+        HashSet<string> declaredSet = new(declaredRootSubmodules, StringComparer.OrdinalIgnoreCase);
+        HashSet<string> gitlinkSet = new(trackedGitlinks, StringComparer.OrdinalIgnoreCase);
+
+        string[] missingFromGit = declaredSet.Except(gitlinkSet, StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        string[] missingFromGitmodules = gitlinkSet.Except(declaredSet, StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        missingFromGit.ShouldBeEmpty(
+            $".gitmodules declares root submodules with no tracked gitlink entry: {string.Join(", ", missingFromGit)}");
+        missingFromGitmodules.ShouldBeEmpty(
+            $"Tracked gitlink entries are missing from .gitmodules: {string.Join(", ", missingFromGitmodules)}");
+    }
+
     private static string[] ReadGitmodulePaths(string gitmodulesPath) =>
         File.ReadAllLines(gitmodulesPath)
             .Select(ParseGitmodulePath)
@@ -1207,7 +1807,7 @@ public sealed class ScaffoldContractTests
         return Normalize(path).TrimEnd('/');
     }
 
-    private static IEnumerable<string> PolicyDocumentPaths(string root)
+    private static IEnumerable<string> PolicyDocumentPaths(string root, IReadOnlyCollection<string> declaredRootSubmodules)
     {
         string[] rootMarkdown = SafeEnumerate(root, "*.md", SearchOption.TopDirectoryOnly);
         string[] rootSetupScripts = new[] { "*.ps1", "*.sh", "*.cmd", "*.bat" }
@@ -1237,7 +1837,7 @@ public sealed class ScaffoldContractTests
             .Concat(testsMarkdown)
             .Concat(testsScripts)
             .Concat(docsDocuments)
-            .Where(path => IsPolicyDocument(root, path));
+            .Where(path => IsPolicyDocument(root, path, declaredRootSubmodules));
     }
 
     private static string[] SafeEnumerate(string directory, string pattern, SearchOption option)
@@ -1252,29 +1852,23 @@ public sealed class ScaffoldContractTests
         }
     }
 
-    private static bool IsPolicyDocument(string root, string path)
+    private static bool IsPolicyDocument(string root, string path, IReadOnlyCollection<string> declaredRootSubmodules)
     {
         string relative = Normalize(Path.GetRelativePath(root, path));
         if (relative.StartsWith("_bmad", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
-        foreach (string submodule in new[]
+
+        foreach (string submodule in declaredRootSubmodules)
         {
-            "references/Hexalith.AI.Tools/",
-            "references/Hexalith.Builds/",
-            "references/Hexalith.Commons/",
-            "references/Hexalith.EventStore/",
-            "references/Hexalith.FrontComposer/",
-            "references/Hexalith.Memories/",
-            "references/Hexalith.Tenants/",
-        })
-        {
-            if (relative.StartsWith(submodule, StringComparison.OrdinalIgnoreCase))
+            string prefix = $"{Normalize(submodule).TrimEnd('/')}/";
+            if (relative.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
         }
+
         return true;
     }
 
@@ -1417,7 +2011,43 @@ public sealed class ScaffoldContractTests
         return directWarning || explicitNestedOptIn || context.Contains("user-requested", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string[] ReadTrackedRepositoryPaths(string root)
+    private static string[] ReadTrackedRepositoryProjectPaths(string root) =>
+        ReadTrackedRepositoryPaths(root)
+            .Select(Normalize)
+            .Where(static path =>
+                (path.StartsWith("samples/", StringComparison.Ordinal)
+                    || path.StartsWith("src/", StringComparison.Ordinal)
+                    || path.StartsWith("tests/", StringComparison.Ordinal))
+                && path.EndsWith(".csproj", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    private static string[] ReadTrackedGitlinkPaths(string root)
+    {
+        string output = RunGitCommand(root, ["ls-files", "--stage", "-z"]);
+        List<string> gitlinks = [];
+        foreach (string entry in output.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int tabIndex = entry.IndexOf('\t');
+            if (tabIndex <= 0)
+            {
+                continue;
+            }
+
+            if (entry.StartsWith("160000 ", StringComparison.Ordinal))
+            {
+                gitlinks.Add(Normalize(entry[(tabIndex + 1)..]).TrimEnd('/'));
+            }
+        }
+
+        return gitlinks.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static string[] ReadTrackedRepositoryPaths(string root) =>
+        RunGitCommand(root, ["ls-files", "-z"])
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
+    private static string RunGitCommand(string root, IReadOnlyList<string> arguments)
     {
         ProcessStartInfo startInfo = new("git")
         {
@@ -1433,11 +2063,13 @@ public sealed class ScaffoldContractTests
             startInfo.Environment.Remove(variable);
         }
 
-        startInfo.ArgumentList.Add("ls-files");
-        startInfo.ArgumentList.Add("-z");
+        foreach (string argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
 
         using Process process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start git to enumerate tracked repository paths.");
+            ?? throw new InvalidOperationException($"Failed to start git {string.Join(' ', arguments)}.");
 
         Task<string> standardOutputTask = process.StandardOutput.ReadToEndAsync();
         Task<string> standardErrorTask = process.StandardError.ReadToEndAsync();
@@ -1465,7 +2097,7 @@ public sealed class ScaffoldContractTests
             ObserveProcessReadTask(standardOutputTask);
             ObserveProcessReadTask(standardErrorTask);
 
-            throw new InvalidOperationException("git ls-files -z timed out while enumerating tracked repository paths.");
+            throw new InvalidOperationException($"git {string.Join(' ', arguments)} timed out.");
         }
 
         string standardOutput = standardOutputTask.GetAwaiter().GetResult();
@@ -1473,10 +2105,10 @@ public sealed class ScaffoldContractTests
         if (process.ExitCode != 0)
         {
             throw new InvalidOperationException(
-                $"git ls-files -z failed with exit code {process.ExitCode}: {standardError.Trim()}");
+                $"git {string.Join(' ', arguments)} failed with exit code {process.ExitCode}: {standardError.Trim()}");
         }
 
-        return standardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        return standardOutput;
     }
 
     private static void ObserveProcessReadTask(Task<string> readTask)

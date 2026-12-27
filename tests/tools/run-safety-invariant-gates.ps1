@@ -5,6 +5,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     Write-Error 'SAFETY-PREREQUISITE-DRIFT: dotnet SDK not found on PATH. Install .NET SDK per global.json before running the safety invariant gate.'
@@ -37,7 +38,6 @@ function Write-SafetyReport {
 }
 
 function Invoke-SafetyTests {
-    $PSNativeCommandUseErrorActionPreference = $false
     $output = & dotnet $testAssembly -noLogo -noColor -class Hexalith.Folders.Contracts.Tests.OpenApi.SafetyInvariantGateTests 2>&1
     $exitCode = $LASTEXITCODE
     $output | ForEach-Object { Write-Host $_ }
@@ -55,6 +55,12 @@ try {
 
     New-Item -ItemType Directory -Force -Path $reportDirectory | Out-Null
     Write-SafetyReport -Status 'discovered'
+
+    if (-not (Get-Command python3 -ErrorAction SilentlyContinue)) {
+        Write-Host 'SAFETY-PREREQUISITE-DRIFT: python3 not found on PATH. Install Python 3 before running the safety invariant gate.'
+        Write-SafetyReport -Status 'prerequisite_drift' -ExitCode 1
+        exit 1
+    }
 
     if (-not $SkipRestoreBuild) {
         dotnet restore Hexalith.Folders.CI.slnx -p:Configuration=Release -p:UseNuGetDeps=true
@@ -85,25 +91,35 @@ try {
         }
     }
 
+    # Exercise runtime behavior independently of the contract inventory's frozen test count.
+    $runtimeChecks = [ordered]@{
+        'Server.Tests' = @('Security.ContentNeutralizationTests', 'Security.IngressLimitTests', 'Pd10V2RequestFolderAuthorizationTests')
+        'Tests' = @('Providers.ProviderRateLimitChaosTests', 'Providers.GitHub.OctokitGitHubApiClientTests',
+            'Providers.GitHub.GitHubProviderTests',
+            'Providers.Forgejo.ForgejoHttpApiClientTests', 'Providers.Shared.ProviderEgressRegistrationTests', 'Observability.FolderAuditObservationTests',
+            'Aggregates.Folder.WorkspacePathPolicyValidatorTests', 'Providers.Forgejo.ForgejoSmartHttpGitTransportTests')
+        'UI.Tests' = @('RedactedFieldTests', 'SafeCopyIdTests', 'UiSecurityHardeningTests', 'FolderDetailPageTests', 'ConsoleErrorPresenterTests', 'ConsoleErrorPanelTests')
+        'Client.Tests' = @('FoldersClientRegistrationTests', 'WorkspaceFileStreamUploadTests', 'FileUploadConvenienceTests')
+        'Workers.Tests' = @('ConfidentialIndexEgressAndProviderHandoffTests', 'SemanticIndexingProcessManagerTests')
+        'Cli.Tests' = @('AdapterCoreCompatibilityTests', 'FileUploadTransportTests')
+        'Mcp.Tests' = @('AdapterCoreCompatibilityTests')
+    }
+    foreach ($suite in $runtimeChecks.Keys) {
+        $project = "Hexalith.Folders.$suite"
+        $runtimeAssembly = Join-Path $repositoryRoot "tests/$project/bin/Release/net11.0/$project.dll"
+        if (-not (Test-Path -LiteralPath $runtimeAssembly -PathType Leaf)) {
+            Write-Host "SAFETY-PREREQUISITE-DRIFT: missing runtime safety test prerequisite $project.dll. Build the Release test projects before running this gate."
+            Write-SafetyReport -Status 'prerequisite_drift' -ExitCode 1
+            exit 1
+        }
+    }
+
     $testExitCode = Invoke-SafetyTests
     if ($testExitCode -ne 0) {
         Write-SafetyReport -Status 'failed' -ExitCode $testExitCode
         exit $testExitCode
     }
 
-    # Exercise runtime behavior independently of the contract inventory's frozen test count.
-    $runtimeChecks = @{
-        'Server.Tests' = @('Security.ContentNeutralizationTests', 'Security.IngressLimitTests', 'Pd10V2RequestFolderAuthorizationTests')
-        'Tests' = @('Providers.ProviderRateLimitChaosTests', 'Providers.GitHub.OctokitGitHubApiClientTests',
-            'Providers.GitHub.GitHubProviderTests',
-            'Providers.Forgejo.ForgejoHttpApiClientTests', 'Providers.Shared.ProviderEgressRegistrationTests', 'Observability.FolderAuditObservationTests',
-            'Aggregates.Folder.WorkspacePathPolicyValidatorTests', 'Providers.Forgejo.ForgejoSmartHttpGitTransportTests')
-        'UI.Tests' = @('RedactedFieldTests', 'SafeCopyIdTests', 'UiSecurityHardeningTests')
-        'Client.Tests' = @('FoldersClientRegistrationTests', 'WorkspaceFileStreamUploadTests', 'FileUploadConvenienceTests')
-        'Workers.Tests' = @('ConfidentialIndexEgressAndProviderHandoffTests', 'SemanticIndexingProcessManagerTests')
-        'Cli.Tests' = @('AdapterCoreCompatibilityTests', 'FileUploadTransportTests')
-        'Mcp.Tests' = @('AdapterCoreCompatibilityTests')
-    }
     foreach ($suite in $runtimeChecks.Keys) {
         $project = "Hexalith.Folders.$suite"
         foreach ($class in $runtimeChecks[$suite]) {

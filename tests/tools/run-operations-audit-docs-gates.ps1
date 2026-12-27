@@ -5,7 +5,10 @@ param(
     [switch]$SkipRestoreBuild,
 
     [ValidateSet('Debug', 'Release')]
-    [string]$Configuration = 'Debug'
+    [string]$Configuration = 'Debug',
+
+    [Alias('ReportPath')]
+    [string]$OutputPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -18,37 +21,29 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 }
 
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $scriptRoot 'behavioral-trx-gate-helpers.ps1')
+
 $toolsParent = Join-Path $scriptRoot '..'
 $repositoryRoot = (Resolve-Path (Join-Path $toolsParent '..')).ProviderPath
-$reportDirectory = Join-Path $repositoryRoot '_bmad-output/gates/operations-audit-docs'
-$reportPath = Join-Path $reportDirectory 'latest.json'
+$reportTarget = Resolve-GateReportTarget `
+    -RepositoryRoot $repositoryRoot `
+    -DefaultRelativePath '_bmad-output/gates/operations-audit-docs/latest.json' `
+    -OutputPath $OutputPath
+$reportDirectory = $reportTarget.Directory
+$reportPath = $reportTarget.FullPath
+$reportPathMetadata = $reportTarget.ReportPathMetadata
 $pushed = $false
 $trxDirectory = $null
 $testProject = 'tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj'
 $testClass = 'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests'
-$runnerMethods = @(
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.RequiredOperationsAuditDocsExist',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.AuditDocOperationInventoryEqualsSpineAuditFamily',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.AuditDocFieldCatalogEqualsAuditRecordAndTimelineDtos',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.AuditDocOperationKindAndResultTaxonomyEqualsObservationEnums',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.ConsoleDocDispositionVocabularyAndTechnicalStatesEqualMapper',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.RedactionDocVocabulariesEqualWireAndPresentationEnums',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.AlertingDocSignalsEqualObservabilityManifest',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.RecoveryDocRetentionDispositionsEqualRetentionSources',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.ConsoleDocPinsRoutesJourneysTrustQuestionsAndPerceivedWait',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.IncidentDocPinsLastResortReadGuardrailsAndReferencePending',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.RecoveryDocPinsAuthoritativeRecordsAndNoAutomation',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.AllPublishedOperationsAuditDocsStayMetadataOnly',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.OperationsAuditDocsGateScriptFailsClosedAndEmitsBoundedEvidence',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.ContractSpineWorkflowAndBaselineCiWireOperationsAuditDocsGate',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.OperationsAuditDocsLatestReportStaysMetadataOnlyWhenPresent',
-    'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests.NegativeControlsRejectVacuousAndUnsafeOperationsAuditDocsEvidence'
-)
 
 function Write-OperationsAuditDocsReport {
     param(
         [Parameter(Mandatory = $true)][string]$Status,
-        [int]$ExitCode = 0
+        [int]$ExitCode = 0,
+        [int]$DiscoveredTestCount = 0,
+        [int]$ExecutedTestCount = 0,
+        [int]$PassedTestCount = 0
     )
 
     [ordered]@{
@@ -56,8 +51,11 @@ function Write-OperationsAuditDocsReport {
         status = $Status
         exit_code = $ExitCode
         diagnostic_policy = 'metadata-only'
-        report_path = '_bmad-output/gates/operations-audit-docs/latest.json'
+        report_path = $reportPathMetadata
         test_project = 'tests/Hexalith.Folders.Contracts.Tests/Hexalith.Folders.Contracts.Tests.csproj'
+        discovered_test_count = $DiscoveredTestCount
+        executed_test_count = $ExecutedTestCount
+        passed_test_count = $PassedTestCount
         canonical_inputs = @(
             'src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v1.yaml',
             'src/Hexalith.Folders.Contracts/Projections/Audit/AuditRecord.cs',
@@ -113,6 +111,20 @@ try {
         }
     }
 
+    $discoveryOutput = dotnet test --project $testProject --configuration $Configuration --no-build `
+        --filter-class $testClass --list-tests 2>&1
+    $discoveryExitCode = $LASTEXITCODE
+    $discovery = Parse-MtpDiscoveredTests `
+        -CommandOutput $discoveryOutput `
+        -CommandExitCode $discoveryExitCode `
+        -ExpectedClasses @($testClass) `
+        -GatePrefix 'OPERATIONS-AUDIT-DOCS'
+    if (-not $discovery.Passed) {
+        Write-OperationsAuditDocsReport -Status 'failed' -ExitCode 1
+        Write-Error $discovery.Message
+        exit 1
+    }
+
     $trxName = 'operations-audit-docs-conformance.trx'
     $trxDirectory = [IO.Directory]::CreateTempSubdirectory('folders-conformance-').FullName
     $trxPath = Join-Path $trxDirectory $trxName
@@ -123,32 +135,34 @@ try {
     $testExitCode = $LASTEXITCODE
     if ($testExitCode -ne 0) {
         Write-Host "The conformance test runner exited with code $testExitCode."
-        Write-OperationsAuditDocsReport -Status 'failed' -ExitCode $testExitCode
+        Write-OperationsAuditDocsReport -Status 'failed' -ExitCode $testExitCode -DiscoveredTestCount $discovery.Count
         exit $testExitCode
     }
 
-    $passedMethods = @()
-    try {
-        [xml]$trx = Get-Content -Raw -LiteralPath $trxPath
-        $passedIds = @($trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -ceq 'Passed' } |
-            ForEach-Object { $_.testId })
-        $passedMethods = @($trx.TestRun.TestDefinitions.UnitTest | Where-Object { $_.id -cin $passedIds } |
-            ForEach-Object { "$($_.TestMethod.className).$($_.TestMethod.name)" })
-    }
-    catch {
-        # Report missing or malformed results through the bounded gate diagnostic.
-        $passedMethods = @()
-    }
-
-    $missingMethods = @($runnerMethods | Where-Object { $_ -cnotin $passedMethods })
-    if ($missingMethods.Count -gt 0) {
-        Write-OperationsAuditDocsReport -Status 'failed' -ExitCode 1
-        Write-Error "OPERATIONS-AUDIT-DOCS-GATE-VACUOUS: $($missingMethods.Count) required test methods have no passing result. Check the class selector and TRX report."
+    $verification = Test-BehavioralTrxGateResult `
+        -TrxPath $trxPath `
+        -ExpectedClasses @($testClass) `
+        -DiscoveredTests $discovery.DiscoveredTests `
+        -DiscoveryMode 'test-case' `
+        -RunnerExitCode $testExitCode `
+        -GatePrefix 'OPERATIONS-AUDIT-DOCS'
+    if (-not $verification.Passed) {
+        Write-OperationsAuditDocsReport `
+            -Status 'failed' `
+            -ExitCode 1 `
+            -DiscoveredTestCount $verification.DiscoveredCount `
+            -ExecutedTestCount $verification.ExecutedCount `
+            -PassedTestCount $verification.PassedCount
+        Write-Error $verification.Message
         exit 1
     }
 
-    Write-Host "Verified $($runnerMethods.Count) required test methods in $testClass."
-    Write-OperationsAuditDocsReport -Status 'passed'
+    Write-Host "Verified $($verification.PassedCount) discovered test case(s) in $testClass."
+    Write-OperationsAuditDocsReport `
+        -Status 'passed' `
+        -DiscoveredTestCount $verification.DiscoveredCount `
+        -ExecutedTestCount $verification.ExecutedCount `
+        -PassedTestCount $verification.PassedCount
 }
 finally {
     if ($pushed) {

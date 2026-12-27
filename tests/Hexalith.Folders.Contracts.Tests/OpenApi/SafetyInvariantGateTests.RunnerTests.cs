@@ -15,6 +15,7 @@ public sealed partial class SafetyInvariantGateTests
     [InlineData("Hexalith.Folders.Contracts.dll", 0, "prerequisite_drift", 1, true)]
     [InlineData("Hexalith.Folders.Aspire.dll", 0, "prerequisite_drift", 1, true)]
     [InlineData("Hexalith.Folders.Testing.dll", 0, "prerequisite_drift", 1, true)]
+    [InlineData("Hexalith.Folders.UI.Tests.dll", 0, "prerequisite_drift", 1, true)]
     [InlineData(null, 0, "passed", 0, true)]
     [InlineData(null, 7, "failed", 7, true)]
     [InlineData("Hexalith.Folders.Contracts.dll", 0, "prerequisite_drift", 1, false)]
@@ -42,6 +43,30 @@ public sealed partial class SafetyInvariantGateTests
             foreach (string file in requiredFiles.Where(file => file != missingFile))
             {
                 File.WriteAllText(Path.Combine(binaries, file), string.Empty);
+            }
+
+            string[] runtimeSuites =
+            [
+                "Server.Tests",
+                "Tests",
+                "UI.Tests",
+                "Client.Tests",
+                "Workers.Tests",
+                "Cli.Tests",
+                "Mcp.Tests",
+            ];
+            foreach (string suite in runtimeSuites)
+            {
+                string project = $"Hexalith.Folders.{suite}";
+                string assemblyFile = $"{project}.dll";
+                if (assemblyFile == missingFile)
+                {
+                    continue;
+                }
+
+                string suiteBinaries = Directory.CreateDirectory(
+                    Path.Combine(checkout.FullName, "tests", project, "bin", "Release", "net11.0")).FullName;
+                File.WriteAllText(Path.Combine(suiteBinaries, assemblyFile), string.Empty);
             }
 
             ProcessStartInfo start = new("pwsh")

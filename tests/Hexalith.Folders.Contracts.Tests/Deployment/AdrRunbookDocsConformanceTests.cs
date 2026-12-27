@@ -77,9 +77,6 @@ public sealed partial class AdrRunbookDocsConformanceTests
         "ci-wiring",
     ];
 
-    private static readonly string SubmoduleCommand =
-        "git submodule update --init --checkout references/Hexalith.AI.Tools references/Hexalith.Builds references/Hexalith.Commons references/Hexalith.EventStore references/Hexalith.FrontComposer references/Hexalith.Memories references/Hexalith.PolymorphicSerializations references/Hexalith.Tenants";
-
     private sealed record AdrManifestRow(string Area, string File, IReadOnlyList<string> DecisionIds);
 
     private sealed record RunbookManifestRow(string Topic, string File, bool Preserved);
@@ -89,14 +86,33 @@ public sealed partial class AdrRunbookDocsConformanceTests
     {
         (List<AdrManifestRow> adrs, List<RunbookManifestRow> runbooks) = ParseManifest();
 
-        adrs.Select(static r => r.Area).OrderBy(static a => a, StringComparer.Ordinal)
-            .ShouldBe(["contract", "deployment", "idempotency", "observability", "provider", "security"]);
-        runbooks.Select(static r => r.Topic).OrderBy(static t => t, StringComparer.Ordinal)
-            .ShouldBe(["alerts", "incident-mode operations", "provider drift", "reconciliation", "retention", "rollback", "tenant deletion"]);
+        List<string> diskAdrs = Directory.EnumerateFiles(RepositoryPath(AdrDirectory), "*.md")
+            .Select(Path.GetFileName)
+            .Where(static name => name is not null
+                && name != "0000-template.md"
+                && name != "index.md"
+                && name != "0001-folder-domain-processor-persistence.md")
+            .Select(static name => name.ShouldNotBeNull())
+            .OrderBy(static name => name, StringComparer.Ordinal)
+            .ToList();
+        AssertSetEquals(
+            adrs.Select(static r => r.File),
+            diskAdrs,
+            "ADR manifest must match the retrospective ADR files on disk without hardcoded counts.");
 
-        adrs.Count.ShouldBe(6);
-        runbooks.Count.ShouldBe(7);
-        runbooks.Count(static r => r.Preserved).ShouldBe(1, "only tenant-deletion.md is a preserved pre-existing runbook.");
+        List<string> diskRunbooks = Directory.EnumerateFiles(RepositoryPath(RunbookDirectory), "*.md")
+            .Select(Path.GetFileName)
+            .Where(static name => name is not null && name != "index.md")
+            .Select(static name => name.ShouldNotBeNull())
+            .OrderBy(static name => name, StringComparer.Ordinal)
+            .ToList();
+        AssertSetEquals(
+            runbooks.Select(static r => r.File),
+            diskRunbooks,
+            "Runbook manifest must match the runbook files on disk without hardcoded counts.");
+
+        runbooks.Count(static r => r.Preserved).ShouldBeGreaterThanOrEqualTo(1, "tenant-deletion.md must remain a preserved pre-existing runbook.");
+        runbooks.ShouldContain(static r => r.File == "tenant-deletion.md" && r.Preserved);
 
         foreach (AdrManifestRow adr in adrs)
         {
@@ -231,9 +247,41 @@ public sealed partial class AdrRunbookDocsConformanceTests
         {
             string doc = ReadText(path);
             AssertDocMetadataOnly(doc);
-            AssertNoRecursiveSubmoduleCommand(doc);
+            BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(doc, path, requireCommand: false);
             doc.ShouldContain("metadata-only", Case.Sensitive, $"{path} must state its metadata-only evidence posture.");
         }
+    }
+
+    [Fact]
+    public void AdrRunbookGateScriptFailsClosedAndEmitsBoundedEvidence()
+    {
+        string script = ReadText(GateScriptPath);
+        foreach (string required in new[]
+        {
+            "#Requires -Version 7",
+            "Set-StrictMode -Version Latest",
+            "$ErrorActionPreference = 'Stop'",
+            ReportPath,
+            "$LASTEXITCODE",
+            "utf8NoBOM",
+            "diagnostic_policy",
+            "metadata-only",
+            "Push-Location",
+            "Pop-Location",
+            "behavioral-trx-gate-helpers.ps1",
+            "Test-BehavioralTrxGateResult",
+            "Hexalith.Folders.Contracts.Tests.Deployment.AdrRunbookDocsConformanceTests",
+            "--filter-class $testClass",
+            "--list-tests",
+            "--report-xunit-trx --report-xunit-trx-filename $trxName",
+        })
+        {
+            script.ShouldContain(required, Case.Sensitive);
+        }
+
+        script.ShouldNotContain("$runnerMethods", Case.Sensitive);
+        script.ShouldNotContain(".github/workflows/", Case.Insensitive);
+        AssertNoRecursiveSubmoduleCommand(script);
     }
 
     [Fact]
@@ -244,30 +292,73 @@ public sealed partial class AdrRunbookDocsConformanceTests
             return;
         }
 
+        (List<AdrManifestRow> adrs, List<RunbookManifestRow> runbooks) = ParseManifest();
         using JsonDocument document = JsonDocument.Parse(ReadText(ReportPath));
-        JsonElement root = document.RootElement;
-        RequiredString(root, "gate").ShouldBe("adr-runbook-docs");
-        RequiredString(root, "diagnostic_policy").ShouldBe("metadata-only");
-        RequiredString(root, "report_path").ShouldBe(ReportPath);
-        root.GetProperty("adr_total").GetInt32().ShouldBe(6);
-        root.GetProperty("runbook_total").GetInt32().ShouldBe(7);
-        AssertMetadataOnlyJson(root);
-
-        root.GetProperty("surfaces").EnumerateArray()
-            .Select(static e => e.GetString().ShouldNotBeNull())
-            .OrderBy(static s => s, StringComparer.Ordinal)
-            .ShouldBe(ExpectedReportSurfaces.OrderBy(static s => s, StringComparer.Ordinal),
-                "report surfaces[] must be bounded to the intended diagnostic surfaces.");
-
-        string sourceCommit = RequiredString(root, "source_commit");
-        (sourceCommit == "NO_VCS" || FortyHex().IsMatch(sourceCommit))
-            .ShouldBeTrue("source_commit must be a full SHA or NO_VCS.");
+        ValidateLatestReport(document.RootElement, adrs, runbooks);
     }
 
     [Fact]
     public void NegativeControlsRejectAdrRunbookDocDriftAndUnsafeEvidence()
     {
+        (List<AdrManifestRow> manifestAdrs, List<RunbookManifestRow> manifestRunbooks) = ParseManifest();
         HashSet<string> architectureIds = ParseArchitectureDecisionIds();
+
+        // Truncated report (e.g., 1 ADR / 1 runbook) must fail closed against the full manifest inventory.
+        string truncatedReportJson = JsonSerializer.Serialize(new
+        {
+            gate = "adr-runbook-docs",
+            diagnostic_policy = "metadata-only",
+            report_path = ReportPath,
+            source_commit = "NO_VCS",
+            adr_total = 1,
+            runbook_total = 1,
+            canonical_inputs = new[] { "docs/adrs/index.md" },
+            surfaces = ExpectedReportSurfaces,
+            adr_inventory = new[] { new { file = manifestAdrs[0].File } },
+            runbook_inventory = new[] { new { file = manifestRunbooks[0].File } },
+        });
+        using (JsonDocument truncatedReport = JsonDocument.Parse(truncatedReportJson))
+        {
+            Should.Throw<ShouldAssertException>(() => ValidateLatestReport(truncatedReport.RootElement, manifestAdrs, manifestRunbooks));
+        }
+
+        // Retired .github/workflows/ canonical input must fail closed even when inventory counts match.
+        string workflowCoupledReportJson = JsonSerializer.Serialize(new
+        {
+            gate = "adr-runbook-docs",
+            diagnostic_policy = "metadata-only",
+            report_path = ReportPath,
+            source_commit = "NO_VCS",
+            adr_total = manifestAdrs.Count,
+            runbook_total = manifestRunbooks.Count,
+            canonical_inputs = new[] { "docs/adrs/index.md", ".github/workflows/contract-spine.yml" },
+            surfaces = ExpectedReportSurfaces,
+            adr_inventory = manifestAdrs.Select(static adr => new { file = adr.File }).ToArray(),
+            runbook_inventory = manifestRunbooks.Select(static runbook => new { file = runbook.File }).ToArray(),
+        });
+        using (JsonDocument workflowCoupledReport = JsonDocument.Parse(workflowCoupledReportJson))
+        {
+            Should.Throw<ShouldAssertException>(() => ValidateLatestReport(workflowCoupledReport.RootElement, manifestAdrs, manifestRunbooks));
+        }
+
+        // Matching count with duplicate/drifted filename inventory must also fail closed.
+        string duplicateFilenameReportJson = JsonSerializer.Serialize(new
+        {
+            gate = "adr-runbook-docs",
+            diagnostic_policy = "metadata-only",
+            report_path = ReportPath,
+            source_commit = "NO_VCS",
+            adr_total = manifestAdrs.Count,
+            runbook_total = manifestRunbooks.Count,
+            canonical_inputs = new[] { "docs/adrs/index.md" },
+            surfaces = ExpectedReportSurfaces,
+            adr_inventory = manifestAdrs.Select(static adr => new { file = adr.File }).ToArray(),
+            runbook_inventory = Enumerable.Repeat(new { file = manifestRunbooks[0].File }, manifestRunbooks.Count).ToArray(),
+        });
+        using (JsonDocument duplicateFilenameReport = JsonDocument.Parse(duplicateFilenameReportJson))
+        {
+            Should.Throw<ShouldAssertException>(() => ValidateLatestReport(duplicateFilenameReport.RootElement, manifestAdrs, manifestRunbooks));
+        }
 
         Should.Throw<ShouldAssertException>(() => AssertDocExists("docs/adrs/9999-missing.md"));
         Should.Throw<ShouldAssertException>(() => AssertCompletedAdr("docs/adrs/0000-template.md", ["C0"], architectureIds));
@@ -308,8 +399,88 @@ public sealed partial class AdrRunbookDocsConformanceTests
             stream.Load(reader);
         });
         Should.Throw<JsonException>(() => JsonDocument.Parse("{ \"gate\": \"adr-runbook-docs\", "));
-        Should.Throw<ShouldAssertException>(() => AssertNoRecursiveSubmoduleCommand("git submodule update --init " + string.Concat("--", "recursive")));
-        Should.NotThrow(() => AssertNoRecursiveSubmoduleCommand(SubmoduleCommand));
+        string validSubmoduleCommand = "git submodule update --init --checkout "
+            + string.Join(' ', BehavioralGateVerificationTests.ReadRootSubmodulePaths().Take(2));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init " + string.Concat("--", "recursive"),
+            "negative-control"));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init --checkout references/Hexalith.NonExistent",
+            "negative-control"));
+        Should.NotThrow(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            validSubmoduleCommand,
+            "positive-control"));
+    }
+
+    private static void ValidateLatestReport(
+        JsonElement root,
+        IReadOnlyList<AdrManifestRow> adrs,
+        IReadOnlyList<RunbookManifestRow> runbooks)
+    {
+        RequiredString(root, "gate").ShouldBe("adr-runbook-docs");
+        RequiredString(root, "diagnostic_policy").ShouldBe("metadata-only");
+        RequiredString(root, "report_path").ShouldBe(ReportPath);
+
+        int reportedAdrs = root.GetProperty("adr_total").GetInt32();
+        int reportedRunbooks = root.GetProperty("runbook_total").GetInt32();
+        reportedAdrs.ShouldBe(adrs.Count, "adr_total must match the manifest ADR count exactly.");
+        reportedRunbooks.ShouldBe(runbooks.Count, "runbook_total must match the manifest runbook count exactly.");
+
+        JsonElement adrInventory = root.GetProperty("adr_inventory");
+        JsonElement runbookInventory = root.GetProperty("runbook_inventory");
+        adrInventory.GetArrayLength().ShouldBe(adrs.Count, "adr_inventory length must match the manifest ADR count exactly.");
+        runbookInventory.GetArrayLength().ShouldBe(runbooks.Count, "runbook_inventory length must match the manifest runbook count exactly.");
+
+        List<string> reportedAdrFiles = [];
+        foreach (JsonElement item in adrInventory.EnumerateArray())
+        {
+            string file = RequiredString(item, "file");
+            AssertDocExists(AdrPath(file));
+            reportedAdrFiles.Add(file);
+        }
+
+        List<string> reportedRunbookFiles = [];
+        foreach (JsonElement item in runbookInventory.EnumerateArray())
+        {
+            string file = RequiredString(item, "file");
+            AssertDocExists(RunbookPath(file));
+            reportedRunbookFiles.Add(file);
+        }
+
+        reportedAdrFiles.Distinct(StringComparer.Ordinal).Count().ShouldBe(
+            reportedAdrFiles.Count,
+            "adr_inventory must not contain duplicate filenames.");
+        reportedRunbookFiles.Distinct(StringComparer.Ordinal).Count().ShouldBe(
+            reportedRunbookFiles.Count,
+            "runbook_inventory must not contain duplicate filenames.");
+        AssertSetEquals(
+            reportedAdrFiles,
+            adrs.Select(static r => r.File),
+            "adr_inventory filenames must match the manifest ADR filenames exactly.");
+        AssertSetEquals(
+            reportedRunbookFiles,
+            runbooks.Select(static r => r.File),
+            "runbook_inventory filenames must match the manifest runbook filenames exactly.");
+
+        List<string> canonicalInputs = root.GetProperty("canonical_inputs").EnumerateArray()
+            .Select(static e => e.GetString().ShouldNotBeNull())
+            .ToList();
+        canonicalInputs.ShouldNotBeEmpty("canonical_inputs must list the gate inputs.");
+        canonicalInputs.ShouldAllBe(
+            static input => !input.Contains(".github/workflows/", StringComparison.OrdinalIgnoreCase),
+            "canonical_inputs must not reference retired .github/workflows/ paths.");
+
+        AssertMetadataOnlyJson(root);
+
+        root.GetProperty("surfaces").EnumerateArray()
+            .Select(static e => e.GetString().ShouldNotBeNull())
+            .OrderBy(static s => s, StringComparer.Ordinal)
+            .ShouldBe(ExpectedReportSurfaces.OrderBy(static s => s, StringComparer.Ordinal),
+                "report surfaces[] must be bounded to the intended diagnostic surfaces.");
+
+        string sourceCommit = RequiredString(root, "source_commit");
+        (sourceCommit == "NO_VCS" || FortyHex().IsMatch(sourceCommit))
+            .ShouldBeTrue("source_commit must be a full SHA or NO_VCS.");
     }
 
     private static (List<AdrManifestRow> Adrs, List<RunbookManifestRow> Runbooks) ParseManifest()
@@ -340,10 +511,10 @@ public sealed partial class AdrRunbookDocsConformanceTests
             }
         }
 
-        adrs.Count.ShouldBe(6, "gate manifest must declare exactly six ADR rows.");
-        runbooks.Count.ShouldBe(7, "gate manifest must declare exactly seven runbook rows.");
-        adrs.Select(static r => r.File).Distinct(StringComparer.Ordinal).Count().ShouldBe(6);
-        runbooks.Select(static r => r.File).Distinct(StringComparer.Ordinal).Count().ShouldBe(7);
+        adrs.ShouldNotBeEmpty("gate manifest must declare at least one ADR row.");
+        runbooks.ShouldNotBeEmpty("gate manifest must declare at least one runbook row.");
+        adrs.Select(static r => r.File).Distinct(StringComparer.Ordinal).Count().ShouldBe(adrs.Count, "gate manifest ADR filenames must be unique.");
+        runbooks.Select(static r => r.File).Distinct(StringComparer.Ordinal).Count().ShouldBe(runbooks.Count, "gate manifest runbook filenames must be unique.");
         return (adrs, runbooks);
     }
 

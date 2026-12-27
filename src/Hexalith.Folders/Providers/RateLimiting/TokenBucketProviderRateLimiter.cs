@@ -138,14 +138,22 @@ internal sealed class TokenBucketProviderRateLimiter : IProviderRateLimiter, IDi
         }
 
         TimeSpan? hint = retry?.Delta ?? retry?.Date - _clock.GetUtcNow();
-        if (retry is null && provider == "github"
-            && response.Headers.TryGetValues("X-RateLimit-Reset", out var reset)
-            && reset.ToArray() is [string epoch]
-            && long.TryParse(epoch, NumberStyles.None, CultureInfo.InvariantCulture, out long seconds)
-            && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+        if (retry is null && string.Equals(provider, "github", StringComparison.Ordinal)
+            && response.Headers.TryGetValues("X-RateLimit-Reset", out IEnumerable<string>? reset))
         {
+            if (reset.ToArray() is not [string epoch]
+                || !long.TryParse(epoch, NumberStyles.None, CultureInfo.InvariantCulture, out long seconds)
+                || seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+            {
+                // A malformed, multi-valued, or overflowing reset hint must not become an immediate retry.
+                return null;
+            }
+
             TimeSpan resetDelay = DateTimeOffset.FromUnixTimeSeconds(seconds) - _clock.GetUtcNow();
-            if (resetDelay > TimeSpan.Zero) hint = resetDelay;
+            if (resetDelay > TimeSpan.Zero)
+            {
+                hint = resetDelay;
+            }
         }
 
         if (hint > delay)

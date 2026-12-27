@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.GitHub;
+using Hexalith.Folders.Providers.RateLimiting;
 using Hexalith.Folders.Providers.Shared;
 using Shouldly;
 using Xunit;
@@ -23,6 +24,9 @@ public sealed partial class OctokitGitHubApiClientTests
     [Theory]
     [InlineData(25, 0, 30)]
     [InlineData(25, 1, 3)]
+    [InlineData(25, 28, 2)]
+    [InlineData(25, 29, 1)]
+    [InlineData(25, 30, 0)]
     [InlineData(26, 0, 0)]
     [InlineData(100, 0, 0)]
     public async Task StagingChecksBothBudgetsBeforeObjectCreation(int count, int used, int expectedRequests)
@@ -61,6 +65,148 @@ public sealed partial class OctokitGitHubApiClientTests
         handler.Requests.ShouldAllBe(static request => request.Method == HttpMethod.Get);
         result.FailureCondition.ShouldBe(used > 0 ? GitHubApiFailureCondition.PrimaryRateLimit : GitHubApiFailureCondition.ValidationFailure);
         result.RetryAfter.HasValue.ShouldBe(used > 0);
+    }
+
+    [Fact]
+    public async Task StagePreWriteSubtreeLocalDenialMarksAdmissionDeniedWithoutWrites()
+    {
+        using TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter();
+        limiter.TryReserve("tenant-a", "github", 27).ShouldBeTrue();
+        int calls = 0;
+        RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls switch
+        {
+            1 => JsonResponse(HttpStatusCode.OK, ReferenceJson(HeadSha)),
+            2 => JsonResponse(HttpStatusCode.OK, CommitJson(HeadSha, BaseTreeSha)),
+            _ => JsonResponse(HttpStatusCode.OK, TreeEntriesJson(BaseTreeSha, truncated: true)),
+        }));
+        using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+        await using GitHubCredentialLease credential = GitHubCredentialLease.CreateForTesting("token-sentinel");
+        CancellationToken token = TestContext.Current.CancellationToken;
+        IGitHubApiClient client = await factory.CreateAsync(
+            new("Hexalith-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference,
+                "provider-binding-a", "correlation-a", "tenant-a"), credential, token);
+
+        GitHubFileMutationResult result = await client.StageFileChangesAsync(FileMutationTransportRequest(), token);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.AdmissionDenied.ShouldBeTrue();
+        result.FailureCondition.ShouldBe(GitHubApiFailureCondition.PrimaryRateLimit);
+        result.RetryAfter.ShouldBe(TimeSpan.FromMinutes(1));
+        handler.Requests.Count.ShouldBe(3);
+        handler.Requests.ShouldAllBe(static request => request.Method == HttpMethod.Get);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StageGlobalSlotExhaustionBeforeFirstWriteMarksAdmissionDenied(bool removeOnly)
+    {
+        using TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter(new() { TenantLimit = 10, GlobalLimit = 10 });
+        List<ProviderRateLimitLease> heldSlots = [];
+        int calls = 0;
+        RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls switch
+        {
+            1 => JsonResponse(HttpStatusCode.OK, ReferenceJson(HeadSha)),
+            2 => JsonResponse(HttpStatusCode.OK, CommitJson(HeadSha, BaseTreeSha)),
+            3 => JsonResponse(HttpStatusCode.OK, BaseTreeJson()),
+            _ => throw new InvalidOperationException("No write should reach the wire while global slots are exhausted."),
+        }));
+        using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+        await using GitHubCredentialLease credential = GitHubCredentialLease.CreateForTesting("token-sentinel");
+        CancellationToken token = TestContext.Current.CancellationToken;
+        IGitHubApiClient client = await factory.CreateAsync(
+            new("Hexalith-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference,
+                "provider-binding-a", "correlation-a", "tenant-a"), credential, token);
+        GitHubFileMutationRequest request = FileMutationTransportRequest() with
+        {
+            Changes = removeOnly
+                ? [new ProviderResolvedFileChange(0, ProviderFileChangeKind.Remove, "docs/two.txt", ReadOnlyMemory<byte>.Empty, ProviderFileContentType.RegularFile)]
+                : FileMutationTransportRequest().Changes,
+            ValidateReservationAsync = _ =>
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    ProviderRateLimitLease slot = limiter.Acquire("tenant-b", "github", prepaid: true);
+                    slot.IsAcquired.ShouldBeTrue();
+                    heldSlots.Add(slot);
+                }
+
+                return ValueTask.FromResult(true);
+            },
+        };
+
+        try
+        {
+            GitHubFileMutationResult result = await client.StageFileChangesAsync(request, token);
+
+            result.IsSuccess.ShouldBeFalse();
+            result.AdmissionDenied.ShouldBeTrue();
+            result.FailureCondition.ShouldBe(GitHubApiFailureCondition.PrimaryRateLimit);
+            result.RetryAfter.ShouldBe(TimeSpan.FromSeconds(1));
+            handler.Requests.Count.ShouldBe(3);
+            handler.Requests.ShouldAllBe(static item => item.Method == HttpMethod.Get);
+        }
+        finally
+        {
+            foreach (ProviderRateLimitLease slot in heldSlots)
+            {
+                slot.Dispose();
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(30, 0)]
+    [InlineData(29, 1)]
+    public async Task CommitPreDispatchLocalDenialMarksAdmissionDeniedWithoutWriting(int used, int expectedRequests)
+    {
+        using TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter();
+        limiter.TryReserve("tenant-a", "github", used).ShouldBeTrue();
+        int calls = 0;
+        RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls switch
+        {
+            1 => JsonResponse(HttpStatusCode.OK, ReferenceJson(HeadSha)),
+            _ => throw new InvalidOperationException("No commit write should reach the wire after local denial."),
+        }));
+        using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+        await using GitHubCredentialLease credential = GitHubCredentialLease.CreateForTesting("token-sentinel");
+        CancellationToken token = TestContext.Current.CancellationToken;
+        IGitHubApiClient client = await factory.CreateAsync(
+            new("Hexalith-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference,
+                "provider-binding-a", "correlation-a", "tenant-a"), credential, token);
+
+        GitHubCommitResult result = await client.CommitAsync(CommitTransportRequest(), token);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.AdmissionDenied.ShouldBeTrue();
+        result.FailureCondition.ShouldBe(GitHubApiFailureCondition.PrimaryRateLimit);
+        result.RetryAfter.ShouldBe(TimeSpan.FromMinutes(1));
+        result.CreatedCommitSha.ShouldBeNull();
+        calls.ShouldBe(expectedRequests);
+        handler.Requests.ShouldAllBe(static request => request.Method == HttpMethod.Get);
+    }
+
+    [Fact]
+    public async Task OperationStatusMissingRefDisambiguationSucceedsWithSingleConcurrencySlot()
+    {
+        using SingleSlotProviderRateLimiter limiter = new();
+        int calls = 0;
+        RecordingGitHubHttpMessageHandler handler = new((_, _) => Task.FromResult(++calls == 1
+            ? JsonResponse(HttpStatusCode.NotFound, SafeErrorJson())
+            : JsonResponse(HttpStatusCode.OK, "{}")));
+        using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+        await using GitHubCredentialLease credential = GitHubCredentialLease.CreateForTesting("token-sentinel");
+        CancellationToken token = TestContext.Current.CancellationToken;
+        IGitHubApiClient client = await factory.CreateAsync(
+            new("Hexalith-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference,
+                "provider-binding-a", "correlation-a", "tenant-a"), credential, token);
+
+        GitHubOperationStatusResult result = await client.GetOperationStatusAsync(StatusTransportRequest(), token);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Status.ShouldBe(ProviderOperationStatusKind.Conflicting);
+        handler.Requests.Count.ShouldBe(2);
+        limiter.AvailablePermits.ShouldBe(1);
     }
 
     [Fact]

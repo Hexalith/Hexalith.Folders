@@ -23,6 +23,29 @@ public sealed class ProviderSupportEvidenceQueryHandlerTests
         result.CorrelationId.ShouldBe("correlation-a");
     }
 
+    [Theory]
+    [InlineData("ghp_012345678901234567890123456789012345")]
+    [InlineData(" ghp_012345678901234567890123456789012345\n")]
+    public async Task HandleAsync_ShouldReplaceSecretShapedCorrelationIdWithGeneratedSafeIdentifier(string secretCorrelationId)
+    {
+        InMemoryProviderReadinessEvidenceStore store = new(new FixedUtcClock(Now));
+        ProviderSupportEvidenceQueryHandler handler = Handler(store);
+
+        ProviderSupportEvidenceQueryResult allowed = await handler.HandleAsync(
+            Query() with { CorrelationId = secretCorrelationId },
+            TestContext.Current.CancellationToken);
+        ProviderSupportEvidenceQueryResult denied = await handler.HandleAsync(
+            Query(authoritativeTenantId: null, principalId: null) with { CorrelationId = secretCorrelationId },
+            TestContext.Current.CancellationToken);
+
+        allowed.Code.ShouldBe(ProviderSupportEvidenceQueryResultCode.Allowed);
+        allowed.CorrelationId.ShouldStartWith("correlation_");
+        allowed.CorrelationId.ShouldNotContain("ghp_", Case.Sensitive);
+        denied.Code.ShouldBe(ProviderSupportEvidenceQueryResultCode.AuthenticationRequired);
+        denied.CorrelationId.ShouldStartWith("correlation_");
+        denied.CorrelationId.ShouldNotContain("ghp_", Case.Sensitive);
+    }
+
     [Fact]
     public async Task HandleAsync_ShouldReturnTenantScopedProviderRowsWithDeterministicOrdering()
     {

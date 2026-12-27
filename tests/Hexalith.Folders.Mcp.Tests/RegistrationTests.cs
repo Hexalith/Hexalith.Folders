@@ -1,6 +1,7 @@
 using System.Linq;
 
 using Hexalith.Folders.Mcp.Tooling;
+using Hexalith.Folders.Parity.Testing;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,9 +31,8 @@ public sealed class RegistrationTests
 
         using ServiceProvider provider = services.BuildServiceProvider();
 
-        // 47 baseline + Story 10.5's two context-search facade tools (search-folder-indexed-files,
-        // get-folder-indexing-status) = 49, keeping the MCP tool surface 1:1 with the canonical op spine.
-        provider.GetServices<McpServerTool>().Count().ShouldBe(49);
+        // Keep the MCP tool surface 1:1 with the canonical operation spine declared in the parity oracle.
+        provider.GetServices<McpServerTool>().Count().ShouldBe(ParityScenarios.ExpectedOperationCount);
         provider.GetServices<McpServerResource>().Count().ShouldBe(2);
     }
 }

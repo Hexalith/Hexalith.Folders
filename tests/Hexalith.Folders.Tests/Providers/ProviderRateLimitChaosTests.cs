@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -60,14 +62,31 @@ public sealed class ProviderRateLimitChaosTests
         using var deadline = new CancellationTokenSource();
         using (var body = new MeteredContent(new StreamContent(pipe.Reader.AsStream()), new(slots.AttemptAcquire(), null), deadline))
         {
-            using Stream stream = await body.ReadAsStreamAsync(TestContext.Current.CancellationToken);
-            Task<int> pending = stream.ReadAsync(new byte[8], TestContext.Current.CancellationToken).AsTask();
-            slots.GetStatistics()!.CurrentAvailablePermits.ShouldBe(0);
-            deadline.Cancel();
-            await Should.ThrowAsync<OperationCanceledException>(() => pending);
+            using (Stream stream = await body.ReadAsStreamAsync(TestContext.Current.CancellationToken))
+            {
+                Task<int> pending = stream.ReadAsync(new byte[8], TestContext.Current.CancellationToken).AsTask();
+                slots.GetStatistics()!.CurrentAvailablePermits.ShouldBe(0);
+                deadline.Cancel();
+                await Should.ThrowAsync<OperationCanceledException>(() => pending);
+                slots.GetStatistics()!.CurrentAvailablePermits.ShouldBe(0);
+            }
+
+            slots.GetStatistics()!.CurrentAvailablePermits.ShouldBe(1);
         }
 
         await pipe.Writer.CompleteAsync();
+        slots.GetStatistics()!.CurrentAvailablePermits.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task LoadIntoBufferReleasesSlotBeforeMeteredContentDisposal()
+    {
+        using var slots = new System.Threading.RateLimiting.ConcurrencyLimiter(
+            new System.Threading.RateLimiting.ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 });
+        using var deadline = new CancellationTokenSource();
+        using var body = new MeteredContent(new StringContent("{\"ok\":true}"), new(slots.AttemptAcquire(), null), deadline);
+        slots.GetStatistics()!.CurrentAvailablePermits.ShouldBe(0);
+        await body.LoadIntoBufferAsync(1024, TestContext.Current.CancellationToken);
         slots.GetStatistics()!.CurrentAvailablePermits.ShouldBe(1);
     }
 
@@ -209,7 +228,18 @@ public sealed class ProviderRateLimitChaosTests
                 Content = new StalledGitHubResponseContent(token),
             }), limiter, "tenant-a", "forgejo", token, TimeSpan.FromMilliseconds(200)));
         using HttpResponseMessage response = await client.GetAsync("https://example.invalid/pack", HttpCompletionOption.ResponseHeadersRead, token);
+        using (ProviderRateLimitLease held = limiter.Acquire("tenant-a", "forgejo", prepaid: true))
+        {
+            held.IsAcquired.ShouldBeFalse();
+            held.RetryAfter.ShouldBe(TimeSpan.FromSeconds(1));
+        }
+
         await Should.ThrowAsync<OperationCanceledException>(() => response.Content.LoadIntoBufferAsync(1024, token));
+        using (ProviderRateLimitLease released = limiter.Acquire("tenant-a", "forgejo", prepaid: true))
+        {
+            released.IsAcquired.ShouldBeTrue();
+        }
+
         token.IsCancellationRequested.ShouldBeFalse();
     }
 
@@ -283,6 +313,75 @@ public sealed class ProviderRateLimitChaosTests
         using HttpResponseMessage hinted = Refusal(6);
         limiter.Observe("tenant-a", "forgejo", hinted, 0, TimeSpan.Zero).ShouldBe(TimeSpan.FromSeconds(6));
         limiter.Observe("tenant-a", "forgejo", hinted, 1, TimeSpan.FromSeconds(6)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void MalformedMultiValuedOrOverflowingRateLimitHintsFailClosed()
+    {
+        using TokenBucketProviderRateLimiter limiter = CreateLimiter();
+
+        foreach (string invalidReset in new[]
+        {
+            "invalid",
+            "-1",
+            string.Empty,
+            "100, 200",
+            (DateTimeOffset.MaxValue.ToUnixTimeSeconds() + 1).ToString(CultureInfo.InvariantCulture),
+            "99999999999999999999999999",
+        })
+        {
+            using HttpResponseMessage response = new(HttpStatusCode.TooManyRequests);
+            response.Headers.TryAddWithoutValidation("X-RateLimit-Reset", invalidReset);
+            limiter.Observe("tenant-a", "github", response, 0, TimeSpan.Zero).ShouldBeNull();
+        }
+
+        using (HttpResponseMessage multiValued = new(HttpStatusCode.TooManyRequests))
+        {
+            string epoch = DateTimeOffset.UtcNow.AddSeconds(2).ToUnixTimeSeconds()
+                .ToString(CultureInfo.InvariantCulture);
+            multiValued.Headers.TryAddWithoutValidation("X-RateLimit-Reset", new[] { epoch, epoch });
+            limiter.Observe("tenant-a", "github", multiValued, 0, TimeSpan.Zero).ShouldBeNull();
+        }
+
+        foreach (string invalidRetryAfter in new[] { "not-a-delay", "-5", "99999999999999999999999999" })
+        {
+            using HttpResponseMessage response = new(HttpStatusCode.TooManyRequests);
+            response.Headers.TryAddWithoutValidation("Retry-After", invalidRetryAfter);
+            limiter.Observe("tenant-a", "github", response, 0, TimeSpan.Zero).ShouldBeNull();
+            limiter.Observe("tenant-a", "forgejo", response, 0, TimeSpan.Zero).ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task SkipsRetrySleepWhenRetryAfterMeetsOrExceedsRemainingDeadline()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        int dispatched = 0;
+        using TokenBucketProviderRateLimiter limiter = CreateLimiter();
+        using HttpClient client = new(new ProviderRateLimitingHandler(
+            new ProviderEgressTestHandler(_ =>
+            {
+                dispatched++;
+                return Refusal(5);
+            }),
+            limiter,
+            "tenant-a",
+            "forgejo",
+            token,
+            TimeSpan.FromSeconds(1)))
+        {
+            BaseAddress = new Uri("https://example.invalid/"),
+        };
+
+        Stopwatch elapsed = Stopwatch.StartNew();
+        using HttpResponseMessage response = await client.GetAsync("read", token);
+        elapsed.Stop();
+
+        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        response.Headers.RetryAfter?.Delta.ShouldBe(TimeSpan.FromSeconds(5));
+        dispatched.ShouldBe(1);
+        elapsed.Elapsed.ShouldBeLessThan(TimeSpan.FromMilliseconds(900));
+        token.IsCancellationRequested.ShouldBeFalse();
     }
 
     [Fact]

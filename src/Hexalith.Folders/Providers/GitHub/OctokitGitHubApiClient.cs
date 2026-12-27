@@ -356,10 +356,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 cancellationToken).ConfigureAwait(false);
             if (!refResponse.IsSuccessStatusCode)
             {
-                return GitHubFileMutationResult.Failure(MapRawResponse(
+                return MapFileMutationRawFailure(
                     refResponse,
                     mutationDispatched: false,
-                    GitHubApiFailureCondition.RefHeadConflict), RetryAfter(refResponse));
+                    GitHubApiFailureCondition.RefHeadConflict);
             }
 
             using JsonDocument? refDocument = await ReadJsonDocumentAsync(refResponse, cancellationToken).ConfigureAwait(false);
@@ -381,10 +381,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 cancellationToken).ConfigureAwait(false);
             if (!commitResponse.IsSuccessStatusCode)
             {
-                return GitHubFileMutationResult.Failure(MapRawResponse(
+                return MapFileMutationRawFailure(
                     commitResponse,
                     mutationDispatched: false,
-                    GitHubApiFailureCondition.RefHeadConflict), RetryAfter(commitResponse));
+                    GitHubApiFailureCondition.RefHeadConflict);
             }
 
             using JsonDocument? commitDocument = await ReadJsonDocumentAsync(commitResponse, cancellationToken).ConfigureAwait(false);
@@ -408,10 +408,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 cancellationToken).ConfigureAwait(false);
             if (!baseTreeResponse.IsSuccessStatusCode)
             {
-                return GitHubFileMutationResult.Failure(MapRawResponse(
+                return MapFileMutationRawFailure(
                     baseTreeResponse,
                     mutationDispatched: false,
-                    GitHubApiFailureCondition.ContentPolicyViolation), RetryAfter(baseTreeResponse));
+                    GitHubApiFailureCondition.ContentPolicyViolation);
             }
 
             using JsonDocument? baseTreeDocument = await ReadJsonDocumentAsync(baseTreeResponse, cancellationToken, MaximumTreeResponseBytes).ConfigureAwait(false);
@@ -467,10 +467,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                         () => mutationDispatched = true).ConfigureAwait(false);
                     if (!blobResponse.IsSuccessStatusCode)
                     {
-                        return GitHubFileMutationResult.Failure(MapRawResponse(
+                        return MapFileMutationRawFailure(
                             blobResponse,
                             mutationDispatched,
-                            GitHubApiFailureCondition.ContentPolicyViolation), RetryAfter(blobResponse));
+                            GitHubApiFailureCondition.ContentPolicyViolation);
                     }
 
                     using JsonDocument? blobDocument = await ReadJsonDocumentAsync(blobResponse, cancellationToken).ConfigureAwait(false);
@@ -512,10 +512,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 () => mutationDispatched = true).ConfigureAwait(false);
             if (!treeResponse.IsSuccessStatusCode)
             {
-                return GitHubFileMutationResult.Failure(MapRawResponse(
+                return MapFileMutationRawFailure(
                     treeResponse,
                     mutationDispatched,
-                    GitHubApiFailureCondition.ContentPolicyViolation), RetryAfter(treeResponse));
+                    GitHubApiFailureCondition.ContentPolicyViolation);
             }
 
             using JsonDocument? treeDocument = await ReadJsonDocumentAsync(treeResponse, cancellationToken).ConfigureAwait(false);
@@ -601,10 +601,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 cancellationToken).ConfigureAwait(false);
             if (!refResponse.IsSuccessStatusCode)
             {
-                return GitHubCommitResult.Failure(MapRawResponse(
+                return MapCommitRawFailure(
                     refResponse,
                     mutationDispatched: false,
-                    GitHubApiFailureCondition.RefHeadConflict), RetryAfter(refResponse));
+                    GitHubApiFailureCondition.RefHeadConflict);
             }
 
             using JsonDocument? refDocument = await ReadJsonDocumentAsync(refResponse, cancellationToken).ConfigureAwait(false);
@@ -643,10 +643,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                 () => mutationDispatched = true).ConfigureAwait(false);
             if (!commitResponse.IsSuccessStatusCode)
             {
-                return GitHubCommitResult.Failure(MapRawResponse(
+                return MapCommitRawFailure(
                     commitResponse,
                     mutationDispatched,
-                    GitHubApiFailureCondition.ValidationFailure), RetryAfter(commitResponse));
+                    GitHubApiFailureCondition.ValidationFailure);
             }
 
             using JsonDocument? commitDocument = await ReadJsonDocumentAsync(commitResponse, cancellationToken).ConfigureAwait(false);
@@ -774,29 +774,47 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         using HttpClient httpClient = operationHttpClient;
         try
         {
-            using HttpResponseMessage response = await SendAsync(
+            string? observedFullRef;
+            string? observedObjectType;
+            string? observedSha;
+            bool missingRef = false;
+            using (HttpResponseMessage response = await SendAsync(
                 httpClient,
                 HttpMethod.Get,
                 RefUri(request.Target),
                 body: null,
-                cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+                cancellationToken).ConfigureAwait(false))
             {
-                if (response.StatusCode == HttpStatusCode.NotFound)
+                if (!response.IsSuccessStatusCode)
                 {
-                    return await DisambiguateMissingRefAsync(httpClient, request.Target, cancellationToken).ConfigureAwait(false);
+                    if (response.StatusCode == HttpStatusCode.NotFound)
+                    {
+                        missingRef = true;
+                        observedFullRef = null;
+                        observedObjectType = null;
+                        observedSha = null;
+                    }
+                    else
+                    {
+                        return GitHubOperationStatusResult.Failure(MapRawResponse(
+                            response,
+                            mutationDispatched: false,
+                            GitHubApiFailureCondition.ValidationFailure), RetryAfter(response));
+                    }
                 }
-
-                return GitHubOperationStatusResult.Failure(MapRawResponse(
-                    response,
-                    mutationDispatched: false,
-                    GitHubApiFailureCondition.ValidationFailure), RetryAfter(response));
+                else
+                {
+                    using JsonDocument? document = await ReadJsonDocumentAsync(response, cancellationToken).ConfigureAwait(false);
+                    if (!TryReadReferenceEvidence(document, out observedFullRef, out observedObjectType, out observedSha))
+                    {
+                        return GitHubOperationStatusResult.Failure(GitHubApiFailureCondition.MalformedResponse);
+                    }
+                }
             }
 
-            using JsonDocument? document = await ReadJsonDocumentAsync(response, cancellationToken).ConfigureAwait(false);
-            if (!TryReadReferenceEvidence(document, out string? observedFullRef, out string? observedObjectType, out string? observedSha))
+            if (missingRef)
             {
-                return GitHubOperationStatusResult.Failure(GitHubApiFailureCondition.MalformedResponse);
+                return await DisambiguateMissingRefAsync(httpClient, request.Target, cancellationToken).ConfigureAwait(false);
             }
 
             if (!string.Equals(observedFullRef, request.Target.FullRef, StringComparison.Ordinal)
@@ -1293,9 +1311,13 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
                     timeout.Token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
+                    bool localDenial = ProviderRateLimitingHandler.IsLocalDenial(response);
                     throw new GitHubTreeObservationException(
-                        MapRawResponse(response, mutationDispatched: false, GitHubApiFailureCondition.ContentPolicyViolation),
-                        RetryAfter(response));
+                        localDenial
+                            ? GitHubApiFailureCondition.PrimaryRateLimit
+                            : MapRawResponse(response, mutationDispatched: false, GitHubApiFailureCondition.ContentPolicyViolation),
+                        RetryAfter(response),
+                        localDenial);
                 }
 
                 using JsonDocument? document = await ReadJsonDocumentAsync(
@@ -1502,6 +1524,32 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         return true;
     }
 
+    private static GitHubFileMutationResult MapFileMutationRawFailure(
+        HttpResponseMessage response,
+        bool mutationDispatched,
+        GitHubApiFailureCondition validationCondition)
+        => !mutationDispatched && ProviderRateLimitingHandler.IsLocalDenial(response)
+            ? GitHubFileMutationResult.Failure(GitHubApiFailureCondition.PrimaryRateLimit, RetryAfter(response)) with
+            {
+                AdmissionDenied = true,
+            }
+            : GitHubFileMutationResult.Failure(
+                MapRawResponse(response, mutationDispatched, validationCondition),
+                RetryAfter(response));
+
+    private static GitHubCommitResult MapCommitRawFailure(
+        HttpResponseMessage response,
+        bool mutationDispatched,
+        GitHubApiFailureCondition validationCondition)
+        => !mutationDispatched && ProviderRateLimitingHandler.IsLocalDenial(response)
+            ? GitHubCommitResult.Failure(
+                GitHubApiFailureCondition.PrimaryRateLimit,
+                RetryAfter(response),
+                admissionDenied: true)
+            : GitHubCommitResult.Failure(
+                MapRawResponse(response, mutationDispatched, validationCondition),
+                RetryAfter(response));
+
     private static GitHubApiFailureCondition MapRawResponse(
         HttpResponseMessage response,
         bool mutationDispatched,
@@ -1544,7 +1592,10 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         {
             return GitHubFileMutationResult.Failure(
                 mutationDispatched ? GitHubApiFailureCondition.AmbiguousMutationResponse : treeObservation.Condition,
-                mutationDispatched ? null : treeObservation.RetryAfter);
+                mutationDispatched ? null : treeObservation.RetryAfter) with
+            {
+                AdmissionDenied = !mutationDispatched && treeObservation.AdmissionDenied,
+            };
         }
 
         if (exception is GitHubResponseLimitExceededException)

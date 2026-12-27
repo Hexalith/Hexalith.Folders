@@ -1,8 +1,10 @@
 namespace Hexalith.Folders.Providers.RateLimiting;
 
 /// <summary>Combines the original transport deadline with each caller read, including native Git pack reads.</summary>
-internal sealed class DeadlineStream(Stream stream, CancellationToken deadline) : Stream
+internal sealed class DeadlineStream(Stream stream, CancellationToken deadline, Action? onDispose = null) : Stream
 {
+    private Action? _onDispose = onDispose;
+
     public override bool CanRead => stream.CanRead;
     public override bool CanSeek => false;
     public override bool CanWrite => false;
@@ -26,7 +28,18 @@ internal sealed class DeadlineStream(Stream stream, CancellationToken deadline) 
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) stream.Dispose();
+        if (disposing)
+        {
+            try
+            {
+                stream.Dispose();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _onDispose, null)?.Invoke();
+            }
+        }
+
         base.Dispose(disposing);
     }
 }

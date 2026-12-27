@@ -28,6 +28,15 @@ public sealed class AppHostBootSmokeTests
     }
 
     [Fact]
+    public void Boot_With_HttpAuthority_Succeeds_In_Development()
+    {
+        IDictionary<string, string?> settings = CompositionRootFactory.WithAuthority("http://localhost:8080/realms/hexalith");
+        settings[$"{FoldersAuthenticationOptions.SectionName}:RequireHttpsMetadata"] = "false";
+
+        Should.NotThrow(() => CompositionRootFactory.Build(settings, Environments.Development));
+    }
+
+    [Fact]
     public void Boot_With_Authority_Present_Succeeds_In_Production()
     {
         Should.NotThrow(() => CompositionRootFactory.Build(

@@ -38,15 +38,15 @@ namespace Hexalith.Folders.Server.Tests;
 /// (not copied) into this project.
 /// </summary>
 /// <remarks>
-/// <para><b>Drift-aware REST coverage.</b> The contract spine declares all 47 operation ids and the SDK
-/// is generated from it, so the SDK exposes all 47 methods. The REST server now registers all
-/// <see cref="ImplementedRestOperationCount"/> (= 47) as <c>/api/v1</c> endpoints — Stories 8.1 and 8.2
-/// closed the former Bucket-A and Bucket-B gaps, so <see cref="KnownRestSurfaceGap"/> is empty. Per Story
-/// 5.5's "surface drift in Dev Notes, do not edit production code or oracle" directive, the coverage guard
-/// here:
+/// <para><b>Drift-aware REST coverage.</b> The contract spine and generated parity oracle
+/// (<see cref="ParityOracle.Rows"/>) supply the authoritative denominator of operation ids, and the SDK is
+/// generated from the spine. The REST server registers every <c>rest</c>-expected oracle operation minus
+/// <see cref="KnownRestSurfaceGap"/> (<see cref="ImplementedRestOperationCount"/>) as <c>/api/v1</c> endpoints —
+/// Stories 8.1 and 8.2 closed the former Bucket-A and Bucket-B gaps, so <see cref="KnownRestSurfaceGap"/> is
+/// empty. The coverage guard here:
 /// <list type="bullet">
 ///   <item><description>asserts every registered <c>/api/v1</c> endpoint name maps back to an oracle row
-///     (orphan-endpoint guard — a new endpoint not in the oracle fails),</description></item>
+///     (orphan-endpoint guard — a new endpoint not in the oracle fails) with zero duplicate endpoint names,</description></item>
 ///   <item><description>asserts every <c>rest</c>-expected oracle row is either implemented OR appears in
 ///     the enumerated <see cref="KnownRestSurfaceGap"/> set (new gaps and silently filled gaps both
 ///     fail),</description></item>
@@ -57,12 +57,11 @@ namespace Hexalith.Folders.Server.Tests;
 /// </remarks>
 public sealed class TransportParityConformanceTests
 {
-    /// <summary>The count of oracle operations the REST server currently implements as <c>/api/v1</c> endpoints.</summary>
-    /// <remarks>Story 8.1 raised this from 32 to 40 by implementing the 8 Bucket-A canonical REST routes;
-    /// Story 8.2 raised it from 40 to 47 by implementing the 7 Bucket-B ops-console diagnostics routes (full
-    /// REST parity). Story 10.5 raised it from 47 to 49 by adding the context-search facade ops
-    /// (SearchFolderIndexedFiles, GetFolderIndexingStatus). CLI stays at the 7-diagnostics MCP-only gap by design.</remarks>
-    public const int ImplementedRestOperationCount = 49;
+    /// <summary>Gets the expected count of oracle-mapped REST <c>/api/v1</c> endpoints, derived directly from
+    /// <see cref="ParityOracle.Rows"/> minus <see cref="KnownRestSurfaceGap"/>.</summary>
+    public static int ImplementedRestOperationCount
+        => ParityOracle.Rows.Count(static row => row.AdapterExpectations.Contains("rest", StringComparer.Ordinal))
+            - KnownRestSurfaceGap.Count;
 
     /// <summary>
     /// Documented endpoint-name aliases where the ASP.NET <c>.WithName(...)</c> diverges from the contract
@@ -80,7 +79,7 @@ public sealed class TransportParityConformanceTests
     /// The oracle operations that are <c>rest</c>-expected but have no registered <c>/api/v1</c> endpoint.
     /// Enumerated explicitly so a NEW unimplemented row (or a silently filled gap) fails the surface-gap
     /// guard. Story 8.1 implemented the 8 Bucket-A routes; Story 8.2 implemented the 7 Bucket-B ops-console
-    /// diagnostics routes — the set is now <b>empty</b> (REST surface = 47/47, full parity).
+    /// diagnostics routes — the set is now <b>empty</b> (full REST parity with the generated oracle).
     /// </summary>
     public static readonly IReadOnlySet<string> KnownRestSurfaceGap = new HashSet<string>(StringComparer.Ordinal);
 
@@ -91,47 +90,111 @@ public sealed class TransportParityConformanceTests
     [Fact]
     public void OracleCarriesTheExpectedDistinctRows()
     {
-        ParityOracle.Rows.Count.ShouldBe(ParityScenarios.ExpectedOperationCount);
-        ParityOracle.Rows.Select(row => row.OperationId).Distinct(StringComparer.Ordinal).Count()
-            .ShouldBe(ParityScenarios.ExpectedOperationCount);
+        ParityOracle.Rows.Count.ShouldBeGreaterThan(0, "Parity oracle must publish at least one canonical operation.");
+        ParityScenarios.ExpectedOperationCount.ShouldBe(ParityOracle.Rows.Count);
+        ParityScenarios.All.Count.ShouldBe(ParityOracle.Rows.Count);
+
+        string[] oracleOperationIds = ParityOracle.Rows.Select(static row => row.OperationId).ToArray();
+        string[] violations = ParityScenarios.EvaluateOperationBijection(
+            oracleOperationIds,
+            ParityScenarios.All,
+            new HashSet<string>(StringComparer.Ordinal),
+            "ParityScenarios.All");
+        violations.ShouldBeEmpty(string.Join(Environment.NewLine, violations));
     }
 
     [Fact]
     public void KnownRestSurfaceGapAccountsForEveryRestExpectedRowWithoutAnEndpoint()
     {
         // Coverage invariant: implemented + known-gap = every rest-expected row. A new oracle row
-        // joining without a server endpoint (and without being documented here), or an existing gap
-        // being silently filled in the server, breaks one direction of this guard.
-        HashSet<string> registeredOperationIds = LoadRegisteredOperationIds();
-        HashSet<string> restExpected = ParityOracle.Rows
-            .Where(row => row.AdapterExpectations.Contains("rest", StringComparer.Ordinal))
-            .Select(row => row.OperationId)
-            .ToHashSet(StringComparer.Ordinal);
+        // joining without a server endpoint (and without being documented here), a duplicate endpoint
+        // registration, an orphan endpoint, or an existing gap being silently filled breaks this guard.
+        string[] registeredOperationIds = LoadRegisteredOperationIds();
+        string[] restExpected = ParityOracle.Rows
+            .Where(static row => row.AdapterExpectations.Contains("rest", StringComparer.Ordinal))
+            .Select(static row => row.OperationId)
+            .ToArray();
 
-        // Direction 1: implemented endpoints all map back to an oracle row (orphan-endpoint guard).
-        string[] orphans = registeredOperationIds.Where(id => !restExpected.Contains(id)).ToArray();
-        orphans.ShouldBeEmpty($"Registered /api/v1 endpoint names with no matching rest-expected oracle row: {string.Join(", ", orphans)}");
-
-        // Direction 2: rest-expected rows with no endpoint exactly equal the documented gap.
-        string[] missing = restExpected.Where(id => !registeredOperationIds.Contains(id)).ToArray();
-        HashSet<string> missingSet = new(missing, StringComparer.Ordinal);
-
-        string[] surpriseMissing = missingSet.Except(KnownRestSurfaceGap, StringComparer.Ordinal).ToArray();
-        string[] surpriseImplemented = KnownRestSurfaceGap.Except(missingSet, StringComparer.Ordinal).ToArray();
-
-        surpriseMissing.ShouldBeEmpty(
-            $"rest-expected oracle rows newly missing a /api/v1 endpoint (add to KnownRestSurfaceGap or wire the endpoint): {string.Join(", ", surpriseMissing)}");
-        surpriseImplemented.ShouldBeEmpty(
-            $"oracle rows listed in KnownRestSurfaceGap now appear to be implemented — remove them from the gap set: {string.Join(", ", surpriseImplemented)}");
+        string[] violations = ParityScenarios.EvaluateOperationBijection(
+            restExpected,
+            registeredOperationIds,
+            KnownRestSurfaceGap,
+            "REST /api/v1");
+        violations.ShouldBeEmpty(string.Join(Environment.NewLine, violations));
     }
 
     [Fact]
     public void ImplementedRestSurfaceMatchesTheRecordedCount()
     {
-        HashSet<string> registered = LoadRegisteredOperationIds();
-        registered.Count.ShouldBe(
+        ParityOracle.Rows.Count.ShouldBeGreaterThan(0, "Parity oracle must publish at least one canonical operation.");
+        string[] registered = LoadRegisteredOperationIds();
+        ImplementedRestOperationCount.ShouldBeGreaterThan(0);
+        registered.Length.ShouldBe(
             ImplementedRestOperationCount,
-            $"REST surface has {registered.Count} oracle-mapped endpoints; expected {ImplementedRestOperationCount} per the Story 5.5 baseline (update the constant + Dev Notes if endpoints were added/removed).");
+            $"REST surface has {registered.Length} oracle-mapped endpoints; expected {ImplementedRestOperationCount} derived from ParityOracle.Rows minus KnownRestSurfaceGap.");
+    }
+
+    [Fact]
+    public void ParityBijectionRejectsDroppedDuplicatedOrOrphanedOperationIds()
+    {
+        string[] baseline = ParityScenarios.All.ToArray();
+        baseline.Length.ShouldBeGreaterThan(1, "Parity oracle must publish multiple operations for bijection counterexamples.");
+        HashSet<string> noGap = new(StringComparer.Ordinal);
+
+        // Baseline exact 1-to-1 bijection passes.
+        ParityScenarios.EvaluateOperationBijection(baseline, baseline, noGap, "REST /api/v1").ShouldBeEmpty();
+
+        // Dropping an operation from the surface without documenting it in KnownRestSurfaceGap fails closed.
+        string dropped = baseline[0];
+        string[] missingViolations = ParityScenarios.EvaluateOperationBijection(
+            baseline,
+            baseline.Skip(1),
+            noGap,
+            "REST /api/v1");
+        missingViolations.ShouldContain(v => v.Contains(dropped, StringComparison.Ordinal) && v.Contains("missing", StringComparison.Ordinal));
+
+        // Documenting that dropped operation in KnownRestSurfaceGap restores bijection cleanly.
+        ParityScenarios.EvaluateOperationBijection(
+            baseline,
+            baseline.Skip(1),
+            new HashSet<string>(StringComparer.Ordinal) { dropped },
+            "REST /api/v1").ShouldBeEmpty();
+
+        // Duplicating an operation in the oracle fails closed.
+        string[] duplicateOracleViolations = ParityScenarios.EvaluateOperationBijection(
+            baseline.Append(dropped),
+            baseline,
+            noGap,
+            "REST /api/v1");
+        duplicateOracleViolations.ShouldContain(v => v.Contains("duplicate oracle", StringComparison.Ordinal) && v.Contains(dropped, StringComparison.Ordinal));
+
+        // Duplicating an operation in the implemented surface fails closed.
+        string[] duplicateSurfaceViolations = ParityScenarios.EvaluateOperationBijection(
+            baseline,
+            baseline.Append(dropped),
+            noGap,
+            "REST /api/v1");
+        duplicateSurfaceViolations.ShouldContain(v => v.Contains("duplicate implemented", StringComparison.Ordinal) && v.Contains(dropped, StringComparison.Ordinal));
+
+        // Adding an orphaned operation not declared by the oracle fails closed.
+        string[] orphanViolations = ParityScenarios.EvaluateOperationBijection(
+            baseline,
+            baseline.Append("PhantomUnregisteredOperation"),
+            noGap,
+            "REST /api/v1");
+        orphanViolations.ShouldContain(v => v.Contains("orphaned", StringComparison.Ordinal) && v.Contains("PhantomUnregisteredOperation", StringComparison.Ordinal));
+
+        // Listing an already-implemented operation in KnownRestSurfaceGap fails closed.
+        string[] staleGapViolations = ParityScenarios.EvaluateOperationBijection(
+            baseline,
+            baseline,
+            new HashSet<string>(StringComparer.Ordinal) { dropped },
+            "REST /api/v1");
+        staleGapViolations.ShouldContain(v => v.Contains("gap entries", StringComparison.Ordinal) && v.Contains(dropped, StringComparison.Ordinal));
+
+        // An empty oracle fails closed rather than passing vacuously.
+        string[] emptyOracleViolations = ParityScenarios.EvaluateOperationBijection([], [], noGap, "REST /api/v1");
+        emptyOracleViolations.ShouldContain(v => v.Contains("non-empty", StringComparison.Ordinal));
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -399,9 +462,10 @@ public sealed class TransportParityConformanceTests
     }
 
     /// <summary>Loads the registered <c>/api/v1</c> endpoint names from a built host, normalized via the
-    /// documented alias map so file-mutation endpoint names match their oracle <c>operation_id</c>.</summary>
-    /// <returns>The set of oracle-mapped operation ids registered as <c>/api/v1</c> endpoints.</returns>
-    private static HashSet<string> LoadRegisteredOperationIds()
+    /// documented alias map so file-mutation endpoint names match their oracle <c>operation_id</c>.
+    /// Preserves duplicates so bijection checks fail closed on duplicate endpoint registrations.</summary>
+    /// <returns>The oracle-mapped operation ids registered as <c>/api/v1</c> endpoints.</returns>
+    private static string[] LoadRegisteredOperationIds()
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddFoldersServerTestDefaults();
@@ -416,7 +480,7 @@ public sealed class TransportParityConformanceTests
             .OfType<RouteEndpoint>()
             .Where(static endpoint => endpoint.RoutePattern.RawText?.StartsWith("/api/v1/", StringComparison.Ordinal) == true);
 
-        HashSet<string> mapped = new(StringComparer.Ordinal);
+        List<string> mapped = [];
         foreach (RouteEndpoint endpoint in endpoints)
         {
             string? name = endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName;
@@ -428,7 +492,7 @@ public sealed class TransportParityConformanceTests
             mapped.Add(EndpointNameAliases.TryGetValue(name, out string? canonical) ? canonical : name);
         }
 
-        return mapped;
+        return mapped.ToArray();
     }
 
     /// <summary>Starts the in-process host, runs <paramref name="body"/> against an HttpClient pointed at it,

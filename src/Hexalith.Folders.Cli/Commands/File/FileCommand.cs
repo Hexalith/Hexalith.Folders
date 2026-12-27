@@ -18,6 +18,9 @@ namespace Hexalith.Folders.Cli.Commands.File;
 /// </summary>
 internal static class FileCommand
 {
+    /// <summary>The default timeout budget for reading local file or stdin bytes before upload dispatch.</summary>
+    internal static readonly TimeSpan DefaultReadTimeout = TimeSpan.FromSeconds(30);
+
     /// <summary>Creates the <c>file</c> group command.</summary>
     /// <param name="pipeline">The shared command pipeline.</param>
     /// <param name="global">The global options binding.</param>
@@ -29,6 +32,33 @@ internal static class FileCommand
         command.Subcommands.Add(Upload("change", "Change a file (mutating).", FileMutationRequestFileOperationKind.Change, pipeline, global));
         command.Subcommands.Add(Remove(pipeline, global));
         return command;
+    }
+
+    /// <summary>Reads bounded local file bytes before invoking the SDK upload helper so transport errors stay unambiguous.</summary>
+    /// <param name="client">The typed Folders client.</param>
+    /// <param name="descriptor">The file upload descriptor.</param>
+    /// <param name="content">The local content stream.</param>
+    /// <param name="sourcing">The resolved mutation sourcing values.</param>
+    /// <param name="readTimeout">The pre-dispatch local stream read timeout.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The accepted-command acknowledgement.</returns>
+    internal static async Task<AcceptedCommand> ExecuteUploadAsync(
+        IClient client,
+        FileUploadDescriptor descriptor,
+        Stream content,
+        MutationSourcing sourcing,
+        TimeSpan readTimeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(descriptor);
+        ArgumentNullException.ThrowIfNull(content);
+
+        ReadOnlyMemory<byte> inlineContent = await ReadInlineContentAsync(content, readTimeout, cancellationToken)
+            .ConfigureAwait(false);
+        return await client
+            .UploadFileAsync(descriptor, inlineContent, sourcing.IdempotencyKey, sourcing.CorrelationId, sourcing.TaskId, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static Command Upload(
@@ -59,8 +89,10 @@ internal static class FileCommand
             async (parseResult, client, sourcing, ct) =>
             {
                 if (parseResult.GetValue(expectedFileVersion) < 0 || parseResult.GetValue(expectedLockFence) <= 0)
+                {
                     throw new CliUsageException("File upload requires an observed nonnegative version and positive lock fence.");
-                using Stream content = OpenContent(parseResult.GetValue(file)!);
+                }
+
                 FileUploadDescriptor descriptor = new()
                 {
                     ExpectedFileVersion = parseResult.GetValue(expectedFileVersion),
@@ -80,21 +112,51 @@ internal static class FileCommand
                     },
                 };
 
-                try
-                {
-                    return await client
-                        .UploadFileAsync(descriptor, content, sourcing.IdempotencyKey, sourcing.CorrelationId, sourcing.TaskId, ct)
-                        .ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (!ct.IsCancellationRequested && !AdapterInvocation.DispatchStarted)
-                {
-                    throw new InputTimeoutException();
-                }
-                catch (IOException) when (!AdapterInvocation.DispatchStarted)
-                {
-                    throw new CliUsageException("The --file content could not be read.");
-                }
+                using Stream content = OpenContent(parseResult.GetValue(file)!);
+                return await ExecuteUploadAsync(client, descriptor, content, sourcing, DefaultReadTimeout, ct)
+                    .ConfigureAwait(false);
             });
+    }
+
+    private static async Task<ReadOnlyMemory<byte>> ReadInlineContentAsync(
+        Stream content,
+        TimeSpan readTimeout,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            if (content.CanSeek && content.Length - content.Position > FileUpload.MaximumFileBytes)
+            {
+                throw new FileContentLimitExceededException(nameof(content));
+            }
+
+            int capacity = FileUpload.InlineTransportBoundaryBytes + 1;
+            byte[] buffer = new byte[capacity];
+            using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(readTimeout);
+            int total;
+            try
+            {
+                total = await content.ReadAtLeastAsync(buffer, capacity, throwOnEndOfStream: false, deadline.Token)
+                    .AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                throw new InputTimeoutException();
+            }
+
+            if (total > FileUpload.InlineTransportBoundaryBytes)
+            {
+                throw new FileUploadStreamingRequiredException();
+            }
+
+            return new ReadOnlyMemory<byte>(buffer, 0, total);
+        }
+        catch (IOException)
+        {
+            throw new CliUsageException("The --file content could not be read.");
+        }
     }
 
     private static Command Remove(CommandPipeline pipeline, GlobalOptionsBinding global)

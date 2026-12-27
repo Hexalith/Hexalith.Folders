@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -621,6 +622,72 @@ public sealed class FileUploadConvenienceTests
         Should.Throw<ArgumentOutOfRangeException>(() => FileUpload.BuildInlineFileMutation(new byte[] { 1 }, "text/plain", SamplePath(), "operation"));
     }
 
+    [Fact]
+    public async Task UploadFileAsyncFromStalledStreamThrowsTimeoutExceptionBeforeDispatch()
+    {
+        CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(idempotentReplay: false));
+        IClient client = NewClient(handler);
+        using BlockingReadStream stalled = new();
+
+        TimeoutException exception = await Should.ThrowAsync<TimeoutException>(
+            () => client.UploadFileWithReadTimeoutAsync(
+                InlineDescriptor(),
+                stalled,
+                "idem_01HZY7Z6N7J4Q2X8Y9V0IDK001",
+                "corr_01HZY7Z6N7J4Q2X8Y9V0COR001",
+                "task_01HZY7Z6N7J4Q2X8Y9V0TSK001",
+                TimeSpan.FromMilliseconds(50),
+                TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+
+        exception.Message.ShouldBe("Timed out reading file content before upload.");
+        handler.Request.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task UploadFileAsyncFromStalledStreamPropagatesCallerCancellationBeforeDispatch()
+    {
+        CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(idempotentReplay: false));
+        IClient client = NewClient(handler);
+        using BlockingReadStream stalled = new();
+        using CancellationTokenSource callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        Task<AcceptedCommand> pending = client.UploadFileWithReadTimeoutAsync(
+            InlineDescriptor(),
+            stalled,
+            "idem_01HZY7Z6N7J4Q2X8Y9V0IDK001",
+            "corr_01HZY7Z6N7J4Q2X8Y9V0COR001",
+            "task_01HZY7Z6N7J4Q2X8Y9V0TSK001",
+            TimeSpan.FromSeconds(30),
+            callerCancellation.Token);
+
+        await stalled.ReadStarted.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+        await callerCancellation.CancelAsync().ConfigureAwait(true);
+
+        _ = await Should.ThrowAsync<OperationCanceledException>(
+            () => pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+        handler.Request.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task UploadFileAsyncFromFaultingStreamPropagatesIOExceptionBeforeDispatch()
+    {
+        CapturingHandler handler = new(HttpStatusCode.Accepted, AcceptedJson(idempotentReplay: false));
+        IClient client = NewClient(handler);
+        using FaultingReadStream faulting = new();
+
+        _ = await Should.ThrowAsync<IOException>(
+            () => client.UploadFileAsync(
+                InlineDescriptor(),
+                faulting,
+                "idem_01HZY7Z6N7J4Q2X8Y9V0IDK001",
+                "corr_01HZY7Z6N7J4Q2X8Y9V0COR001",
+                "task_01HZY7Z6N7J4Q2X8Y9V0TSK001",
+                TestContext.Current.CancellationToken)).ConfigureAwait(true);
+
+        handler.Request.ShouldBeNull();
+    }
+
     private static FileUploadDescriptor InlineDescriptor() => new()
     {
         ExpectedFileVersion = 0,
@@ -678,5 +745,82 @@ public sealed class FileUploadConvenienceTests
 
             return response;
         }
+    }
+
+    private sealed class BlockingReadStream : Stream
+    {
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<int> _never = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task ReadStarted => _started.Task;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() { }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            _started.TrySetResult();
+            return _never.Task;
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            _started.TrySetResult();
+            return new ValueTask<int>(_never.Task);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed class FaultingReadStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() { }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("Simulated stream read failure.");
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => Task.FromException<int>(new IOException("Simulated stream read failure."));
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => ValueTask.FromException<int>(new IOException("Simulated stream read failure."));
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

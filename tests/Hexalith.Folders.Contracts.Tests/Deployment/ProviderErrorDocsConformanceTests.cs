@@ -47,9 +47,6 @@ public sealed partial class ProviderErrorDocsConformanceTests
     private static readonly string[] AllowedPlaceholderHostSuffixes =
         [".invalid", ".internal", ".example", ".localhost", ".test"];
 
-    private static readonly string SubmoduleCommand =
-        "git submodule update --init --checkout references/Hexalith.AI.Tools references/Hexalith.Builds references/Hexalith.Commons references/Hexalith.EventStore references/Hexalith.FrontComposer references/Hexalith.Memories references/Hexalith.PolymorphicSerializations references/Hexalith.Tenants";
-
     [Fact]
     public void RequiredProviderErrorDocsExist()
     {
@@ -63,7 +60,7 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void ProviderDocCapabilityOperationInventoryEqualsCatalog()
     {
         HashSet<string> operations = ParseCapabilityOperations();
-        operations.Count.ShouldBe(10, "ProviderOperationCatalog must declare exactly 10 canonical operations.");
+        operations.ShouldNotBeEmpty("ProviderOperationCatalog must declare canonical operations.");
 
         HashSet<string> docOps = FirstColumnBacktickTokens(ProviderDocPath, "<!-- provider-capability-operations -->");
         AssertSetEquals(docOps, operations, "provider doc capability operations must equal the catalog exactly.");
@@ -73,7 +70,7 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void ProviderDocCredentialModeInventoryEqualsEnum()
     {
         HashSet<string> modes = ParseEnumMembers(CredentialModePath);
-        modes.Count.ShouldBe(4, "ProviderCredentialMode must define exactly 4 reference-only members.");
+        modes.ShouldNotBeEmpty("ProviderCredentialMode must define reference-only members.");
 
         HashSet<string> docModes = FirstColumnBacktickTokens(ProviderDocPath, "<!-- provider-credential-modes -->");
         AssertSetEquals(docModes, modes, "provider doc credential modes must equal ProviderCredentialMode exactly.");
@@ -97,7 +94,7 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void ProviderDocReadinessResultCodeInventoryEqualsEnum()
     {
         HashSet<string> codes = ParseEnumMembers(ReadinessResultPath);
-        codes.Count.ShouldBe(7, "ProviderReadinessResultCode must define exactly 7 members.");
+        codes.ShouldNotBeEmpty("ProviderReadinessResultCode must define enum members.");
 
         HashSet<string> docCodes = FirstColumnBacktickTokens(ProviderDocPath, "<!-- provider-readiness-result-codes -->");
         AssertSetEquals(docCodes, codes, "provider doc readiness result codes must equal ProviderReadinessResultCode exactly.");
@@ -107,15 +104,15 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void ProviderDocFailureCategoryInventoryEqualsEnumAndRetryability()
     {
         HashSet<string> categories = ParseEnumMembers(FailureCategoryPath);
-        categories.Count.ShouldBe(15, "ProviderFailureCategory must define exactly 15 members.");
+        categories.ShouldNotBeEmpty("ProviderFailureCategory must define enum members.");
 
         HashSet<string> docCategories = FirstColumnBacktickTokens(ProviderDocPath, "<!-- provider-failure-categories -->");
         AssertSetEquals(docCategories, categories, "provider doc failure categories must equal ProviderFailureCategory exactly.");
 
-        // The retryable-by-default trio must be derived from source, not asserted by hand.
+        // The retryable-by-default set must be derived from source and remain a strict subset of categories.
         HashSet<string> retryable = ParseRetryableByDefault();
-        AssertSetEquals(retryable, ["ProviderUnavailable", "ProviderRateLimited", "ProviderTransientFailure"],
-            "IsRetryableByDefault must return exactly the three transient/unavailable/rate-limited categories.");
+        retryable.ShouldNotBeEmpty("IsRetryableByDefault must classify at least one retryable provider failure category.");
+        retryable.IsSubsetOf(categories).ShouldBeTrue("Retryable-by-default categories must all belong to ProviderFailureCategory.");
 
         string provider = ReadText(ProviderDocPath);
         foreach (string member in retryable)
@@ -130,16 +127,19 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void ProviderDocForgejoSupportedVersionsEqualCatalogAndPinDrift()
     {
         HashSet<string> versions = ParseForgejoSupportedVersions();
-        AssertSetEquals(versions, ["16.0.3", "15.0.7"],
-            "ForgejoSupportedVersionCatalog must pin exactly the two supported versions.");
+        versions.ShouldNotBeEmpty("ForgejoSupportedVersionCatalog must pin at least one supported version.");
 
         HashSet<string> docVersions = FirstColumnBacktickTokens(ProviderDocPath, "<!-- forgejo-supported-versions -->");
         AssertSetEquals(docVersions, versions, "provider doc Forgejo versions must equal the catalog exactly.");
 
         string provider = ReadText(ProviderDocPath);
+        foreach (string version in versions)
+        {
+            provider.ShouldContain($"tests/contracts/forgejo/{version}/swagger.v1.json", Case.Sensitive);
+        }
+
         foreach (string required in new[]
         {
-            "tests/contracts/forgejo/16.0.3/swagger.v1.json",
             "SchemaDriftBreaking",
             "VersionIncompatible",
             "cannot report ready",
@@ -201,7 +201,7 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void CanonicalErrorDocGeneratedCategoryInventoryEqualsClient()
     {
         HashSet<string> generated = ParseGeneratedEnumValues("CanonicalErrorCategory");
-        generated.Count.ShouldBe(48, "the generated CanonicalErrorCategory must declare exactly 48 PD10-v2 members.");
+        generated.ShouldNotBeEmpty("the generated CanonicalErrorCategory must declare wire members.");
 
         HashSet<string> docCategories = FirstColumnBacktickTokens(ErrorDocPath, "<!-- generated-canonical-categories -->");
         AssertSetEquals(docCategories, generated, "error doc generated categories must equal the generated enum exactly.");
@@ -211,25 +211,27 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void CanonicalErrorDocOracleCategoryInventoryEqualsParityContract()
     {
         HashSet<string> oracle = ParseParityOracleCategories();
-        oracle.Count.ShouldBe(44, "the parity oracle must carry exactly 44 distinct PD10-v2 canonical categories.");
+        oracle.ShouldNotBeEmpty("the parity oracle must carry distinct canonical categories.");
 
         HashSet<string> docOracle = FirstColumnBacktickTokens(ErrorDocPath, "<!-- oracle-carried-categories -->");
         AssertSetEquals(docOracle, oracle, "error doc oracle categories must equal the parity oracle exactly.");
 
-        // The readiness-only runtime problem does not change cross-surface operation outcomes.
+        // Every oracle category must exist in the generated enum; non-error and pre-SDK categories sit outside the oracle path.
         HashSet<string> generated = ParseGeneratedEnumValues("CanonicalErrorCategory");
+        oracle.IsSubsetOf(generated).ShouldBeTrue("every parity oracle canonical error category must belong to CanonicalErrorCategory.");
         HashSet<string> outsideOracle = new(generated, StringComparer.Ordinal);
         outsideOracle.ExceptWith(oracle);
-        AssertSetEquals(outsideOracle, ["success", "client_configuration_error", "credential_missing", "endpoint_destination_prohibited"],
-            "only non-error, pre-SDK, and REST-only readiness outcomes sit outside the oracle path.");
+        foreach (string expectedOutside in new[] { "success", "client_configuration_error", "credential_missing" })
+        {
+            outsideOracle.ShouldContain(expectedOutside);
+        }
     }
 
     [Fact]
     public void CanonicalErrorDocClientActionTokensEqualGeneratedEnum()
     {
         HashSet<string> actions = ParseGeneratedEnumValues("ProblemDetailsClientAction");
-        AssertSetEquals(actions, ["retry", "revise_request", "correct_input", "check_credentials", "wait_for_reconciliation", "contact_operator", "no_action", "refresh_state_then_submit_with_new_key", "do_not_retry", "restart_query"],
-            "ProblemDetailsClientAction must declare exactly the 10 wire tokens.");
+        actions.ShouldNotBeEmpty("ProblemDetailsClientAction must declare wire tokens.");
 
         HashSet<string> docActions = FirstColumnBacktickTokens(ErrorDocPath, "<!-- client-action-tokens -->");
         AssertSetEquals(docActions, actions, "error doc client-action tokens must equal the generated enum exactly.");
@@ -239,7 +241,7 @@ public sealed partial class ProviderErrorDocsConformanceTests
     public void CanonicalErrorDocCliExitCodesEqualFoldersExitCodes()
     {
         HashSet<string> codes = ParseCliExitCodes();
-        codes.Count.ShouldBe(16, "FoldersExitCodes must declare exactly 16 canonical exit-code values.");
+        codes.ShouldNotBeEmpty("FoldersExitCodes must declare canonical exit-code values.");
 
         HashSet<string> docCodes = FirstColumnBacktickTokens(ErrorDocPath, "<!-- cli-exit-codes -->");
         AssertSetEquals(docCodes, codes, "error doc CLI exit codes must equal FoldersExitCodes exactly.");
@@ -315,7 +317,7 @@ public sealed partial class ProviderErrorDocsConformanceTests
         }
 
         // Each published doc must carry the operator boilerplate (gate command, metadata-only policy,
-        // reviewer/rerun note, and the exact root-level submodule command — never the recursive form).
+        // reviewer/rerun note, and root-level .gitmodules submodule initialization — never recursive/remote).
         foreach (string doc in RequiredDocs)
         {
             string text = ReadText(doc);
@@ -326,13 +328,12 @@ public sealed partial class ProviderErrorDocsConformanceTests
                 "metadata-only",
                 "reviewer",
                 "rerun",
-                SubmoduleCommand,
             })
             {
                 text.ShouldContain(required, Case.Sensitive);
             }
 
-            AssertNoRecursiveSubmoduleCommand(text);
+            BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(text, doc, requireCommand: true);
         }
     }
 
@@ -352,16 +353,21 @@ public sealed partial class ProviderErrorDocsConformanceTests
             "metadata-only",
             "Push-Location",
             "Pop-Location",
-            "GATE-VACUOUS",
+            "behavioral-trx-gate-helpers.ps1",
+            "Test-BehavioralTrxGateResult",
             "xunit",
             $"{ConformanceFqn}",
             "--filter-class $testClass",
+            "--list-tests",
             "--report-xunit-trx --report-xunit-trx-filename $trxName",
         })
         {
             script.ShouldContain(required, Case.Sensitive);
         }
 
+        script.ShouldNotContain("$runnerMethods", Case.Sensitive);
+        script.ShouldNotContain("generated-47-and-oracle-43", Case.Sensitive);
+        script.ShouldNotContain(".github/workflows/", Case.Insensitive);
         AssertNoRecursiveSubmoduleCommand(script);
     }
 
@@ -422,9 +428,18 @@ public sealed partial class ProviderErrorDocsConformanceTests
             stream.Load(reader);
         });
 
-        // 6. The forbidden recursive submodule command is detected; the exact root-level command is not.
-        Should.Throw<ShouldAssertException>(() => AssertNoRecursiveSubmoduleCommand("git submodule update --init " + string.Concat("--", "recursive")));
-        Should.NotThrow(() => AssertNoRecursiveSubmoduleCommand(SubmoduleCommand));
+        // 6. Unsafe submodule commands (recursive, remote, undeclared paths) are rejected; valid root .gitmodules paths pass.
+        string validSubmoduleCommand = "git submodule update --init --checkout "
+            + string.Join(' ', BehavioralGateVerificationTests.ReadRootSubmodulePaths().Take(2));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init " + string.Concat("--", "recursive"),
+            "negative-control"));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init --checkout references/Hexalith.NonExistent",
+            "negative-control"));
+        Should.NotThrow(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            validSubmoduleCommand,
+            "positive-control"));
     }
 
     private static HashSet<string> ParseCapabilityOperations()

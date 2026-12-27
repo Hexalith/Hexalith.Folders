@@ -6,11 +6,13 @@ param(
     [switch]$VerifyReportFreshness,
     [switch]$InvalidateStaleReport,
     [string]$RepositoryRootOverride = '',
+    [Alias('OutputPath')]
     [string]$ReportPath = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 
 if ($InvalidateStaleReport -and -not $VerifyReportFreshness) {
     Write-Host 'BASELINE-CI error reason=invalid-arguments detail=InvalidateStaleReport-requires-VerifyReportFreshness'
@@ -23,6 +25,7 @@ if (-not $VerifyReportFreshness -and -not (Get-Command dotnet -ErrorAction Silen
 }
 
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $scriptRoot 'behavioral-trx-gate-helpers.ps1')
 $toolsParent = Join-Path $scriptRoot '..'
 $repositoryRoot = if ([string]::IsNullOrWhiteSpace($RepositoryRootOverride)) {
     (Resolve-Path (Join-Path $toolsParent '..')).ProviderPath
@@ -125,22 +128,16 @@ $unitTestProjects = @(
         # Each class is invoked independently so a renamed or removed selector cannot be hidden by another class.
         runner_classes = @(
             'Hexalith.Folders.Contracts.Tests.ContractsSmokeTests',
-            'Hexalith.Folders.Contracts.Tests.Deployment.BaselineCiWorkflowConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.ReleasePackageConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.RetentionAndTenantDeletionConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.ProductionObservabilityConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.ConsumerDocsConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.OperationsAuditDocsConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.ProviderErrorDocsConformanceTests',
-            'Hexalith.Folders.Contracts.Tests.Deployment.NfrTraceabilityConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.AdrRunbookDocsConformanceTests',
-            'Hexalith.Folders.Contracts.Tests.Deployment.AccessibilityCiWorkflowConformanceTests',
-            'Hexalith.Folders.Contracts.Tests.Deployment.E2eCiWorkflowConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.CapacityCalibrationConformanceTests',
             'Hexalith.Folders.Contracts.Tests.Deployment.CapacitySmokeCiWorkflowConformanceTests',
-            'Hexalith.Folders.Contracts.Tests.Deployment.ContractParityCiWorkflowConformanceTests',
-            'Hexalith.Folders.Contracts.Tests.Deployment.ScheduledDriftAndPolicyWorkflowConformanceTests',
-            'Hexalith.Folders.Contracts.Tests.Deployment.SecurityRedactionCiWorkflowConformanceTests'
+            'Hexalith.Folders.Contracts.Tests.Deployment.BehavioralGateVerificationTests'
         )
     },
     [ordered]@{
@@ -713,27 +710,70 @@ function Invoke-BaselineCommand {
 function Invoke-BaselineSelectedClass {
     param(
         [Parameter(Mandatory = $true)][string]$ProjectPath,
-        [Parameter(Mandatory = $true)][string]$TestAssembly,
         [Parameter(Mandatory = $true)][string]$TestClass
     )
 
-    $resultName = ($TestClass -replace '[^A-Za-z0-9_.-]', '_') + '.trx'
-    $arguments = @(
-        $TestAssembly,
-        '-noLogo',
-        '-noColor',
-        '-class',
-        $TestClass,
-        '-result-trx',
-        (Join-Path $reportDirectory $resultName)
-    )
-    Write-Host "BASELINE-CI category=unit-tests project=$ProjectPath selector=$TestClass"
-    $output = & dotnet @arguments 2>&1
-    $exitCode = $LASTEXITCODE
-    $output | ForEach-Object { Write-Host $_ }
-    if ($exitCode -eq 0 -and -not (($output -join [Environment]::NewLine) -match 'Total:\s+[1-9]\d*')) {
-        Write-Host "BASELINE-CI category=unit-tests project=$ProjectPath status=failed reason=test-selection-drift selector=$TestClass observed=0"
-        $exitCode = 1
+    $discovery = Get-MtpDiscoveredTests `
+        -TestProject $ProjectPath `
+        -Configuration 'Release' `
+        -ExpectedClasses @($TestClass) `
+        -GatePrefix 'BASELINE-CI'
+    if (-not $discovery.Passed) {
+        Write-Host "BASELINE-CI category=unit-tests project=$ProjectPath status=failed reason=$($discovery.Reason) selector=$TestClass"
+        $script:results += [ordered]@{
+            category = 'unit-tests'
+            project_path = $ProjectPath
+            selector = $TestClass
+            status = 'failed'
+            exit_code = 1
+        }
+        Write-BaselineCiReport -Status 'failed' -Results $script:results
+        exit 1
+    }
+
+    $trxName = ($TestClass -replace '[^A-Za-z0-9_.-]', '_') + '.trx'
+    $trxDirectory = [IO.Directory]::CreateTempSubdirectory('folders-baseline-trx-').FullName
+    $trxPath = Join-Path $trxDirectory $trxName
+    $exitCode = 1
+    try {
+        $arguments = @(
+            'test',
+            '--project',
+            $ProjectPath,
+            '--configuration',
+            'Release',
+            '--no-build',
+            '--filter-class',
+            $TestClass,
+            '--results-directory',
+            $trxDirectory,
+            '--report-xunit-trx',
+            '--report-xunit-trx-filename',
+            $trxName
+        )
+        Write-Host "BASELINE-CI category=unit-tests project=$ProjectPath selector=$TestClass"
+        $output = & dotnet @arguments 2>&1
+        $exitCode = $LASTEXITCODE
+        $output | ForEach-Object { Write-Host $_ }
+
+        $verification = Test-BehavioralTrxGateResult `
+            -TrxPath $trxPath `
+            -ExpectedClasses @($TestClass) `
+            -DiscoveredTests $discovery.DiscoveredTests `
+            -DiscoveryMode 'test-case' `
+            -RunnerExitCode $exitCode `
+            -GatePrefix 'BASELINE-CI'
+        if (-not $verification.Passed) {
+            Write-Host "BASELINE-CI category=unit-tests project=$ProjectPath status=failed reason=$($verification.Reason) selector=$TestClass"
+            if ($exitCode -eq 0) {
+                $exitCode = 1
+            }
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $trxDirectory) {
+            Remove-Item -LiteralPath $trxDirectory -Recurse -Force
+        }
     }
 
     $status = if ($exitCode -eq 0) { 'passed' } else { 'failed' }
@@ -878,10 +918,8 @@ try {
     foreach ($testProject in $unitTestProjects) {
         $projectName = [System.IO.Path]::GetFileNameWithoutExtension($testProject.project_path)
         if ($testProject.Contains('runner_classes')) {
-            $projectDirectory = Split-Path -Parent $testProject.project_path
-            $testAssembly = Join-Path $projectDirectory "bin/Release/net11.0/$projectName.dll"
             foreach ($testClass in $testProject.runner_classes) {
-                Invoke-BaselineSelectedClass -ProjectPath $testProject.project_path -TestAssembly $testAssembly -TestClass $testClass
+                Invoke-BaselineSelectedClass -ProjectPath $testProject.project_path -TestClass $testClass
             }
             continue
         }

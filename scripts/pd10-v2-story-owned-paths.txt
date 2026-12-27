@@ -477,6 +477,8 @@ src/Hexalith.Folders.UI/CompositionRoot.cs
 src/Hexalith.Folders.UI/Configuration/FoldersAuthenticationOptions.cs
 src/Hexalith.Folders.UI/Hexalith.Folders.UI.csproj
 src/Hexalith.Folders.UI/Infrastructure/BearerTokenDelegatingHandler.cs
+src/Hexalith.Folders.UI/Infrastructure/HermeticTestAuthenticationHandler.cs
+src/Hexalith.Folders.UI/Infrastructure/HttpContextAccessTokenFallbackHandler.cs
 src/Hexalith.Folders.UI/Infrastructure/ServerReadinessCheck.cs
 src/Hexalith.Folders.UI/Program.cs
 src/Hexalith.Folders.UI/Services/ConsoleErrorDisposition.cs
@@ -484,7 +486,6 @@ src/Hexalith.Folders.UI/Services/ConsoleErrorPresenter.cs
 src/Hexalith.Folders.UI/Services/ConsoleStatusText.cs
 src/Hexalith.Folders.UI/Services/DispositionLabelMapper.cs
 src/Hexalith.Folders.UI/Services/FieldDisclosure.cs
-src/Hexalith.Folders.UI/Services/FoldersUserContextAccessor.cs
 src/Hexalith.Folders.UI/Services/ProviderStatusText.cs
 src/Hexalith.Folders.UI/Services/RedactionDisclosureMapper.cs
 src/Hexalith.Folders.UI/Services/TenantAccessState.cs
@@ -1367,6 +1368,7 @@ tests/Hexalith.Folders.Client.Tests/IdempotencyHasherScalarTests.cs
 tests/Hexalith.Folders.Contracts.Tests/ContractsSmokeTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/AdrRunbookDocsConformanceTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/AppHostPlatformCompositionConformanceTests.cs
+tests/Hexalith.Folders.Contracts.Tests/Deployment/BehavioralGateVerificationTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacityCalibrationConformanceTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/CapacitySmokeCiWorkflowConformanceTests.cs
 tests/Hexalith.Folders.Contracts.Tests/Deployment/ConsumerDocsConformanceTests.cs
@@ -1833,6 +1835,7 @@ tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressQualificationCollect
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressRegistrationTests.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestBuilderFilter.cs
 tests/Hexalith.Folders.Tests/Providers/Shared/ProviderEgressTestHandler.cs
+tests/Hexalith.Folders.Tests/Providers/SingleSlotProviderRateLimiter.cs
 tests/Hexalith.Folders.Tests/Queries/Audit/AuditQueryHandlerTests.cs
 tests/Hexalith.Folders.Tests/Queries/BranchRefPolicyReadModelTests.cs
 tests/Hexalith.Folders.Tests/Queries/ContextSearch/ContextSearchDiagnosticLogger.cs
@@ -1933,6 +1936,7 @@ tests/tools/Task36FoldObserver/StartupHook.cs
 tests/tools/Task36FoldObserver/Task36FoldObserver.csproj
 tests/tools/Task36FoldObserver/Task36HostingStartup.cs
 tests/tools/Task36FoldObserver/Task36ProviderDestination.cs
+tests/tools/behavioral-trx-gate-helpers.ps1
 tests/tools/parity-oracle-generator/OperationSchemaReferences.cs
 tests/tools/parity-oracle-generator/Program.cs
 tests/tools/parity-oracle-generator/README.md

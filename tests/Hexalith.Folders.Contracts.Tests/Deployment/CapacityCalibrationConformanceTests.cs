@@ -13,6 +13,7 @@ namespace Hexalith.Folders.Contracts.Tests.Deployment;
 public sealed partial class CapacityCalibrationConformanceTests
 {
     private const string GateScriptPath = "tests/tools/run-capacity-calibration-gates.ps1";
+    private const string DocumentationPath = "docs/operations/capacity-calibration.md";
     private const string ReportPath = "_bmad-output/gates/capacity-calibration/latest.json";
     private const string EvidencePath = "_bmad-output/gates/capacity-calibration/reports/lifecycle-capacity-evidence.json";
 
@@ -138,7 +139,7 @@ public sealed partial class CapacityCalibrationConformanceTests
     [Fact]
     public void CapacityCalibrationDocumentationShouldExplainMaintainerHandoff()
     {
-        string documentation = ReadText("docs/operations/capacity-calibration.md");
+        string documentation = ReadText(DocumentationPath);
 
         foreach (string required in new[]
         {
@@ -153,13 +154,12 @@ public sealed partial class CapacityCalibrationConformanceTests
             "Story 7.12",
             ReportPath,
             EvidencePath,
-            "git submodule update --init --checkout references/Hexalith.AI.Tools references/Hexalith.Builds references/Hexalith.Commons references/Hexalith.EventStore references/Hexalith.FrontComposer references/Hexalith.Memories references/Hexalith.PolymorphicSerializations references/Hexalith.Tenants",
         })
         {
             documentation.ShouldContain(required, Case.Sensitive);
         }
 
-        documentation.ShouldNotContain(string.Concat("--", "recursive"), Case.Insensitive);
+        BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(documentation, DocumentationPath, requireCommand: true);
     }
 
     [Fact]
@@ -275,6 +275,22 @@ public sealed partial class CapacityCalibrationConformanceTests
         UnsafeDiagnosticPattern().IsMatch("Authorization: Bearer abc").ShouldBeTrue();
         UnsafeDiagnosticPattern().IsMatch("api_key=12345").ShouldBeTrue();
         UnsafeDiagnosticPattern().IsMatch("commit_to_status_read_ms").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RootSubmoduleCommandValidationRejectsRecursiveAndUndeclaredPaths()
+    {
+        string validSubmoduleCommand = "git submodule update --init --checkout "
+            + string.Join(' ', BehavioralGateVerificationTests.ReadRootSubmodulePaths().Take(2));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init " + string.Concat("--", "recursive"),
+            "negative-control"));
+        Should.Throw<ShouldAssertException>(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            "git submodule update --init --checkout references/Hexalith.NonExistent",
+            "negative-control"));
+        Should.NotThrow(() => BehavioralGateVerificationTests.AssertValidRootSubmoduleCommands(
+            validSubmoduleCommand,
+            "positive-control"));
     }
 
     private static void AssertExitCriteriaArtifact(string relativePath, string[] expectedTargets)

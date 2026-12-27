@@ -39,7 +39,7 @@ internal sealed class MeteredContent : HttpContent
         }
         finally
         {
-            Interlocked.Exchange(ref _slot, null)?.Dispose();
+            ReleaseSlot();
         }
     }
 
@@ -49,19 +49,29 @@ internal sealed class MeteredContent : HttpContent
     protected override async Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_deadline.Token, cancellationToken);
-        Stream stream = await _inner.ReadAsStreamAsync(linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
-        return new DeadlineStream(stream, _deadline.Token);
+        try
+        {
+            Stream stream = await _inner.ReadAsStreamAsync(linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
+            return new DeadlineStream(stream, _deadline.Token, ReleaseSlot);
+        }
+        catch
+        {
+            ReleaseSlot();
+            throw;
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            Interlocked.Exchange(ref _slot, null)?.Dispose();
+            ReleaseSlot();
             _deadline.Dispose();
             _inner.Dispose();
         }
 
         base.Dispose(disposing);
     }
+
+    private void ReleaseSlot() => Interlocked.Exchange(ref _slot, null)?.Dispose();
 }
