@@ -25,8 +25,8 @@ context:
   - docs/contract/idempotency-and-parity-rules.md
   - docs/governance/approval-policy.md
   - tests/fixtures/audit-leakage-corpus.json
-blocked_at: "2026-12-26"
-blocked_reason: "Commit 6d17974f resolved the .github/actions/after-integration-tests/action.yml CI composite-action blocker. Kept in review pending F15 Option A native Windows verification (6 skipped NativeWindowsAclStore/F14 cases) and native macOS verification (ENOTSUP/extended ACLs), plus recording a green post-6d17974f hosted CI and full-hook pass after 462e8dcd."
+blocked_at: "2026-12-27"
+blocked_reason: "Hosted CI and both hooks passed after 6d17974f and 462e8dcd on https://github.com/Hexalith/Hexalith.Folders/actions/runs/52080223315. Linux omitted seven platform cases. F15 Option A still requires native Windows verification of modified NativeWindowsAclStore paths including F14, plus native macOS extended ACL and ENOTSUP verification."
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">

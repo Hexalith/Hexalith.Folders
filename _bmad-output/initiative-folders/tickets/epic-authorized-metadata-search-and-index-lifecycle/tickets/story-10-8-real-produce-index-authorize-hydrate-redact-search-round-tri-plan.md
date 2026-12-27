@@ -1,8 +1,10 @@
 ---
 ticket: 8
-status: "in-progress"
+status: in-progress
 type: "feature"
 baseline_revision: "a99644cfb426bea40f932741fdec1c7ec2f825c1"
+blocked_at: "2026-12-27"
+blocked_reason: "Await durable projections (12.2), content (12.3), recoverable egress (12.5), bounded context (4.20) and populated effective permissions. Prove the deployed FR58 metadata-only mutation, indexing, authorization, hydration, redaction and removal path without skips. OQ5 remains open."
 ---
 
 # Story 10.8 · Real produce/index/authorize/hydrate/redact/search round trip

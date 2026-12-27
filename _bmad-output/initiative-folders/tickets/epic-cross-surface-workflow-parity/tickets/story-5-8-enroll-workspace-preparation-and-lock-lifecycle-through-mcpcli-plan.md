@@ -1,8 +1,10 @@
 ---
 ticket: 8
-status: "in-progress"
+status: in-progress
 type: "feature"
 baseline_revision: "fb3187bfcc31a03d2febb3a6ddc41532cf3670b6"
+blocked_at: "2026-12-27"
+blocked_reason: "Await accepted deployed 4.19 preparation and locks, 5.13 command and 5.14 query evidence, and EXT-MCPCLI-FOLDERS-ENROLLMENT with release-bound vectors. Prove CLI and MCP parity with REST and SDK, including persisted state, replay, conflicts and denials."
 ---
 
 # Story 5.8 · Enroll workspace preparation and lock lifecycle through McpCli

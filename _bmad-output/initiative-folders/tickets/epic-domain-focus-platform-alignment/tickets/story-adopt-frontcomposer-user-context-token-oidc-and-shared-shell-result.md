@@ -1,7 +1,7 @@
 ---
 title: "Adopt FrontComposer user-context, token, OIDC, and shared-shell helpers"
 ticket: 11
-status: built
+status: done
 baseline_revision: "3296e1c7"
 review: medium
 ---
@@ -12,6 +12,18 @@ review: medium
 
 - **Decision (2026-12-26, `e37b4a8a`):** Jerome authorized scoped execution for Story `11.11` after Stories `13.2`/`13.6` review closure and Story `11.16`, strictly targeting live `Hexalith.FrontComposer.* 6.6.1` runtime seams and leaving absent `HermeticTestAuthenticationHandler` (open upstream `Hexalith.FrontComposer#60`) as a documented Development/Test-only seam.
 - **Boundary preserved:** Fluent tables, controls, icons, loading, and layout primitives below `FrontComposerShell` remain owned by Story `11.19` and stay untouched; console remains strictly read-only.
+
+## Requirement evidence
+
+The [batch verification table](../epic-domain-focus-platform-alignment-result.md#verification--ac-proof) records shared checks against the [epic requirements](../epic-domain-focus-platform-alignment.md#requirements).
+
+- **R1** — The Release build and dependency checks identify the pinned FrontComposer helpers. UI tests exercise session-bound token relay without exposing credentials.
+- **R2, R3, R4 and R5** — The console consumes the existing versioned client. The [behavioral gates](story-replace-brittle-governance-and-ci-pins-with-behavioral-gates-result.md#requirement-evidence) own the batch's contract and cross-surface checks. This UI change adds no operation or contract version.
+- **R6, R7 and R8** — Claim conflict, HTTPS, revocation and readiness tests cover the identity boundary. Browser, accessibility and safety checks cover the read-only console. These results do not certify live Keycloak enrollment, release scans or provider credentials.
+
+## Closure verification, 2026-12-27
+
+On `2c331c6f` the local Release package build passed. All 639 UI tests passed, including identity, token relay, readiness and read-only coverage. The complete Chromium suite passed 68 cases and the accessibility gate rechecked all 23 cases (8 axe, 8 keyboard and 7 zoom) without skips. The safety checks and initiative trace passed. Live Aspire/Keycloak sign-in and the full Debug source build remain unverified. This closure covers the authorized FrontComposer adoption only.
 
 ## Implemented Changes
 

@@ -1,8 +1,10 @@
 ---
 ticket: 3
-status: "in-progress"
+status: in-progress
 type: "bugfix"
 baseline_revision: "aa54404301aacfdb716ff20160d16ea719219970"
+blocked_at: "2026-12-27"
+blocked_reason: "Requalify the current package and AppHost combination. Earlier range reads timed out and subsequent Redis and host startup failures prevented process replacement. Require a no-skip WorkspaceContentDurabilityAcceptanceTests pass through restart, authorized reads within two seconds, hash integrity, replay, erasure and denial."
 ---
 
 # Story 12.3 · Durable workspace file-content store and content-read source

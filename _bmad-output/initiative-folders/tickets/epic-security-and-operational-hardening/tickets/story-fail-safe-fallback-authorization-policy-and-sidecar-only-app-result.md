@@ -1,6 +1,6 @@
 ---
 title: "Fail-safe fallback authorization policy and sidecar-only app port — 28 high-depth review patches"
-ticket: "13.2"
+ticket: "2"
 status: built
 interactive: true
 review: "medium"
@@ -8,6 +8,12 @@ baseline_revision: "cda8b6ce1286ab134f50ded9f770979f3e781dd3"
 ---
 
 # Story 13.2 Review Patch Application Result
+
+The [original plan](story-fail-safe-fallback-authorization-policy-and-sidecar-only-app-plan.md) preserves the approved scope and review history. This receipt owns the board status for entry 2.
+
+The [epic requirements](../epic-security-and-operational-hardening.md#requirements) also cover command latency (R5), benchmark calibration (R6), provider retry and timeout budgets (R7), and operational signals (R10). The authorization checks below do not establish those outcomes.
+
+On 2026-12-27, [hosted CI on the later CI/CD revision](https://github.com/Hexalith/Hexalith.Folders/actions/runs/52098006255/job/161092093017) failed the exact-probe case in `FoldersHostSecurityEnrollmentTests`. All 14 cases in that class passed locally on `2c331c6f` in Release. The hosted discrepancy remains open.
 
 Applied all 28 confirmed review patches (2 resolved decisions D1 Option 1 and D2 Option 1 + 26 code/doc/test patches) recorded on 2026-12-26 in `story-fail-safe-fallback-authorization-policy-and-sidecar-only-app-plan.md`, plus 2 post-review fixes caught by the fresh two-group medium-depth review (`FoldersAuthenticationServiceCollectionExtensions.cs`).
 

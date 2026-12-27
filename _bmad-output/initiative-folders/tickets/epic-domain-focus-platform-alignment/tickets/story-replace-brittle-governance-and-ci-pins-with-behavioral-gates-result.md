@@ -1,7 +1,7 @@
 ---
 title: "Replace brittle governance and CI pins with behavioral gates"
 ticket: 16
-status: built
+status: done
 baseline_revision: "99171249"
 review: medium
 ---
@@ -12,6 +12,18 @@ review: medium
 
 - **Decision (2026-12-26, `e37b4a8a`):** Jerome authorized scoped execution for Story `11.16` ahead of Story `11.11`, scoped to known brittle pins including the 3 `GATE-VACUOUS` doc-gate scripts and `ScaffoldContractTests` within `Hexalith.CiCd` ownership rules.
 - **`Hexalith.CiCd` ownership preserved:** Zero edits to `.github/workflows/**`, `.github/hexalith-ci.json`, `.github/dependabot.yml`, `references/**`, delivered CI/CD instruction blocks, `.claude/settings.json`, historical approval digests, `hexalith.folders.v2.yaml`, or immutable historical PD10 manifests.
+
+## Requirement evidence
+
+The [batch verification table](../epic-domain-focus-platform-alignment-result.md#verification--ac-proof) records the shared checks. The results below cover this story's contribution to the [epic requirements](../epic-domain-focus-platform-alignment.md#requirements).
+
+- **R1** — The package resolution and scaffold checks tie build inputs to the catalog and project inventory.
+- **R2, R3, R4 and R5** — Generated operation counts, bijection checks and cross-adapter scenarios detect parity drift against the versioned contract. These checks do not qualify deployed McpCli operations.
+- **R6, R7 and R8** — Negative controls and test discovery reject empty, incomplete and stale results. The governance, safety and redaction suites preserve the existing verification paths. Release scans and provider credential qualification remain separate.
+
+## Closure verification, 2026-12-27
+
+The local Release package build on `2c331c6f` passed without warnings or errors. Contracts (750), scaffolding (202), Client (481), MCP (803), transport parity (11), cross-adapter parity (590) and package guards (5) passed without skips. All eight refactored gates passed, including 15 operations audit, 19 provider error and 34 consumer documentation cases. Governance (257, 8 and 3) and safety (71 plus runtime and host checks) passed. The initiative trace passed. Closure covers the behavioral gates only, with the separate [Server probe discrepancy](../../epic-security-and-operational-hardening/tickets/story-fail-safe-fallback-authorization-policy-and-sidecar-only-app-result.md) still open.
 
 ## Implemented Changes
 
