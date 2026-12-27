@@ -375,6 +375,7 @@ public sealed class UiReadinessTests
         CancellationToken cancellation = TestContext.Current.CancellationToken;
         const string testToken = "synthetic-operator";
         TaskCompletionSource eightReached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource firstAborted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource ninthEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int entered = 0;
@@ -394,7 +395,16 @@ public sealed class UiReadinessTests
                 ninthEntered.TrySetResult();
             }
 
-            await release.Task.WaitAsync(context.RequestAborted).ConfigureAwait(false);
+            try
+            {
+                await release.Task.WaitAsync(context.RequestAborted).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                firstAborted.TrySetResult();
+                throw;
+            }
+
             return Results.Text("Healthy");
         });
         await server.StartAsync(cancellation);
@@ -433,8 +443,24 @@ public sealed class UiReadinessTests
 
             await first.CancelAsync().ConfigureAwait(true);
             await Should.ThrowAsync<OperationCanceledException>(cancelled).ConfigureAwait(true);
+            await firstAborted.Task.WaitAsync(deadline.Token).ConfigureAwait(true);
 
-            Task<HttpResponseMessage> replacement = client.GetAsync("/ready", deadline.Token);
+            Task<HttpResponseMessage>? replacement = null;
+            while (replacement is null)
+            {
+                Task<HttpResponseMessage> attempt = client.GetAsync("/ready", deadline.Token);
+                Task completed = await Task.WhenAny(ninthEntered.Task, attempt).ConfigureAwait(true);
+                if (ReferenceEquals(completed, ninthEntered.Task))
+                {
+                    replacement = attempt;
+                    break;
+                }
+
+                using HttpResponseMessage stillBusy = await attempt.ConfigureAwait(true);
+                stillBusy.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+                await Task.Delay(10, deadline.Token).ConfigureAwait(true);
+            }
+
             try
             {
                 await ninthEntered.Task.WaitAsync(deadline.Token).ConfigureAwait(true);
