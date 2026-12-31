@@ -12,9 +12,7 @@ using Hexalith.EventStore.Client.Handlers;
 using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Events;
-using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Contracts.Results;
-using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Aggregates.Folder;
@@ -87,7 +85,7 @@ public sealed class ConfidentialSafetyQualificationTests
         InMemoryReadModelStoreDouble readModelStore = new();
         InMemoryProviderReadinessBindingReadModel bindings = new();
         bindings.Save(CreateProviderBinding(TenantA, "binding-github", ProviderConfidentialCapabilityCatalog.GitHubProviderFamily));
-        InProcessProcessForwardingGatewayClient gateway = new();
+        ConfidentialProcessFixture gateway = new();
         CapturingTelemetryEmitter telemetry = new();
         CapturingLoggerProvider logCapture = new();
 
@@ -117,7 +115,7 @@ public sealed class ConfidentialSafetyQualificationTests
         try
         {
             using HttpClient client = app.GetTestClient();
-            gateway.Attach(client);
+            gateway.Attach(app.GetTestClient);
 
             // 1. Verify NFC normalization equivalence across NFD ("cafe\u0301") and NFC ("caf\u00e9") with real globalization enabled.
             using (IServiceScope scope = app.Services.CreateScope())
@@ -252,7 +250,7 @@ public sealed class ConfidentialSafetyQualificationTests
         InMemoryReadModelStoreDouble readModelStore = new();
         InMemoryProviderReadinessBindingReadModel bindings = new();
         bindings.Save(CreateProviderBinding(TenantA, "binding-github", ProviderConfidentialCapabilityCatalog.GitHubProviderFamily));
-        InProcessProcessForwardingGatewayClient gateway = new();
+        ConfidentialProcessFixture gateway = new();
 
         string keyFilePath = Path.Combine(Path.GetTempPath(), $"folders-key-rot-{Guid.NewGuid():N}", "keys.json");
         WebApplication? app = null;
@@ -310,7 +308,7 @@ public sealed class ConfidentialSafetyQualificationTests
 
             IConfigurationRoot configRoot = (IConfigurationRoot)app.Configuration;
             using HttpClient client = app.GetTestClient();
-            gateway.Attach(client);
+            gateway.Attach(app.GetTestClient);
 
             string folderId = "folder_rot_001";
             string workspaceId = "workspace_rot_001";
@@ -685,7 +683,7 @@ public sealed class ConfidentialSafetyQualificationTests
         InMemoryFolderRepository folderRepository = new();
         InMemoryProviderReadinessBindingReadModel bindings = new();
         bindings.Save(CreateProviderBinding(TenantA, "binding-github", ProviderConfidentialCapabilityCatalog.GitHubProviderFamily));
-        InProcessProcessForwardingGatewayClient gateway = new();
+        ConfidentialProcessFixture gateway = new();
         CapturingTelemetryEmitter telemetry = new();
 
         WebApplication app = await BuildTestAppAsync(
@@ -834,7 +832,7 @@ public sealed class ConfidentialSafetyQualificationTests
         // 1. Invalid WorkspaceFilePolicy:ProtectionMode -> IsPolicyValid == false -> EmitProcessObservationAsync MUST emit Withheld (fail-closed).
         InMemoryFolderRepository folderRepository = new();
         InMemoryProviderReadinessBindingReadModel bindings = new();
-        InProcessProcessForwardingGatewayClient gateway = new();
+        ConfidentialProcessFixture gateway = new();
         CapturingTelemetryEmitter telemetry = new();
 
         WebApplication app = await BuildTestAppAsync(
@@ -986,7 +984,7 @@ public sealed class ConfidentialSafetyQualificationTests
                 }),
                 cancellationToken: token);
 
-            InProcessProcessForwardingGatewayClient gateway = new();
+            ConfidentialProcessFixture gateway = new();
             InMemoryReadModelStoreDouble readModelStore = new();
             InMemoryFolderRepository folderRepository = new();
             InMemoryProviderReadinessBindingReadModel bindings = new();
@@ -1003,7 +1001,7 @@ public sealed class ConfidentialSafetyQualificationTests
                 configureBuilder: builder => LoadVerifiedKeys(builder, keyFilePath)).ConfigureAwait(true);
 
             using HttpClient client = app.GetTestClient();
-            gateway.Attach(client);
+            gateway.Attach(app.GetTestClient);
 
             string folderId = "folder_live_reload_001";
             SeedPreparedUnlockedWorkspace(folderRepository, TenantA, folderId, "ws_live_001");
@@ -1479,7 +1477,7 @@ public sealed class ConfidentialSafetyQualificationTests
     }
 
     private static async Task<WebApplication> BuildTestAppAsync(
-        InProcessProcessForwardingGatewayClient gateway,
+        ConfidentialProcessFixture gateway,
         InMemoryReadModelStoreDouble readModelStore,
         InMemoryFolderRepository folderRepository,
         InMemoryProviderReadinessBindingReadModel bindings,
@@ -1506,7 +1504,7 @@ public sealed class ConfidentialSafetyQualificationTests
         builder.Services.AddFoldersServer();
 
         builder.Services.RemoveAll<IEventStoreGatewayClient>();
-        builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
+        builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway.Gateway);
         builder.Services.RemoveAll<IFolderRepository>();
         builder.Services.AddSingleton<IFolderRepository>(folderRepository);
         builder.Services.RemoveAll<IConfidentialOperationCapabilityClassifier>();
@@ -1520,7 +1518,7 @@ public sealed class ConfidentialSafetyQualificationTests
         builder.Services.RemoveAll<IWorkspaceCommitReadinessValidator>();
         builder.Services.AddSingleton<IWorkspaceCommitReadinessValidator, AlwaysReadyValidator>();
         builder.Services.RemoveAll<IProviderCapabilityResolver>();
-        builder.Services.AddSingleton<IProviderCapabilityResolver>(new StaticGitHubProviderResolver());
+        builder.Services.AddSingleton<IProviderCapabilityResolver>(new FixedProviderResolver(FakeGitProvider.GitHubLike()));
         builder.Services.RemoveAll<IWorkspaceCommitExecutor>();
         builder.Services.AddSingleton<IWorkspaceCommitExecutor, AlwaysSucceedCommitExecutor>();
         builder.Services.RemoveAll<IEventStoreAuthorizationValidator>();
@@ -1815,17 +1813,6 @@ public sealed class ConfidentialSafetyQualificationTests
                 "success"));
     }
 
-    private sealed class StaticGitHubProviderResolver : IProviderCapabilityResolver
-    {
-        private readonly FakeGitProvider _provider = FakeGitProvider.GitHubLike();
-
-        public Task<IGitProvider?> ResolveAsync(
-            string managedTenantId,
-            string providerBindingRef,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult<IGitProvider?>(_provider);
-    }
-
     private sealed class InMemoryReadModelStoreDouble : IReadModelStore
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -1863,62 +1850,5 @@ public sealed class ConfidentialSafetyQualificationTests
         }
 
         private string NextETag() => Interlocked.Increment(ref _etagSequence).ToString(CultureInfo.InvariantCulture);
-    }
-
-    private sealed class InProcessProcessForwardingGatewayClient : IEventStoreGatewayClient
-    {
-        private HttpClient? _client;
-
-        public List<string> DecodedEventPayloads { get; } = [];
-
-        public void Attach(HttpClient client) => _client = client;
-
-        public async Task<SubmitCommandResponse> SubmitCommandAsync(SubmitCommandRequest request, CancellationToken cancellationToken = default)
-        {
-            HttpClient client = _client ?? throw new InvalidOperationException("Test client not attached.");
-            CommandEnvelope envelope = new(
-                MessageId: request.IdempotencyKey ?? request.MessageId,
-                TenantId: request.Tenant,
-                Domain: request.Domain,
-                AggregateId: request.AggregateId,
-                CommandType: request.CommandType,
-                Payload: JsonSerializer.SerializeToUtf8Bytes(request.Payload),
-                CorrelationId: request.CorrelationId ?? request.MessageId,
-                CausationId: request.MessageId,
-                UserId: "user-a",
-                Extensions: request.Extensions);
-
-            Task<HttpResponseMessage> processTask;
-            using (ExecutionContext.SuppressFlow())
-            {
-                processTask = Task.Run(
-                    () => client.PostAsJsonAsync(
-                        FoldersServerModule.ProcessRoute,
-                        new DomainServiceRequest(envelope, CurrentState: null),
-                        cancellationToken),
-                    cancellationToken);
-            }
-
-            using HttpResponseMessage response = await processTask.ConfigureAwait(false);
-            string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            response.StatusCode.ShouldBe(HttpStatusCode.OK, $"status={(int)response.StatusCode}, bodyLength={body.Length}");
-            DomainServiceWireResult wire = JsonSerializer.Deserialize<DomainServiceWireResult>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
-            wire.IsRejection.ShouldBeFalse($"wireRejected=true, bodyLength={body.Length}");
-            foreach (var ev in wire.Events)
-            {
-                DecodedEventPayloads.Add(Encoding.UTF8.GetString(ev.Payload));
-            }
-
-            return new SubmitCommandResponse(request.CorrelationId ?? request.MessageId);
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(SubmitQueryRequest request, string? ifNoneMatch = null, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(SubmitQueryRequest request, string? ifNoneMatch = null, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(StreamReadRequest request, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
     }
 }

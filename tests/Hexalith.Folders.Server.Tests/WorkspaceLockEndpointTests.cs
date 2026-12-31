@@ -6,8 +6,6 @@ using System.Text.Json;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
-using Hexalith.EventStore.Contracts.Queries;
-using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Folders;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
@@ -1500,42 +1498,5 @@ public sealed class WorkspaceLockEndpointTests
             Calls++;
             return inner.GetAsync(request, cancellationToken);
         }
-    }
-
-    private sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClient
-    {
-        public List<SubmitCommandRequest> Requests { get; } = [];
-
-        public Exception? Exception { get; init; }
-
-        public Task<SubmitCommandResponse> SubmitCommandAsync(
-            SubmitCommandRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            Requests.Add(request);
-            if (Exception is not null)
-            {
-                throw Exception;
-            }
-
-            return Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId));
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(
-            StreamReadRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
     }
 }

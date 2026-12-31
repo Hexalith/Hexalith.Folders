@@ -6,8 +6,6 @@ using System.Text.Json.Nodes;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
-using Hexalith.EventStore.Contracts.Queries;
-using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Parity.Testing;
@@ -192,7 +190,7 @@ public sealed class MutationEnvelopeEndpointMatrixTests
         CancellationToken token = TestContext.Current.CancellationToken;
         RecordingEventStoreGatewayClient gateway = new()
         {
-            Failure = new EventStoreGatewayException(
+            Exception = new EventStoreGatewayException(
                 409,
                 "Synthetic gateway rejection",
                 detail: internalDetail,
@@ -763,39 +761,5 @@ public sealed class MutationEnvelopeEndpointMatrixTests
                 request.Headers.Add(HeaderName, UnsafeValue);
             }
         }
-    }
-
-    private sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClient
-    {
-        public List<SubmitCommandRequest> Requests { get; } = [];
-
-        public EventStoreGatewayException? Failure { get; init; }
-
-        public Task<SubmitCommandResponse> SubmitCommandAsync(
-            SubmitCommandRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            Requests.Add(request);
-            return Failure is null
-                ? Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId))
-                : Task.FromException<SubmitCommandResponse>(Failure);
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(
-            StreamReadRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
     }
 }

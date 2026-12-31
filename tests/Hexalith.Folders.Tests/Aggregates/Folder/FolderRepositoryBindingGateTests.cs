@@ -707,7 +707,7 @@ public sealed class FolderRepositoryBindingGateTests
         RecordingFolderRepository repository = SeededRepository();
         RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
         RecordingProviderBindingReader bindingReader = new(Binding());
-        RecordingProviderCapabilityResolver resolver = new(new EquivalentExistingBindingGitProvider(
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.BindingSuccess(
             safeTargetFingerprint,
             priorOutcomeFingerprint,
             priorOperationRef));
@@ -739,7 +739,7 @@ public sealed class FolderRepositoryBindingGateTests
         RecordingFolderRepository repository = SeededRepository();
         RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
         RecordingProviderBindingReader bindingReader = new(Binding());
-        RecordingProviderCapabilityResolver resolver = new(new EquivalentExistingBindingGitProvider(
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.BindingSuccess(
             safeTargetFingerprint: "https://provider.invalid/org/repo?token=secret",
             priorSafeOutcomeFingerprint: "not-a-sha256-digest",
             priorOperationReference: "ghp_123456789012345678901234567890123456"));
@@ -898,7 +898,7 @@ public sealed class FolderRepositoryBindingGateTests
         RecordingFolderRepository repository = SeededRepository();
         RecordingRepositoryBindingReadinessValidator readiness = new(ReadinessReady());
         RecordingProviderBindingReader bindingReader = new(Binding());
-        RecordingProviderCapabilityResolver resolver = new(new FailingBindingGitProvider(category, reasonCode));
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.BindingFailure(category, reasonCode));
         RepositoryBindingService service = Service(repository, readiness, bindingReader, resolver);
 
         FolderResult result = await service.BindAsync(
@@ -1347,36 +1347,6 @@ public sealed class FolderRepositoryBindingGateTests
             => Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "service_invocation_v1"));
     }
 
-    private sealed class FailingBindingGitProvider(ProviderFailureCategory category, string reasonCode) : IGitProvider
-    {
-        public string ProviderFamily => "github";
-
-        public string ProviderKey => "github";
-
-        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
-            ProviderCapabilityDiscoveryRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
-            ProviderRepositoryCreationRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
-            ProviderRepositoryBindingRequest request,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(ProviderRepositoryBindingResult.Failure(
-                request,
-                category,
-                reasonCode));
-
-        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
-            ProviderCapabilityProfile current,
-            ProviderCapabilityProfile candidate)
-            => throw new NotSupportedException();
-    }
-
     private static OrganizationProviderBinding TargetConfiguredBinding()
         => Binding() with
         {
@@ -1493,42 +1463,6 @@ public sealed class FolderRepositoryBindingGateTests
                 .ValidateRepositoryBindingAsync(request, cancellationToken)
                 .ConfigureAwait(false);
         }
-
-        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
-            ProviderCapabilityProfile current,
-            ProviderCapabilityProfile candidate)
-            => throw new NotSupportedException();
-    }
-
-    private sealed class EquivalentExistingBindingGitProvider(
-        string safeTargetFingerprint,
-        string? priorSafeOutcomeFingerprint,
-        string? priorOperationReference) : IGitProvider
-    {
-        public string ProviderFamily => "github";
-
-        public string ProviderKey => "github";
-
-        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
-            ProviderCapabilityDiscoveryRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
-            ProviderRepositoryCreationRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
-            ProviderRepositoryBindingRequest request,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(ProviderRepositoryBindingResult.Success(
-                request,
-                equivalentExisting: true,
-                safeTargetFingerprint,
-                canonicalRepositoryId: "101",
-                priorSafeOutcomeFingerprint: priorSafeOutcomeFingerprint,
-                priorOperationReference: priorOperationReference));
 
         public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
             ProviderCapabilityProfile current,

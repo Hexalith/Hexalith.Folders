@@ -12,6 +12,7 @@ using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Server.Authorization;
 using Hexalith.Folders.Testing.Authentication;
+using Hexalith.Folders.Testing.Repositories;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
@@ -31,6 +32,20 @@ namespace Hexalith.Folders.Server.Tests;
 /// </summary>
 public sealed class OrganizationAclTenantGateProcessTests
 {
+    /// <summary>Checks that a seeded ACL and a replay key remain confined to the same stream.</summary>
+    [Fact]
+    public void SeededAclAndFingerprintsShouldStayWithinTheirTenant()
+    {
+        RecordingOrganizationAclRepository repository = InitializedRepository();
+        repository.RecordIdempotency("tenant-a", "tenant-a", "key", "fingerprint");
+
+        repository.Load(OrganizationStreamName.Create("tenant-a", "tenant-a")).IsInitialized.ShouldBeTrue();
+        repository.Load(OrganizationStreamName.Create("tenant-b", "tenant-a")).IsInitialized.ShouldBeFalse();
+        repository.TryGetIdempotencyFingerprint("tenant-a", "tenant-a", "key", out string? fingerprint).ShouldBeTrue();
+        fingerprint.ShouldBe("fingerprint");
+        repository.TryGetIdempotencyFingerprint("tenant-b", "tenant-a", "key", out _).ShouldBeFalse();
+    }
+
     /// <summary>
     /// Verifies that production host composition registers <see cref="OrganizationAclTenantGate"/>
     /// as a scoped service that resolves cleanly under scope and build validation.
@@ -69,7 +84,7 @@ public sealed class OrganizationAclTenantGateProcessTests
         string commandType,
         string failure)
     {
-        RecordingServerOrganizationAclRepository repository = new(InitializedState());
+        RecordingOrganizationAclRepository repository = InitializedRepository();
         await using WebApplication app = CreateApp(
             new ChangingTenantAccessProjectionStore(failure, failureRead: 1),
             repository);
@@ -116,7 +131,7 @@ public sealed class OrganizationAclTenantGateProcessTests
         string envelopeTenantId,
         string aggregateId)
     {
-        RecordingServerOrganizationAclRepository repository = new(InitializedState());
+        RecordingOrganizationAclRepository repository = InitializedRepository();
         await using WebApplication app = CreateApp(
             new ChangingTenantAccessProjectionStore("valid", failureRead: 99),
             repository);
@@ -156,7 +171,7 @@ public sealed class OrganizationAclTenantGateProcessTests
     [InlineData("aggregate_id_mismatch")]
     public async Task DirectDomainProcessorDenialsShouldRejectWithoutTouchingRepository(string scenario)
     {
-        RecordingServerOrganizationAclRepository repository = new(InitializedState());
+        RecordingOrganizationAclRepository repository = InitializedRepository();
         await using WebApplication app = CreateApp(
             new ChangingTenantAccessProjectionStore("valid", failureRead: 99),
             repository);
@@ -213,7 +228,7 @@ public sealed class OrganizationAclTenantGateProcessTests
     [Fact]
     public async Task ProcessRouteDeniedReauthorizationShouldNeverCallAppendIfFingerprintAbsent()
     {
-        RecordingServerOrganizationAclRepository repository = new(InitializedState());
+        RecordingOrganizationAclRepository repository = InitializedRepository();
         ChangingOrganizationAclPermissionEvidenceProvider evidence = new();
         await using WebApplication app = CreateApp(
             new ChangingTenantAccessProjectionStore("valid", failureRead: 99),
@@ -255,7 +270,7 @@ public sealed class OrganizationAclTenantGateProcessTests
     [Fact]
     public async Task ProcessRoutePreservesUninitializedGuardAndAppendIdempotencyOutcomesThroughGate()
     {
-        RecordingServerOrganizationAclRepository uninitializedRepo = new(OrganizationState.Empty);
+        RecordingOrganizationAclRepository uninitializedRepo = new();
         await using (WebApplication app = CreateApp(
             new ChangingTenantAccessProjectionStore("valid", failureRead: 99),
             uninitializedRepo))
@@ -289,7 +304,7 @@ public sealed class OrganizationAclTenantGateProcessTests
             }
         }
 
-        RecordingServerOrganizationAclRepository raceRepo = new(InitializedState());
+        RecordingOrganizationAclRepository raceRepo = InitializedRepository();
         await using (WebApplication app = CreateApp(
             new ChangingTenantAccessProjectionStore("valid", failureRead: 99),
             raceRepo))
@@ -482,7 +497,7 @@ public sealed class OrganizationAclTenantGateProcessTests
     public async Task ProcessRouteOrganizationAclRejectionsShouldEmitExpectedWireCodeAndOtelTag()
     {
         List<object?> observedTags = [];
-        RecordingServerOrganizationAclRepository repository = new(InitializedState());
+        RecordingOrganizationAclRepository repository = InitializedRepository();
         string sourceName = $"Hexalith.Folders.Server.Tests.OrganizationAclProcess.{Guid.NewGuid():N}";
         using ActivitySource source = new(sourceName);
         using ActivityListener listener = new()
@@ -620,7 +635,7 @@ public sealed class OrganizationAclTenantGateProcessTests
 
     private static WebApplication CreateApp(
         IFolderTenantAccessProjectionStore tenants,
-        RecordingServerOrganizationAclRepository repository,
+        RecordingOrganizationAclRepository repository,
         IFolderPermissionEvidenceProvider? evidence = null,
         Action<WebApplication>? configurePipeline = null)
     {
@@ -670,6 +685,13 @@ public sealed class OrganizationAclTenantGateProcessTests
         configurePipeline?.Invoke(app);
         app.MapFoldersServerEndpoints();
         return app;
+    }
+
+    private static RecordingOrganizationAclRepository InitializedRepository()
+    {
+        RecordingOrganizationAclRepository repository = new();
+        repository.Seed(OrganizationStreamName.Create("tenant-a", "tenant-a"), InitializedState());
+        return repository;
     }
 
     private static OrganizationState InitializedState()

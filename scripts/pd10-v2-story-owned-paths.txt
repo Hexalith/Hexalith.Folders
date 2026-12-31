@@ -446,12 +446,23 @@ src/Hexalith.Folders.Server/TranslatedFileMutationItem.cs
 src/Hexalith.Folders.Server/WorkspaceTransitionInvalidRejected.cs
 src/Hexalith.Folders.Testing/Authentication/TestClaimTransformEvidenceAccessor.cs
 src/Hexalith.Folders.Testing/Authentication/TestTenantContextAccessor.cs
+src/Hexalith.Folders.Testing/Gateway/InProcessRejectionPropagatingGatewayClient.cs
+src/Hexalith.Folders.Testing/Gateway/RecordingEventStoreGatewayClient.cs
 src/Hexalith.Folders.Testing/Hexalith.Folders.Testing.csproj
 src/Hexalith.Folders.Testing/Hosting/FoldersIsolatedHumanAuthenticationHandler.cs
 src/Hexalith.Folders.Testing/Hosting/FoldersServerTestHostServiceCollectionExtensions.cs
 src/Hexalith.Folders.Testing/Paths/CanonicalPathTestData.cs
 src/Hexalith.Folders.Testing/Paths/RepositoryTestPaths.cs
 src/Hexalith.Folders.Testing/Polling/Eventually.cs
+src/Hexalith.Folders.Testing/Providers/FakeGitProvider.cs
+src/Hexalith.Folders.Testing/Providers/FakeRepositoryProvider.cs
+src/Hexalith.Folders.Testing/Providers/FixedProviderResolver.cs
+src/Hexalith.Folders.Testing/Providers/ProviderCapabilityTestData.cs
+src/Hexalith.Folders.Testing/Providers/RecordingProviderCapabilityAuthorizer.cs
+src/Hexalith.Folders.Testing/Providers/RecordingProviderCapabilityEvidenceStore.cs
+src/Hexalith.Folders.Testing/Providers/RecordingProviderCapabilityResolver.cs
+src/Hexalith.Folders.Testing/Repositories/RecordingFolderRepository.cs
+src/Hexalith.Folders.Testing/Repositories/RecordingOrganizationAclRepository.cs
 src/Hexalith.Folders.Testing/Time/FixedTimeProvider.cs
 src/Hexalith.Folders.UI/Components/ConsoleErrorPanel.razor
 src/Hexalith.Folders.UI/Components/ConsoleErrorPanel.razor.cs
@@ -1436,6 +1447,7 @@ tests/Hexalith.Folders.IntegrationTests/Hexalith.Folders.IntegrationTests.csproj
 tests/Hexalith.Folders.IntegrationTests/IntegrationSmokeTests.cs
 tests/Hexalith.Folders.IntegrationTests/MismatchedArchiveIdentityAccessor.cs
 tests/Hexalith.Folders.IntegrationTests/MixedSurfaceHandoff/MixedSurfaceHandoffTests.cs
+tests/Hexalith.Folders.IntegrationTests/Parity/GatewayDoubleConformanceTests.cs
 tests/Hexalith.Folders.IntegrationTests/Parity/InProcessRejectionPropagatingGatewayClientTests.cs
 tests/Hexalith.Folders.IntegrationTests/RecordingArchivePrincipalEvidenceProvider.cs
 tests/Hexalith.Folders.IntegrationTests/Routing/CountingFolderLifecycleStatusReadModel.cs
@@ -1471,6 +1483,7 @@ tests/Hexalith.Folders.Server.Tests/CommitWorkspaceProcessEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialEventWriteBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialKeyFilePermissionsTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialOperationPreAdmissionTests.cs
+tests/Hexalith.Folders.Server.Tests/ConfidentialProcessFixture.cs
 tests/Hexalith.Folders.Server.Tests/ConfidentialSafetyQualificationTests.cs
 tests/Hexalith.Folders.Server.Tests/ConfigureProviderBindingEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/CreateFolderEndpointTests.cs
@@ -1606,7 +1619,6 @@ tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningQualificationTests.
 tests/Hexalith.Folders.Server.Tests/Provisioning/ProvisioningUnavailableDispatchProbe.cs
 tests/Hexalith.Folders.Server.Tests/PublicV2CallbackBoundaryTests.cs
 tests/Hexalith.Folders.Server.Tests/RecordingDiagnosticSeamSpy.cs
-tests/Hexalith.Folders.Server.Tests/RecordingServerOrganizationAclRepository.cs
 tests/Hexalith.Folders.Server.Tests/RepositoryBackedFolderEndpointTests.cs
 tests/Hexalith.Folders.Server.Tests/SafeAuthorizationDenialMappingTests.cs
 tests/Hexalith.Folders.Server.Tests/ScopeCheckingFolderPermissionEvidenceProvider.cs
@@ -1694,7 +1706,6 @@ tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderWorkspacePreparationAggrega
 tests/Hexalith.Folders.Tests/Aggregates/Folder/FolderWorkspacePreparationServiceTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/InMemoryFolderRepositoryConcurrencyTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/RecordingFileReferenceBindingAuthority.cs
-tests/Hexalith.Folders.Tests/Aggregates/Folder/RecordingFolderRepository.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/SequencedFolderPermissionEvidenceProvider.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/WorkspaceContentBindingTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Folder/WorkspaceFileMutationBindingContent.cs
@@ -1715,7 +1726,6 @@ tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationProviderBinding
 tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationProviderBindingValidationTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/OrganizationStateReplayTests.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/ProviderBindingCommandFactory.cs
-tests/Hexalith.Folders.Tests/Aggregates/Organization/RecordingOrganizationAclRepository.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/RecordingOrganizationProviderBindingRepository.cs
 tests/Hexalith.Folders.Tests/Aggregates/Organization/UnknownOrganizationEvent.cs
 tests/Hexalith.Folders.Tests/Authorization/ArchiveActionCatalogTests.cs
@@ -1748,6 +1758,7 @@ tests/Hexalith.Folders.Tests/Authorization/WorkspaceLockActionCatalogTests.cs
 tests/Hexalith.Folders.Tests/ConfidentialTokenValidatorAndProjectionTests.cs
 tests/Hexalith.Folders.Tests/ContractTypeForwardingTests.cs
 tests/Hexalith.Folders.Tests/FoldersModuleSmokeTests.cs
+tests/Hexalith.Folders.Tests/GlobalUsings.cs
 tests/Hexalith.Folders.Tests/Helpers/CoordinatedEventList.cs
 tests/Hexalith.Folders.Tests/Helpers/HelperCompatibilityTests.cs
 tests/Hexalith.Folders.Tests/Helpers/LegacyFingerprintCompatibilityTests.cs
@@ -1880,6 +1891,7 @@ tests/Hexalith.Folders.UI.Tests/UiOperationFreshnessConformanceTests.cs
 tests/Hexalith.Folders.UI.Tests/UiReadinessTests.cs
 tests/Hexalith.Folders.UI.Tests/WithheldDisclosureTests.cs
 tests/Hexalith.Folders.UI.Tests/WorkspacePageTests.cs
+tests/Hexalith.Folders.Workers.Tests/ConfidentialIndexEgressAndProviderHandoffTests.cs
 tests/Hexalith.Folders.Workers.Tests/ConfidentialKeyFilePermissionsTests.cs
 tests/Hexalith.Folders.Workers.Tests/ConfidentialSemanticIndexingEgressTests.cs
 tests/Hexalith.Folders.Workers.Tests/Hexalith.Folders.Workers.Tests.csproj
@@ -1921,7 +1933,6 @@ tests/shared/OperationalStatus/OperationalStatusSequenceReader.cs
 tests/shared/OperationalStatus/OperationalStatusTestData.cs
 tests/shared/OperationalStatus/OperationalStatusTestStore.cs
 tests/shared/Parity/GoldenLifecycle.cs
-tests/shared/Parity/InProcessRejectionPropagatingGatewayClient.cs
 tests/shared/Parity/MixedSurfaceScenario.cs
 tests/shared/Parity/ParityOracle.cs
 tests/shared/Parity/ParityScenarios.cs

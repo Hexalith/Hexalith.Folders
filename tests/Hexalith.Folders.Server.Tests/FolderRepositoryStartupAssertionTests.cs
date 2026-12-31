@@ -1,6 +1,7 @@
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing.Repositories;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -47,6 +48,8 @@ public sealed class FolderRepositoryStartupAssertionTests
     [Theory]
     [InlineData("folder", false, "actor-folded folder repository")]
     [InlineData("folder", true, "actor-folded folder repository")]
+    [InlineData("recording-folder", false, "actor-folded folder repository")]
+    [InlineData("recording-acl", false, "actor-folded organization ACL repository")]
     [InlineData("binding", false, "actor-folded organization repository")]
     [InlineData("binding", true, "actor-folded organization repository")]
     [InlineData("acl", false, "actor-folded organization ACL repository")]
@@ -60,7 +63,17 @@ public sealed class FolderRepositoryStartupAssertionTests
             options.ValidateScopes = true;
         });
 
-        if (repository == "folder")
+        if (repository == "recording-folder")
+        {
+            builder.Services.RemoveAll<IFolderRepository>();
+            builder.Services.AddSingleton<IFolderRepository>(new RecordingFolderRepository());
+        }
+        else if (repository == "recording-acl")
+        {
+            builder.Services.RemoveAll<IOrganizationAclRepository>();
+            builder.Services.AddSingleton<IOrganizationAclRepository>(new RecordingOrganizationAclRepository());
+        }
+        else if (repository == "folder")
         {
             builder.Services.RemoveAll<IFolderRepository>();
             if (memoryFallback)

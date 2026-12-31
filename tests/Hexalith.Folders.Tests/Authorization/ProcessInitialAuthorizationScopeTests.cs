@@ -166,7 +166,7 @@ public sealed class ProcessInitialAuthorizationScopeTests
             Now);
 
         CountingBindingReader reader = new(matchingBinding);
-        LocalRecordingFolderRepository repository = SeededRepository();
+        RecordingFolderRepository repository = SeededRepository();
         RepositoryBindingService serviceWithResolved = new(
             CreateService(new CountingPermissionProvider()),
             new StaticReadinessValidator(matchingBinding),
@@ -180,7 +180,7 @@ public sealed class ProcessInitialAuthorizationScopeTests
         reader.Calls.ShouldBe(0);
 
         // When ResolvedBinding is null (e.g. non-service validator), the reader is consulted as before.
-        LocalRecordingFolderRepository fallbackRepository = SeededRepository();
+        RecordingFolderRepository fallbackRepository = SeededRepository();
         RepositoryBindingService serviceWithoutResolved = new(
             CreateService(new CountingPermissionProvider()),
             new StaticReadinessValidator(resolvedBinding: null),
@@ -194,7 +194,7 @@ public sealed class ProcessInitialAuthorizationScopeTests
         reader.Calls.ShouldBe(1);
 
         // Foreign tenant ResolvedBinding is never trusted; the reader is consulted instead.
-        LocalRecordingFolderRepository mismatchRepository = SeededRepository();
+        RecordingFolderRepository mismatchRepository = SeededRepository();
         RepositoryBindingService serviceWithForeign = new(
             CreateService(new CountingPermissionProvider()),
             new StaticReadinessValidator(matchingBinding with { ManagedTenantId = "tenant-foreign" }),
@@ -208,7 +208,7 @@ public sealed class ProcessInitialAuthorizationScopeTests
         reader.Calls.ShouldBe(2);
 
         // Same-tenant ProviderBindingRef mismatch is never trusted; the reader is consulted instead.
-        LocalRecordingFolderRepository mismatchRefRepository = SeededRepository();
+        RecordingFolderRepository mismatchRefRepository = SeededRepository();
         RepositoryBindingService serviceWithOtherBindingRef = new(
             CreateService(new CountingPermissionProvider()),
             new StaticReadinessValidator(matchingBinding with { ProviderBindingRef = "provider-binding-other" }),
@@ -283,9 +283,9 @@ public sealed class ProcessInitialAuthorizationScopeTests
             clock);
     }
 
-    private static LocalRecordingFolderRepository SeededRepository()
+    private static RecordingFolderRepository SeededRepository()
     {
-        LocalRecordingFolderRepository repository = new();
+        RecordingFolderRepository repository = new();
         FolderStreamName streamName = FolderStreamName.Create("tenant-a", "folder-a");
         FolderResult created = FolderAggregate.Handle(FolderState.Empty, FolderCommandFactory.Create());
         repository.Seed(streamName, created.Events);
@@ -398,15 +398,6 @@ public sealed class ProcessInitialAuthorizationScopeTests
         }
     }
 
-    private sealed class FixedProviderResolver(IGitProvider provider) : IProviderCapabilityResolver
-    {
-        public Task<IGitProvider?> ResolveAsync(
-            string providerFamily,
-            string providerKey,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult<IGitProvider?>(provider);
-    }
-
     private sealed class AllowingEventStoreValidator : IEventStoreAuthorizationValidator
     {
         public Task<EventStoreAuthorizationValidationResult> ValidateAsync(
@@ -421,54 +412,5 @@ public sealed class ProcessInitialAuthorizationScopeTests
             DaprPolicyEvidenceRequest request,
             CancellationToken cancellationToken = default)
             => Task.FromResult(DaprPolicyEvidenceResult.Allowed("folders", "dapr-wm"));
-    }
-
-    private sealed class LocalRecordingFolderRepository : IFolderRepository
-    {
-        private readonly Dictionary<string, List<IFolderEvent>> _streams = new(StringComparer.Ordinal);
-        private readonly Dictionary<(string Stream, string Key), string> _fingerprints = [];
-
-        public FolderStreamName CreateStreamName(string managedTenantId, string folderId)
-            => FolderStreamName.Create(managedTenantId, folderId);
-
-        public FolderIdempotencyLookupResult TryGetIdempotencyFingerprint(
-            FolderStreamName streamName,
-            string idempotencyKey,
-            out string? idempotencyFingerprint)
-            => _fingerprints.TryGetValue((streamName.Value, idempotencyKey), out idempotencyFingerprint)
-                ? FolderIdempotencyLookupResult.Found
-                : FolderIdempotencyLookupResult.Missing;
-
-        public FolderState Load(FolderStreamName streamName)
-            => _streams.TryGetValue(streamName.Value, out List<IFolderEvent>? events)
-                ? FolderState.Empty.Apply(events, streamName)
-                : FolderState.Empty;
-
-        public FolderAppendOutcome AppendIfFingerprintAbsent(
-            FolderStreamName streamName,
-            string idempotencyKey,
-            string idempotencyFingerprint,
-            IReadOnlyList<IFolderEvent> events)
-        {
-            if (_fingerprints.TryGetValue((streamName.Value, idempotencyKey), out string? existingFingerprint))
-            {
-                return string.Equals(existingFingerprint, idempotencyFingerprint, StringComparison.Ordinal)
-                    ? FolderAppendOutcome.FingerprintMatched
-                    : FolderAppendOutcome.FingerprintConflict;
-            }
-
-            if (!_streams.TryGetValue(streamName.Value, out List<IFolderEvent>? existing))
-            {
-                existing = [];
-                _streams[streamName.Value] = existing;
-            }
-
-            existing.AddRange(events);
-            _fingerprints[(streamName.Value, idempotencyKey)] = idempotencyFingerprint;
-            return FolderAppendOutcome.Appended;
-        }
-
-        public void Seed(FolderStreamName streamName, IReadOnlyList<IFolderEvent> events)
-            => _streams[streamName.Value] = [.. events];
     }
 }

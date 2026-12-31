@@ -1052,7 +1052,7 @@ public sealed class MixedSurfaceHandoffTests
             TimeProvider timeProvider = new FixedTimeProvider(Now);
             InMemoryFolderRepository repository = new(lifecycleReadModel, timeProvider: timeProvider);
             Func<HttpClient>? eventStoreClientFactory = null;
-            InProcessRejectionPropagatingGatewayClient gateway = new(() => eventStoreClientFactory!(), () => context.PrincipalId);
+            InProcessRejectionPropagatingGatewayClient gateway = new(() => eventStoreClientFactory!(), () => context.PrincipalId, FolderCanonicalErrorMapper.ForDomain);
 
             WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
             {

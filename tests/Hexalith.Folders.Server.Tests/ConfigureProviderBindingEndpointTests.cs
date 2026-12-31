@@ -302,38 +302,4 @@ public sealed class ConfigureProviderBindingEndpointTests
             CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
     }
-
-    private sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClient
-    {
-        public List<SubmitCommandRequest> Requests { get; } = [];
-
-        public EventStoreGatewayException? Exception { get; init; }
-
-        public Task<SubmitCommandResponse> SubmitCommandAsync(
-            SubmitCommandRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            Requests.Add(request);
-            return Exception is null
-                ? Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId))
-                : Task.FromException<SubmitCommandResponse>(Exception);
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(
-            StreamReadRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-    }
 }

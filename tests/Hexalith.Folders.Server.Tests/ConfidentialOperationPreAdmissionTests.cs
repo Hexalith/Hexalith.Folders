@@ -9,10 +9,6 @@ using Dapr.Client;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Client.Tests.Projections;
-using Hexalith.EventStore.Contracts.Commands;
-using Hexalith.EventStore.Contracts.Queries;
-using Hexalith.EventStore.Contracts.Results;
-using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.Folders.Aggregates.Folder;
@@ -74,7 +70,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
         bool isNative)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         RecordingContentStoreSpy contentStore = new();
         WebApplication app = await BuildTestAppAsync(
             gateway,
@@ -118,7 +114,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
         bool isNative)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         RecordingContentStoreSpy contentStore = new();
         WebApplication app = await BuildTestAppAsync(
             gateway,
@@ -172,7 +168,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
     public async Task ProvenOpaqueHandleRestartableCommandPassesPreAdmissionGateAndReachesGateway()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         InMemoryProviderReadinessBindingReadModel bindings = new();
         bindings.Save(CreateProviderBinding("tenant-a", "provider-binding-a", ProviderConfidentialCapabilityCatalog.GitHubProviderFamily));
         ProviderConfidentialCapabilityCatalog verifiedCatalog = new(
@@ -226,7 +222,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
     public async Task ProvenOpaqueHandleRestartablePassesAddFileUnderGlobalConfidentialProtectionModeAndPreservesPathPolicyOrder()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         InMemoryFolderRepository folderRepository = new();
         InMemoryProviderReadinessBindingReadModel bindings = new();
         bindings.Save(CreateProviderBinding("tenant-a", "binding-github", ProviderConfidentialCapabilityCatalog.GitHubProviderFamily));
@@ -307,7 +303,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
     public async Task MixedProviderTenantResolvesActualBindingAndFailsClosedOnForgejoOrUnresolvedBinding()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         InMemoryFolderRepository folderRepository = new();
         InMemoryProviderReadinessBindingReadModel bindings = new();
         bindings.Save(CreateProviderBinding("tenant-a", "binding-github", ProviderConfidentialCapabilityCatalog.GitHubProviderFamily));
@@ -432,9 +428,9 @@ public sealed class ConfidentialOperationPreAdmissionTests
                 ConfidentialOperationLocalPersistenceCheck.None),
         ]);
 
-        InProcessProcessForwardingGatewayClient inProcessGateway = new();
+        ConfidentialProcessFixture inProcessGateway = new(isolateCallback: false);
         WebApplication app = await BuildTestAppAsync(
-            inProcessGateway,
+            inProcessGateway.Gateway,
             tenantId: "tenant-a",
             configureConfig: config =>
             {
@@ -461,7 +457,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
         try
         {
             using HttpClient client = app.GetTestClient();
-            inProcessGateway.Attach(client);
+            inProcessGateway.Attach(app.GetTestClient);
 
             // 1. Admitted non-provider CreateFolder drives REST -> gateway -> POST /process -> FolderDomainProcessor -> InMemoryFolderRepository.
             using (HttpResponseMessage createResponse = await client.SendAsync(CreateRequest("create_folder"), token).ConfigureAwait(true))
@@ -469,8 +465,8 @@ public sealed class ConfidentialOperationPreAdmissionTests
                 createResponse.StatusCode.ShouldBe(HttpStatusCode.Accepted);
             }
 
-            inProcessGateway.ProcessCalls.ShouldBe(1);
-            string createdFolderId = inProcessGateway.SubmittedAggregateIds[0];
+            inProcessGateway.Gateway.ProcessCalls.ShouldBe(1);
+            string createdFolderId = inProcessGateway.Gateway.LastAggregateId.ShouldNotBeNull();
             FolderState createdState = folderRepository.Load(folderRepository.CreateStreamName("tenant-a", createdFolderId));
             createdState.IsCreated.ShouldBeTrue();
             createdState.ProviderBindingRef.ShouldBeNull();
@@ -486,7 +482,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
                 await AssertConfidentialNotDurableProblemAsync(rejectedBind, isNative: false, token).ConfigureAwait(true);
             }
 
-            inProcessGateway.ProcessCalls.ShouldBe(1);
+            inProcessGateway.Gateway.ProcessCalls.ShouldBe(1);
             folderRepository.EventsAppended.ShouldBe(eventsAfterCreate);
             folderRepository.Load(folderRepository.CreateStreamName("tenant-a", createdFolderId)).ProviderBindingRef.ShouldBeNull();
 
@@ -496,7 +492,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
                 admittedBind.StatusCode.ShouldBe(HttpStatusCode.Accepted);
             }
 
-            inProcessGateway.ProcessCalls.ShouldBe(2);
+            inProcessGateway.Gateway.ProcessCalls.ShouldBe(2);
             folderRepository.EventsAppended.ShouldBeGreaterThan(eventsAfterCreate);
             FolderState boundState = folderRepository.Load(folderRepository.CreateStreamName("tenant-a", createdFolderId));
             boundState.ProviderBindingRef.ShouldBe("binding-github");
@@ -521,7 +517,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
         string bodyRouteName)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         SpyCapabilityClassifier spyClassifier = new();
         Pd10V2ConfidentialRefusalAuditSink auditSink = new();
 
@@ -590,7 +586,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
     public async Task UnauthorizedCallerReceivesSafeDenialBeforeCapabilityGateExecutesOnV1(string routeName)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         SpyCapabilityClassifier spyClassifier = new();
 
         WebApplication app = await BuildTestAppAsync(
@@ -632,7 +628,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
     public async Task UnauthorizedCallerReceivesSafeDenialBeforeCapabilityGateExecutesOnNativeRoute()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         SpyCapabilityClassifier spyClassifier = new();
 
         WebApplication app = await BuildTestAppAsync(
@@ -675,7 +671,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
     public async Task PerTenantIsolationAllowsTenantBAndTenantANonProviderCommandsWhileBlockingTenantAProviderCommands()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         SwitchableTenantContextAccessor tenantAccessor = new("tenant-a", "user-a");
 
         WebApplication app = await BuildTestAppAsync(
@@ -780,7 +776,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
         string invalidValue)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
 
         WebApplication app = await BuildTestAppAsync(
             gateway,
@@ -811,7 +807,7 @@ public sealed class ConfidentialOperationPreAdmissionTests
     public async Task MissingWorkspaceFilePolicyStillReturnsOq2FilePolicyUnavailableOnContentRoute()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        RecordingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
 
         WebApplication app = await BuildTestAppAsync(
             gateway,
@@ -1569,69 +1565,6 @@ public sealed class ConfidentialOperationPreAdmissionTests
             => throw new NotSupportedException();
     }
 
-    private sealed class InProcessProcessForwardingGatewayClient : IEventStoreGatewayClient
-    {
-        private HttpClient? _client;
-
-        public int ProcessCalls { get; private set; }
-
-        public List<string> SubmittedAggregateIds { get; } = [];
-
-        public void Attach(HttpClient client) => _client = client;
-
-        public async Task<SubmitCommandResponse> SubmitCommandAsync(
-            SubmitCommandRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            HttpClient client = _client ?? throw new InvalidOperationException("In-process TestServer client not attached.");
-            ProcessCalls++;
-            SubmittedAggregateIds.Add(request.AggregateId);
-
-            CommandEnvelope envelope = new(
-                MessageId: request.IdempotencyKey ?? request.MessageId,
-                TenantId: request.Tenant,
-                Domain: request.Domain,
-                AggregateId: request.AggregateId,
-                CommandType: request.CommandType,
-                Payload: JsonSerializer.SerializeToUtf8Bytes(request.Payload),
-                CorrelationId: request.CorrelationId ?? request.MessageId,
-                CausationId: request.MessageId,
-                UserId: "user-a",
-                Extensions: request.Extensions);
-
-            using HttpResponseMessage response = await client.PostAsJsonAsync(
-                FoldersServerModule.ProcessRoute,
-                new DomainServiceRequest(envelope, CurrentState: null),
-                cancellationToken).ConfigureAwait(false);
-            string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
-
-            DomainServiceWireResult wire = JsonSerializer.Deserialize<DomainServiceWireResult>(
-                body,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
-            wire.IsRejection.ShouldBeFalse(body);
-
-            return new SubmitCommandResponse(request.CorrelationId ?? request.MessageId);
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(
-            StreamReadRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-    }
-
     private sealed class BindingMatchingReadinessValidator : IRepositoryBindingReadinessValidator
     {
         public Task<ProviderReadinessValidationResult> ValidateAsync(
@@ -1653,35 +1586,5 @@ public sealed class ConfidentialOperationPreAdmissionTests
                 new("snapshot_per_task", DateTimeOffset.UtcNow, "tenant-a:1", false),
                 ProviderFailureCategory.None,
                 "success"));
-    }
-
-    private sealed class RecordingGatewayClient : IEventStoreGatewayClient
-    {
-        public List<SubmitCommandRequest> Requests { get; } = [];
-
-        public Task<SubmitCommandResponse> SubmitCommandAsync(
-            SubmitCommandRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            Requests.Add(request);
-            return Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId));
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(
-            StreamReadRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
     }
 }

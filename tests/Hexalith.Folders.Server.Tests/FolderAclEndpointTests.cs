@@ -3,9 +3,7 @@ using System.Net.Http.Json;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
-using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Contracts.Results;
-using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Projections.TenantAccess;
@@ -612,35 +610,5 @@ public sealed class FolderAclEndpointTests
             CancellationToken cancellationToken = default)
             => Task.FromResult<FolderPermissionProjection?>(tenantId == projection.TenantId
                 && folderId == projection.FolderId ? projection : null);
-    }
-
-    private sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClient
-    {
-        public List<SubmitCommandRequest> Requests { get; } = [];
-
-        public Task<SubmitCommandResponse> SubmitCommandAsync(
-            SubmitCommandRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            Requests.Add(request);
-            return Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId));
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(
-            StreamReadRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
     }
 }

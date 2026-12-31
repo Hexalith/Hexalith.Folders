@@ -16,7 +16,6 @@ using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Client.Convenience;
 using Hexalith.Folders.Client.Generated;
-using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.Folders;
 using Hexalith.Folders.Server;
@@ -63,7 +62,7 @@ public sealed class WorkspaceContentProcessWiringTests
             new("read_your_writes", now, "permission-watermark-a", false, null), true, null));
         using var dapr = new RecordingDaprClient { PersistTypedState = true };
         Func<HttpClient>? factory = null;
-        var gateway = new InProcessRejectionPropagatingGatewayClient(() => factory!(), () => context.PrincipalId);
+        var gateway = new InProcessRejectionPropagatingGatewayClient(() => factory!(), () => context.PrincipalId, FolderCanonicalErrorMapper.ForDomain);
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Test" });
         builder.WebHost.UseTestServer();
         builder.Configuration["Folders:WorkspaceFilePolicy:Version"] = "1.1.0";

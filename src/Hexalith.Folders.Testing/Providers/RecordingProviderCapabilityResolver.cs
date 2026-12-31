@@ -2,13 +2,23 @@ using Hexalith.Folders.Providers.Abstractions;
 
 namespace Hexalith.Folders.Testing.Providers;
 
+/// <summary>
+/// Records synthetic requests in memory for test assertions only. Avoid logging captured requests.
+/// A call count cannot establish live provider behavior or persistence.
+/// </summary>
+/// <param name="provider">The test provider to wrap.</param>
 public sealed class RecordingProviderCapabilityResolver(IGitProvider provider) : IProviderCapabilityResolver
 {
     private readonly IGitProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
 
+    /// <summary>Gets the number of resolutions.</summary>
     public int Calls { get; private set; }
 
+    /// <summary>Gets the total number of provider calls.</summary>
     public int ProviderCalls { get; private set; }
+
+    /// <summary>Gets the number of repository creation attempts, including failed calls.</summary>
+    internal int CreateRepositoryCalls { get; private set; }
 
     /// <summary>Gets the last binding request forwarded to the provider.</summary>
     public ProviderRepositoryBindingRequest? LastBindingRequest { get; private set; }
@@ -54,6 +64,7 @@ public sealed class RecordingProviderCapabilityResolver(IGitProvider provider) :
             CancellationToken cancellationToken = default)
         {
             owner.ProviderCalls++;
+            owner.CreateRepositoryCalls++;
             owner.LastCreationRequest = request;
             return await inner.CreateRepositoryAsync(request, cancellationToken).ConfigureAwait(false);
         }

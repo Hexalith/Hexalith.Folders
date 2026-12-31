@@ -15,7 +15,6 @@ using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Client.Tests.Projections;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Projections;
-using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.EventStore.DomainService.Content;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
@@ -1115,7 +1114,7 @@ public sealed class GoldenLifecycleParityTests
     public async Task CandidatePreservesUppercaseMutationIdentifiersThroughHistoricalCommandValidation()
     {
         const string folderId = CandidateFolderA;
-        CapturingGatewayClient gateway = new();
+        RecordingEventStoreGatewayClient gateway = new();
         TestHost host = await TestHost.StartAsync(
             tenantId: "tenant-a",
             principalId: "user-a",
@@ -1145,7 +1144,7 @@ public sealed class GoldenLifecycleParityTests
             response.StatusCode.ShouldBe(
                 HttpStatusCode.Accepted,
                 await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
-            SubmitCommandRequest dispatched = gateway.LastRequest.ShouldNotBeNull();
+            SubmitCommandRequest dispatched = gateway.Requests.ShouldHaveSingleItem();
             dispatched.AggregateId.ShouldBe(folderId);
             dispatched.IdempotencyKey.ShouldBe("Idempotency_Uppercase_0001");
             dispatched.CorrelationId.ShouldBe("Correlation_Uppercase_0001");
@@ -3591,36 +3590,6 @@ public sealed class GoldenLifecycleParityTests
         request.Headers.Add("X-Hexalith-Task-Id", taskId);
     }
 
-    private sealed class CapturingGatewayClient : IEventStoreGatewayClient
-    {
-        public SubmitCommandRequest? LastRequest { get; private set; }
-
-        public Task<SubmitCommandResponse> SubmitCommandAsync(
-            SubmitCommandRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            LastRequest = request;
-            return Task.FromResult(new SubmitCommandResponse(request.CorrelationId ?? request.MessageId));
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(
-            StreamReadRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-    }
-
     /// <summary>Bundles the in-process host together with the two clients that drive it (raw HttpClient + SDK IClient).</summary>
     private sealed class TestHost : IAsyncDisposable
     {
@@ -3712,7 +3681,7 @@ public sealed class GoldenLifecycleParityTests
             TimeProvider timeProvider = new FixedTimeProvider(Now);
             InMemoryFolderRepository repository = new(lifecycleReadModel, timeProvider: timeProvider);
             Func<HttpClient>? eventStoreClientFactory = null;
-            InProcessRejectionPropagatingGatewayClient gateway = new(() => eventStoreClientFactory!(), () => context.PrincipalId);
+            InProcessRejectionPropagatingGatewayClient gateway = new(() => eventStoreClientFactory!(), () => context.PrincipalId, FolderCanonicalErrorMapper.ForDomain);
 
             WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
             {
@@ -4029,7 +3998,7 @@ public sealed class GoldenLifecycleParityTests
             TimeProvider timeProvider = new FixedTimeProvider(Now);
             InMemoryFolderRepository repository = new(lifecycleReadModel, timeProvider: timeProvider);
             Func<HttpClient>? eventStoreClientFactory = null;
-            InProcessRejectionPropagatingGatewayClient gateway = new(() => eventStoreClientFactory!(), () => context.PrincipalId);
+            InProcessRejectionPropagatingGatewayClient gateway = new(() => eventStoreClientFactory!(), () => context.PrincipalId, FolderCanonicalErrorMapper.ForDomain);
 
             // Match the durable provider-binding reader's same-tenant organization invariant.
             // The fake provider reports all golden operations as supported.

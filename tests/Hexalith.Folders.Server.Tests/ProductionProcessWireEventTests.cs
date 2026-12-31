@@ -802,7 +802,7 @@ public sealed class ProductionProcessWireEventTests
         builder.Services.AddSingleton<IFolderAuditObserver>(audit);
         builder.Services.RemoveAll<IProviderCapabilityResolver>();
         builder.Services.AddSingleton<IProviderCapabilityResolver>(
-            new RecordingProviderCapabilityResolver(new OutcomeModeBindingGitProvider(equivalentExisting)));
+            new RecordingProviderCapabilityResolver(BindingProvider(equivalentExisting)));
 
         await using WebApplication app = builder.Build();
         app.MapFoldersServerEndpoints();
@@ -1142,7 +1142,7 @@ public sealed class ProductionProcessWireEventTests
                 PriorCanonicalRepositoryId: "101");
             return ValueTask.FromResult<ProviderIdempotencyAdmission?>(resolvedAdmission);
         });
-        RecordingProviderCapabilityResolver providerResolver = new(new OutcomeModeBindingGitProvider(equivalentExisting: true));
+        RecordingProviderCapabilityResolver providerResolver = new(BindingProvider(equivalentExisting: true));
 
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -1231,38 +1231,12 @@ public sealed class ProductionProcessWireEventTests
         }
     }
 
-    private sealed class OutcomeModeBindingGitProvider(bool equivalentExisting) : IGitProvider
-    {
-        public string ProviderFamily => "github";
-
-        public string ProviderKey => "github";
-
-        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
-            ProviderCapabilityDiscoveryRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
-            ProviderRepositoryCreationRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
-            ProviderRepositoryBindingRequest request,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(ProviderRepositoryBindingResult.Success(
-                request,
-                equivalentExisting,
-                safeTargetFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-                canonicalRepositoryId: "101",
-                priorSafeOutcomeFingerprint: equivalentExisting ? "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" : null,
-                priorOperationReference: equivalentExisting ? "01JBQ8Z4R7WYVX2K5N9M3T6P0A" : null));
-
-        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
-            ProviderCapabilityProfile current,
-            ProviderCapabilityProfile candidate)
-            => throw new NotSupportedException();
-    }
+    private static FakeRepositoryProvider BindingProvider(bool equivalentExisting)
+        => FakeRepositoryProvider.BindingSuccess(
+            safeTargetFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            priorSafeOutcomeFingerprint: equivalentExisting ? "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" : null,
+            priorOperationReference: equivalentExisting ? "01JBQ8Z4R7WYVX2K5N9M3T6P0A" : null,
+            equivalentExisting: equivalentExisting);
 
     private static CommandEnvelope Command(string actorId, string type, string messageId, object payload)
         => new(messageId, "tenant-a", "folders", actorId, type,

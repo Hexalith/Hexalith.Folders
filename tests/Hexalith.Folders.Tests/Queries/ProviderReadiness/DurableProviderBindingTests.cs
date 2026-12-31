@@ -640,7 +640,7 @@ public sealed class DurableProviderBindingTests
             });
         ProviderCapabilityDiscoveryService discovery = new(
             new AllowingCapabilityAuthorizer(now),
-            new FixedCapabilityResolver(provider),
+            new FixedProviderResolver(provider),
             new InMemoryProviderCapabilityEvidenceStore());
         return new(authorizer, bindingReader, discovery, new InMemoryProviderReadinessEvidenceStore(), clock);
     }
@@ -713,15 +713,6 @@ public sealed class DurableProviderBindingTests
             CancellationToken cancellationToken = default)
             => Task.FromResult(ProviderCapabilityAuthorizationResult.Allowed(
                 new ProviderAuthorizationEvidenceSnapshot("authz-cap-fresh", now, "fresh")));
-    }
-
-    private sealed class FixedCapabilityResolver(IGitProvider provider) : IProviderCapabilityResolver
-    {
-        public Task<IGitProvider?> ResolveAsync(
-            string providerFamily,
-            string providerKey,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult<IGitProvider?>(provider);
     }
 
     private sealed class ScopeProbingDiscoveryProvider(

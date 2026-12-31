@@ -4,8 +4,6 @@ using System.Text.Json;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
-using Hexalith.EventStore.Contracts.Queries;
-using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders;
 using Hexalith.Folders.Server;
@@ -771,46 +769,5 @@ public sealed class ArchiveFolderEndpointTests
         request.Headers.Add("X-Correlation-Id", "correlation-a");
         request.Headers.Add("X-Hexalith-Task-Id", "task-a");
         return request;
-    }
-
-    private sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClient
-    {
-        public List<SubmitCommandRequest> Requests { get; } = [];
-
-        public SubmitCommandResponse? Response { get; init; }
-
-        public Func<SubmitCommandRequest, SubmitCommandResponse>? ResponseFactory { get; init; }
-
-        public Exception? Exception { get; init; }
-
-        public Task<SubmitCommandResponse> SubmitCommandAsync(
-            SubmitCommandRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            Requests.Add(request);
-            if (Exception is not null)
-            {
-                throw Exception;
-            }
-
-            return Task.FromResult(ResponseFactory?.Invoke(request) ?? Response ?? new SubmitCommandResponse(request.CorrelationId ?? request.MessageId));
-        }
-
-        public Task<EventStoreQueryResult> SubmitQueryAsync(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<EventStoreQueryResult<T>> SubmitQueryAsync<T>(
-            SubmitQueryRequest request,
-            string? ifNoneMatch = null,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<StreamReadPage> ReadStreamAsync(
-            StreamReadRequest request,
-            CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
     }
 }

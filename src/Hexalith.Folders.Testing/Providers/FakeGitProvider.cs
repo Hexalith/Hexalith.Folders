@@ -2,6 +2,7 @@ using Hexalith.Folders.Providers.Abstractions;
 
 namespace Hexalith.Folders.Testing.Providers;
 
+/// <summary>Static test profiles and outcomes only. This fake cannot qualify a deployed provider.</summary>
 public sealed class FakeGitProvider : IGitProvider
 {
     private readonly IReadOnlyList<ProviderCapabilityOperationRow> _operationRows;

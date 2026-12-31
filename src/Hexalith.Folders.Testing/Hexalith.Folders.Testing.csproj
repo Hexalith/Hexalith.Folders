@@ -4,6 +4,10 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Hexalith.Folders.Testing.Tests" />
+    <InternalsVisibleTo Include="Hexalith.Folders.Tests" />
+    <InternalsVisibleTo Include="Hexalith.Folders.Workers.Tests" />
+    <InternalsVisibleTo Include="Hexalith.Folders.IntegrationTests" />
+    <InternalsVisibleTo Include="Hexalith.Folders.Server.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- Do NOT reintroduce SetTargetFramework here. Story 7.9 added it to stabilize direct

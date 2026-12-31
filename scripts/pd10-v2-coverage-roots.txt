@@ -5,8 +5,11 @@ src/Hexalith.Folders.EventStoreExtensions
 src/Hexalith.Folders.Mcp
 src/Hexalith.Folders.Server
 src/Hexalith.Folders.Testing/Authentication
+src/Hexalith.Folders.Testing/Gateway
 src/Hexalith.Folders.Testing/Hosting
 src/Hexalith.Folders.Testing/Paths
+src/Hexalith.Folders.Testing/Providers
+src/Hexalith.Folders.Testing/Repositories
 src/Hexalith.Folders.Testing/Time
 src/shared
 tests/Hexalith.Folders.Contracts.Tests

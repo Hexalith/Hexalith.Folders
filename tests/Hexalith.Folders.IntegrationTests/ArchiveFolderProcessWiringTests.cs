@@ -11,7 +11,6 @@ using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Aggregates.Organization;
 using Hexalith.Folders.Authorization;
-using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Queries.Folders;
@@ -1329,6 +1328,7 @@ public sealed class ArchiveFolderProcessWiringTests
         InProcessRejectionPropagatingGatewayClient gateway = new(
             () => new HttpClient { BaseAddress = hostUri! },
             () => context.PrincipalId,
+            FolderCanonicalErrorMapper.ForDomain,
             envelopeTenantTransform);
 
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions

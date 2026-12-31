@@ -5,8 +5,8 @@ using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Results;
 using Hexalith.Folders.Aggregates.Folder;
-using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Server;
+using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -19,6 +19,48 @@ namespace Hexalith.Folders.IntegrationTests.Parity;
 
 public sealed class InProcessRejectionPropagatingGatewayClientTests
 {
+    /// <summary>Successful process replies preserve the payload and transport identity.</summary>
+    [Fact]
+    public async Task AcceptedCommandPropagatesReplayAndMessageIdentity()
+    {
+        await WithWireHostAsync<object?>(
+            () => new DomainServiceWireResult(false, [], """{"idempotentReplay":true}"""),
+            async (gateway, cancellationToken) =>
+            {
+                var request = new SubmitCommandRequest("message-a", "tenant-a", "folders", "folder-a", "TestCommand",
+                    JsonSerializer.SerializeToElement(new { }), "correlation-a", IdempotencyKey: "key-a");
+
+                SubmitCommandResponse reply = await gateway.SubmitCommandAsync(request, cancellationToken).ConfigureAwait(true);
+
+                reply.CorrelationId.ShouldBe("correlation-a");
+                reply.MessageId.ShouldBe("message-a");
+                reply.ResultPayload!.Value.GetProperty("idempotentReplay").GetBoolean().ShouldBeTrue();
+                gateway.ProcessCalls.ShouldBe(1);
+                gateway.LastWireRejectionCode.ShouldBeNull();
+                return null;
+            }).ConfigureAwait(true);
+    }
+
+    /// <summary>The recorder retains the original request, even on a scripted transport failure.</summary>
+    [Fact]
+    public async Task RecorderPreservesSubmissionShapeAndScriptedFailure()
+    {
+        var request = new SubmitCommandRequest("message-a", "tenant-a", "folders", "folder-a", "TestCommand",
+            JsonSerializer.SerializeToElement(new { }), Extensions: new() { ["taskId"] = "task-a" }, IdempotencyKey: "key-a");
+        var recorder = new RecordingEventStoreGatewayClient();
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        SubmitCommandResponse reply = await recorder.SubmitCommandAsync(request, token).ConfigureAwait(true);
+
+        reply.CorrelationId.ShouldBe("message-a");
+        recorder.Requests.ShouldHaveSingleItem().ShouldBeSameAs(request);
+        var failure = new EventStoreGatewayException(503, "Unavailable");
+        var failing = new RecordingEventStoreGatewayClient { Exception = failure };
+        var observed = await Should.ThrowAsync<EventStoreGatewayException>(() => failing.SubmitCommandAsync(request, token)).ConfigureAwait(true);
+        observed.ShouldBeSameAs(failure);
+        failing.Requests.ShouldHaveSingleItem().ShouldBeSameAs(request);
+    }
+
     [Theory]
     [InlineData(nameof(FolderResultCode.ValidationFailed), 400, "validation_error")]
     [InlineData(nameof(FolderResultCode.FolderAclDenied), 403, "folder_acl_denied")]
@@ -69,6 +111,8 @@ public sealed class InProcessRejectionPropagatingGatewayClientTests
     [InlineData("null")]
     [InlineData("\"ValidationFailed\"")]
     [InlineData("{\"code\":\"LockExpired\",\"Code\":\"LockExpired\"}")]
+    [InlineData("{\"Code\":\"LockExpired\",\"Code\":\"LockExpired\"}")]
+    [InlineData("{\"Code\":\"LockExpired, LockExpired\"}")]
     [InlineData("{\"Code\":\"0\"}")]
     [InlineData("{\"Code\":\"validationfailed\"}")]
     [InlineData("{\"Code\":\" ValidationFailed \"}")]
@@ -258,7 +302,8 @@ public sealed class InProcessRejectionPropagatingGatewayClientTests
             await app.StartAsync(cancellationToken).ConfigureAwait(true);
             InProcessRejectionPropagatingGatewayClient gateway = new(
                 app.GetTestClient,
-                () => "actor-a");
+                () => "actor-a",
+                FolderCanonicalErrorMapper.ForDomain);
 
             return await body(gateway, cancellationToken).ConfigureAwait(true);
         }

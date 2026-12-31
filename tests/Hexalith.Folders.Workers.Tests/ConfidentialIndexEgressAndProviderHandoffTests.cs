@@ -10,6 +10,8 @@ using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Providers.Abstractions;
 using Hexalith.Folders.Providers.RateLimiting;
+using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Repositories;
 using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
 using Hexalith.Folders.Workers.RepositoryProvisioning;
@@ -130,17 +132,11 @@ public sealed class ConfidentialIndexEgressAndProviderHandoffTests
     public async Task RepositoryProvisioningDiRegistrationEnforcesConfidentialPolicyAndAdmitsVerifiedOpaqueOverride()
     {
         RecordingFolderRepository repository = SeedRequestedFolder();
-        IGitProvider provider = Substitute.For<IGitProvider>();
-        provider.CreateRepositoryAsync(Arg.Any<ProviderRepositoryCreationRequest>(), Arg.Any<CancellationToken>())
-            .Returns(call => ProviderRepositoryCreationResult.Success(
-                call.Arg<ProviderRepositoryCreationRequest>(),
-                equivalentExisting: false,
-                safeTargetFingerprint: "target-opaque-1",
-                canonicalRepositoryId: "repo-opaque-1"));
-
-        IProviderCapabilityResolver resolver = Substitute.For<IProviderCapabilityResolver>();
-        resolver.ResolveAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created(
+            safeTargetFingerprint: "target-opaque-1",
+            canonicalRepositoryId: "repo-opaque-1",
+            providerFamily: ProviderConfidentialCapabilityCatalog.ForgejoProviderFamily,
+            providerKey: "provider-key-1"));
 
         // 1. Default DI wiring fails closed on invalid confidential policy configuration.
         ServiceCollection invalidServices = new();
@@ -151,7 +147,7 @@ public sealed class ConfidentialIndexEgressAndProviderHandoffTests
             })
             .Build());
         invalidServices.AddSingleton<IFolderRepository>(repository);
-        invalidServices.AddSingleton(resolver);
+        invalidServices.AddSingleton<IProviderCapabilityResolver>(resolver);
         invalidServices.AddFoldersRepositoryProvisioningWorkers();
 
         using (ServiceProvider sp = invalidServices.BuildServiceProvider())
@@ -165,7 +161,7 @@ public sealed class ConfidentialIndexEgressAndProviderHandoffTests
             rejected.Code.ShouldBe(RepositoryProvisioningResultCode.Failed);
             rejected.ReasonCode.ShouldBe(ConfidentialOperationEvaluationResult.ConfidentialOperationNotDurableReasonCode);
             rejected.AppendOutcome.ShouldBeNull();
-            await provider.DidNotReceiveWithAnyArgs().CreateRepositoryAsync(default!, default).ConfigureAwait(true);
+            resolver.CreateRepositoryCalls.ShouldBe(0);
         }
 
         // 2. Verified opaque-handle override admits provisioning cleanly.
@@ -205,7 +201,7 @@ public sealed class ConfidentialIndexEgressAndProviderHandoffTests
             TestContext.Current.CancellationToken).ConfigureAwait(true);
 
         admitted.Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
-        await provider.Received(1).CreateRepositoryAsync(Arg.Any<ProviderRepositoryCreationRequest>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        resolver.CreateRepositoryCalls.ShouldBe(1);
     }
 
     /// <summary>
@@ -542,53 +538,5 @@ public sealed class ConfidentialIndexEgressAndProviderHandoffTests
             FolderPermissionEvidenceRequest request,
             CancellationToken cancellationToken = default)
             => Task.FromResult(FolderPermissionEvidenceResult.Allowed("wm-1", organizationId));
-    }
-
-    private sealed class RecordingFolderRepository : IFolderRepository
-    {
-        private readonly Dictionary<string, FolderState> _states = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, string> _fingerprints = new(StringComparer.Ordinal);
-
-        public int EventsAppended { get; private set; }
-
-        public FolderStreamName CreateStreamName(string managedTenantId, string folderId)
-            => FolderStreamName.Create(managedTenantId, folderId);
-
-        public FolderState Load(FolderStreamName streamName)
-            => _states.TryGetValue(streamName.Value, out FolderState? state) ? state : FolderState.Empty;
-
-        public FolderAppendOutcome AppendIfFingerprintAbsent(
-            FolderStreamName streamName,
-            string idempotencyKey,
-            string fingerprint,
-            IReadOnlyList<IFolderEvent> events)
-        {
-            string ledgerKey = $"{streamName.Value}|{idempotencyKey}";
-            if (_fingerprints.TryGetValue(ledgerKey, out string? existing))
-            {
-                return string.Equals(existing, fingerprint, StringComparison.Ordinal)
-                    ? FolderAppendOutcome.FingerprintMatched
-                    : FolderAppendOutcome.FingerprintConflict;
-            }
-
-            EventsAppended += events.Count;
-            _states[streamName.Value] = Load(streamName).Apply(events, streamName);
-            _fingerprints[ledgerKey] = fingerprint;
-            return FolderAppendOutcome.Appended;
-        }
-
-        public FolderIdempotencyLookupResult TryGetIdempotencyFingerprint(
-            FolderStreamName streamName,
-            string idempotencyKey,
-            out string? fingerprint)
-        {
-            string ledgerKey = $"{streamName.Value}|{idempotencyKey}";
-            return _fingerprints.TryGetValue(ledgerKey, out fingerprint)
-                ? FolderIdempotencyLookupResult.Found
-                : FolderIdempotencyLookupResult.Missing;
-        }
-
-        public void Seed(FolderStreamName streamName, IReadOnlyList<IFolderEvent> events)
-            => _states[streamName.Value] = FolderState.Empty.Apply(events, streamName);
     }
 }

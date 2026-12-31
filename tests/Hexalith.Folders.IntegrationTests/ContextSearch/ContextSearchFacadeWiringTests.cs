@@ -8,7 +8,6 @@ using Hexalith.EventStore.Client.Gateway;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Client.Generated;
-using Hexalith.Folders.Parity.Testing;
 using Hexalith.Folders.Projections.SemanticIndexing;
 using Hexalith.Folders.Projections.TenantAccess;
 using Hexalith.Folders.Queries.ContextSearch;
@@ -609,7 +608,7 @@ public sealed class ContextSearchFacadeWiringTests
         TimeProvider timeProvider = new FixedTimeProvider(Now);
         InMemoryFolderRepository repository = new(lifecycleReadModel, timeProvider: timeProvider);
         Uri? hostUri = null;
-        InProcessRejectionPropagatingGatewayClient gateway = new(() => new HttpClient { BaseAddress = hostUri! }, () => context.PrincipalId);
+        InProcessRejectionPropagatingGatewayClient gateway = new(() => new HttpClient { BaseAddress = hostUri! }, () => context.PrincipalId, FolderCanonicalErrorMapper.ForDomain);
 
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {

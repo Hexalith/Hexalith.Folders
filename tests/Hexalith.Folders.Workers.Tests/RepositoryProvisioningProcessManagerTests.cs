@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Providers.Abstractions;
+using Hexalith.Folders.Testing.Providers;
+using Hexalith.Folders.Testing.Repositories;
 using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Workers.RepositoryProvisioning;
 using Shouldly;
@@ -16,9 +18,9 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task RequestedEventShouldCreateProviderRepositoryAndAppendBoundOutcome()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Success();
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
         var observations = new Observability.ReadinessObservations();
-        RepositoryProvisioningProcessManager manager = new(repository, new RecordingProviderResolver(provider), new FixedTimeProvider(Now))
+        RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now))
         {
             Observations = observations,
         };
@@ -33,8 +35,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
         var evidence = observations.Read(Now, TimeSpan.FromSeconds(30));
         evidence.Provider.ShouldBe(Now);
         evidence.ProviderFailure.ShouldBeFalse();
-        provider.CreateRepositoryCalls.ShouldBe(1);
-        ProviderRepositoryCreationRequest sent = provider.LastRequest.ShouldNotBeNull();
+        resolver.CreateRepositoryCalls.ShouldBe(1);
+        ProviderRepositoryCreationRequest sent = resolver.LastCreationRequest.ShouldNotBeNull();
         sent.ManagedTenantId.ShouldBe("tenant-a");
         sent.OrganizationId.ShouldBe("organization-a");
         sent.ProviderBindingRef.ShouldBe("provider-binding-a");
@@ -61,8 +63,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task KnownProviderFailureShouldAppendRepositoryBindingFailed()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Failing(ProviderFailureCategory.ProviderConflict, "provider_conflict");
-        RepositoryProvisioningProcessManager manager = CreateManager(repository, provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.CreationFailure(ProviderFailureCategory.ProviderConflict, "provider_conflict"));
+        RepositoryProvisioningProcessManager manager = CreateManager(repository, resolver);
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
             Requested(),
@@ -84,8 +86,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
         ProviderFailureCategory category = Enum.Parse<ProviderFailureCategory>(categoryName);
-        RecordingGitProvider provider = RecordingGitProvider.Failing(category, category.ToCategoryCode());
-        RepositoryProvisioningProcessManager manager = CreateManager(repository, provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.CreationFailure(category, category.ToCategoryCode()));
+        RepositoryProvisioningProcessManager manager = CreateManager(repository, resolver);
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
             Requested(),
@@ -93,7 +95,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(expectedCode);
-        provider.CreateRepositoryCalls.ShouldBe(1);
+        resolver.CreateRepositoryCalls.ShouldBe(1);
         ProviderOutcomeUnknown unknown = repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<ProviderOutcomeUnknown>();
         unknown.ReconciliationRequired.ShouldBe(expectedReconciliation);
         unknown.OutcomeCategory.ShouldBe(category.ToCategoryCode());
@@ -103,8 +105,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task ProviderExceptionDuringCreationShouldAppendUnknownOutcome()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Throwing(new TimeoutException("repository-secret-timeout"));
-        RepositoryProvisioningProcessManager manager = CreateManager(repository, provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.ThrowingCreation(new TimeoutException("repository-secret-timeout")));
+        RepositoryProvisioningProcessManager manager = CreateManager(repository, resolver);
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
             Requested(),
@@ -112,19 +114,47 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.UnknownProviderOutcome);
-        provider.CreateRepositoryCalls.ShouldBe(1);
+        resolver.CreateRepositoryCalls.ShouldBe(1);
         ProviderOutcomeUnknown unknown = repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<ProviderOutcomeUnknown>();
         unknown.ReconciliationRequired.ShouldBeFalse();
         unknown.OutcomeCategory.ShouldBe(ProviderFailureCategory.UnknownProviderOutcome.ToCategoryCode());
         unknown.IdempotencyKey.ShouldStartWith("provisioning-");
+        JsonSerializer.Serialize(unknown).Contains("repository-secret-timeout", StringComparison.Ordinal).ShouldBeFalse();
+        JsonSerializer.Serialize(result).Contains("repository-secret-timeout", StringComparison.Ordinal).ShouldBeFalse();
+    }
+
+    /// <summary>Verifies that a competing append does not leave a phantom result or fingerprint.</summary>
+    [Fact]
+    public async Task AppendConflictShouldLeaveRequestedStateAndAllowAControlledRetry()
+    {
+        RecordingFolderRepository repository = RepositoryWithRequestedBinding();
+        FolderStreamName stream = FolderStreamName.Create("tenant-a", "folder-a");
+        FolderState before = repository.Load(stream);
+        repository.SimulateAppendConflict = true;
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
+        RepositoryProvisioningProcessManager manager = CreateManager(repository, resolver);
+
+        RepositoryProvisioningResult conflict = await manager.HandleAsync(Requested(), Context(), TestContext.Current.CancellationToken);
+
+        conflict.Code.ShouldBe(RepositoryProvisioningResultCode.AppendConflict);
+        conflict.AppendOutcome.ShouldBe(FolderAppendOutcome.AppendConflict);
+        repository.Load(stream).ShouldBeSameAs(before);
+        repository.LastDurableKey.ShouldBeNull();
+        repository.EventsAppended.ShouldBe(0);
+        repository.SimulateAppendConflict = false;
+
+        RepositoryProvisioningResult retry = await manager.HandleAsync(Requested(), Context(), TestContext.Current.CancellationToken);
+        retry.Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
+        repository.Load(stream).RepositoryBindingState.ShouldBe(FolderRepositoryBindingState.Bound);
+        repository.EventsAppended.ShouldBe(1);
     }
 
     [Fact]
     public async Task AlreadyProcessedRequestedEventShouldNotCallProviderAgain()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Success();
-        RepositoryProvisioningProcessManager manager = CreateManager(repository, provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
+        RepositoryProvisioningProcessManager manager = CreateManager(repository, resolver);
 
         await manager.HandleAsync(Requested(), Context(), TestContext.Current.CancellationToken);
         RepositoryProvisioningResult replay = await manager.HandleAsync(
@@ -133,7 +163,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         replay.Code.ShouldBe(RepositoryProvisioningResultCode.AlreadyProcessed);
-        provider.CreateRepositoryCalls.ShouldBe(1);
+        resolver.CreateRepositoryCalls.ShouldBe(1);
         repository.EventsAppended.ShouldBe(1);
     }
 
@@ -141,23 +171,23 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task EquivalentExistingReplayAfterRestartShouldNotCallProviderAgain()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider firstProvider = RecordingGitProvider.EquivalentExisting();
+        RecordingProviderCapabilityResolver firstResolver = new(FakeRepositoryProvider.EquivalentExisting());
 
-        RepositoryProvisioningResult first = await CreateManager(repository, firstProvider).HandleAsync(
+        RepositoryProvisioningResult first = await CreateManager(repository, firstResolver).HandleAsync(
             Requested(),
             Context(),
             TestContext.Current.CancellationToken);
 
-        RecordingGitProvider restartedProvider = RecordingGitProvider.Success();
-        RepositoryProvisioningResult replay = await CreateManager(repository, restartedProvider).HandleAsync(
+        RecordingProviderCapabilityResolver restartedResolver = new(FakeRepositoryProvider.Created());
+        RepositoryProvisioningResult replay = await CreateManager(repository, restartedResolver).HandleAsync(
             Requested(),
             Context(),
             TestContext.Current.CancellationToken);
 
         first.Code.ShouldBe(RepositoryProvisioningResultCode.Bound);
         replay.Code.ShouldBe(RepositoryProvisioningResultCode.AlreadyProcessed);
-        firstProvider.CreateRepositoryCalls.ShouldBe(1);
-        restartedProvider.CreateRepositoryCalls.ShouldBe(0);
+        firstResolver.CreateRepositoryCalls.ShouldBe(1);
+        restartedResolver.CreateRepositoryCalls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(1);
         RepositoryBindingReplayed replayed = repository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBindingReplayed>();
         replayed.RepositoryBindingId.ShouldBe("binding-a");
@@ -173,11 +203,11 @@ public sealed class RepositoryProvisioningProcessManagerTests
         const string safeTargetFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.EquivalentExisting(
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.EquivalentExisting(
             safeTargetFingerprint,
             priorOutcomeFingerprint,
-            priorOperationReference);
-        RepositoryProvisioningProcessManager manager = CreateManager(repository, provider);
+            priorOperationReference));
+        RepositoryProvisioningProcessManager manager = CreateManager(repository, resolver);
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
             Requested(),
@@ -197,12 +227,12 @@ public sealed class RepositoryProvisioningProcessManagerTests
         state.WorkspaceLifecycleEvent.ShouldBe(FolderWorkspaceLifecycleEvent.RepositoryBound);
 
         RecordingFolderRepository sanitizedRepository = RepositoryWithRequestedBinding();
-        RecordingGitProvider unsafeProvider = RecordingGitProvider.EquivalentExisting(
+        RecordingProviderCapabilityResolver unsafeResolver = new(FakeRepositoryProvider.EquivalentExisting(
             safeTargetFingerprint: "https://provider.invalid/org/repo?secret=1",
             priorSafeOutcomeFingerprint: "not-hex",
-            priorOperationReference: "ghp_123456789012345678901234567890123456");
+            priorOperationReference: "ghp_123456789012345678901234567890123456"));
 
-        RepositoryProvisioningResult sanitizedResult = await CreateManager(sanitizedRepository, unsafeProvider).HandleAsync(
+        RepositoryProvisioningResult sanitizedResult = await CreateManager(sanitizedRepository, unsafeResolver).HandleAsync(
             Requested(),
             Context(),
             TestContext.Current.CancellationToken);
@@ -221,11 +251,11 @@ public sealed class RepositoryProvisioningProcessManagerTests
         TaskCompletionSource workerBEnteredProvider = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource releaseWorkerB = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        RecordingGitProvider workerAProvider = RecordingGitProvider.Success();
+        RecordingProviderCapabilityResolver workerAResolver = new(FakeRepositoryProvider.Created());
         DelayedEquivalentExistingGitProvider workerBProvider = new(workerBEnteredProvider, releaseWorkerB);
 
-        RepositoryProvisioningProcessManager workerA = CreateManager(repository, workerAProvider);
-        RepositoryProvisioningProcessManager workerB = new(repository, new RecordingProviderResolver(workerBProvider), new FixedTimeProvider(Now));
+        RepositoryProvisioningProcessManager workerA = CreateManager(repository, workerAResolver);
+        RepositoryProvisioningProcessManager workerB = new(repository, new RecordingProviderCapabilityResolver(workerBProvider), new FixedTimeProvider(Now));
 
         Task<RepositoryProvisioningResult> workerBTask = workerB.HandleAsync(
             Requested(),
@@ -256,26 +286,65 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task AmbiguousOutcomeReplayAfterRestartShouldNotCallProviderAgain()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider firstProvider = RecordingGitProvider.Failing(
+        RecordingProviderCapabilityResolver firstResolver = new(FakeRepositoryProvider.CreationFailure(
             ProviderFailureCategory.UnknownProviderOutcome,
-            "github_mutation_evidence_ambiguous");
+            "github_mutation_evidence_ambiguous"));
 
-        RepositoryProvisioningResult first = await CreateManager(repository, firstProvider).HandleAsync(
+        RepositoryProvisioningResult first = await CreateManager(repository, firstResolver).HandleAsync(
             Requested(),
             Context(),
             TestContext.Current.CancellationToken);
 
-        RecordingGitProvider restartedProvider = RecordingGitProvider.Success();
-        RepositoryProvisioningResult replay = await CreateManager(repository, restartedProvider).HandleAsync(
+        RecordingProviderCapabilityResolver restartedResolver = new(FakeRepositoryProvider.Created());
+        RepositoryProvisioningResult replay = await CreateManager(repository, restartedResolver).HandleAsync(
             Requested(),
             Context(),
             TestContext.Current.CancellationToken);
 
         first.Code.ShouldBe(RepositoryProvisioningResultCode.UnknownProviderOutcome);
         replay.Code.ShouldBe(RepositoryProvisioningResultCode.AlreadyProcessed);
-        firstProvider.CreateRepositoryCalls.ShouldBe(1);
-        restartedProvider.CreateRepositoryCalls.ShouldBe(0);
+        firstResolver.CreateRepositoryCalls.ShouldBe(1);
+        restartedResolver.CreateRepositoryCalls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(1);
+    }
+
+    /// <summary>Checks replay identity against a second request, independent of the worker defaults.</summary>
+    [Fact]
+    public async Task EquivalentExistingShouldUseTheCurrentRequestIdentity()
+    {
+        FakeRepositoryProvider provider = FakeRepositoryProvider.EquivalentExisting();
+        ProviderRepositoryCreationRequest request = MinimalRequest() with
+        {
+            RepositoryBindingId = "binding-b",
+            ProviderBindingRef = "provider-binding-b",
+            CorrelationId = "correlation-b",
+        };
+
+        ProviderRepositoryCreationResult replay = await provider.CreateRepositoryAsync(request, TestContext.Current.CancellationToken);
+
+        replay.EquivalentExisting.ShouldBeTrue();
+        replay.RepositoryBindingId.ShouldBe("binding-b");
+        replay.ProviderBindingRef.ShouldBe("provider-binding-b");
+        replay.CorrelationId.ShouldBe("correlation-b");
+    }
+
+    /// <summary>Checks cancellation before a configured provider exception and before any recorded resolution.</summary>
+    [Fact]
+    public async Task PreCancelledCreationShouldTakePrecedenceOverConfiguredTimeout()
+    {
+        using CancellationTokenSource cancellation = new();
+        cancellation.Cancel();
+        FakeRepositoryProvider provider = FakeRepositoryProvider.ThrowingCreation(new TimeoutException());
+        RecordingProviderCapabilityResolver resolver = new(provider);
+        RecordingFolderRepository repository = RepositoryWithRequestedBinding();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => provider.CreateRepositoryAsync(MinimalRequest(), cancellation.Token));
+        await Should.ThrowAsync<OperationCanceledException>(
+            () => CreateManager(repository, resolver).HandleAsync(Requested(), Context(), cancellation.Token));
+
+        resolver.Calls.ShouldBe(0);
+        resolver.CreateRepositoryCalls.ShouldBe(0);
+        repository.AppendsAttempted.ShouldBe(0);
     }
 
     [Theory]
@@ -313,7 +382,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task StateUnavailableShouldNotResolveProviderOrAppendOutcome()
     {
         RecordingFolderRepository repository = RepositoryWithUnboundFolder();
-        RecordingProviderResolver resolver = new(RecordingGitProvider.Success());
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
         RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
@@ -322,7 +391,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.StateUnavailable);
-        resolver.ResolveCalls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
@@ -330,7 +399,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task ContextMismatchShouldNotResolveProviderOrAppendOutcome()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingProviderResolver resolver = new(RecordingGitProvider.Success());
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
         RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
@@ -339,7 +408,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
-        resolver.ResolveCalls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
@@ -347,8 +416,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task NullIdempotencyAdmissionShouldReturnContextMismatchWithoutProviderCalls()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Success();
-        RecordingProviderResolver resolver = new(provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
         RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
@@ -357,8 +425,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
-        resolver.ResolveCalls.ShouldBe(0);
-        provider.CreateRepositoryCalls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.CreateRepositoryCalls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
@@ -366,8 +434,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task FingerprintMismatchShouldReturnContextMismatchWithoutProviderCalls()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Success();
-        RecordingProviderResolver resolver = new(provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
         RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
@@ -381,8 +448,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
-        resolver.ResolveCalls.ShouldBe(0);
-        provider.CreateRepositoryCalls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.CreateRepositoryCalls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
@@ -390,8 +457,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task FreshMatchingAdmissionShouldReturnContextMismatchWithoutProviderCalls()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Success();
-        RecordingProviderResolver resolver = new(provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
         RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
@@ -405,8 +471,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
-        resolver.ResolveCalls.ShouldBe(0);
-        provider.CreateRepositoryCalls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.CreateRepositoryCalls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
@@ -418,8 +484,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
         ProviderIdempotencyDisposition disposition)
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Success();
-        RecordingProviderResolver resolver = new(provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
         RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
 
         RepositoryProvisioningResult result = await manager.HandleAsync(
@@ -433,8 +498,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         result.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
-        resolver.ResolveCalls.ShouldBe(0);
-        provider.CreateRepositoryCalls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.CreateRepositoryCalls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
@@ -442,8 +507,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task BlankFingerprintOrStrayPriorOutcomeFieldsShouldReturnContextMismatchWithoutProviderCalls()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Success();
-        RecordingProviderResolver resolver = new(provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
         RepositoryProvisioningProcessManager manager = new(repository, resolver, new FixedTimeProvider(Now));
 
         RepositoryProvisioningResult blankResult = await manager.HandleAsync(
@@ -470,15 +534,15 @@ public sealed class RepositoryProvisioningProcessManagerTests
             TestContext.Current.CancellationToken);
 
         priorFieldsResult.Code.ShouldBe(RepositoryProvisioningResultCode.ContextMismatch);
-        resolver.ResolveCalls.ShouldBe(0);
-        provider.CreateRepositoryCalls.ShouldBe(0);
+        resolver.Calls.ShouldBe(0);
+        resolver.CreateRepositoryCalls.ShouldBe(0);
         repository.EventsAppended.ShouldBe(0);
     }
 
     private static RepositoryProvisioningProcessManager CreateManager(
         RecordingFolderRepository repository,
-        RecordingGitProvider provider)
-        => new(repository, new RecordingProviderResolver(provider), new FixedTimeProvider(Now));
+        IProviderCapabilityResolver resolver)
+        => new(repository, resolver, new FixedTimeProvider(Now));
 
     private static RecordingFolderRepository RepositoryWithRequestedBinding()
     {
@@ -500,8 +564,8 @@ public sealed class RepositoryProvisioningProcessManagerTests
     public async Task RequestedEventShouldForwardTheCallerSuppliedIdempotencyAdmission()
     {
         RecordingFolderRepository repository = RepositoryWithRequestedBinding();
-        RecordingGitProvider provider = RecordingGitProvider.Success();
-        RepositoryProvisioningProcessManager manager = CreateManager(repository, provider);
+        RecordingProviderCapabilityResolver resolver = new(FakeRepositoryProvider.Created());
+        RepositoryProvisioningProcessManager manager = CreateManager(repository, resolver);
         ProviderIdempotencyAdmission admission = new(
             ProviderIdempotencyDisposition.Execute,
             "fingerprint-forward-a");
@@ -511,7 +575,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
             Context() with { IdempotencyAdmission = admission },
             TestContext.Current.CancellationToken);
 
-        provider.LastRequest.ShouldNotBeNull().IdempotencyAdmission.ShouldBe(admission);
+        resolver.LastCreationRequest.ShouldNotBeNull().IdempotencyAdmission.ShouldBe(admission);
     }
 
     private static RepositoryBindingRequested Requested()
@@ -577,140 +641,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
                 ProviderIdempotencyDisposition.Execute,
                 "fingerprint-a"));
 
-    private sealed class RecordingGitProvider(ProviderRepositoryCreationResult? result, Exception? exception = null) : IGitProvider
-    {
-        public string ProviderFamily => "github";
-
-        public string ProviderKey => "github";
-
-        public int CreateRepositoryCalls { get; private set; }
-
-        public ProviderRepositoryCreationRequest? LastRequest { get; private set; }
-
-        public static RecordingGitProvider Success()
-            => new(null);
-
-        public static RecordingGitProvider EquivalentExisting(
-            string safeTargetFingerprint = "safe-target-a",
-            string? priorSafeOutcomeFingerprint = null,
-            string? priorOperationReference = null)
-            => new(ProviderRepositoryCreationResult.Success(
-                MinimalRequest(),
-                equivalentExisting: true,
-                safeTargetFingerprint,
-                canonicalRepositoryId: "101",
-                priorSafeOutcomeFingerprint: priorSafeOutcomeFingerprint,
-                priorOperationReference: priorOperationReference));
-
-        public static RecordingGitProvider Failing(ProviderFailureCategory category, string reasonCode)
-            => new(ProviderRepositoryCreationResult.Failure(
-                MinimalRequest(),
-                category,
-                reasonCode));
-
-        public static RecordingGitProvider Throwing(Exception exception)
-            => new(null, exception);
-
-        public Task<ProviderCapabilityDiscoveryResult> DiscoverCapabilitiesAsync(
-            ProviderCapabilityDiscoveryRequest request,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(ProviderCapabilityDiscoveryResult.Failure(
-                ProviderFailureCategory.UnsupportedProviderCapability,
-                "not_used",
-                request.CorrelationId));
-
-        public Task<ProviderRepositoryCreationResult> CreateRepositoryAsync(
-            ProviderRepositoryCreationRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            CreateRepositoryCalls++;
-            LastRequest = request;
-            if (exception is not null)
-            {
-                throw exception;
-            }
-
-            return Task.FromResult(result ?? ProviderRepositoryCreationResult.Success(request, equivalentExisting: false, "safe-target-a"));
-        }
-
-        public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
-            ProviderRepositoryBindingRequest request,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(ProviderRepositoryBindingResult.Success(request, equivalentExisting: false, "safe-target-a"));
-
-        public ProviderCapabilityComparisonResult CompareCapabilityProfiles(
-            ProviderCapabilityProfile current,
-            ProviderCapabilityProfile candidate)
-            => ProviderCapabilityProfileFactory.Compare(current, candidate);
-    }
-
-    private sealed class RecordingProviderResolver(IGitProvider provider) : IProviderCapabilityResolver
-    {
-        public int ResolveCalls { get; private set; }
-
-        public Task<IGitProvider?> ResolveAsync(
-            string providerFamily,
-            string providerKey,
-            CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            ResolveCalls++;
-            return Task.FromResult<IGitProvider?>(provider);
-        }
-    }
-
-    private sealed class RecordingFolderRepository : IFolderRepository
-    {
-        private readonly Dictionary<string, FolderState> _states = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, string> _fingerprints = new(StringComparer.Ordinal);
-
-        public int EventsAppended { get; private set; }
-
-        public IReadOnlyList<IFolderEvent> LastAppendedEvents { get; private set; } = [];
-
-        public FolderStreamName CreateStreamName(string managedTenantId, string folderId)
-            => FolderStreamName.Create(managedTenantId, folderId);
-
-        public FolderState Load(FolderStreamName streamName)
-            => _states.TryGetValue(streamName.Value, out FolderState? state) ? state : FolderState.Empty;
-
-        public FolderAppendOutcome AppendIfFingerprintAbsent(
-            FolderStreamName streamName,
-            string idempotencyKey,
-            string fingerprint,
-            IReadOnlyList<IFolderEvent> events)
-        {
-            string ledgerKey = $"{streamName.Value}|{idempotencyKey}";
-            if (_fingerprints.TryGetValue(ledgerKey, out string? existing))
-            {
-                return string.Equals(existing, fingerprint, StringComparison.Ordinal)
-                    ? FolderAppendOutcome.FingerprintMatched
-                    : FolderAppendOutcome.FingerprintConflict;
-            }
-
-            EventsAppended += events.Count;
-            LastAppendedEvents = events;
-            _states[streamName.Value] = Load(streamName).Apply(events, streamName);
-            _fingerprints[ledgerKey] = fingerprint;
-            return FolderAppendOutcome.Appended;
-        }
-
-        public FolderIdempotencyLookupResult TryGetIdempotencyFingerprint(
-            FolderStreamName streamName,
-            string idempotencyKey,
-            out string? fingerprint)
-        {
-            string ledgerKey = $"{streamName.Value}|{idempotencyKey}";
-            return _fingerprints.TryGetValue(ledgerKey, out fingerprint)
-                ? FolderIdempotencyLookupResult.Found
-                : FolderIdempotencyLookupResult.Missing;
-        }
-
-        public void Seed(FolderStreamName streamName, IReadOnlyList<IFolderEvent> events)
-            => _states[streamName.Value] = FolderState.Empty.Apply(events, streamName);
-    }
-
+    /// <summary>Test-only race probe that releases a replay after another worker appends.</summary>
     private sealed class DelayedEquivalentExistingGitProvider(
         TaskCompletionSource enteredProvider,
         TaskCompletionSource releaseProvider) : IGitProvider
@@ -733,13 +664,10 @@ public sealed class RepositoryProvisioningProcessManagerTests
         {
             enteredProvider.TrySetResult();
             await releaseProvider.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            return ProviderRepositoryCreationResult.Success(
-                request,
-                equivalentExisting: true,
-                safeTargetFingerprint: "safe-target-a",
-                canonicalRepositoryId: "101",
+            return await FakeRepositoryProvider.EquivalentExisting(
                 priorSafeOutcomeFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                priorOperationReference: "01JBQ8Z4R7WYVX2K5N9M3T6P0A");
+                priorOperationReference: "01JBQ8Z4R7WYVX2K5N9M3T6P0A")
+                .CreateRepositoryAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
         public Task<ProviderRepositoryBindingResult> ValidateRepositoryBindingAsync(
@@ -763,7 +691,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
         var replayObservations = new Observability.ReadinessObservations();
         RepositoryProvisioningProcessManager replayManager = new(
             RepositoryWithRequestedBinding(),
-            new RecordingProviderResolver(RecordingGitProvider.EquivalentExisting()),
+            new RecordingProviderCapabilityResolver(FakeRepositoryProvider.EquivalentExisting()),
             new FixedTimeProvider(Now))
         {
             Observations = replayObservations,
@@ -775,7 +703,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
         var preflightObservations = new Observability.ReadinessObservations();
         RepositoryProvisioningProcessManager preflightManager = new(
             RepositoryWithRequestedBinding(),
-            new RecordingProviderResolver(RecordingGitProvider.Success()),
+            new RecordingProviderCapabilityResolver(FakeRepositoryProvider.Created()),
             new FixedTimeProvider(Now))
         {
             Observations = preflightObservations,
@@ -787,21 +715,26 @@ public sealed class RepositoryProvisioningProcessManagerTests
         // Caller cancellation before dispatch must not poison readiness observations.
         using CancellationTokenSource callerCancellation = new();
         var cancelledObservations = new Observability.ReadinessObservations();
+        RecordingFolderRepository cancelledRepository = RepositoryWithRequestedBinding();
         RepositoryProvisioningProcessManager cancelledManager = new(
-            RepositoryWithRequestedBinding(),
-            new RecordingProviderResolver(new CancellingGitProvider(callerCancellation)),
+            cancelledRepository,
+            new RecordingProviderCapabilityResolver(new CancellingGitProvider(callerCancellation)),
             new FixedTimeProvider(Now))
         {
             Observations = cancelledObservations,
         };
-        _ = await cancelledManager.HandleAsync(Requested(), Context(), callerCancellation.Token);
+        RepositoryProvisioningResult cancelled = await cancelledManager.HandleAsync(Requested(), Context(), callerCancellation.Token);
+        callerCancellation.IsCancellationRequested.ShouldBeTrue();
+        cancelled.Code.ShouldBe(RepositoryProvisioningResultCode.Failed);
+        cancelledRepository.LastAppendedEvents.ShouldHaveSingleItem().ShouldBeOfType<RepositoryBindingFailed>()
+            .FailureCategory.ShouldBe("provider_transient_failure");
         cancelledObservations.Read(Now, lifetime).Provider.ShouldBeNull();
 
         // UnknownProviderOutcome / provider exception must record ProviderFailure = true.
         var failureObservations = new Observability.ReadinessObservations();
         RepositoryProvisioningProcessManager failureManager = new(
             RepositoryWithRequestedBinding(),
-            new RecordingProviderResolver(RecordingGitProvider.Throwing(new TimeoutException("synthetic-provider-failure"))),
+            new RecordingProviderCapabilityResolver(FakeRepositoryProvider.ThrowingCreation(new TimeoutException("synthetic-provider-failure"))),
             new FixedTimeProvider(Now))
         {
             Observations = failureObservations,
@@ -812,6 +745,7 @@ public sealed class RepositoryProvisioningProcessManagerTests
         failedEvidence.ProviderFailure.ShouldBeTrue();
     }
 
+    /// <summary>Test-only probe that cancels at the provider boundary before dispatch.</summary>
     private sealed class CancellingGitProvider(CancellationTokenSource source) : IGitProvider
     {
         public string ProviderFamily => "github";
