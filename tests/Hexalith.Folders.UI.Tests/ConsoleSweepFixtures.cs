@@ -57,6 +57,23 @@ internal static class ConsoleSweepFixtures
         => client.GetWorkspaceStatusAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ReadConsistencyClass?>(), Arg.Any<CancellationToken>())
             .Returns(WorkspaceStatusValue());
 
+    /// <summary>Returns metadata-only evidence for the current folder.</summary>
+    public static void StubIndexingStatus(IClient client)
+        => client.GetFolderIndexingStatusAsync(FolderId, Arg.Any<string>(), Arg.Is<string?>(value => value == null),
+                ReadConsistencyClass.Eventually_consistent, Arg.Any<CancellationToken>())
+            .Returns(new FolderIndexingStatusResult
+            {
+                Items = [new FolderIndexingStatusEntry
+                {
+                    FileVersionReference = "fv-1",
+                    IndexingStatus = FolderIndexingStatusEntryIndexingStatus.Skipped,
+                    ReasonCode = "sensitivity_redacted",
+                    Sensitivity = "restricted",
+                    Redaction = FolderIndexingStatusEntryRedaction.Redacted,
+                }],
+                Freshness = Fresh(),
+            });
+
     public static void StubAuditTrail(IClient client)
         => client.ListAuditTrailAsync(
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ReadConsistencyClass?>(),

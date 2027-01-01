@@ -77,6 +77,43 @@ public static class ConsoleStubFixtures
         client.GetWorkspaceStatusAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ReadConsistencyClass?>(), Arg.Any<CancellationToken>())
             .Returns(WorkspaceStatusValue(density));
 
+        string displayName = density == Density.Dense ? DenseFolderId + ".txt" : "sample.txt";
+        VisiblePathMetadata path = new()
+        {
+            DisplayName = displayName,
+            NormalizedPath = $"synthetic/{displayName}",
+            PathPolicyClass = VisiblePathMetadataPathPolicyClass.Metadata_only,
+            UnicodeNormalization = PathMetadataUnicodeNormalization.NFC,
+        };
+        ((PathMetadata)path).PathPolicyClass = PathMetadataPathPolicyClass.Metadata_only;
+        client.ListFolderFilesAsync(FolderId, WorkspaceId, Arg.Any<string>(), Task(density),
+                ReadConsistencyClass.Snapshot_per_task, Arg.Is<string?>(value => value == null), null, Arg.Any<CancellationToken>())
+            .Returns(new FileTreeResult
+            {
+                Items = [new FileMetadataItem
+                {
+                    Path = path,
+                    Kind = FileMetadataItemKind.File,
+                    Redaction = FileMetadataItemRedaction.Not_redacted,
+                    Sensitivity = SensitiveMetadataTier.Public_metadata,
+                    ByteLength = 256,
+                }],
+            });
+        client.GetFolderIndexingStatusAsync(FolderId, Arg.Any<string>(), Arg.Is<string?>(value => value == null),
+                ReadConsistencyClass.Eventually_consistent, Arg.Any<CancellationToken>())
+            .Returns(new FolderIndexingStatusResult
+            {
+                Items = [new FolderIndexingStatusEntry
+                {
+                    FileVersionReference = density == Density.Dense ? DenseRecordId : "fv-1",
+                    IndexingStatus = FolderIndexingStatusEntryIndexingStatus.Skipped,
+                    ReasonCode = "sensitivity_redacted",
+                    Sensitivity = "restricted",
+                    Redaction = FolderIndexingStatusEntryRedaction.Redacted,
+                }],
+                Freshness = Fresh(),
+            });
+
         // J2 prove-tenant-isolation: provider readiness + tenant-scoped provider support.
         client.GetProviderStatusDiagnosticsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ReadConsistencyClass?>(), Arg.Any<CancellationToken>())
             .Returns(ProviderDiagnostics(density));

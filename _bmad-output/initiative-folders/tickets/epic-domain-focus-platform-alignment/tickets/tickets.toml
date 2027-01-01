@@ -287,8 +287,12 @@ hitl = false
 risk = "low"
 v6_key = "11-19-adopt-fluent-ui-tables-controls-icons-loading-and-layout-pri"
 references = ["_bmad-output/initiative-folders/archive-v6/planning-artifacts/epics.md", "_bmad-output/planning-artifacts/planning-story-manifest.yaml"]
-notes = ["Manifest authorization: held. Migration does not change it.", "Manifest execution rank: 12.", "Named prerequisites in the authority manifest: DEC-A8-HOLD."]
-unknown = "Confirm ordinary story execution authorization from Jerome before starting (ordinary_story_execution_authorized: false)."
+notes = [
+  "Manifest authorization: held. Migration does not change it.",
+  "Manifest execution rank: 12.",
+  "Named prerequisites in the authority manifest: DEC-A8-HOLD.",
+  "On 2026-12-31 Jerome cleared the execution hold for Story 11.19 only under docs/governance/approval-policy.md. Scope covers the read-only console migration in this ticket, its tests and generated PD10 evidence. Check 11.11, readiness and assignment before implementation. UI, full E2E, accessibility, safety, PD10 and independent review remain required for owner review. All other holds including 12.3 remain in force. No dependency, CI policy, deployment, exposure or release change.",
+]
 
 [[entry]]
 id = 20

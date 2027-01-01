@@ -106,7 +106,7 @@ public sealed class ShellCompositionTests
 
         // AC #11: the console home exposes a hand-authored nav entry to the tenant-scoped provider-support
         // capability matrix (Story 6.7), reachable in every environment (not a dev-only gallery link).
-        rendered.Find("[data-testid=\"console-page-home-provider-support-link\"] a")
+        rendered.Find("[data-testid=\"console-page-home-provider-support-link\"] fluent-link")
             .GetAttribute("href").ShouldBe("/providers/support");
     }
 
@@ -152,7 +152,7 @@ public sealed class ShellCompositionTests
 
     private static BunitContext CreateHomeContext(string environmentName)
     {
-        BunitContext ctx = new();
+        BunitContext ctx = BadgeRenderingFixture.Create();
         IHostEnvironment env = Substitute.For<IHostEnvironment>();
         env.EnvironmentName.Returns(environmentName);
         ctx.Services.AddSingleton(env);

@@ -28,60 +28,67 @@
     {
         @* Neutral cancelled state (§3.7): stable non-error idle view + read-only reload. *@
         <p data-testid="console-page-folder-detail-cancelled">Loading cancelled.</p>
-        <a href="@ReloadHref()" data-testid="console-page-folder-detail-reload">Reload</a>
+        <FluentLink role="link" Href="@ReloadHref()" data-testid="console-page-folder-detail-reload">Reload</FluentLink>
     }
     else if (_lifecycle is not null)
     {
-        <section aria-label="Folder identity" data-testid="console-page-folder-detail-identity">
-            <dl>
-                <dt>Folder</dt>
-                <dd><SafeCopyId Value="@FolderId" ColumnHeader="Folder" /></dd>
-                <dt>Disposition</dt>
-                <dd>
-                    <OperatorDispositionBadge Disposition="@_disposition" ColumnHeader="Disposition" />
-                    <TechnicalStateMetadata State="@_lifecycle.LifecycleState" ColumnHeader="State" />
-                </dd>
-                <dt>Archived</dt>
-                <dd>@(_lifecycle.Archived ? "Yes" : "No")</dd>
-                <dt>Repository binding</dt>
-                <dd>
-                    <RedactedField Disclosure="@RedactionDisclosureMapper.ResolveValueOrWithheld(_lifecycle.RepositoryBindingId)"
-                                   Value="@_lifecycle.RepositoryBindingId"
-                                   CorrelationToken="@RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.RepositoryBindingId)"
-                                   Monospace="true"
-                                   ColumnHeader="Repository binding" />
-                </dd>
-                <dt>Provider binding</dt>
-                <dd>
-                    <RedactedField Disclosure="@RedactionDisclosureMapper.ResolveValueOrWithheld(_lifecycle.ProviderBindingRef)"
-                                   Value="@_lifecycle.ProviderBindingRef"
-                                   CorrelationToken="@RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.ProviderBindingRef)"
-                                   Monospace="true"
-                                   ColumnHeader="Provider binding" />
-                    <a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/provider")" data-testid="console-page-folder-detail-provider-link">Provider readiness</a>
-                </dd>
-                <dt>Audit &amp; timeline</dt>
-                <dd>
-                    <a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/audit-trail")" data-testid="console-page-folder-detail-audit-trail-link">Audit trail</a>
-                    <a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/operation-timeline")" data-testid="console-page-folder-detail-operation-timeline-link">Operation timeline</a>
-                    @* Connected evidence (UX-DR19): the F-6 incident-mode last-resort read path (Story 6.9).
-                       Escape the folder query value to match the incident page's own NextPageHref discipline
-                       (robust against query-reserved characters in folder identifiers). *@
-                    <a href="@($"/_admin/incident-stream?folder={Uri.EscapeDataString(FolderId)}")" data-testid="console-page-folder-detail-incident-stream-link">Incident stream (last resort)</a>
-                </dd>
-            </dl>
-        </section>
+        <FluentAccordion ExpandMode="AccordionExpandMode.Multi" HeadingLevel="2">
+            <FluentAccordionItem Header="Folder identity" Expanded="true"
+                                 data-testid="console-page-folder-detail-identity">
+                <dl>
+                    <dt>Folder</dt>
+                    <dd><SafeCopyId Value="@FolderId" ColumnHeader="Folder" /></dd>
+                    <dt>Disposition</dt>
+                    <dd>
+                        <OperatorDispositionBadge Disposition="@_disposition" ColumnHeader="Disposition" />
+                        <TechnicalStateMetadata State="@_lifecycle.LifecycleState" ColumnHeader="State" />
+                    </dd>
+                    <dt>Archived</dt>
+                    <dd>@(_lifecycle.Archived ? "Yes" : "No")</dd>
+                    <dt>Repository binding</dt>
+                    <dd>
+                        <RedactedField Disclosure="@RedactionDisclosureMapper.ResolveValueOrWithheld(_lifecycle.RepositoryBindingId)"
+                                       Value="@_lifecycle.RepositoryBindingId"
+                                       CorrelationToken="@RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.RepositoryBindingId)"
+                                       Monospace="true"
+                                       ColumnHeader="Repository binding" />
+                    </dd>
+                    <dt>Provider binding</dt>
+                    <dd>
+                        <RedactedField Disclosure="@RedactionDisclosureMapper.ResolveValueOrWithheld(_lifecycle.ProviderBindingRef)"
+                                       Value="@_lifecycle.ProviderBindingRef"
+                                       CorrelationToken="@RedactionDisclosureMapper.ExtractValidatedCorrelationToken(_lifecycle.ProviderBindingRef)"
+                                       Monospace="true"
+                                       ColumnHeader="Provider binding" />
+                        <FluentLink role="link" Href="@($"/folders/{Uri.EscapeDataString(FolderId)}/provider")" data-testid="console-page-folder-detail-provider-link">Provider readiness</FluentLink>
+                    </dd>
+                    <dt>Audit &amp; timeline</dt>
+                    <dd>
+                        <FluentLink role="link" Href="@($"/folders/{Uri.EscapeDataString(FolderId)}/audit-trail")" data-testid="console-page-folder-detail-audit-trail-link">Audit trail</FluentLink>
+                        <FluentLink role="link" Href="@($"/folders/{Uri.EscapeDataString(FolderId)}/operation-timeline")" data-testid="console-page-folder-detail-operation-timeline-link">Operation timeline</FluentLink>
+                        @* Connected evidence (UX-DR19): the F-6 incident-mode last-resort read path (Story 6.9).
+                           Escape the folder query value to match the incident page's own NextPageHref discipline
+                           (robust against query-reserved characters in folder identifiers). *@
+                        <FluentLink role="link" Href="@($"/_admin/incident-stream?folder={Uri.EscapeDataString(FolderId)}")" data-testid="console-page-folder-detail-incident-stream-link">Incident stream (last resort)</FluentLink>
+                    </dd>
+                </dl>
+            </FluentAccordionItem>
 
-        <section aria-label="Workspaces" data-testid="console-page-folder-detail-workspaces">
-            <h2>Workspaces</h2>
-            <p>Open a workspace by its identifier to inspect its trust summary and metadata-only file tree.</p>
-            <div class="fc-folder-nav">
-                <label for="console-page-folder-detail-workspace-input">Workspace identifier</label>
-                <input id="console-page-folder-detail-workspace-input" @bind="_workspaceId" data-testid="console-page-folder-detail-workspace-input" />
-                <button type="button" @onclick="OpenWorkspace" data-testid="console-page-folder-detail-open-workspace">Open workspace</button>
-            </div>
-            <MetadataOnlyFolderTree FolderId="@FolderId" />
-        </section>
+            <FluentAccordionItem Header="Workspaces" Expanded="true"
+                                 data-testid="console-page-folder-detail-workspaces">
+                <p>Open a workspace by its identifier to inspect its trust summary and metadata-only file tree.</p>
+                <FluentStack Orientation="Orientation.Horizontal" Wrap="true" VerticalAlignment="VerticalAlignment.Bottom">
+                    <FluentTextInput Id="console-page-folder-detail-workspace-input" Label="Workspace identifier"
+                                     @bind-Value="_workspaceId" Immediate="true" ImmediateDelay="0"
+                                     Disabled="@(!RendererInfo.IsInteractive)" data-testid="console-page-folder-detail-workspace-input" />
+                    <FluentButton Type="ButtonType.Button" OnClick="OpenWorkspace" Disabled="@(!RendererInfo.IsInteractive)"
+                                  role="button" DisabledFocusable="@(RendererInfo.IsInteractive && string.IsNullOrWhiteSpace(_workspaceId))"
+                                  aria-disabled="@(string.IsNullOrWhiteSpace(_workspaceId) ? "true" : "false")"
+                                  data-testid="console-page-folder-detail-open-workspace">Open workspace</FluentButton>
+                </FluentStack>
+                <MetadataOnlyFolderTree FolderId="@FolderId" />
+            </FluentAccordionItem>
+        </FluentAccordion>
     }
     else
     {

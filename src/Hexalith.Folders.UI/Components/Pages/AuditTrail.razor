@@ -16,7 +16,7 @@
     <h1>Audit · @FolderId</h1>
 
     <p>
-        <a href="@($"/folders/{Uri.EscapeDataString(FolderId)}/operation-timeline")" data-testid="console-page-audit-trail-timeline-link">Operation timeline</a>
+        <FluentLink role="link" Href="@($"/folders/{Uri.EscapeDataString(FolderId)}/operation-timeline")" data-testid="console-page-audit-trail-timeline-link">Operation timeline</FluentLink>
     </p>
 
     @if (_loading)
@@ -29,7 +29,7 @@
         @* Neutral cancelled state (§3.7): stable non-error idle view + read-only reload, distinct from
            safe-denial and read-model-unavailable. *@
         <p data-testid="console-page-audit-trail-cancelled">Loading cancelled.</p>
-        <a href="@ReloadHref()" data-testid="console-page-audit-trail-reload">Reload</a>
+        <FluentLink role="link" Href="@ReloadHref()" data-testid="console-page-audit-trail-reload">Reload</FluentLink>
     }
     else if (_error is not null)
     {
@@ -45,98 +45,82 @@
     }
     else
     {
-        <table data-testid="console-page-audit-trail-table">
-            <caption>
-                Audit-trail evidence (metadata-only), newest first as returned by the tenant-scoped
-                projection. Retryability is advisory only; changed-path evidence is a digest/reference,
-                never a raw path or file content.
-            </caption>
-            <thead>
-                <tr>
-                    <th scope="col">Record</th>
-                    <th scope="col">Timestamp</th>
-                    <th scope="col">Actor</th>
-                    <th scope="col">Operation</th>
-                    <th scope="col">Task</th>
-                    <th scope="col">Correlation</th>
-                    <th scope="col">Result</th>
-                    <th scope="col">Error category</th>
-                    <th scope="col">Retryable (advisory)</th>
-                    <th scope="col">Duration</th>
-                    <th scope="col">Changed-path evidence</th>
-                    <th scope="col">Redaction</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (AuditRecord record in _audit.Entries)
-                {
-                    AuditRecordView row = AuditRecordView.Create(record);
-                    <tr data-testid="console-page-audit-trail-row">
-                        <td>
-                            @if (row.AuditRecordId is not null)
-                            {
-                                <SafeCopyId Value="@row.AuditRecordId" ColumnHeader="Audit record" CodeTestId="console-page-audit-trail-record-id" />
-                            }
-                            else
-                            {
-                                <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Audit record" />
-                            }
-                        </td>
-                        <td data-testid="console-page-audit-trail-timestamp">
-                            <RedactedField Disclosure="@row.TimestampDisclosure" Value="@row.Timestamp" Monospace="true" ColumnHeader="Timestamp" />
-                        </td>
-                        <td>
-                            <RedactedField Disclosure="@row.ActorDisclosure" Value="@row.Actor" CorrelationToken="@row.ActorCorrelationToken" Monospace="true" ColumnHeader="Actor" />
-                        </td>
-                        <td>
-                            <RedactedField Disclosure="@row.OperationDisclosure" Value="@row.Operation" CorrelationToken="@row.OperationCorrelationToken" Monospace="true" ColumnHeader="Operation" />
-                        </td>
-                        <td>
-                            @if (row.TaskId is not null)
-                            {
-                                <SafeCopyId Value="@row.TaskId" ColumnHeader="Task" />
-                            }
-                            else
-                            {
-                                <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Task" />
-                            }
-                        </td>
-                        <td>
-                            @if (row.CorrelationId is not null)
-                            {
-                                <SafeCopyId Value="@row.CorrelationId" ColumnHeader="Correlation" />
-                            }
-                            else
-                            {
-                                <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Correlation" />
-                            }
-                        </td>
-                        <td>
-                            <span data-testid="console-page-audit-trail-result">@ConsoleStatusText.ResolveReasonCategoryLabel(row.ResultStatus)</span>
-                        </td>
-                        <td>
-                            <span data-testid="console-page-audit-trail-error-category">@ConsoleStatusText.ResolveReasonCategoryLabel(row.SanitizedErrorCategory)</span>
-                        </td>
-                        <td>
-                            <span data-testid="console-page-audit-trail-retryable">@(row.Retryable ? "Yes" : "No")</span>
-                        </td>
-                        <td>
-                            <span data-testid="console-page-audit-trail-duration">@(row.DurationMilliseconds.ToString(CultureInfo.InvariantCulture)) ms</span>
-                        </td>
-                        <td data-testid="console-page-audit-trail-changed-path">
-                            @if (row.ChangedPathKind is { } kind)
-                            {
-                                <span data-testid="console-page-audit-trail-changed-path-kind">@ConsoleStatusText.ResolveChangedPathEvidenceKindLabel(kind)</span>
-                            }
-                            <RedactedField Disclosure="@row.ChangedPathDisclosure" Value="@row.ChangedPathValue" CorrelationToken="@row.ChangedPathCorrelationToken" Monospace="true" ColumnHeader="Changed-path evidence" MissingText="Not recorded" />
-                        </td>
-                        <td>
-                            <RedactedField Disclosure="@row.RecordRedactionDisclosure" Value="Metadata only" ColumnHeader="Redaction" />
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        <p id="console-page-audit-trail-table-caption">
+            Audit-trail evidence (metadata-only), newest first as returned by the tenant-scoped
+            projection. Retryability is advisory only; changed-path evidence is a digest/reference,
+            never a raw path or file content.
+        </p>
+        <div class="evidence-grid">
+            <FluentDataGrid Items="@(_audit.Entries.Select((item, index) => (Index: index, Row: AuditRecordView.Create(item))).AsQueryable())"
+                            data-testid="console-page-audit-trail-table" aria-labelledby="console-page-audit-trail-table-caption"
+                            MultiLine="true" AutoFocus="false" GridTemplateColumns="repeat(12, minmax(10rem, 1fr))" ItemKey="@(item => item.Index)">
+                <TemplateColumn Title="Record" Context="entry">
+                    @if (entry.Row.AuditRecordId is not null)
+                    {
+                        <SafeCopyId Value="@entry.Row.AuditRecordId" ColumnHeader="Audit record" CodeTestId="console-page-audit-trail-record-id" />
+                    }
+                    else
+                    {
+                        <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Audit record" />
+                    }
+                </TemplateColumn>
+                <TemplateColumn Title="Timestamp" Context="entry">
+                    <span data-testid="console-page-audit-trail-timestamp">
+                        <RedactedField Disclosure="@entry.Row.TimestampDisclosure" Value="@entry.Row.Timestamp" Monospace="true" ColumnHeader="Timestamp" />
+                    </span>
+                </TemplateColumn>
+                <TemplateColumn Title="Actor" Context="entry">
+                    <RedactedField Disclosure="@entry.Row.ActorDisclosure" Value="@entry.Row.Actor" CorrelationToken="@entry.Row.ActorCorrelationToken" Monospace="true" ColumnHeader="Actor" />
+                </TemplateColumn>
+                <TemplateColumn Title="Operation" Context="entry">
+                    <RedactedField Disclosure="@entry.Row.OperationDisclosure" Value="@entry.Row.Operation" CorrelationToken="@entry.Row.OperationCorrelationToken" Monospace="true" ColumnHeader="Operation" />
+                </TemplateColumn>
+                <TemplateColumn Title="Task" Context="entry">
+                    @if (entry.Row.TaskId is not null)
+                    {
+                        <SafeCopyId Value="@entry.Row.TaskId" ColumnHeader="Task" />
+                    }
+                    else
+                    {
+                        <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Task" />
+                    }
+                </TemplateColumn>
+                <TemplateColumn Title="Correlation" Context="entry">
+                    @if (entry.Row.CorrelationId is not null)
+                    {
+                        <SafeCopyId Value="@entry.Row.CorrelationId" ColumnHeader="Correlation" />
+                    }
+                    else
+                    {
+                        <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Correlation" />
+                    }
+                </TemplateColumn>
+                <TemplateColumn Title="Result" Context="entry">
+                    <span data-testid="console-page-audit-trail-result">@ConsoleStatusText.ResolveReasonCategoryLabel(entry.Row.ResultStatus)</span>
+                </TemplateColumn>
+                <TemplateColumn Title="Error category" Context="entry">
+                    <span data-testid="console-page-audit-trail-error-category">@ConsoleStatusText.ResolveReasonCategoryLabel(entry.Row.SanitizedErrorCategory)</span>
+                </TemplateColumn>
+                <TemplateColumn Title="Retryable (advisory)" Context="entry">
+                    <span data-testid="console-page-audit-trail-retryable">@(entry.Row.Retryable ? "Yes" : "No")</span>
+                </TemplateColumn>
+                <TemplateColumn Title="Duration" Context="entry">
+                    <span data-testid="console-page-audit-trail-duration">@(entry.Row.DurationMilliseconds.ToString(CultureInfo.InvariantCulture)) ms</span>
+                </TemplateColumn>
+                <TemplateColumn Title="Changed-path evidence" Context="entry">
+                    <span data-testid="console-page-audit-trail-changed-path">
+                        @if (entry.Row.ChangedPathKind is { } kind)
+                        {
+                            <span data-testid="console-page-audit-trail-changed-path-kind">@ConsoleStatusText.ResolveChangedPathEvidenceKindLabel(kind)</span>
+                        }
+                        <RedactedField Disclosure="@entry.Row.ChangedPathDisclosure" Value="@entry.Row.ChangedPathValue" CorrelationToken="@entry.Row.ChangedPathCorrelationToken" Monospace="true" ColumnHeader="Changed-path evidence" MissingText="Not recorded" />
+                    </span>
+                </TemplateColumn>
+                <TemplateColumn Title="Redaction" Context="entry">
+                    <RedactedField Disclosure="@entry.Row.RecordRedactionDisclosure" Value="Metadata only" ColumnHeader="Redaction" />
+                </TemplateColumn>
+            </FluentDataGrid>
+        </div>
 
         <nav aria-label="Audit trail pagination" data-testid="console-page-audit-trail-pagination">
             @{
@@ -144,7 +128,7 @@
             }
             @if (nextHref is not null)
             {
-                <a href="@nextHref" data-testid="console-page-audit-trail-next">Next page</a>
+                <FluentLink role="link" Href="@nextHref" data-testid="console-page-audit-trail-next">Next page</FluentLink>
             }
             else
             {

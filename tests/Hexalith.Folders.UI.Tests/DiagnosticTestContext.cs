@@ -39,6 +39,7 @@ internal static class DiagnosticTestContext
         accessor.UserId.Returns(userId);
         ctx.Services.Replace(ServiceDescriptor.Scoped(_ => accessor));
 
+        ctx.SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", true));
         return (ctx, client, accessor);
     }
 

@@ -66,6 +66,7 @@ public sealed class ConsoleKeyboardFocusGateTests : IAsyncLifetime
     // (UX-DR30: search, filters, result selection, tabs, tables, tree expansion, detail panels). Each route is
     // empirically known to expose at least one keyboard-reachable console-content control (verified during the
     // QA E2E gap pass), so the operability + focus-visible invariants apply to all of them — not just entries.
+    [InlineData("indexing-status", "console-page-indexing-status-root", "console-page-indexing-status-table")]
     [InlineData("folders", "console-page-folders-root", "console-page-folders-root")]                              // J1 entry — discovery (search / filters / result selection)
     [InlineData("workspace", "console-page-workspace-root", "workspace-trust-summary")]                            // J1 terminal — trust summary / matrix tabs
     [InlineData("folder-detail", "console-page-folder-detail-root", "console-page-folder-detail-identity")]        // J1+J2 — metadata tree / detail panels
@@ -137,11 +138,70 @@ public sealed class ConsoleKeyboardFocusGateTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task FolderSectionsCanBeToggledWithoutLosingFocus()
+    {
+        IBrowserContext context = await _playwright.CreateAuthenticatedContextAsync(_host.BaseAddress);
+        await using var cleanup = context.ConfigureAwait(false);
+        IPage page = await context.NewPageAsync();
+        await page.EmulateMediaAsync(new() { ForcedColors = ForcedColors.Active });
+        await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            new Uri(_host.BaseAddress, ResolveRoute("folder-detail")).ToString(),
+            TestContext.Current.CancellationToken);
+
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeFocusedAsync();
+        ILocator toggle = page.GetByTestId("console-page-folder-detail-workspaces")
+            .GetByRole(AriaRole.Button, new() { Name = "Workspaces", Exact = true });
+        ILocator input = page.GetByTestId("console-page-folder-detail-workspace-input");
+        await Assertions.Expect(input).ToBeVisibleAsync();
+        await toggle.PressAsync("Enter");
+        await Assertions.Expect(input).ToBeHiddenAsync();
+        await Assertions.Expect(toggle).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Space");
+        await Assertions.Expect(input).ToBeVisibleAsync();
+        await Assertions.Expect(toggle).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task TrustLinkReachesReadOnlyWorkspaceMetadata()
+    {
+        IBrowserContext context = await _playwright.CreateAuthenticatedContextAsync(_host.BaseAddress);
+        await using var cleanup = context.ConfigureAwait(false);
+        IPage page = await context.NewPageAsync();
+        await page.EmulateMediaAsync(new() { ForcedColors = ForcedColors.Active });
+        await BlazorCircuit.GotoAndWaitForFirstRenderAsync(
+            page,
+            new Uri(_host.BaseAddress, ResolveRoute("workspace")).ToString(),
+            TestContext.Current.CancellationToken);
+
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeFocusedAsync();
+        await Assertions.Expect(page.GetByTestId("workspace-trust-summary")).ToBeVisibleAsync();
+        ILocator grid = page.GetByTestId("metadata-only-folder-grid");
+        await Assertions.Expect(grid.GetByRole(AriaRole.Columnheader)).ToHaveCountAsync(7);
+        await Assertions.Expect(grid.GetByRole(AriaRole.Link)).ToHaveCountAsync(0);
+        await Assertions.Expect(grid.GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
+
+        ILocator toggle = page.GetByTestId("console-page-workspace-section-folder-metadata")
+            .GetByRole(AriaRole.Button, new() { Name = "Folder metadata", Exact = true });
+        await toggle.PressAsync("Enter");
+        await Assertions.Expect(grid).ToBeHiddenAsync();
+        await Assertions.Expect(toggle).ToBeFocusedAsync();
+        await Assertions.Expect(page.GetByTestId("workspace-trust-summary")).ToBeVisibleAsync();
+        await page.GetByTestId("trust-matrix-grid")
+            .GetByRole(AriaRole.Link, new() { Name = "Folder metadata section", Exact = true }).PressAsync("Enter");
+        Uri evidence = new(_host.BaseAddress, ResolveRoute("workspace") + "#console-page-workspace-section-folder-metadata");
+        await Assertions.Expect(page).ToHaveURLAsync(evidence.ToString());
+        await Assertions.Expect(toggle).ToBeFocusedAsync();
+        await Assertions.Expect(grid).ToBeVisibleAsync();
+    }
+
     private static string ResolveRoute(string routeKey) => routeKey switch
     {
         "folders" => ConsoleRoutes.Folders,
         "workspace" => ConsoleRoutes.Workspace(ConsoleStubFixtures.FolderId, ConsoleStubFixtures.WorkspaceId),
         "folder-detail" => ConsoleRoutes.FolderDetail(ConsoleStubFixtures.FolderId),
+        "indexing-status" => ConsoleRoutes.IndexingStatus(ConsoleStubFixtures.FolderId),
         "provider-support" => ConsoleRoutes.ProviderSupport,
         "provider" => ConsoleRoutes.Provider(ConsoleStubFixtures.FolderId),
         "audit-trail" => ConsoleRoutes.AuditTrail(ConsoleStubFixtures.FolderId),

@@ -73,11 +73,12 @@ public sealed class FolderNavigationInteractionTests : IClassFixture<Interactive
             """);
         shellStylesLoaded.ShouldBeTrue("the console stylesheet must load the FrontComposer Shell rules");
 
-        ILocator folderId = _page.GetByTestId("console-page-folders-id-input");
+        ILocator folderId = _page.GetByTestId("console-page-folders-id-input").GetByRole(AriaRole.Textbox);
         ILocator openFolder = _page.GetByTestId("console-page-folders-open");
         // Wait for the controls on this page to become interactive before sending Tab.
         await Assertions.Expect(folderId).ToBeEnabledAsync();
-        await Assertions.Expect(openFolder).ToHaveJSPropertyAsync("disabled", false);
+        await Assertions.Expect(openFolder).ToHaveJSPropertyAsync("tabIndex", 0);
+        (await openFolder.GetAttributeAsync("disabled")).ShouldBeNull();
         await Assertions.Expect(openFolder).ToBeDisabledAsync();
         await folderId.PressAsync("Tab");
         await Assertions.Expect(openFolder).ToBeFocusedAsync();

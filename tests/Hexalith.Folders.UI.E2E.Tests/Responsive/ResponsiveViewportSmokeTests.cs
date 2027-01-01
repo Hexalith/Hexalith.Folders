@@ -63,6 +63,8 @@ public sealed class ResponsiveViewportSmokeTests : IAsyncLifetime
     {
         string[] routeKeys =
         [
+            "indexing-status",
+            "provider",
             "folders",            // tables (folder discovery list)
             "folder-detail",      // metadata tree (MetadataOnlyFolderTree)
             "workspace",          // trust summary (WorkspaceTrustSummary + TrustMatrix)
@@ -163,6 +165,8 @@ public sealed class ResponsiveViewportSmokeTests : IAsyncLifetime
 
     private static string ResolveRoute(string routeKey) => routeKey switch
     {
+        "indexing-status" => ConsoleRoutes.IndexingStatus(FolderId),
+        "provider" => ConsoleRoutes.Provider(FolderId),
         "folders" => ConsoleRoutes.Folders,
         "folder-detail" => ConsoleRoutes.FolderDetail(FolderId),
         "workspace" => ConsoleRoutes.Workspace(FolderId, WorkspaceId),
@@ -175,6 +179,8 @@ public sealed class ResponsiveViewportSmokeTests : IAsyncLifetime
 
     private static string RootTestId(string routeKey) => routeKey switch
     {
+        "indexing-status" => "console-page-indexing-status-root",
+        "provider" => "console-page-provider-root",
         "folders" => "console-page-folders-root",
         "folder-detail" => "console-page-folder-detail-root",
         "workspace" => "console-page-workspace-root",

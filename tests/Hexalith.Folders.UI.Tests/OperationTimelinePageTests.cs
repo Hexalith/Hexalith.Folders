@@ -62,7 +62,7 @@ public sealed class OperationTimelinePageTests
         int headingIndex = rendered.Markup.IndexOf("<h1", StringComparison.Ordinal);
         bannerIndex.ShouldBeLessThan(headingIndex);
 
-        rendered.FindAll("[data-testid=\"console-page-operation-timeline-row\"]").Count.ShouldBe(1);
+        rendered.FindAll("[data-testid=\"console-page-operation-timeline-table\"] tbody tr").Count.ShouldBe(1);
         rendered.Find("[data-testid=\"console-page-operation-timeline-entry-id\"]").TextContent.ShouldBe("entry-1");
         rendered.Find("[data-testid=\"console-page-operation-timeline-result\"]").ShouldNotBeNull();
         rendered.Find("[data-testid=\"console-page-operation-timeline-retryable\"]").TextContent.ShouldBe("No");
@@ -113,7 +113,7 @@ public sealed class OperationTimelinePageTests
         IRenderedComponent<OperationTimeline> rendered = Render(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-operation-timeline-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-operation-timeline-table\"] tbody tr").ShouldNotBeNull());
 
         rendered.FindAll("[data-fc-disclosure=\"redacted\"]").Count.ShouldBeGreaterThanOrEqualTo(1);
         rendered.Markup.ShouldNotContain("SECRET-WORKSPACE");
@@ -284,7 +284,7 @@ public sealed class OperationTimelinePageTests
             Arg.Is<string>(c => c == "cur-1"), Arg.Any<int?>(), Arg.Is<string>(f => f == null), Arg.Any<CancellationToken>());
 
         // No client-side hiding of returned rows (AC #5).
-        rendered.FindAll("[data-testid=\"console-page-operation-timeline-row\"]").Count.ShouldBe(1);
+        rendered.FindAll("[data-testid=\"console-page-operation-timeline-table\"] tbody tr").Count.ShouldBe(1);
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class OperationTimelinePageTests
             rendered.Find("[data-testid=\"console-page-operation-timeline-table\"]").ShouldNotBeNull());
 
         // AC #6: "filtered" is a server capability only — the page MUST NOT render any filter control.
-        rendered.FindAll("input").ShouldBeEmpty();
+        rendered.FindAll("input, fluent-text-input").ShouldBeEmpty();
         rendered.FindAll("select").ShouldBeEmpty();
         rendered.FindAll("textarea").ShouldBeEmpty();
         rendered.FindAll("[type=\"search\"]").ShouldBeEmpty();
@@ -343,11 +343,11 @@ public sealed class OperationTimelinePageTests
         IRenderedComponent<OperationTimeline> rendered = Render(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-operation-timeline-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-operation-timeline-table\"] tbody tr").ShouldNotBeNull());
 
         // AC #4 / AC #8: each absent identifier renders an honest Missing affordance, never blank. The
         // workspace reference stays Visible in VisibleEntry, so exactly the four absent ids report Missing.
-        rendered.FindAll("[data-testid=\"console-page-operation-timeline-row\"] [data-fc-disclosure=\"missing\"]")
+        rendered.FindAll("[data-testid=\"console-page-operation-timeline-table\"] tbody tr [data-fc-disclosure=\"missing\"]")
             .Count.ShouldBe(4);
         // The safe-copy <code> must not render for a null id.
         rendered.FindAll("[data-testid=\"console-page-operation-timeline-entry-id\"]").ShouldBeEmpty();
@@ -368,7 +368,7 @@ public sealed class OperationTimelinePageTests
         IRenderedComponent<OperationTimeline> rendered = Render(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-operation-timeline-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-operation-timeline-table\"] tbody tr").ShouldNotBeNull());
 
         rendered.FindAll("[data-fc-disclosure=\"missing\"]").Count.ShouldBeGreaterThanOrEqualTo(1);
         rendered.FindAll("[data-fc-disclosure=\"redacted\"]").ShouldBeEmpty();
@@ -437,7 +437,7 @@ public sealed class OperationTimelinePageTests
 
         // AC #5 / AC #12: every returned entry renders as its own row (no client-side hiding).
         rendered.WaitForAssertion(() =>
-            rendered.FindAll("[data-testid=\"console-page-operation-timeline-row\"]").Count.ShouldBe(3));
+            rendered.FindAll("[data-testid=\"console-page-operation-timeline-table\"] tbody tr").Count.ShouldBe(3));
 
         List<string> ids = rendered
             .FindAll("[data-testid=\"console-page-operation-timeline-entry-id\"]")

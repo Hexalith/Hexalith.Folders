@@ -68,7 +68,7 @@ public sealed class ConsoleErrorPanelTests
             rendered.Find("[data-testid='redacted-field']")
                 .GetAttribute("data-fc-disclosure").ShouldBe("redacted", sample.Id);
             rendered.FindAll("[data-fc-icon='lock']").Count.ShouldBe(1, sample.Id);
-            rendered.FindAll("button").ShouldBeEmpty(sample.Id);
+            rendered.FindAll("button, fluent-button").ShouldBeEmpty(sample.Id);
             rendered.FindAll("[data-testid='safe-copy-button']").ShouldBeEmpty(sample.Id);
             rendered.FindAll("[data-testid='console-error-correlation']").ShouldBeEmpty(sample.Id);
             rendered.Markup.Contains("[redacted]", StringComparison.Ordinal).ShouldBeFalse(sample.Id);

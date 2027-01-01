@@ -1,0 +1,18 @@
+.console-content {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+/* Keep two-dimensional evidence scrollable independently of the page. */
+.console-content ::deep .evidence-grid {
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+/* Shadow DOM focus lands on the host from the page's perspective. Keep the
+   outline inside scrollable evidence so it is visible at either edge. */
+.console-content ::deep :is(fluent-button, fluent-link, fluent-text-input, fluent-accordion-item):focus {
+    outline: var(--strokeWidthThick, 2px) solid var(--colorStrokeFocus2, currentColor);
+    outline-offset: -2px;
+}

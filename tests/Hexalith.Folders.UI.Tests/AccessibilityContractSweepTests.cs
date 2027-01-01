@@ -28,9 +28,9 @@ namespace Hexalith.Folders.UI.Tests;
 /// the non-color-only / redaction-distinction sweep (UX-DR14 / UX-DR10 / UX-DR22 / F-4 / F-5).
 /// <para>
 /// Across every operator page it asserts the structural invariants uniformly: exactly one <c>&lt;h1&gt;</c>;
-/// every <c>&lt;table&gt;</c> carries a <c>&lt;caption&gt;</c> and <c>scope</c>-attributed header cells; every
+/// every <c>&lt;table&gt;</c> has an associated visible caption and a complete header row; every
 /// <c>&lt;nav&gt;</c> carries an <c>aria-label</c>; every interactive control (<c>&lt;button&gt;</c>,
-/// <c>&lt;a&gt;</c>, <c>&lt;input&gt;</c>) is a keyboard-reachable native element with an accessible name; and
+/// <c>&lt;a&gt;</c>, <c>&lt;input&gt;</c>) is a keyboard-reachable element with an accessible name; and
 /// no mutation affordance is present. The app-shell facts (<c>&lt;html lang="en"&gt;</c> + responsive viewport
 /// meta in <c>App.razor</c>, and <c>FocusOnNavigate Selector="h1"</c> in <c>Routes.razor</c>) are asserted
 /// against the source contract since they render in the host document, not an isolated bUnit page render.
@@ -50,6 +50,7 @@ public sealed class AccessibilityContractSweepTests
     [InlineData("folders")]
     [InlineData("folder-detail")]
     [InlineData("workspace")]
+    [InlineData("indexing-status")]
     [InlineData("audit-trail")]
     [InlineData("operation-timeline")]
     [InlineData("provider")]
@@ -106,6 +107,18 @@ public sealed class AccessibilityContractSweepTests
                             .Add(w => w.WorkspaceId, ConsoleSweepFixtures.WorkspaceId)),
                         "console-page-workspace-root",
                         "workspace-trust-summary");
+                    break;
+                }
+
+            case "indexing-status":
+                {
+                    (BunitContext ctx, IClient client, _) = DiagnosticTestContext.Create();
+                    using BunitContext _ctx = ctx;
+                    ConsoleSweepFixtures.StubIndexingStatus(client);
+                    AssertStructuralA11yWhenPopulated(
+                        ctx.Render<IndexingStatus>(p => p.Add(c => c.FolderId, ConsoleSweepFixtures.FolderId)),
+                        "console-page-indexing-status-root",
+                        "console-page-indexing-status-table");
                     break;
                 }
 
@@ -281,15 +294,44 @@ public sealed class AccessibilityContractSweepTests
         rendered.Find($"[data-testid=\"{rootTestId}\"]").ShouldNotBeNull();
         rendered.FindAll("h1").Count.ShouldBe(1);
 
-        // Readable tables: a caption and scope-attributed header cells (UX-DR30).
+        // FluentDataGrid emits a single header row. Each column must have a named header
+        // and the visible caption must supply the accessible name of the table.
         foreach (IElement table in rendered.FindAll("table"))
         {
-            table.QuerySelector("caption").ShouldNotBeNull();
-            IElement[] headers = table.QuerySelectorAll("th").ToArray();
+            string? caption = table.GetAttribute("aria-labelledby");
+            caption.ShouldNotBeNullOrWhiteSpace();
+            rendered.Find($"#{caption}").TextContent.ShouldNotBeNullOrWhiteSpace();
+            IElement[] headers = table.QuerySelectorAll("thead tr th").ToArray();
             headers.Length.ShouldBeGreaterThan(0);
-            foreach (IElement th in headers)
+            foreach (IElement header in headers)
             {
-                th.GetAttribute("scope").ShouldNotBeNullOrWhiteSpace();
+                header.TextContent.ShouldNotBeNullOrWhiteSpace();
+            }
+
+            table.QuerySelectorAll("tbody tr").Length.ShouldBeGreaterThan(0);
+            foreach (IElement row in table.QuerySelectorAll("tbody tr"))
+            {
+                row.QuerySelectorAll("td").Length.ShouldBe(headers.Length);
+            }
+        }
+
+        int sectionCount = rootTestId switch
+        {
+            "console-page-folder-detail-root" => 2,
+            "console-page-workspace-root" => 8,
+            "console-page-provider-root" => 4,
+            _ => 0,
+        };
+        if (sectionCount > 0)
+        {
+            rendered.FindAll("fluent-accordion").Count.ShouldBe(1);
+            IElement[] sections = rendered.FindAll("fluent-accordion > fluent-accordion-item").ToArray();
+            sections.Length.ShouldBe(sectionCount);
+            sections[0].HasAttribute("expanded").ShouldBeTrue();
+            foreach (IElement section in sections)
+            {
+                section.GetAttribute("heading-level").ShouldBe("2");
+                section.QuerySelector("[slot='heading']")?.TextContent.ShouldNotBeNullOrWhiteSpace();
             }
         }
 
@@ -299,22 +341,22 @@ public sealed class AccessibilityContractSweepTests
             nav.GetAttribute("aria-label").ShouldNotBeNullOrWhiteSpace();
         }
 
-        // Every interactive control is a keyboard-reachable native element with an accessible name
+        // Every interactive control is a keyboard-reachable element with an accessible name
         // (UX-DR30 keyboard reachability + non-color-only naming; UX-DR24 focusable controls).
-        foreach (IElement button in rendered.FindAll("button"))
+        foreach (IElement button in rendered.FindAll("button, fluent-button"))
         {
-            HasAccessibleName(button).ShouldBeTrue($"<button> lacks an accessible name: {button.OuterHtml}");
+            HasAccessibleName(button).ShouldBeTrue();
         }
 
-        foreach (IElement anchor in rendered.FindAll("a"))
+        foreach (IElement anchor in rendered.FindAll("a, fluent-link"))
         {
             anchor.GetAttribute("href").ShouldNotBeNullOrWhiteSpace();
-            HasAccessibleName(anchor).ShouldBeTrue($"<a> lacks an accessible name: {anchor.OuterHtml}");
+            HasAccessibleName(anchor).ShouldBeTrue();
         }
 
-        foreach (IElement input in rendered.FindAll("input"))
+        foreach (IElement input in rendered.FindAll("input, fluent-text-input"))
         {
-            InputHasAccessibleName(rendered, input).ShouldBeTrue($"<input> lacks an accessible name: {input.OuterHtml}");
+            InputHasAccessibleName(rendered, input).ShouldBeTrue();
         }
 
         rendered.ShouldHaveNoMutationAffordances();

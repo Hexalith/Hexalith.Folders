@@ -3,7 +3,7 @@
 @using Hexalith.Folders.UI.Services
 @using Hexalith.FrontComposer.Shell.Components.Badges
 
-<div data-testid="metadata-only-folder-tree" class="fc-folder-tree">
+<div data-testid="metadata-only-folder-tree">
     @if (!_hasWorkspaceContext)
     {
         <div data-testid="metadata-only-folder-tree-no-context" data-fc-empty-reason="no_workspace_bound_content" role="note">
@@ -17,62 +17,52 @@
     }
     else
     {
-        <table class="fc-folder-tree-table">
-            <caption>Metadata-only folder tree (read-only; no file contents, diffs, or downloads).</caption>
-            <thead>
-                <tr>
-                    <th scope="col">Path</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Size class</th>
-                    <th scope="col">Last op</th>
-                    <th scope="col">Changed</th>
-                    <th scope="col">Access</th>
-                    <th scope="col">Redaction</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (FileMetadataItem item in _sorted)
-                {
-                    // Defence-in-depth: retain the historical presentation for redacted/excluded ordinals
-                    // even though the narrowed generated enum now names only the visible ordinal.
-                    int redactionOrdinal = (int)item.Redaction;
-                    bool pathWithheld = redactionOrdinal is 1 or 2;
-                    FieldDisclosure pathDisclosure = redactionOrdinal switch
-                    {
-                        1 => FieldDisclosure.Redacted,
-                        2 => FieldDisclosure.Missing,
-                        _ => FieldDisclosure.Visible,
-                    };
-                    string? displayName = pathWithheld ? null : item.Path?.DisplayName;
-                    string? fullPath = pathWithheld ? null : item.Path?.NormalizedPath;
-                    bool isDirectory = item.Kind == FileMetadataItemKind.Directory;
-                    // Size is only reliable for a fully-permitted file; a withheld/excluded byte length must
-                    // not be presented as a real "empty" size (fabricated metadata).
-                    bool sizeKnown = item.Redaction == FileMetadataItemRedaction.Not_redacted && !isDirectory;
-                    long? sizeBytes = sizeKnown ? item.ByteLength : null;
-                    FieldDisclosure redactionDisclosure = RedactionDisclosureMapper.FromFileMetadataRedaction(item.Redaction);
-
-                    <tr data-testid="metadata-only-folder-tree-row">
-                        <td style="@($"padding-left:{DepthOf(item)}rem")">
-                            <span title="@fullPath">
-                                <RedactedField Disclosure="@pathDisclosure" Value="@displayName" ColumnHeader="Path" />
-                            </span>
-                        </td>
-                        <td>@ConsoleStatusText.ResolveFileKindLabel(item.Kind)</td>
-                        <td>@ConsoleStatusText.ResolveSizeClass(sizeBytes)</td>
-                        <td><RedactedField Disclosure="FieldDisclosure.Unknown" ColumnHeader="Last op" /></td>
-                        <td><RedactedField Disclosure="FieldDisclosure.Unknown" ColumnHeader="Changed" /></td>
-                        <td>
-                            <FcStatusBadge Slot="@ConsoleStatusText.ResolveFileAccessSlot(item.Redaction)"
-                                           Label="@ConsoleStatusText.ResolveFileAccessLabel(item.Redaction)"
-                                           ColumnHeader="Access" />
-                        </td>
-                        <td>
-                            <RedactedField Disclosure="@redactionDisclosure" Value="Not redacted" ColumnHeader="Redaction" />
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        <p id="metadata-only-folder-grid-caption">
+            Metadata-only folder tree (read-only; no file contents, diffs, or downloads).
+        </p>
+        <div class="evidence-grid">
+            <FluentDataGrid Items="@(_sorted.AsQueryable())"
+                            data-testid="metadata-only-folder-grid" aria-labelledby="metadata-only-folder-grid-caption"
+                            MultiLine="true" AutoFocus="false" GridTemplateColumns="repeat(7, minmax(10rem, 1fr))">
+                <TemplateColumn Title="Path" Context="item">
+                    @{
+                        FieldDisclosure pathDisclosure = (int)item.Redaction switch
+                        {
+                            1 => FieldDisclosure.Redacted,
+                            2 => FieldDisclosure.Missing,
+                            _ => FieldDisclosure.Visible,
+                        };
+                        bool visible = pathDisclosure == FieldDisclosure.Visible;
+                    }
+                    <span style="@($"padding-inline-start:{(visible ? DepthOf(item) : 0)}rem")"
+                          title="@(visible ? item.Path?.NormalizedPath : null)">
+                        <RedactedField Disclosure="@pathDisclosure" Value="@(visible ? item.Path?.DisplayName : null)" ColumnHeader="Path" />
+                    </span>
+                </TemplateColumn>
+                <TemplateColumn Title="Type" Context="item">
+                    @ConsoleStatusText.ResolveFileKindLabel(item.Kind)
+                </TemplateColumn>
+                <TemplateColumn Title="Size class" Context="item">
+                    @{
+                        bool known = item.Redaction == FileMetadataItemRedaction.Not_redacted && item.Kind != FileMetadataItemKind.Directory;
+                    }
+                    @ConsoleStatusText.ResolveSizeClass(known ? item.ByteLength : null)
+                </TemplateColumn>
+                <TemplateColumn Title="Last op" Context="item">
+                    <RedactedField Disclosure="FieldDisclosure.Unknown" ColumnHeader="Last op" />
+                </TemplateColumn>
+                <TemplateColumn Title="Changed" Context="item">
+                    <RedactedField Disclosure="FieldDisclosure.Unknown" ColumnHeader="Changed" />
+                </TemplateColumn>
+                <TemplateColumn Title="Access" Context="item">
+                    <FcStatusBadge Slot="@ConsoleStatusText.ResolveFileAccessSlot(item.Redaction)"
+                                   Label="@ConsoleStatusText.ResolveFileAccessLabel(item.Redaction)"
+                                   ColumnHeader="Access" />
+                </TemplateColumn>
+                <TemplateColumn Title="Redaction" Context="item">
+                    <RedactedField Disclosure="@RedactionDisclosureMapper.FromFileMetadataRedaction(item.Redaction)" Value="Not redacted" ColumnHeader="Redaction" />
+                </TemplateColumn>
+            </FluentDataGrid>
+        </div>
     }
 </div>

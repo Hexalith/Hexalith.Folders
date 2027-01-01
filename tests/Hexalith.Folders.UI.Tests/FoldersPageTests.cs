@@ -39,7 +39,7 @@ public sealed class FoldersPageTests
     }
 
     [Fact]
-    public void OpensTheTrimmedFolderIdentifierWithoutWaitingForBlur()
+    public void OpensTheTrimmedFolderIdentifierOnFluentValueChange()
     {
         const string inputSelector = "[data-testid=\"console-page-folders-id-input\"]";
         const string openSelector = "[data-testid=\"console-page-folders-open\"]";
@@ -49,13 +49,13 @@ public sealed class FoldersPageTests
         ctx.SetRendererInfo(new RendererInfo("Server", true));
         IRenderedComponent<FoldersPage> rendered = ctx.Render<FoldersPage>();
 
-        rendered.Find(inputSelector).Input("  folder-e2e-1  ");
+        rendered.Find(inputSelector).Change("  folder-e2e-1  ");
         rendered.Find(openSelector).GetAttribute("aria-disabled").ShouldBe("false");
 
-        rendered.Find(inputSelector).Input("  ");
+        rendered.Find(inputSelector).Change("  ");
         rendered.Find(openSelector).GetAttribute("aria-disabled").ShouldBe("true");
 
-        rendered.Find(inputSelector).Input("  folder-e2e-1  ");
+        rendered.Find(inputSelector).Change("  folder-e2e-1  ");
         rendered.Find(openSelector).Click();
 
         NavigationManager navigation = ctx.Services.GetRequiredService<NavigationManager>();

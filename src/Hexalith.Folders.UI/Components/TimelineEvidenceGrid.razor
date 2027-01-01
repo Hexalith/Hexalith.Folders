@@ -1,0 +1,96 @@
+@namespace Hexalith.Folders.UI.Components
+@using System.Globalization
+@using Hexalith.Folders.Client.Generated
+@using Hexalith.Folders.UI.Components.Models
+@using Hexalith.Folders.UI.Services
+
+<div class="evidence-grid">
+    <FluentDataGrid Items="@(_rows)"
+                    data-testid="@($"{Prefix}-table")" aria-labelledby="@($"{Prefix}-table-caption")"
+                    MultiLine="true" AutoFocus="false" GridTemplateColumns="repeat(10, minmax(10rem, 1fr))" ItemKey="@(item => item.Index)">
+        <TemplateColumn Title="Entry" Context="entry">
+            @if (entry.Row.TimelineEntryId is not null)
+            {
+                <SafeCopyId Value="@entry.Row.TimelineEntryId" ColumnHeader="Timeline entry" CodeTestId="@($"{Prefix}-entry-id")" />
+            }
+            else
+            {
+                <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Timeline entry" />
+            }
+        </TemplateColumn>
+        <TemplateColumn Title="Timestamp" Context="entry">
+            <span data-testid="@($"{Prefix}-timestamp")">@entry.Row.Timestamp</span>
+        </TemplateColumn>
+        <TemplateColumn Title="Operation" Context="entry">
+            @if (entry.Row.OperationId is not null)
+            {
+                <SafeCopyId Value="@entry.Row.OperationId" ColumnHeader="Operation" />
+            }
+            else
+            {
+                <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Operation" />
+            }
+        </TemplateColumn>
+        <TemplateColumn Title="Task" Context="entry">
+            @if (entry.Row.TaskId is not null)
+            {
+                <SafeCopyId Value="@entry.Row.TaskId" ColumnHeader="Task" />
+            }
+            else
+            {
+                <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Task" />
+            }
+        </TemplateColumn>
+        <TemplateColumn Title="Correlation" Context="entry">
+            @if (entry.Row.CorrelationId is not null)
+            {
+                <SafeCopyId Value="@entry.Row.CorrelationId" ColumnHeader="Correlation" />
+            }
+            else
+            {
+                <RedactedField Disclosure="FieldDisclosure.Missing" ColumnHeader="Correlation" />
+            }
+        </TemplateColumn>
+        <TemplateColumn Title="Workspace" Context="entry">
+            <RedactedField Disclosure="@entry.Row.WorkspaceDisclosure" Value="@entry.Row.Workspace" CorrelationToken="@(Incident ? null : entry.Row.WorkspaceCorrelationToken)" Monospace="true" ColumnHeader="Workspace" />
+        </TemplateColumn>
+        <TemplateColumn Title="@(Incident ? "Disposition & raw event" : "State transition")" Context="entry">
+            <span data-testid="@($"{Prefix}-transition")">
+                @* Disposition is the primary visual (F-4); technical from→to is muted secondary metadata. *@
+                <OperatorDispositionBadge Disposition="@entry.Row.Disposition" ColumnHeader="Disposition" />
+                <TechnicalStateMetadata State="@entry.Row.FromState" IncludePrefix="false" ColumnHeader="From" />
+                <TechnicalStateMetadata State="@entry.Row.ToState" IncludePrefix="false" ColumnHeader="To" />
+            </span>
+        </TemplateColumn>
+        <TemplateColumn Title="Result" Context="entry">
+            <span data-testid="@($"{Prefix}-result")">@ConsoleStatusText.ResolveReasonCategoryLabel(entry.Row.SanitizedResult)</span>
+        </TemplateColumn>
+        <TemplateColumn Title="Retryable (advisory)" Context="entry">
+            <span data-testid="@($"{Prefix}-retryable")">@(entry.Row.Retryable ? "Yes" : "No")</span>
+        </TemplateColumn>
+        <TemplateColumn Title="Duration" Context="entry">
+            <span data-testid="@($"{Prefix}-duration")">@(entry.Row.DurationMilliseconds.ToString(CultureInfo.InvariantCulture)) ms</span>
+        </TemplateColumn>
+    </FluentDataGrid>
+</div>
+
+@code {
+    /// <summary>Gets or sets the already scoped, newest-first projection page.</summary>
+    [Parameter, EditorRequired]
+    public ICollection<OperationTimelineEntry> Entries { get; set; } = [];
+
+    /// <summary>Incident handoffs omit the workspace correlation token.</summary>
+    [Parameter]
+    public bool Incident { get; set; }
+
+    private string Prefix => Incident ? "console-page-incident-stream" : "console-page-operation-timeline";
+
+    private IQueryable<(int Index, OperationTimelineEntryView Row)> _rows = default!;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        // Distinct entries can have identical visible metadata after redaction.
+        _rows = Entries.Select((item, index) => (index, OperationTimelineEntryView.Create(item))).ToArray().AsQueryable();
+    }
+}

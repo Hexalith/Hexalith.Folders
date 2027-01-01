@@ -1,5 +1,6 @@
 using Hexalith.Folders.UI.Components.Icons;
 using Hexalith.Folders.UI.Services;
+using Hexalith.FrontComposer.Shell.Components.Icons;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.FluentUI.AspNetCore.Components;
@@ -24,11 +25,11 @@ public partial class TrustMatrix : ComponentBase
     private static Icon ResolveIcon(TrustDimensionState state)
         => state switch
         {
-            TrustDimensionState.Ready => FoldersConsoleIcons.CheckmarkCircle16(),
-            TrustDimensionState.Warning => FoldersConsoleIcons.Warning16(),
-            TrustDimensionState.Failed => FoldersConsoleIcons.ErrorCircle16(),
-            TrustDimensionState.Inaccessible => FoldersConsoleIcons.ErrorCircle16(),
-            TrustDimensionState.Unknown => FoldersConsoleIcons.Question16(),
+            TrustDimensionState.Ready => FcFluentIcons.CheckmarkCircle16(),
+            TrustDimensionState.Warning => FcFluentIcons.Warning16(),
+            TrustDimensionState.Failed => FcFluentIcons.DismissCircle16(),
+            TrustDimensionState.Inaccessible => FcFluentIcons.DismissCircle16(),
+            TrustDimensionState.Unknown => FcFluentIcons.QuestionCircle16(),
             TrustDimensionState.Delayed => FoldersConsoleIcons.Clock16(),
             TrustDimensionState.Redacted => FoldersConsoleIcons.LockClosed16(),
             _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown trust dimension state."),

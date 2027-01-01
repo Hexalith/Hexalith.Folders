@@ -1,0 +1,46 @@
+@namespace Hexalith.Folders.UI.Components
+@using Hexalith.Folders.SensitiveDiagnostics
+@using Hexalith.FrontComposer.Shell.Components.Icons
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
+
+@if (!string.IsNullOrEmpty(Value) && !ConvergedSensitiveValueFilter.ContainsDisclosureLeak(Value))
+{
+    <FluentButton Type="ButtonType.Button" IconStart="@FcFluentIcons.Copy16()"
+                  data-testid="@TestId" aria-label="@Label" Title="@Label" OnClick="CopyAsync">Copy</FluentButton>
+}
+
+@code {
+    /// <summary>Gets or sets the permitted identifier or incident handoff.</summary>
+    [Parameter, EditorRequired]
+    public string? Value { get; set; }
+
+    /// <summary>Gets or sets the accessible action name.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the stable control selector.</summary>
+    [Parameter, EditorRequired]
+    public string TestId { get; set; } = string.Empty;
+
+    private async Task CopyAsync()
+    {
+        if (string.IsNullOrEmpty(Value) || ConvergedSensitiveValueFilter.ContainsDisclosureLeak(Value))
+        {
+            return;
+        }
+
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", Value).ConfigureAwait(false);
+        }
+        catch (JSException)
+        {
+            // Clipboard access may be denied. Keep the read-only view available.
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit closed before the copy completed.
+        }
+    }
+}

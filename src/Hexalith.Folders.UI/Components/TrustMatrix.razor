@@ -5,43 +5,41 @@
 @using Hexalith.FrontComposer.Shell.Components.Badges
 @using Microsoft.FluentUI.AspNetCore.Components
 
-<section data-testid="trust-matrix" aria-label="Trust matrix" class="fc-trust-matrix">
-    <table class="fc-trust-matrix-table">
-        <caption>Trust matrix — six trust dimensions as grouped evidence.</caption>
-        <thead>
-            <tr>
-                <th scope="col">Dimension</th>
-                <th scope="col">State</th>
-                <th scope="col">Reason</th>
-                <th scope="col">Last updated</th>
-                <th scope="col">Evidence</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (TrustMatrixCell cell in Cells)
-            {
-                <tr data-testid="trust-matrix-cell" data-fc-dimension-state="@cell.State">
-                    <th scope="row">@cell.Dimension</th>
-                    <td>
-                        <FluentIcon Value="@ResolveIcon(cell.State)" aria-hidden="true" />
-                        <FcStatusBadge Slot="@TrustDimensionStateMapper.ResolveSlot(cell.State)"
-                                       Label="@TrustDimensionStateMapper.ResolveLabel(cell.State)"
-                                       ColumnHeader="@cell.Dimension" />
-                    </td>
-                    <td>@cell.ReasonSummary</td>
-                    <td>@(cell.LastUpdated is { } updated ? updated.ToString("u", CultureInfo.InvariantCulture) : "Unknown")</td>
-                    <td>
-                        @if (!string.IsNullOrEmpty(cell.EvidenceHref))
-                        {
-                            <a href="@cell.EvidenceHref">@(cell.EvidenceLabel ?? "View evidence")</a>
-                        }
-                        else
-                        {
-                            <span>Not available</span>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+<section data-testid="trust-matrix" aria-label="Trust matrix">
+    <p id="trust-matrix-grid-caption">
+        Trust matrix — six trust dimensions as grouped evidence.
+    </p>
+    <div class="evidence-grid">
+        <FluentDataGrid Items="@(Cells.AsQueryable())"
+                        data-testid="trust-matrix-grid" aria-labelledby="trust-matrix-grid-caption"
+                        MultiLine="true" AutoFocus="false" GridTemplateColumns="repeat(5, minmax(10rem, 1fr))">
+            <TemplateColumn Title="Dimension" Context="cell">
+                @cell.Dimension
+            </TemplateColumn>
+            <TemplateColumn Title="State" Context="cell">
+                <span data-testid="trust-matrix-cell" data-fc-dimension-state="@cell.State">
+                    <FluentIcon Value="@ResolveIcon(cell.State)" aria-hidden="true" />
+                    <FcStatusBadge Slot="@TrustDimensionStateMapper.ResolveSlot(cell.State)"
+                                   Label="@TrustDimensionStateMapper.ResolveLabel(cell.State)"
+                                   ColumnHeader="@cell.Dimension" />
+                </span>
+            </TemplateColumn>
+            <TemplateColumn Title="Reason" Context="cell">
+                @cell.ReasonSummary
+            </TemplateColumn>
+            <TemplateColumn Title="Last updated" Context="cell">
+                @(cell.LastUpdated is { } updated ? updated.ToString("u", CultureInfo.InvariantCulture) : "Unknown")
+            </TemplateColumn>
+            <TemplateColumn Title="Evidence" Context="cell">
+                @if (!string.IsNullOrEmpty(cell.EvidenceHref))
+                {
+                    <FluentLink Class="trust-evidence" role="link" Href="@cell.EvidenceHref" data-testid="trust-evidence-link">@(cell.EvidenceLabel ?? "View evidence")</FluentLink>
+                }
+                else
+                {
+                    <span>Not available</span>
+                }
+            </TemplateColumn>
+        </FluentDataGrid>
+    </div>
 </section>

@@ -59,6 +59,7 @@ public sealed class ConsoleAxeWcagGateTests : IAsyncLifetime
     /// </summary>
     public static TheoryData<string> JourneyRoutes() =>
     [
+        "indexing-status",
         "folders",            // J1 entry — discovery
         "folder-detail",      // J1 + J2 — metadata-only folder tree / tenant banner
         "workspace",          // J1 terminal — trust summary + trust matrix
@@ -111,6 +112,9 @@ public sealed class ConsoleAxeWcagGateTests : IAsyncLifetime
         response.ShouldNotBeNull();
         response.Status.ShouldBeInRange(200, 399);
 
+        // Wait for FocusOnNavigate to finish replacing the prerendered page with the live circuit.
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeFocusedAsync();
+
         // Wait for the populated surface so axe scans the rendered evidence DOM, not a pre-data skeleton.
         ILocator populated = page.Locator($"[data-testid=\"{PopulatedTestId(routeKey)}\"]");
         await populated.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
@@ -130,8 +134,10 @@ public sealed class ConsoleAxeWcagGateTests : IAsyncLifetime
         // known axe-vs-web-component false positive (the shadow-DOM button has role=button and the aria-label
         // is announced). That chrome is FrontComposer infra, out of this story's scope (AC5); scoping here
         // keeps the FULL WCAG AA ruleset over the console content with no rule masking (AD3).
-        ILocator pageRoot = page.Locator($"[data-testid=\"{RootTestId(routeKey)}\"]");
-        AxeResult result = await pageRoot.RunAxe(WcagAaOptions);
+        // Resolve the same root at scan time. A captured element handle can detach during a Blazor render.
+        string root = $"[data-testid=\"{RootTestId(routeKey)}\"]";
+        AxeRunContext context = new() { Include = [new AxeSelector(root)] };
+        AxeResult result = await page.RunAxe(context, WcagAaOptions);
 
         result.Violations.ShouldBeEmpty(
             $"route '{routeKey}' must have no WCAG 2.2 AA axe violations.{FormatViolations(result)}");
@@ -169,6 +175,7 @@ public sealed class ConsoleAxeWcagGateTests : IAsyncLifetime
         "folders" => ConsoleRoutes.Folders,
         "folder-detail" => ConsoleRoutes.FolderDetail(ConsoleStubFixtures.FolderId),
         "workspace" => ConsoleRoutes.Workspace(ConsoleStubFixtures.FolderId, ConsoleStubFixtures.WorkspaceId),
+        "indexing-status" => ConsoleRoutes.IndexingStatus(ConsoleStubFixtures.FolderId),
         "provider-support" => ConsoleRoutes.ProviderSupport,
         "provider" => ConsoleRoutes.Provider(ConsoleStubFixtures.FolderId),
         "audit-trail" => ConsoleRoutes.AuditTrail(ConsoleStubFixtures.FolderId),
@@ -180,6 +187,7 @@ public sealed class ConsoleAxeWcagGateTests : IAsyncLifetime
     /// <summary>The console page-content root <c>data-testid</c> the axe scan is scoped to.</summary>
     private static string RootTestId(string routeKey) => routeKey switch
     {
+        "indexing-status" => "console-page-indexing-status-root",
         "folders" => "console-page-folders-root",
         "folder-detail" => "console-page-folder-detail-root",
         "workspace" => "console-page-workspace-root",
@@ -194,6 +202,7 @@ public sealed class ConsoleAxeWcagGateTests : IAsyncLifetime
     /// <summary>The populated-surface <c>data-testid</c> that appears only once the page has rendered evidence.</summary>
     private static string PopulatedTestId(string routeKey) => routeKey switch
     {
+        "indexing-status" => "console-page-indexing-status-table",
         "folders" => "console-page-folders-root",
         "folder-detail" => "console-page-folder-detail-identity",
         "workspace" => "workspace-trust-summary",

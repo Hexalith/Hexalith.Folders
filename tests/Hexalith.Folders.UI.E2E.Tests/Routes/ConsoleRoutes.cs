@@ -32,6 +32,10 @@ public static class ConsoleRoutes
     public static string Workspace(string folderId, string workspaceId)
         => string.Create(CultureInfo.InvariantCulture, $"/folders/{folderId}/workspaces/{workspaceId}");
 
+    /// <summary>Folder-scoped semantic indexing evidence.</summary>
+    public static string IndexingStatus(string folderId)
+        => string.Create(CultureInfo.InvariantCulture, $"/folders/{folderId}/indexing-status");
+
     /// <summary>The tenant-scoped provider support / capability page (Story 6.7 Provider view, §3.3, FR57).</summary>
     public const string ProviderSupport = "/providers/support";
 

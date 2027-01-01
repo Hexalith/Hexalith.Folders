@@ -67,7 +67,7 @@ public sealed class IncidentStreamPageTests
         scopeIndex.ShouldBeLessThan(headingIndex);
         bannerIndex.ShouldBeLessThan(headingIndex);
 
-        rendered.FindAll("[data-testid=\"console-page-incident-stream-row\"]").Count.ShouldBe(1);
+        rendered.FindAll("[data-testid=\"console-page-incident-stream-table\"] tbody tr").Count.ShouldBe(1);
         rendered.Find("[data-testid=\"console-page-incident-stream-entry-id\"]").TextContent.ShouldBe("entry-1");
         // AC#3 raw-event field set: the evidence timestamp is one of the named surfaced fields — assert the
         // populated cell renders the formatted "u" value (UnixEpoch → 1970-01-01 00:00:00Z), not just that a
@@ -165,7 +165,7 @@ public sealed class IncidentStreamPageTests
         IRenderedComponent<IncidentStream> rendered = RenderForFolder(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-incident-stream-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-incident-stream-table\"] tbody tr").ShouldNotBeNull());
 
         rendered.FindAll("[data-fc-disclosure=\"redacted\"]").Count.ShouldBeGreaterThanOrEqualTo(1);
         rendered.Markup.ShouldNotContain("SECRET-WORKSPACE");
@@ -187,10 +187,10 @@ public sealed class IncidentStreamPageTests
         IRenderedComponent<IncidentStream> rendered = RenderForFolder(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-incident-stream-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-incident-stream-table\"] tbody tr").ShouldNotBeNull());
 
         // Missing ≠ Redacted distinctness (AC #6): the four absent ids each report an honest Missing affordance.
-        rendered.FindAll("[data-testid=\"console-page-incident-stream-row\"] [data-fc-disclosure=\"missing\"]")
+        rendered.FindAll("[data-testid=\"console-page-incident-stream-table\"] tbody tr [data-fc-disclosure=\"missing\"]")
             .Count.ShouldBe(4);
         rendered.FindAll("[data-testid=\"console-page-incident-stream-entry-id\"]").ShouldBeEmpty();
     }
@@ -386,7 +386,7 @@ public sealed class IncidentStreamPageTests
             "folder-1", Arg.Any<string>(), Arg.Any<ReadConsistencyClass?>(),
             Arg.Is<string>(c => c == "cur-1"), Arg.Any<int?>(), Arg.Is<string>(f => f == null), Arg.Any<CancellationToken>());
 
-        rendered.FindAll("[data-testid=\"console-page-incident-stream-row\"]").Count.ShouldBe(1);
+        rendered.FindAll("[data-testid=\"console-page-incident-stream-table\"] tbody tr").Count.ShouldBe(1);
     }
 
     [Fact]
@@ -403,7 +403,7 @@ public sealed class IncidentStreamPageTests
             rendered.Find("[data-testid=\"console-page-incident-stream-table\"]").ShouldNotBeNull());
 
         // AC #11: "filtered" is a server capability only — render no filter control.
-        rendered.FindAll("input").ShouldBeEmpty();
+        rendered.FindAll("input, fluent-text-input").ShouldBeEmpty();
         rendered.FindAll("select").ShouldBeEmpty();
         rendered.FindAll("textarea").ShouldBeEmpty();
         rendered.FindAll("[type=\"search\"]").ShouldBeEmpty();
@@ -551,7 +551,7 @@ public sealed class IncidentStreamPageTests
         IRenderedComponent<IncidentStream> rendered = RenderForFolder(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.FindAll("[data-testid=\"console-page-incident-stream-row\"]").Count.ShouldBe(3));
+            rendered.FindAll("[data-testid=\"console-page-incident-stream-table\"] tbody tr").Count.ShouldBe(3));
 
         List<string> ids = rendered
             .FindAll("[data-testid=\"console-page-incident-stream-entry-id\"]")
@@ -606,7 +606,7 @@ public sealed class IncidentStreamPageTests
         IRenderedComponent<IncidentStream> rendered = RenderForFolder(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-incident-stream-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-incident-stream-table\"] tbody tr").ShouldNotBeNull());
 
         rendered.FindAll("[data-fc-disclosure=\"missing\"]").Count.ShouldBeGreaterThanOrEqualTo(1);
         rendered.FindAll("[data-fc-disclosure=\"redacted\"]").ShouldBeEmpty();

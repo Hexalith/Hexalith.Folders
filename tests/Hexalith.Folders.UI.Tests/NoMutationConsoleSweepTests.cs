@@ -42,6 +42,7 @@ public sealed class NoMutationConsoleSweepTests
     [InlineData("folders")]
     [InlineData("folder-detail")]
     [InlineData("workspace")]
+    [InlineData("indexing-status")]
     [InlineData("audit-trail")]
     [InlineData("operation-timeline")]
     [InlineData("provider")]
@@ -100,6 +101,18 @@ public sealed class NoMutationConsoleSweepTests
                             .Add(w => w.WorkspaceId, ConsoleSweepFixtures.WorkspaceId)),
                         "console-page-workspace-root",
                         "workspace-trust-summary");
+                    break;
+                }
+
+            case "indexing-status":
+                {
+                    (BunitContext ctx, IClient client, _) = DiagnosticTestContext.Create();
+                    using BunitContext _ctx = ctx;
+                    ConsoleSweepFixtures.StubIndexingStatus(client);
+                    AssertReadOnlyWhenPopulated(
+                        ctx.Render<IndexingStatus>(p => p.Add(c => c.FolderId, ConsoleSweepFixtures.FolderId)),
+                        "console-page-indexing-status-root",
+                        "console-page-indexing-status-table");
                     break;
                 }
 
@@ -195,7 +208,7 @@ public sealed class NoMutationConsoleSweepTests
             ctx.Render<AuditTrail>(p => p.Add(c => c.FolderId, ConsoleSweepFixtures.FolderId));
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-audit-trail-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-audit-trail-table\"] tbody tr").ShouldNotBeNull());
 
         // F-5 / UX-DR11 defence-in-depth: a redacted actor renders the lock affordance, and the value never
         // reaches the DOM even if it leaked onto the wire.
@@ -216,7 +229,7 @@ public sealed class NoMutationConsoleSweepTests
             ctx.Render<OperationTimeline>(p => p.Add(c => c.FolderId, ConsoleSweepFixtures.FolderId));
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-operation-timeline-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-operation-timeline-table\"] tbody tr").ShouldNotBeNull());
 
         rendered.FindAll("[data-fc-disclosure=\"redacted\"]").Count.ShouldBeGreaterThanOrEqualTo(1);
         rendered.Markup.ShouldNotContain(sentinel);
@@ -234,7 +247,7 @@ public sealed class NoMutationConsoleSweepTests
         IRenderedComponent<IncidentStream> rendered = ctx.Render<IncidentStream>();
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-incident-stream-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-incident-stream-table\"] tbody tr").ShouldNotBeNull());
 
         // §3.6 / F-6: incident mode does NOT relax redaction — the persistent degraded banner is present and
         // the redacted value still never reaches the DOM.
@@ -311,9 +324,9 @@ public sealed class NoMutationConsoleSweepTests
         // UX-DR11 / architecture.md L91: no file-content browsing (no file input), no file editing
         // (no textarea), no raw-diff/repair/download affordance (no downloadable anchor), no unrestricted
         // filesystem browse. The structural command-suppression guard backs this for mutation paths.
-        rendered.FindAll("a[download]").ShouldBeEmpty();
-        rendered.FindAll("textarea").ShouldBeEmpty();
-        rendered.FindAll("input[type=\"file\"]").ShouldBeEmpty();
+        rendered.FindAll("[download]").ShouldBeEmpty();
+        rendered.FindAll("textarea, fluent-textarea").ShouldBeEmpty();
+        rendered.FindAll("input[type=\"file\"], fluent-input-file").ShouldBeEmpty();
     }
 
     private static void AssertReadOnly<T>(IRenderedComponent<T> rendered, string rootTestId)

@@ -1,7 +1,5 @@
 @namespace Hexalith.Folders.UI.Components
 @using System.Globalization
-@using Microsoft.JSInterop
-@inject IJSRuntime Js
 
 @* Story 6.9 / F-6 guardrail 3 — a one-click, READ-ONLY clipboard copy of a metadata-only incident handoff:
    the page-read correlation id plus the UTC timestamp window of the currently-shown events. Modelled on
@@ -9,14 +7,9 @@
    string, so it never trips the 5-selector command-suppression guard (no form / fluentinputform /
    fluentdialog / [data-fc-command] / [data-fc-mutation]). The payload carries ONLY the correlation id and
    UTC timestamps — never secrets, paths, file contents, or provider payloads. *@
-<span class="fc-correlation-copy @AdditionalCssClass" data-testid="incident-correlation-copy-wrapper">
+<span class="@AdditionalCssClass" data-testid="incident-correlation-copy-wrapper">
     <span data-testid="incident-correlation-copy-label">Copy correlation + time window</span>
-    <button type="button"
-            class="fc-safe-copy-button"
-            data-testid="incident-correlation-copy"
-            aria-label="@CopyLabel"
-            title="@CopyLabel"
-            @onclick="CopyAsync">Copy</button>
+    <MetadataCopyButton Value="@Payload" Label="@CopyLabel" TestId="incident-correlation-copy" />
 </span>
 
 @code {
@@ -40,21 +33,4 @@
         => string.Create(
             CultureInfo.InvariantCulture,
             $"correlationId={CorrelationId}; window={(string.IsNullOrWhiteSpace(TimeWindow) ? "unknown" : TimeWindow)}");
-
-    private async Task CopyAsync()
-    {
-        // Read-only clipboard copy of an already-composed metadata-only string — no server mutation.
-        try
-        {
-            await Js.InvokeVoidAsync("navigator.clipboard.writeText", Payload).ConfigureAwait(false);
-        }
-        catch (JSException)
-        {
-            // Clipboard permissions can be denied; keep the read-only view available.
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit can close before the clipboard operation completes.
-        }
-    }
 }

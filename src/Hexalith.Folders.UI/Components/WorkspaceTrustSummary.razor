@@ -4,14 +4,14 @@
 @using Hexalith.FrontComposer.Contracts.Attributes
 @using Hexalith.FrontComposer.Shell.Components.Badges
 
-<section data-testid="workspace-trust-summary" aria-label="Workspace trust summary" class="fc-workspace-trust-summary">
-    <div class="fc-trust-headline" data-testid="workspace-trust-disposition">
+<section data-testid="workspace-trust-summary" aria-label="Workspace trust summary">
+    <FluentStack Orientation="Orientation.Horizontal" Wrap="true" data-testid="workspace-trust-disposition">
         @* F-4: operator disposition is the primary visual; technical state is secondary muted metadata. *@
         <OperatorDispositionBadge Disposition="@_disposition" ColumnHeader="Disposition" />
         <TechnicalStateMetadata State="@Model.CurrentState" ColumnHeader="State" />
-    </div>
+    </FluentStack>
 
-    <dl class="fc-trust-fields">
+    <dl>
         <dt>Tenant</dt>
         <dd><SafeCopyId Value="@Model.Tenant" ColumnHeader="Tenant" /></dd>
 
@@ -76,7 +76,7 @@
         <dd><code data-testid="workspace-trust-reason-category">@_reasonCategoryToken</code></dd>
     </dl>
 
-    <div class="fc-trust-freshness" data-testid="workspace-trust-freshness">
+    <FluentStack Orientation="Orientation.Horizontal" Wrap="true" data-testid="workspace-trust-freshness">
         @if (Model.FreshnessStale)
         {
             <FluentIcon Value="@FoldersConsoleIcons.Clock16()" aria-hidden="true" />
@@ -102,5 +102,5 @@
         {
             <span data-testid="workspace-trust-freshness-reason">· @Model.FreshnessReasonCode</span>
         }
-    </div>
+    </FluentStack>
 </section>

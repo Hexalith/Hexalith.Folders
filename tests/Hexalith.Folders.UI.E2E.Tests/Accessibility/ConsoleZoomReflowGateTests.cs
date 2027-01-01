@@ -71,6 +71,9 @@ public sealed class ConsoleZoomReflowGateTests : IAsyncLifetime
     /// <summary>The UX-DR31 terminal surfaces (route key, page-content root, key surface) under dense-identifier stress.</summary>
     public static TheoryData<string, string, string> TerminalSurfaces() => new()
     {
+        { "indexing-status", "console-page-indexing-status-root", "console-page-indexing-status-table" },
+        { "workspace", "console-page-workspace-root", "metadata-only-folder-grid" },
+        { "workspace", "console-page-workspace-root", "trust-matrix-grid" },
         { "folder-detail", "console-page-folder-detail-root", "console-page-folder-detail-identity" }, // metadata tree / identity
         { "workspace", "console-page-workspace-root", "workspace-trust-summary" },                     // trust summary
         { "audit-trail", "console-page-audit-trail-root", "console-page-audit-trail-table" },          // table
@@ -173,6 +176,7 @@ public sealed class ConsoleZoomReflowGateTests : IAsyncLifetime
         "audit-trail" => ConsoleRoutes.AuditTrail(ConsoleStubFixtures.FolderId),
         "operation-timeline" => ConsoleRoutes.OperationTimeline(ConsoleStubFixtures.FolderId),
         "incident-stream" => ConsoleRoutes.IncidentStream(ConsoleStubFixtures.FolderId),
+        "indexing-status" => ConsoleRoutes.IndexingStatus(ConsoleStubFixtures.FolderId),
         "provider-support" => ConsoleRoutes.ProviderSupport,
         "provider" => ConsoleRoutes.Provider(ConsoleStubFixtures.FolderId),
         _ => throw new ArgumentOutOfRangeException(nameof(routeKey), routeKey, "Unknown console route key."),

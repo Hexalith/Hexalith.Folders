@@ -16,7 +16,7 @@ public sealed class NavigationContractTests
     [Fact]
     public void Tenants_RendersWithoutMutationControls()
     {
-        using BunitContext ctx = new();
+        using BunitContext ctx = BadgeRenderingFixture.Create();
         IRenderedComponent<Tenants> rendered = ctx.Render<Tenants>();
 
         rendered.Find("h1").ShouldNotBeNull();

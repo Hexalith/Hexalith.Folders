@@ -25,7 +25,7 @@ public sealed class MetadataOnlyFolderTreeTests
             .Add(t => t.FolderId, "folder-1"));
 
         rendered.Find("[data-testid=\"metadata-only-folder-tree-no-context\"]").ShouldNotBeNull();
-        rendered.FindAll("[data-testid=\"metadata-only-folder-tree-row\"]").ShouldBeEmpty();
+        rendered.FindAll("[data-testid=\"metadata-only-folder-grid\"] tbody tr").ShouldBeEmpty();
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class MetadataOnlyFolderTreeTests
             .Add(t => t.TaskId, "task-1")
             .Add(t => t.Items, items));
 
-        rendered.FindAll("[data-testid=\"metadata-only-folder-tree-row\"]").Count.ShouldBe(4);
+        rendered.FindAll("[data-testid=\"metadata-only-folder-grid\"] tbody tr").Count.ShouldBe(4);
         rendered.FindAll("[data-fc-disclosure=\"redacted\"]").Count.ShouldBe(2);
         rendered.Markup.ShouldNotContain("secret.cs");
         rendered.FindAll("[data-fc-disclosure=\"unknown\"]").Count.ShouldBe(8);
@@ -98,8 +98,8 @@ public sealed class MetadataOnlyFolderTreeTests
             .Add(t => t.Items, items));
 
         // No open/diff/download control: no links or buttons inside the metadata-only tree.
-        rendered.FindAll("a").ShouldBeEmpty();
-        rendered.FindAll("button").ShouldBeEmpty();
+        rendered.FindAll("a, fluent-link").ShouldBeEmpty();
+        rendered.FindAll("button, fluent-button").ShouldBeEmpty();
         rendered.FindAll("[download]").ShouldBeEmpty();
         rendered.ShouldHaveNoMutationAffordances();
     }

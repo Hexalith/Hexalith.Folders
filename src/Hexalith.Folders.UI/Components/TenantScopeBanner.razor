@@ -1,29 +1,31 @@
 @namespace Hexalith.Folders.UI.Components
 @using Hexalith.FrontComposer.Shell.Components.Badges
 
-<section data-testid="tenant-scope-banner" aria-label="Tenant scope" class="fc-tenant-scope-banner">
-    <div class="fc-tenant-scope-row">
-        <span class="fc-tenant-scope-key">Tenant</span>
-        <code data-testid="tenant-scope-tenant-id">@_tenantId</code>
-    </div>
-    <div class="fc-tenant-scope-row">
-        <span class="fc-tenant-scope-key">Effective access</span>
-        <FcStatusBadge Slot="@_accessSlot" Label="@_accessLabel" ColumnHeader="Effective access" />
-    </div>
-    <div class="fc-tenant-scope-row">
-        <span class="fc-tenant-scope-key">Principal</span>
-        <code data-testid="tenant-scope-principal">@_principal</code>
-    </div>
-    <div class="fc-tenant-scope-row">
-        <span class="fc-tenant-scope-key">Delegated actor</span>
-        <span data-testid="tenant-scope-delegated-actor">@_delegatedActor</span>
-    </div>
-    <div class="fc-tenant-scope-row">
-        <span class="fc-tenant-scope-key">Policy scope</span>
-        <span data-testid="tenant-scope-policy">@_policyScope</span>
-    </div>
-    <div class="fc-tenant-scope-row">
-        <span class="fc-tenant-scope-key">Last authorization check</span>
-        <span data-testid="tenant-scope-last-auth-check">@_lastAuthCheck</span>
-    </div>
+<section data-testid="tenant-scope-banner" aria-label="Tenant scope">
+    <FluentStack Orientation="Orientation.Horizontal" Wrap="true" HorizontalGap="var(--spacingHorizontalL)">
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalXXS)">
+            <FluentText Weight="@Typography.FieldLabel.Weight">Tenant</FluentText>
+            <code data-testid="tenant-scope-tenant-id">@_tenantId</code>
+        </FluentStack>
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalXXS)">
+            <FluentText Weight="@Typography.FieldLabel.Weight">Effective access</FluentText>
+            <FcStatusBadge Slot="@_accessSlot" Label="@_accessLabel" ColumnHeader="Effective access" />
+        </FluentStack>
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalXXS)">
+            <FluentText Weight="@Typography.FieldLabel.Weight">Principal</FluentText>
+            <code data-testid="tenant-scope-principal">@_principal</code>
+        </FluentStack>
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalXXS)">
+            <FluentText Weight="@Typography.FieldLabel.Weight">Delegated actor</FluentText>
+            <span data-testid="tenant-scope-delegated-actor">@_delegatedActor</span>
+        </FluentStack>
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalXXS)">
+            <FluentText Weight="@Typography.FieldLabel.Weight">Policy scope</FluentText>
+            <span data-testid="tenant-scope-policy">@_policyScope</span>
+        </FluentStack>
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalXXS)">
+            <FluentText Weight="@Typography.FieldLabel.Weight">Last authorization check</FluentText>
+            <span data-testid="tenant-scope-last-auth-check">@_lastAuthCheck</span>
+        </FluentStack>
+    </FluentStack>
 </section>

@@ -23,7 +23,7 @@ public sealed class SafeCopyIdTests
             foreach (string value in new[] { sample.Value, Uri.EscapeDataString(sample.Value), Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(sample.Value)) })
             {
                 var rendered = ctx.Render<SafeCopyId>(p => p.Add(c => c.Value, value));
-                rendered.FindAll("button,code").Count.ShouldBe(0, sample.Id);
+                rendered.FindAll("button, fluent-button, code").Count.ShouldBe(0, sample.Id);
                 rendered.FindComponent<RedactedField>().Instance.Disclosure.ShouldBe(Services.FieldDisclosure.Redacted);
                 rendered.Markup.Contains(value, StringComparison.Ordinal).ShouldBeFalse(sample.Id);
             }

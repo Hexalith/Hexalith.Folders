@@ -58,9 +58,9 @@ public sealed class ProviderSupportPageTests
         // Scope-before-evidence (UX-DR6): the tenant banner renders first.
         rendered.Find("[data-testid=\"tenant-scope-banner\"]").ShouldNotBeNull();
 
-        rendered.FindAll("[data-testid=\"console-page-provider-support-row\"]").Count.ShouldBe(2);
+        rendered.FindAll("[data-testid=\"console-page-provider-support-matrix\"] tbody tr").Count.ShouldBe(2);
         // Capability differences read directly from evidence; support state renders through a badge (AC #7).
-        rendered.FindAll("[data-testid=\"console-page-provider-support-row\"] [data-testid=\"fc-status-badge\"]").Count.ShouldBe(2);
+        rendered.FindAll("[data-testid=\"console-page-provider-support-matrix\"] tbody tr [data-testid=\"fc-status-badge\"]").Count.ShouldBe(2);
         rendered.Markup.ShouldContain("Repository creation");
         rendered.Markup.ShouldContain("File operations");
 
@@ -172,10 +172,10 @@ public sealed class ProviderSupportPageTests
         IRenderedComponent<ProviderSupport> rendered = ctx.Render<ProviderSupport>();
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-provider-support-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-provider-support-matrix\"] tbody tr").ShouldNotBeNull());
 
         // AC #7: a present capability-profile reference renders as a monospace SafeCopyId, never a raw cell.
-        rendered.Find("[data-testid=\"console-page-provider-support-row\"] [data-testid=\"safe-copy\"] code")
+        rendered.Find("[data-testid=\"console-page-provider-support-matrix\"] tbody tr [data-testid=\"safe-copy\"] code")
             .TextContent.ShouldBe("cap-profile-1");
     }
 
@@ -191,15 +191,15 @@ public sealed class ProviderSupportPageTests
         IRenderedComponent<ProviderSupport> rendered = ctx.Render<ProviderSupport>();
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-provider-support-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-provider-support-matrix\"] tbody tr").ShouldNotBeNull());
 
         // AC #3 / AC #8 (redacted != unknown != missing): a missing profile ref degrades to an honest
         // Unknown affordance — never a redacted lock and never an empty/blank safe-copy cell.
-        rendered.Find("[data-testid=\"console-page-provider-support-row\"] [data-fc-disclosure=\"unknown\"]").ShouldNotBeNull();
-        rendered.FindAll("[data-testid=\"console-page-provider-support-row\"] [data-fc-disclosure=\"redacted\"]").ShouldBeEmpty();
-        rendered.FindAll("[data-testid=\"console-page-provider-support-row\"] [data-testid=\"safe-copy\"]").ShouldBeEmpty();
+        rendered.Find("[data-testid=\"console-page-provider-support-matrix\"] tbody tr [data-fc-disclosure=\"unknown\"]").ShouldNotBeNull();
+        rendered.FindAll("[data-testid=\"console-page-provider-support-matrix\"] tbody tr [data-fc-disclosure=\"redacted\"]").ShouldBeEmpty();
+        rendered.FindAll("[data-testid=\"console-page-provider-support-matrix\"] tbody tr [data-testid=\"safe-copy\"]").ShouldBeEmpty();
         // The support-state badge still renders (the row is not blank).
-        rendered.Find("[data-testid=\"console-page-provider-support-row\"] [data-testid=\"fc-status-badge\"]").ShouldNotBeNull();
+        rendered.Find("[data-testid=\"console-page-provider-support-matrix\"] tbody tr [data-testid=\"fc-status-badge\"]").ShouldNotBeNull();
     }
 
     [Fact]
@@ -219,12 +219,12 @@ public sealed class ProviderSupportPageTests
         IRenderedComponent<ProviderSupport> rendered = ctx.Render<ProviderSupport>();
 
         rendered.WaitForAssertion(() =>
-            rendered.FindAll("[data-testid=\"console-page-provider-support-row\"]").Count.ShouldBe(2));
+            rendered.FindAll("[data-testid=\"console-page-provider-support-matrix\"] tbody tr").Count.ShouldBe(2));
 
         // AC #6 / FR57: the badge for each row is driven by THAT row's own SupportState evidence (read
         // directly, never inferred), so the same capability renders distinct Success vs Danger slots.
         List<string?> slots = rendered
-            .FindAll("[data-testid=\"console-page-provider-support-row\"] [data-testid=\"fc-status-badge\"]")
+            .FindAll("[data-testid=\"console-page-provider-support-matrix\"] tbody tr [data-testid=\"fc-status-badge\"]")
             .Select(b => b.GetAttribute("data-fc-badge-slot"))
             .ToList();
         slots.Count.ShouldBe(2);

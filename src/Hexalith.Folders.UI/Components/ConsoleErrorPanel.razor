@@ -1,5 +1,5 @@
 @namespace Hexalith.Folders.UI.Components
-@using Hexalith.Folders.UI.Components.Icons
+@using Hexalith.FrontComposer.Shell.Components.Icons
 @using Hexalith.Folders.UI.Services
 @using Hexalith.FrontComposer.Contracts.Rendering
 @using Microsoft.FluentUI.AspNetCore.Components
@@ -13,7 +13,7 @@
                 As="@Typography.FieldLabel.Tag"
                 data-testid="console-error-disposition">@DispositionLabel</FluentText>
     <p>
-        <FluentIcon Value="@FoldersConsoleIcons.Warning16()" aria-hidden="true" />
+        <FluentIcon Value="@FcFluentIcons.Warning16()" aria-hidden="true" />
         <strong>Reason category:</strong>
         <code data-testid="console-error-category">@Error.ReasonToken</code>
     </p>

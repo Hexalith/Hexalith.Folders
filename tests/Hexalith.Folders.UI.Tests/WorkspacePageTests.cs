@@ -82,7 +82,13 @@ public sealed class WorkspacePageTests
         rendered.Find("[data-testid=\"metadata-only-folder-tree\"]").ShouldNotBeNull();
 
         // AC #5 / UX-DR19: every one of the six trust-matrix cells carries a connected-evidence link.
-        rendered.FindAll("[data-testid=\"trust-matrix-cell\"] a").Count.ShouldBe(6);
+        rendered.FindAll("[data-testid=\"trust-matrix-grid\"] tbody tr fluent-link[href]").Count.ShouldBe(6);
+        foreach (string target in new[] { "access-evidence", "diagnosis", "lock-task-history", "folder-metadata" })
+        {
+            string href = $"/folders/folder-1/workspaces/workspace-1#console-page-workspace-section-{target}";
+            rendered.Find($"[data-testid='trust-evidence-link'][href='{href}']").ShouldNotBeNull();
+        }
+
         rendered.ShouldHaveNoMutationAffordances();
     }
 

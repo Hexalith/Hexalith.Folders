@@ -1,5 +1,4 @@
 @namespace Hexalith.Folders.UI.Components
-@using Hexalith.Folders.UI.Components.Icons
 @using Microsoft.FluentUI.AspNetCore.Components
 
 @* Story 6.9 / F-6 guardrail 1 — the persistent degraded-mode banner. It is rendered UNCONDITIONALLY on
@@ -10,11 +9,11 @@
    "unknown", never a fabricated 0001-01-01 nor "Current" (UX-DR26). *@
 <section data-testid="incident-degraded-mode-banner"
          role="status"
-         aria-label="Degraded mode notice"
-         class="fc-degraded-mode-banner fc-color-danger">
-    <FluentIcon Value="@FoldersConsoleIcons.ErrorCircle16()" aria-hidden="true" />
-    <strong data-testid="incident-degraded-mode-text">DEGRADED MODE — events shown may be incomplete or out of order.</strong>
-    <span data-testid="incident-degraded-mode-checkpoint">Last projection checkpoint: @CheckpointDisplay</span>
+         aria-label="Degraded mode notice">
+    <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">
+        <strong data-testid="incident-degraded-mode-text">DEGRADED MODE — events shown may be incomplete or out of order.</strong>
+        <span data-testid="incident-degraded-mode-checkpoint">Last projection checkpoint: @CheckpointDisplay</span>
+    </FluentMessageBar>
 </section>
 
 @code {

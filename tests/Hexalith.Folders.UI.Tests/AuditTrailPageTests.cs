@@ -61,7 +61,7 @@ public sealed class AuditTrailPageTests
         bannerIndex.ShouldBeLessThan(headingIndex);
 
         // Full per-record field set (AC #3).
-        rendered.FindAll("[data-testid=\"console-page-audit-trail-row\"]").Count.ShouldBe(1);
+        rendered.FindAll("[data-testid=\"console-page-audit-trail-table\"] tbody tr").Count.ShouldBe(1);
         rendered.Find("[data-testid=\"console-page-audit-trail-record-id\"]").TextContent.ShouldBe("audit-1");
         rendered.Find("[data-testid=\"console-page-audit-trail-result\"]").ShouldNotBeNull();
         rendered.Find("[data-testid=\"console-page-audit-trail-error-category\"]").ShouldNotBeNull();
@@ -87,7 +87,7 @@ public sealed class AuditTrailPageTests
         IRenderedComponent<AuditTrail> rendered = Render(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-audit-trail-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-audit-trail-table\"] tbody tr").ShouldNotBeNull());
 
         rendered.Find("[data-testid=\"console-page-audit-trail-result\"]").TextContent.ShouldBe("failed_operation");
         rendered.Find("[data-testid=\"console-page-audit-trail-error-category\"]").TextContent.ShouldBe("tenant_access_denied");
@@ -111,7 +111,7 @@ public sealed class AuditTrailPageTests
         IRenderedComponent<AuditTrail> rendered = Render(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.Find("[data-testid=\"console-page-audit-trail-row\"]").ShouldNotBeNull());
+            rendered.Find("[data-testid=\"console-page-audit-trail-table\"] tbody tr").ShouldNotBeNull());
 
         rendered.FindAll("[data-fc-disclosure=\"redacted\"]").Count.ShouldBeGreaterThanOrEqualTo(1);
         rendered.FindAll("[data-fc-disclosure=\"unknown\"]").Count.ShouldBeGreaterThanOrEqualTo(1);
@@ -141,7 +141,7 @@ public sealed class AuditTrailPageTests
         IRenderedComponent<AuditTrail> rendered = Render(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.FindAll("[data-testid=\"console-page-audit-trail-row\"]").Count.ShouldBe(2));
+            rendered.FindAll("[data-testid=\"console-page-audit-trail-table\"] tbody tr").Count.ShouldBe(2));
 
         // Forbidden classification → Redacted (lock), not Missing (AC #8).
         rendered.FindAll("[data-testid=\"console-page-audit-trail-changed-path\"] [data-fc-disclosure=\"redacted\"]")
@@ -315,7 +315,7 @@ public sealed class AuditTrailPageTests
             Arg.Is<string>(c => c == "cur-1"), Arg.Any<int?>(), Arg.Is<string>(f => f == null), Arg.Any<CancellationToken>());
 
         // No client-side hiding of returned rows (AC #5).
-        rendered.FindAll("[data-testid=\"console-page-audit-trail-row\"]").Count.ShouldBe(1);
+        rendered.FindAll("[data-testid=\"console-page-audit-trail-table\"] tbody tr").Count.ShouldBe(1);
     }
 
     [Fact]
@@ -353,7 +353,7 @@ public sealed class AuditTrailPageTests
 
         // AC #6: "filtered" is a server capability only — the page MUST NOT render any filter control that
         // implies unsupported client filtering works.
-        rendered.FindAll("input").ShouldBeEmpty();
+        rendered.FindAll("input, fluent-text-input").ShouldBeEmpty();
         rendered.FindAll("select").ShouldBeEmpty();
         rendered.FindAll("textarea").ShouldBeEmpty();
         rendered.FindAll("[type=\"search\"]").ShouldBeEmpty();
@@ -514,7 +514,7 @@ public sealed class AuditTrailPageTests
         IRenderedComponent<AuditTrail> rendered = Render(ctx);
 
         rendered.WaitForAssertion(() =>
-            rendered.FindAll("[data-testid=\"console-page-audit-trail-row\"]").Count.ShouldBe(2));
+            rendered.FindAll("[data-testid=\"console-page-audit-trail-table\"] tbody tr").Count.ShouldBe(2));
 
         // The redacted-kind row shows the policy-hidden lock affordance (never the missing affordance).
         rendered.FindAll("[data-testid=\"console-page-audit-trail-changed-path\"] [data-fc-disclosure=\"redacted\"]")

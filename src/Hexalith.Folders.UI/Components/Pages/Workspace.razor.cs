@@ -278,7 +278,7 @@ public partial class Workspace : ComponentBase, IDisposable
                 TrustDimensionDeriver.FromAuthorization(posture),
                 TenantScopeStateMapper.ResolveLabel(posture),
                 ObservedAtOrNull(_permissions?.Freshness),
-                "#console-page-workspace-section-access-evidence",
+                $"{ReloadHref()}#console-page-workspace-section-access-evidence",
                 "Access evidence section"),
             new TrustMatrixCell(
                 "Provider readiness",
@@ -292,21 +292,21 @@ public partial class Workspace : ComponentBase, IDisposable
                 TrustDimensionDeriver.FromDisposition(disposition),
                 ConsoleStatusText.ResolveReasonCategoryLabel(_status.LastFailureCategory),
                 ObservedAtOrNull(_status.Freshness),
-                "#console-page-workspace-section-diagnosis",
+                $"{ReloadHref()}#console-page-workspace-section-diagnosis",
                 "Diagnosis section"),
             new TrustMatrixCell(
                 "Lock state",
                 TrustDimensionDeriver.FromLockState(_lock?.LockState),
                 _lock?.LockState is { } lockState ? ConsoleStatusText.ResolveLockLabel(lockState) : "Lock evidence not available.",
                 ObservedAtOrNull(_lock?.Freshness),
-                "#console-page-workspace-section-lock-task-history",
+                $"{ReloadHref()}#console-page-workspace-section-lock-task-history",
                 "Lock/task history section"),
             new TrustMatrixCell(
                 "Folder metadata visibility",
                 _fileItems is null ? TrustDimensionState.Unknown : TrustDimensionState.Ready,
                 _fileItems is null ? "No workspace-bound metadata in scope." : "Metadata-only evidence available below.",
                 ObservedAtOrNull(_status.Freshness),
-                "#console-page-workspace-section-folder-metadata",
+                $"{ReloadHref()}#console-page-workspace-section-folder-metadata",
                 "Folder metadata section"),
             new TrustMatrixCell(
                 "Audit traceability",

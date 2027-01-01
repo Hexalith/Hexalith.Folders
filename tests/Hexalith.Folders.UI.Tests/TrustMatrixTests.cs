@@ -34,7 +34,7 @@ public sealed class TrustMatrixTests
         rendered.Find("[data-testid=\"trust-matrix\"]").ShouldNotBeNull();
         rendered.FindAll("[data-testid=\"trust-matrix-cell\"]").Count.ShouldBe(2);
         rendered.Markup.ShouldContain("Ready");
-        rendered.Find("a[href=\"/folders/f/audit-trail\"]").ShouldNotBeNull();
+        rendered.Find("fluent-link[href=\"/folders/f/audit-trail\"]").ShouldNotBeNull();
     }
 
     [Theory]
