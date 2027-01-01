@@ -5,6 +5,8 @@ status: built
 interactive: true
 review: medium
 baseline_revision: "cd50eea22b409939b86cbc0f92d13ebf65952677"
+blocked_at: "2027-01-01"
+blocked_reason: "Conditional closure stopped on 2027-01-01: hosted CI failed on 5bf26795 (https://github.com/Hexalith/Hexalith.Folders/actions/runs/53124799009) and cf8b0c3b (https://github.com/Hexalith/Hexalith.Folders/actions/runs/53131574846) in After unit tests hook -> Contracts.Tests ConsumerDocsConformanceTests.UiE2eTestCountsStayInLockstepAcrossDocsAndSource (docs/operations/e2e-ci-gates.md drifted at '45 non-accessibility', expected 53 after 11.19 expanded E2E from 68 to 83). Sync E2E doc counts, refresh PD10 if affected, and confirm green hosted CI on HEAD before closure."
 ---
 
 # Story 11.19 — Read-only console primitives

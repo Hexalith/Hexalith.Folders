@@ -56,6 +56,7 @@ Authorized developers and AI agents can persist folder lifecycle and file conten
 ## Notes
 
 - Decision: On 2026-12-05, Jerome authorized scoped execution for Story 12.7 under `docs/governance/approval-policy.md` (`DEC-A5-C9` already accepted and Story 12.1 done) and cleared its gate marker; Stories 12.4 and 12.5 stay held pending ordinary story execution authorization and their open story prerequisites.
+- Decision: On 2027-01-01, Jerome approved Decisions `C`, `D1`, and `E3` under `docs/governance/approval-policy.md`: keep Story `12.2` in `review` (awaiting Platform Story `10.1` staging gate) and Story `12.6` held `in-progress` (awaiting formal EventStore `#441` release handoff and production `/process/authorize` policy); keep Story `12.3` blocked with the no-performance-investigation / no-runtime-edit hold intact while authorizing one zero-code clean-load check of unchanged `WorkspaceContentDurabilityAcceptanceTests` on current EventStore `8.1.1` (stop immediately if it still times out); keep Stories `12.4` and `12.5` held until Wave 1 (`B`) and `D1` finish.
 
 ### Story 12.6 unblock decision (2026-12-08)
 

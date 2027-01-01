@@ -3,8 +3,8 @@ ticket: 3
 status: in-progress
 type: "bugfix"
 baseline_revision: "aa54404301aacfdb716ff20160d16ea719219970"
-blocked_at: "2026-12-27"
-blocked_reason: "2026-12-27 lower-load result on Folders 8c8eca6f and EventStore 062e2d883: the concurrent winner passed, then the first published batch range after restart returned 408 query_timeout in 2388.18 ms (line 474, 0 passed, 1 failed, 0 skipped). Both public bodies and invalid-batch rollback remain unverified. No safe material gain. Stop performance investigation. Still require an unskipped WorkspaceContentDurabilityAcceptanceTests pass on the current cohort with the two-second deadline, restart, integrity, replay, erasure and denial. Runtime changes require a separate decision."
+blocked_at: "2027-01-01"
+blocked_reason: "2026-12-27 lower-load result on Folders 8c8eca6f and EventStore 062e2d883: concurrent winner and restart passed, then first published batch range after restart returned 408 query_timeout in 2388.18 ms (line 474, 0 passed, 1 failed, 0 skipped); both public bodies and invalid-batch rollback unverified. No performance investigation and no runtime changes without a separate decision. On 2027-01-01 (Decision D1), Jerome authorized one zero-code clean-load check of unchanged WorkspaceContentDurabilityAcceptanceTests on current EventStore 8.1.1; stop immediately if it still times out. Still require an unskipped pass with the two-second deadline, restart, integrity, replay, erasure and denial."
 ---
 
 # Story 12.3 · Durable workspace file-content store and content-read source

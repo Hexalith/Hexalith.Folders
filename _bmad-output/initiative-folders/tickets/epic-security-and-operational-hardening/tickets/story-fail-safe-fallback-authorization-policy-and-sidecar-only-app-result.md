@@ -15,6 +15,8 @@ The [epic requirements](../epic-security-and-operational-hardening.md#requiremen
 
 On 2026-12-27, [hosted CI on the later CI/CD revision](https://github.com/Hexalith/Hexalith.Folders/actions/runs/52098006255/job/161092093017) failed the exact-probe case in `FoldersHostSecurityEnrollmentTests`. All 14 cases in that class passed locally on `2c331c6f` in Release. The hosted discrepancy remains open.
 
+On 2027-01-01, post-`c585138b` hosted CI ([run `53003782133`](https://github.com/Hexalith/Hexalith.Folders/actions/runs/53003782133) on `cd50eea2`) passed `Hexalith.Folders.Server.Tests` (`2,253` ordinary + `11` explicit Keycloak, zero failures), clearing the `FoldersHostSecurityEnrollmentTests` discrepancy. Story `13.2` stays in `review` (`built`) under Jerome's `2027-01-01` Decision B until hosted CI on `HEAD` passes green (currently blocked by unrelated `11.19` E2E doc-count drift on `5bf26795`/`cf8b0c3b` and `AppHost.Tests` `FoldersDevelopmentCatalogCompositionTests` on `cd50eea2`); pre-existing `F28` remains deferred in `deferred-work.md`.
+
 Applied all 28 confirmed review patches (2 resolved decisions D1 Option 1 and D2 Option 1 + 26 code/doc/test patches) recorded on 2026-12-26 in `story-fail-safe-fallback-authorization-policy-and-sidecar-only-app-plan.md`, plus 2 post-review fixes caught by the fresh two-group medium-depth review (`FoldersAuthenticationServiceCollectionExtensions.cs`).
 
 ## Verification & AC Proof
