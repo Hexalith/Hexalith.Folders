@@ -11,6 +11,7 @@ using Hexalith.Folders.Testing.Authentication;
 using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -19,16 +20,94 @@ using Xunit;
 
 namespace Hexalith.Folders.Server.Tests;
 
-public sealed class ArchiveFolderEndpointTests
+public sealed class ArchiveFolderEndpointTests(
+    ArchiveFolderEndpointTests.HostFixture fixture)
+    : IClassFixture<ArchiveFolderEndpointTests.HostFixture>
 {
+    public sealed class HostFixture : IAsyncLifetime
+    {
+        private readonly RecordingEventStoreGatewayClient _gateway = new();
+        private readonly MutableTenantContextAccessor _tenant = new();
+        private WebApplication? _app;
+
+        internal WebApplication App => _app ?? throw new InvalidOperationException("HostFixture is not initialized.");
+
+        internal SharedAppHandle Configure(RecordingEventStoreGatewayClient gateway, string? tenantId, string? principalId)
+        {
+            _gateway.Delegate = gateway;
+            _tenant.Configure(tenantId, principalId);
+            return new(App);
+        }
+
+        public async ValueTask InitializeAsync()
+        {
+            WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+            {
+                EnvironmentName = Microsoft.Extensions.Hosting.Environments.Development,
+            });
+            builder.WebHost.UseTestServer();
+            builder.Services.AddFoldersServerTestDefaults();
+            builder.Services.AddFoldersServer();
+            builder.Services.AddInMemoryFolderRepository();
+            builder.Services.RemoveAll<IEventStoreGatewayClient>();
+            builder.Services.AddSingleton<IEventStoreGatewayClient>(_gateway);
+            builder.Services.RemoveAll<ITenantContextAccessor>();
+            builder.Services.AddSingleton<ITenantContextAccessor>(_tenant);
+
+            _app = builder.Build();
+            _app.MapFoldersServerEndpoints();
+            await _app.StartAsync().ConfigureAwait(false);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_app is not null)
+            {
+                await _app.StopAsync().ConfigureAwait(false);
+                await _app.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    internal readonly struct SharedAppHandle(WebApplication app) : IAsyncDisposable
+    {
+        internal HttpClient GetTestClient() => app.GetTestClient();
+
+        internal Task StopAsync(CancellationToken cancellationToken = default)
+        {
+            _ = app;
+            _ = cancellationToken;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class MutableTenantContextAccessor : ITenantContextAccessor
+    {
+        private string? _tenantId;
+        private string? _principalId;
+
+        internal void Configure(string? tenantId, string? principalId)
+        {
+            _tenantId = tenantId;
+            _principalId = principalId;
+        }
+
+        public string? AuthoritativeTenantId => _tenantId;
+
+        public string? PrincipalId => _principalId;
+
+        public bool HasAuthenticatedTenantContext => !string.IsNullOrWhiteSpace(_tenantId) && !string.IsNullOrWhiteSpace(_principalId);
+    }
     [Fact]
     public async Task ArchiveFolderEndpointShouldSubmitExistingArchiveCommandAndReturnAcceptedShape()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/folders/folder-a/archive")
             {
                 Content = JsonContent.Create(new
@@ -80,10 +159,10 @@ public sealed class ArchiveFolderEndpointTests
     public async Task ArchiveFolderEndpointShouldRejectMissingRequiredHeadersBeforeGatewaySubmit(string headerName)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
             request.Headers.Remove(headerName);
 
@@ -113,10 +192,10 @@ public sealed class ArchiveFolderEndpointTests
                 hasPayload ? JsonSerializer.SerializeToElement(new { idempotentReplay = false }) : null,
                 MessageId: "original-execution-id"),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -142,10 +221,10 @@ public sealed class ArchiveFolderEndpointTests
                 "correlation-a",
                 JsonSerializer.SerializeToElement(new { status = "accepted", failureCode = "UnknownProviderOutcome", idempotentReplay = false })),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -171,10 +250,10 @@ public sealed class ArchiveFolderEndpointTests
                 "correlation-a",
                 JsonSerializer.SerializeToElement(new { idempotentReplay = true })),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -214,10 +293,10 @@ public sealed class ArchiveFolderEndpointTests
                 detail: "folder folder-a rejected by internal gateway",
                 correlationId: "correlation-gateway"),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -254,10 +333,10 @@ public sealed class ArchiveFolderEndpointTests
                 correlationId: "correlation-gateway",
                 reasonCode: reasonCode),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -301,10 +380,10 @@ public sealed class ArchiveFolderEndpointTests
                 correlationId: "correlation-gateway",
                 reasonCode: reasonCode),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -356,10 +435,10 @@ public sealed class ArchiveFolderEndpointTests
                 correlationId: "correlation-gateway",
                 reasonCode: reasonCode),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -405,10 +484,10 @@ public sealed class ArchiveFolderEndpointTests
                 correlationId: "correlation-gateway",
                 reasonCode: reasonCode),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -434,10 +513,10 @@ public sealed class ArchiveFolderEndpointTests
     public async Task ArchiveFolderEndpointShouldReturnSchemaVersionHintWithoutGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest(requestSchemaVersion: "V1");
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -461,10 +540,10 @@ public sealed class ArchiveFolderEndpointTests
     public async Task ArchiveFolderEndpointShouldRejectMalformedIdempotencyKeyBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
             request.Headers.Remove("Idempotency-Key");
             request.Headers.Add("Idempotency-Key", "idempotency key");
@@ -485,10 +564,10 @@ public sealed class ArchiveFolderEndpointTests
     public async Task ArchiveFolderEndpointShouldReturnUnauthenticatedWhenTenantContextIsMissing()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, tenantId: null, principalId: null).ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, tenantId: null, principalId: null).ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -513,10 +592,10 @@ public sealed class ArchiveFolderEndpointTests
     public async Task ArchiveFolderEndpointShouldRejectWhenRequiredEnvelopeHeaderIsMissing(string headerName)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
             request.Headers.Remove(headerName);
 
@@ -536,10 +615,10 @@ public sealed class ArchiveFolderEndpointTests
     public async Task ArchiveFolderEndpointShouldRejectMalformedJsonBodyBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/folders/folder-a/archive")
             {
                 Content = new StringContent("{ this is not valid json", System.Text.Encoding.UTF8, "application/json"),
@@ -568,10 +647,10 @@ public sealed class ArchiveFolderEndpointTests
     public async Task ArchiveFolderEndpointShouldRejectBodyWithUnknownFieldsBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/folders/folder-a/archive")
             {
                 Content = JsonContent.Create(new
@@ -601,10 +680,10 @@ public sealed class ArchiveFolderEndpointTests
     public async Task ArchiveFolderEndpointShouldRejectBodyWithNullRequiredFieldsBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/folders/folder-a/archive")
             {
                 Content = JsonContent.Create(new
@@ -648,10 +727,10 @@ public sealed class ArchiveFolderEndpointTests
                 detail: "internal gateway exception text",
                 correlationId: "correlation-gateway"),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -697,10 +776,10 @@ public sealed class ArchiveFolderEndpointTests
         {
             Response = new SubmitCommandResponse(gatewayCorrelationId),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
-            using HttpClient client = new() { BaseAddress = new Uri(app.Urls.First()) };
+            using HttpClient client = app.GetTestClient();
             using HttpRequestMessage request = CreateValidArchiveRequest();
 
             using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -731,29 +810,11 @@ public sealed class ArchiveFolderEndpointTests
         }
     }
 
-    private static async Task<WebApplication> StartAppAsync(
+    private Task<SharedAppHandle> StartAppAsync(
         RecordingEventStoreGatewayClient gateway,
         string? tenantId,
         string? principalId)
-    {
-        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
-        {
-            EnvironmentName = Microsoft.Extensions.Hosting.Environments.Development,
-        });
-        builder.Configuration["urls"] = "http://127.0.0.1:0";
-        builder.Services.AddFoldersServerTestDefaults();
-        builder.Services.AddFoldersServer();
-        builder.Services.AddInMemoryFolderRepository();
-        builder.Services.RemoveAll<IEventStoreGatewayClient>();
-        builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
-        builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
-
-        WebApplication app = builder.Build();
-        app.MapFoldersServerEndpoints();
-        await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
-        return app;
-    }
+        => Task.FromResult(fixture.Configure(gateway, tenantId, principalId));
 
     private static HttpRequestMessage CreateValidArchiveRequest(string requestSchemaVersion = "v1")
     {

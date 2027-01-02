@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Xml.Linq;
 using Hexalith.Folders.Client.Idempotency;
 using Newtonsoft.Json.Linq;
@@ -13,10 +14,54 @@ public sealed partial class ClientGenerationTests
     private static readonly Lazy<string> InputValidationGenerator = new(() =>
     {
         string project = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "Generation", "Hexalith.Folders.Client.Generation.csproj");
+        string assembly = Path.Combine(Path.GetDirectoryName(project)!, "bin", BuildConfiguration, "net11.0", "Hexalith.Folders.Client.Generation.dll");
+        if (File.Exists(assembly))
+        {
+            return assembly;
+        }
+
         ProcessResult build = RunProcess("dotnet", $"build \"{project}\" -c \"{BuildConfiguration}\" -m:1 -nr:false -p:NuGetAudit=false -v:q", RepositoryRoot, 120_000);
         build.ExitCode.ShouldBe(0, RedactDiagnosticOutput(build.Output, RepositoryRoot));
-        return Path.Combine(Path.GetDirectoryName(project)!, "bin", BuildConfiguration, "net11.0", "Hexalith.Folders.Client.Generation.dll");
+        return assembly;
     });
+
+    private static readonly Lazy<MethodInfo> InputValidationGeneratorEntryPoint = new(() =>
+    {
+        Assembly loaded = Assembly.LoadFrom(InputValidationGenerator.Value);
+        return loaded.EntryPoint
+            ?? throw new InvalidOperationException($"Generator assembly '{InputValidationGenerator.Value}' does not expose an entry point.");
+    });
+
+    private static ProcessResult RunInputValidationGeneratorInProcess(
+        string repositoryRoot,
+        string contractPath,
+        string configurationPath,
+        string outputPath,
+        string clientPath)
+    {
+        string[] args =
+        [
+            "--repository-root",
+            repositoryRoot,
+            "--contract",
+            contractPath,
+            "--configuration",
+            configurationPath,
+            "--output",
+            outputPath,
+            "--client",
+            clientPath,
+        ];
+        try
+        {
+            object? result = InputValidationGeneratorEntryPoint.Value.Invoke(null, [args]);
+            return new(result is int exitCode ? exitCode : 0, string.Empty);
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is { } inner)
+        {
+            return new(1, inner.ToString());
+        }
+    }
 
     [Theory]
     [InlineData("")]
@@ -293,9 +338,7 @@ public sealed partial class ClientGenerationTests
             string afterFirstHelpers = File.ReadAllText(output);
 
             string configuration = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "nswag.json");
-            ProcessResult second = RunProcess("dotnet",
-                $"\"{InputValidationGenerator.Value}\" --repository-root \"{RepositoryRoot}\" --contract \"{contractPath}\" --configuration \"{configuration}\" --output \"{output}\" --client \"{client}\"",
-                temp, 120_000);
+            ProcessResult second = RunInputValidationGeneratorInProcess(RepositoryRoot, contractPath, configuration, output, client);
             second.ExitCode.ShouldBe(0, RedactDiagnosticOutput(second.Output, temp));
 
             File.ReadAllText(client).ShouldBe(afterFirstClient);
@@ -436,9 +479,7 @@ public sealed partial class ClientGenerationTests
 
             string configuration = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "nswag.json");
             string contractPath = Path.Combine(temp, "contract.yaml");
-            ProcessResult second = RunProcess("dotnet",
-                $"\"{InputValidationGenerator.Value}\" --repository-root \"{RepositoryRoot}\" --contract \"{contractPath}\" --configuration \"{configuration}\" --output \"{outputPath}\" --client \"{clientPath}\"",
-                temp, 120_000);
+            ProcessResult second = RunInputValidationGeneratorInProcess(RepositoryRoot, contractPath, configuration, outputPath, clientPath);
             second.ExitCode.ShouldBe(0, RedactDiagnosticOutput(second.Output, temp));
             File.ReadAllText(clientPath).ShouldBe(afterFirst);
         });
@@ -527,9 +568,7 @@ public sealed partial class ClientGenerationTests
         File.WriteAllText(output, "existing-helper-output");
         string contractPath = SaveInputValidationContract(temp, contract);
         string configuration = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "nswag.json");
-        ProcessResult result = RunProcess("dotnet",
-            $"\"{InputValidationGenerator.Value}\" --repository-root \"{RepositoryRoot}\" --contract \"{contractPath}\" --configuration \"{configuration}\" --output \"{output}\" --client \"{client}\"",
-            temp, 120_000);
+        ProcessResult result = RunInputValidationGeneratorInProcess(RepositoryRoot, contractPath, configuration, output, client);
         return (result, client, output);
     }
 
@@ -735,9 +774,7 @@ public sealed partial class ClientGenerationTests
         File.Copy(Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "Generated", "HexalithFoldersClient.g.cs"), client);
         File.WriteAllText(output, "existing-helper-output");
         string configuration = Path.Combine(RepositoryRoot, "src", "Hexalith.Folders.Client", "nswag.json");
-        return RunProcess("dotnet",
-            $"\"{InputValidationGenerator.Value}\" --repository-root \"{repositoryRoot}\" --contract \"{contractPath}\" --configuration \"{configuration}\" --output \"{output}\" --client \"{client}\"",
-            temp, 120_000);
+        return RunInputValidationGeneratorInProcess(repositoryRoot, contractPath, configuration, output, client);
     }
 
     private static void AssertInputValidationOutputsUntouched(string temp)

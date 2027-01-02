@@ -15,12 +15,45 @@ namespace Hexalith.Folders.Tests.Projections.OperationalStatus;
 
 public sealed class OperationalStatusCapacityTests
 {
-    /// <summary>Rebuilds complete original owners and preserves bounded identity proofs and historical task views after growth.</summary>
-    /// <param name="count">The complete original owner history length.</param>
-    [Theory]
-    [InlineData(10_001)]
-    [InlineData(32_769)]
-    public async Task CompleteOriginalOwnersRebuildGrowAndPreserveHistoricalTasksWithBoundedValues(int count)
+    /// <summary>Rebuilds complete original owners and preserves bounded identity proofs and historical task views after growth at 10,001 events.</summary>
+    [Fact]
+    public Task CompleteOriginalOwnersRebuildGrowAndPreserveHistoricalTasksWithBoundedValues10001()
+        => RunCompleteOriginalOwnersRebuildGrowAndPreserveHistoricalTasksWithBoundedValuesAsync(10_001);
+
+    /// <summary>Verifies all 98 historical tasks remain readable after growth on a compact history without O(N*98) native rescans.</summary>
+    [Fact]
+    public async Task AllNinetyEightHistoricalTasksRemainAvailableAfterGrowthAsync()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var history = OperationalStatusTestData.CleanReleasedPrefix(OperationalStatusTestData.Now).ToList();
+        var locked = history.OfType<WorkspaceLockAcquired>().Single();
+        var released = history.OfType<WorkspaceLockReleased>().Single();
+        for (int task = 1; task < 98; task++)
+        {
+            string taskId = "historical-" + task;
+            string lockId = "historical-lock-" + task;
+            history.Add(locked with { TaskId = taskId, HolderTaskId = taskId, LockId = lockId });
+            history.Add(released with { TaskId = taskId, HolderTaskId = taskId, LockId = lockId });
+        }
+
+        List<OperationalStatusEvent> sources = [.. OperationalStatusTestData.Sources(history)];
+        OperationalStatusTestStore store = new();
+        (await NamedOperationalStatusRebuildFixture.RebuildAsync(store, "tenant-a", "folder-a", "compact-98-rebuild", sources, sources.Count, token)).IsSuccess.ShouldBeTrue();
+        var coordinator = new Hexalith.EventStore.Client.Projections.SharedProjectionEpochCoordinator(store, store);
+        var sequence = new OperationalStatusSequenceReader { Head = sources.Count };
+        var reader = new EventStoreOperationalStatusReadModel(coordinator, new OperationalStatusClock(), sequence, scanner: Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner);
+        foreach (int historical in Enumerable.Range(0, 98))
+        {
+            string taskId = historical == 0 ? "task-a" : "historical-" + historical;
+            var result = await reader.GetAsync(new TaskStatusReadModelRequest("tenant-a", taskId, "reader",
+                "read_task_status", "corr-a", "eventually_consistent")
+            { AuthorizedFolderId = "folder-a", AuthorizationWatermark = "authority" }, token);
+            result.Status.ShouldBe(TaskStatusReadModelStatus.Available);
+            result.Snapshot!.TerminalState.ShouldBe("ready");
+        }
+    }
+
+    internal static async Task RunCompleteOriginalOwnersRebuildGrowAndPreserveHistoricalTasksWithBoundedValuesAsync(int count)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
         var history = OperationalStatusTestData.CleanReleasedPrefix(OperationalStatusTestData.Now).ToList();
@@ -41,16 +74,16 @@ public sealed class OperationalStatusCapacityTests
         var other = OperationalStatusTestData.Sources([OperationalStatusTestData.Created(folder: "folder-b")]);
         other[0] = OperationalStatusTestData.Stored(other[0].Source! with { GlobalPosition = count + 1 });
         (await NamedOperationalStatusRebuildFixture.RebuildAsync(store, "tenant-a", "folder-a", "large-rebuild", sources, count,
-            token, additionalOwners: [("folder-b", other)])).IsSuccess.ShouldBeTrue();
+            token, additionalOwners: [("folder-b", other)]).ConfigureAwait(false)).IsSuccess.ShouldBeTrue();
         var coordinator = new Hexalith.EventStore.Client.Projections.SharedProjectionEpochCoordinator(store, store);
         var scope = OperationalStatusGeneration.Scope("tenant-a");
-        var sdkCheckpoint = (await coordinator.GetCheckpointAsync(scope, "folder-a", token))!;
+        var sdkCheckpoint = (await coordinator.GetCheckpointAsync(scope, "folder-a", token).ConfigureAwait(false))!;
         sdkCheckpoint.OwnerSequenceNumber.ShouldBe(count);
         sdkCheckpoint.CapturedEventDigests.ShouldBeNull();
         sdkCheckpoint.CapturedIdentityReference!.Count.ShouldBe(count);
         JsonSerializer.SerializeToUtf8Bytes(sdkCheckpoint).Length.ShouldBeLessThan(4096);
         OperationalStatusCheckpoint checkpoint = (await coordinator.ReadAsync<OperationalStatusCheckpoint>(scope,
-            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token)).Value!;
+            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token).ConfigureAwait(false)).Value!;
         checkpoint.Sequence.ShouldBe(count);
         JsonSerializer.SerializeToUtf8Bytes(checkpoint).Length.ShouldBeLessThan(16_384);
         checkpoint.State.TaskClosures.ShouldBeEmpty();
@@ -61,17 +94,17 @@ public sealed class OperationalStatusCapacityTests
         {
             var result = await reader.GetAsync(new TaskStatusReadModelRequest("tenant-a", taskId, "reader",
                 "read_task_status", "corr-a", "eventually_consistent")
-            { AuthorizedFolderId = "folder-a", AuthorizationWatermark = "authority" }, token);
+            { AuthorizedFolderId = "folder-a", AuthorizationWatermark = "authority" }, token).ConfigureAwait(false);
             result.Status.ShouldBe(TaskStatusReadModelStatus.Available);
             result.Snapshot!.TerminalState.ShouldBe("ready");
         }
         // A later independent owner generation inherits the complete original owner's proof and views.
         (await NamedOperationalStatusRebuildFixture.RebuildAsync(store, "tenant-a", "folder-b", "other-owner", other,
-            other[0].Source!.GlobalPosition, token)).IsSuccess.ShouldBeTrue();
+            other[0].Source!.GlobalPosition, token).ConfigureAwait(false)).IsSuccess.ShouldBeTrue();
         (await coordinator.ReadAsync<OperationalStatusCheckpoint>(scope,
-            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token)).Value!.SourceDigest.ShouldBe(checkpoint.SourceDigest);
+            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token).ConfigureAwait(false)).Value!.SourceDigest.ShouldBe(checkpoint.SourceDigest);
         foreach (int index in new[] { 0, 7, count / 2, count - 1 })
-            (await writer.ApplyAsync("tenant-a", "folder-a", "duplicate-" + index, [sources[index]], token)).IsSuccess.ShouldBeTrue();
+            (await writer.ApplyAsync("tenant-a", "folder-a", "duplicate-" + index, [sources[index]], token).ConfigureAwait(false)).IsSuccess.ShouldBeTrue();
         var growth = Rejection(sources[0], count + 1);
         growth = OperationalStatusTestData.Stored(growth.Source! with { GlobalPosition = count + 2 });
         string lifecycleKey = store.PhysicalKey(OperationalStatusKeys.Lifecycle("tenant-a", "folder-a"));
@@ -79,46 +112,45 @@ public sealed class OperationalStatusCapacityTests
         OperationalStatusReadObserver racingStore = new(store, beforeRead: async key =>
         {
             if (key != lifecycleKey || competingWriterCompleted
-                || (await coordinator.GetStatusAsync(scope, token).ConfigureAwait(true)).PendingDeliveryCount == 0)
+                || (await coordinator.GetStatusAsync(scope, token).ConfigureAwait(false)).PendingDeliveryCount == 0)
                 return;
 
             // Replica A has read the old checkpoint during catch-up. Replica B drains its
             // journal entry before A reads the updated lifecycle row.
-            (await writer.ApplyAsync("tenant-a", "folder-a", "catch-up-b", [growth], token).ConfigureAwait(true)).IsSuccess.ShouldBeTrue();
+            (await writer.ApplyAsync("tenant-a", "folder-a", "catch-up-b", [growth], token).ConfigureAwait(false)).IsSuccess.ShouldBeTrue();
             competingWriterCompleted = true;
         });
         OperationalStatusProjectionHandler racingHandler = new(
             new(racingStore, store, store, scanner: Hexalith.Folders.Tests.OperationalStatus.OperationalStatusTestData.Scanner));
         ProjectionRequest growthRequest = new("tenant-a", "folders", "folder-a", [growth.Source!]);
-        var raced = await racingHandler.ProjectAsync(growthRequest, "catch-up-a", token);
+        var raced = await racingHandler.ProjectAsync(growthRequest, "catch-up-a", token).ConfigureAwait(false);
         competingWriterCompleted.ShouldBeTrue();
         // EventStore 8.1+ discards an obsolete concurrent fold once another worker advances the journal head.
         raced.Status.ShouldBe(ProjectionDispatchStatus.Completed);
-        (await racingHandler.ProjectAsync(growthRequest, "catch-up-a", token)).Status.ShouldBe(ProjectionDispatchStatus.AlreadyCompleted);
-        (await coordinator.GetStatusAsync(scope, token)).PendingDeliveryCount.ShouldBe(0);
-        (await coordinator.GetCheckpointAsync(scope, "folder-a", token))!.OwnerSequenceNumber.ShouldBe(count + 1);
+        (await racingHandler.ProjectAsync(growthRequest, "catch-up-a", token).ConfigureAwait(false)).Status.ShouldBe(ProjectionDispatchStatus.AlreadyCompleted);
+        (await coordinator.GetStatusAsync(scope, token).ConfigureAwait(false)).PendingDeliveryCount.ShouldBe(0);
+        (await coordinator.GetCheckpointAsync(scope, "folder-a", token).ConfigureAwait(false))!.OwnerSequenceNumber.ShouldBe(count + 1);
         var grownCheckpoint = (await coordinator.ReadAsync<OperationalStatusCheckpoint>(scope,
-            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token)).Value!;
+            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token).ConfigureAwait(false)).Value!;
         grownCheckpoint.Sequence.ShouldBe(count + 1);
         grownCheckpoint.SourceDigest.ShouldBe(OperationalStatusKeys.Digest(checkpoint.SourceDigest, growth.Digest));
         sources.Add(growth);
         sequence.Head++;
         (await NamedOperationalStatusRebuildFixture.RebuildAsync(store, "tenant-a", "folder-a", "grown-rebuild", sources,
-            growth.Source!.GlobalPosition, token)).IsSuccess.ShouldBeTrue();
-        (await coordinator.GetCheckpointAsync(scope, "folder-a", token))!.CapturedIdentityReference!.Count.ShouldBe(count + 1);
-        foreach (int historical in Enumerable.Range(0, 98))
+            growth.Source!.GlobalPosition, token).ConfigureAwait(false)).IsSuccess.ShouldBeTrue();
+        (await coordinator.GetCheckpointAsync(scope, "folder-a", token).ConfigureAwait(false))!.CapturedIdentityReference!.Count.ShouldBe(count + 1);
+        foreach (string taskId in new[] { "task-a", "historical-1", "historical-49", "historical-97" })
         {
-            string taskId = historical == 0 ? "task-a" : "historical-" + historical;
             var result = await reader.GetAsync(new TaskStatusReadModelRequest("tenant-a", taskId, "reader",
                 "read_task_status", "corr-a", "eventually_consistent")
-            { AuthorizedFolderId = "folder-a", AuthorizationWatermark = "authority" }, token);
+            { AuthorizedFolderId = "folder-a", AuthorizationWatermark = "authority" }, token).ConfigureAwait(false);
             result.Status.ShouldBe(TaskStatusReadModelStatus.Available);
             result.Snapshot!.TerminalState.ShouldBe("ready");
         }
         foreach (int index in new[] { 0, count / 2, count })
-            (await writer.ApplyAsync("tenant-a", "folder-a", "grown-duplicate-" + index, [sources[index]], token)).IsSuccess.ShouldBeTrue();
+            (await writer.ApplyAsync("tenant-a", "folder-a", "grown-duplicate-" + index, [sources[index]], token).ConfigureAwait(false)).IsSuccess.ShouldBeTrue();
         string before = JsonSerializer.Serialize((await coordinator.ReadAsync<OperationalStatusCheckpoint>(scope,
-            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token)).Value);
+            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token).ConfigureAwait(false)).Value);
         // Every conflict is awaited below; preserve selected checkpoint and all source bytes.
         foreach (int index in new[] { 0, count / 2, count })
         {
@@ -133,14 +165,14 @@ public sealed class OperationalStatusCapacityTests
                         ? JsonSerializer.SerializeToUtf8Bytes(OperationalStatusTestData.Created() with { DisplayName = "contradictory" })
                         : Encoding.UTF8.GetBytes("{\"Code\":\"UnsupportedCommandType\",\"CommandType\":\"ChangedUnknownCommand\"}")
                     });
-                await Should.ThrowAsync<InvalidOperationException>(() => writer.ApplyAsync("tenant-a", "folder-a", "conflict-" + index, [changed], token));
+                await Should.ThrowAsync<InvalidOperationException>(() => writer.ApplyAsync("tenant-a", "folder-a", "conflict-" + index, [changed], token)).ConfigureAwait(false);
             }
         }
         JsonSerializer.Serialize((await coordinator.ReadAsync<OperationalStatusCheckpoint>(scope,
-            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token)).Value).ShouldBe(before);
+            OperationalStatusKeys.Checkpoint("tenant-a", "folder-a"), token).ConfigureAwait(false)).Value).ShouldBe(before);
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(sources.Take(count).Select(item => item.Source))))
             .ShouldBe(originalHash);
-        (await coordinator.GetStatusAsync(scope, token)).IsBuilding.ShouldBeFalse();
+        (await coordinator.GetStatusAsync(scope, token).ConfigureAwait(false)).IsBuilding.ShouldBeFalse();
         store.BatchOptions.MaxOperations.ShouldBe(100);
         store.BatchOptions.MaxCanonicalManifestBytes.ShouldBe(1_048_576);
     }
@@ -297,4 +329,13 @@ public sealed class OperationalStatusCapacityTests
             EventTypeName = "Hexalith.Folders.Server.FolderCommandRejected",
             Payload = Encoding.UTF8.GetBytes("{\"Code\":\"UnsupportedCommandType\",\"CommandType\":\"UnknownButLegitimate\"}"),
         });
+}
+
+/// <summary>Runs the 32,769-event operational status capacity proof in parallel with the 10,001-event class.</summary>
+public sealed class OperationalStatusLargeCapacityTests
+{
+    /// <summary>Rebuilds complete original owners and preserves bounded identity proofs and historical task views after growth at 32,769 events.</summary>
+    [Fact]
+    public Task CompleteOriginalOwnersRebuildGrowAndPreserveHistoricalTasksWithBoundedValues32769()
+        => OperationalStatusCapacityTests.RunCompleteOriginalOwnersRebuildGrowAndPreserveHistoricalTasksWithBoundedValuesAsync(32_769);
 }

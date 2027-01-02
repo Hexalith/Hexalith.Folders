@@ -17,7 +17,6 @@ using Xunit;
 /// PERSISTENT degraded-mode banner, and the single heading still render (no crash), which is why catching
 /// <c>HttpRequestException</c>/<c>TaskCanceledException</c> on the primary read is mandatory.
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
 public sealed class IncidentRouteSmokeTests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
 {
     private readonly PlaywrightFixture _playwright;

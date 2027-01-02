@@ -1,13 +1,16 @@
-namespace Hexalith.Folders.UI.E2E.Tests.Fixtures;
+using Hexalith.Folders.UI.E2E.Tests.Fixtures;
 
 using Xunit;
 
+[assembly: AssemblyFixture(typeof(PlaywrightFixture))]
+
+namespace Hexalith.Folders.UI.E2E.Tests.Fixtures;
+
 /// <summary>
-/// xUnit collection that shares a single <see cref="PlaywrightFixture"/>
-/// across all UI E2E test classes, ensuring one browser launch per test run.
+/// Registers <see cref="PlaywrightFixture"/> as an xUnit v3 assembly fixture so all read-only UI E2E test
+/// classes share one browser launch while executing in parallel.
 /// </summary>
-[CollectionDefinition(Name)]
-public sealed class PlaywrightCollection : ICollectionFixture<PlaywrightFixture>
+public static class PlaywrightCollection
 {
     public const string Name = "Playwright";
 }

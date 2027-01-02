@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.DomainService;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Http;
 namespace Hexalith.Folders.Server.Queries;
 
 /// <summary>Reads explicit native File identity using isolated persisted metadata and two strict owner authorization passes.</summary>
+[EventStoreDomain("folders")]
 public sealed class FolderFileOwnerReadQueryHandler(LayeredFolderAuthorizationService authorization,
     IHttpContextAccessor accessor, IReadModelStore store, TimeProvider? clock = null) : IDomainQueryHandler
 {

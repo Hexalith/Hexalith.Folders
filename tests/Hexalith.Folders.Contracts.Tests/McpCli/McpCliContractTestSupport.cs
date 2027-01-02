@@ -85,15 +85,16 @@ internal static class McpCliContractTestSupport
         .Where(type => type.IsDefined(typeof(HexalithCommandAttribute)) || type.IsDefined(typeof(HexalithQueryAttribute)))
         .ToArray();
 
-    /// <summary>Loads YAML as a JSON tree so schema assertions preserve scalar kinds.</summary>
-    internal static JsonObject LoadSpine()
+    private static readonly Lazy<string> CachedSpineJson = new(() =>
     {
         string text = File.ReadAllText(Path.Combine(RepositoryRoot,
             "src/Hexalith.Folders.Contracts/openapi/hexalith.folders.v2.yaml"));
         object yaml = new DeserializerBuilder().WithAttemptingUnquotedStringTypeDeserialization().Build().Deserialize<object>(text);
-        string json = new SerializerBuilder().JsonCompatible().Build().Serialize(yaml);
-        return JsonNode.Parse(json)!.AsObject();
-    }
+        return new SerializerBuilder().JsonCompatible().Build().Serialize(yaml);
+    });
+
+    /// <summary>Loads YAML as a JSON tree so schema assertions preserve scalar kinds.</summary>
+    internal static JsonObject LoadSpine() => JsonNode.Parse(CachedSpineJson.Value)!.AsObject();
 
     /// <summary>Finds a spine operation by its stable operation ID.</summary>
     internal static JsonObject FindOperation(JsonObject spine, string operationId) => spine["paths"]!.AsObject()

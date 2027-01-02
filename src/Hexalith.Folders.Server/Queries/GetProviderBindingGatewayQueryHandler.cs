@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.ProviderReadiness;
@@ -7,6 +8,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized GetProviderBinding projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class GetProviderBindingGatewayQueryHandler(GatewayQueryExecutionSupport support,
     GetProviderBindingQueryHandler handler)
     : GatewayQueryHandler<GetProviderBinding>(support, EventuallyConsistent,

@@ -1,4 +1,0 @@
-* -text
-*.sh text eol=lf
-.gitattributes text eol=lf
-.gitignore text eol=lf

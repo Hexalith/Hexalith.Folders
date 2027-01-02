@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Contracts.Queries;
@@ -10,6 +11,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized GetRepositoryBinding projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class GetRepositoryBindingGatewayQueryHandler(GatewayQueryExecutionSupport support,
     FolderLifecycleStatusQueryHandler handler,
     IConfidentialOperationPolicySource? confidentialPolicySource = null)

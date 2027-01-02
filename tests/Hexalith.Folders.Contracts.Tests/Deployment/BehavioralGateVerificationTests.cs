@@ -16,7 +16,8 @@ namespace Hexalith.Folders.Contracts.Tests.Deployment;
 /// counterexamples (vacuous runs, silent filtering, skipped/failed outcomes, unexpected classes, and
 /// workflow/method-pin drift) rather than pinning static script text alone.
 /// </summary>
-public sealed partial class BehavioralGateVerificationTests
+public sealed partial class BehavioralGateVerificationTests(WarmPowerShellFixture pwsh)
+    : IClassFixture<WarmPowerShellFixture>
 {
     private const string HelperScriptPath = "tests/tools/behavioral-trx-gate-helpers.ps1";
     private const string BaselineGateScriptPath = "tests/tools/run-baseline-ci-gates.ps1";
@@ -605,7 +606,7 @@ public sealed partial class BehavioralGateVerificationTests
         AssertPsSubmoduleHelperBatchResults(declared, psCases);
     }
 
-    private static JsonDocument InvokeBehavioralTrxHelper(
+    private JsonDocument InvokeBehavioralTrxHelper(
         string? trxContent,
         IReadOnlyList<string> expectedClasses,
         IReadOnlyList<string> discoveredTests,
@@ -662,7 +663,7 @@ public sealed partial class BehavioralGateVerificationTests
         }
     }
 
-    private static JsonDocument InvokeMtpDiscoveryParser(
+    private JsonDocument InvokeMtpDiscoveryParser(
         IReadOnlyList<string> lines,
         int exitCode,
         IReadOnlyList<string> expectedClasses)
@@ -708,7 +709,7 @@ public sealed partial class BehavioralGateVerificationTests
         }
     }
 
-    private static void AssertPsSubmoduleHelperBatchResults(
+    private void AssertPsSubmoduleHelperBatchResults(
         IReadOnlyList<string> declaredPaths,
         IReadOnlyList<(string Text, bool RequireCommand, bool ExpectedPassed, string Context)> cases)
     {
@@ -781,30 +782,11 @@ public sealed partial class BehavioralGateVerificationTests
         }
     }
 
-    private static JsonDocument RunPowerShellJson(string scriptFilePath)
+    private JsonDocument RunPowerShellJson(string scriptFilePath)
     {
-        using Process process = new();
-        process.StartInfo = new ProcessStartInfo
-        {
-            FileName = "pwsh",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        process.StartInfo.ArgumentList.Add("-NoProfile");
-        process.StartInfo.ArgumentList.Add("-NonInteractive");
-        process.StartInfo.ArgumentList.Add("-File");
-        process.StartInfo.ArgumentList.Add(scriptFilePath);
-
-        process.Start().ShouldBeTrue("pwsh process must start for behavioral TRX helper tests.");
-
-        string stdout = process.StandardOutput.ReadToEnd();
-        string stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit(30_000).ShouldBeTrue("pwsh behavioral TRX helper invocation timed out.");
-        process.ExitCode.ShouldBe(0, $"pwsh helper invocation failed with exit code {process.ExitCode}: {stderr}");
-
-        return JsonDocument.Parse(stdout.Trim());
+        WarmPowerShellResult result = pwsh.RunScriptFile(scriptFilePath, workingDirectory: null, environment: null);
+        result.ExitCode.ShouldBe(0, $"pwsh helper invocation failed with exit code {result.ExitCode}: {result.StdErr}");
+        return JsonDocument.Parse(result.StdOut.Trim());
     }
 
     private static string BuildTrxXml(
@@ -875,4 +857,233 @@ public sealed partial class BehavioralGateVerificationTests
 
     [GeneratedRegex(@"'(?<value>Hexalith\.Folders\.[^']+)'", RegexOptions.CultureInvariant)]
     private static partial Regex QuotedSelectorPattern();
+}
+
+/// <summary>Result returned by an isolated runspace execution inside <see cref="WarmPowerShellFixture"/>.</summary>
+public sealed record WarmPowerShellResult(int ExitCode, string StdOut, string StdErr);
+
+/// <summary>
+/// Keeps a single warm <c>pwsh</c> worker process alive per test class and executes each test script inside a
+/// freshly created, isolated PowerShell <c>Runspace</c>, eliminating ~2.5s cold CLR/PowerShell startups per test
+/// without sharing global functions, working directory, or environment mutations across tests.
+/// </summary>
+public sealed class WarmPowerShellFixture : IDisposable
+{
+    private const string WorkerScript = """
+        $ErrorActionPreference = 'Stop'
+        $origOut = [Console]::Out
+        $origErr = [Console]::Error
+        while ($null -ne ($line = [Console]::In.ReadLine())) {
+            if ([string]::IsNullOrWhiteSpace($line)) { continue }
+            $req = $line | ConvertFrom-Json
+            $prevEnv = @{}
+            if ($null -ne $req.env) {
+                foreach ($prop in $req.env.PSObject.Properties) {
+                    $prevEnv[$prop.Name] = [Environment]::GetEnvironmentVariable($prop.Name)
+                    [Environment]::SetEnvironmentVariable($prop.Name, [string]$prop.Value)
+                }
+            }
+            $iss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault2()
+            $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($iss)
+            $rs.Open()
+            $ps = [System.Management.Automation.PowerShell]::Create()
+            $ps.Runspace = $rs
+            $stdoutLines = [System.Collections.Generic.List[string]]::new()
+            $stderrLines = [System.Collections.Generic.List[string]]::new()
+            $capturedOut = [System.IO.StringWriter]::new()
+            $capturedErr = [System.IO.StringWriter]::new()
+            $exitCode = 0
+            [Console]::SetOut($capturedOut)
+            [Console]::SetError($capturedErr)
+            try {
+                if (-not [string]::IsNullOrEmpty($req.workingDirectory)) {
+                    $null = $ps.AddCommand('Set-Location').AddParameter('LiteralPath', $req.workingDirectory).Invoke()
+                    $ps.Commands.Clear()
+                    $ps.Streams.ClearStreams()
+                }
+                $null = $ps.AddScript('param($p) $global:LASTEXITCODE = 0; & $p').AddArgument($req.scriptPath)
+                $results = $ps.Invoke()
+                foreach ($item in $results) {
+                    if ($null -ne $item) { $stdoutLines.Add($item.ToString()) }
+                }
+                foreach ($info in $ps.Streams.Information) {
+                    if ($null -ne $info) { $stdoutLines.Add($info.ToString()) }
+                }
+                foreach ($warn in $ps.Streams.Warning) {
+                    if ($null -ne $warn) { $stderrLines.Add($warn.ToString()) }
+                }
+                foreach ($err in $ps.Streams.Error) {
+                    if ($null -ne $err) { $stderrLines.Add($err.ToString()) }
+                }
+                $rawCode = $ps.Runspace.SessionStateProxy.GetVariable('LASTEXITCODE')
+                if ($null -ne $rawCode) { $exitCode = [int]$rawCode }
+                if ($exitCode -eq 0 -and $ps.HadErrors) { $exitCode = 1 }
+            } catch {
+                $stderrLines.Add($_.ToString())
+                $exitCode = 1
+            } finally {
+                [Console]::SetOut($origOut)
+                [Console]::SetError($origErr)
+                $directOut = $capturedOut.ToString()
+                if (-not [string]::IsNullOrEmpty($directOut)) { $stdoutLines.Add($directOut) }
+                $directErr = $capturedErr.ToString()
+                if (-not [string]::IsNullOrEmpty($directErr)) { $stderrLines.Add($directErr) }
+                $capturedOut.Dispose()
+                $capturedErr.Dispose()
+                $ps.Dispose()
+                $rs.Dispose()
+                foreach ($kv in $prevEnv.GetEnumerator()) {
+                    [Environment]::SetEnvironmentVariable($kv.Key, $kv.Value)
+                }
+            }
+            $resp = @{ exitCode = $exitCode; stdout = ($stdoutLines -join "`n"); stderr = ($stderrLines -join "`n") } | ConvertTo-Json -Compress
+            $origOut.WriteLine($resp)
+            $origOut.Flush()
+        }
+        """;
+
+    private readonly Lock _gate = new();
+    private string? _workerScriptPath;
+    private Process? _process;
+
+    /// <summary>Runs a PowerShell script file inside a fresh isolated runspace.</summary>
+    public WarmPowerShellResult RunScriptFile(
+        string scriptFilePath,
+        string? workingDirectory,
+        IReadOnlyDictionary<string, string>? environment)
+    {
+        lock (_gate)
+        {
+            Process process = EnsureStarted();
+            string payload = JsonSerializer.Serialize(new
+            {
+                scriptPath = scriptFilePath,
+                workingDirectory = workingDirectory ?? string.Empty,
+                env = environment,
+            });
+            process.StandardInput.WriteLine(payload);
+            process.StandardInput.Flush();
+
+            Task<string?> readTask = process.StandardOutput.ReadLineAsync();
+            if (!readTask.Wait(TimeSpan.FromSeconds(60)))
+            {
+                ResetWorker();
+                throw new TimeoutException("Warm PowerShell worker timed out waiting for script completion.");
+            }
+
+            string? line = readTask.Result;
+            if (line is null)
+            {
+                string err = process.StandardError.ReadToEnd();
+                ResetWorker();
+                throw new InvalidOperationException($"Warm PowerShell worker exited unexpectedly: {err}");
+            }
+
+            using JsonDocument document = JsonDocument.Parse(line);
+            JsonElement root = document.RootElement;
+            return new(
+                root.GetProperty("exitCode").GetInt32(),
+                root.GetProperty("stdout").GetString() ?? string.Empty,
+                root.GetProperty("stderr").GetString() ?? string.Empty);
+        }
+    }
+
+    /// <summary>Writes an inline PowerShell script to a temp file and runs it in an isolated runspace.</summary>
+    public WarmPowerShellResult RunInlineScript(
+        string scriptBody,
+        string? workingDirectory,
+        IReadOnlyDictionary<string, string>? environment)
+    {
+        string tempScript = Path.Combine(Path.GetTempPath(), $"hxf-pwsh-inline-{Guid.NewGuid():N}.ps1");
+        File.WriteAllText(tempScript, scriptBody, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        try
+        {
+            return RunScriptFile(tempScript, workingDirectory, environment);
+        }
+        finally
+        {
+            if (File.Exists(tempScript))
+            {
+                File.Delete(tempScript);
+            }
+        }
+    }
+
+    private Process EnsureStarted()
+    {
+        if (_process is { HasExited: false })
+        {
+            return _process;
+        }
+
+        ResetWorker();
+        _workerScriptPath = Path.Combine(Path.GetTempPath(), $"hxf-pwsh-worker-{Guid.NewGuid():N}.ps1");
+        File.WriteAllText(_workerScriptPath, WorkerScript, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        ProcessStartInfo start = new("pwsh")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        start.ArgumentList.Add("-NoLogo");
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-NonInteractive");
+        start.ArgumentList.Add("-File");
+        start.ArgumentList.Add(_workerScriptPath);
+
+        _process = Process.Start(start) ?? throw new InvalidOperationException("pwsh worker process could not start.");
+        return _process;
+    }
+
+    private void ResetWorker()
+    {
+        if (_process is not null)
+        {
+            try
+            {
+                if (!_process.HasExited)
+                {
+                    _process.StandardInput.Close();
+                    if (!_process.WaitForExit(2_000))
+                    {
+                        _process.Kill(entireProcessTree: true);
+                    }
+                }
+            }
+            catch
+            {
+                // Best-effort cleanup during reset/dispose.
+            }
+            finally
+            {
+                _process.Dispose();
+                _process = null;
+            }
+        }
+
+        if (_workerScriptPath is not null && File.Exists(_workerScriptPath))
+        {
+            try
+            {
+                File.Delete(_workerScriptPath);
+            }
+            catch
+            {
+                // Best-effort temp cleanup.
+            }
+
+            _workerScriptPath = null;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            ResetWorker();
+        }
+    }
 }

@@ -17,7 +17,6 @@ using Xunit;
 /// read-model-unavailable state — the page root and single heading still render (no crash), which is why
 /// catching <c>HttpRequestException</c>/<c>TaskCanceledException</c> on the primary read is mandatory.
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
 public sealed class AuditRouteSmokeTests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
 {
     private readonly PlaywrightFixture _playwright;

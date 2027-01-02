@@ -36,22 +36,21 @@ using Xunit;
 /// hyphenated <c>fluent-dialog</c> custom-element selector in the real rendered DOM).
 /// </para>
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
-public sealed class ResponsiveViewportSmokeTests : IAsyncLifetime
+public sealed class ResponsiveViewportSmokeTests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
 {
     // Synthetic identifiers only (AC #12) — never real tenant / folder / workspace data.
     private const string FolderId = "folder-123";
     private const string WorkspaceId = "workspace-abc";
 
     private readonly PlaywrightFixture _playwright;
-    // Each cold browser uses the same hermetic identity. Give each theory case its own request budget.
-    private readonly AspireConsoleHostFixture _host = new();
+    private readonly AspireConsoleHostFixture _host;
     private IBrowserContext? _context;
     private IPage? _page;
 
-    public ResponsiveViewportSmokeTests(PlaywrightFixture playwright)
+    public ResponsiveViewportSmokeTests(PlaywrightFixture playwright, AspireConsoleHostFixture host)
     {
         _playwright = playwright;
+        _host = host;
     }
 
     /// <summary>
@@ -96,28 +95,20 @@ public sealed class ResponsiveViewportSmokeTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await _host.InitializeAsync().ConfigureAwait(false);
         _context = await _playwright.CreateAuthenticatedContextAsync(_host.BaseAddress).ConfigureAwait(false);
         _page = await _context.NewPageAsync().ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
     {
-        try
+        if (_page is not null)
         {
-            if (_page is not null)
-            {
-                await _page.CloseAsync().ConfigureAwait(false);
-            }
-
-            if (_context is not null)
-            {
-                await _context.DisposeAsync().ConfigureAwait(false);
-            }
+            await _page.CloseAsync().ConfigureAwait(false);
         }
-        finally
+
+        if (_context is not null)
         {
-            await _host.DisposeAsync().ConfigureAwait(false);
+            await _context.DisposeAsync().ConfigureAwait(false);
         }
     }
 

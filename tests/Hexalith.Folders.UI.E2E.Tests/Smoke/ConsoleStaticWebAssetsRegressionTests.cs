@@ -18,7 +18,6 @@ using Xunit;
 /// CSS stylesheets and <c>_framework/blazor.web.js</c> (HTTP 200 with non-zero byte length), and initializes
 /// <c>window.Blazor</c> on the rendered console pages.
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
 public sealed class ConsoleStaticWebAssetsRegressionTests
     : IClassFixture<AspireConsoleHostFixture>,
       IClassFixture<InteractiveConsoleHostFixture>,

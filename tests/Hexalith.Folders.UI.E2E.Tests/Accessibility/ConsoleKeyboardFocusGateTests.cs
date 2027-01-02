@@ -26,8 +26,7 @@ using Xunit;
 /// CSS class names (project AC #13).
 /// </para>
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
-public sealed class ConsoleKeyboardFocusGateTests : IAsyncLifetime
+public sealed class ConsoleKeyboardFocusGateTests : IClassFixture<AccessibilityConsoleHostFixture>
 {
     // Generous upper bound on Tab presses: the shell chrome exposes only a handful of focusable controls before
     // the console content, so this comfortably traverses into and through the page content on every journey entry.
@@ -49,17 +48,13 @@ public sealed class ConsoleKeyboardFocusGateTests : IAsyncLifetime
 }";
 
     private readonly PlaywrightFixture _playwright;
-    // Each cold browser uses the same hermetic identity. Give each theory case its own request budget.
-    private readonly AccessibilityConsoleHostFixture _host = new();
+    private readonly AccessibilityConsoleHostFixture _host;
 
-    public ConsoleKeyboardFocusGateTests(PlaywrightFixture playwright)
+    public ConsoleKeyboardFocusGateTests(PlaywrightFixture playwright, AccessibilityConsoleHostFixture host)
     {
         _playwright = playwright;
+        _host = host;
     }
-
-    public ValueTask InitializeAsync() => _host.InitializeAsync();
-
-    public ValueTask DisposeAsync() => _host.DisposeAsync();
 
     [Theory]
     // Full keyboard-operability / visible-focus coverage across every route on the three critical journeys

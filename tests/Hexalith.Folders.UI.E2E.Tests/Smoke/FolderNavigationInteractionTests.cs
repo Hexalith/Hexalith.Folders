@@ -14,7 +14,6 @@ using Xunit;
 /// Proves the live circuit receives the input and the click and performs the server-side navigation to the folder
 /// detail route.
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
 public sealed class FolderNavigationInteractionTests : IClassFixture<InteractiveConsoleHostFixture>, IAsyncLifetime
 {
     private const string FolderId = "folder-e2e-1";

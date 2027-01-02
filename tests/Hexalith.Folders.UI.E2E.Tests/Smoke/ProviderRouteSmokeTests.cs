@@ -16,7 +16,6 @@ using Xunit;
 /// against the backend-less hermetic host the reads fail at the transport layer and the pages degrade to
 /// the §3.8 read-model-unavailable state — the page root and single heading still render (no crash).
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
 public sealed class ProviderRouteSmokeTests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
 {
     private readonly PlaywrightFixture _playwright;

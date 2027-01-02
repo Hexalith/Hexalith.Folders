@@ -1,35 +1,20 @@
 name: Folders contract and generated artifact checks
-description: Run complete delegated projects and distinct package and capacity product checks using shared Release outputs.
+description: Run complete delegated projects, formatting/analyzer checks, ingress verification, package checks, and capacity gates concurrently using shared Release outputs.
 runs:
   using: composite
   steps:
-    - name: Verify product source whitespace
+    - name: Run formatting, delegated unit suites, ingress, package, and capacity checks in parallel
       shell: bash
-      run: dotnet format whitespace Hexalith.Folders.CI.slnx --verify-no-changes --no-restore --include ./src/ ./tests/ ./samples/
-    - name: Verify product source analyzers
-      shell: bash
-      run: dotnet format analyzers Hexalith.Folders.CI.slnx --verify-no-changes --no-restore --severity warn --include ./src/ ./tests/ ./samples/ --exclude-diagnostics CA1822 CA2007
-    - name: Run complete Contracts project
-      shell: bash
-      run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.Contracts.Tests
-    - name: Run complete Client project
-      shell: bash
-      run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.Client.Tests
-    - name: Run complete core provider project
-      shell: bash
-      run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.Tests
-    - name: Run complete Server project including explicit security controls
-      shell: bash
-      run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.Server.Tests
-    - name: Verify Release host and adapter ingress limits
-      shell: bash
-      run: python3 -B tests/tools/verify-ingress-hosts.py
-    - name: Check package archives and dependency inventory
-      shell: bash
-      run: python3 -m scripts.tests.test_release_packages
-    - name: Run capacity smoke against shared build outputs
-      shell: bash
-      run: python3 -B tests/tools/run_capacity_smoke_ci_gates.py
-    - name: Run measured capacity calibration
-      shell: bash
-      run: python3 -B tests/tools/run_capacity_calibration_gates.py
+      run: |
+        set -euo pipefail
+        python3 -B tests/tools/run_parallel_hook_steps.py --max-workers 4 \
+          --step '{"name": "Verify product source analyzers", "cmd": ["dotnet", "format", "analyzers", "Hexalith.Folders.CI.slnx", "--verify-no-changes", "--no-restore", "--severity", "warn", "--include", "./src/", "./tests/", "./samples/", "--exclude-diagnostics", "CA1822", "CA2007"]}' \
+          --step '{"name": "Run complete Server project (Keycloak controls run combined in after-integration-tests)", "cmd": ["python3", "-B", "tests/tools/run_complete_project_tests.py", "--project-name", "Hexalith.Folders.Server.Tests", "--skip-keycloak"]}' \
+          --step '{"name": "Run complete core provider project", "cmd": ["python3", "-B", "tests/tools/run_complete_project_tests.py", "--project-name", "Hexalith.Folders.Tests"]}' \
+          --step '{"name": "Run complete Contracts project", "cmd": ["python3", "-B", "tests/tools/run_complete_project_tests.py", "--project-name", "Hexalith.Folders.Contracts.Tests"]}' \
+          --step '{"name": "Run complete Client project", "cmd": ["python3", "-B", "tests/tools/run_complete_project_tests.py", "--project-name", "Hexalith.Folders.Client.Tests"]}' \
+          --step '{"name": "Verify Release host and adapter ingress limits", "cmd": ["python3", "-B", "tests/tools/verify-ingress-hosts.py"]}' \
+          --step '{"name": "Verify product source whitespace", "cmd": ["dotnet", "format", "whitespace", "Hexalith.Folders.CI.slnx", "--verify-no-changes", "--no-restore", "--include", "./src/", "./tests/", "./samples/"]}' \
+          --step '{"name": "Check package archives and dependency inventory", "cmd": ["python3", "-m", "scripts.tests.test_release_packages"]}' \
+          --step '{"name": "Run capacity smoke against shared build outputs", "cmd": ["python3", "-B", "tests/tools/run_capacity_smoke_ci_gates.py"]}' \
+          --step '{"name": "Run measured capacity calibration", "cmd": ["python3", "-B", "tests/tools/run_capacity_calibration_gates.py"]}'

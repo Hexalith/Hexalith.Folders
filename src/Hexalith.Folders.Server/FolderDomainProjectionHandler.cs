@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Projections;
 using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Aggregates.Folder;
@@ -9,6 +10,7 @@ using Hexalith.Folders.Aggregates.Organization;
 namespace Hexalith.Folders.Server;
 
 /// <summary>Rebuilds a Folders projection solely from the complete EventStore event prefix.</summary>
+[EventStoreDomain("folders")]
 public sealed class FolderDomainProjectionHandler : IDomainProjectionHandler
 {
     private static readonly PropertyInfo[] FolderStateProperties = typeof(FolderState).GetProperties(BindingFlags.Instance | BindingFlags.Public)

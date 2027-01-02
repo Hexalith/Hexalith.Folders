@@ -1,1 +1,0 @@
-public class Contract { public string Find(string tenantId) => tenantId; }

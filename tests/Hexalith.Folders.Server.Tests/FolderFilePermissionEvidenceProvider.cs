@@ -6,6 +6,12 @@ internal sealed class FolderFilePermissionEvidenceProvider : IFolderPermissionEv
 {
     internal Func<int, FolderPermissionEvidenceResult>? Evidence { get; set; }
     internal int Checks { get; private set; }
+
+    internal void Reset(Func<int, FolderPermissionEvidenceResult>? evidence = null)
+    {
+        Evidence = evidence;
+        Checks = 0;
+    }
     public Task<FolderPermissionEvidenceResult> GetEvidenceAsync(FolderPermissionEvidenceRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

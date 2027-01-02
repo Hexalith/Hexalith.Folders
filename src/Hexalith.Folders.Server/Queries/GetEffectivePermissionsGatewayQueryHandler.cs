@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Authorization;
 using Hexalith.Folders.Contracts.Queries;
@@ -8,6 +9,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized GetEffectivePermissions projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class GetEffectivePermissionsGatewayQueryHandler(GatewayQueryExecutionSupport support,
     EffectivePermissionsQueryHandler handler)
     : GatewayQueryHandler<GetEffectivePermissions>(support, ReadYourWrites,

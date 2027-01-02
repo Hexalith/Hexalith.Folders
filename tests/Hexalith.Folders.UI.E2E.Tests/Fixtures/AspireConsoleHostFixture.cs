@@ -8,10 +8,13 @@ using Hexalith.Folders.UI.Components;
 using Hexalith.Folders.UI.Configuration;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 using Xunit;
 
@@ -61,6 +64,8 @@ public class AspireConsoleHostFixture : IAsyncLifetime
             // read-model-unavailable state, so the page root + single <h1> still render (HTTP 200, no crash).
             // Port 1 on loopback is closed, so the failure is immediate (no hang on a routing timeout).
             ["Folders:Client:BaseAddress"] = "http://127.0.0.1:1/",
+            ["Folders:Ingress:PermitLimit"] = "10000",
+            ["Folders:Ingress:ConcurrencyLimit"] = "1000",
         });
 
         // Bind Kestrel to a random localhost port so Playwright can hit the running host.
@@ -71,6 +76,14 @@ public class AspireConsoleHostFixture : IAsyncLifetime
         builder.WebHost.UseStaticWebAssets();
 
         builder.AddFoldersUiHost();
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Services.Configure<LoggerFilterOptions>(static options =>
+        {
+            string? consoleProvider = typeof(ConsoleLoggerProvider).FullName;
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.AspNetCore", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Hosting", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Extensions.Hosting", LogLevel.Warning, null));
+        });
 
         WebApplication app = builder.Build();
         app.UseUiPipeline();

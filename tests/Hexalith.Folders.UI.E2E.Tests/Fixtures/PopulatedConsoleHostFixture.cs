@@ -9,11 +9,14 @@ using Hexalith.Folders.UI.Components;
 using Hexalith.Folders.UI.Configuration;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 using Xunit;
 
@@ -65,6 +68,8 @@ public abstract class PopulatedConsoleHostFixture : IAsyncLifetime
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             [$"{FoldersAuthenticationOptions.SectionName}:Mode"] = FoldersAuthenticationOptions.HermeticTestMode,
+            ["Folders:Ingress:PermitLimit"] = "10000",
+            ["Folders:Ingress:ConcurrencyLimit"] = "1000",
         });
 
         // Bind Kestrel to a random localhost port so Playwright can hit the running host.
@@ -75,6 +80,14 @@ public abstract class PopulatedConsoleHostFixture : IAsyncLifetime
         builder.WebHost.UseStaticWebAssets();
 
         builder.AddFoldersUiHost();
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Services.Configure<LoggerFilterOptions>(static options =>
+        {
+            string? consoleProvider = typeof(ConsoleLoggerProvider).FullName;
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.AspNetCore", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Hosting", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Extensions.Hosting", LogLevel.Warning, null));
+        });
 
         // AD1: replace the typed-HttpClient IClient with a populated synthetic stub so journey pages render
         // fully populated. Replace (not TryAdd) swaps the single descriptor; Scoped matches Blazor Server's

@@ -1186,10 +1186,31 @@ operations:
         return RunGeneratorArguments(arguments);
     }
 
+    private static readonly Lazy<MethodInfo> _generatorEntryPoint = new(() =>
+    {
+        string targetFramework = "net" + new System.Runtime.Versioning.FrameworkName(AppContext.TargetFrameworkName!).Version.ToString(2);
+        string generatorAssembly = Path.Combine(Path.GetDirectoryName(_generatorProjectPath)!, "bin",
+            _buildConfiguration, targetFramework, Path.GetFileNameWithoutExtension(_generatorProjectPath) + ".dll");
+        Assembly loaded = Assembly.LoadFrom(generatorAssembly);
+        return loaded.EntryPoint
+            ?? throw new InvalidOperationException($"Generator assembly '{generatorAssembly}' does not expose an entry point.");
+    });
+
+    private static readonly Lock _consoleCaptureLock = new();
+
     private static GeneratorResult RunGeneratorArguments(
         IEnumerable<string> arguments,
         string? workingDirectory = null)
     {
+        string[] args = arguments.ToArray();
+        bool requiresSubprocess = workingDirectory is not null
+            || args.Any(static arg => string.Equals(arg, "--help", StringComparison.Ordinal)
+                || string.Equals(arg, "-h", StringComparison.Ordinal));
+        if (!requiresSubprocess)
+        {
+            return RunGeneratorInProcess(args);
+        }
+
         ProcessStartInfo info = new()
         {
             FileName = "dotnet",
@@ -1202,7 +1223,7 @@ operations:
         string generatorAssembly = Path.Combine(Path.GetDirectoryName(_generatorProjectPath)!, "bin",
             _buildConfiguration, targetFramework, Path.GetFileNameWithoutExtension(_generatorProjectPath) + ".dll");
         info.ArgumentList.Add(generatorAssembly);
-        foreach (string argument in arguments)
+        foreach (string argument in args)
         {
             info.ArgumentList.Add(argument);
         }
@@ -1241,6 +1262,44 @@ operations:
         }
 
         return new(process.ExitCode, stdout.ToString(), stderr.ToString());
+    }
+
+    private static GeneratorResult RunGeneratorInProcess(string[] args)
+    {
+        MethodInfo entryPoint = _generatorEntryPoint.Value;
+        bool capturesStdout = args.Any(static arg => string.Equals(arg, "--initialize-baseline", StringComparison.Ordinal));
+        if (!capturesStdout)
+        {
+            try
+            {
+                object? result = entryPoint.Invoke(null, [args]);
+                return new(result is int exitCode ? exitCode : 0, string.Empty, string.Empty);
+            }
+            catch (TargetInvocationException exception) when (exception.InnerException is { } inner)
+            {
+                return new(1, string.Empty, inner.ToString());
+            }
+        }
+
+        lock (_consoleCaptureLock)
+        {
+            TextWriter originalOut = Console.Out;
+            using StringWriter capturedOut = new();
+            Console.SetOut(capturedOut);
+            try
+            {
+                object? result = entryPoint.Invoke(null, [args]);
+                return new(result is int exitCode ? exitCode : 0, capturedOut.ToString(), string.Empty);
+            }
+            catch (TargetInvocationException exception) when (exception.InnerException is { } inner)
+            {
+                return new(1, capturedOut.ToString(), inner.ToString());
+            }
+            finally
+            {
+                Console.SetOut(originalOut);
+            }
+        }
     }
 
     private static string[] LoadOperationIds(string path)

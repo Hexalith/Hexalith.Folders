@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 
@@ -47,12 +49,14 @@ def main(argv: list[str] | None = None) -> int:
     repository_root = Path(__file__).resolve().parents[2]
     if Path.cwd().resolve() != repository_root:
         fail(f"Run this smoke script from the repository root ({repository_root}).")
-    network_name = f"hxf-forgejo-smoke-{run_id}"
+    network_base = f"hxf-forgejo-smoke-{run_id}"
     temporary_directory = Path(tempfile.gettempdir()) / f"hxf-forgejo-smoke-{run_id}"
     certificate_path = temporary_directory / "cert.pem"
     key_path = temporary_directory / "key.pem"
     test_output = repository_root / TEST_OUTPUT_REL
     containers: list[str] = []
+    networks: list[str] = []
+    resource_lock = threading.Lock()
     docker_available = False
 
     try:
@@ -104,37 +108,51 @@ def main(argv: list[str] | None = None) -> int:
             fail(f"docker version failed with exit code {version_proc.returncode}.")
         docker_available = True
 
-        net_proc = subprocess.run(["docker", "network", "create", network_name], check=False)
-        if net_proc.returncode != 0:
-            fail(f"docker network create failed with exit code {net_proc.returncode}.")
+        versions = ("16.0.3", "15.0.7")
 
-        build_proc = subprocess.run(
-            [
-                "dotnet",
-                "build",
-                "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj",
-                "--configuration",
-                "Release",
-                "--runtime",
-                "linux-musl-x64",
-                "-m:1",
-                "-p:MinVerVersionOverride=1.0.0",
-                "-p:UseHexalithProjectReferences=false",
-                "-warnaserror",
-            ],
-            check=False,
-        )
-        if build_proc.returncode != 0:
-            fail(f"dotnet build failed with exit code {build_proc.returncode}.")
+        def build_tests() -> None:
+            build_proc = subprocess.run(
+                [
+                    "dotnet",
+                    "build",
+                    "tests/Hexalith.Folders.Tests/Hexalith.Folders.Tests.csproj",
+                    "--configuration",
+                    "Release",
+                    "--runtime",
+                    "linux-musl-x64",
+                    "-p:MinVerVersionOverride=1.0.0",
+                    "-p:UseHexalithProjectReferences=false",
+                    "-warnaserror",
+                ],
+                check=False,
+            )
+            if build_proc.returncode != 0:
+                fail(f"dotnet build failed with exit code {build_proc.returncode}.")
 
-        for version in ("16.0.3", "15.0.7"):
-            container_name = f"hxf-forgejo-smoke-{version}-{run_id}"
-            containers.append(container_name)
-            image = f"code.forgejo.org/forgejo/forgejo:{version}"
-
+        def pull_image(image: str) -> None:
             pull_proc = subprocess.run(["docker", "pull", image], check=False)
             if pull_proc.returncode != 0:
                 fail(f"docker pull {image} failed with exit code {pull_proc.returncode}.")
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(versions) + 1) as prep_pool:
+            prep_futures = [prep_pool.submit(build_tests)]
+            for version in versions:
+                prep_futures.append(prep_pool.submit(pull_image, f"code.forgejo.org/forgejo/forgejo:{version}"))
+            for future in prep_futures:
+                future.result()
+
+        def run_version(version: str) -> str:
+            version_slug = version.replace(".", "-")
+            network_name = f"{network_base}-{version_slug}"
+            container_name = f"hxf-forgejo-smoke-{version}-{run_id}"
+            image = f"code.forgejo.org/forgejo/forgejo:{version}"
+
+            net_proc = subprocess.run(["docker", "network", "create", network_name], check=False)
+            if net_proc.returncode != 0:
+                fail(f"docker network create {network_name} failed with exit code {net_proc.returncode}.")
+            with resource_lock:
+                networks.append(network_name)
+                containers.append(container_name)
 
             run_proc = subprocess.run(
                 [
@@ -179,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
                 fail(f"docker run {container_name} failed with exit code {run_proc.returncode}.")
 
             started = False
-            for _ in range(60):
+            for _ in range(120):
                 logs_proc = subprocess.run(
                     ["docker", "logs", container_name],
                     stdout=subprocess.PIPE,
@@ -190,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
                 if "Starting new Web server" in logs_proc.stdout:
                     started = True
                     break
-                time.sleep(1)
+                time.sleep(0.5)
 
             if not started:
                 fail(f"Forgejo {version} did not start within 60 seconds.")
@@ -287,18 +305,30 @@ def main(argv: list[str] | None = None) -> int:
                 text=True,
                 check=False,
             )
-            if smoke_proc.stdout:
-                sys.stdout.write(smoke_proc.stdout)
-                sys.stdout.flush()
             if smoke_proc.returncode != 0:
+                if smoke_proc.stdout:
+                    sys.stdout.write(smoke_proc.stdout)
+                    sys.stdout.flush()
                 fail(f"Forgejo {version} Alpine smart-HTTP smoke failed with exit code {smoke_proc.returncode}.")
             if SUMMARY_RE.search(smoke_proc.stdout) is None:
+                if smoke_proc.stdout:
+                    sys.stdout.write(smoke_proc.stdout)
+                    sys.stdout.flush()
                 fail(f"Forgejo {version} Alpine smart-HTTP smoke did not execute exactly one non-skipped test.")
 
             rm_proc = subprocess.run(["docker", "rm", "--force", container_name], check=False)
             if rm_proc.returncode != 0:
                 fail(f"docker rm {container_name} failed with exit code {rm_proc.returncode}.")
-            containers.remove(container_name)
+            with resource_lock:
+                containers.remove(container_name)
+            return smoke_proc.stdout
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(versions)) as run_pool:
+            outputs = list(run_pool.map(run_version, versions))
+        for output in outputs:
+            if output:
+                sys.stdout.write(output)
+                sys.stdout.flush()
     finally:
         if docker_available:
             for container_name in list(containers):
@@ -308,12 +338,13 @@ def main(argv: list[str] | None = None) -> int:
                     stderr=subprocess.DEVNULL,
                     check=False,
                 )
-            subprocess.run(
-                ["docker", "network", "rm", network_name],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
+            for network_name in list(networks):
+                subprocess.run(
+                    ["docker", "network", "rm", network_name],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
         if temporary_directory.exists():
             shutil.rmtree(temporary_directory, ignore_errors=True)
 

@@ -34,21 +34,67 @@ namespace Hexalith.Folders.Server.Tests;
 /// Exercises the Story 6.1 signed delegated owner-read route through the real production
 /// <see cref="FoldersServerHostComposition"/> HTTP <c>/query</c> pipeline and <see cref="FolderOwnerReadQueryHandler"/>.
 /// </summary>
-public sealed class FolderOwnerReadProductionRouteTests
+public sealed class FolderOwnerReadProductionRouteTests(
+    FolderOwnerReadProductionRouteTests.HostFixture fixture)
+    : IClassFixture<FolderOwnerReadProductionRouteTests.HostFixture>
 {
     private const string Issuer = "https://identity.example.test/realms/folders";
     private const string ChannelToken = "owner-read-production-sidecar-token";
+
+    /// <summary>Shared production-composed host reused across all route assertions in this class.</summary>
+    public sealed class HostFixture : IAsyncLifetime
+    {
+        private readonly RSA _rsa = RSA.Create(2048);
+        private readonly RSA _wrongRsa = RSA.Create(2048);
+        private WebApplication? _app;
+        private HttpClient? _client;
+
+        internal RsaSecurityKey Key { get; }
+        internal RsaSecurityKey WrongKey { get; }
+        internal FolderFilePermissionEvidenceProvider Evidence { get; } = new();
+        internal WebApplication App => _app ?? throw new InvalidOperationException("HostFixture is not initialized.");
+        internal HttpClient Client => _client ?? throw new InvalidOperationException("HostFixture is not initialized.");
+
+        public HostFixture()
+        {
+            Key = new(_rsa) { KeyId = "owner-read-route" };
+            WrongKey = new(_wrongRsa) { KeyId = "owner-read-route" };
+        }
+
+        internal FolderFilePermissionEvidenceProvider ResetEvidence(
+            Func<int, FolderPermissionEvidenceResult>? behavior = null)
+        {
+            Evidence.Reset(behavior);
+            return Evidence;
+        }
+
+        public async ValueTask InitializeAsync()
+        {
+            _app = await BuildAppAsync(Key, Evidence, CancellationToken.None).ConfigureAwait(false);
+            _client = _app.GetTestClient();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _client?.Dispose();
+            if (_app is not null)
+            {
+                await _app.DisposeAsync().ConfigureAwait(false);
+            }
+
+            _rsa.Dispose();
+            _wrongRsa.Dispose();
+        }
+    }
 
     /// <summary>Verifies a valid signed <c>projects</c> delegated owner query returns <c>Allowed</c> with exact native evidence.</summary>
     [Fact]
     public async Task ValidSignedProjectsDelegatedOwnerQueryReturnsAllowedWithExactNativeEvidence()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        using RSA rsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
-        FolderFilePermissionEvidenceProvider evidence = new();
-        WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
-        await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
+        FolderFilePermissionEvidenceProvider evidence = fixture.ResetEvidence();
+        WebApplication app = fixture.App;
+        RsaSecurityKey key = fixture.Key;
 
         using (IServiceScope scope = app.Services.CreateScope())
         {
@@ -58,7 +104,7 @@ public sealed class FolderOwnerReadProductionRouteTests
                 .ShouldBeOfType<FolderOwnerReadQueryHandler>();
         }
 
-        using HttpClient client = app.GetTestClient();
+        HttpClient client = fixture.Client;
         QueryEnvelope query = CreateValidProjectsQuery();
         using HttpRequestMessage request = CreateSignedRequest(app, query, key);
         using HttpResponseMessage response = await client.SendAsync(request, cancellationToken).ConfigureAwait(true);
@@ -85,15 +131,11 @@ public sealed class FolderOwnerReadProductionRouteTests
     public async Task StaleAuthorizationEvidenceReturnsStaleOutcomeWithoutEvidence()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        using RSA rsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
-        FolderFilePermissionEvidenceProvider evidence = new()
-        {
-            Evidence = static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Stale, "folder-a:5"),
-        };
-        WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
-        await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
-        using HttpClient client = app.GetTestClient();
+        FolderFilePermissionEvidenceProvider evidence = fixture.ResetEvidence(
+            static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Stale, "folder-a:5"));
+        WebApplication app = fixture.App;
+        RsaSecurityKey key = fixture.Key;
+        HttpClient client = fixture.Client;
 
         QueryEnvelope query = CreateValidProjectsQuery();
         using HttpRequestMessage request = CreateSignedRequest(app, query, key);
@@ -118,24 +160,19 @@ public sealed class FolderOwnerReadProductionRouteTests
         int expectedChecks)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        using RSA rsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
-        FolderFilePermissionEvidenceProvider evidence = new()
+        FolderFilePermissionEvidenceProvider evidence = fixture.ResetEvidence(scenario switch
         {
-            Evidence = scenario switch
-            {
-                "revision-drift" => static attempt => attempt == 1
-                    ? FolderFilePermissionEvidenceProvider.Current()
-                    : FolderFilePermissionEvidenceProvider.Current() with { PermissionVersion = "[6,1]" },
-                "pass-2-stale" => static attempt => attempt == 1
-                    ? FolderFilePermissionEvidenceProvider.Current()
-                    : FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Stale, "folder-a:5"),
-                _ => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Unavailable, "folder-a:5"),
-            },
-        };
-        WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
-        await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
-        using HttpClient client = app.GetTestClient();
+            "revision-drift" => static attempt => attempt == 1
+                ? FolderFilePermissionEvidenceProvider.Current()
+                : FolderFilePermissionEvidenceProvider.Current() with { PermissionVersion = "[6,1]" },
+            "pass-2-stale" => static attempt => attempt == 1
+                ? FolderFilePermissionEvidenceProvider.Current()
+                : FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Stale, "folder-a:5"),
+            _ => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Unavailable, "folder-a:5"),
+        });
+        WebApplication app = fixture.App;
+        RsaSecurityKey key = fixture.Key;
+        HttpClient client = fixture.Client;
 
         QueryEnvelope query = CreateValidProjectsQuery();
         using HttpRequestMessage request = CreateSignedRequest(app, query, key);
@@ -159,23 +196,18 @@ public sealed class FolderOwnerReadProductionRouteTests
     public async Task NonRetryableDenialReturnsNondisclosingSafeDenial(string scenario, int expectedChecks)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        using RSA rsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
-        FolderFilePermissionEvidenceProvider evidence = new()
+        FolderFilePermissionEvidenceProvider evidence = fixture.ResetEvidence(scenario switch
         {
-            Evidence = scenario switch
-            {
-                "denied-acl" => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Denied, "folder-a:5"),
-                "not-found-safe" => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.NotFoundSafe, "folder-a:5"),
-                "pass-2-denied-acl" => static attempt => attempt == 1
-                    ? FolderFilePermissionEvidenceProvider.Current()
-                    : FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Denied, "folder-a:5"),
-                _ => static _ => FolderFilePermissionEvidenceProvider.Current(),
-            },
-        };
-        WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
-        await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
-        using HttpClient client = app.GetTestClient();
+            "denied-acl" => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Denied, "folder-a:5"),
+            "not-found-safe" => static _ => FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.NotFoundSafe, "folder-a:5"),
+            "pass-2-denied-acl" => static attempt => attempt == 1
+                ? FolderFilePermissionEvidenceProvider.Current()
+                : FolderPermissionEvidenceResult.FromStatus(FolderPermissionEvidenceStatus.Denied, "folder-a:5"),
+            _ => static _ => FolderFilePermissionEvidenceProvider.Current(),
+        });
+        WebApplication app = fixture.App;
+        RsaSecurityKey key = fixture.Key;
+        HttpClient client = fixture.Client;
 
         QueryEnvelope query = CreateValidProjectsQuery();
         if (scenario == "missing-permission")
@@ -208,12 +240,10 @@ public sealed class FolderOwnerReadProductionRouteTests
     public async Task MalformedPayloadOrEnvelopeShapeReturnsBadRequestBeforeReadingEvidence(string shape)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        using RSA rsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
-        FolderFilePermissionEvidenceProvider evidence = new();
-        WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
-        await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
-        using HttpClient client = app.GetTestClient();
+        FolderFilePermissionEvidenceProvider evidence = fixture.ResetEvidence();
+        WebApplication app = fixture.App;
+        RsaSecurityKey key = fixture.Key;
+        HttpClient client = fixture.Client;
 
         QueryEnvelope valid = CreateValidProjectsQuery();
         QueryEnvelope malformed = shape switch
@@ -248,12 +278,10 @@ public sealed class FolderOwnerReadProductionRouteTests
     public async Task MissingWrongOriginOrUnverifiedCallerReturnsSafeDenialBeforeReadingEvidence(string scenario)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        using RSA rsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
-        FolderFilePermissionEvidenceProvider evidence = new();
-        WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
-        await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
-        using HttpClient client = app.GetTestClient();
+        FolderFilePermissionEvidenceProvider evidence = fixture.ResetEvidence();
+        WebApplication app = fixture.App;
+        RsaSecurityKey key = fixture.Key;
+        HttpClient client = fixture.Client;
 
         QueryEnvelope query = CreateValidProjectsQuery();
         bool includeBindings = true;
@@ -314,12 +342,10 @@ public sealed class FolderOwnerReadProductionRouteTests
     public async Task NonProjectsWorkloadOrMissingOriginatingContextWithholdsOwnerEvidence(string scenario)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        using RSA rsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
-        FolderFilePermissionEvidenceProvider evidence = new();
-        WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
-        await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
-        using HttpClient client = app.GetTestClient();
+        FolderFilePermissionEvidenceProvider evidence = fixture.ResetEvidence();
+        WebApplication app = fixture.App;
+        RsaSecurityKey key = fixture.Key;
+        HttpClient client = fixture.Client;
 
         QueryEnvelope query = CreateValidProjectsQuery();
         query = scenario == "wrong-workload"
@@ -352,13 +378,10 @@ public sealed class FolderOwnerReadProductionRouteTests
         HttpStatusCode expectedStatus)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        using RSA rsa = RSA.Create(2048);
-        using RSA wrongRsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "owner-read-route" };
-        FolderFilePermissionEvidenceProvider evidence = new();
-        WebApplication app = await BuildAppAsync(key, evidence, cancellationToken).ConfigureAwait(true);
-        await using ConfiguredAsyncDisposable appScope = app.ConfigureAwait(true);
-        using HttpClient client = app.GetTestClient();
+        FolderFilePermissionEvidenceProvider evidence = fixture.ResetEvidence();
+        WebApplication app = fixture.App;
+        RsaSecurityKey key = fixture.Key;
+        HttpClient client = fixture.Client;
 
         QueryEnvelope query = CreateValidProjectsQuery();
         string operation = credential == "wrong-operation"
@@ -366,7 +389,7 @@ public sealed class FolderOwnerReadProductionRouteTests
             : EventStoreWorkloadOperations.DomainServiceQuery;
         string caller = credential == "wrong-caller" ? "unauthorized-workload" : "eventstore";
         RsaSecurityKey signingKey = credential == "wrong-signature"
-            ? new RsaSecurityKey(wrongRsa) { KeyId = key.KeyId }
+            ? fixture.WrongKey
             : key;
 
         using HttpRequestMessage request = CreateSignedRequest(app, query, signingKey, operation: operation, caller: caller);

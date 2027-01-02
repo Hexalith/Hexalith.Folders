@@ -15,12 +15,14 @@ using Hexalith.Folders.Testing;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -53,6 +55,16 @@ internal sealed class RoutingModeTestHost : IAsyncDisposable
 
     private static readonly DateTimeOffset Now = new(2026, 5, 28, 12, 0, 0, TimeSpan.Zero);
     private const string Issuer = "https://identity.example.test/realms/folders";
+    private static readonly RSA SharedRsa = RSA.Create(2048);
+    private static readonly RsaSecurityKey SharedSigningKey = new(SharedRsa) { KeyId = "routing-caller" };
+    private static readonly OpenIdConnectConfiguration SharedOidc = CreateSharedOidc();
+
+    private static OpenIdConnectConfiguration CreateSharedOidc()
+    {
+        OpenIdConnectConfiguration oidc = new() { Issuer = Issuer };
+        oidc.SigningKeys.Add(new RsaSecurityKey(SharedRsa.ExportParameters(false)) { KeyId = SharedSigningKey.KeyId });
+        return oidc;
+    }
 
     private RoutingModeTestHost(
         WebApplication app,
@@ -98,18 +110,17 @@ internal sealed class RoutingModeTestHost : IAsyncDisposable
     /// <returns>A builder that has not yet composed the Folders host.</returns>
     public static WebApplicationBuilder CreateBuilder(string? mode)
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             EnvironmentName = Environments.Development,
         });
+        builder.Configuration.Sources.Clear();
         builder.WebHost.UseTestServer();
-        if (mode is not null)
-        {
-            builder.Configuration.AddInMemoryCollection(
-            [
-                new KeyValuePair<string, string?>(FoldersApiRouting.ModeConfigurationKey, mode),
-            ]);
-        }
+        builder.Host.ConfigureHostOptions(static options => options.ShutdownTimeout = TimeSpan.FromSeconds(1));
+        builder.Configuration.AddInMemoryCollection(
+            mode is null
+                ? []
+                : [new KeyValuePair<string, string?>(FoldersApiRouting.ModeConfigurationKey, mode)]);
 
         return builder;
     }
@@ -137,12 +148,25 @@ internal sealed class RoutingModeTestHost : IAsyncDisposable
         builder.Configuration["Folders:Authentication:ValidIssuer"] = Issuer;
         builder.Configuration["Folders:Authentication:Audience"] = "folders";
         FoldersApiRoutingMode resolved = builder.AddFoldersServerHost();
-        using RSA rsa = RSA.Create(2048);
-        RsaSecurityKey signingKey = new(rsa) { KeyId = "routing-caller" };
-        OpenIdConnectConfiguration oidc = new() { Issuer = Issuer };
-        oidc.SigningKeys.Add(new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = signingKey.KeyId });
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Services.Configure<LoggerFilterOptions>(static options =>
+        {
+            string? consoleProvider = typeof(ConsoleLoggerProvider).FullName;
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.AspNetCore", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Hosting", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Extensions.Hosting", LogLevel.Warning, null));
+        });
+        foreach (ServiceDescriptor hosted in builder.Services
+            .Where(static descriptor => descriptor.ServiceType == typeof(IHostedService)
+                && string.Equals(descriptor.ImplementationType?.Name, "DomainSharedProjectionScratchCleanupService", StringComparison.Ordinal))
+            .ToArray())
+        {
+            builder.Services.Remove(hosted);
+        }
+
+        RsaSecurityKey signingKey = SharedSigningKey;
         builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
-            options => options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(oidc));
+            options => options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(SharedOidc));
 
         FixedUtcClock clock = new(Now);
         InMemoryFolderTenantAccessProjectionStore tenants = new();

@@ -14,6 +14,9 @@ internal sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClien
 {
     private readonly List<SubmitCommandRequest> _requests = [];
 
+    /// <summary>Gets or sets an optional delegate gateway used when reusing a shared test host.</summary>
+    public RecordingEventStoreGatewayClient? Delegate { get; set; }
+
     /// <summary>Gets the original submissions, including attempts that failed.</summary>
     public IReadOnlyList<SubmitCommandRequest> Requests => _requests;
 
@@ -31,6 +34,11 @@ internal sealed class RecordingEventStoreGatewayClient : IEventStoreGatewayClien
         SubmitCommandRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (Delegate is not null)
+        {
+            return Delegate.SubmitCommandAsync(request, cancellationToken);
+        }
+
         _requests.Add(request);
         return Exception is null
             ? Task.FromResult(ResponseFactory?.Invoke(request) ?? Response ?? new SubmitCommandResponse(request.CorrelationId ?? request.MessageId))

@@ -424,6 +424,8 @@ if __name__ == "__main__":
     # handler so exec resets it to the default and the CLI can handle Ctrl+C.
     if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
         signal.signal(signal.SIGINT, signal.default_int_handler)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
-        list(executor.map(check, ("Server", "Workers", "UI", "EventStore")))
-    stdio()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+        futures = [executor.submit(check, host) for host in ("Server", "Workers", "UI", "EventStore")]
+        futures.append(executor.submit(stdio))
+        for future in futures:
+            future.result()

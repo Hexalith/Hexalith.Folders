@@ -1,19 +1,17 @@
 name: Folders browser and AppHost checks
-description: Run model-only AppHost and real Keycloak consumer-cohort checks plus the complete UI E2E project including accessibility.
+description: Run credential principal checks, model-only AppHost tests, combined real Keycloak SDK and consumer-cohort controls, and the complete UI E2E project in parallel.
 runs:
   using: composite
   steps:
-    - name: Verify owner-only credentials with independent Linux principals
+    - name: Run credential principals, AppHost, combined Keycloak controls, and UI E2E in parallel
       shell: bash
       env:
         TMPDIR: ${{ runner.temp }}
       run: |
+        set -euo pipefail
         export HEXALITH_VERIFY_PYTHON_IMAGE="${HEXALITH_VERIFY_PYTHON_IMAGE:-python@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2}"
-        docker pull "$HEXALITH_VERIFY_PYTHON_IMAGE"
-        python3 -B tests/tools/verify_credential_principals.py tests/Hexalith.Folders.Cli.Tests/bin/Release/net11.0/Hexalith.Folders.Cli.Tests.dll
-    - name: Run AppHost model-only and Keycloak consumer-cohort controls
-      shell: bash
-      run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.AppHost.Tests
-    - name: Run complete UI E2E project
-      shell: bash
-      run: python3 -B tests/tools/run_complete_project_tests.py --project-name Hexalith.Folders.UI.E2E.Tests
+        python3 -B tests/tools/run_parallel_hook_steps.py --max-workers 4 \
+          --step '{"name": "Verify owner-only credentials with independent Linux principals", "cmd": ["bash", "-euo", "pipefail", "-c", "docker pull \"$HEXALITH_VERIFY_PYTHON_IMAGE\" && python3 -B tests/tools/verify_credential_principals.py tests/Hexalith.Folders.Cli.Tests/bin/Release/net11.0/Hexalith.Folders.Cli.Tests.dll"]}' \
+          --step '{"name": "Run AppHost model-only tests", "cmd": ["python3", "-B", "tests/tools/run_complete_project_tests.py", "--project-name", "Hexalith.Folders.AppHost.Tests", "--skip-keycloak"]}' \
+          --step '{"name": "Run combined Keycloak Server SDK and AppHost consumer-cohort controls", "cmd": ["python3", "-B", "tests/tools/run_complete_project_tests.py", "--keycloak-combined"]}' \
+          --step '{"name": "Run complete UI E2E project", "cmd": ["python3", "-B", "tests/tools/run_complete_project_tests.py", "--project-name", "Hexalith.Folders.UI.E2E.Tests"]}'

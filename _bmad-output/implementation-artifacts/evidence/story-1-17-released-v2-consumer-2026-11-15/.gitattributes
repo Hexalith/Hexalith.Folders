@@ -1,4 +1,0 @@
-* -text -whitespace
-*.py text eol=lf
-*.md text eol=lf
-*.before.md -text

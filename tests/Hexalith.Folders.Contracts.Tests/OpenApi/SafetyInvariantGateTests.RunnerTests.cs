@@ -1,12 +1,13 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using Hexalith.Folders.Contracts.Tests.Deployment;
 using Shouldly;
 using Xunit;
 
 namespace Hexalith.Folders.Contracts.Tests.OpenApi;
 
-public sealed partial class SafetyInvariantGateTests
+public sealed partial class SafetyInvariantGateTests(WarmPowerShellFixture pwsh)
+    : IClassFixture<WarmPowerShellFixture>
 {
     [Theory]
     [InlineData("Hexalith.Folders.Contracts.Tests.dll", 0, "prerequisite_drift", 1, true)]
@@ -69,19 +70,7 @@ public sealed partial class SafetyInvariantGateTests
                 File.WriteAllText(Path.Combine(suiteBinaries, assemblyFile), string.Empty);
             }
 
-            ProcessStartInfo start = new("pwsh")
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                WorkingDirectory = Path.GetTempPath(),
-            };
-            foreach (string option in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command" })
-            {
-                start.ArgumentList.Add(option);
-            }
-
-            start.ArgumentList.Add("""
+            const string runnerScript = """
                 function global:python3 {
                     if ((Split-Path -Leaf $args[0]) -ne 'verify-ingress-hosts.py') { throw 'Unexpected live check' }
                     $global:LASTEXITCODE = 0
@@ -98,23 +87,19 @@ public sealed partial class SafetyInvariantGateTests
                 }
                 & $env:FOLDERS_SAFETY_RUNNER -SkipRestoreBuild:($env:FOLDERS_SAFETY_SKIP_BUILD -eq 'true')
                 exit $LASTEXITCODE
-                """);
-            start.Environment["FOLDERS_SAFETY_RUNNER"] = script;
-            start.Environment["FOLDERS_SAFETY_TEST_EXIT"] = testExitCode.ToString(CultureInfo.InvariantCulture);
-            start.Environment["FOLDERS_SAFETY_SKIP_BUILD"] = skipBuild ? "true" : "false";
-
-            using Process process = Process.Start(start) ?? throw new InvalidOperationException("Safety runner could not start.");
-            CancellationToken cancellation = TestContext.Current.CancellationToken;
-            Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellation);
-            Task<string> stderr = process.StandardError.ReadToEndAsync(cancellation);
-            if (!process.WaitForExit(30_000))
+                """;
+            Dictionary<string, string> environment = new(StringComparer.Ordinal)
             {
-                process.Kill(entireProcessTree: true);
-                throw new InvalidOperationException("Safety runner timed out.");
-            }
+                ["FOLDERS_SAFETY_RUNNER"] = script,
+                ["FOLDERS_SAFETY_TEST_EXIT"] = testExitCode.ToString(CultureInfo.InvariantCulture),
+                ["FOLDERS_SAFETY_SKIP_BUILD"] = skipBuild ? "true" : "false",
+            };
+            WarmPowerShellResult run = await Task.Run(
+                () => pwsh.RunInlineScript(runnerScript, Path.GetTempPath(), environment),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
 
-            string output = await stdout.ConfigureAwait(true) + await stderr.ConfigureAwait(true);
-            process.ExitCode.ShouldBe(expectedExitCode);
+            string output = run.StdOut + "\n" + run.StdErr;
+            run.ExitCode.ShouldBe(expectedExitCode);
             output.Contains("synthetic restore invoked", StringComparison.Ordinal).ShouldBe(!skipBuild);
             output.Contains("synthetic build invoked", StringComparison.Ordinal).ShouldBe(!skipBuild);
             output.Contains("synthetic transport check invoked", StringComparison.Ordinal)

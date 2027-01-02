@@ -14,7 +14,6 @@ using Xunit;
 /// Asserts the discovery entry route loads (200-399), exposes its page root, and renders a single
 /// heading. The folder list page is self-contained (no backend read on load).
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
 public sealed class FolderRouteSmokeTests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
 {
     private readonly PlaywrightFixture _playwright;

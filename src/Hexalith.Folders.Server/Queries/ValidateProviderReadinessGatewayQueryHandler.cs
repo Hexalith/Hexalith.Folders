@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Providers.Shared;
@@ -8,6 +9,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized ValidateProviderReadiness projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class ValidateProviderReadinessGatewayQueryHandler(GatewayQueryExecutionSupport support,
     ProviderReadinessValidationService handler)
     : GatewayQueryHandler<ValidateProviderReadiness>(support, SnapshotPerTask,

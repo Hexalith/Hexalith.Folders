@@ -22,13 +22,15 @@ using Xunit;
 
 namespace Hexalith.Folders.Server.Tests;
 
-public sealed class RepositoryBackedFolderEndpointTests
+public sealed class RepositoryBackedFolderEndpointTests(
+    ArchiveFolderEndpointTests.HostFixture fixture)
+    : IClassFixture<ArchiveFolderEndpointTests.HostFixture>
 {
     [Fact]
     public async Task ConfigureBranchRefPolicyEndpointShouldSubmitCommandAndReturnAcceptedShape()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -60,7 +62,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldSubmitCommandAndReturnAcceptedShape()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -95,7 +97,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldUseRouteWorkspaceIdAsAuthoritative()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -129,7 +131,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task LockWorkspaceEndpointShouldSubmitCommandAndReturnAcceptedShape()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -163,7 +165,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task LockWorkspaceEndpointShouldUseRouteWorkspaceIdAsAuthoritative()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -195,7 +197,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task LockWorkspaceEndpointShouldUseAuthenticatedTenantDespiteClientTenantHeaders()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -225,7 +227,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task LockWorkspaceEndpointShouldRejectMissingRequiredHeadersBeforeGatewaySubmit(string headerName)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -250,7 +252,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task LockWorkspaceEndpointShouldRejectInvalidRouteIdentifiersBeforeGatewaySubmit(string route)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -289,7 +291,7 @@ public sealed class RepositoryBackedFolderEndpointTests
         string expectedCode)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -317,7 +319,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task LockWorkspaceEndpointShouldRejectUnknownFieldsBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -352,7 +354,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task LockWorkspaceEndpointShouldRejectMalformedJsonBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -378,7 +380,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task LockWorkspaceEndpointShouldRejectReservedSystemTenantBeforeBodyParsing()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "system", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "system", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -422,7 +424,7 @@ public sealed class RepositoryBackedFolderEndpointTests
                 correlationId: "correlation-gateway",
                 reasonCode: reasonCode),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -449,7 +451,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldUseAuthenticatedTenantDespiteClientTenantHeaders()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -479,7 +481,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldRejectMissingRequiredHeadersBeforeGatewaySubmit(string headerName)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -502,7 +504,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldRejectUnsupportedSchemaVersionBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -527,7 +529,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldRejectInvalidPayloadBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -558,7 +560,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldRejectUnknownFieldsBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -594,7 +596,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldRejectMalformedJsonBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -620,7 +622,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task PrepareWorkspaceEndpointShouldRejectReservedSystemTenantBeforeBodyParsing()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "system", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "system", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -665,7 +667,7 @@ public sealed class RepositoryBackedFolderEndpointTests
                 correlationId: "correlation-gateway",
                 reasonCode: expectedCode),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -702,7 +704,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task GetBranchRefPolicyEndpointShouldRejectIdempotencyKeyBeforeReadModel()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -728,7 +730,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task BindRepositoryEndpointShouldSubmitBindRepositoryCommandAndReturnAcceptedShape()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -764,7 +766,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task BindRepositoryEndpointShouldRejectUnknownFieldsBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -809,7 +811,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task BindRepositoryEndpointShouldRejectMissingRequiredHeadersBeforeGatewaySubmit(string headerName)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -832,7 +834,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task BindRepositoryEndpointShouldRejectUnsupportedSchemaVersionBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -860,7 +862,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task BindRepositoryEndpointShouldRejectInvalidBranchRefPolicyBeforeGatewaySubmit(string scenario)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             object branchRefPolicy = scenario switch
@@ -909,7 +911,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task BindRepositoryEndpointShouldRejectMalformedJsonBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -935,7 +937,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task BindRepositoryEndpointShouldRejectReservedSystemTenantBeforeBodyParsing()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "system", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "system", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -978,7 +980,7 @@ public sealed class RepositoryBackedFolderEndpointTests
                 correlationId: "correlation-gateway",
                 reasonCode: expectedCode),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1011,7 +1013,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task RepositoryBackedFolderEndpointShouldSubmitCreateRepositoryCommandAndReturnAcceptedShape()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1056,7 +1058,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task RepositoryBackedFolderEndpointShouldRejectMissingRequiredHeadersBeforeGatewaySubmit(string headerName)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1079,7 +1081,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task RepositoryBackedFolderEndpointShouldRejectUnknownFieldsBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1127,7 +1129,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task RepositoryBackedFolderEndpointShouldRejectUnsupportedSchemaVersionBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1152,7 +1154,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task RepositoryBackedFolderEndpointShouldRejectMalformedJsonBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1181,7 +1183,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task RepositoryBackedFolderEndpointShouldRejectInvalidBranchRefPolicyBeforeGatewaySubmit(string scenario)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             object branchRefPolicy = scenario switch
@@ -1230,7 +1232,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task RepositoryBackedFolderEndpointShouldRejectReservedSystemTenantBeforeGatewaySubmit()
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "system", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "system", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1258,7 +1260,7 @@ public sealed class RepositoryBackedFolderEndpointTests
                 "conflict for repository-secret",
                 correlationId: "correlation-gateway"),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1290,7 +1292,7 @@ public sealed class RepositoryBackedFolderEndpointTests
                 "provider unavailable for repository-secret",
                 correlationId: "correlation-gateway"),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();
@@ -1330,7 +1332,7 @@ public sealed class RepositoryBackedFolderEndpointTests
                 idempotentReplay = false,
             })),
         };
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         using HttpClient client = app.GetTestClient();
         using HttpRequestMessage request = CreateValidBindRequest();
         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
@@ -1347,29 +1349,11 @@ public sealed class RepositoryBackedFolderEndpointTests
         await app.DisposeAsync();
     }
 
-    private static async Task<WebApplication> StartAppAsync(
+    private Task<ArchiveFolderEndpointTests.SharedAppHandle> StartAppAsync(
         RecordingEventStoreGatewayClient gateway,
         string? tenantId,
         string? principalId)
-    {
-        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
-        {
-            EnvironmentName = Microsoft.Extensions.Hosting.Environments.Development,
-        });
-        builder.WebHost.UseTestServer();
-        builder.Services.AddFoldersServerTestDefaults();
-        builder.Services.AddFoldersServer();
-        builder.Services.AddInMemoryFolderRepository();
-        builder.Services.RemoveAll<IEventStoreGatewayClient>();
-        builder.Services.AddSingleton<IEventStoreGatewayClient>(gateway);
-        builder.Services.RemoveAll<ITenantContextAccessor>();
-        builder.Services.AddSingleton<ITenantContextAccessor>(new TestTenantContextAccessor(tenantId, principalId));
-
-        WebApplication app = builder.Build();
-        app.MapFoldersServerEndpoints();
-        await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
-        return app;
-    }
+        => Task.FromResult(fixture.Configure(gateway, tenantId, principalId));
 
     [Theory]
     [InlineData("organization_baseline")]
@@ -1378,7 +1362,7 @@ public sealed class RepositoryBackedFolderEndpointTests
     public async Task RepositoryBackedCreationShouldRejectReservedActorIds(string folderId)
     {
         RecordingEventStoreGatewayClient gateway = new();
-        WebApplication app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
+        ArchiveFolderEndpointTests.SharedAppHandle app = await StartAppAsync(gateway, "tenant-a", "principal-a").ConfigureAwait(true);
         try
         {
             using HttpClient client = app.GetTestClient();

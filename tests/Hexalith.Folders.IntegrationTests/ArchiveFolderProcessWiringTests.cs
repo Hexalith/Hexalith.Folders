@@ -22,6 +22,7 @@ using Hexalith.Folders.Testing.Time;
 using Hexalith.Folders.Testing;
 using Hexalith.Folders.Tests.Shared.AuditLeakage;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shouldly;
@@ -1324,9 +1325,9 @@ public sealed class ArchiveFolderProcessWiringTests
         InMemoryFolderLifecycleStatusReadModel lifecycleReadModel = new(timeProvider);
         InMemoryFolderRepository repository = new(lifecycleReadModel, timeProvider: repositoryTimeProvider ?? timeProvider);
         InMemoryOrganizationProviderBindingRepository organizationRepository = new();
-        Uri? hostUri = null;
+        WebApplication? app = null;
         InProcessRejectionPropagatingGatewayClient gateway = new(
-            () => new HttpClient { BaseAddress = hostUri! },
+            () => app!.GetTestClient(),
             () => context.PrincipalId,
             FolderCanonicalErrorMapper.ForDomain,
             envelopeTenantTransform);
@@ -1335,7 +1336,7 @@ public sealed class ArchiveFolderProcessWiringTests
         {
             EnvironmentName = Microsoft.Extensions.Hosting.Environments.Development,
         });
-        builder.Configuration["urls"] = "http://127.0.0.1:0";
+        builder.WebHost.UseTestServer();
         builder.Services.AddFoldersServerTestDefaults();
         builder.Services.AddFoldersServer();
         builder.Services.Configure<FoldersProviderBindingOptions>(options => options.Profiles["profile-a"] = new()
@@ -1394,7 +1395,7 @@ public sealed class ArchiveFolderProcessWiringTests
         builder.Services.RemoveAll<TimeProvider>();
         builder.Services.AddSingleton<TimeProvider>(timeProvider);
 
-        WebApplication app = builder.Build();
+        app = builder.Build();
         if (processCancellation is { CanBeCanceled: true } processToken)
         {
             app.Use((context, next) =>
@@ -1436,10 +1437,9 @@ public sealed class ArchiveFolderProcessWiringTests
 
         app.MapFoldersServerEndpoints();
         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
-        hostUri = new Uri(app.Urls.First());
         return new TestHost(
             app,
-            new HttpClient { BaseAddress = hostUri },
+            app.GetTestClient(),
             gateway,
             context,
             repository,

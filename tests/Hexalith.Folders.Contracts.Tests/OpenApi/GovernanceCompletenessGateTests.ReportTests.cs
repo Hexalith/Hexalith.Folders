@@ -1,11 +1,12 @@
-using System.Diagnostics;
 using System.Text.Json;
+using Hexalith.Folders.Contracts.Tests.Deployment;
 using Shouldly;
 using Xunit;
 
 namespace Hexalith.Folders.Contracts.Tests.OpenApi;
 
-public sealed partial class GovernanceCompletenessGateTests
+public sealed partial class GovernanceCompletenessGateTests(WarmPowerShellFixture pwsh)
+    : IClassFixture<WarmPowerShellFixture>
 {
     [Theory]
     [InlineData("", 0, 0, "passed")]
@@ -75,18 +76,7 @@ public sealed partial class GovernanceCompletenessGateTests
                 File.WriteAllText(reportDirectory, "synthetic directory blocker");
             }
 
-            ProcessStartInfo start = new("pwsh")
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                WorkingDirectory = Path.GetTempPath(),
-            };
-            start.ArgumentList.Add("-NoLogo");
-            start.ArgumentList.Add("-NoProfile");
-            start.ArgumentList.Add("-NonInteractive");
-            start.ArgumentList.Add("-Command");
-            start.ArgumentList.Add("""
+            const string runnerScript = """
                 if ($env:FOLDERS_GOVERNANCE_REPORT_FAULT -eq 'missing-dotnet') {
                     function global:Get-Command {
                         [CmdletBinding()]
@@ -160,24 +150,22 @@ public sealed partial class GovernanceCompletenessGateTests
                 }
                 & $env:FOLDERS_GOVERNANCE_RUNNER -SkipRestoreBuild:($env:FOLDERS_GOVERNANCE_REPORT_FAULT -ne 'unavailable-sdk')
                 exit $LASTEXITCODE
-                """);
-            start.Environment["FOLDERS_GOVERNANCE_RUNNER"] = alias is null
-                ? script
-                : Path.Combine(alias, Path.GetRelativePath(directory, script));
-            start.Environment["FOLDERS_GOVERNANCE_EXPECTED_CHECKOUT"] = alias ?? directory;
-            start.Environment["FOLDERS_GOVERNANCE_REPORT_FAULT"] = fault;
-            start.Environment["FOLDERS_GOVERNANCE_TEST_EXIT"] = testExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            using Process process = Process.Start(start) ?? throw new InvalidOperationException("Governance runner could not start.");
-            Task<string> stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-            Task<string> stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-            if (!process.WaitForExit(30_000))
+                """;
+            Dictionary<string, string> environment = new(StringComparer.Ordinal)
             {
-                process.Kill(entireProcessTree: true);
-                throw new InvalidOperationException("Governance runner timed out.");
-            }
+                ["FOLDERS_GOVERNANCE_RUNNER"] = alias is null
+                    ? script
+                    : Path.Combine(alias, Path.GetRelativePath(directory, script)),
+                ["FOLDERS_GOVERNANCE_EXPECTED_CHECKOUT"] = alias ?? directory,
+                ["FOLDERS_GOVERNANCE_REPORT_FAULT"] = fault,
+                ["FOLDERS_GOVERNANCE_TEST_EXIT"] = testExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            };
+            WarmPowerShellResult run = await Task.Run(
+                () => pwsh.RunInlineScript(runnerScript, Path.GetTempPath(), environment),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
 
-            string output = await stdout.ConfigureAwait(true) + await stderr.ConfigureAwait(true);
-            process.ExitCode.ShouldBe(expectedExitCode);
+            string output = run.StdOut + "\n" + run.StdErr;
+            run.ExitCode.ShouldBe(expectedExitCode);
             output.Contains("private-marker", StringComparison.Ordinal).ShouldBeFalse();
             output.Contains(directory, StringComparison.Ordinal).ShouldBeFalse();
             if (fault == "final-publish")

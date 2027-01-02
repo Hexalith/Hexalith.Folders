@@ -10,7 +10,6 @@ using Shouldly;
 
 using Xunit;
 
-[Collection(PlaywrightCollection.Name)]
 public sealed class StateLabelGalleryE2ETests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
 {
     private readonly PlaywrightFixture _playwright;

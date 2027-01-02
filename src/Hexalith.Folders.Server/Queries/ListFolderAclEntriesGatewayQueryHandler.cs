@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.FolderAccess;
@@ -8,6 +9,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized ListFolderAclEntries projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class ListFolderAclEntriesGatewayQueryHandler(GatewayQueryExecutionSupport support,
     ListFolderAclEntriesQueryHandler handler)
     : GatewayQueryHandler<ListFolderAclEntries>(support, EventuallyConsistent,

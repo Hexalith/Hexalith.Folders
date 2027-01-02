@@ -150,10 +150,71 @@ def handle_process_result(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run a complete delegated Hexalith.Folders test project.")
-    parser.add_argument("--project-name", required=True, choices=ALLOWED_PROJECTS)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--project-name", choices=ALLOWED_PROJECTS)
+    group.add_argument(
+        "--keycloak-combined",
+        action="store_true",
+        help="Run both Server SDK and AppHost consumer-cohort Keycloak controls in one disposable Keycloak container.",
+    )
+    parser.add_argument(
+        "--skip-keycloak",
+        action="store_true",
+        help="Skip the disposable Keycloak container step when running Server.Tests or AppHost.Tests (for use alongside --keycloak-combined).",
+    )
     args = parser.parse_args(argv)
 
     repository_root = assert_repository_root_cwd()
+    if args.keycloak_combined:
+        server_assembly = (
+            repository_root
+            / "tests"
+            / "Hexalith.Folders.Server.Tests"
+            / "bin"
+            / "Release"
+            / "net11.0"
+            / "Hexalith.Folders.Server.Tests.dll"
+        )
+        apphost_assembly = (
+            repository_root
+            / "tests"
+            / "Hexalith.Folders.AppHost.Tests"
+            / "bin"
+            / "Release"
+            / "net11.0"
+            / "Hexalith.Folders.AppHost.Tests.dll"
+        )
+        for label, asm in (
+            ("Hexalith.Folders.Server.Tests", server_assembly),
+            ("Hexalith.Folders.AppHost.Tests", apphost_assembly),
+        ):
+            if not asm.is_file():
+                fail(f"Shared Release build output is missing for {label}.")
+        ensure_keycloak_provider_jar(repository_root)
+        combined_result = subprocess.run(
+            [
+                "python3",
+                "-B",
+                "references/Hexalith.Platform/infrastructure/keycloak-workload-binding/verify_component.py",
+                "--sdk-assembly",
+                "tests/Hexalith.Folders.Server.Tests/bin/Release/net11.0/Hexalith.Folders.Server.Tests.dll",
+                "--apphost-assembly",
+                "tests/Hexalith.Folders.AppHost.Tests/bin/Release/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+        )
+        if combined_result.stdout:
+            sys.stdout.write(combined_result.stdout)
+            sys.stdout.flush()
+        if combined_result.returncode != 0:
+            raise SystemExit(combined_result.returncode)
+        verify_summary(combined_result.stdout, "Hexalith.Folders.Server.Tests", minimum_total=11)
+        verify_summary(combined_result.stdout, "Hexalith.Folders.AppHost.Tests", minimum_total=5)
+        return 0
+
     assembly = (
         repository_root
         / "tests"
@@ -236,23 +297,24 @@ def main(argv: list[str] | None = None) -> int:
             text=True,
             check=False,
         )
-        # 11 explicit EnrolledWorkloadSourceBoundaryTests run immediately below against the live Keycloak SPI container.
+        # 11 explicit EnrolledWorkloadSourceBoundaryTests run against the live Keycloak SPI container.
         handle_process_result(server_result, "Hexalith.Folders.Server.Tests", expected_not_run=11)
-        ensure_keycloak_provider_jar(repository_root)
-        sdk_result = subprocess.run(
-            [
-                "python3",
-                "-B",
-                "references/Hexalith.Platform/infrastructure/keycloak-workload-binding/verify_component.py",
-                "--sdk-assembly",
-                "tests/Hexalith.Folders.Server.Tests/bin/Release/net11.0/Hexalith.Folders.Server.Tests.dll",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            check=False,
-        )
-        handle_process_result(sdk_result, "Hexalith.Folders.Server.Tests", minimum_total=11)
+        if not args.skip_keycloak:
+            ensure_keycloak_provider_jar(repository_root)
+            sdk_result = subprocess.run(
+                [
+                    "python3",
+                    "-B",
+                    "references/Hexalith.Platform/infrastructure/keycloak-workload-binding/verify_component.py",
+                    "--sdk-assembly",
+                    "tests/Hexalith.Folders.Server.Tests/bin/Release/net11.0/Hexalith.Folders.Server.Tests.dll",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                check=False,
+            )
+            handle_process_result(sdk_result, "Hexalith.Folders.Server.Tests", minimum_total=11)
     elif args.project_name == "Hexalith.Folders.AppHost.Tests":
         model_result = subprocess.run(
             [
@@ -266,25 +328,26 @@ def main(argv: list[str] | None = None) -> int:
             text=True,
             check=False,
         )
-        # 20 explicit tests: 6 Keycloak workload-enrollment cases (5 run immediately below via verify_component.py),
+        # 20 explicit tests: 6 Keycloak workload-enrollment cases (5 run via verify_component.py),
         # 1 FR58 live round-trip gate, 6 Aspire durability acceptance tests, 4 cross-process topology tests,
         # the deployed confidential safety qualification and two independent readiness scenarios.
         handle_process_result(model_result, "Hexalith.Folders.AppHost.Tests", expected_not_run=20)
-        ensure_keycloak_provider_jar(repository_root)
-        cohort_result = subprocess.run(
-            [
-                "python3",
-                "-B",
-                "references/Hexalith.Platform/infrastructure/keycloak-workload-binding/verify_component.py",
-                "--apphost-assembly",
-                "tests/Hexalith.Folders.AppHost.Tests/bin/Release/net11.0/Hexalith.Folders.AppHost.Tests.dll",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            check=False,
-        )
-        handle_process_result(cohort_result, "Hexalith.Folders.AppHost.Tests", minimum_total=5)
+        if not args.skip_keycloak:
+            ensure_keycloak_provider_jar(repository_root)
+            cohort_result = subprocess.run(
+                [
+                    "python3",
+                    "-B",
+                    "references/Hexalith.Platform/infrastructure/keycloak-workload-binding/verify_component.py",
+                    "--apphost-assembly",
+                    "tests/Hexalith.Folders.AppHost.Tests/bin/Release/net11.0/Hexalith.Folders.AppHost.Tests.dll",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                check=False,
+            )
+            handle_process_result(cohort_result, "Hexalith.Folders.AppHost.Tests", minimum_total=5)
     return 0
 
 

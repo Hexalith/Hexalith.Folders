@@ -2,7 +2,10 @@ using Hexalith.Folders.Server;
 using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Hexalith.EventStore.ServiceDefaults.Routing;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using System.Security.Cryptography;
 
 using Microsoft.AspNetCore.Builder;
@@ -45,7 +48,24 @@ internal static class FoldersProductionTestHost
         });
         if (settings is not null) builder.Configuration.AddInMemoryCollection(settings);
         builder.WebHost.UseTestServer();
+        builder.Host.ConfigureHostOptions(static options => options.ShutdownTimeout = TimeSpan.FromSeconds(1));
         builder.AddFoldersServerHost();
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Services.Configure<LoggerFilterOptions>(static options =>
+        {
+            string? consoleProvider = typeof(ConsoleLoggerProvider).FullName;
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.AspNetCore", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Hosting", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Extensions.Hosting", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Hexalith.EventStore.Client.Projections.DaprReadModelStore", LogLevel.Warning, null));
+        });
+        foreach (ServiceDescriptor hosted in builder.Services
+            .Where(static descriptor => descriptor.ServiceType == typeof(IHostedService)
+                && string.Equals(descriptor.ImplementationType?.Name, "DomainSharedProjectionScratchCleanupService", StringComparison.Ordinal))
+            .ToArray())
+        {
+            builder.Services.Remove(hosted);
+        }
         if (useCallbackCatalog)
         {
             builder.Services.Configure<RouteCatalogHostOptions>(options => options.Identity = new("folders", "folders",

@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.ContextSearch;
@@ -7,6 +8,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized GetFolderIndexingStatus projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class GetFolderIndexingStatusGatewayQueryHandler(GatewayQueryExecutionSupport support,
     FolderIndexingStatusQueryHandler handler)
     : GatewayQueryHandler<GetFolderIndexingStatus>(support, EventuallyConsistent,

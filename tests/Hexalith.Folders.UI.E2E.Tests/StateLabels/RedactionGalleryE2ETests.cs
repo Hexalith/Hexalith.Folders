@@ -16,7 +16,6 @@ using Xunit;
 /// the validated canonical <c>pd8_v1_</c> correlation token via <c>SafeCopyId</c>, never leaks
 /// raw <c>Value</c> text, and contains zero reveal promises or mutation controls.
 /// </summary>
-[Collection(PlaywrightCollection.Name)]
 public sealed class RedactionGalleryE2ETests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
 {
     private const string ExpectedSampleToken =

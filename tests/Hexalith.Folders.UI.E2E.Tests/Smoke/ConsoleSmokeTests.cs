@@ -9,7 +9,6 @@ using Shouldly;
 
 using Xunit;
 
-[Collection(PlaywrightCollection.Name)]
 public sealed class ConsoleSmokeTests : IClassFixture<AspireConsoleHostFixture>, IAsyncLifetime
 {
     private readonly PlaywrightFixture _playwright;

@@ -1,1 +1,0 @@
-Package validation failed: Package Hexalith.Projects dependency graph differs from the manifest; missing=[], unexpected=[], wrong_versions=['Hexalith.EventStore.Contracts']

@@ -1,7 +1,11 @@
 using Hexalith.EventStore.ServiceDefaults.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 namespace Hexalith.Folders.Testing;
 
@@ -50,6 +54,21 @@ public static class FoldersServerTestHostServiceCollectionExtensions
         services.PostConfigure<AuthorizationOptions>(options => options.AddPolicy(EventStoreHttpHostSecurityExtensions.HumanPolicy,
             new AuthorizationPolicy(EventStoreHttpHostSecurityExtensions.CreateHumanPolicy().Requirements, [humanAuthenticationScheme ?? fixtureScheme])));
         services.AddHealthChecks();
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        services.Configure<LoggerFilterOptions>(static options =>
+        {
+            string? consoleProvider = typeof(ConsoleLoggerProvider).FullName;
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.AspNetCore", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Hosting", LogLevel.Warning, null));
+            options.Rules.Add(new LoggerFilterRule(consoleProvider, "Microsoft.Extensions.Hosting", LogLevel.Warning, null));
+        });
+        foreach (ServiceDescriptor hosted in services
+            .Where(static descriptor => descriptor.ServiceType == typeof(IHostedService)
+                && string.Equals(descriptor.ImplementationType?.Name, "DomainSharedProjectionScratchCleanupService", StringComparison.Ordinal))
+            .ToArray())
+        {
+            services.Remove(hosted);
+        }
 
         return services;
     }

@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Aggregates.Folder;
 using Hexalith.Folders.Contracts.Confidentiality;
@@ -10,6 +11,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized GetBranchRefPolicy projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class GetBranchRefPolicyGatewayQueryHandler(GatewayQueryExecutionSupport support,
     BranchRefPolicyQueryHandler handler)
     : GatewayQueryHandler<GetBranchRefPolicy>(support, EventuallyConsistent,

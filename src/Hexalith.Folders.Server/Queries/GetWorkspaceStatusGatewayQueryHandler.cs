@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Queries;
 using Hexalith.Folders.Queries.Folders;
@@ -7,6 +8,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized GetWorkspaceStatus projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class GetWorkspaceStatusGatewayQueryHandler(GatewayQueryExecutionSupport support,
     WorkspaceStatusQueryHandler handler)
     : GatewayQueryHandler<GetWorkspaceStatus>(support, ReadYourWrites,

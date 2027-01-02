@@ -37,10 +37,20 @@ using Shouldly;
 namespace Hexalith.Folders.Server.Tests;
 
 /// <summary>Runs signed callbacks on the production host with the SDK store and actual domain projections.</summary>
-internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, RsaSecurityKey key,
+internal sealed class McpCliGatewayQueryFixture(WebApplication app, RsaSecurityKey key,
     McpCliGatewayQuerySequenceReader source, McpCliGatewayQuerySearchSource search,
     RecordingProviderCapabilityResolver provider, DateTimeOffset now) : IAsyncDisposable
 {
+    private static readonly RSA SharedRsa = RSA.Create(2048);
+    private static readonly RsaSecurityKey SharedKey = new(SharedRsa) { KeyId = "gateway-query" };
+    private static readonly OpenIdConnectConfiguration SharedOidc = CreateSharedOidc();
+
+    private static OpenIdConnectConfiguration CreateSharedOidc()
+    {
+        OpenIdConnectConfiguration oidc = new() { Issuer = Issuer };
+        oidc.SigningKeys.Add(new RsaSecurityKey(SharedRsa.ExportParameters(false)) { KeyId = SharedKey.KeyId });
+        return oidc;
+    }
     internal const string Tenant = "tenant-gateway-proof";
     internal const string User = "user-GatewayPrincipal";
     internal const string RevokedUser = "user-GatewayRevoked";
@@ -118,13 +128,10 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
         McpCliGatewayQueryOversizedBridge? oversizedBridge = null, Action<WebApplicationBuilder>? configure = null,
         Func<BranchRefPolicyConfigured, BranchRefPolicyConfigured>? configureBranchPolicy = null)
     {
-        RSA rsa = RSA.Create(2048);
-        RsaSecurityKey key = new(rsa) { KeyId = "gateway-query" };
-        OpenIdConnectConfiguration oidc = new() { Issuer = Issuer };
-        oidc.SigningKeys.Add(new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = key.KeyId });
+        RsaSecurityKey key = SharedKey;
         WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder(callbackTenant: Tenant);
         builder.Services.PostConfigure<JwtBearerOptions>(EventStoreWorkloadAuthenticationDefaults.WorkloadScheme,
-            options => options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(oidc));
+            options => options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(SharedOidc));
         string? daprGrpc = Environment.GetEnvironmentVariable("FOLDERS_GATEWAY_QUERY_TEST_DAPR_GRPC");
         builder.Services.RemoveAll<DaprClient>();
         builder.Services.AddSingleton<DaprClient>(_ => daprGrpc is null
@@ -160,7 +167,7 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
         app.UseFoldersServerPipeline();
         await app.StartAsync(token).ConfigureAwait(false);
 
-        var fixture = new McpCliGatewayQueryFixture(app, rsa, key, source, search, provider, DateTimeOffset.UtcNow);
+        var fixture = new McpCliGatewayQueryFixture(app, key, source, search, provider, DateTimeOffset.UtcNow);
         try
         {
             await fixture.SeedAsync(configureBranchPolicy, token).ConfigureAwait(false);
@@ -264,7 +271,6 @@ internal sealed class McpCliGatewayQueryFixture(WebApplication app, RSA rsa, Rsa
     {
         _client.Dispose();
         await app.DisposeAsync().ConfigureAwait(false);
-        rsa.Dispose();
     }
 
     private async Task SeedAsync(Func<BranchRefPolicyConfigured, BranchRefPolicyConfigured>? configureBranchPolicy,

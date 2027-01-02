@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.DomainService;
 using Hexalith.Folders.Authorization;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 namespace Hexalith.Folders.Server.Queries;
 
 /// <summary>Reauthorizes the originating actor against current owner evidence through the existing exact-action stack.</summary>
+[EventStoreDomain("folders")]
 public sealed class FolderOwnerReadQueryHandler(LayeredFolderAuthorizationService authorization, IHttpContextAccessor accessor) : IDomainQueryHandler
 {
     public string Domain => "folders";

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Contracts.Projections;
 using Hexalith.EventStore.DomainService;
@@ -14,6 +15,7 @@ using Microsoft.Extensions.Options;
 namespace Hexalith.Folders.Server;
 
 /// <summary>Named SDK operational projection with side-effect-free complete-prefix rebuild planning.</summary>
+[EventStoreDomain("folders")]
 public sealed class OperationalStatusProjectionHandler(OperationalStatusProjectionWriter writer,
     IHttpContextAccessor? requests = null)
     : IAsyncDomainSharedProjectionStreamingRebuildHandler

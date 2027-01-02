@@ -40,9 +40,13 @@
           Inputs="$(HexalithFoldersContractSpine);$(MSBuildProjectDirectory)/nswag.json;$(HexalithFoldersHelperGeneratorInputs)"
           Outputs="$(HexalithFoldersGeneratedClient)"
           Condition="'$(DesignTimeBuild)' != 'true'">
-    <CallTarget Targets="_GenerateHexalithFoldersRawClient" />
+    <CallTarget Targets="_GenerateHexalithFoldersRawClient">
+      <Output TaskParameter="TargetOutputs" ItemName="_HexalithFoldersRawClientRan" />
+    </CallTarget>
   </Target>
-  <Target Name="_GenerateHexalithFoldersRawClient" DependsOnTargets="PrepareHexalithFoldersGenerator">
+  <Target Name="_GenerateHexalithFoldersRawClient"
+          DependsOnTargets="PrepareHexalithFoldersGenerator"
+          Returns="ran">
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
           Command="dotnet run --project &quot;$(HexalithFoldersHelperGeneratorProject)&quot; --configuration &quot;$(Configuration)&quot; $(HexalithFoldersGeneratorOptions) -- --validate-contract &quot;$(HexalithFoldersContractSpine)&quot;" />
     <MakeDir Directories="$(MSBuildProjectDirectory)/Generated" />
@@ -55,9 +59,9 @@
           Inputs="$(HexalithFoldersContractSpine);$(MSBuildProjectDirectory)/nswag.json;$(HexalithFoldersHelperGeneratorInputs);$(HexalithFoldersGeneratedClient)"
           Outputs="$(HexalithFoldersGeneratedHelpers)"
           Condition="'$(DesignTimeBuild)' != 'true'">
-    <CallTarget Targets="_GenerateHexalithFoldersRawClient" />
+    <CallTarget Targets="_GenerateHexalithFoldersRawClient" Condition="'@(_HexalithFoldersRawClientRan)' == ''" />
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
-          Command="dotnet run --project &quot;$(HexalithFoldersHelperGeneratorProject)&quot; --configuration &quot;$(Configuration)&quot; $(HexalithFoldersGeneratorOptions) -- --repository-root &quot;$(MSBuildProjectDirectory)/../..&quot; --contract &quot;$(HexalithFoldersContractSpine)&quot; --configuration &quot;$(MSBuildProjectDirectory)/nswag.json&quot; --output &quot;$(HexalithFoldersGeneratedHelpers)&quot; --client &quot;$(HexalithFoldersGeneratedClient)&quot;" />
+          Command="dotnet run --no-build --project &quot;$(HexalithFoldersHelperGeneratorProject)&quot; --configuration &quot;$(Configuration)&quot; -- --repository-root &quot;$(MSBuildProjectDirectory)/../..&quot; --contract &quot;$(HexalithFoldersContractSpine)&quot; --configuration &quot;$(MSBuildProjectDirectory)/nswag.json&quot; --output &quot;$(HexalithFoldersGeneratedHelpers)&quot; --client &quot;$(HexalithFoldersGeneratedClient)&quot;" />
   </Target>
   <Target Name="VerifyHexalithFoldersGeneratedArtifacts"
           DependsOnTargets="GenerateHexalithFoldersClient;GenerateHexalithFoldersIdempotencyHelpers"

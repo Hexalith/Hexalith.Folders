@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Client.Attributes;
 using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Folders.Contracts.Confidentiality;
 using Hexalith.Folders.Contracts.Queries;
@@ -9,6 +10,7 @@ using static Hexalith.Folders.Queries.Gateway.GatewayQueryExecutionSupport;
 namespace Hexalith.Folders.Queries.Gateway;
 
 /// <summary>Serves the authorized GetCommitEvidence projection through the Gateway.</summary>
+[EventStoreDomain("folders")]
 internal sealed class GetCommitEvidenceGatewayQueryHandler(GatewayQueryExecutionSupport support,
     WorkspaceStatusQueryHandler handler)
     : GatewayQueryHandler<GetCommitEvidence>(support, EventuallyConsistent,
