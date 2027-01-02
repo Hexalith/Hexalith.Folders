@@ -1,19 +1,19 @@
 # Hexalith.Folders UI End-to-End Tests
 
-This project hosts the **Playwright-on-.NET** lane for the read-only operations console. It is the live 68-test blocking lane documented in `docs/operations/e2e-ci-gates.md`.
+This project hosts the **Playwright-on-.NET** lane for the read-only operations console. It is the live 83-test blocking lane documented in `docs/operations/e2e-ci-gates.md`.
 
 ## Status
 
-- **Lane:** live and blocking. 68 Playwright tests across Accessibility (23), Responsive (28), Smoke (12), and StateLabels (5).
-- **CI:** required as `e2e-gates` (full lane) and `accessibility-gates` (the 23-test Accessibility subset). See `docs/operations/e2e-ci-gates.md`.
+- **Lane:** live and blocking. 83 Playwright tests across Accessibility (30), Responsive (36), Smoke (12), and StateLabels (5).
+- **CI:** required as `e2e-gates` (full lane) and `accessibility-gates` (the 30-test Accessibility subset). See `docs/operations/e2e-ci-gates.md`.
 - **Host:** in-process console host on localhost with `UseStaticWebAssets()` enabled so every fixture serves Fluent UI V5 + FrontComposer Shell stylesheets and `_framework/blazor.web.js` and runs a live Blazor Server circuit; provision Chromium with `tests/install-playwright.ps1`. There is no external network, provider, secret, or Dapr dependency.
 
 ## What the lane covers
 
-The full `Hexalith.Folders.UI.E2E.Tests` surface — all 68 tests across the four namespaces:
+The full `Hexalith.Folders.UI.E2E.Tests` surface — all 83 tests across the four namespaces:
 
-1. **Accessibility** (23 tests) — the axe-core / WCAG 2.2 AA scan, keyboard / visible-focus, and zoom / reflow assertions over styled, interactive pages (also covered by the focused `accessibility-gates` job; re-run in `e2e-gates` so the full lane is a single honest green).
-2. **Responsive** (28 cases) — viewport / responsive-layout smoke over the read-only console routes.
+1. **Accessibility** (30 tests) — the axe-core / WCAG 2.2 AA scan, keyboard / visible-focus, and zoom / reflow assertions over styled, interactive pages (also covered by the focused `accessibility-gates` job; re-run in `e2e-gates` so the full lane is a single honest green).
+2. **Responsive** (36 cases) — viewport / responsive-layout smoke over the read-only console routes.
 3. **Smoke** (12 tests) — 8 route smoke tests asserting the console, folder, provider, audit, and incident routes load and render their page roots against the hermetic backend-less host, 3 static-web-assets/circuit regression tests proving all four concrete host fixtures (`AspireConsoleHostFixture`, `InteractiveConsoleHostFixture`, `AccessibilityConsoleHostFixture`, and `DenseIdentifierConsoleHostFixture`) serve non-empty stylesheets and `_framework/blazor.web.js` and initialize `window.Blazor`, plus 1 test that opens a folder through a live Blazor Server circuit.
 4. **StateLabels** (5 tests) — operator disposition-label gallery rendering.
 
@@ -105,7 +105,7 @@ pwsh tests\tools\run-accessibility-ci-gates.ps1 -SkipBrowserInstall
 
 ## CI posture
 
-- This lane is **blocking**. `.github/workflows/ci.yml` runs `e2e-gates` (all 68 tests) and `accessibility-gates` (the 23-test Accessibility subset). Both jobs provision Playwright Chromium. See `docs/operations/e2e-ci-gates.md`.
+- This lane is **blocking**. `.github/workflows/ci.yml` runs `e2e-gates` (all 83 tests) and `accessibility-gates` (the 30-test Accessibility subset). Both jobs provision Playwright Chromium. See `docs/operations/e2e-ci-gates.md`.
 - Tests run against an in-process console host and headless Chromium, under the same hermetic posture as the Status section above.
 - A failing UI E2E test must never be silently retried more than the Playwright default (typically 2 in CI). Retries hide flake; flake is critical technical debt.
 
@@ -113,7 +113,7 @@ pwsh tests\tools\run-accessibility-ci-gates.ps1 -SkipBrowserInstall
 
 ```text
 tests/Hexalith.Folders.UI.E2E.Tests/
-├── Accessibility/                       # 23-test WCAG / keyboard / zoom subset
+├── Accessibility/                       # 30-test WCAG / keyboard / zoom subset
 ├── Fixtures/
 │   ├── AccessibilityConsoleHostFixture.cs
 │   ├── AspireConsoleHostFixture.cs      # smoke host with static web assets and a live circuit
@@ -124,7 +124,7 @@ tests/Hexalith.Folders.UI.E2E.Tests/
 │   ├── PlaywrightCollection.cs          # xUnit collection definition
 │   ├── PlaywrightFixture.cs             # IPlaywright + IBrowser lifecycle
 │   └── PopulatedConsoleHostFixture.cs   # populated host base with static web assets and a live circuit
-├── Responsive/                          # 28 viewport / layout cases
+├── Responsive/                          # 36 viewport / layout cases
 ├── Routes/
 │   └── ConsoleRoutes.cs                 # path constants for the operations console
 ├── Smoke/                               # 8 route-root smoke tests, 3 static-asset/circuit tests, and 1 circuit interaction test

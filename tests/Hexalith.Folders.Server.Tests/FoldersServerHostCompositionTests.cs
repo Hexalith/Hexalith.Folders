@@ -419,60 +419,76 @@ public sealed class FoldersServerHostCompositionTests
     public async Task ProductionReadinessReportsHealthyDegradedAndUnavailableDapr(bool daprHealthy, bool tenantsDegraded,
         long lag, HttpStatusCode status, string body, bool catalogActive = true)
     {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
         using RSA rsa = RSA.Create(2048); RsaSecurityKey key = new(rsa) { KeyId = "readiness-caller" };
-        WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder(useCallbackCatalog: catalogActive);
-        if (!catalogActive)
-        {
-            builder.Services.AddSingleton<IRouteCatalogStateStore>(new FoldersCatalogStateStore());
-        }
-        ConfigureSigning(builder, key, JwtBearerDefaults.AuthenticationScheme);
-        builder.Services.AddSingleton<Dapr.Client.DaprClient>(new Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient { PersistTypedState = true });
-        builder.Services.RemoveAll<IReadinessSnapshotSource>();
-        builder.Services.AddSingleton<Hexalith.Folders.Readiness.IReadinessSnapshotSource>(new HostReadinessSnapshotSource(new ReadinessSnapshotState(
-            daprHealthy ? ObservationState.Current : ObservationState.Unavailable, ObservationState.Current,
-            tenantsDegraded ? ObservationState.Degraded : ObservationState.Current,
-            ObservationState.Current, ObservationState.Current,
-            lag > MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds, ObservationState.Current)));
-        await using WebApplication app = builder.Build();
-        app.UseFoldersServerPipeline();
-        await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        WebApplicationBuilder sidecarBuilder = WebApplication.CreateSlimBuilder();
+        sidecarBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using WebApplication sidecar = sidecarBuilder.Build();
+        sidecar.MapGet("/v1.0/healthz/outbound", () =>
+            daprHealthy ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
+        await sidecar.StartAsync(cancellation).ConfigureAwait(true);
         try
         {
-            using HttpClient client = app.GetTestClient();
-            using HttpResponseMessage anonymous = await client.GetAsync("/ready", TestContext.Current.CancellationToken).ConfigureAwait(true);
-            anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-
-            using HttpRequestMessage authenticated = new(HttpMethod.Get, "/ready");
+            WebApplicationBuilder builder = FoldersProductionTestHost.CreateBuilder(
+                new Dictionary<string, string?> { ["DAPR_HTTP_ENDPOINT"] = sidecar.Urls.Single() },
+                useCallbackCatalog: catalogActive);
             if (!catalogActive)
             {
-                authenticated.Headers.Accept.ParseAdd("application/json");
+                builder.Services.AddSingleton<IRouteCatalogStateStore>(new FoldersCatalogStateStore());
             }
-            authenticated.Headers.Authorization = new("Bearer", new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+            ConfigureSigning(builder, key, JwtBearerDefaults.AuthenticationScheme);
+            builder.Services.AddSingleton<Dapr.Client.DaprClient>(new Hexalith.EventStore.Client.Tests.Projections.RecordingDaprClient { PersistTypedState = true });
+            builder.Services.RemoveAll<IReadinessSnapshotSource>();
+            builder.Services.AddSingleton<Hexalith.Folders.Readiness.IReadinessSnapshotSource>(new HostReadinessSnapshotSource(new ReadinessSnapshotState(
+                daprHealthy ? ObservationState.Current : ObservationState.Unavailable, ObservationState.Current,
+                tenantsDegraded ? ObservationState.Degraded : ObservationState.Current,
+                ObservationState.Current, ObservationState.Current,
+                lag > MonitoredSnapshotReadinessCheck.C2ProjectionLagBudgetMilliseconds, ObservationState.Current)));
+            await using WebApplication app = builder.Build();
+            app.UseFoldersServerPipeline();
+            await app.StartAsync(cancellation).ConfigureAwait(true);
+            try
             {
-                Issuer = "https://identity.example.test/realms/folders",
-                Audience = "folders",
-                Expires = DateTime.UtcNow.AddMinutes(2),
-                Claims = new Dictionary<string, object> { ["sub"] = "readiness-user" },
-                SigningCredentials = new(key, SecurityAlgorithms.RsaSha256),
-            }));
-            using HttpResponseMessage response = await client.SendAsync(authenticated, TestContext.Current.CancellationToken).ConfigureAwait(true);
-            response.StatusCode.ShouldBe(status);
-            if (catalogActive)
-            {
-                (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true)).ShouldBe(body);
+                using HttpClient client = app.GetTestClient();
+                using HttpResponseMessage anonymous = await client.GetAsync("/ready", cancellation).ConfigureAwait(true);
+                anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+                using HttpRequestMessage authenticated = new(HttpMethod.Get, "/ready");
+                if (!catalogActive)
+                {
+                    authenticated.Headers.Accept.ParseAdd("application/json");
+                }
+                authenticated.Headers.Authorization = new("Bearer", new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+                {
+                    Issuer = "https://identity.example.test/realms/folders",
+                    Audience = "folders",
+                    Expires = DateTime.UtcNow.AddMinutes(2),
+                    Claims = new Dictionary<string, object> { ["sub"] = "readiness-user" },
+                    SigningCredentials = new(key, SecurityAlgorithms.RsaSha256),
+                }));
+                using HttpResponseMessage response = await client.SendAsync(authenticated, cancellation).ConfigureAwait(true);
+                response.StatusCode.ShouldBe(status);
+                if (catalogActive)
+                {
+                    (await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(true)).ShouldBe(body);
+                }
+                else
+                {
+                    JsonElement report = await response.Content.ReadFromJsonAsync<JsonElement>(cancellation).ConfigureAwait(true);
+                    report.GetProperty("status").GetString().ShouldBe(body);
+                    report.GetProperty("reasons").EnumerateArray().Single().GetString().ShouldBe("catalog_unavailable");
+                    report.GetProperty("freshness").GetProperty("catalog").GetString().ShouldBe("unavailable");
+                    report.GetProperty("freshness").GetProperty("state_store").GetString().ShouldBe("current");
+                }
             }
-            else
+            finally
             {
-                JsonElement report = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken).ConfigureAwait(true);
-                report.GetProperty("status").GetString().ShouldBe(body);
-                report.GetProperty("reasons").EnumerateArray().Single().GetString().ShouldBe("catalog_unavailable");
-                report.GetProperty("freshness").GetProperty("catalog").GetString().ShouldBe("unavailable");
-                report.GetProperty("freshness").GetProperty("state_store").GetString().ShouldBe("current");
+                await app.StopAsync(cancellation).ConfigureAwait(true);
             }
         }
         finally
         {
-            await app.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            await sidecar.StopAsync(cancellation).ConfigureAwait(true);
         }
     }
 
