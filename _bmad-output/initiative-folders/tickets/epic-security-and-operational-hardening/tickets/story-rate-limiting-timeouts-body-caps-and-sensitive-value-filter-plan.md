@@ -408,3 +408,34 @@ Reviewed 139 uncommitted files against `06419f79` (+3,625 / −927), including 2
 #### Rejected
 
 - `R21` (`Routes.razor:8-22` pre-auth disclosure check / missing layout / zero tests) — settled in Story 13.2 2026-12-26 code review (`story-fail-safe-fallback-authorization-policy-and-sidecar-only-app-plan.md`); tracked there to avoid duplicate patch bullets.
+
+### 2027-01-02 (Post-patch review of `99171249` and `HEAD` `afdab65c` drift)
+
+> **Code review complete.** 0 `decision-needed`, 6 `patch`, 0 `defer`, 1 rejected.
+
+- Review level: `medium` (4 sharded two-pass subagents across all 55 files of `031a034d..99171249` in cleanroom worktree + 1 cross-cluster seam and post-`99171249..afdab65c` HEAD drift verifier across all 27 overlapping Story 13.6 files; `failed_layers = []`; 0 regressions introduced across the 27 post-`99171249` files on `HEAD` `afdab65c`, including FrontComposer 6.6.1 UI migration and Fluent UI V5 console refactor).
+- Cleanroom `HEAD` (`afdab65c`) Release verification:
+  - `dotnet build Hexalith.Folders.CI.slnx --configuration Release -p:UseNuGetDeps=true --no-restore -m:4`: **Passed** (`0` warnings, `0` errors).
+  - `pwsh -NoProfile -File tests/tools/run-safety-invariant-gates.ps1 -SkipRestoreBuild`: **Passed** (`71/71` contract tests, `25` runtime safety classes, Server/Workers/UI/EventStore loopback checks, CLI/MCP stdio checks).
+  - `pwsh -NoProfile -File tests/tools/run-security-redaction-ci-gates.ps1 -SkipRestoreBuild -Configuration Release`: **Passed** (`71` sentinel/redaction + `10` forbidden-field + `257` tenant-cache-key/governance).
+  - Formerly Task-9-blocking doc-gate runners now pass on `HEAD` (`afdab65c`): `run-operations-audit-docs-gates.ps1` (`15` tests), `run-provider-error-docs-gates.ps1` (`19` tests), `run-consumer-docs-gates.ps1` (`34` tests).
+  - `Pd10ConformanceSetTests`: **Passed** (`26/26`).
+
+#### High-priority patches
+
+- [ ] [Review][Patch] **F1 · Prevent false-positive `ContainsDiagnosticLeak` matches on benign 7–11 char uppercase identifiers and words after lowering `Base64Token()` to `{7,}`** [src/shared/SensitiveDiagnostics/ConvergedSensitiveValueFilter.cs:159] — `Inspect` (`62-75`) Base64-decodes benign uppercase tokens (`"TENANT01"` -> `"LC@5=5"`, `"ADMIN001"` -> `"\x003\b7M5"`, `"MANAGER"`, `"CREATED"`, `"HEALTHY"`, `"STARTED"`, `"GRANTED"`, `"REVOKED"`, `"CHECKED"`, `"SEARCH1"`, and phrases containing them) into valid 7-bit ASCII containing `@` or `\x00`, tripping `Diagnostic()` (`180`). This causes `FolderCommandValidator` (`963,1034`) to reject valid commands/display names and `FolderAuditSanitizer` (`112,120`), `EventStore/Program.cs:70`, `FolderProblemDetailsFactory`, `FolderCanonicalPathIdentifier`, and `ConsoleErrorPresenter` to rewrite valid tenant IDs (`"TENANT01"` -> `"tenant_unknown"`) or strip benign correlation/task IDs, violating Case 9 while `ContentNeutralizationTests.cs:182-194` omits uppercase 7–11 char benign controls.
+- [ ] [Review][Patch] **F2 · Catch `OperationCanceledException` on JSON body reads in `ForgejoHttpApiClient.ReadAuthenticatedUserAsync` and `PreflightLiveVersionAsync`** [src/Hexalith.Folders/Providers/Forgejo/ForgejoHttpApiClient.cs:547-562,603-626] — Post-configured Forgejo `HttpClient.Timeout` (propagated via F12 at `ForgejoHttpApiClientFactory.cs:43-46` to `DeadlineStream`) and `ReadJsonDocumentAsync` (`697-736`) throw `OperationCanceledException` on stalled `200 OK` JSON bodies. Unlike `GetReadinessAsync:121-124` and their own header sends (`524-527,574-581`), both helpers catch only `JsonException` and `IOException`; escaping exceptions bypass `GetReadinessAsync:61`, `CreateRepositoryAsync:194`, and `ValidateRepositoryBindingAsync:326` into `ForgejoProvider` (`258-264,541-547,786-792`), misclassifying preflight body timeouts/cancellations on `CreateRepositoryAsync` as `UnknownProviderOutcome` before `POST` dispatch and readiness/binding body timeouts as non-retryable `ProviderFailureKnown`.
+- [ ] [Review][Patch] **F3 · Reserve `OctokitGitHubApiClient.CommitAsync`'s fixed 4 post-discovery requests before `POST /git/commits`** [src/Hexalith.Folders/Providers/GitHub/OctokitGitHubApiClient.cs:588-733] — `CommitAsync` (`588`) discards `ProviderRateLimitingHandler` via the 1-out `TryCreateOperationHttpClient` overload and never validates `BurstLimit >= 5` or atomically calls `admission.TryReserve(4)` before `POST /git/commits` (`637`), unlike `StageFileChangesAsync` (`335-347,435-439`). When `2–4` tokens remain (`used = 26..28` of `30`) or configured limits are `< 5` (`FoldersServiceCollectionExtensions.cs:248-249`), `CommitAsync` creates commits or moves refs on GitHub and then self-denies locally (`671-674,717-721,729-733`) into `UnknownProviderOutcome` (`GitHubProvider.Operations.cs:480-484`) instead of pre-dispatch `NoDispatch`.
+
+#### Medium-priority patches
+
+- [ ] [Review][Patch] **F4 · Include `verified.AuthenticationType` in `FoldersIngress.CreateIdentityLimiter` partition key and gate `"eventstore:channel"` on `SidecarChannelScheme`** [src/shared/Ingress/FoldersIngress.cs:135-165] — `CreateIdentityLimiter` keys on `(IsBypassed, IsAuthenticated, Tenant, Actor)` without `verified?.AuthenticationType` ahead of EventStore's `platform` limiter without bypassing `EventStoreAdminReady`, allowing a matching `DaprInternal` or `JwtBearer` principal to share `EventStoreAdminReady`'s `identity` bucket (undermining `EventStoreRateLimitPartition.IsVerifiedAdminReady:22-25`), and reads `"eventstore:channel"` (`153-157`) without checking `SidecarChannelScheme` (`src/Hexalith.Folders.EventStore/Program.cs:133`).
+- [ ] [Review][Patch] **F5 · Deduplicate `FileCommand.ReadInlineContentAsync` onto `FoldersFileUploadExtensions.ReadInlineCandidateAsync`** [src/Hexalith.Folders.Cli/Commands/File/FileCommand.cs:121-160] — `ReadInlineContentAsync` duplicates the full bounded stream-reading, seekable limit, linked deadline, and streaming-required logic of `FoldersFileUploadExtensions.ReadInlineCandidateAsync` (`src/Hexalith.Folders.Client/Convenience/FoldersFileUploadExtensions.cs:268-302`), which `99171249` widened to `internal` with zero external callers (`src/Hexalith.Folders.Client/Hexalith.Folders.Client.csproj:18-21` omits `Hexalith.Folders.Cli`).
+
+#### Low-priority patches
+
+- [ ] [Review][Patch] **F6 · Correct the 2026-12-26 post-patch verification runtime class count (`24` -> `25`)** [_bmad-output/initiative-folders/tickets/epic-security-and-operational-hardening/tickets/story-rate-limiting-timeouts-body-caps-and-sensitive-value-filter-plan.md:401] — `tests/tools/run-safety-invariant-gates.ps1:95-106` registers 25 runtime test classes (3 Server, 8 Tests, 6 UI, 3 Client, 2 Workers, 2 CLI, 1 MCP).
+
+#### Rejected
+
+- `R4` (`src/shared/Ingress/FoldersIngress.cs:274-276` in `99171249` — `IsProbe` non-GET/body bypass) — refuted on current `HEAD` (`afdab65c`): already fixed by commit `3a1f997d` at `src/shared/Ingress/FoldersIngress.cs:282-287`.
