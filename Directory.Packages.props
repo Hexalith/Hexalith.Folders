@@ -12,13 +12,12 @@
   <Import Project="$(Hexalith2BuildPackageProps)" Condition="Exists('$(Hexalith2BuildPackageProps)') And '$(HexalithVersionsLoaded)' != 'true'" />
   <Import Project="$(Hexalith3BuildPackageProps)" Condition="'$(HexalithVersionsLoaded)' != 'true'" />
 
-  <!-- Folders-owned Aspire 17 selection. The Builds catalog already pins Aspire.Hosting to 17.0.2,
-       but still forces CommunityToolkit.Aspire.Hosting.Dapr 13.0.0 on Hexalith.Folders.Aspire.
-       Reset that project-conditioned pin so the Folders graph stays on one Aspire 17 family.
-       CommunityToolkit Dapr has no stable 17.0.0 yet; Hexalith.Folders.Aspire suppresses NU5104. -->
+  <!-- Folders-owned Aspire 17 selection aligned with the Builds catalog (17.0.2).
+       Keep the local PackageVersion update so the Folders graph stays on one Aspire 17 family;
+       Hexalith.Folders.Aspire retains NU5104 per ReleasePackageConformanceTests. -->
   <PropertyGroup>
     <HexalithAspireAppHostSdkVersion>17.0.2</HexalithAspireAppHostSdkVersion>
-    <HexalithAspireHostingDaprVersion>17.0.0-preview.1.261120-0454</HexalithAspireHostingDaprVersion>
+    <HexalithAspireHostingDaprVersion>17.0.2</HexalithAspireHostingDaprVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="System.Threading.RateLimiting" Version="11.0.1"
