@@ -1,12 +1,10 @@
 ---
 title: "Consolidate provider and repository fakes in Folders.Testing"
 ticket: 18
-status: built
+status: done
 baseline_revision: "c585138bd95dba7923e9783ecff4fca1694d48ec"
 interactive: true
 review: medium
-blocked_at: "2027-01-01"
-blocked_reason: "Conditional closure stopped on 2027-01-01 behind 11.17: hosted CI is red on 5bf26795 (https://github.com/Hexalith/Hexalith.Folders/actions/runs/53124799009) and cf8b0c3b (https://github.com/Hexalith/Hexalith.Folders/actions/runs/53131574846) due to Story 11.19's Contracts.Tests E2E doc-count drift, and earlier run 53003782133 on cd50eea2 (after ee61b842) passed all 11.17/11.18 unit, Contracts (750/750), Client (481/481), Folders (3434), Server (2253+11), and IntegrationTests suites but failed in AppHost.Tests FoldersDevelopmentCatalogCompositionTests.SelectedOwnerCatalogBindsFinalAppIdsAndKeepsAllIntentPolicies (RouteCatalogUnavailableException). Close immediately after 11.17 once hosted CI on HEAD passes green."
 ---
 
 # Provider and repository fakes
@@ -50,3 +48,7 @@ Independent two-pass review passed. It covered the shared fakes, production guar
 Whitespace and analyzer gates passed. During concurrent verification, seven governance and two safety subprocesses exceeded their 30-second test timeout. The redaction runner separately returned exit 2 in the safety category. The full Contracts hook and redaction gate each passed on one serialized rerun with the original timeouts and test selection. The intermittent runner timeouts remain an execution risk. No product fix or waiver was applied.
 
 The two explicit Forgejo tests require a separately provisioned Alpine fixture and an approved live operator run. Neither was run. No deployment, real-provider qualification or production exposure is claimed.
+
+## Closure verification, 2027-01-02
+
+Closed second (after `11.17`) in the approved `11.17 → 11.18 → 11.19` order under Jerome's `2027-01-01` Decision A (`docs/governance/approval-policy.md`) after hosted CI passed green on `main` (`6f5539d1`, [run `53269909887`](https://github.com/Hexalith/Hexalith.Folders/actions/runs/53269909887)) following the UI E2E doc-count and AppHost catalog composition fixes recorded in [fix-hosted-ci-e2e-counts-and-apphost-catalog-result.md](../../../fix-hosted-ci-e2e-counts-and-apphost-catalog-result.md). Existing scope boundaries remain unchanged: explicit external Forgejo cases, deployment, real-provider qualification, and production exposure remain out of scope, and all remaining holds and governance restrictions stay intact.

@@ -1,12 +1,10 @@
 ---
 title: "Adopt Fluent UI tables, controls, icons, loading, and layout primitives"
 ticket: 19
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "cd50eea22b409939b86cbc0f92d13ebf65952677"
-blocked_at: "2027-01-01"
-blocked_reason: "Conditional closure stopped on 2027-01-01: hosted CI failed on 5bf26795 (https://github.com/Hexalith/Hexalith.Folders/actions/runs/53124799009) and cf8b0c3b (https://github.com/Hexalith/Hexalith.Folders/actions/runs/53131574846) in After unit tests hook -> Contracts.Tests ConsumerDocsConformanceTests.UiE2eTestCountsStayInLockstepAcrossDocsAndSource (docs/operations/e2e-ci-gates.md drifted at '45 non-accessibility', expected 53 after 11.19 expanded E2E from 68 to 83). Sync E2E doc counts, refresh PD10 if affected, and confirm green hosted CI on HEAD before closure."
 ---
 
 # Story 11.19 — Read-only console primitives
@@ -119,3 +117,7 @@ These rows trace [Epic 11](../epic-domain-focus-platform-alignment.md) to existi
 ## Review
 
 Independent medium two-pass review covered tracked and untracked UI files, consumers, shared components, tests, disclosure and copy paths, upstream primitives and generated evidence. The reviewer found root-relative fragment resolution, missing populated indexing coverage, stale PD10 hashes during editing and an intermediate workspace grouping that violated the shared accordion rule. All were corrected. A browser regression reproduced the root navigation, then checked the exact workspace URL, reopened metadata, focus on the Fluent toggle and grid visibility. The reviewer confirmed closure, with no rejected findings or remaining actionable gaps. Manual assistive-technology review, live identity-provider verification and the source-mode baseline remain open as noted above.
+
+## Closure verification, 2027-01-02
+
+Closed third (after `11.17` and `11.18`) in the approved `11.17 → 11.18 → 11.19` order under Jerome's `2027-01-01` Decision A (`docs/governance/approval-policy.md`) after hosted CI passed green on `main` (`6f5539d1`, [run `53269909887`](https://github.com/Hexalith/Hexalith.Folders/actions/runs/53269909887)). The prior `5bf26795`/`cf8b0c3b` E2E doc-count drift (`83` total: `53` non-accessibility, `30` accessibility) and `cd50eea2` AppHost catalog composition failure were resolved in [fix-hosted-ci-e2e-counts-and-apphost-catalog-result.md](../../../fix-hosted-ci-e2e-counts-and-apphost-catalog-result.md), and all hosted stages (`Stage 1–4`, `After unit tests hook`, `After integration tests hook`) completed green. Existing scope boundaries remain unchanged: manual assistive-technology review, live identity-provider sign-in, and Debug source-mode baseline remain unverified, and all remaining holds and governance restrictions stay intact.

@@ -1,7 +1,7 @@
 ---
 title: "Fail-safe fallback authorization policy and sidecar-only app port — 28 high-depth review patches"
 ticket: "2"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "cda8b6ce1286ab134f50ded9f770979f3e781dd3"
@@ -41,3 +41,7 @@ Applied all 28 confirmed review patches (2 resolved decisions D1 Option 1 and D2
   2. `src/Hexalith.Folders.Server/Authentication/FoldersAuthenticationServiceCollectionExtensions.cs`: added missing XML doc comments (`<summary>`, `<param>`, `<returns>`) on `internal static BuildJwtContractOptions` and `internal static TryValidateEndpointUri`.
 - **Coverage gaps:** Live Kubernetes pod-network port-8081 non-exposure and reverse-proxy TLS termination topology ahead of `UseBearerTransportGuard` (both remain deferred to Story 13.7 / OQ12 per the Story 13.2 plan).
 - **Rejected findings:** None.
+
+## Closure verification, 2027-01-02
+
+Closed under Jerome's `2027-01-01` Decision B (`docs/governance/approval-policy.md`) with both stated hosted CI checks green: `cd50eea2` ([run `53003782133`](https://github.com/Hexalith/Hexalith.Folders/actions/runs/53003782133), which passed `Hexalith.Folders.Server.Tests` `2,253` ordinary + `11` explicit Keycloak cases post-`c585138b` and cleared the Dec 27 `FoldersHostSecurityEnrollmentTests` discrepancy) plus green hosted CI on `main` (`6f5539d1`, [run `53269909887`](https://github.com/Hexalith/Hexalith.Folders/actions/runs/53269909887)) following the E2E doc-count and AppHost catalog composition fixes recorded in [fix-hosted-ci-e2e-counts-and-apphost-catalog-result.md](../../../fix-hosted-ci-e2e-counts-and-apphost-catalog-result.md). Pre-existing `F28` (alongside `F22`, `F25`, `F26`, `F27`, and live Kubernetes pod-network/TLS termination proof scoped to Story `13.7` / OQ12) remains tracked in [deferred-work.md](../../../deferred-work.md). Stories `13.6`, `13.4`, `13.1`, and `13.3` remain open in `review`, and all remaining holds, historical approvals, `V1Only`, `production_exposure: disabled`, and G-2 `Folders:Provisioning:Enabled=false` stay intact.
