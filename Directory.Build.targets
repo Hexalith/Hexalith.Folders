@@ -10,6 +10,9 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders'">
     <DefineConstants>$(DefineConstants);FOLDERS_DOMAIN_FILTER</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders.Client'">
+    <DefineConstants>$(DefineConstants);FOLDERS_CLIENT_FILTER</DefineConstants>
+  </PropertyGroup>
   <!-- The pinned 7.6 EventStore package predates JwtHostServiceExtensions and DisableOptionalReceiver.
        Source builds follow the selected EventStore tree even while the catalog pin is 7.6.0. -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hexalith.Folders.EventStore'

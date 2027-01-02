@@ -158,6 +158,9 @@ public sealed partial class OctokitGitHubApiClientTests
     [Theory]
     [InlineData(30, 0)]
     [InlineData(29, 1)]
+    [InlineData(28, 1)]
+    [InlineData(27, 1)]
+    [InlineData(26, 1)]
     public async Task CommitPreDispatchLocalDenialMarksAdmissionDeniedWithoutWriting(int used, int expectedRequests)
     {
         using TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter();
@@ -184,6 +187,32 @@ public sealed partial class OctokitGitHubApiClientTests
         result.CreatedCommitSha.ShouldBeNull();
         calls.ShouldBe(expectedRequests);
         handler.Requests.ShouldAllBe(static request => request.Method == HttpMethod.Get);
+    }
+
+    [Fact]
+    public async Task CommitBelowMinimumBurstLimitFailsClosedWithoutSending()
+    {
+        using TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter(new() { TenantLimit = 4, GlobalLimit = 60 });
+        int calls = 0;
+        RecordingGitHubHttpMessageHandler handler = new((_, _) =>
+        {
+            calls++;
+            throw new InvalidOperationException("Commit exceeding burst limit must not send any HTTP request.");
+        });
+        using OctokitGitHubApiClientFactory factory = new(() => handler, () => handler, limiter: limiter);
+        await using GitHubCredentialLease credential = GitHubCredentialLease.CreateForTesting("token-sentinel");
+        CancellationToken token = TestContext.Current.CancellationToken;
+        IGitHubApiClient client = await factory.CreateAsync(
+            new("Hexalith-Folders", "2022-11-28", ProviderCredentialMode.AppInstallationReference,
+                "provider-binding-a", "correlation-a", "tenant-a"), credential, token);
+
+        GitHubCommitResult result = await client.CommitAsync(CommitTransportRequest(), token);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.AdmissionDenied.ShouldBeTrue();
+        result.FailureCondition.ShouldBe(GitHubApiFailureCondition.ValidationFailure);
+        result.CreatedCommitSha.ShouldBeNull();
+        calls.ShouldBe(0);
     }
 
     [Fact]

@@ -585,12 +585,20 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
         bool mutationDispatched = false;
         bool refUpdateDispatched = false;
         string? createdCommitSha = null;
-        if (!TryCreateOperationHttpClient(out HttpClient? operationHttpClient))
+        if (!TryCreateOperationHttpClient(out HttpClient? operationHttpClient, out ProviderRateLimitingHandler? admission))
         {
             return GitHubCommitResult.Failure(GitHubApiFailureCondition.ServerUnavailable);
         }
 
         using HttpClient httpClient = operationHttpClient;
+        // One head-ref read, commit write, commit readback, ref update, and confirmation read.
+        const int postDiscoveryCalls = 4;
+        if (admission is not null && postDiscoveryCalls + 1 > admission.BurstLimit)
+        {
+            // A retry against an empty window cannot make this commit sequence fit.
+            return GitHubCommitResult.Failure(GitHubApiFailureCondition.ValidationFailure) with { AdmissionDenied = true };
+        }
+
         try
         {
             using HttpResponseMessage refResponse = await SendAsync(
@@ -626,6 +634,12 @@ internal sealed class OctokitGitHubApiClient : IGitHubApiClient
             if (!await request.ValidateReservationAsync(cancellationToken).ConfigureAwait(false))
             {
                 return GitHubCommitResult.Failure(GitHubApiFailureCondition.ReservationInvalidated);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (admission is not null && !admission.TryReserve(postDiscoveryCalls))
+            {
+                return GitHubCommitResult.Failure(GitHubApiFailureCondition.PrimaryRateLimit, TimeSpan.FromMinutes(1)) with { AdmissionDenied = true };
             }
 
             Dictionary<string, object?> commitBody = new(StringComparer.Ordinal)

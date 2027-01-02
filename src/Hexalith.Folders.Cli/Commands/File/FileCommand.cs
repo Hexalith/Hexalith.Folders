@@ -123,35 +123,14 @@ internal static class FileCommand
         TimeSpan readTimeout,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            if (content.CanSeek && content.Length - content.Position > FileUpload.MaximumFileBytes)
-            {
-                throw new FileContentLimitExceededException(nameof(content));
-            }
-
-            int capacity = FileUpload.InlineTransportBoundaryBytes + 1;
-            byte[] buffer = new byte[capacity];
-            using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            deadline.CancelAfter(readTimeout);
-            int total;
-            try
-            {
-                total = await content.ReadAtLeastAsync(buffer, capacity, throwOnEndOfStream: false, deadline.Token)
-                    .AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-            {
-                throw new InputTimeoutException();
-            }
-
-            if (total > FileUpload.InlineTransportBoundaryBytes)
-            {
-                throw new FileUploadStreamingRequiredException();
-            }
-
-            return new ReadOnlyMemory<byte>(buffer, 0, total);
+            return await FoldersFileUploadExtensions.ReadInlineCandidateAsync(content, readTimeout, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            throw new InputTimeoutException();
         }
         catch (IOException)
         {

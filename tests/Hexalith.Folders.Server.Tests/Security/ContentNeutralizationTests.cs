@@ -162,13 +162,16 @@ public sealed class ContentNeutralizationTests
             FolderSensitiveDiagnosticDetector.ContainsSecret(unpadded).ShouldBeTrue(secret);
         }
 
-        foreach (string diagnosticSecret in new[] { "password", "secret", "token" })
+        foreach (string diagnosticSecret in new[] { "password", "secret", "token", "PASSWORD", "SECRET", "TOKEN", "/etc/passwd", "owner@example.invalid" })
         {
             string padded = Convert.ToBase64String(Encoding.UTF8.GetBytes(diagnosticSecret));
             string unpadded = padded.TrimEnd('=');
             FolderSensitiveDiagnosticDetector.IsSensitive(padded).ShouldBeTrue(diagnosticSecret);
             FolderSensitiveDiagnosticDetector.IsSensitive(unpadded).ShouldBeTrue(diagnosticSecret);
-            SensitiveDiagnostics.ConvergedSensitiveValueFilter.IsSensitiveKey(padded).ShouldBeTrue(diagnosticSecret);
+            if (!diagnosticSecret.Contains('/') && !diagnosticSecret.Contains('@'))
+            {
+                SensitiveDiagnostics.ConvergedSensitiveValueFilter.IsSensitiveKey(padded).ShouldBeTrue(diagnosticSecret);
+            }
         }
 
         foreach (string vector in UntrustedContentSamples.Values)
@@ -187,11 +190,38 @@ public sealed class ContentNeutralizationTests
             "01ARZ3NDEKTSV4RRFFQ69G5FAV",
             "corr-a",
             "workspace_1",
+            "TENANT01",
+            "TENANT1",
+            "ADMIN001",
+            "ADMIN01",
+            "MANAGER",
+            "CREATED",
+            "HEALTHY",
+            "STARTED",
+            "GRANTED",
+            "REVOKED",
+            "CHECKED",
+            "SEARCH1",
+            "Folder TENANT01",
+            "Q1 MANAGER Review",
+            "Project CREATED",
         })
         {
             FolderSensitiveDiagnosticDetector.IsSensitive(safe).ShouldBeFalse(safe);
             SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsDisclosureLeak(safe).ShouldBeFalse(safe);
+            SensitiveDiagnostics.ConvergedSensitiveValueFilter.ContainsUnsafeProviderMetadata(safe).ShouldBeFalse(safe);
+            FolderSensitiveDiagnosticDetector.ContainsSecret(safe).ShouldBeFalse(safe);
         }
+
+        FolderAuditObservation benignAudit = new FolderAuditObservationBuilder
+        {
+            TenantId = "TENANT01",
+            CorrelationId = "ADMIN001",
+            TaskId = "CREATED",
+        }.Build();
+        benignAudit.TenantId.ShouldBe("TENANT01");
+        benignAudit.CorrelationId.ShouldBe("ADMIN001");
+        benignAudit.TaskId.ShouldBe("CREATED");
     }
 
     [Fact]

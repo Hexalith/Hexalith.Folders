@@ -130,14 +130,15 @@ internal static class FoldersIngress
         FoldersServerIngressOptions limits,
         string actorClaim,
         Func<HttpContext, bool>? bypassIdentity)
-        => PartitionedRateLimiter.Create<HttpContext, (bool IsBypassed, bool IsAuthenticated, string? Tenant, string? Actor)>(context =>
+        => PartitionedRateLimiter.Create<HttpContext, (bool IsBypassed, bool IsAuthenticated, string? Scheme, string? Tenant, string? Actor)>(context =>
         {
             if (IsProbe(context) || bypassIdentity?.Invoke(context) == true)
             {
-                return RateLimitPartition.GetNoLimiter((true, false, (string?)null, (string?)null));
+                return RateLimitPartition.GetNoLimiter((true, false, (string?)null, (string?)null, (string?)null));
             }
 
             ClaimsIdentity? verified = context.User.Identities.FirstOrDefault(static user => user.IsAuthenticated);
+            string? scheme = verified?.AuthenticationType;
             string? tenant = verified?.FindFirst("eventstore:tenant")?.Value ?? verified?.FindFirst("tenant_id")?.Value;
             string? actor = verified?.FindFirst(actorClaim)?.Value
                 ?? verified?.FindFirst(actorClaim == "sub" ? ClaimTypes.NameIdentifier : "sub")?.Value
@@ -149,14 +150,15 @@ internal static class FoldersIngress
                     actor = subscription.Name;
                 }
 
-                if (verified.FindFirst("eventstore:channel")?.Value is { Length: > 0 } channel)
+                if (string.Equals(scheme, "EventStoreSidecarChannel", StringComparison.Ordinal)
+                    && verified.FindFirst("eventstore:channel")?.Value is { Length: > 0 } channel)
                 {
                     tenant ??= channel;
                     actor ??= (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? channel;
                 }
             }
 
-            return RateLimitPartition.GetSlidingWindowLimiter((false, verified is not null, tenant, actor), _ => new SlidingWindowRateLimiterOptions
+            return RateLimitPartition.GetSlidingWindowLimiter((false, verified is not null, scheme, tenant, actor), _ => new SlidingWindowRateLimiterOptions
             {
                 PermitLimit = limits.PermitLimit,
                 Window = TimeSpan.FromSeconds(limits.WindowSeconds),

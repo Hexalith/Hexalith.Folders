@@ -330,6 +330,100 @@ public sealed class IngressLimitTests
     }
 
     [Fact]
+    public async Task IdentityLimiterIsolatesAuthenticationSchemesAndRequiresSidecarSchemeForChannelClaim()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await using WebApplication app = CreateHost(permits: 2);
+        app.Use(static (context, next) =>
+        {
+            string mode = context.Request.Headers["X-Test-Auth"].ToString();
+            context.User = mode switch
+            {
+                "dapr-internal" => new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, "workload:eventstore-admin"), new Claim("eventstore:workload", "eventstore-admin")],
+                    "DaprInternal")),
+                "jwt-workload-collision" => new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("sub", "workload:eventstore-admin")],
+                    "Bearer")),
+                "admin-ready" => new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, "workload:eventstore-admin"), new Claim("eventstore:workload", "eventstore-admin")],
+                    "EventStoreAdminReady")),
+                "forged-channel-claim" => new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("eventstore:channel", "dapr-app-channel")],
+                    "Bearer")),
+                "forged-channel-tenant" => new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("eventstore:tenant", "dapr-app-channel"), new Claim("sub", "/tenants/events")],
+                    "Bearer")),
+                "verified-sidecar" => new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("eventstore:channel", "dapr-app-channel")],
+                    "EventStoreSidecarChannel")),
+                _ => new ClaimsPrincipal(new ClaimsIdentity()),
+            };
+
+            return next(context);
+        });
+        app.UseRouting();
+        app.UseFoldersIngress();
+        app.MapGet("/internal/admin/v1/ready", () => Results.Ok());
+        app.MapPost("/tenants/events", () => Results.Ok());
+        await app.StartAsync(token);
+
+        using HttpClient client = app.GetTestClient();
+
+        // Exhaust DaprInternal and Bearer buckets matching the same textual workload subject as EventStoreAdminReady.
+        foreach (string schemeHeader in new[] { "dapr-internal", "jwt-workload-collision" })
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                using HttpRequestMessage allowed = new(HttpMethod.Get, "/internal/admin/v1/ready");
+                allowed.Headers.Add("X-Test-Auth", schemeHeader);
+                using HttpResponseMessage response = await client.SendAsync(allowed, token);
+                response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            }
+
+            using HttpRequestMessage exhausted = new(HttpMethod.Get, "/internal/admin/v1/ready");
+            exhausted.Headers.Add("X-Test-Auth", schemeHeader);
+            using HttpResponseMessage rejected = await client.SendAsync(exhausted, token);
+            await AssertProblemAsync(rejected, 429, "provider_rate_limited", token);
+        }
+
+        // Verified EventStoreAdminReady keeps its own isolated sliding-window budget.
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            using HttpRequestMessage ready = new(HttpMethod.Get, "/internal/admin/v1/ready");
+            ready.Headers.Add("X-Test-Auth", "admin-ready");
+            using HttpResponseMessage response = await client.SendAsync(ready, token);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        // Exhaust non-sidecar callers carrying eventstore:channel or matching (tenant, actor) on /tenants/events.
+        foreach (string forgedHeader in new[] { "forged-channel-claim", "forged-channel-tenant" })
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                using HttpRequestMessage allowed = new(HttpMethod.Post, "/tenants/events");
+                allowed.Headers.Add("X-Test-Auth", forgedHeader);
+                using HttpResponseMessage response = await client.SendAsync(allowed, token);
+                response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            }
+
+            using HttpRequestMessage exhausted = new(HttpMethod.Post, "/tenants/events");
+            exhausted.Headers.Add("X-Test-Auth", forgedHeader);
+            using HttpResponseMessage rejected = await client.SendAsync(exhausted, token);
+            await AssertProblemAsync(rejected, 429, "provider_rate_limited", token);
+        }
+
+        // Verified EventStoreSidecarChannel callbacks keep their isolated sliding-window budget.
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            using HttpRequestMessage callback = new(HttpMethod.Post, "/tenants/events");
+            callback.Headers.Add("X-Test-Auth", "verified-sidecar");
+            using HttpResponseMessage response = await client.SendAsync(callback, token);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+    }
+
+    [Fact]
     public async Task PlatformHooksPreservePerEndpointExemptionAndPriorOnRejected()
     {
         CancellationToken token = TestContext.Current.CancellationToken;

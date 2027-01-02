@@ -504,11 +504,15 @@ public sealed class ProviderEgressRegistrationTests
         hostHandlerActions.ShouldBe(0);
     }
 
-    [Fact]
-    public async Task NamedForgejoPostConfiguredTimeoutGovernsStalledResponseBodyStream()
+    [Theory]
+    [InlineData("/api/v1/user", false)]
+    [InlineData("/api/v1/version", false)]
+    [InlineData("/api/v1/version", true)]
+    public async Task NamedForgejoPostConfiguredTimeoutGovernsStalledResponseBodyStream(string stalledPath, bool mutation)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        int versionBodyStarted = 0;
+        int stalledBodyStarted = 0;
+        int repoCreatePosts = 0;
         using X509Certificate2 certificate = CreateCertificate(ForgejoHost);
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listen =>
@@ -518,17 +522,17 @@ public sealed class ProviderEgressRegistrationTests
         {
             string path = context.Request.Path.Value!;
             context.Response.ContentType = "application/json";
-            if (path == "/api/v1/user")
+            if (HttpMethods.IsPost(context.Request.Method))
             {
-                await context.Response.WriteAsync("""{"id":7,"login":"fixture-user"}""", context.RequestAborted).ConfigureAwait(false);
-                return;
+                Interlocked.Increment(ref repoCreatePosts);
             }
 
-            if (path == "/api/v1/version")
+            if (path == stalledPath)
             {
-                await context.Response.WriteAsync("{\"version\":", context.RequestAborted).ConfigureAwait(false);
+                string partial = stalledPath == "/api/v1/user" ? "{\"id\":7," : "{\"version\":";
+                await context.Response.WriteAsync(partial, context.RequestAborted).ConfigureAwait(false);
                 await context.Response.Body.FlushAsync(context.RequestAborted).ConfigureAwait(false);
-                Interlocked.Increment(ref versionBodyStarted);
+                Interlocked.Increment(ref stalledBodyStarted);
                 try
                 {
                     await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted).ConfigureAwait(false);
@@ -537,6 +541,18 @@ public sealed class ProviderEgressRegistrationTests
                 {
                 }
 
+                return;
+            }
+
+            if (path == "/api/v1/user")
+            {
+                await context.Response.WriteAsync("""{"id":7,"login":"fixture-user"}""", context.RequestAborted).ConfigureAwait(false);
+                return;
+            }
+
+            if (path == "/api/v1/version")
+            {
+                await context.Response.WriteAsync("""{"version":"16.0.3"}""", context.RequestAborted).ConfigureAwait(false);
                 return;
             }
 
@@ -574,10 +590,11 @@ public sealed class ProviderEgressRegistrationTests
 
         Stopwatch elapsed = Stopwatch.StartNew();
         string? failure = await ForgejoRegisteredDestinationFixture.ExecuteAsync(
-            registrations, CredentialSentinel, ForgejoHost, mutation: false, token).ConfigureAwait(true);
+            registrations, CredentialSentinel, ForgejoHost, mutation: mutation, token).ConfigureAwait(true);
         elapsed.Stop();
 
-        Volatile.Read(ref versionBodyStarted).ShouldBe(1);
+        Volatile.Read(ref stalledBodyStarted).ShouldBe(1);
+        Volatile.Read(ref repoCreatePosts).ShouldBe(0);
         failure.ShouldBe(nameof(ForgejoApiFailureCondition.ServerUnavailable));
         elapsed.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
         token.IsCancellationRequested.ShouldBeFalse();

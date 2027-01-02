@@ -551,6 +551,10 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                     ? null
                     : ForgejoApiFailureCondition.MalformedResponse, null);
             }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return (ForgejoApiFailureCondition.ServerUnavailable, null);
+            }
             catch (JsonException)
             {
                 return (ForgejoApiFailureCondition.MalformedResponse, null);
@@ -614,6 +618,14 @@ internal sealed partial class ForgejoHttpApiClient : IForgejoApiClient
                     && string.Equals(observedVersion.Version, expectedSnapshotVersion, StringComparison.Ordinal)
                     ? null
                     : ForgejoApiFailureCondition.VersionIncompatible, null);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return (ForgejoApiFailureCondition.CancellationBeforeDispatch, null);
+            }
+            catch (OperationCanceledException)
+            {
+                return (ForgejoApiFailureCondition.ServerUnavailable, null);
             }
             catch (JsonException)
             {

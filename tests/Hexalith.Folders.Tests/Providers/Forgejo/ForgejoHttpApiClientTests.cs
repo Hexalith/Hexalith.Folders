@@ -916,6 +916,90 @@ public sealed class ForgejoHttpApiClientTests
         handler.Requests.ShouldHaveSingleItem().Uri.AbsolutePath.ShouldBe("/api/v1/version");
     }
 
+    [Fact]
+    public async Task ReadAuthenticatedUserAndPreflightBodyCancellationReturnTypedFailuresWithoutEscaping()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        // 1. GetReadinessAsync: /api/v1/user body timeout returns retryable ServerUnavailable instead of escaping.
+        HttpResponseMessage userTimedOut = new(HttpStatusCode.OK)
+        {
+            Content = new ForgejoThrowingHttpContent(new OperationCanceledException("transport body timeout")),
+        };
+        userTimedOut.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        RecordingHttpMessageHandler userHandler = new(userTimedOut);
+        await using (ForgejoHttpApiClient userClient = CreateOperationClient(userHandler))
+        {
+            ForgejoReadinessResult readiness = await userClient.GetReadinessAsync(
+                new("tenant-a", "organization-a", "binding-a", ProviderCredentialMode.UserDelegatedReference,
+                    ForgejoProviderConstants.ApiSurfaceVersion, "16.0.3", "safe-target-a", "correlation-a"),
+                token).ConfigureAwait(true);
+
+            readiness.IsSuccess.ShouldBeFalse();
+            readiness.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ServerUnavailable);
+            userHandler.Requests.Count.ShouldBe(1);
+        }
+
+        // 2. CreateRepositoryAsync: /api/v1/version preflight body timeout returns ServerUnavailable without POST.
+        HttpResponseMessage preflightTimedOut = new(HttpStatusCode.OK)
+        {
+            Content = new ForgejoThrowingHttpContent(new OperationCanceledException("transport body timeout")),
+        };
+        preflightTimedOut.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        RecordingHttpMessageHandler createTimeoutHandler = new(preflightTimedOut);
+        await using (ForgejoHttpApiClient createTimeoutClient = CreateOperationClient(createTimeoutHandler))
+        {
+            ForgejoRepositoryCreationResult created = await createTimeoutClient.CreateRepositoryAsync(
+                CreationRequest(),
+                token).ConfigureAwait(true);
+
+            created.IsSuccess.ShouldBeFalse();
+            created.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ServerUnavailable);
+            createTimeoutHandler.Requests.Count.ShouldBe(1);
+        }
+
+        // 3. CreateRepositoryAsync: caller cancellation during /api/v1/version body read returns CancellationBeforeDispatch.
+        using CancellationTokenSource callerCancel = CancellationTokenSource.CreateLinkedTokenSource(token);
+        HttpResponseMessage preflightCallerCancelled = new(HttpStatusCode.OK)
+        {
+            Content = new ForgejoThrowingHttpContent(new OperationCanceledException("caller cancelled", callerCancel.Token)),
+        };
+        preflightCallerCancelled.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        RecordingHttpMessageHandler createCancelHandler = new((Func<HttpResponseMessage>)(() =>
+        {
+            callerCancel.Cancel();
+            return preflightCallerCancelled;
+        }));
+        await using (ForgejoHttpApiClient createCancelClient = CreateOperationClient(createCancelHandler))
+        {
+            ForgejoRepositoryCreationResult created = await createCancelClient.CreateRepositoryAsync(
+                CreationRequest(),
+                callerCancel.Token).ConfigureAwait(true);
+
+            created.IsSuccess.ShouldBeFalse();
+            created.FailureCondition.ShouldBe(ForgejoApiFailureCondition.CancellationBeforeDispatch);
+            createCancelHandler.Requests.Count.ShouldBe(1);
+        }
+
+        // 4. ValidateRepositoryBindingAsync: /api/v1/version preflight body timeout returns ServerUnavailable.
+        HttpResponseMessage bindingTimedOut = new(HttpStatusCode.OK)
+        {
+            Content = new ForgejoThrowingHttpContent(new OperationCanceledException("transport body timeout")),
+        };
+        bindingTimedOut.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        RecordingHttpMessageHandler bindingHandler = new(bindingTimedOut);
+        await using (ForgejoHttpApiClient bindingClient = CreateOperationClient(bindingHandler))
+        {
+            ForgejoRepositoryBindingResult binding = await bindingClient.ValidateRepositoryBindingAsync(
+                BindingRequest(),
+                token).ConfigureAwait(true);
+
+            binding.IsSuccess.ShouldBeFalse();
+            binding.FailureCondition.ShouldBe(ForgejoApiFailureCondition.ServerUnavailable);
+            bindingHandler.Requests.Count.ShouldBe(1);
+        }
+    }
+
     [Theory]
     [InlineData("request", "ServerUnavailable")]
     [InlineData("timeout", "OperationTimedOut")]

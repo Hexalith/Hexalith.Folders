@@ -8,6 +8,8 @@ namespace Hexalith.Folders.EventStore.SensitiveDiagnostics;
 namespace Hexalith.Folders.Contracts.SensitiveDiagnostics;
 #elif FOLDERS_DOMAIN_FILTER
 namespace Hexalith.Folders.Domain.SensitiveDiagnostics;
+#elif FOLDERS_CLIENT_FILTER
+namespace Hexalith.Folders.Client.SensitiveDiagnostics;
 #else
 namespace Hexalith.Folders.SensitiveDiagnostics;
 #endif
@@ -31,23 +33,29 @@ internal static partial class ConvergedSensitiveValueFilter
     private static partial Regex OpaqueCredential();
 
     /// <summary>Checks metadata that must not describe a resource, account or local path.</summary>
-    internal static bool ContainsDiagnosticLeak(string? value) => Inspect(value,
-        static text => Secret(text) || Diagnostic().IsMatch(text));
+    internal static bool ContainsDiagnosticLeak(string? value) => Inspect(
+        value,
+        static text => Secret(text) || Diagnostic().IsMatch(text),
+        static text => Secret(text) || DecodedDiagnostic().IsMatch(text));
 
     /// <summary>Checks authorized disclosure fields where repository paths can be visible.</summary>
-    internal static bool ContainsDisclosureLeak(string? value) => Inspect(value,
-        static text => Secret(text) || Disclosure().IsMatch(text));
+    internal static bool ContainsDisclosureLeak(string? value) => Inspect(
+        value,
+        static text => Secret(text) || Disclosure().IsMatch(text),
+        static text => Secret(text) || DecodedDisclosure().IsMatch(text));
 
     /// <summary>Checks provider metadata that may legitimately name repository capabilities.</summary>
-    internal static bool ContainsUnsafeProviderMetadata(string? value) => Inspect(value,
-        static text => Secret(text) || ProviderMetadata().IsMatch(text));
+    internal static bool ContainsUnsafeProviderMetadata(string? value) => Inspect(
+        value,
+        static text => Secret(text) || ProviderMetadata().IsMatch(text),
+        static text => Secret(text) || DecodedProviderMetadata().IsMatch(text));
 
     /// <summary>Checks field names independently of punctuation and case conventions.</summary>
     internal static bool IsSensitiveKey(string? value) => Inspect(value,
         static text => SensitiveKey().IsMatch(text.Replace("_", "", StringComparison.Ordinal)
             .Replace("-", "", StringComparison.Ordinal).Replace(".", "", StringComparison.Ordinal)));
 
-    private static bool Inspect(string? value, Func<string, bool> matches)
+    private static bool Inspect(string? value, Func<string, bool> matches, Func<string, bool>? decodedMatches = null)
     {
         if (string.IsNullOrWhiteSpace(value)) return false;
         if (value.Length > 1_048_576) return true;
@@ -57,6 +65,7 @@ internal static partial class ConvergedSensitiveValueFilter
 
             // Inspect overlapping, quartet-aligned windows once. An opaque identifier may be as
             // large as a C4 response and must not be redacted merely for resembling Base64.
+            Func<string, bool> base64Matcher = decodedMatches ?? matches;
             Span<byte> bytes = stackalloc byte[3072];
             foreach (ValueMatch match in Base64Token().EnumerateMatches(text))
             {
@@ -68,7 +77,7 @@ internal static partial class ConvergedSensitiveValueFilter
                     if (Convert.TryFromBase64String(token.PadRight((length + 3) / 4 * 4, '='), bytes, out int count)
                         // Opaque identifiers can decode to binary padding, not diagnostic text.
                         && bytes[..count].ContainsAnyExcept((byte)0)
-                        && MatchesDecoded(bytes[..count], offset > 0, offset + length < match.Length, matches)) return true;
+                        && MatchesDecoded(bytes[..count], offset > 0, offset + length < match.Length, base64Matcher)) return true;
 
                     if (length < 4096) break;
                 }
@@ -102,9 +111,22 @@ internal static partial class ConvergedSensitiveValueFilter
             }
         }
 
-        if (!System.Text.Unicode.Utf8.IsValid(bytes)) return false;
+        if (!System.Text.Unicode.Utf8.IsValid(bytes) || ContainsBinaryControl(bytes)) return false;
         string decoded = Encoding.UTF8.GetString(bytes);
         return MatchesVariants(decoded, matches, out _);
+    }
+
+    private static bool ContainsBinaryControl(ReadOnlySpan<byte> bytes)
+    {
+        foreach (byte value in bytes)
+        {
+            if ((value < 0x20 && value is not (0x00 or 0x09 or 0x0A or 0x0D)) || value == 0x7F)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool MatchesVariants(string value, Func<string, bool> matches, out string normalized)
@@ -174,9 +196,18 @@ internal static partial class ConvergedSensitiveValueFilter
     [GeneratedRegex(@"token|secret|password|credential_url|://|@|provider[ _-]?payload|private[ _-]?key", Options)]
     private static partial Regex ProviderMetadata();
 
+    [GeneratedRegex(@"token|secret|password|credential_url|://|@[^\s/]+\.[a-z]{2,}|provider[ _-]?payload|private[ _-]?key", Options, MatchTimeoutMilliseconds)]
+    private static partial Regex DecodedProviderMetadata();
+
     [GeneratedRegex(@"(?:^|[\s(=""']|:(?!//))(?:[a-z]:[\\/]|/|\\\\)|@[^\s/]+\.[a-z]{2,}|synthetic[._/-]|commit title|(?:file[ _-]?content|provider[ _-]?payload|generated[ _-]?context|tenant[ _-]?data|local[ _-]?path|diagnostic[ _-]?echo|unauthorized[ _-]?resource)(?:[:= ]|$)", Options, MatchTimeoutMilliseconds)]
     private static partial Regex Disclosure();
 
+    [GeneratedRegex(@"(?:^|[\s(=""']|:(?!//))(?:[a-z]:[\\/]|/[a-z0-9_.-]{2,}|\\\\[a-z0-9_.-]{2,})|@[^\s/]+\.[a-z]{2,}|synthetic[._/-]|commit title|(?:file[ _-]?content|provider[ _-]?payload|generated[ _-]?context|tenant[ _-]?data|local[ _-]?path|diagnostic[ _-]?echo|unauthorized[ _-]?resource)(?:[:= ]|$)", Options, MatchTimeoutMilliseconds)]
+    private static partial Regex DecodedDisclosure();
+
     [GeneratedRegex(@"synthetic[-_/]|commit title|token(?!-file\b)|secret|password|credential|repository|repo[_-]|[/\\@]|diff(?!er)|payload|private[ _-]?key|installation|raw file|file content|generated context|unauthorized|\||apikey|bearer[-_]|;[a-z]|\$[({]|\{\{|<script|javascript:|onload\s*=|\x00|:\$DATA", Options)]
     private static partial Regex Diagnostic();
+
+    [GeneratedRegex(@"synthetic[-_/]|commit title|token(?!-file\b)|secret|password|credential|repository|repo[_-]|diff(?!er)|payload|private[ _-]?key|installation|raw file|file content|generated context|unauthorized|apikey|bearer[-_]|;[a-z]{2,}|\$[({]|\{\{|@\(|<script|javascript:|onload\s*=|:\$DATA|://|\.\.[/\\]|(?:^|[\s(=""']|:(?!//))(?:[a-z]:[\\/]|/[a-z0-9_.-]+|\\\\[a-z0-9_.-]+)|@[^\s/]+\.[a-z]{2,}|[a-z0-9_]{2,}\|[a-z]{2,}|[a-z]{2,}\x00[a-z]{2,}", Options, MatchTimeoutMilliseconds)]
+    private static partial Regex DecodedDiagnostic();
 }

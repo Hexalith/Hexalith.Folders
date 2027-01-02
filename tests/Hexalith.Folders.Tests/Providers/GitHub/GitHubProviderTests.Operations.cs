@@ -1488,8 +1488,8 @@ public sealed partial class GitHubProviderTests
             }
         }
 
-        // 3. Commit pre-dispatch local denial (both ref read and pre-dispatch commit write)
-        foreach ((int used, int expectedGets) in new[] { (30, 0), (29, 1) })
+        // 3. Commit pre-dispatch local denial (ref read, pre-dispatch commit write, and partial mid-commit shortfall)
+        foreach ((int used, int expectedGets) in new[] { (30, 0), (29, 1), (28, 1), (27, 1), (26, 1) })
         {
             using TokenBucketProviderRateLimiter limiter = ProviderRateLimitChaosTests.CreateLimiter();
             limiter.TryReserve("tenant-a", "github", used).ShouldBeTrue();
